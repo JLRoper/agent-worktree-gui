@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>row 1225 - the bulk worktree reap, 2026-12-18</title>
+<style>
+:root{--bg:#0f1115;--fg:#e7e9ee;--dim:#9aa3b2;--line:#262b36;--ok:#5fd0a0;--warn:#e6b455;--bad:#e07a7a;--accent:#7fb2ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:26px;margin:0 0 4px} h2{font-size:19px;margin:34px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:15px;margin:20px 0 6px;color:var(--accent)}
+.sub{color:var(--dim);margin:0 0 24px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+pre{background:#141821;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:520px;white-space:pre}
+table{width:100%;border-collapse:collapse;margin:10px 0 6px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px}
+.k{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:600}
+.k.ok{background:rgba(95,208,160,.15);color:var(--ok)} .k.warn{background:rgba(230,180,85,.15);color:var(--warn)} .k.bad{background:rgba(224,122,122,.15);color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.card{background:#141821;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card b{display:block;font-size:22px} .card span{color:var(--dim);font-size:12px}
+ul{margin:6px 0 0 18px;padding:0} li{margin:3px 0}
+.note{border-left:3px solid var(--warn);background:rgba(230,180,85,.07);padding:10px 12px;border-radius:0 8px 8px 0;margin:12px 0}
+</style></head><body><div class="wrap">
+
+<h1>Row 1225: the bulk worktree reap</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261217_2222_KEY-741984_oldTreeReap</code>, measured 2026-12-18 03:49Z to 04:45Z.
+Tool: <code>tools/worktree-reap.mjs</code> at the version this landing carries. This page is frozen at that measurement.</p>
+
+<h2>The decision this row carried</h2>
+<p>The reader chose AGE as the test: export every worktree whose branch is older than 14 days, then remove the tree
+and delete the branch; anything younger is left for a later pass. The reason is measured, not stylistic: this repo
+lands by SQUASH under <code>required_linear_history</code>, so a landed branch is never an ancestor of main and its
+patch-ids never equal the squash commit's. <code>git merge-base --is-ancestor</code> and <code>git cherry</code>
+therefore call almost every landed tree "keep" (lib/cleanup-plan.js rules 7 and 8), which is why two earlier passes
+made no dent. The export is what makes an age-based delete safe: the patch folder is the only copy once the tree is gone.</p>
+
+<h3>Verdicts, in the order they are asked</h3>
+<ul>
+<li><span class="k ok">KEEP</span> younger than 14 days, or held by a guard: the primary checkout, the base branch, a
+turnover container (<code>TURNOVER_NAME_RE</code>), a locked tree, a tree the job store shows a live run for, the tree
+the run itself stands in, or a detached HEAD.</li>
+<li><span class="k ok">PROVABLE</span> at or past 14 days and its branch is the head of a MERGED pull request - by
+branch name, or by tip sha when the panel has renamed the branch. Removed with no export, because the work is on main
+through that PR.</li>
+<li><span class="k warn">EXPORT_THEN_REMOVE</span> at or past 14 days with no merged PR to prove it. Export first;
+a tree whose export fails is NOT removed.</li>
+</ul>
+<p>One refinement the row did not spell out, and the reason it exists: a merged PR proves the branch's COMMITS, not a
+dirty working copy. A PROVABLE tree with uncommitted or untracked files is exported first all the same, because those
+files are in no commit the PR landed. One tree in this run hit that case.</p>
+
+<h2>The dry run, first (nothing written, nothing removed)</h2>
+<div class="grid">
+<div class="card"><b>100</b><span>trees seen</span></div>
+<div class="card"><b>3</b><span>PROVABLE (1 with a dirty copy)</span></div>
+<div class="card"><b>27</b><span>EXPORT_THEN_REMOVE</span></div>
+<div class="card"><b>70</b><span>KEEP</span></div>
+</div>
+<p>The 70 keeps break down as 27 younger than 14 days, 41 turnover containers, 1 primary checkout and 1 detached HEAD
+(a tree whose branch the panel moved out from under it mid-run). Every line is anchored on the tip sha, resolved at use
+time from <code>git worktree list</code>: the panel renames a finished run's branch, so a folder name is not a branch
+name. The full output, verbatim:</p>
+<pre>DRY RUN (nothing written, nothing removed) C:/ProjectDevelopment/agent-worktree-gui cutoff 14 d, base origin/main, export root C:\ProjectDevelopment\worktree-exports\2026-12-18
+KEEP                 0.0d 1b760655159c 2026-12-18T03:49:29 main | C:/ProjectDevelopment/agent-worktree-gui | clean | primary checkout
+KEEP                18.7d 0614ec2b89ce 2026-11-29T10:20:53 20261129_0357_TASK-740_an-assistant-spawned-tre | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_0357_TASK-740_an-assistant-spawned-tre | dirty 14 | turnover container (TURNOVER_NAME_RE)
+KEEP                18.3d 1011cd0fcb69 2026-11-29T20:09:18 20261129_0611_TASK-741_two-worktrees-still-hold | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_0611_TASK-741_two-worktrees-still-hold | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.4d bb2b293e6b4e 2026-11-29T19:16:19 20261129_1249_TASK-764_surface-2-of-15-read-the | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_1249_TASK-764_surface-2-of-15-read-the | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.3d 34f343dabff3 2026-11-29T21:30:50 20261129_1426_TASK-768_guard-the-full-suite-and | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_1426_TASK-768_guard-the-full-suite-and | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.3d 9d1720a819a0 2026-11-29T19:56:03 20261129_1437_TASK-628_sweep-two-finished-trees | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_1437_TASK-628_sweep-two-finished-trees | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.1d 92b2a963b4a7 2026-11-30T02:37:02 20261129_2052_TASK-783_row-783-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2052_TASK-783_row-783-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.0d 6bde96ee3cbc 2026-11-30T02:49:36 20261129_2108_TASK-787_row-787-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2108_TASK-787_row-787-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.9d d2602afcc602 2026-11-30T07:17:44 20261129_2216_TASK-797_row-797-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2216_TASK-797_row-797-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.0d 01d1e3ad7b88 2026-11-30T04:10:12 20261129_2216_TASK-798_row-798-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2216_TASK-798_row-798-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.0d aa84cd5be2d7 2026-11-30T04:26:30 20261129_2315_TASK-811_row-811-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2315_TASK-811_row-811-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.8d 65e7ff6b6dc1 2026-11-30T08:24:06 20261130_0259_spawnPhraseCut | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_0259_spawnPhraseCut | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.1d 74d5ff1febe6 2026-12-01T01:36:22 20261130_1920_submitBringNewTurnViewNewestPageFivePlus | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_1920_submitBringNewTurnViewNewestPageFivePlus | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.1d e1b8966fcad2 2026-12-01T01:31:23 20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.1d 69ffb47ef1ea 2026-12-01T01:41:57 20261130_2019_charterResolver | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_2019_charterResolver | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.4d ed7ae4b49725 2026-12-01T19:08:58 20261130_2040_worktreeLayerTests | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_2040_worktreeLayerTests | dirty 1 | turnover container (TURNOVER_NAME_RE)
+KEEP                16.7d 9ae2c4299c9b 2026-12-01T10:25:16 20261201_0429_integrationAgent | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_0429_integrationAgent | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.7d 28af68a27e77 2026-12-01T11:33:29 20261201_0526_fanoutDrive | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_0526_fanoutDrive | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.3d d221756af7ed 2026-12-01T21:03:41 20261201_1555_codeReviewPlan | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_1555_codeReviewPlan | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.1d ccd96fabbf78 2026-12-02T01:24:34 20261201_2001_reviewKindDone | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_2001_reviewKindDone | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                14.3d 8088b3c73076 2026-12-03T21:28:04 20261203_1557_KEY-741984_reasonFoldFlip | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261203_1557_KEY-741984_reasonFoldFlip | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                14.2d 0fd58e992305 2026-12-03T23:59:49 20261203_1759_KEY-741984_landPrPostPush | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261203_1759_KEY-741984_landPrPostPush | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 8.8d 59263925aeb0 2026-12-09T07:53:12 wtgui/clarifyParen1612-421234 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261209_0252_KEY-741984_clarifyParen1612 | clean | younger than 14 days (8.8 d)
+KEEP                 8.3d 932e1584773d 2026-12-09T20:34:43 20261209_0952_ASSISTANT-1_spawnBriefLandingGuard | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261209_0952_ASSISTANT-1_spawnBriefLandingGuard | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 7.5d f7173346843c 2026-12-10T15:09:15 20261210_0947_DMR-45335_panelFreshPermissionLoop | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261210_0947_ASSISTANT-1_panelFreshPermissionLoop | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 7.0d 692ae0379328 2026-12-11T02:53:32 20261210_2105_KEY-741984_clarifyQueue | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261210_2105_KEY-741984_clarifyQueue | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 6.8d afaa0e2f5ef9 2026-12-11T07:36:19 20261211_0207_KEY-741984_looksPersist | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261211_0207_KEY-741984_looksPersist | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 1.7d 2e90c8f91ec1 2026-12-16T11:04:38 20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource | dirty 1 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.8d 792007bc0ac8 2026-12-17T07:36:36 20261217_0216_KEY-741984_mainRedsTwo | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0216_KEY-741984_mainRedsTwo | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.8d 74969f61cd62 2026-12-17T07:59:56 20261217_0231_ASSISTANT-2_assistantThreadMessageDoor | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0231_ASSISTANT-2_assistantThreadMessageDoor | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.6d f70be4c4bb32 2026-12-17T14:28:36 20261217_0417_KEY-741984_queueReadCheap | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0417_KEY-741984_queueReadCheap | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.7d e7b325a32913 2026-12-17T10:32:46 20261217_0455_KEY-741984_staleCommentSweep | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0455_KEY-741984_staleCommentSweep | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.5d 73c64a3b937e 2026-12-17T14:44:33 20261217_0459_KEY-741984_orphanContainerFold | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0459_KEY-741984_orphanContainerFold | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.5d 15266368d8a6 2026-12-17T15:58:42 20261217_0954_KEY-741984_deliverablesOpen | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0954_KEY-741984_deliverablesOpen | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.5d d8eaf402cd84 2026-12-17T16:43:45 20261217_1035_KEY-741984_leakedTestPanelReap | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1035_KEY-741984_leakedTestPanelReap | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.2d ab0c858c64e7 2026-12-17T23:01:41 20261217_1724_KEY-741984_moduleArgv6 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1724_KEY-741984_moduleArgv6 | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 3f84c3ccacf4 2026-12-18T02:56:20 20261217_2110_KEY-741984_reattachLiveness | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2110_KEY-741984_reattachLiveness | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                    ? daf4af1a1357 -                   (detached) | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2158_KEY-741984_deliverAgeClarify | clean | detached HEAD: no branch to delete with it
+KEEP                -0.0d 005088637a70 2026-12-18T03:51:40 20261217_2158_KEY-741984_turnoverRef | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2158_KEY-741984_turnoverRef | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d eede68c0a8d0 2026-12-18T03:46:59 20261217_2201_KEY-741984_initiativeNoteCard | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2201_KEY-741984_initiativeNoteCard | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 9a4e8156fe03 2026-12-18T03:21:19 20261217_2222_KEY-741984_oldTreeReap | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2222_KEY-741984_oldTreeReap | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 59c850836f14 2026-12-18T03:39:47 20261217_2244_KEY-741984_charterAssistantId | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2244_KEY-741984_charterAssistantId | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 59c850836f14 2026-12-18T03:39:47 20261217_2244_KEY-741984_cleanupPrProof | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2244_KEY-741984_cleanupPrProof | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 59c850836f14 2026-12-18T03:39:47 20261217_2244_KEY-741984_mainRunStreamRed | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2244_KEY-741984_mainRunStreamRed | clean | turnover container (TURNOVER_NAME_RE)
+EXPORT_THEN_REMOVE  16.9d a555916608db 2026-12-01T05:05:10 wtgui/capsAndTitles-6f6969 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/capsAndTitles-6f6969 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  17.1d 53f646891a54 2026-12-01T01:36:59 wtgui/charterResolver-ab5b22 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/charterResolver-ab5b22 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  16.4d 819fc30f5524 2026-12-01T19:08:37 wtgui/clarifyAskOwner-8a66c2 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/clarifyAskOwner-8a66c2 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  16.3d d2d32f6a7568 2026-12-01T20:55:42 wtgui/clarifyAskOwnerDesign-0b0d6e | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/clarifyAskOwnerDesign-0b0d6e | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  14.2d 6ebe80f9a22a 2026-12-03T22:40:55 wtgui/cleanupInventoryRunCleanupChipPlanRead-adc676 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/cleanupInventoryRunCleanupChipPlanRead-adc676 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  16.3d 9b8176544eb0 2026-12-01T21:03:36 wtgui/codeReviewPlan-82ef8b | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/codeReviewPlan-82ef8b | clean | older than 14 days, no merged PR names it
+KEEP                13.1d 452c01c48907 2026-12-05T00:23:26 wtgui/cssSplitReport-fed6d7 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/cssSplitReport-fed6d7 | clean | younger than 14 days (13.1 d)
+EXPORT_THEN_REMOVE  17.0d 4538bbaa2c46 2026-12-01T04:17:17 wtgui/cutReceipt-8a55fa | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/cutReceipt-8a55fa | clean | older than 14 days, no merged PR names it
+KEEP                 0.0d e28353aa3ecc 2026-12-18T02:54:42 wtgui/dropCleanupTree-1f197f | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/dropCleanupTree-1f197f | clean | younger than 14 days (0.0 d)
+EXPORT_THEN_REMOVE  16.7d 15ecbee594ad 2026-12-01T11:33:24 wtgui/fanoutDrive-03f9e1 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/fanoutDrive-03f9e1 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  21.2d d84346c78f9f 2026-11-27T00:10:41 wtgui/fix-console-corner-second-defect-351a8b | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/fix-console-corner-second-defect-351a8b | dirty 2 | older than 14 days, no merged PR names it
+KEEP                10.2d 9530f3b8b0f2 2026-12-07T21:59:44 wtgui/gatewayProfilePlanReview-ac43c1 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/gatewayProfilePlanReview-ac43c1 | clean | younger than 14 days (10.2 d)
+EXPORT_THEN_REMOVE  18.3d dbfa477cda95 2026-11-29T20:41:58 wtgui/guard-the-full-suite-and-tell-every-527579 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/guard-the-full-suite-and-tell-every-527579 | clean | older than 14 days, no merged PR names it
+KEEP                12.5d 7853e4ff0b26 2026-12-05T15:52:01 wtgui/initiativeDrive-be3bdb | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/initiativeDrive-be3bdb | clean | younger than 14 days (12.5 d)
+PROVABLE            28.4d 6f4bb1e9ce2e 2026-11-19T18:27:51 wtgui/initiatives-the-branch-name-links-to-its-67f4d5 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/initiatives-the-branch-name-links-to-its-67f4d5 | clean | merged PR #793 is its head (branch name)
+KEEP                 7.8d 2561c4848a69 2026-12-10T07:46:57 wtgui/inputKeystrokeAudit-feb2dc | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/inputKeystrokeAudit-feb2dc | clean | younger than 14 days (7.8 d)
+EXPORT_THEN_REMOVE  16.7d 3badfc04b0f0 2026-12-01T10:16:51 wtgui/integrationAgent-a27588 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/integrationAgent-a27588 | clean | older than 14 days, no merged PR names it
+KEEP                 1.1d bda4a76d7a37 2026-12-17T01:08:35 fix/cached-boot-floor-rescan | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/kilo-pr-1282 | clean | younger than 14 days (1.1 d)
+EXPORT_THEN_REMOVE  18.4d 5714dad3365f 2026-11-29T19:27:27 wtgui/land-finished-work-do-not-redo-it-ff32b7 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/land-finished-work-do-not-redo-it-ff32b7 | dirty 5 | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  17.1d 7bfd5c298f12 2026-12-01T01:36:08 wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/makeClarifyCardNoMultipleChoiceOptions-ef61cf | clean | older than 14 days, no merged PR names it
+KEEP                12.8d 16dfb162f4d6 2026-12-05T07:55:24 wtgui/memTierExternal-1f9435 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierExternal-1f9435 | clean | younger than 14 days (12.8 d)
+KEEP                12.8d b0b61fe0df32 2026-12-05T07:55:18 wtgui/memTierInternal-0deca7 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierInternal-0deca7 | clean | younger than 14 days (12.8 d)
+KEEP                12.5d 4b67263b3f09 2026-12-05T15:20:31 wtgui/memTierSynthesis-09364a | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierSynthesis-09364a | clean | younger than 14 days (12.5 d)
+KEEP                 9.5d 4ded874360fd 2026-12-08T15:27:19 wtgui/planClauseCheck-df3746 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planClauseCheck-df3746 | clean | younger than 14 days (9.5 d)
+KEEP                10.1d 9d4e5250c729 2026-12-08T02:03:55 wtgui/planRecheck2-a23aa0 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck2-a23aa0 | clean | younger than 14 days (10.1 d)
+KEEP                10.0d 84ef6ff24319 2026-12-08T02:40:00 wtgui/planRecheck3-c52658 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck3-c52658 | clean | younger than 14 days (10.0 d)
+KEEP                 9.5d a0707fa43040 2026-12-08T14:57:22 wtgui/planRecheck4-1f9da9 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck4-1f9da9 | clean | younger than 14 days (9.5 d)
+KEEP                10.3d a426ff442fe4 2026-12-07T21:41:17 wtgui/pocGuidelinesSpawnRepair-f89d51 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/pocGuidelinesSpawnRepair-f89d51 | clean | younger than 14 days (10.3 d)
+PROVABLE            18.4d 7a997f77a57c 2026-11-29T17:36:08 wtgui/css-surface-pipeline-window-593f9f | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/read-row-733-s-detail-first-593f9f | dirty 1 | merged PR #1004 is its head (branch name)
+KEEP                12.0d dc181caf9c86 2026-12-06T04:20:22 wtgui/recheckQueueHeight-b2fdb4 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/recheckQueueHeight-b2fdb4 | clean | younger than 14 days (12.0 d)
+KEEP                 8.3d 9dfae7f207e0 2026-12-09T20:34:34 wtgui/repoIdentityGuard-78c1c5 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/repoIdentityGuard-78c1c5 | clean | younger than 14 days (8.3 d)
+KEEP                 3.2d 23fdb5733434 2026-12-14T22:48:59 wtgui/researchDoesSessionCounterStayRightWhen-0f4a67 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/researchDoesSessionCounterStayRightWhen-0f4a67 | clean | younger than 14 days (3.2 d)
+KEEP                 1.2d 013c223cde4f 2026-12-16T22:17:19 wtgui/researchTypingAgentSComposerSometimes-d7452e | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/researchTypingAgentSComposerSometimes-d7452e | clean | younger than 14 days (1.2 d)
+EXPORT_THEN_REMOVE  23.3d 144ca5ef7a91 2026-11-24T19:38:03 wtgui/review-non-dal-java-for-dmr-44710-8e2a6b | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/review-non-dal-java-for-dmr-44710-8e2a6b | dirty 1 | older than 14 days, no merged PR names it
+KEEP                11.9d 099ab7825700 2026-12-06T05:05:42 wtgui/reviewBoardHeader-17c4da | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewBoardHeader-17c4da | clean | younger than 14 days (11.9 d)
+KEEP                11.3d 6f538128efe8 2026-12-06T20:41:33 wtgui/reviewContrastB-cdeaa2 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrastB-cdeaa2 | clean | younger than 14 days (11.3 d)
+EXPORT_THEN_REMOVE  16.1d 21c6c6c0ea0b 2026-12-02T01:22:21 wtgui/reviewKindDone-39fc96 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewKindDone-39fc96 | clean | older than 14 days, no merged PR names it
+KEEP                12.0d 0d2387c9e6d7 2026-12-06T02:45:27 wtgui/reviewQueueTitle-9fd215 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewQueueTitle-9fd215 | clean | younger than 14 days (12.0 d)
+EXPORT_THEN_REMOVE  17.1d 2eb370c686a2 2026-12-01T01:31:15 wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  20.0d ef80d92d1a0a 2026-11-28T04:10:19 wtgui/implement-row-402-landing-brief-492ab8 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/row-402-is-the-complete-brief-and-its-492ab8 | dirty 40 | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  22.9d 036e1e794bac 2026-11-25T05:23:58 wtgui/row-677-detail-is-in-the-queue-file-f1cbe5 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/row-677-detail-is-in-the-queue-file-f1cbe5 | dirty 3 | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  17.9d 24b150399be9 2026-11-30T05:44:57 wtgui/counts-strip-stub-table-ea7906 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/row-795-read-its-full-detail-in-wag-34a833 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  17.9d 8ff3651b483e 2026-11-30T07:17:38 wtgui/row-797-read-its-full-detail-in-wag-2a17b1 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/row-797-read-its-full-detail-in-wag-2a17b1 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  17.1d 5a6f469bc360 2026-12-01T00:54:17 wtgui/spawnFromFix-82d0d8 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnFromFix-82d0d8 | clean | older than 14 days, no merged PR names it
+KEEP                 8.9d 36d1e182c010 2026-12-09T05:32:47 wtgui/spawnLiveProof-59e155 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnLiveProof-59e155 | clean | younger than 14 days (8.9 d)
+EXPORT_THEN_REMOVE  17.1d e067cabeb3f8 2026-12-01T00:54:18 wtgui/submitBringNewTurnViewNewestPageFivePlus-911d8b | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/submitBringNewTurnViewNewestPageFivePlus-911d8b | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  18.4d 1a00d58a494a 2026-11-29T19:16:02 wtgui/surface-2-of-15-c0b17a | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/surface-2-of-15-c0b17a | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  18.3d 7142af58adf6 2026-11-29T19:55:24 wtgui/sweep-two-finished-trees-their-work-is-c379d1 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/sweep-two-finished-trees-their-work-is-c379d1 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  17.9d 5d4ba56059bf 2026-11-30T05:30:59 wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/testBoardLookupsTestJsFails3TestsMain-1f2731 | clean | older than 14 days, no merged PR names it
+EXPORT_THEN_REMOVE  22.7d a4c1f805b8f7 2026-11-25T11:40:56 wtgui/fix-folded-thought-row-flicker-while-4e2781 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/the-reader-reports-a-bug-in-the-agent-4e2781 | dirty 6 | older than 14 days, no merged PR names it
+PROVABLE            26.4d 1f4d902a4fb4 2026-11-21T18:07:49 wtgui/two-fixes-to-the-collision-card-in-this-6093c5 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/two-fixes-to-the-collision-card-in-this-6093c5 | clean | merged PR #816 is its head (branch name)
+EXPORT_THEN_REMOVE  18.3d 59938801555f 2026-11-29T20:07:36 wtgui/two-worktrees-still-hold-the-pre-rebase-adde05 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/two-worktrees-still-hold-the-pre-rebase-adde05 | clean | older than 14 days, no merged PR names it
+KEEP                12.4d 5e15aaf308f0 2026-12-05T17:04:34 wtgui/uiuxAudit-fb205e | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/uiuxAudit-fb205e | clean | younger than 14 days (12.4 d)
+KEEP                 0.0d 32984e040d01 2026-12-18T02:59:18 wtgui/worktreeJudge-5e3709 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/worktreeJudge-5e3709 | clean | younger than 14 days (0.0 d)
+KEEP                 0.1d 4bb2830a602d 2026-12-18T02:34:12 wtgui/worktreeReap-ae7045 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/worktreeReap-ae7045 | clean | younger than 14 days (0.1 d)
+KEEP                 0.0d a931bb5ff7bd 2026-12-18T02:41:28 wtgui/worktreeTriage-3e4dbf | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/worktreeTriage-3e4dbf | clean | younger than 14 days (0.0 d)
+
+counts: seen 100, PROVABLE 3, EXPORT_THEN_REMOVE 27, KEEP 70 (younger 27, protected 41, live 0, primary/own 1, other 1)</pre>
+
+<h2>The apply run</h2>
+<div class="grid">
+<div class="card"><b>28</b><span>trees exported</span></div>
+<div class="card"><b>30</b><span>trees removed</span></div>
+<div class="card"><b>0</b><span>failures</span></div>
+<div class="card"><b>69</b><span>trees still standing</span></div>
+</div>
+<p>30 removals = 27 EXPORT_THEN_REMOVE + 3 PROVABLE. Of those 3, two were clean and needed no export; the third
+(<code>wtgui/css-surface-pipeline-window-593f9f</code>, tree <code>read-row-733-s-detail-first-593f9f</code>, PR #1004)
+carried one uncommitted entry and was exported first. Branches went 133 to 103; worktrees went 100 to 69.</p>
+<p>THE FIRST PASS WAS KILLED BY A 605 s TOOL TIMEOUT after its 30th removal, before the prune and the state scrub. Its
+removals were replayed from its own log into a resume list, and a second pass finished the job: it re-measured 69
+trees, found 0 candidates, pruned, and cleared the records. The tool now writes
+<code>&lt;export-root&gt;/reap-journal.json</code> after every removal so a later pass needs no hand-made list.</p>
+<pre>resume: 30 tree(s) from an earlier pass still need their state records cleared
+state: todos.json 27 record(s) removed
+state: tree-names.json 28 record(s) removed
+state: descriptions.json 28 record(s) removed
+state: parents.json 1 record(s) removed
+state: pipeline-records.json 26 record(s) removed
+state: push-guard.json 28 record(s) removed
+state: collisions.json still names a removed tree (40 record(s)); shape not known to this tool
+state: initiatives-cache.json still names a removed tree (12 record(s)); shape not known to this tool
+state: initiatives.json still names a removed tree (13 record(s)); shape not known to this tool
+state: permissions-history.json still names a removed tree (1 record(s)); shape not known to this tool
+state: releases.json still names a removed tree (3 record(s)); shape not known to this tool
+APPLIED C:/ProjectDevelopment/agent-worktree-gui cutoff 14 d, base origin/main, export root C:\ProjectDevelopment\worktree-exports\2026-12-18
+KEEP                 0.0d 3bead4ba5b4b 2026-12-18T04:03:09 main | C:/ProjectDevelopment/agent-worktree-gui | clean | primary checkout
+KEEP                18.7d 0614ec2b89ce 2026-11-29T10:20:53 20261129_0357_TASK-740_an-assistant-spawned-tre | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_0357_TASK-740_an-assistant-spawned-tre | dirty 14 | turnover container (TURNOVER_NAME_RE)
+KEEP                18.3d 1011cd0fcb69 2026-11-29T20:09:18 20261129_0611_TASK-741_two-worktrees-still-hold | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_0611_TASK-741_two-worktrees-still-hold | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.4d bb2b293e6b4e 2026-11-29T19:16:19 20261129_1249_TASK-764_surface-2-of-15-read-the | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_1249_TASK-764_surface-2-of-15-read-the | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.3d 34f343dabff3 2026-11-29T21:30:50 20261129_1426_TASK-768_guard-the-full-suite-and | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_1426_TASK-768_guard-the-full-suite-and | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.3d 9d1720a819a0 2026-11-29T19:56:03 20261129_1437_TASK-628_sweep-two-finished-trees | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_1437_TASK-628_sweep-two-finished-trees | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.1d 92b2a963b4a7 2026-11-30T02:37:02 20261129_2052_TASK-783_row-783-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2052_TASK-783_row-783-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.1d 6bde96ee3cbc 2026-11-30T02:49:36 20261129_2108_TASK-787_row-787-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2108_TASK-787_row-787-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.9d d2602afcc602 2026-11-30T07:17:44 20261129_2216_TASK-797_row-797-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2216_TASK-797_row-797-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.0d 01d1e3ad7b88 2026-11-30T04:10:12 20261129_2216_TASK-798_row-798-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2216_TASK-798_row-798-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                18.0d aa84cd5be2d7 2026-11-30T04:26:30 20261129_2315_TASK-811_row-811-read-its-full-de | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261129_2315_TASK-811_row-811-read-its-full-de | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.8d 65e7ff6b6dc1 2026-11-30T08:24:06 20261130_0259_spawnPhraseCut | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_0259_spawnPhraseCut | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.1d 74d5ff1febe6 2026-12-01T01:36:22 20261130_1920_submitBringNewTurnViewNewestPageFivePlus | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_1920_submitBringNewTurnViewNewestPageFivePlus | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.1d e1b8966fcad2 2026-12-01T01:31:23 20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                17.1d 69ffb47ef1ea 2026-12-01T01:41:57 20261130_2019_charterResolver | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_2019_charterResolver | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.4d ed7ae4b49725 2026-12-01T19:08:58 20261130_2040_worktreeLayerTests | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261130_2040_worktreeLayerTests | dirty 1 | turnover container (TURNOVER_NAME_RE)
+KEEP                16.7d 9ae2c4299c9b 2026-12-01T10:25:16 20261201_0429_integrationAgent | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_0429_integrationAgent | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.7d 28af68a27e77 2026-12-01T11:33:29 20261201_0526_fanoutDrive | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_0526_fanoutDrive | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.3d d221756af7ed 2026-12-01T21:03:41 20261201_1555_codeReviewPlan | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_1555_codeReviewPlan | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                16.1d ccd96fabbf78 2026-12-02T01:24:34 20261201_2001_reviewKindDone | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261201_2001_reviewKindDone | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                14.3d 8088b3c73076 2026-12-03T21:28:04 20261203_1557_KEY-741984_reasonFoldFlip | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261203_1557_KEY-741984_reasonFoldFlip | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                14.2d 0fd58e992305 2026-12-03T23:59:49 20261203_1759_KEY-741984_landPrPostPush | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261203_1759_KEY-741984_landPrPostPush | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 8.8d 59263925aeb0 2026-12-09T07:53:12 wtgui/clarifyParen1612-421234 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261209_0252_KEY-741984_clarifyParen1612 | clean | younger than 14 days (8.8 d)
+KEEP                 8.3d 932e1584773d 2026-12-09T20:34:43 20261209_0952_ASSISTANT-1_spawnBriefLandingGuard | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261209_0952_ASSISTANT-1_spawnBriefLandingGuard | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 7.5d f7173346843c 2026-12-10T15:09:15 20261210_0947_DMR-45335_panelFreshPermissionLoop | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261210_0947_ASSISTANT-1_panelFreshPermissionLoop | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 7.1d 692ae0379328 2026-12-11T02:53:32 20261210_2105_KEY-741984_clarifyQueue | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261210_2105_KEY-741984_clarifyQueue | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 6.9d afaa0e2f5ef9 2026-12-11T07:36:19 20261211_0207_KEY-741984_looksPersist | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261211_0207_KEY-741984_looksPersist | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 1.7d 2e90c8f91ec1 2026-12-16T11:04:38 20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource | dirty 1 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.9d 792007bc0ac8 2026-12-17T07:36:36 20261217_0216_KEY-741984_mainRedsTwo | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0216_KEY-741984_mainRedsTwo | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.8d 74969f61cd62 2026-12-17T07:59:56 20261217_0231_ASSISTANT-2_assistantThreadMessageDoor | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0231_ASSISTANT-2_assistantThreadMessageDoor | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.6d f70be4c4bb32 2026-12-17T14:28:36 20261217_0417_KEY-741984_queueReadCheap | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0417_KEY-741984_queueReadCheap | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.7d e7b325a32913 2026-12-17T10:32:46 20261217_0455_KEY-741984_staleCommentSweep | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0455_KEY-741984_staleCommentSweep | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.6d 73c64a3b937e 2026-12-17T14:44:33 20261217_0459_KEY-741984_orphanContainerFold | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0459_KEY-741984_orphanContainerFold | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.5d 15266368d8a6 2026-12-17T15:58:42 20261217_0954_KEY-741984_deliverablesOpen | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_0954_KEY-741984_deliverablesOpen | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.5d d8eaf402cd84 2026-12-17T16:43:45 20261217_1035_KEY-741984_leakedTestPanelReap | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1035_KEY-741984_leakedTestPanelReap | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.2d ab0c858c64e7 2026-12-17T23:01:41 20261217_1724_KEY-741984_moduleArgv6 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_1724_KEY-741984_moduleArgv6 | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.1d 3f84c3ccacf4 2026-12-18T02:56:20 20261217_2110_KEY-741984_reattachLiveness | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2110_KEY-741984_reattachLiveness | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 9a4e8156fe03 2026-12-18T03:21:19 20261217_2222_KEY-741984_oldTreeReap | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2222_KEY-741984_oldTreeReap | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 59c850836f14 2026-12-18T03:39:47 20261217_2244_KEY-741984_charterAssistantId | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2244_KEY-741984_charterAssistantId | dirty 4 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 59c850836f14 2026-12-18T03:39:47 20261217_2244_KEY-741984_cleanupPrProof | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2244_KEY-741984_cleanupPrProof | dirty 7 | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d ec1a7cd60d3a 2026-12-18T04:02:34 20261217_2244_KEY-741984_mainRunStreamRed | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2244_KEY-741984_mainRunStreamRed | clean | turnover container (TURNOVER_NAME_RE)
+KEEP                 0.0d 3bead4ba5b4b 2026-12-18T04:03:09 20261217_2305_KEY-741984_watchdogBootStamp | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261217_2305_KEY-741984_watchdogBootStamp | dirty 2 | turnover container (TURNOVER_NAME_RE)
+KEEP                13.2d 452c01c48907 2026-12-05T00:23:26 wtgui/cssSplitReport-fed6d7 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/cssSplitReport-fed6d7 | clean | younger than 14 days (13.2 d)
+KEEP                 0.0d 3bead4ba5b4b 2026-12-18T04:03:09 wtgui/deliverableMarkerProof-312970 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/deliverableMarkerProof-312970 | clean | live run holds it (9d1aa4eb, running)
+KEEP                 0.1d e28353aa3ecc 2026-12-18T02:54:42 wtgui/dropCleanupTree-1f197f | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/dropCleanupTree-1f197f | clean | younger than 14 days (0.1 d)
+KEEP                10.3d 9530f3b8b0f2 2026-12-07T21:59:44 wtgui/gatewayProfilePlanReview-ac43c1 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/gatewayProfilePlanReview-ac43c1 | clean | younger than 14 days (10.3 d)
+KEEP                12.5d 7853e4ff0b26 2026-12-05T15:52:01 wtgui/initiativeDrive-be3bdb | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/initiativeDrive-be3bdb | clean | younger than 14 days (12.5 d)
+KEEP                 7.9d 2561c4848a69 2026-12-10T07:46:57 wtgui/inputKeystrokeAudit-feb2dc | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/inputKeystrokeAudit-feb2dc | clean | younger than 14 days (7.9 d)
+KEEP                 1.1d bda4a76d7a37 2026-12-17T01:08:35 fix/cached-boot-floor-rescan | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/kilo-pr-1282 | clean | younger than 14 days (1.1 d)
+KEEP                12.8d 16dfb162f4d6 2026-12-05T07:55:24 wtgui/memTierExternal-1f9435 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierExternal-1f9435 | clean | younger than 14 days (12.8 d)
+KEEP                12.8d b0b61fe0df32 2026-12-05T07:55:18 wtgui/memTierInternal-0deca7 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierInternal-0deca7 | clean | younger than 14 days (12.8 d)
+KEEP                12.5d 4b67263b3f09 2026-12-05T15:20:31 wtgui/memTierSynthesis-09364a | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/memTierSynthesis-09364a | clean | younger than 14 days (12.5 d)
+KEEP                 9.5d 4ded874360fd 2026-12-08T15:27:19 wtgui/planClauseCheck-df3746 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planClauseCheck-df3746 | clean | younger than 14 days (9.5 d)
+KEEP                10.1d 9d4e5250c729 2026-12-08T02:03:55 wtgui/planRecheck2-a23aa0 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck2-a23aa0 | clean | younger than 14 days (10.1 d)
+KEEP                10.1d 84ef6ff24319 2026-12-08T02:40:00 wtgui/planRecheck3-c52658 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck3-c52658 | clean | younger than 14 days (10.1 d)
+KEEP                 9.6d a0707fa43040 2026-12-08T14:57:22 wtgui/planRecheck4-1f9da9 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/planRecheck4-1f9da9 | clean | younger than 14 days (9.6 d)
+KEEP                10.3d a426ff442fe4 2026-12-07T21:41:17 wtgui/pocGuidelinesSpawnRepair-f89d51 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/pocGuidelinesSpawnRepair-f89d51 | clean | younger than 14 days (10.3 d)
+KEEP                12.0d dc181caf9c86 2026-12-06T04:20:22 wtgui/recheckQueueHeight-b2fdb4 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/recheckQueueHeight-b2fdb4 | clean | younger than 14 days (12.0 d)
+KEEP                 8.3d 9dfae7f207e0 2026-12-09T20:34:34 wtgui/repoIdentityGuard-78c1c5 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/repoIdentityGuard-78c1c5 | clean | younger than 14 days (8.3 d)
+KEEP                 3.2d 23fdb5733434 2026-12-14T22:48:59 wtgui/researchDoesSessionCounterStayRightWhen-0f4a67 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/researchDoesSessionCounterStayRightWhen-0f4a67 | clean | younger than 14 days (3.2 d)
+KEEP                 1.2d 013c223cde4f 2026-12-16T22:17:19 wtgui/researchTypingAgentSComposerSometimes-d7452e | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/researchTypingAgentSComposerSometimes-d7452e | clean | younger than 14 days (1.2 d)
+KEEP                12.0d 099ab7825700 2026-12-06T05:05:42 wtgui/reviewBoardHeader-17c4da | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewBoardHeader-17c4da | clean | younger than 14 days (12.0 d)
+KEEP                11.3d 6f538128efe8 2026-12-06T20:41:33 wtgui/reviewContrastB-cdeaa2 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewContrastB-cdeaa2 | clean | younger than 14 days (11.3 d)
+KEEP                12.1d 0d2387c9e6d7 2026-12-06T02:45:27 wtgui/reviewQueueTitle-9fd215 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/reviewQueueTitle-9fd215 | clean | younger than 14 days (12.1 d)
+KEEP                 8.9d 36d1e182c010 2026-12-09T05:32:47 wtgui/spawnLiveProof-59e155 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/spawnLiveProof-59e155 | clean | younger than 14 days (8.9 d)
+KEEP                12.5d 5e15aaf308f0 2026-12-05T17:04:34 wtgui/uiuxAudit-fb205e | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/uiuxAudit-fb205e | clean | younger than 14 days (12.5 d)
+KEEP                 0.1d 32984e040d01 2026-12-18T02:59:18 wtgui/worktreeJudge-5e3709 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/worktreeJudge-5e3709 | clean | younger than 14 days (0.1 d)
+KEEP                 0.1d 4bb2830a602d 2026-12-18T02:34:12 wtgui/worktreeReap-ae7045 | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/worktreeReap-ae7045 | clean | younger than 14 days (0.1 d)
+KEEP                 0.1d a931bb5ff7bd 2026-12-18T02:41:28 wtgui/worktreeTriage-3e4dbf | C:/ProjectDevelopment/agent-worktree-gui/.worktrees/worktreeTriage-3e4dbf | clean | younger than 14 days (0.1 d)
+
+counts: seen 69, PROVABLE 0 (0 with a dirty copy, exported first), EXPORT_THEN_REMOVE 0, KEEP 69 (younger 27, protected 40, live 1, primary/own 1, other 0)
+removed 0 tree(s), exported 0, failed 0, branches 103 -&gt; 103
+pruned 0 stale record(s), 69 tree(s) remain registered
+state: 138 record(s) removed across 6 store(s) in C:\Users\roper\.wag\state
+EXIT=0</pre>
+
+<h2>The export folder: C:/ProjectDevelopment/worktree-exports/2026-12-18/</h2>
+<p>28 folders, 805 MB, each holding <code>diff.patch</code> (<code>git diff origin/main</code>, committed and
+uncommitted), <code>untracked.tar</code> (exactly the files <code>git status</code> calls untracked) and a
+<code>README.md</code> naming branch, tip sha, tree path, the commit date the age was measured from, and a count line.
+Nothing here was written by hand.</p>
+<table><thead><tr><th>branch</th><th>tip sha at export</th><th>folder</th></tr></thead><tbody><tr><td>wtgui/capsAndTitles-6f6969</td><td><code>a555916608db</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\capsAndTitles-6f6969</code></td></tr><tr><td>wtgui/charterResolver-ab5b22</td><td><code>53f646891a54</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\charterResolver-ab5b22</code></td></tr><tr><td>wtgui/clarifyAskOwner-8a66c2</td><td><code>819fc30f5524</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\clarifyAskOwner-8a66c2</code></td></tr><tr><td>wtgui/clarifyAskOwnerDesign-0b0d6e</td><td><code>d2d32f6a7568</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\clarifyAskOwnerDesign-0b0d6e</code></td></tr><tr><td>wtgui/cleanupInventoryRunCleanupChipPlanRead-adc676</td><td><code>6ebe80f9a22a</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\cleanupInventoryRunCleanupChipPlanRead-adc676</code></td></tr><tr><td>wtgui/codeReviewPlan-82ef8b</td><td><code>9b8176544eb0</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\codeReviewPlan-82ef8b</code></td></tr><tr><td>wtgui/counts-strip-stub-table-ea7906</td><td><code>24b150399be9</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\counts-strip-stub-table-ea7906</code></td></tr><tr><td>wtgui/css-surface-pipeline-window-593f9f</td><td><code>7a997f77a57c</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\css-surface-pipeline-window-593f9f</code></td></tr><tr><td>wtgui/cutReceipt-8a55fa</td><td><code>4538bbaa2c46</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\cutReceipt-8a55fa</code></td></tr><tr><td>wtgui/fanoutDrive-03f9e1</td><td><code>15ecbee594ad</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\fanoutDrive-03f9e1</code></td></tr><tr><td>wtgui/fix-console-corner-second-defect-351a8b</td><td><code>d84346c78f9f</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\fix-console-corner-second-defect-351a8b</code></td></tr><tr><td>wtgui/fix-folded-thought-row-flicker-while-4e2781</td><td><code>a4c1f805b8f7</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\fix-folded-thought-row-flicker-while-4e2781</code></td></tr><tr><td>wtgui/guard-the-full-suite-and-tell-every-527579</td><td><code>dbfa477cda95</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\guard-the-full-suite-and-tell-every-527579</code></td></tr><tr><td>wtgui/implement-row-402-landing-brief-492ab8</td><td><code>ef80d92d1a0a</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\implement-row-402-landing-brief-492ab8</code></td></tr><tr><td>wtgui/integrationAgent-a27588</td><td><code>3badfc04b0f0</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\integrationAgent-a27588</code></td></tr><tr><td>wtgui/land-finished-work-do-not-redo-it-ff32b7</td><td><code>5714dad3365f</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\land-finished-work-do-not-redo-it-ff32b7</code></td></tr><tr><td>wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf</td><td><code>7bfd5c298f12</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\makeClarifyCardNoMultipleChoiceOptions-ef61cf</code></td></tr><tr><td>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</td><td><code>144ca5ef7a91</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\review-non-dal-java-for-dmr-44710-8e2a6b</code></td></tr><tr><td>wtgui/reviewKindDone-39fc96</td><td><code>21c6c6c0ea0b</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\reviewKindDone-39fc96</code></td></tr><tr><td>wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</td><td><code>2eb370c686a2</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</code></td></tr><tr><td>wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</td><td><code>036e1e794bac</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\row-677-detail-is-in-the-queue-file-f1cbe5</code></td></tr><tr><td>wtgui/row-797-read-its-full-detail-in-wag-2a17b1</td><td><code>8ff3651b483e</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\row-797-read-its-full-detail-in-wag-2a17b1</code></td></tr><tr><td>wtgui/spawnFromFix-82d0d8</td><td><code>5a6f469bc360</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\spawnFromFix-82d0d8</code></td></tr><tr><td>wtgui/submitBringNewTurnViewNewestPageFivePlus-911d8b</td><td><code>e067cabeb3f8</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\submitBringNewTurnViewNewestPageFivePlus-911d8b</code></td></tr><tr><td>wtgui/surface-2-of-15-c0b17a</td><td><code>1a00d58a494a</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\surface-2-of-15-c0b17a</code></td></tr><tr><td>wtgui/sweep-two-finished-trees-their-work-is-c379d1</td><td><code>7142af58adf6</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\sweep-two-finished-trees-their-work-is-c379d1</code></td></tr><tr><td>wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731</td><td><code>5d4ba56059bf</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\testBoardLookupsTestJsFails3TestsMain-1f2731</code></td></tr><tr><td>wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</td><td><code>59938801555f</code></td><td><code>C:\ProjectDevelopment\worktree-exports\2026-12-18\wtgui\two-worktrees-still-hold-the-pre-rebase-adde05</code></td></tr></tbody></table>
+<h3>The trees that were removed, anchored on the sha</h3>
+<table><thead><tr><th>branch</th><th>tip sha</th><th>tree folder</th></tr></thead><tbody><tr><td>wtgui/capsAndTitles-6f6969</td><td><code>a555916608db</code></td><td><code>capsAndTitles-6f6969</code></td></tr><tr><td>wtgui/charterResolver-ab5b22</td><td><code>53f646891a54</code></td><td><code>charterResolver-ab5b22</code></td></tr><tr><td>wtgui/clarifyAskOwner-8a66c2</td><td><code>819fc30f5524</code></td><td><code>clarifyAskOwner-8a66c2</code></td></tr><tr><td>wtgui/clarifyAskOwnerDesign-0b0d6e</td><td><code>d2d32f6a7568</code></td><td><code>clarifyAskOwnerDesign-0b0d6e</code></td></tr><tr><td>wtgui/cleanupInventoryRunCleanupChipPlanRead-adc676</td><td><code>6ebe80f9a22a</code></td><td><code>cleanupInventoryRunCleanupChipPlanRead-adc676</code></td></tr><tr><td>wtgui/codeReviewPlan-82ef8b</td><td><code>9b8176544eb0</code></td><td><code>codeReviewPlan-82ef8b</code></td></tr><tr><td>wtgui/counts-strip-stub-table-ea7906</td><td><code>24b150399be9</code></td><td><code>row-795-read-its-full-detail-in-wag-34a833</code></td></tr><tr><td>wtgui/css-surface-pipeline-window-593f9f</td><td><code>7a997f77a57c</code></td><td><code>read-row-733-s-detail-first-593f9f</code></td></tr><tr><td>wtgui/cutReceipt-8a55fa</td><td><code>4538bbaa2c46</code></td><td><code>cutReceipt-8a55fa</code></td></tr><tr><td>wtgui/fanoutDrive-03f9e1</td><td><code>15ecbee594ad</code></td><td><code>fanoutDrive-03f9e1</code></td></tr><tr><td>wtgui/fix-console-corner-second-defect-351a8b</td><td><code>d84346c78f9f</code></td><td><code>fix-console-corner-second-defect-351a8b</code></td></tr><tr><td>wtgui/fix-folded-thought-row-flicker-while-4e2781</td><td><code>a4c1f805b8f7</code></td><td><code>the-reader-reports-a-bug-in-the-agent-4e2781</code></td></tr><tr><td>wtgui/guard-the-full-suite-and-tell-every-527579</td><td><code>dbfa477cda95</code></td><td><code>guard-the-full-suite-and-tell-every-527579</code></td></tr><tr><td>wtgui/implement-row-402-landing-brief-492ab8</td><td><code>ef80d92d1a0a</code></td><td><code>row-402-is-the-complete-brief-and-its-492ab8</code></td></tr><tr><td>wtgui/initiatives-the-branch-name-links-to-its-67f4d5</td><td><code>6f4bb1e9ce2e</code></td><td><code>initiatives-the-branch-name-links-to-its-67f4d5</code></td></tr><tr><td>wtgui/integrationAgent-a27588</td><td><code>3badfc04b0f0</code></td><td><code>integrationAgent-a27588</code></td></tr><tr><td>wtgui/land-finished-work-do-not-redo-it-ff32b7</td><td><code>5714dad3365f</code></td><td><code>land-finished-work-do-not-redo-it-ff32b7</code></td></tr><tr><td>wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf</td><td><code>7bfd5c298f12</code></td><td><code>makeClarifyCardNoMultipleChoiceOptions-ef61cf</code></td></tr><tr><td>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</td><td><code>144ca5ef7a91</code></td><td><code>review-non-dal-java-for-dmr-44710-8e2a6b</code></td></tr><tr><td>wtgui/reviewKindDone-39fc96</td><td><code>21c6c6c0ea0b</code></td><td><code>reviewKindDone-39fc96</code></td></tr><tr><td>wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</td><td><code>2eb370c686a2</code></td><td><code>rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</code></td></tr><tr><td>wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</td><td><code>036e1e794bac</code></td><td><code>row-677-detail-is-in-the-queue-file-f1cbe5</code></td></tr><tr><td>wtgui/row-797-read-its-full-detail-in-wag-2a17b1</td><td><code>8ff3651b483e</code></td><td><code>row-797-read-its-full-detail-in-wag-2a17b1</code></td></tr><tr><td>wtgui/spawnFromFix-82d0d8</td><td><code>5a6f469bc360</code></td><td><code>spawnFromFix-82d0d8</code></td></tr><tr><td>wtgui/submitBringNewTurnViewNewestPageFivePlus-911d8b</td><td><code>e067cabeb3f8</code></td><td><code>submitBringNewTurnViewNewestPageFivePlus-911d8b</code></td></tr><tr><td>wtgui/surface-2-of-15-c0b17a</td><td><code>1a00d58a494a</code></td><td><code>surface-2-of-15-c0b17a</code></td></tr><tr><td>wtgui/sweep-two-finished-trees-their-work-is-c379d1</td><td><code>7142af58adf6</code></td><td><code>sweep-two-finished-trees-their-work-is-c379d1</code></td></tr><tr><td>wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731</td><td><code>5d4ba56059bf</code></td><td><code>testBoardLookupsTestJsFails3TestsMain-1f2731</code></td></tr><tr><td>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</td><td><code>1f4d902a4fb4</code></td><td><code>two-fixes-to-the-collision-card-in-this-6093c5</code></td></tr><tr><td>wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</td><td><code>59938801555f</code></td><td><code>two-worktrees-still-hold-the-pre-rebase-adde05</code></td></tr></tbody></table>
+
+<h2>The state records that pointed at them</h2>
+<p>The state directory was grepped for each removed tree's path and for the thread slugs its records carried. 138
+records went across 6 stores, each file backed up into <code>backups/</code> before it was rewritten, each rewrite a
+temp file plus rename. Read back after the write: no record in any of the six still names a removed tree.</p>
+<table><thead><tr><th>store</th><th>records removed</th></tr></thead><tbody><tr><td><code>todos.json</code></td><td>27</td></tr>
+<tr><td><code>tree-names.json</code></td><td>28</td></tr>
+<tr><td><code>descriptions.json</code></td><td>28</td></tr>
+<tr><td><code>parents.json</code></td><td>1</td></tr>
+<tr><td><code>pipeline-records.json</code></td><td>26</td></tr>
+<tr><td><code>push-guard.json</code></td><td>28</td></tr></tbody></table>
+<h3>Reported, and deliberately NOT cleared</h3>
+<p>Five stores still hold records that name a removed tree. They are named here rather than silently scrubbed:</p>
+<ul><li><code>collisions.json</code>: 40 record</li><li><code>initiatives-cache.json</code>: 12 record</li><li><code>initiatives.json</code>: 13 record</li><li><code>permissions-history.json</code>: 1 record</li><li><code>releases.json</code>: 3 record</li></ul>
+<ul>
+<li><code>initiatives.json</code> is written ONLY by the panel's own routes - a hand write would drop the actor and the
+time from the initiative's history, so this tool refuses to touch it. Removing a reaped tree from an initiative is a
+panel action, not a script's.</li>
+<li><code>collisions.json</code>, <code>releases.json</code>, <code>permissions-history.json</code> and
+<code>initiatives-cache.json</code> are logs and caches whose shapes this tool does not model; guessing at an unknown
+shape is how a scrub deletes something nobody asked it to. Each dies on its own next write or next cache refresh.</li>
+</ul>
+
+<h2>What was skipped, and what is not proven</h2>
+<ul>
+<li><b>41 turnover containers kept, 21 of them older than 14 days.</b> The row's hard rule protects a turnover
+container by name, and this row's own tree is one. They are listed in the dry run above with their shas, so a later
+pass can decide them with the reader's explicit say-so.</li>
+<li><b>27 trees younger than 14 days kept</b>, as the reader ordered, including the three housekeeping trees from rows
+1213/1215/1219.</li>
+<li><b>One detached tree kept</b> (<code>20261217_2158_KEY-741984_deliverAgeClarify</code>, sha <code>daf4af1a1357</code>):
+no branch to delete with it, and a live run holds it.</li>
+<li><b>The project's browser gate (<code>npm run verify:row-chips</code>) was NOT run in this budget.</b> What was run
+is the new suite: <code>node --test test/worktree-reap.test.js</code>, 9 of 9 passing, on throwaway repositories only.
+That is the case this landing does not prove.</li>
+<li><b>No export was verified by re-applying it.</b> The patches and tars were written by git and tar and their
+presence and sizes were checked; nobody has restored one into a fresh tree.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre>node tools/worktree-reap.mjs --export-root C:/ProjectDevelopment/worktree-exports/2026-12-18
+node tools/worktree-reap.mjs --apply --export-root C:/ProjectDevelopment/worktree-exports/2026-12-18
+node tools/worktree-reap.mjs --apply --resume-from &lt;the killed run's log&gt;   # only after an interrupted pass
+node --test test/worktree-reap.test.js</pre>
+
+</div></body></html>

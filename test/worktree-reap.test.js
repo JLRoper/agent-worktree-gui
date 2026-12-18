@@ -1,0 +1,452 @@
+// THE BULK REAPER: the guards, the export, the removal and the state records, on throwaway repositories.
+//
+// Why this test exists at all: the tool deletes trees, and the only thing that makes a delete safe is the export
+// written BEFORE it. So the fixture is built to make each verdict reachable in one repo - an old clean tree with no
+// PR, an old DIRTY tree holding one uncommitted edit and one untracked file, a young tree, a turnover container, a
+// tree a merged PR proves, and a tree a live job holds - and the assertions are on the artefacts: the patch folder's
+// three files, the tree that is gone, the branch that is gone, the young tree that is still standing, and the state
+// records that no longer name the removed trees.
+//
+// Throwaway repositories under the OS temp dir; nothing here touches this checkout, the panel or its state.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { configureRepo, git, GIT_TEST_ENV, ROOT } from "../tools/panel-testkit.mjs";
+import {
+  countsOf,
+  exportDirFor,
+  formatRow,
+  githubCoordsFromRemote,
+  grepState,
+  makeRunner,
+  makeTargets,
+  parseArgs,
+  parseWorktreeList,
+  reap,
+  verdictFor,
+  VERDICT,
+} from "../tools/worktree-reap.mjs";
+
+const slash = (p) => String(p).replace(/\\/g, "/");
+const NOW = new Date("2026-12-18T03:00:00.000Z");
+const OLD = { GIT_AUTHOR_DATE: "2026-11-28T09:00:00-05:00", GIT_COMMITTER_DATE: "2026-11-28T09:00:00-05:00" };
+const OLDER = { GIT_AUTHOR_DATE: "2026-11-18T09:00:00-05:00", GIT_COMMITTER_DATE: "2026-11-18T09:00:00-05:00" };
+const YOUNG = { GIT_AUTHOR_DATE: "2026-12-16T09:00:00-05:00", GIT_COMMITTER_DATE: "2026-12-16T09:00:00-05:00" };
+
+const roots = [];
+function scratch(prefix) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), `wtgui-reap-${prefix}-`));
+  roots.push(dir);
+  return dir;
+}
+test.after(() => {
+  for (const dir of roots) {
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {
+      /* a locked worktree left on disk is the OS's problem, not the suite's */
+    }
+  }
+});
+
+function commit(repo, file, text, message, dates = null) {
+  const full = path.join(repo, file);
+  mkdirSync(path.dirname(full), { recursive: true });
+  writeFileSync(full, text);
+  git(repo, ["add", "--", file]);
+  git(repo, ["commit", "-q", "-m", message], dates ? { env: { ...GIT_TEST_ENV, ...dates } } : undefined);
+}
+
+function initRepo(prefix) {
+  const repo = scratch(prefix);
+  git(repo, ["init", "-q", "-b", "main"]);
+  configureRepo(repo);
+  commit(repo, "README.md", "the fixture\n", "the first commit", OLDER);
+  return repo;
+}
+
+function addTree(repo, name, branch, dates) {
+  const tree = path.join(repo, ".worktrees", name);
+  git(repo, ["worktree", "add", "-q", "-b", branch, tree, "main"]);
+  commit(tree, `${name}.txt`, `${name}\n`, `work in ${name}`, dates);
+  return slash(tree);
+}
+
+function headOf(tree) {
+  return git(tree, ["rev-parse", "HEAD"]);
+}
+
+// ---- the pure decisions -----------------------------------------------------------------------------------------
+
+test("parseWorktreeList reads the branch, the tip, a lock and a detached tree", () => {
+  const text = [
+    "worktree C:/repo",
+    "HEAD 1111111111111111111111111111111111111111",
+    "branch refs/heads/main",
+    "",
+    "worktree C:/repo/.worktrees/one",
+    "HEAD 2222222222222222222222222222222222222222",
+    "branch refs/heads/wtgui/one-abcdef",
+    "",
+    "worktree C:/repo/.worktrees/two",
+    "HEAD 3333333333333333333333333333333333333333",
+    "detached",
+    "",
+    "worktree C:/repo/.worktrees/three",
+    "HEAD 4444444444444444444444444444444444444444",
+    "branch refs/heads/wtgui/three-abcdef",
+    "locked the reader is reading it",
+    "",
+  ].join("\n");
+  const rows = parseWorktreeList(text);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[0].path, "C:/repo");
+  assert.equal(rows[0].branch, "main");
+  assert.equal(rows[1].branch, "wtgui/one-abcdef");
+  assert.equal(rows[1].head, "2222222222222222222222222222222222222222");
+  assert.equal(rows[2].branch, null);
+  assert.equal(rows[2].detached, true);
+  assert.equal(rows[3].locked, true);
+  assert.equal(rows[3].lockReason, "the reader is reading it");
+});
+
+test("verdictFor: age gates candidacy, then the proof decides whether an export is written", () => {
+  const base = { path: "C:/repo/.worktrees/t", branch: "wtgui/t", ageDays: 20, proof: null };
+  const ctx = { primary: "C:/repo", defaultBranch: "main", olderThanDays: 14 };
+  assert.equal(verdictFor(base, ctx).verdict, VERDICT.EXPORT);
+  assert.equal(verdictFor({ ...base, proof: { number: 9 } }, ctx).verdict, VERDICT.PROVABLE);
+  // younger than the cutoff wins over a merged PR: the reader's rule leaves the young ones for a later pass
+  assert.equal(verdictFor({ ...base, ageDays: 3, proof: { number: 9 } }, ctx).verdict, VERDICT.KEEP);
+  assert.match(verdictFor({ ...base, ageDays: 3 }, ctx).why, /younger than 14 days/);
+  assert.equal(verdictFor({ ...base, path: "C:/repo" }, ctx).verdict, VERDICT.KEEP);
+  assert.equal(verdictFor({ ...base, branch: "main" }, ctx).verdict, VERDICT.KEEP);
+  assert.match(verdictFor({ ...base, branch: "20261201_0140_TASK-853_oldContainer" }, ctx).why, /turnover container/);
+  assert.equal(verdictFor({ ...base, locked: true }, ctx).verdict, VERDICT.KEEP);
+  assert.equal(verdictFor({ ...base, branch: null }, ctx).verdict, VERDICT.KEEP);
+  assert.equal(verdictFor({ ...base, ageDays: null }, ctx).verdict, VERDICT.KEEP);
+  const live = new Map([[slash(base.path).toLowerCase(), { id: "job1", status: "running" }]]);
+  assert.match(verdictFor(base, { ...ctx, liveByTree: live }).why, /live run holds it/);
+  assert.match(verdictFor(base, { ...ctx, ownPaths: [base.path + "/sub"] }).why, /standing in/);
+});
+
+test("countsOf and formatRow: the row is anchored on the sha, and the counts add up", () => {
+  const rows = [
+    { verdict: VERDICT.PROVABLE, branch: "wtgui/a", sha: "aaaaaaaaaaaaaaaa", ageDays: 20, why: "merged PR #1 is its head (branch name)" },
+    { verdict: VERDICT.EXPORT, branch: "wtgui/b", sha: "bbbbbbbbbbbbbbbb", ageDays: 18, why: "older than 14 days, no merged PR names it" },
+    { verdict: VERDICT.KEEP, branch: "wtgui/c", sha: "cccccccccccccccc", ageDays: 2, why: "younger than 14 days (2.0 d)" },
+    { verdict: VERDICT.KEEP, branch: "20261201_0140_TASK-1_cont", sha: "dddddddddddddddd", ageDays: 40, why: "turnover container (TURNOVER_NAME_RE)" },
+    { verdict: VERDICT.KEEP, branch: "wtgui/e", sha: "eeeeeeeeeeeeeeee", ageDays: 20, why: "live run holds it (job9, running)" },
+  ];
+  const counts = countsOf(rows);
+  assert.equal(counts.seen, 5);
+  assert.equal(counts.provable, 1);
+  assert.equal(counts.export_then_remove, 1);
+  assert.equal(counts.keep, 3);
+  assert.equal(counts.keep_younger, 1);
+  assert.equal(counts.keep_protected, 1);
+  assert.equal(counts.keep_live, 1);
+  const line = formatRow(rows[1]);
+  assert.match(line, /^EXPORT_THEN_REMOVE\s+18\.0d bbbbbbbbbbbb /);
+  assert.match(line, /wtgui\/b/);
+});
+
+test("exportDirFor nests a branch's slashes and githubCoordsFromRemote reads the ssh and https forms", () => {
+  assert.equal(slash(exportDirFor("C:/exports", "wtgui/one-abcdef")), "C:/exports/wtgui/one-abcdef");
+  assert.equal(slash(exportDirFor("C:/exports", "20261201_0140_TASK-853_x")), "C:/exports/20261201_0140_TASK-853_x");
+  assert.deepEqual(githubCoordsFromRemote("git@github.com:JLRoper/agent-worktree-gui.git"), { host: "github.com", owner: "JLRoper", repo: "agent-worktree-gui" });
+  assert.deepEqual(githubCoordsFromRemote("https://github.com/JLRoper/agent-worktree-gui"), { host: "github.com", owner: "JLRoper", repo: "agent-worktree-gui" });
+  assert.equal(githubCoordsFromRemote("C:/local/path"), null);
+});
+
+test("parseArgs defaults to the dry run and refuses an unknown option", () => {
+  const dry = parseArgs([]);
+  assert.equal(dry.apply, false);
+  assert.equal(dry.olderThanDays, 14);
+  assert.equal(parseArgs(["--apply", "--older-than-days", "30"]).olderThanDays, 30);
+  assert.equal(parseArgs(["--apply"]).apply, true);
+  assert.throws(() => parseArgs(["--nope"]), /unknown option/);
+  assert.throws(() => parseArgs(["--older-than-days", "soon"]), /number of days/);
+});
+
+test("makeTargets and grepState: a record that names the tree is found, a note that mentions it is not", () => {
+  const tree = "C:/repo/.worktrees/old-one";
+  const targets = makeTargets([{ path: tree, branch: "wtgui/old-one" }]);
+  assert.equal(targets.paths.has(slash(tree).toLowerCase()), true);
+  assert.equal(targets.branches.has("wtgui/old-one"), true);
+  const dir = scratch("grep");
+  const state = path.join(dir, "state");
+  mkdirSync(state, { recursive: true });
+  writeFileSync(
+    path.join(state, "known.json"),
+    JSON.stringify({ lists: { [`proj::${tree}`]: { key: `proj::${tree}`, path: tree } } }),
+  );
+  writeFileSync(
+    path.join(state, "notes.json"),
+    JSON.stringify({ notes: [{ text: `a run once worked in ${tree} and said so` }] }),
+  );
+  const found = grepState({ stateDir: state, targets });
+  assert.deepEqual(
+    found.map((hit) => hit.store),
+    ["known.json"],
+  );
+});
+
+// ---- the run, end to end ----------------------------------------------------------------------------------------
+
+function buildFixture() {
+  const repo = initRepo("e2e");
+  const trees = {
+    oldClean: addTree(repo, "old-clean", "wtgui/old-clean", OLD),
+    oldDirty: addTree(repo, "old-dirty", "wtgui/old-dirty", OLD),
+    young: addTree(repo, "young", "wtgui/young", YOUNG),
+    container: addTree(repo, "container", "20261120_0900_TASK-1_oldContainer", OLD),
+    proved: addTree(repo, "proved", "wtgui/proved", OLD),
+    provedDirty: addTree(repo, "proved-dirty", "wtgui/proved-dirty", OLD),
+    live: addTree(repo, "live", "wtgui/live", OLD),
+  };
+  // the dirty tree: one tracked edit and one untracked file, both of them the only copy
+  writeFileSync(path.join(trees.oldDirty, "old-dirty.txt"), "edited while dirty\n");
+  mkdirSync(path.join(trees.oldDirty, "notes"), { recursive: true });
+  writeFileSync(path.join(trees.oldDirty, "notes", "untracked.txt"), "only copy\n");
+  // the tips are read BEFORE the run: after a removal there is no tree to ask
+  const heads = Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, headOf(tree)]));
+  // a tree a merged PR proves, with an untracked file its PR never carried: it must still be exported
+  mkdirSync(path.join(trees.provedDirty, "scratch"), { recursive: true });
+  writeFileSync(path.join(trees.provedDirty, "scratch", "after-the-pr.txt"), "not in any commit\n");
+
+  const dir = scratch("state");
+  const exportRoot = path.join(dir, "exports-2026-12-18");
+  const stateDir = path.join(dir, "state");
+  mkdirSync(path.join(stateDir, "assistants", "assistant-9"), { recursive: true });
+  const threadOld = "wtgui-old-clean-123abc";
+  const threadYoung = "wtgui-young-456def";
+  writeFileSync(
+    path.join(stateDir, "jobs.json"),
+    JSON.stringify(
+      {
+        version: 1,
+        jobs: [
+          { id: "job-live", status: "running", worktreePath: trees.live, cwd: trees.live },
+          { id: "job-old", status: "done", worktreePath: trees.oldClean, cwd: trees.oldClean, thread: threadOld },
+          { id: "job-young", status: "done", worktreePath: trees.young, cwd: trees.young, thread: threadYoung },
+        ],
+      },
+      null,
+      2,
+    ),
+  );
+  writeFileSync(
+    path.join(stateDir, "todos.json"),
+    JSON.stringify({
+      version: 1,
+      lists: {
+        [`agent-worktree-gui::${trees.oldClean}`]: { key: `agent-worktree-gui::${trees.oldClean}`, path: trees.oldClean, items: [] },
+        [`agent-worktree-gui::${trees.young}`]: { key: `agent-worktree-gui::${trees.young}`, path: trees.young, items: [] },
+      },
+    }),
+  );
+  writeFileSync(
+    path.join(stateDir, "tree-cache.json"),
+    JSON.stringify({ version: 1, trees: [{ path: trees.oldClean, branch: "wtgui/old-clean" }, { path: trees.young, branch: "wtgui/young" }] }),
+  );
+  writeFileSync(
+    path.join(stateDir, "branch-parents.json"),
+    JSON.stringify({
+      [`tree:${slash(trees.oldClean).toLowerCase()}`]: { parent: "main", branch: "wtgui/old-clean", tree: trees.oldClean },
+      [`tree:${slash(trees.young).toLowerCase()}`]: { parent: "main", branch: "wtgui/young", tree: trees.young },
+    }),
+  );
+  writeFileSync(path.join(stateDir, "thread-models.json"), JSON.stringify({ [threadOld]: "a-model", [threadYoung]: "a-model" }));
+  writeFileSync(
+    path.join(stateDir, "deliverables.json"),
+    JSON.stringify({
+      version: 1,
+      entries: [
+        { seq: 1, kind: "file", target: `${trees.oldClean}/docs/report.html`, treePath: trees.oldClean, branch: "wtgui/old-clean", thread: threadOld },
+        { seq: 2, kind: "file", target: `${trees.young}/docs/report.html`, treePath: trees.young, branch: "wtgui/young", thread: threadYoung },
+      ],
+    }),
+  );
+  writeFileSync(
+    path.join(stateDir, "assistants", "assistant-9", "queue.json"),
+    JSON.stringify(
+      {
+        nextId: 3,
+        tasks: [
+          { id: 1, state: "done", title: "the old one", worktree: trees.oldClean, thread: threadOld },
+          { id: 2, state: "running", title: "the live one", worktree: trees.live, thread: "wtgui-live-789ghi" },
+        ],
+      },
+      null,
+      2,
+    ),
+  );
+
+  const merged = {
+    ok: true,
+    total: 2,
+    byName: new Map([
+      ["wtgui/proved", [{ number: 901, sha: headOf(trees.proved), branch: "wtgui/proved" }]],
+      ["wtgui/proved-dirty", [{ number: 902, sha: headOf(trees.provedDirty), branch: "wtgui/proved-dirty" }]],
+    ]),
+    bySha: new Map(),
+    error: null,
+  };
+  return { repo, trees, heads, dir, exportRoot, stateDir, merged, threadOld, threadYoung };
+}
+
+test("the dry run writes nothing, prints one anchored line per tree, and names the counts", () => {
+  const fixture = buildFixture();
+  const out = execFileSync(
+    process.execPath,
+    [
+      path.join(ROOT, "tools", "worktree-reap.mjs"),
+      "--repo",
+      fixture.repo,
+      "--state-dir",
+      fixture.stateDir,
+      "--export-root",
+      fixture.exportRoot,
+      "--no-prs",
+      "--older-than-days",
+      "14",
+    ],
+    { encoding: "utf8", env: { ...GIT_TEST_ENV } },
+  );
+  assert.match(out, /DRY RUN \(nothing written, nothing removed\)/);
+  assert.match(out, /counts: seen 8, PROVABLE 0 \(0 with a dirty copy, exported first\), EXPORT_THEN_REMOVE 4, KEEP 4/);
+  const line = out.split(/\r?\n/).find((l) => l.includes("wtgui/old-dirty"));
+  assert.ok(line, "the dirty tree has a line");
+  assert.match(line, new RegExp(`^EXPORT_THEN_REMOVE\\s+\\d+\\.\\dd ${headOf(fixture.trees.oldDirty).slice(0, 12)} `));
+  assert.equal(existsSync(fixture.exportRoot), false, "the dry run created no export folder");
+  for (const tree of Object.values(fixture.trees)) assert.equal(existsSync(tree), true, `${tree} still stands`);
+  assert.equal(
+    JSON.parse(readFileSync(path.join(fixture.stateDir, "jobs.json"), "utf8")).jobs.length,
+    3,
+    "the dry run scrubbed nothing",
+  );
+});
+
+test("the apply run exports before it removes, deletes the branches, keeps the young and the guarded, scrubs the state", async () => {
+  const fixture = buildFixture();
+  const run = makeRunner();
+  const result = await reap({
+    repo: fixture.repo,
+    stateDir: fixture.stateDir,
+    exportRoot: fixture.exportRoot,
+    olderThanDays: 14,
+    now: NOW,
+    apply: true,
+    readPrs: false,
+    mergedFixture: fixture.merged,
+    cwd: fixture.dir,
+    run,
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.failures));
+  const byBranch = Object.fromEntries(result.rows.map((row) => [row.branch, row]));
+  assert.equal(byBranch["wtgui/old-clean"].verdict, VERDICT.EXPORT);
+  assert.equal(byBranch["wtgui/old-dirty"].verdict, VERDICT.EXPORT);
+  assert.equal(byBranch["wtgui/proved"].verdict, VERDICT.PROVABLE);
+  assert.equal(byBranch["wtgui/proved-dirty"].verdict, VERDICT.PROVABLE);
+  assert.equal(byBranch["wtgui/young"].verdict, VERDICT.KEEP);
+  assert.equal(byBranch["20261120_0900_TASK-1_oldContainer"].verdict, VERDICT.KEEP);
+  assert.equal(byBranch["wtgui/live"].verdict, VERDICT.KEEP);
+  assert.equal(result.counts.seen, 8);
+  assert.equal(result.counts.provable, 2);
+  assert.equal(result.counts.provable_dirty, 1);
+  assert.equal(result.counts.export_then_remove, 2);
+  assert.equal(result.counts.keep, 4);
+
+  // the young, the container and the live tree are still standing, branch and all
+  for (const tree of [fixture.trees.young, fixture.trees.container, fixture.trees.live]) {
+    assert.equal(existsSync(tree), true, `${tree} still stands`);
+    assert.ok(git(tree, ["rev-parse", "--abbrev-ref", "HEAD"]));
+  }
+  // the three candidates are gone, tree and branch
+  for (const tree of [fixture.trees.oldClean, fixture.trees.oldDirty, fixture.trees.proved, fixture.trees.provedDirty]) {
+    assert.equal(existsSync(tree), false, `${tree} is gone`);
+  }
+  const branches = git(fixture.repo, ["branch", "--format=%(refname:short)"]).split(/\r?\n/).filter(Boolean);
+  assert.deepEqual(branches.sort(), ["20261120_0900_TASK-1_oldContainer", "main", "wtgui/live", "wtgui/young"].sort());
+  assert.equal(result.branchesBefore, 8);
+  assert.equal(result.branchesAfter, 4);
+
+  // the dirty tree has its three files, and the untracked one is in the tar
+  const dirtyDir = exportDirFor(fixture.exportRoot, "wtgui/old-dirty");
+  const patch = readFileSync(path.join(dirtyDir, "diff.patch"), "utf8");
+  assert.match(patch, /old-dirty\.txt/);
+  assert.match(patch, /edited while dirty/);
+  const readme = readFileSync(path.join(dirtyDir, "README.md"), "utf8");
+  assert.match(readme, /branch: `wtgui\/old-dirty`/);
+  assert.match(readme, new RegExp(`tip sha: \`${fixture.heads.oldDirty}\``));
+  assert.match(readme, /commit date: 2026-11-28T14:00:00/);
+  assert.match(readme, /captured: 1 changed file\(s\) in diff\.patch/);
+  const tarList = execFileSync("tar", ["-tf", "untracked.tar"], { encoding: "utf8", cwd: dirtyDir });
+  assert.match(tarList, /notes\/untracked\.txt/);
+
+  // the clean PROVABLE tree is removed with no export folder: the PR is its proof
+  assert.equal(existsSync(exportDirFor(fixture.exportRoot, "wtgui/proved")), false);
+  // the dirty PROVABLE tree was exported anyway: its untracked file is in no commit the PR landed
+  const provedDirtyDir = exportDirFor(fixture.exportRoot, "wtgui/proved-dirty");
+  assert.equal(existsSync(provedDirtyDir), true);
+  const provedDirtyTar = execFileSync("tar", ["-tf", "untracked.tar"], { encoding: "utf8", cwd: provedDirtyDir });
+  assert.match(provedDirtyTar, /scratch\/after-the-pr\.txt/);
+  assert.equal(existsSync(exportDirFor(fixture.exportRoot, "wtgui/old-clean")), true);
+
+  // the state records that named the removed trees are gone; the young tree's are not
+  const todos = JSON.parse(readFileSync(path.join(fixture.stateDir, "todos.json"), "utf8"));
+  assert.deepEqual(Object.keys(todos.lists), [`agent-worktree-gui::${fixture.trees.young}`]);
+  const jobs = JSON.parse(readFileSync(path.join(fixture.stateDir, "jobs.json"), "utf8"));
+  assert.deepEqual(jobs.jobs.map((job) => job.id).sort(), ["job-live", "job-young"]);
+  const models = JSON.parse(readFileSync(path.join(fixture.stateDir, "thread-models.json"), "utf8"));
+  assert.deepEqual(Object.keys(models), [fixture.threadYoung]);
+  const parents = JSON.parse(readFileSync(path.join(fixture.stateDir, "branch-parents.json"), "utf8"));
+  assert.deepEqual(Object.keys(parents), [`tree:${slash(fixture.trees.young).toLowerCase()}`]);
+  const cache = JSON.parse(readFileSync(path.join(fixture.stateDir, "tree-cache.json"), "utf8"));
+  assert.deepEqual(cache.trees.map((t) => t.path), [fixture.trees.young]);
+  const deliverables = JSON.parse(readFileSync(path.join(fixture.stateDir, "deliverables.json"), "utf8"));
+  assert.deepEqual(deliverables.entries.map((e) => e.treePath), [fixture.trees.young]);
+  const queue = JSON.parse(readFileSync(path.join(fixture.stateDir, "assistants", "assistant-9", "queue.json"), "utf8"));
+  assert.deepEqual(queue.tasks.map((t) => t.id), [2], "the finished row for the removed tree went, the live row stayed");
+  assert.equal(result.scrub.records > 0, true);
+  assert.deepEqual(result.scrub.leftover, [], "nothing in the state directory still names a removed tree");
+
+  // and the tree list itself: seven seen, four standing
+  const listed = parseWorktreeList(git(fixture.repo, ["worktree", "list", "--porcelain"]));
+  assert.equal(listed.length, 4);
+  assert.equal(result.prune.pruned, true);
+});
+
+test("an export that fails keeps its tree and is reported by name", async () => {
+  const repo = initRepo("fail");
+  const tree = addTree(repo, "old-one", "wtgui/old-one", OLD);
+  const dir = scratch("fail-state");
+  const stateDir = path.join(dir, "state");
+  mkdirSync(stateDir, { recursive: true });
+  // the export root is a FILE, so no folder can be created under it: this is the failure the run must survive
+  const exportRoot = path.join(dir, "exports");
+  writeFileSync(exportRoot, "not a directory\n");
+  const result = await reap({
+    repo,
+    stateDir,
+    exportRoot,
+    olderThanDays: 14,
+    now: NOW,
+    apply: true,
+    readPrs: false,
+    cwd: dir,
+    run: makeRunner(),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.removed.length, 0);
+  assert.equal(result.failures.length, 1);
+  assert.equal(result.failures[0].branch, "wtgui/old-one");
+  assert.equal(result.failures[0].stage, "export");
+  assert.match(result.failures[0].error, /could not create/);
+  assert.equal(existsSync(tree), true, "a tree whose export failed is not removed");
+  assert.ok(git(repo, ["rev-parse", "--verify", "--quiet", "refs/heads/wtgui/old-one"]));
+});
