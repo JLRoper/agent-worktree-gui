@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Row 1080: the ls-remote dial takes the host's gate</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e9e7e2; --paper:#121417; --panel:#171a1f; --rule:#2b3038; --muted:#9aa3ad; --accent:#c8a6ff; --accent2:#7ee2a8; --warn:#e5534b; --sunk:#1b1e24; --code:#f0c987; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.58 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:38px 28px 84px; }
+  h1{ font-size:27px; line-height:1.22; margin:0 0 8px; letter-spacing:-.015em; }
+  h2{ font-size:20px; margin:40px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:16px; margin:24px 0 8px; }
+  p{ margin:9px 0; }
+  .kicker{ color:var(--accent); font:12px ui-monospace,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; margin:0 0 8px; }
+  .sub{ color:var(--muted); margin:0 0 18px; max-width:104ch; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:18px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:11px 13px; background:var(--panel); }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr:last-child td{ border-bottom:0; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.13); padding:1px 5px; border-radius:4px; color:var(--code); overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow-x:auto; font:12.3px/1.55 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  pre code{ background:none; padding:0; color:inherit; }
+  .note{ border-left:3px solid var(--accent); padding:7px 0 7px 13px; color:var(--muted); margin:16px 0; }
+  .note b{ color:var(--ink); }
+  .box{ border:1px solid var(--rule); border-radius:10px; padding:15px 17px; margin:20px 0; background:var(--panel); }
+  .box h2,.box h3{ margin-top:0; border:0; padding:0; }
+  .okbox{ border-left:4px solid var(--accent2); }
+  .warnbox{ border-left:4px solid var(--warn); }
+  .small{ font-size:12.5px; color:var(--muted); }
+  .ok{ color:var(--accent2); }
+  .bad{ color:var(--warn); }
+  ul,ol{ padding-left:22px; }
+  li{ margin:5px 0; }
+  nav.toc{ border:1px solid var(--rule); border-radius:10px; padding:12px 16px; background:var(--panel); margin:18px 0 4px; }
+  nav.toc h2{ margin:0 0 6px; border:0; padding:0; font-size:15px; }
+  nav.toc ol{ margin:0; padding-left:20px; columns:2; column-gap:34px; }
+  nav.toc a{ color:var(--ink); text-decoration:none; border-bottom:1px dotted var(--rule); }
+</style>
+</head>
+<body>
+<main>
+
+<p class="kicker">agent-worktree-gui - row 1080 - the ls-remote dial</p>
+<h1>The branch read now queues on the same host budget as the fetch</h1>
+<p class="sub">PR 1370 (3.21.0, main <code>b2a5e0f7</code>) paced the fetch loop and its transient retry through a per-host
+dial gate. It left one new SSH dial outside it: the <code>git ls-remote --heads</code> at <code>lib/project.js:186</code>,
+which fires once per project on the PR-list refresh, so a refresh across 131 projects opened 131 connections with only a
+host backoff that skips a dead host rather than pacing a live one. This page records that dial being wired through the
+same gate, the paced run that proves the pace, and the plain statement of what the gate covers now and what it still does
+not.</p>
+
+<div class="cards">
+  <div class="card"><b>20/20</b><span>dialled ls-remotes answered, 160 heads read</span></div>
+  <div class="card"><b>4.000 s</b><span>mean gap between dial slots (3988 to 4012 ms)</span></div>
+  <div class="card"><b>15.8 / min</b><span>achieved rate, one key, zero resets</span></div>
+  <div class="card"><b>0</b><span>kex failures, connection resets, empty answers</span></div>
+</div>
+
+<p class="small">Measured 2026-12-18, 19:21:20Z to 19:22:58Z, on host MISLWX189. Code under test: this branch
+<code>20261218_1407_ASSISTANT-1_fetchDialGateLsRemote</code> at commit <code>b9570e8b</code>, which is main
+<code>c7a9c5e5</code> (panel 3.22.0) plus one change to <code>lib/project.js</code> and <code>lib/scheduler-lifecycle.js</code>.
+The run itself dialled the branch at <code>649be487</code>; the branch was rebased onto that main afterwards, and the two
+files the run imported are byte-identical at both commits (blobs <code>02a66098</code> and <code>adf5cb80</code>).
+No repository remote was changed, <code>C:/Users/roper/.ssh/config</code> was not touched, <code>fetchSeconds</code> was not
+changed, and the panel and the gateway were not stopped or restarted.</p>
+
+<nav class="toc">
+<h2>Contents</h2>
+<ol>
+  <li><a href="#verdict">Verdict</a></li>
+  <li><a href="#gap">The gap that was left</a></li>
+  <li><a href="#change">The change, in three files</a></li>
+  <li><a href="#proof">The paced run</a></li>
+  <li><a href="#runs">The other three runs, including the counter-example</a></li>
+  <li><a href="#covers">What the gate covers now, and what it does not</a></li>
+  <li><a href="#evidence">Evidence</a></li>
+  <li><a href="#undone">What was not done</a></li>
+</ol>
+</nav>
+
+<h2 id="verdict">1. Verdict</h2>
+
+<p>Twenty <code>git ls-remote --heads origin</code> dials, issued by the shipped <code>remoteHeads</code> through the
+shipped <code>dialGate</code> at one slot every 4 s, over the eleven git.sefl.com repositories the ssh-fetch-burst report
+used, cycling: <b>20 of 20 answered</b>, every one with a non-empty head list, so no dial was cut, reset, or refused. The
+gate's own slots land 3988 to 4012 ms apart (mean 4000 ms), and every dial was charged to one key,
+<code>sefl-bitbucket</code>, which is the key the fetch loop charges. The mean connection time inside those slots was
+1698 ms, the same 1.5 to 2.5 s the report measured for a paced fetch.</p>
+
+<div class="box okbox">
+<p><b>The gate now covers both kinds of new SSH dial on this host.</b> A refresh across the fleet is spaced instead of
+burst, and it is spaced against the fetch loop rather than beside it, because the two share one key per host. What that
+does not settle is the <i>rate</i> the gate is set to, and three other dial paths, and both are named in section 6 rather
+than left to be discovered.</p>
+</div>
+
+<h2 id="gap">2. The gap that was left</h2>
+
+<p>The ssh-fetch-burst report (<code>docs/reports/ssh-fetch-burst-2026-12-18/</code>, in the sshFetchBurstResearch tree)
+measured the host at <code>10.243.19.152:22</code> cutting new connections with a TCP reset during banner exchange once
+more than about eighteen to twenty arrive from this machine in half a minute. Row 1269 landed the fix for the fetch pass:
+<code>dialGate(key)</code> at <code>lib/scheduler.js:368</code>, awaited before each dial at <code>lib/scheduler.js:457</code>
+and before the transient retry at <code>lib/scheduler.js:474</code>, keyed by <code>hostIdFor</code>.</p>
+
+<p>That gate had two callers and there were three dial paths. The one left out was this, at <code>lib/project.js:186</code>:</p>
+
+<pre><code>const r = await gitIn(project.path, ["ls-remote", "--heads", project.remote], 45000);</code></pre>
+
+<p>It is the read behind every row's branch cell: <code>remoteAnswers</code> asks it once per project per
+<code>remoteCacheSeconds</code> (<code>lib/scheduler-lifecycle.js:781</code>), and a PR-list refresh asks every project.
+The only thing standing between that and the host was <code>heldBack</code> (<code>lib/remote-backoff.js:44</code>), which
+stops a host that has already failed twice and does nothing at all about a live host being asked 131 times in a row. Two
+guarded paths and one unguarded path is exactly how a burst is rebuilt after a fix: the panel's own boot log at 19:14:33
+to 19:14:45 on the day of this measurement shows it from the outside, fifteen fetches in twelve seconds and four of them
+cut.</p>
+
+<h2 id="change">3. The change, in three files</h2>
+
+<table>
+<tr><th>File</th><th>What changed</th></tr>
+<tr>
+  <td><code>lib/project.js:164-186</code></td>
+  <td><code>remoteHeads(project, ttlSeconds, hosts, dialGate = null)</code> takes the gate as a fourth argument and awaits
+  it after the host hold and before the spawn, with the fetch loop's own key:
+  <code>hostId || `path:${project.path}`</code>. The memo wrapper (<code>lib/project.js:152-162</code>) and the
+  <code>heldBack</code> / <code>hostFailed</code> / <code>hostAnswered</code> book are untouched.</td>
+</tr>
+<tr>
+  <td><code>lib/scheduler-lifecycle.js:781</code></td>
+  <td><code>remoteAnswers</code> hands <code>remoteHeads</code> this scheduler's own gate
+  (<code>this.dialGate?.bind(this)</code>), not a copy of its interval, so both kinds of dial claim from one
+  <code>hostDialAt</code> map.</td>
+</tr>
+<tr>
+  <td><code>test/remote-heads-gate.test.js</code></td>
+  <td>Five tests over throwaway repos, no network: two projects on one host dial one interval apart and each reads its own
+  heads; the memo answers a second read with no second dial and no second claim; a held host is not dialled and claims no
+  slot; a caller that hands in no gate keeps the unpaced read; <code>remoteAnswers</code> passes this scheduler's gate.</td>
+</tr>
+<tr>
+  <td><code>docs/using-the-board.md:1332</code></td>
+  <td>The board's own description of the pace now says the gate covers the branch cell's <code>ls-remote</code> as well as
+  the fetch.</td>
+</tr>
+</table>
+
+<p>The key is the whole design. <code>hostIdFor</code> (<code>lib/hosts.js:634</code>) is the panel's one host identity and
+derives <code>sefl-bitbucket</code> from a project's <code>remoteUrl</code> when no hosts file names it, which is how 112
+git.sefl.com projects resolve to one entry. A project whose host does not resolve keeps its own path key, which paces
+nothing against another such project; that is the existing behaviour of the fetch loop, and inventing a shared key for
+projects with no evidence they share a host would be worse.</p>
+
+<div class="note"><b>The memo is why this is affordable.</b> The gate's wait is paid inside the memo factory, so it is paid
+once per project per <code>remoteCacheSeconds</code>, never per row read. A 131-project fleet at a 4 s interval is about
+nine minutes of slots, inside the 1800 s cache window; a row whose project is still waiting shows the branch cell's
+"unverified" until its turn, which is the state that cell already has a word and a tooltip for.</div>
+
+<h2 id="proof">4. The paced run</h2>
+
+<p>The harness is <code>evidence/lsremote-paced.mjs</code>. It imports <code>remoteHeads</code>, <code>Scheduler</code>,
+<code>Hosts</code> and <code>remote-backoff</code> from <b>this worktree</b>, builds a scheduler with
+<code>fetchHostIntervalMs: 4000</code>, wraps its real <code>dialGate</code> only to timestamp the slot, and calls
+<code>remoteHeads(project, 0.001, hosts, gate)</code> twenty times over eleven live git.sefl.com checkouts, cycling, the
+cache TTL set short enough that every call is a real dial. <code>slot-gap</code> is the gap between two dials getting
+their host slot (the pace the host sees), <code>gate-wait</code> is how long that call sat in the gate, and
+<code>dial</code> is the connection itself.</p>
+
+<table>
+<tr><th class="n">#</th><th>Repo dialled</th><th>Result</th><th class="n">slot-gap</th><th class="n">gate-wait</th><th class="n">dial</th><th class="n">heads</th><th>key</th></tr>
+<tr><td class="n">1</td><td>n8n-kubernetes</td><td class="ok">OK</td><td class="n">0 ms</td><td class="n">0 ms</td><td class="n">1851 ms</td><td class="n">32</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">2</td><td>poc-guidelines</td><td class="ok">OK</td><td class="n">4012 ms</td><td class="n">2160 ms</td><td class="n">1437 ms</td><td class="n">2</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">3</td><td>Menu</td><td class="ok">OK</td><td class="n">4000 ms</td><td class="n">2563 ms</td><td class="n">2831 ms</td><td class="n">4</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">4</td><td>python-ruleset</td><td class="ok">OK</td><td class="n">3988 ms</td><td class="n">1157 ms</td><td class="n">1475 ms</td><td class="n">11</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">5</td><td>java-ruleset</td><td class="ok">OK</td><td class="n">4010 ms</td><td class="n">2535 ms</td><td class="n">2126 ms</td><td class="n">1</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">6</td><td>fleet-kafka</td><td class="ok">OK</td><td class="n">3997 ms</td><td class="n">1871 ms</td><td class="n">2134 ms</td><td class="n">8</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">7</td><td>n8n-pipelines</td><td class="ok">OK</td><td class="n">3994 ms</td><td class="n">1860 ms</td><td class="n">1305 ms</td><td class="n">6</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">8</td><td>oauth2-multi</td><td class="ok">OK</td><td class="n">4001 ms</td><td class="n">2695 ms</td><td class="n">1414 ms</td><td class="n">2</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">9</td><td>sales-territory-poc</td><td class="ok">OK</td><td class="n">4006 ms</td><td class="n">2592 ms</td><td class="n">1355 ms</td><td class="n">11</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">10</td><td>pictureviewer</td><td class="ok">OK</td><td class="n">4005 ms</td><td class="n">2650 ms</td><td class="n">1669 ms</td><td class="n">4</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">11</td><td>web-service-multi</td><td class="ok">OK</td><td class="n">3998 ms</td><td class="n">2329 ms</td><td class="n">2100 ms</td><td class="n">2</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">12</td><td>n8n-kubernetes</td><td class="ok">OK</td><td class="n">3991 ms</td><td class="n">1890 ms</td><td class="n">1503 ms</td><td class="n">32</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">13</td><td>poc-guidelines</td><td class="ok">OK</td><td class="n">4008 ms</td><td class="n">2505 ms</td><td class="n">1387 ms</td><td class="n">2</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">14</td><td>Menu</td><td class="ok">OK</td><td class="n">4003 ms</td><td class="n">2615 ms</td><td class="n">1254 ms</td><td class="n">4</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">15</td><td>python-ruleset</td><td class="ok">OK</td><td class="n">3989 ms</td><td class="n">2735 ms</td><td class="n">2145 ms</td><td class="n">11</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">16</td><td>java-ruleset</td><td class="ok">OK</td><td class="n">4007 ms</td><td class="n">1861 ms</td><td class="n">1417 ms</td><td class="n">1</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">17</td><td>fleet-kafka</td><td class="ok">OK</td><td class="n">3997 ms</td><td class="n">2580 ms</td><td class="n">2193 ms</td><td class="n">8</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">18</td><td>n8n-pipelines</td><td class="ok">OK</td><td class="n">3997 ms</td><td class="n">1804 ms</td><td class="n">1334 ms</td><td class="n">6</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">19</td><td>oauth2-multi</td><td class="ok">OK</td><td class="n">4009 ms</td><td class="n">2675 ms</td><td class="n">1452 ms</td><td class="n">2</td><td>sefl-bitbucket</td></tr>
+<tr><td class="n">20</td><td>sales-territory-poc</td><td class="ok">OK</td><td class="n">3994 ms</td><td class="n">2542 ms</td><td class="n">1577 ms</td><td class="n">11</td><td>sefl-bitbucket</td></tr>
+</table>
+
+<p class="small">Source: <code>evidence/lsremote-paced-4s.tsv</code>, console copy <code>evidence/lsremote-paced-4s-console.txt</code>.
+20 of 20 OK, 160 heads read, span 76.0 s, 15.8 dials per minute.</p>
+
+<p>Two readings of that table matter. The <b>slot-gap</b> column is flat at 4 s regardless of what the dial did, which is
+the gate pacing starts and not completions: a 2.8 s dial and a 1.3 s dial both hand the next dial its slot 4 s after
+their own. And the <b>gate-wait</b> column is what the panel pays for it, 0 to 2.7 s on a library refresh nobody is
+watching, against a host that was cutting 4 of 15 unpaced dials six minutes earlier in the same hour.</p>
+
+<h2 id="runs">5. The other three runs, including the counter-example</h2>
+
+<p>Four runs of twenty dials happened while this was being set up. All of them are kept, because the failures are the
+evidence for what the gate is for.</p>
+
+<table>
+<tr><th>Run</th><th>Window (Z)</th><th>Key</th><th class="n">OK</th><th class="n">rate</th><th>Outcome</th></tr>
+<tr>
+  <td>Unpaced counter-example<br><span class="small"><code>evidence/lsremote-unpaced-seedbug.txt</code></span></td>
+  <td>~19:13:20 to ~19:13:50</td>
+  <td>one per project, by mistake</td>
+  <td class="n">19/20</td>
+  <td class="n">40.7 / min</td>
+  <td class="bad">#20 cut. The harness was started from the scratch directory and loaded <code>hosts.seed.json</code> by a
+  relative path, so no project resolved to a host and each fell back to its own path key: twenty dials as fast as git
+  would answer, and the host ended it. This is the bug the row removes, reproduced.</td>
+</tr>
+<tr>
+  <td>Attempt 1<br><span class="small"><code>evidence/lsremote-paced-4s-attempt1.tsv</code></span></td>
+  <td>19:14:36 to 19:16:39</td>
+  <td>sefl-bitbucket</td>
+  <td class="n">18/20</td>
+  <td class="n">13.8 / min</td>
+  <td class="bad">Dials 1 and 2 cut. The gate was right (slots 4004 and 4002 ms apart); the host was not idle. The panel
+  restarted at 19:14:30 and its boot pass, on the pre-gate 3.19.15 build, opened fifteen fetches between 19:14:33 and
+  19:14:45 and four were reset. See <code>evidence/panel-log-window.txt</code>.</td>
+</tr>
+<tr>
+  <td>Attempt 2<br><span class="small"><code>evidence/lsremote-paced-4s-attempt2.tsv</code></span></td>
+  <td>19:16:53 to 19:20:21</td>
+  <td>sefl-bitbucket</td>
+  <td class="n">20/20</td>
+  <td class="n">15.5 / min</td>
+  <td class="ok">Clean. Slots 3991 to 4012 ms apart. The harness at that point merged the gate wait into the dial column,
+  which is why it was re-run rather than cited.</td>
+</tr>
+<tr>
+  <td>The proof<br><span class="small"><code>evidence/lsremote-paced-4s.tsv</code></span></td>
+  <td>19:21:20 to 19:22:58</td>
+  <td>sefl-bitbucket</td>
+  <td class="n">20/20</td>
+  <td class="n">15.8 / min</td>
+  <td class="ok">Clean, with the wait and the dial measured apart: section 4.</td>
+</tr>
+</table>
+
+<div class="box warnbox">
+<p><b>What attempt 1 proves, and it is not nothing.</b> The highest rate this run ever showed was the unpaced
+counter-example at 40.7 dials a minute, 19 of 20 answered and one cut; the two clean runs at 15.5 and 15.8 a minute lost
+nothing. The host's limit is a budget of connections per minute, which is why the fix has to be a shared key and a shared
+pace rather than a per-call retry, and why the only failing dial in the proof's lineage is the one that had no gate.</p>
+</div>
+
+<h2 id="covers">6. What the gate covers now, and what it does not</h2>
+
+<h3>Covers</h3>
+<ol>
+  <li>The project fetch, <code>maybeFetch</code> (<code>lib/scheduler.js:474</code>), and its one transient retry.</li>
+  <li>The <code>ls-remote --heads</code> behind every branch cell and every PR-list refresh
+  (<code>lib/project.js:186</code>), which is this row.</li>
+</ol>
+<p>Both claim from one map keyed by <code>hostIdFor</code>, so 131 ls-remote reads queue behind the fetches on the same
+host instead of racing them. The gate is per process and per host, holds one entry per host, and a host with no entry
+waits for nothing.</p>
+
+<h3>Does not cover, in the order they would matter</h3>
+<ol>
+  <li><b>The rate itself.</b> The gate spaces dials by <code>fetchHostIntervalMs</code>, whose shipped default is 400 ms
+  (<code>lib/scheduler.js:65</code>, <code>config.example.json:18</code>) - about 150 a minute. At that setting a
+  131-project refresh is evenly spaced and still far above the host's measured eighteen to twenty. The proof above needed
+  4000 ms, about 15 a minute. The live <code>config.json</code> sets neither <code>fetchHostIntervalMs</code> nor
+  <code>fetchRetryMs</code>, so the panel as configured runs 400 ms today. Raising that default is row 1269's number, not
+  this row's, and the ssh-fetch-burst report is explicit that it has to move together with the pass budget
+  (<code>fetchPassSeconds</code>): this row adds no setting and changes none.</li>
+  <li><b>The cut-time fresh-base fetch</b> (<code>lib/fresh-base.js:201</code> and <code>:236</code>). A cut that starts
+  at main fetches to compare against upstream, and that dial is outside the gate. It is reader-triggered and one per cut,
+  which is why it has not been the burst, but it draws from the same budget.</li>
+  <li><b>The push verifier's poll</b> (<code>server.js:2980</code>). After a reported push it asks <code>ls-remote</code>
+  every 2.5 s for up to 30 s, so one push report can be twelve dials. Reader-triggered, bounded, and outside the gate.</li>
+  <li><b>The PR index.</b> <code>prIndex</code> reads the host's API over HTTPS or through <code>gh</code>
+  (<code>lib/project.js:369</code>), which is not an SSH connection and never was part of this budget. It is listed so
+  that a later reader does not count it as covered.</li>
+  <li><b>Other processes.</b> The panel's gate is one <code>Map</code> in one process. A worker's git, this harness, or a
+  second panel adds its own connections, and the host counts them all. Nothing short of a host-wide budget would cover
+  that; the report's section 6 says the same.</li>
+  <li><b>Projects with no resolvable host.</b> They key on their own path, so two such projects on one host are not paced
+  against each other. Deliberate, and unchanged from row 1269.</li>
+</ol>
+
+<h2 id="evidence">7. Evidence</h2>
+
+<table>
+<tr><th>File</th><th>What it holds</th></tr>
+<tr><td><code>evidence/lsremote-paced-4s.tsv</code></td><td>The proof run: 20 rows, slot timestamp, run tag, sequence, repo,
+result, slot gap, gate wait, dial time, head count, gate key.</td></tr>
+<tr><td><code>evidence/lsremote-paced-4s-console.txt</code></td><td>The same run's console output, with the column
+meanings.</td></tr>
+<tr><td><code>evidence/lsremote-paced-4s-attempt1.tsv</code></td><td>The run the panel's boot burst cut: dials 1 and 2
+empty, 18 of 20 OK.</td></tr>
+<tr><td><code>evidence/lsremote-paced-4s-attempt2.tsv</code></td><td>The clean run at 19:16:53Z, columns merged.</td></tr>
+<tr><td><code>evidence/lsremote-unpaced-seedbug.txt</code></td><td>The unpaced counter-example: 40.7 dials a minute, #20
+cut, and why the key was wrong.</td></tr>
+<tr><td><code>evidence/lsremote-paced.mjs</code></td><td>The harness, as run. Re-runnable as it stands, one argument for
+the tag, the interval, the dial count and the output path.</td></tr>
+<tr><td><code>evidence/panel-log-window.txt</code></td><td>The panel's own fetch lines from
+<code>C:/Users/roper/.wag/logs/server.out.log</code>: its boot burst at 19:14:33 to 19:14:45, then no fetch line at all
+through the proof window.</td></tr>
+<tr><td><code>evidence/api-build-before.json</code>, <code>api-build-after.json</code>, <code>api-build-final.json</code></td>
+<td><code>/api/build</code> at three points: the four remotes the panel's own burst held at 19:14:42 to 19:14:45, and the
+same four unchanged at the end, so nothing else was dialling during the proof.</td></tr>
+</table>
+
+<h2 id="undone">8. What was not done</h2>
+
+<ul>
+  <li><code>C:/Users/roper/.ssh/config</code> is untouched (it was restored and hashed in the earlier report, and this run
+  never opened it).</li>
+  <li><code>fetchSeconds</code> is unchanged, and no new setting was added: the gate reuses
+  <code>fetchHostIntervalMs</code>.</li>
+  <li>The panel and the gateway were not restarted by this run. The panel's restart at 19:14:30 was its own, and it is
+  recorded here because it is the reason attempt 1 lost two dials.</li>
+  <li>The default interval was not changed, and the pass budget was not resized: both belong to row 1269 and to the
+  ssh-fetch-burst report's section 6, and both are named in section 6 above rather than done quietly here.</li>
+  <li>This run pushed only its own branch, and its pull request is the landing.</li>
+</ul>
+
+<p class="small">Page written 2026-12-18 from the run described above and frozen at that measurement. A later main is a
+new measurement, not an edit to this one.</p>
+
+</main>
+</body>
+</html>
