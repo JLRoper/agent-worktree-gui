@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.23.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.23.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1192 releases from v0.1.0 (2026-10-20) to v3.23.0 (2026-12-18), 4113 commits between the tags. Every release is anchored by an
+1193 releases from v0.1.0 (2026-10-20) to v3.23.1 (2026-12-18), 4117 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.23.1 — 2026-12-18 · 4 commits
+
+[`4c58331`](https://github.com/JLRoper/agent-worktree-gui/commit/4c58331f68ac394b28914346c8081f10762c4c44) · [compare v3.23.0...v3.23.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.23.0...v3.23.1)
+
+### Docs & tests
+
+- docs: the gate page, path-free and re-runnable (row 1080) ([`7ab4395`](https://github.com/JLRoper/agent-worktree-gui/commit/7ab4395e9b01d705f93af8ccaeaa1ab2d60466c0))
+- docs: render the changelog - 1192 releases ([`4d11054`](https://github.com/JLRoper/agent-worktree-gui/commit/4d110542c30e81cb796b0c2f4dd3afdcd7847901))
+- docs(report): row 1237 - 22 turnover containers older than 2026-12-04 judged file by file against origin/main ([`1ebdbcd`](https://github.com/JLRoper/agent-worktree-gui/commit/1ebdbcdf35bb0b17c00a848443cae494fa636d8a))
+
+### Other
+
+- chore: 3.23.1 - the version this landing carries ([`4c58331`](https://github.com/JLRoper/agent-worktree-gui/commit/4c58331f68ac394b28914346c8081f10762c4c44))
 
 ## v3.23.0 — 2026-12-18 · 5 commits
 
