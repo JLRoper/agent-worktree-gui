@@ -6645,19 +6645,41 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    // A message from the reader. The board digest and the scratchpad are attached to the run's input by
-    // the module, so the card shows the sentence the reader typed.
+    // A message from the reader, or - through the one `from` field - a message another seat sends. The board digest
+    // and the scratchpad are attached to the run's input by the module, so the card shows the sentence that was
+    // typed. A say with no `from` is the reader's and stamps nothing (the chip stays bare), exactly as before; a
+    // say with `from` must name a seat the store holds, or it is a 400 and NO turn is started - never a silent
+    // stamp as the reader. The origin is the shape lib/assistant/apply.js already writes for a MESSAGE line, so one
+    // seat reads the same however it arrived.
     if (route === "/api/assistant/say" && req.method === "POST") {
       if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
       const body = await readBody(req);
       const text = String(body.text || "").trim();
       if (!text) return sendJson(res, 400, { error: "text is required" });
+      const from = String(body.from || "").trim();
+      let origin = null;
+      if (from) {
+        // `assistantRef` is the store's own resolver and NEVER falls back to #1: an id, `#2`, `2` or a seat's name
+        // resolves, and anything else is null. A typo must be refused, not filed as the reader's turn.
+        const sender = assistant.assistantRef(from);
+        if (!sender) {
+          return sendJson(res, 400, { error: `no assistant answers to "${from}": the sending seat must be one the panel holds` });
+        }
+        origin = {
+          kind: "assistant-message",
+          from: sender.id,
+          name: sender.name || sender.id,
+          id: sender.id,
+          thread: sender.threadId || null,
+        };
+      }
       try {
-        const job = await assistant.say(text, { assistantId: body.assistantId });
+        const job = await assistant.say(text, { assistantId: body.assistantId, origin });
         // THE READER SPOKE: the queue sweep's cadence goes back to its floor, and NOTHING runs behind this answer
         // (reader correction, row 1110). The message is a reset, not a trigger - no wake is queued and no second
-        // turn is started; the next sweep is the ordinary cadence look, one floor window away.
-        const sweep = assistant.readerSpoke(body.assistantId);
+        // turn is started; the next sweep is the ordinary cadence look, one floor window away. A message another
+        // seat sent is not the reader speaking, so it leaves the cadence alone.
+        const sweep = from ? null : assistant.readerSpoke(body.assistantId);
         return sendJson(res, 202, { job, sweep, assistant: assistant.state() });
       } catch (e) {
         return sendJson(res, 409, { error: String((e && e.message) || e) });

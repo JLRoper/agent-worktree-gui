@@ -11,7 +11,10 @@
 // it boots, and the picture is taken of the page that read them back: nothing is drawn client-side, nothing is pasted
 // into the DOM, and the chip in the picture is the one public/turns.js `turnHead` builds from `turn.origin`.
 //
-// The four turns are the four origins the row names:
+// The four turns are the four origins the row names. The delivered turn carries the old "From Assistant #2," opener
+// in its STORED prompt on purpose: the store keeps every word, and the HEAD retires the one leading preamble in the
+// renderer (queue row 1204), so the picture shows the chip alone where the prose used to repeat it.
+//
 //   turn 1  a queue sweep   `assistant-wake` with the "[queuesweep]" bracket   -> "sweep", the purple box
 //   turn 2  a watch         `assistant-wake` with the "[watch]" bracket        -> "watch", the same box
 //   turn 3  a DELIVERY      `assistant-to` from assistant-2                    -> "assistant #2", the same box
@@ -79,8 +82,9 @@ const jobs = [
     reason: "[watch] watch finished: spawned: Read the reports",
     alerts: [],
   }),
-  // THE TURN THE ROW IS ABOUT: delivered by another seat. Its prompt keeps the sender's own opener, word for word -
-  // that is the measured live body (job c5ec000a), and the chip is the only thing that names who sent it.
+  // THE TURN THE ROW IS ABOUT: delivered by another seat. Its prompt carries the sender's own opener, word for word
+  // (the measured live body, job c5ec000a): the STORE keeps it, and the HEAD draws it without the preamble because the
+  // chip already names the seat (queue row 1204).
   job(
     3,
     10,
@@ -155,6 +159,7 @@ try {
         chipKind: chip?.getAttribute("data-origin-kind") || "",
         chipTitle: chip?.getAttribute("title") || "",
         chipCount: el.querySelectorAll(".turn-origin").length,
+        promptInline: el.querySelector(".turn-prompt-inline")?.textContent?.trim() || "",
       };
     }),
   );
@@ -168,6 +173,14 @@ try {
   ok("...recorded as the assistant-to kind", heads[2]?.chipKind === "assistant-to");
   ok("...exactly one chip", heads[2]?.chipCount === 1);
   ok("the reader's turn stays bare", heads[3]?.chipWord === "" && heads[3]?.chipCount === 0);
+  // ROW 1204: the chip names the seat, so the head's line loses ONE leading preamble - and a reader's own words that
+  // mention the phrase later keep every one of them.
+  ok(
+    "the delivered turn's head retires the leading preamble",
+    heads[2]?.promptInline === "on the reader's ask: the waveId rule for new queue items. Every new queue row an assistant files names its waveId at filing time.",
+    heads[2]?.promptInline || "no prompt line",
+  );
+  ok("a reader's mention later in the body is never stripped", /From Assistant #2/.test(heads[3]?.promptInline || ""), heads[3]?.promptInline || "no prompt line");
   ok("the sweep chip and the seat chip are the same row", /^turn-origin mono$/.test(heads[0]?.chipClass || "") && heads[0]?.chipClass === heads[2]?.chipClass);
 
   // THE CARD, then each head on its own at 2x, so the report can show the chip beside a sweep chip at a readable size.
