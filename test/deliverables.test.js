@@ -552,7 +552,10 @@ test("server.js serves the list without a token, and opens with one (authorised(
   const source = readFileSync(new URL("../server.js", import.meta.url), "utf8");
   const getAt = source.indexOf('route === "/api/deliverables"');
   assert.ok(getAt > 0, "GET /api/deliverables is not wired");
-  const getBlock = source.slice(getAt, source.indexOf('route === "/api/approvals"', getAt));
+  // The GET block ends at the WRITE door beside it (the append route for the same path), not at the approvals block:
+  // the two methods of one route are adjacent, and a slice that ran past the POST would read its guard as the GET's.
+  const getEnd = source.indexOf('if (route === "/api/deliverables" && req.method === "POST")', getAt);
+  const getBlock = source.slice(getAt, getEnd > getAt ? getEnd : source.indexOf('route === "/api/approvals"', getAt));
   assert.match(getBlock, /req\.method === "GET"/);
   assert.match(getBlock, /deliverables\.list\(\)/);
   assert.doesNotMatch(getBlock, /authorised\(/, "a read is not token-gated — the GET /api/jobs convention");
@@ -586,11 +589,15 @@ test("server.js serves the list without a token, and opens with one (authorised(
     ),
     "the missing-file 404 sentence is unchanged",
   );
+  // THE BOUNDARY'S SENTENCE CHANGED WITH THE BOUNDARY (queue row 1231). It used to read "outside the repo ... a
+  // deliverable is the file an agent put in its own tree", and an assistant's report under .wag had no repo at all, so
+  // every Open of it was this 403. The roots are named in the sentence now, because the reader has to be able to see
+  // which folders were measured when one is refused.
   assert.ok(
     openBlock.includes(
-      'outside the repo: ${entry.target} — ${repo ? `it is not inside ${repo}` : "it is inside no git checkout"}; a deliverable is the file an agent put in its own tree',
+      "outside the allowed roots: ${entry.target} - a deliverable is the file an agent put in its own tree or under the panel's data directory (${roots.join(\", \")})",
     ),
-    "the outside-the-repo 403 sentence is unchanged",
+    "the outside-the-roots 403 sentence",
   );
 });
 

@@ -61,7 +61,7 @@ import { deleteWorktreeRow } from "./lib/worktree-remove.js";
 import { ReleaseRequests, agentCleanupFrom, releaseWorktree, releasesEnabled } from "./lib/worktrees.js";
 import { INITIATIVE_TIER_INFO, initiativeTierFrom } from "./lib/initiative-permissions.js";
 import { INITIATIVE_ORDER_INFO, initiativeOrderModeFrom } from "./lib/initiative-view-order.js";
-import { Deliverables } from "./lib/deliverables.js";
+import { DELIVER_KINDS, IMAGE_SUFFIXES, Deliverables, rootAdmitting } from "./lib/deliverables.js";
 import { ReviewInbox } from "./lib/review-inbox.js";
 // The collisions between two live runs (lib/collisions.js): the detector, the record per pair and the reader's ruling.
 // lib/collision-flow.js is the sweep that files the pair into the two assistants' queues and hands it to the reader on
@@ -291,7 +291,7 @@ import { gatewayRefusalText } from "./lib/gateway-refusal.js";
 // The panel's own directories, and every state path derived from them. Nothing below builds one of those
 // paths itself any more: `resolveDirs` answers where, `statePaths` answers which file.
 import {
-  cleanScratch, ensureDirs, humanBytes, insideDir, measureSize, migrateState, readMigrationJournal,
+  cleanScratch, ensureDirs, humanBytes, measureSize, migrateState, readMigrationJournal,
   resolveConfigPath, resolveDirs, SCRATCH_MARKER, sizeOf, statePaths,
 } from "./lib/paths.js";
 // HTTP framing lives in lib/http/: respond.js writes the answer and reads the body, transport.js
@@ -4954,16 +4954,10 @@ function deliverableRepoRoot(entry) {
   }
 }
 
-// Is `target` the root or under it? `insideDir` (lib/paths.js:511) is the one comparison - case-folded with forward
-// slashes, the house `pathKey` rule: this panel runs on Windows, where one folder has two spellings, and a boundary
-// that can be dodged by capitalisation is not one. This only resolves both sides first, because one caller hands it a
-// path out of the store and the other a value a route has just resolved.
-function insideRepo(target, root) {
-  const t = String(target || "").trim();
-  const r = String(root || "").trim();
-  if (!t || !r) return false;
-  return insideDir(path.resolve(t), path.resolve(r));
-}
+// Is `target` the root or under it? The comparison itself lives in lib/deliverables.js `rootAdmitting` now: the
+// append door and this Open route have to agree on which root admits a file, and one rule with two callers is the only
+// way a row the store accepted can be a row this route opens. That is also why `insideRepo` is gone rather than kept
+// beside it - a second comparison that only this file used was a second answer waiting to drift.
 
 // The browser this machine is registered to use for a web page, asked at most once a minute: the answer comes from a
 // `reg.exe` read (lib/open-url.js `resolveDefaultBrowser`), and the clarify card asks for the NAME on every boot while
@@ -7966,6 +7960,83 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { ...list, entries: list.entries.map((e) => ({ ...e, href: deliverableHref(e) })) });
     }
 
+    // ONE FILE AN ASSISTANT TURN HANDS OVER. A DELIVER line is read only when a run's final message lands, so a turn
+    // with no settle of its own could write a report and never put it in this list - the gap the reader hit on a
+    // question whose report he could not find again. This is the one sanctioned door for that caller: the write goes
+    // through `Deliverables.append`, so the row it creates is the SAME record a worker's DELIVER writes (same dedupe,
+    // same `at`, same age, same Open), and it is guarded exactly as a queue write is (`authorised`, the panel token).
+    //
+    // WHAT A TARGET MUST BE: a file or image has to sit inside an allowed root - the panel's own data directory, where
+    // an assistant writes its reports, or the tree of the run the caller names by `jobId`/`thread`. Anything else is
+    // refused by name and nothing is stored; a URL is stored as a link and needs no root, because it is not a file.
+    // `clarify` names the card that presented the file when one did: a key alone is resolved against this panel's own
+    // clarify history, so a row can never claim a card the panel cannot open.
+    if (route === "/api/deliverables" && req.method === "POST") {
+      if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
+      const body = await readBody(req).catch(() => ({}));
+      const payload = body && typeof body === "object" ? body : {};
+      const target = String(payload.path ?? payload.target ?? "").trim();
+      if (!target) return sendJson(res, 400, { error: "a delivered file needs a path (or a target, for a link)" });
+      const kindWord = String(payload.kind || "").trim().toLowerCase();
+      const kind = DELIVER_KINDS.includes(kindWord)
+        ? kindWord
+        : /^https?:\/\//i.test(target)
+          ? "link"
+          : IMAGE_SUFFIXES.includes(path.extname(target).toLowerCase())
+            ? "image"
+            : "file";
+      // The run this hand-over belongs to, when the caller names one: its tree is the other allowed root, and its
+      // thread/job id is what files the row under a queue task. A caller that names neither gets the data directory
+      // alone, which is the honest boundary for an idle turn.
+      const jobId = payload.jobId || payload.runId || null;
+      const thread = payload.thread || null;
+      const named = jobId ? jobs.get(String(jobId)) : thread ? jobs.firstOfThread(String(thread)) : null;
+      const runTree = named ? jobTreePath(named) : "";
+      // The durable half and the store half: an assistant's reports sit under the data directory, and a config whose
+      // jobs file was pointed elsewhere (a sandbox, a second instance) keeps its state somewhere of its own. Both are
+      // the panel's own ground, neither is a repository.
+      const allowedRoots = [...new Set([config.dataDir, config.stateDir, runTree].filter(Boolean))];
+      // The card, when the caller names one. A KEY ALONE is resolved out of this panel's clarify history, so the ref
+      // carries the card's own seq and ask time; an object is taken only after the same validator the store applies.
+      let clarify = payload.clarify || null;
+      if (typeof clarify === "string") {
+        const found = clarify.trim() ? jobs.clarifyHistory?.find?.(clarify.trim()) : null;
+        if (!found) {
+          return sendJson(res, 400, { error: `no clarify card ${clarify.trim() || "(empty)"} on this panel - name the key of a card it asked, or leave clarify out` });
+        }
+        clarify = { key: found.key, seq: found.seq, askedAt: found.askedAt, question: found.question };
+      }
+      const out = deliverables.append({
+        kind,
+        target,
+        // `text` is the DELIVER grammar's word for a title, so both are read: a caller that learned the grammar on a
+        // worker's line spells it the same way here.
+        title: String(payload.text ?? payload.title ?? "").trim(),
+        clarify,
+        job: named || {},
+        treePath: runTree || (payload.treePath ? String(payload.treePath) : null),
+        project: payload.project || named?.project || null,
+        agent: payload.agent || payload.assistantId || null,
+        thread,
+        jobId,
+        turn: Number.isInteger(payload.turn) ? payload.turn : null,
+        allowedRoots,
+      });
+      if (out.error) {
+        // THE STORE'S OWN SENTENCE, and its own status: a target the roots refuse is a 403 (nothing was written), a
+        // shape the store cannot read is a 400. A write that could not land is a 500 that says so.
+        const status = out.saved === false ? 500 : /^outside the allowed roots/.test(String(out.refused || "")) ? 403 : 400;
+        return sendJson(res, status, { error: out.error, refused: out.refused, roots: allowedRoots });
+      }
+      const entry = out.entry || null;
+      return sendJson(res, out.added ? 201 : 200, {
+        ok: true,
+        added: out.added,
+        updated: out.updated,
+        entry: entry ? { ...entry, href: deliverableHref(entry) } : null,
+      });
+    }
+
     // ---- approvals: the human side of the Hermes approval-transport contract ---------------
     // The plugin (~/.hermes/plugins/worktree-panel) presents a redacted request here and polls
     // GET /api/approvals/<id>; the panel only records the human's choice. Policy, timeout and
@@ -9130,12 +9201,27 @@ const server = createServer(async (req, res) => {
         // list's `href`, and this answer is for a caller that asked. It spawns nothing.
         return sendJson(res, 200, { ok: true, kind: entry.kind, target: entry.target, open: "tab", url: href, bytes: info.size });
       }
-      // Everything else is a file on disk, and the panel opens one only inside the tree that delivered it.
-      const repo = deliverableRepoRoot(entry);
-      if (!repo || !insideRepo(entry.target, repo)) {
+      // Everything else is a file on disk, and the panel opens one only inside an allowed root. THE TREE THAT
+      // DELIVERED IT is the first, exactly as before; THE PANEL'S OWN DATA DIRECTORY is the second, and it is the one
+      // this route was missing: an assistant writes its report under ~/.wag (there is no repo there), the store can
+      // hold that row and the popup can draw it, but no repository contains it - so every Open answered 403 and the
+      // report the reader asked for could not be opened from the popup at all. A row written through
+      // `Deliverables.append` also carries the root that admitted it (`entry.root`), so a file under a run's tree is
+      // still opened by the row that named that tree, never by a wider boundary than the one that accepted it.
+      const roots = [deliverableRepoRoot(entry), entry.root, config.dataDir]
+        .filter((r) => typeof r === "string" && r.trim())
+        .map((r) => path.resolve(r));
+      if (!rootAdmitting(entry.target, roots)) {
         return sendJson(res, 403, {
-          error: `outside the repo: ${entry.target} — ${repo ? `it is not inside ${repo}` : "it is inside no git checkout"}; a deliverable is the file an agent put in its own tree`,
+          error: `outside the allowed roots: ${entry.target} - a deliverable is the file an agent put in its own tree or under the panel's data directory (${roots.join(", ")})`,
         });
+      }
+      // A CHECK ANSWERS WITHOUT OPENING. The link branch above already answers a descriptor instead of launching
+      // unless the page asks for `mode: "launch"`; this is the same shape for a file, so a test (or a page) can ask
+      // what this row's Open would do - which root admits it - without a browser window being thrown at the reader.
+      if (body.mode === "check") {
+        const root = rootAdmitting(entry.target, roots);
+        return sendJson(res, 200, { ok: true, kind: entry.kind, target: entry.target, open: "launch", root, bytes: info.size });
       }
       // No URL: the browser cannot render it from the panel's own root, so the file goes to the browser THIS machine
       // is registered to use for a web page, handed a file:/// URL as one argv element. rundll32 and explorer.exe sit
