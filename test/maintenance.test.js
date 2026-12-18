@@ -3,11 +3,11 @@
 // prune a real 8 GB session store). Driven with temp directories and stubbed transport helpers; one test then
 // boots a real sandbox panel to prove the mount and the two verb shapes.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readdir, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
+import { tempDir } from "./helpers/temp-dir.mjs";
 import {
   DEFAULT_OLDER_THAN_HOURS,
   MAX_OLDER_THAN_HOURS,
@@ -28,12 +28,13 @@ import {
 } from "../lib/maintenance.js";
 import { censusFromRows, isTestRunnerCommandLine } from "../lib/process-census.js";
 import { MAINTENANCE_CLEAN_PATH, MAINTENANCE_PATH, createMaintenanceRoutes } from "../routes/maintenance.js";
-import { post, startPanel } from "../tools/panel-testkit.mjs";
+import { post, boot } from "../tools/panel-testkit.mjs";
 
+// A throwaway folder per test, removed by the suite's ONE teardown (test/helpers/temp-dir.mjs): a folder the OS is
+// still holding a handle to answers EBUSY or EPERM for a moment and a folder a writer is still appending to answers
+// ENOTEMPTY, so the removal is retried briefly and the shape it met is recorded rather than swallowed.
 async function sandbox(t, prefix = "wtgui-maint-") {
-  const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir(t, prefix);
 }
 
 async function writeFiles(dir, names, { bytes = 4, mtime = null } = {}) {
@@ -728,8 +729,19 @@ test("the route: a clean dry run returns the contract shape and a real press del
 });
 
 // ---- a real sandbox panel: the mount and both verbs ----------------------------------------------------------------
+// The one test in this file that boots the real panel. `boot()` rather than `startPanel()` on purpose: it unrefs the
+// child and its three pipes so they cannot hold this file's event loop, and it registers the panel for the kit's
+// file-level sweep, which is the net for an assertion that throws between the boot and the stop below.
+//
+// THIS FILE RUNS WITHOUT `--test-force-exit` and the reason is measured, not tidy (queue row 1249). The forced exit
+// calls process.exit() while this child's pipes are still being closed asynchronously, and on Node 26/Windows libuv
+// then asserts `!(handle->flags & UV_HANDLE_CLOSING)` and reports a file whose 27 tests all passed as failed. Four
+// runs in eight crashed that way under four-way parallel load, one run in eight with this panel test ALONE (so the
+// panel is the handle in question, not the other 26 tests), and none in eight with this test skipped. The same file
+// WITHOUT the flag answered 8 of 8 and still exits on its own in about five seconds, so nothing is hidden by leaving
+// the flag off: there is no handle held at the end for the flag to cut short.
 test("a booted panel serves GET /api/maintenance and the token-protected clean", async (t) => {
-  const panel = await startPanel({ token: "maint-token" });
+  const panel = await boot({ token: "maint-token" });
   t.after(() => panel.stop());
 
   const read = await fetch(`${panel.base}${MAINTENANCE_PATH}`);
