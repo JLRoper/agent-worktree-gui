@@ -391,6 +391,87 @@ test("a local branch that was already deleted is not a failed release either", a
   assert.match(out.steps.find((s) => s.step === "branch").detail, /already gone/);
 });
 
+// ---- git's summary is not its cause (queue row 1205) --------------------------------------------------------------
+// GitHub deletes the head branch itself when the PR merges, so by the time the panel asks git to delete it the ref is
+// already gone. git answers with the cause on one line and `error: failed to push some refs to '<url>'` on the next -
+// the same summary for every failed push, whatever went wrong - and reading only the last line threw the cause away.
+// Both shapes are pinned here: the already-gone one reads as a removal, a real refusal still refuses.
+const pushErr = (...lines) => lines.join("\n");
+const SUMMARY_LINE = "error: failed to push some refs to 'github.com:JLRoper/agent-worktree-gui.git'";
+
+test("the already-gone branch is read from the line ABOVE git's summary, not the summary", async () => {
+  const run = fakeRun([
+    [
+      "push",
+      {
+        ok: false,
+        out: "",
+        err: pushErr("error: unable to delete 'wtgui/thing-1a2b3c': remote ref does not exist", SUMMARY_LINE),
+      },
+    ],
+  ]);
+  const out = await call({ run });
+  assert.equal(out.ok, true);
+  assert.equal(out.outcome, "removed");
+  assert.equal(out.steps.find((s) => s.step === "remote").detail, `${BRANCH} was not on origin`);
+});
+
+test("a protected branch is still a refusal, and the row quotes git's sentence rather than the summary", async () => {
+  // The two shapes a protected delete really prints: a remote hook declining it (measured against a real bare repo
+  // with a pre-receive hook) and GitHub's own GH006 refusal. Each ends with the same summary line the already-gone
+  // shape ends with, so each is the shape a last-line reader would have misread.
+  const shapes = [
+    [
+      "remote: error: branch deletions are protected on this remote",
+      " ! [remote rejected] wtgui/thing-1a2b3c (pre-receive hook declined)",
+      SUMMARY_LINE,
+    ],
+    [
+      "remote: error: GH006: Protected branch update failed for refs/heads/wtgui/thing-1a2b3c.",
+      "remote: error: Cannot delete this branch.",
+      " ! [remote rejected] wtgui/thing-1a2b3c (protected branch hook declined)",
+      SUMMARY_LINE,
+    ],
+  ];
+  for (const lines of shapes) {
+    const run = fakeRun([["push", { ok: false, out: "", err: pushErr(...lines) }]]);
+    const out = await call({ run });
+    assert.equal(out.ok, false, lines[0]);
+    assert.equal(out.gate, "remote", lines[0]);
+    assert.match(out.outcome, /could not be deleted from origin/, lines[0]);
+    assert.match(out.outcome, /protected branch hook declined|pre-receive hook declined/, lines[0]);
+    assert.doesNotMatch(out.outcome, /failed to push some refs/, lines[0]);
+    assert.match(out.steps.find((s) => s.step === "remote").detail, /hook declined/, lines[0]);
+  }
+});
+
+test("a bad remote is still a refusal even though its sentence reads like something missing", async () => {
+  const run = fakeRun([
+    [
+      "push",
+      {
+        ok: false,
+        out: "",
+        err: pushErr("fatal: 'nosuch' does not appear to be a git repository", "fatal: Could not read from remote repository."),
+      },
+    ],
+  ]);
+  const out = await call({ run, project: { ...PROJECT, remote: "nosuch" } });
+  assert.equal(out.ok, false);
+  assert.equal(out.gate, "remote");
+  assert.match(out.outcome, /does not appear to be a git repository/);
+});
+
+test("a local branch git will not delete is refused with its own sentence", async () => {
+  const run = fakeRun([
+    ["branch -D", { ok: false, out: "", err: "error: cannot delete branch 'wtgui/thing-1a2b3c' used by worktree at '../other-wt'" }],
+  ]);
+  const out = await call({ run });
+  assert.equal(out.ok, false);
+  assert.equal(out.gate, "branch");
+  assert.match(out.outcome, /cannot delete branch/);
+});
+
 test("git refusing the worktree removal stops the sequence there", async () => {
   const run = fakeRun([
     ["worktree remove", { ok: false, out: "", err: "error: failed to delete 'C:/proj/x': Permission denied" }],
