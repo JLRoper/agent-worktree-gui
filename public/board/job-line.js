@@ -827,6 +827,10 @@ function drawJobLine(evt) {
           );
     const openGroup = isTool && tail && tail.classList.contains("tgrp") && joins ? tail : null;
     if (isTool) {
+      // THE KEY IS COMPUTED BEFORE IT IS READ. A call that joins the burst on the tail is drawn under THAT burst's
+      // own key, so a replay of it is the row already there; one that opens a burst is keyed once, here, and the
+      // same value is what the replay check below reads and what the group is drawn with.
+      const key = openGroup ? openGroup.dataset.tgrp : `${evt.id}#${Date.now().toString(36)}`;
       // A call or result this console already drew (a replay, a resend of everything so far) is the SAME ROW in the
       // same burst. The burst is not rebuilt with a second copy of it: the row is there, its words are the line's
       // words, and a tool row does not grow the way prose does.
@@ -839,7 +843,6 @@ function drawJobLine(evt) {
       // A call ends the prose: the next sentence starts its own block rather than being appended to a paragraph
       // that sits above a tool row.
       out._md = null;
-      const key = openGroup ? openGroup.dataset.tgrp : `${evt.id}#${Date.now().toString(36)}`;
       // A group that came from a full render has no `_burst`; read its lines back from the DOM so the new call joins
       // the burst the reader is looking at instead of starting a group that shows this line alone.
       const lines = [...(openGroup && tailLines ? tailLines : []), line];
