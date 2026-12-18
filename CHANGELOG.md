@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.8.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.9.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1157 releases from v0.1.0 (2026-10-20) to v3.8.7 (2026-12-17), 3985 commits between the tags. Every release is anchored by an
+1158 releases from v0.1.0 (2026-10-20) to v3.9.0 (2026-12-17), 3989 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.9.0 — 2026-12-17 · 4 commits
+
+[`fef68a1`](https://github.com/JLRoper/agent-worktree-gui/commit/fef68a183085dc9a86d0b1dc42f2fd403e65800d) · [compare v3.8.7...v3.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.7...v3.9.0)
+
+### Added
+
+- feat(tools): reap worktrees older than 14 days only behind a complete export ([`fd055ce`](https://github.com/JLRoper/agent-worktree-gui/commit/fd055cebe2efbdaeab92fd3f2899706eb0cad2b2))
+
+### Docs & tests
+
+- docs: render the changelog - 1157 releases ([`7c32124`](https://github.com/JLRoper/agent-worktree-gui/commit/7c32124faad57edb23ea1ec3fc22d11bd774d1a1))
+
+### Other
+
+- chore: allowlist the reaper's own paths and its fixture roots ([`4380c4b`](https://github.com/JLRoper/agent-worktree-gui/commit/4380c4bd0e04cb396fe1316815db973821c7444d))
+- chore: 3.9.0 - the version this landing carries ([`fef68a1`](https://github.com/JLRoper/agent-worktree-gui/commit/fef68a183085dc9a86d0b1dc42f2fd403e65800d))
 
 ## v3.8.7 — 2026-12-17 · 4 commits
 
