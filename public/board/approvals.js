@@ -168,6 +168,9 @@ function permissionBoxHtml({
       .join("") +
     `</div>`;
   // The countdown only exists when the window is known: a question with no deadline gets no invented number.
+  // A CLOSED BOX DRAWS IT TOO, reading "expired": the clock is what the reader watched, and a box that swaps the
+  // number for nothing the instant it runs out leaves "what happened to the countdown" unanswered. The bar shows
+  // empty, the word says why (row 1253).
   const foot =
     !deadline || !windowMs
       ? ""
@@ -185,7 +188,7 @@ function permissionBoxHtml({
     ${note}
     <div class="ta-note mono is-sending" data-ta-flight${sending ? "" : " hidden"}>sending your answer...</div>
     ${canSend ? buttons : closed ? closedNote : approvalUnanswerableNote()}
-    ${canSend ? foot : ""}
+    ${canSend || closed ? foot : ""}
   </div>`;
 }
 
@@ -213,12 +216,21 @@ function approvalPrompt(turn, copy = "") {
   // one choice the host allowed, and a request its reconcile has not found gone. A page talking to a panel
   // that predates the field gets `undefined`, which is why only an explicit false closes the box.
   const answerable = Boolean(turn.runId) && approval.answerable !== false && choices.length > 0;
+  // THE REQUEST ID, NAMED ON THE CARD (row 1253). The gateway's answer route addresses the prompt by it, and this
+  // build's `approval.request` does not always carry it: the panel fills it in from the run's `pending_controls`
+  // within one reconcile, and until then the card says so rather than leaving the reader to guess which request
+  // this is. The box keeps the command, the deadline and all four choices above and below this line.
+  const requestId = String(approval.requestId || "").trim();
+  const requestNote = requestId
+    ? `<div class="ta-note mono" data-approval-request="${esc(requestId)}" title="the gateway's own request id for this prompt - the id its approval route addresses">gateway request ${esc(requestId)}</div>`
+    : `<div class="ta-note mono" data-approval-request="" title="the panel resolves the prompt id from the run's pending controls on its next reconcile">the gateway has not named this request's id yet - the panel resolves it from the run</div>`;
   return permissionBoxHtml({
     id: turn.id,
     requestId: approval.requestId || "",
     forAttr: `data-approval-for="${esc(turn.id)}${esc(copy)}"`,
     head: "⚠ waiting on you — this turn is parked until you answer",
     command: approval.command,
+    note: requestNote,
     // The turn's own cwd is where the command runs: the summary says "outside the repo" only when it can compare
     // against it.
     root: turn.cwd || "",
@@ -489,6 +501,12 @@ function approvalCard(r) {
   // An ask whose asker is gone is its own state: no Allow once, no Deny, one Dismiss.
   if (askIsOrphaned(r)) return orphanedAskHtml(r, "approval");
   const left = Math.max(0, Math.round(((r.deadline || 0) - Date.now()) / 1000));
+  // THE REQUEST ID, ON THE CARD. A run's approval is settled by the id the gateway knows it by, and a card that
+  // shows the command and the clock but not the id leaves the reader unable to say WHICH request is in front of
+  // them when two runs park at once (row 1253). A transport row's `id` is its own request id; a run's row carries
+  // the history key as `id` and, once the gateway says it, the prompt id as `requestId` - the one the answer
+  // route addresses, so that is the one the card prints.
+  const requestId = String(r.requestId || r.id || "").trim();
   const buttons = (r.allowed || ["once", "deny"])
     .map((c) => {
       const cls = c === "deny" ? "" : c === "once" ? ' class="primary"' : "";
@@ -498,9 +516,79 @@ function approvalCard(r) {
   return `<div class="approval" data-approval="${esc(r.id)}" data-ask-id="${esc(dockRequestId(r))}">
     <div class="ap-head"><span class="mono ap-agent" title="${esc(r.thread ? `blocked agent: ${r.thread}` : r.surface || "agent")}">${esc(approvalAgentName(r))}</span>${r.thread ? `<button class="sig sig-panel" data-agent-thread="${esc(r.thread)}" title="jump to the agent blocked on this approval">⧉ agent</button>` : ""}<span class="spacer"></span><span class="mono ${left < 20 ? "warn" : "dimmer"}" data-approval-left="${esc(r.id)}">expires in ${left}s</span></div>
     <pre class="ap-cmd mono">${esc(r.command || "(no command text)")}</pre>
+    <div class="ap-desc mono" data-approval-request="${esc(requestId)}" title="the gateway's own request id for this prompt - the panel's answer route addresses it">request ${esc(requestId || "(not named yet)")}${r.runApproval ? " - a live run's approval; the answer goes to the run" : ""}</div>
     ${r.description ? `<div class="ap-desc dim">${esc(r.description)}</div>` : ""}
     <div class="ap-actions">${buttons}<span class="ap-err mono"></span></div>
   </div>`;
+}
+
+// A RUN'S APPROVAL ARRIVES ON THE JOB FRAME, not on the `approval` frame: that one is the CLI transport's own
+// handshake. The server merges a run's live approvals into the snapshot's list (lib/approval-feed.js, served by
+// /api/state and GET /api/approvals), and this is the same row built from the job frame the page just received, so
+// the dock is current between snapshots instead of waiting for the next one. `job.approval.key` is the id the
+// server's list carries, so the next snapshot REPLACES this row with itself - it never draws a second card.
+function runApprovalRow(job) {
+  const a = job && job.approval;
+  if (!a || a.answerable === false) return null;
+  const deadline = Number(a.deadline) || 0;
+  // A window that has closed is not a question any more: the gateway denied it, and the card on the run draws the
+  // closed box. The dock lists what a person can answer right now, exactly as the server's feed filters it
+  // (lib/approval-feed.js), so a late job frame cannot put a dead button back on the corner of the screen.
+  if (deadline && Date.now() >= deadline) return null;
+  const id = String(a.key || a.requestId || "").trim();
+  if (!id) return null;
+  const choices = (Array.isArray(a.choices) && a.choices.length ? a.choices : ["once", "deny"]).map(String);
+  return {
+    id,
+    requestId: String(a.requestId || id),
+    jobId: job.id || null,
+    runId: job.runId || null,
+    thread: job.thread || null,
+    command: String(a.command || ""),
+    description: String(a.policy || ""),
+    choices,
+    // The dock's card reads `allowed`; both spellings travel, as they do on the server's list.
+    allowed: choices,
+    timeoutSeconds: Number(a.timeoutSeconds) || null,
+    deadline,
+    remainingSeconds: deadline > 0 ? Math.max(0, Math.round((deadline - Date.now()) / 1000)) : null,
+    receivedAt: a.at || null,
+    surface: "gateway run",
+    asker: "run",
+    answerable: a.answerable !== false,
+    orphaned: false,
+    runApproval: true,
+  };
+}
+
+// One job frame, applied to the dock: add or refresh its run approval, or withdraw the row when the park is gone.
+// Returns true only when the dock actually changed, so the caller repaints on a real move and not on every line.
+function applyRunApproval(job) {
+  if (typeof state === "undefined" || !state || !state.approvals) return false;
+  const row = runApprovalRow(job);
+  const jobId = String((job && job.id) || "");
+  if (row) {
+    const prev = state.approvals.get(row.id);
+    if (
+      prev &&
+      prev.command === row.command &&
+      prev.deadline === row.deadline &&
+      prev.requestId === row.requestId &&
+      prev.answerable === row.answerable
+    ) {
+      return false;
+    }
+    state.approvals.set(row.id, row);
+    return true;
+  }
+  if (!jobId) return false;
+  let changed = false;
+  for (const [key, r] of [...state.approvals]) {
+    if (!r || !r.runApproval || String(r.jobId || "") !== jobId) continue;
+    state.approvals.delete(key);
+    changed = true;
+  }
+  return changed;
 }
 
 // ---- remote writes: the panel's own permission box, in the same dock --------------------------------

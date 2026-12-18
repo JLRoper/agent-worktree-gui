@@ -27,6 +27,13 @@ terminal prompt. Two halves:
   `worktree-panel`: it presents the host's redacted request to the panel over HTTP and polls for the
   answer. It never decides anything; a timeout, an unreachable panel or a late answer is a denial.
 
+`GET /api/approvals` answers with every request a person can answer right now, not only this transport's
+queue: an approval a live run is parked on (the Runs API's own `approval.request`) is merged in by
+`lib/approval-feed.js`, marked `runApproval: true` and carrying its command, the gateway's request id and
+the deadline. The page's approvals dock draws it as a card with the countdown. Answering it goes through the
+run (`POST /v1/runs/{id}/approval`), never through this transport's record, so a run is never answered by a
+choice nobody collects.
+
 Hermes owns the policy: the request carries `request_id` + `digest` that bind an answer to exactly
 one request, `allowed_choices` that the panel may not widen, and the timeout.
 

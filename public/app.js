@@ -234,7 +234,7 @@ window.WMApp.approvals = {
   APPROVAL_CHOICE_LABEL, approvalFlights, approvalFlightKey, approvalInFlight, approvalCardsFor, paintApprovalFlight,
   permissionBoxHtml, APPROVAL_CLOSED_HEAD, approvalClosedNote, approvalUnanswerableNote, approvalPrompt, approvalDecided,
   answerRunApproval, closeApprovalCard, APPROVAL_LABEL, APPROVALS_FOLDED_KEY, approvalThreadsShown, approvalsFolded,
-  approvalAgentName, approvalCard, DECIDED_TTL_MS, DECIDED_SHOWN, remoteWriteBoxHtml, remoteWriteDecidedHtml,
+  approvalAgentName, approvalCard, runApprovalRow, applyRunApproval, DECIDED_TTL_MS, DECIDED_SHOWN, remoteWriteBoxHtml, remoteWriteDecidedHtml,
   reviewAgentName, remoteWriteReviewHtml, rwGroupHtml, renderApprovals, revealAgentHome, rwAgentFor, rwUnresolved,
   dockNote, dockGoto, keepReview, unwindReview, tickApprovals, approvalSent, approvalKey, approvalAlreadySent,
   noteApprovalSent, answerApproval, answerRemoteWrite, dockRequestId, dockAsks, askIsOrphaned, orphanedAskHtml,
