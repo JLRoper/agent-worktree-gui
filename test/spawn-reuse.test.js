@@ -398,6 +398,10 @@ async function panel(t) {
       clearInterval(timer);
     }
     rec.status = "done";
+    // THE LEDGER GOES WITH THE CARD (queue row 1265): a run that has ended holds no tree, and the panel's own
+    // settle releases the entry. Without this the next cut asks a stub gateway that still answers `running` for the
+    // run, and the tree is refused by name - correctly, because nothing in this harness had ended the run.
+    jobs.releaseRunHold(rec.runId, "the harness settled this card");
     return rec;
   };
   const trees = () => readdirSync(path.join(r.tree, ".worktrees")).sort();
