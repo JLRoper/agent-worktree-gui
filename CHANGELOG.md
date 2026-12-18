@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.8.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.8.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1156 releases from v0.1.0 (2026-10-20) to v3.8.6 (2026-12-17), 3981 commits between the tags. Every release is anchored by an
+1157 releases from v0.1.0 (2026-10-20) to v3.8.7 (2026-12-17), 3985 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.8.7 — 2026-12-17 · 4 commits
+
+[`e19d5a8`](https://github.com/JLRoper/agent-worktree-gui/commit/e19d5a8f886cfb43131132f38175d8b955b26ce4) · [compare v3.8.6...v3.8.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.6...v3.8.7)
+
+### Fixed
+
+- fix(assistant): a charter save names its assistant, or is refused by name (row 1209) ([`71cf504`](https://github.com/JLRoper/agent-worktree-gui/commit/71cf504b7b3ef4394befd458e5c9a9424642868f))
+
+### Docs & tests
+
+- docs: render the changelog - 1155 releases ([`16e3443`](https://github.com/JLRoper/agent-worktree-gui/commit/16e3443bf4375163d449801bfc298c07b2c08eb2))
+- docs: render the changelog - 1156 releases ([`23244cb`](https://github.com/JLRoper/agent-worktree-gui/commit/23244cbedb2f134e40bf968bf4e6e1a27cc7c129))
+
+### Other
+
+- chore: 3.8.7 - the version this landing carries ([`e19d5a8`](https://github.com/JLRoper/agent-worktree-gui/commit/e19d5a8f886cfb43131132f38175d8b955b26ce4))
 
 ## v3.8.6 — 2026-12-17 · 2 commits
 
