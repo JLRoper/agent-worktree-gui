@@ -173,6 +173,36 @@ test("a run still marked running past the window is news while it is true", () =
   assert.equal(sweepBoard({ jobs: [ended], store: storeOf(ended.id), state: null, now: T0 }).alerts.length, 0);
 });
 
+test("a run whose last activity predates the panel's own boot is not a long run", () => {
+  // Queue row 1207: at the 00:34:14Z restart four killed runs came back `running` with 182-198 minute ages and woke
+  // the board about turns nobody was executing. A card the panel INHERITED has an age that is the panel's absence,
+  // not the run's length, so the watchdog stays quiet on it.
+  const bootedAt = "2026-11-07T09:55:00.000Z";
+  const inherited = {
+    id: "a1b2c3d4",
+    status: "running",
+    title: "a run from the last process",
+    startedAt: "2026-11-07T08:50:00.000Z",
+    lastActiveAt: Date.parse("2026-11-07T08:52:00.000Z"),
+  };
+  assert.equal(sweepBoard({ jobs: [inherited], store: storeOf(inherited.id), state: null, now: T0, bootedAt }).alerts.length, 0);
+  // The same card, seen working by THIS process: the run really is long, and the window still reports it.
+  const seenHere = { ...inherited, lastActiveAt: Date.parse("2026-11-07T09:57:00.000Z") };
+  const out = sweepBoard({ jobs: [seenHere], store: storeOf(seenHere.id), state: null, now: T0, bootedAt });
+  assert.equal(out.alerts.length, 1);
+  assert.match(out.alerts[0], /^LONG RUN a1b2c3d4 - a run from the last process has been running 70 min/);
+  // An ISO stamp and a numeric one are the same fact, and a card with no stamp at all falls back to its start, which
+  // is what keeps this from silencing a job whose session row was never written.
+  const iso = { ...inherited, lastActiveAt: "2026-11-07T08:52:00.000Z" };
+  assert.equal(sweepBoard({ jobs: [iso], store: storeOf(iso.id), state: null, now: T0, bootedAt }).alerts.length, 0);
+  const bare = { id: inherited.id, status: "running", title: inherited.title, startedAt: inherited.startedAt };
+  assert.equal(sweepBoard({ jobs: [bare], store: storeOf(bare.id), state: null, now: T0, bootedAt }).alerts.length, 0);
+  assert.equal(sweepBoard({ jobs: [bare], store: storeOf(bare.id), state: null, now: T0 }).alerts.length, 1, "no boot stamp, no suppression");
+  // The third state is not a run at all, so it is never reported as a long one (queue row 1207).
+  const unresolved = { ...seenHere, status: "unknown" };
+  assert.equal(sweepBoard({ jobs: [unresolved], store: storeOf(unresolved.id), state: null, now: T0, bootedAt }).alerts.length, 0);
+});
+
 test("a resolver that throws, or answers nothing, says owner unknown rather than naming Assistant #1", () => {
   const stuck = { id: "7711aa55", status: "running", title: "a long build", startedAt: "2026-11-07T08:50:00.000Z" };
   const broken = sweepBoard({ jobs: [stuck], store: storeOf(stuck.id), state: null, now: T0, ownerOf: () => { throw new Error("no queue"); } });

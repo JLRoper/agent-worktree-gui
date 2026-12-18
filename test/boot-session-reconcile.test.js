@@ -253,6 +253,24 @@ test("a lost record whose run the runs API has ended IS closed; an unanswerable 
   assert.equal(gw.state.patches.length, 2, "two closes, and none for the unreadable run");
 });
 
+test("an unresolved card's session is not an orphan while its question is owed", async (t) => {
+  // Queue row 1207: the third state holds no tree, but the RUN may still be alive, so the boot pass that closes
+  // sessions no live job holds must not close this card's session before the question is answered.
+  const { jobs, gw } = await boot(t, {
+    cards: [card("j-unresolved", "run_unasked")],
+    gateway: { sessions: [openSession("wtgui-j-unresolved"), openSession("wtgui-orphan-555")], runs: { run_unasked: 500 } },
+  });
+
+  // The server's order: the reconcile first (it leaves the card unresolved on a 5xx), then the session pass.
+  await jobs.reconcileRestored();
+  assert.equal(jobs.jobs.get("j-unresolved").status, "unknown", "the card is unresolved, not running");
+  const out = await jobs.reconcileBootSessions();
+
+  assert.deepEqual(out.kept.map((s) => s.id), ["wtgui-j-unresolved"], "the unresolved card's session is kept");
+  assert.deepEqual(out.closed.map((c) => c.id), ["wtgui-orphan-555"], "the orphan beside it is still closed");
+  assert.ok(!gw.state.patches.some((p) => p.id === "wtgui-j-unresolved"), "nothing was written to that session");
+});
+
 test("a list that never arrived closes nothing", async (t) => {
   const { jobs, gw, logs } = await boot(t, {
     cards: [card("j-live", "run_live", { status: "done", endedAt: LAST })],

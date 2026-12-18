@@ -69,7 +69,10 @@ export function createJobsRoutes({ jobs, config = {}, assistant, broadcast, jobs
   return async function jobsRoutes(req, res, route) {
     if (route === "/api/jobs" && req.method === "GET") {
       await jobs.probe();
-      sendJson(res, 200, { jobs: jobs.list(), transport: jobs.transportInfo(), defaultCwd: config.defaultCwd });
+      // `bootedAt` rides beside the feed: the long-run watchdog needs the panel's own boot to tell a run it has
+      // watched from a card it inherited, and a watchdog outside this process (tools/panel-watch.mjs) has no other
+      // way to know it (queue row 1207).
+      sendJson(res, 200, { jobs: jobs.list(), transport: jobs.transportInfo(), defaultCwd: config.defaultCwd, bootedAt: jobs.bootedAt || null });
       return true;
     }
 

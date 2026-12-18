@@ -321,15 +321,19 @@ test("at boot, a restored live run is asked before anything is written, and only
   const { jobs, gw } = await makeJobs(t, { jobsFile: store });
   gw.state.stopStatus = 404; // a gateway that is running now has never heard of the run it is asked to stop
   assert.equal(jobs.jobs.size, 3, "the store was restored");
-  // THE POINT OF THE FIX: load() writes nothing. Every card that was live with a run id comes back live and
-  // awaiting the gateway's answer — the panel lost its stream, not the run, and it is not the panel's word to say.
+  // THE POINT OF THE FIX: load() writes nothing. Every card that was live with a run id comes back UNRESOLVED and
+  // awaiting the gateway's answer - the panel lost its stream, not the run, and it is not the panel's word to say
+  // whether the run is alive (queue row 1207). `unknown` is that silence: it holds no tree and counts as no run.
   for (const id of ["j-old", "j-current", "j-reattached"]) {
     const j = jobs.jobs.get(id);
-    assert.equal(j.status, "running", `${id} is not written off at load`);
+    assert.equal(j.status, "unknown", `${id} is not written off at load, and not called alive either`);
     assert.equal(j.awaitingGateway, true, `${id} is waiting for the gateway's answer`);
     assert.equal(j.restoredLive, true);
     assert.doesNotMatch(String(j.error || ""), /interrupted|panel restarted/, `${id} carries no restart wording at load`);
   }
+  // Nothing is held while the question is open: the orphan sweep and a SPAWN read liveJobsInTree, and an unresolved
+  // card is not in it.
+  assert.deepEqual(jobs.runningJobs().map((j) => j.id), [], "no restored card counts as running before the answer");
   // The two runs the gateway still holds are answered as running: re-attached, never written off.
   gw.state.runs.set("run_current", { run_id: "run_current", status: "running", output: "" });
   gw.state.runs.set("run_reattached", { run_id: "run_reattached", status: "running", output: "" });
