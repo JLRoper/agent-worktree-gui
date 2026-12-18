@@ -13,7 +13,7 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, rewriteParents, salvageFoldPlan, verifyMergedTree } from "../tools/land-pr.mjs";
+import { changelogOnlyDelta, changelogLine, foldSentence, landPrPlan, landingVerdict, mergeRead, parseArgs, readPullRequest, rebaseRefused, releaseCount, renderState, rewriteParents, salvageFoldPlan, stepLine, strandedTagRefusal, tagState, verifyMergedTree, RENDER_STEP, TAG_STEP, CHECK_STEP } from "../tools/land-pr.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
@@ -267,4 +267,138 @@ test("a rewritten commit object keeps every byte but its parent lines", () => {
   assert.equal(out.split("\n").filter((l) => l.startsWith("parent ")).length, 1);
   assert.match(out, /^tree 1+$/m);
   assert.match(out, /^The body, with a blank line and a trailing note\.$/m);
+});
+
+// ---------- the answer: the merge, then one line per step ----------
+//
+// Row 1257. The tool merged the PR, moved the tag and committed the render, then answered "failed" - twice in one
+// hour, to two workers who each had to reason past it. The answer is now built from the STATE each step leaves, so
+// the three shapes below are the whole contract: a render that landed with its command exiting non-zero reads done,
+// a step that is really owed names itself and what is left, and the verdict never calls a merge failed.
+
+test("a step that completed reads done even when its command said otherwise, and one that did not names what is left", () => {
+  const completed = stepLine({
+    name: RENDER_STEP,
+    done: true,
+    did: "it committed 1234567 (docs: render the changelog - 2 releases) and pushed it to the base",
+    said: "FAILED - the anchor ledger could not be read",
+  });
+  assert.match(completed, /^land-pr: step the changelog render: done - it committed 1234567/);
+  assert.match(completed, /but the state it produces is in place/);
+
+  const owed = stepLine({ name: RENDER_STEP, done: false, said: "the renderer could not read the tag ledger", left: "run npm run land" });
+  assert.equal(owed, "land-pr: step the changelog render: FAILED - the renderer could not read the tag ledger; left to do: run npm run land");
+});
+
+test("the verdict reports the merge as merged whatever the steps did, and is not ok only for a step still owed", () => {
+  const landed = landingVerdict({
+    number: 7,
+    mergeCommit: "a".repeat(40),
+    steps: [
+      { name: RENDER_STEP, done: true, did: "it committed bbbbbbb and pushed it", count: 2 },
+      { name: TAG_STEP, done: true, version: "1.1.0", commit: "a".repeat(40) },
+      { name: CHECK_STEP, done: true, count: 2 },
+    ],
+  });
+  assert.equal(landed.ok, true);
+  assert.equal(landed.line, "land-pr: done - PR #7 landed at aaaaaaa, changelog --check reads current - 2 releases, tag v1.1.0 at aaaaaaa");
+
+  // The squash route is named, because the history it leaves differs from a rebase's.
+  assert.match(landingVerdict({ number: 7, mergeCommit: "a".repeat(40), via: "squash", steps: [{ name: CHECK_STEP, done: true, count: 1 }] }).line, /landed at aaaaaaa via squash/);
+
+  const owed = landingVerdict({
+    number: 7,
+    mergeCommit: "a".repeat(40),
+    steps: [
+      { name: RENDER_STEP, done: false, said: "the renderer could not read the tag ledger", left: "run npm run land" },
+      { name: CHECK_STEP, done: false, said: "CHANGELOG.md is stale", left: "settle the check" },
+    ],
+  });
+  assert.equal(owed.ok, false);
+  assert.match(owed.line, /^land-pr: merged, but 2 steps are still to do - PR #7 is MERGED at aaaaaaa: /);
+  assert.match(owed.line, /the changelog render \(the renderer could not read the tag ledger\) - run npm run land/);
+  assert.match(owed.line, /the changelog check \(CHANGELOG\.md is stale\) - settle the check/);
+  assert.match(owed.line, /every step not named here is complete/);
+  assert.doesNotMatch(owed.line, /failed/i, "the merge is not called failed");
+});
+
+test("the render is judged by the tree it leaves: one pushed CHANGELOG.md commit is done, whatever its command returned", () => {
+  const merge = "a".repeat(40);
+  const head = "b".repeat(40);
+
+  const rendered = renderState({ head, mergeCommit: merge, files: ["CHANGELOG.md"], subject: "docs: render the changelog - 2 releases", clean: true, pushed: true });
+  assert.equal(rendered.done, true);
+  assert.equal(rendered.count, 2);
+  assert.match(rendered.why, /it committed bbbbbbb \(docs: render the changelog - 2 releases\) and pushed it to the base/);
+
+  // The shape row 1250's worker hit: the renderer committed and pushed, then exited non-zero over the anchor. The
+  // tree is the evidence, and it says the step completed.
+  assert.equal(renderState({ head, mergeCommit: merge, files: ["CHANGELOG.md"], subject: "docs: render the changelog - 1170 releases", clean: true, pushed: true, output: "land: FAILED - the anchor could not be read" }).done, true);
+
+  // Nothing owed: the merged tip itself carries a current file, and the renderer said so in its own words.
+  assert.equal(renderState({ head: merge, mergeCommit: merge, files: [], clean: true, pushed: true, output: `changelog: CHANGELOG.md is current ${DASH} 445 releases` }).done, true);
+  // The merged tip with no such line is not a render: the renderer refused before writing anything.
+  const refused = renderState({ head: merge, mergeCommit: merge, files: [], clean: true, pushed: true, output: "land: refused - the tree is dirty" });
+  assert.equal(refused.done, false);
+  assert.match(refused.why, /the render wrote nothing/);
+
+  // Every other way a tree can be short of a finished render names the condition it failed.
+  assert.match(renderState({ head, mergeCommit: merge, files: ["CHANGELOG.md"], clean: true, pushed: false }).why, /was not pushed/);
+  assert.match(renderState({ head, mergeCommit: merge, files: ["CHANGELOG.md"], clean: false, pushed: true }).why, /tracked changes/);
+  assert.match(renderState({ head, mergeCommit: merge, files: ["CHANGELOG.md", "package.json"], clean: true, pushed: true }).why, /not one CHANGELOG\.md commit/);
+  assert.match(renderState({ head, mergeCommit: merge, files: [], clean: true, pushed: true }).why, /carries no files/);
+  assert.match(renderState({ head: null }).why, /names no HEAD/);
+});
+
+test("the anchor is judged at the remote: annotated at the declaring commit is done, anything else names what it found", () => {
+  const declared = "d".repeat(40);
+  const done = tagState({ version: "1.1.0", declared, remoteTag: { commit: declared, annotated: true }, remote: "origin" });
+  assert.equal(done.done, true);
+  assert.equal(done.version, "1.1.0");
+  assert.equal(done.commit, declared);
+  assert.match(done.why, /v1\.1\.0 is an annotated tag at ddddddd on origin/);
+
+  // The move a rebase merge owes, before it is made: origin still names the branch's pre-merge commit.
+  const early = tagState({ version: "1.1.0", declared, remoteTag: { commit: "e".repeat(40), annotated: true } });
+  assert.equal(early.done, false);
+  assert.match(early.why, /names eeeeeee, not ddddddd, the commit that first declared it/);
+
+  assert.match(tagState({ version: "1.1.0", declared, remoteTag: { commit: declared, annotated: false } }).why, /lightweight/);
+  assert.match(tagState({ version: "1.1.0", declared, remoteTag: null }).why, /carries no v1\.1\.0 tag/);
+  assert.match(tagState({ version: "1.1.0", declared: null }).why, /no commit reachable from HEAD first declares/);
+  assert.match(tagState({ version: "1.1.0", declared, readable: false }).why, /could not read origin's tags/);
+  assert.match(tagState({}).why, /declares no readable version/);
+});
+
+test("a stranded release tag is refused with the tag, the commit and the branch named, and the normal anchor is not stranded", () => {
+  // The normal pre-landing anchor: `version.mjs apply` tags the branch's own bump commit, which the branch carries.
+  // Nothing is refused, because the tag move settles it after the merge.
+  assert.equal(strandedTagRefusal({ version: "1.1.0", name: "v1.1.0", commit: "f".repeat(40), onBase: false, onBranch: true, branch: "feature" }), null);
+  // A tag the base already carries is the other settled shape.
+  assert.equal(strandedTagRefusal({ version: "1.1.0", name: "v1.1.0", commit: "f".repeat(40), onBase: true, onBranch: false }), null);
+  // A tag with no version, no name or no commit is not judged by this read at all.
+  assert.equal(strandedTagRefusal({}), null);
+
+  const refused = strandedTagRefusal({
+    version: "1.1.0",
+    name: "v1.1.0",
+    commit: "f".repeat(40),
+    onBase: false,
+    onBranch: false,
+    branches: ["origin/wtgui/old-attempt"],
+    branch: "feature",
+    baseRef: "origin/main",
+  });
+  assert.equal(refused.tag, "v1.1.0");
+  assert.equal(refused.commit, "f".repeat(40));
+  assert.equal(refused.branch, "origin/wtgui/old-attempt");
+  assert.match(refused.why, /^the release tag v1\.1\.0 names ffffffffff, a commit origin\/main never carried and feature does not carry it \(held by origin\/wtgui\/old-attempt\)/);
+  assert.match(refused.why, /Re-point v1\.1\.0 at the commit that declares 1\.1\.0 \(node tools\/release-tag\.mjs --ref origin\/main\)/);
+  assert.match(refused.why, /Nothing was merged\.$/);
+
+  // A commit no branch holds is named as such, so the reader knows the claim has no branch to land.
+  assert.match(
+    strandedTagRefusal({ version: "1.1.0", name: "v1.1.0", commit: "f".repeat(40), onBase: false, onBranch: false, branch: "feature" }).why,
+    /\(no branch holds it\)/,
+  );
 });

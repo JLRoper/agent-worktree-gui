@@ -3,6 +3,18 @@
 // checkout to the merged tip, move the release's tag onto the commit the merge produced, render CHANGELOG.md
 // there, and prove the check reads current.
 //
+// THE ANSWER IS THE LANDING'S RECORD, NOT THE LAST COMMAND'S EXIT CODE. The merge is printed with its commit the
+// moment the PR reads MERGED, then each step that finishes the landing is reported on its own line, judged by the
+// STATE it leaves: the render by whether the tip is one pushed CHANGELOG.md commit and the file is current, the
+// tag move by whether the remote carries an annotated v<version> at the commit that first declared it, the check
+// by what the check itself says. A command that commits, pushes and then exits non-zero has still done its work,
+// and answering "failed" for it is what made two workers in one hour re-verify a finished landing: one saw its
+// render's commit on the base while the tool reported the render failed, the other saw its render landed while the
+// final check refused over a tag. So the steps run in the order their results are KNOWABLE - fetch, tree proof,
+// fast-forward, render, tag move, check - the render runs before the tag move (tools/land.mjs moves the tag inside
+// its own render, so the explicit step confirms or repairs that anchor instead of racing it), and a step that is
+// genuinely incomplete names itself, what it did and what is left, exiting non-zero only for that state.
+//
 // WHY: every `gh pr merge --rebase --admin` bypasses the pre-push hook that renders, so a landing that stopped at
 // "merged" left CHANGELOG.md stale at the next tip. It happened at 1.53.6, at 1.60.0 through 1.60.3, at 1.65.0 and
 // at 1.65.3 - because the render was a SECOND command an agent had to remember, in a brief that named only the
@@ -60,9 +72,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { repoRoot } from "./release-history.mjs";
+import { branchesHolding, findDeclaration, repoRoot } from "./release-history.mjs";
 import { isSalvageSubject } from "./changelog-scope.mjs";
-import { moveReleaseTag } from "./release-tag.mjs";
+import { moveReleaseTag, readRemoteTagMap } from "./release-tag.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
@@ -616,29 +628,100 @@ function failureLine(e) {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-  const named = lines.find((line) => /^(?:(?:[A-Za-z_$][\w.$]*)?Error:|land:|changelog:|fatal:)/.test(line));
-  const picked = named || lines[0] || String((e && e.message) || e || "").split("\n")[0] || "unknown error";
+  const named = lines.filter((line) => /^(?:(?:[A-Za-z_$][\w.$]*)?Error:|land:|changelog:|fatal:)/.test(line));
+  // THE LAST NAMED LINE, not the first: a tool prints its progress before it says what went wrong, so land.mjs's
+  // "land: committed 63f8ffe ..." comes before the "land: FAILED - ..." that is the actual answer.
+  const picked = named.length ? named[named.length - 1] : lines[0] || String((e && e.message) || e || "").split("\n")[0] || "unknown error";
   return plainDash(picked.replace(/^(?:land|changelog):\s*/, "").replace(/^Error:\s*/, ""));
 }
 
 // A step after the merge, run through one boundary. THE MERGE CANNOT BE UNDONE, so nothing in the post-merge half
-// may leave this process as a stack trace: a thrown step is reported in one line naming the step and what it said,
-// which is the difference between an operator who knows whether the landing was good and one who cannot tell.
-// `stop` marks the steps the rest of the landing cannot live without; the others are reported and the landing
-// carries on, because a step the next one repeats (the tag move lives in tools/land.mjs too) must not cost the
-// render.
-function postMergeStep({ name, mergeCommit, stop = false }, fn) {
+// may leave this process as a stack trace: a thrown step is reported in one line, and its output is KEPT, because
+// whether the step completed is read from the state it left rather than from this call's answer.
+function runStep({ name, left = null, did = null }, fn) {
   try {
-    return { ok: true, value: fn() };
+    return { name, done: true, value: fn(), output: "", said: null, did, left: null };
   } catch (e) {
-    const said = failureLine(e);
-    const at = mergeCommit ? ` at ${short(mergeCommit)}` : "";
-    const again = stop ? "; the merge cannot be undone, so fix the cause and run npm run land:pr again" : "";
-    console.error(`land-pr: ${name} failed after the merge landed${at} - ${said}${again}`);
-    return { ok: false, error: said };
+    const output = `${(e && e.stdout) || ""}\n${(e && e.stderr) || ""}`;
+    return { name, done: false, value: null, output, said: failureLine(e), did: null, left };
   }
 }
 
+// The render's state, read from the checkout the render ran in: the tip, the one file it may carry, whether the
+// base names it, whether the tree is clean, and what the renderer printed. Every question is asked of git, so a
+// renderer that said one thing and left another cannot decide the answer.
+function readRenderState({ primary, baseRef, mergeCommit, output }) {
+  const head = gitOk(primary, ["rev-parse", "HEAD"]);
+  const baseTip = gitOk(primary, ["rev-parse", "--verify", "--quiet", baseRef]) || null;
+  return renderState({
+    head,
+    mergeCommit,
+    files: (gitOk(primary, ["show", "--name-only", "--format=", "HEAD"]) || "").split("\n").filter(Boolean),
+    subject: gitOk(primary, ["log", "-1", "--format=%s", "HEAD"]) || "",
+    clean: (gitOk(primary, ["status", "--porcelain", "-uno"]) || "").trim() === "",
+    pushed: Boolean(baseTip) && baseTip === head,
+    output,
+  });
+}
+
+// The anchor's state, read from the remote: the version HEAD declares, the commit whose patch first declared it,
+// and the tag origin publishes for it. Only used when the move did not confirm itself, because the move already
+// read the same two facts back.
+function readTagState({ primary, remote, ref = "HEAD" }) {
+  const version = versionFromRef(primary, ref);
+  let declared = null;
+  if (version) {
+    try {
+      declared = findDeclaration({ root: primary, ref, version }).declaration;
+    } catch {
+      declared = null;
+    }
+  }
+  const read = readRemoteTagMap(primary, remote);
+  const tag = read.kind === "remote" && version ? read.tags.get(`v${version}`) || null : null;
+  return tagState({
+    version,
+    declared: declared ? declared.sha : null,
+    remoteTag: tag,
+    readable: read.kind === "remote",
+    remote,
+  });
+}
+
+// Whether `commit` is reachable from `ref`. A commit this clone cannot walk is not an ancestor, which is the honest
+// answer for the one question this serves: is the tag's commit part of the history the merge will carry.
+function isAncestor(cwd, commit, ref) {
+  try {
+    git(cwd, ["merge-base", "--is-ancestor", commit, ref]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The stranded-tag read: one remote tag, two ancestry questions, and the branches that still hold its commit. A
+// remote that cannot be read is not a stranded tag (the tag step says what it could not read), and a commit this
+// clone does not carry cannot be judged here, so neither is refused on the strength of this read.
+function readStrandedTagRefusal({ root, primary, baseRef, tipCommit, version, branch, remote }) {
+  if (!version || !tipCommit) return null;
+  const read = readRemoteTagMap(primary, remote);
+  if (read.kind !== "remote") return null;
+  const tag = read.tags.get(`v${version}`);
+  if (!tag || !tag.commit) return null;
+  if (!gitHas(root, `${tag.commit}^{commit}`)) return null;
+  const onBase = isAncestor(primary, tag.commit, baseRef);
+  const onBranch = isAncestor(root, tag.commit, tipCommit);
+  return strandedTagRefusal({
+    version,
+    name: `v${version}`,
+    commit: tag.commit,
+    onBase,
+    onBranch,
+    branches: onBase || onBranch ? [] : branchesHolding(root, tag.commit),
+    branch,
+    baseRef,
+  });
+}
 // The line that names the changelog's state, taken from what `tools/land.mjs --check` printed: its file line when
 // it has one ("CHANGELOG.md is current" or "CHANGELOG.md is stale - it would add v1.2.3"), and its first line when
 // it refused before naming the file. Pure, so the reading is pinned without running a repository.
@@ -649,6 +732,122 @@ export function changelogLine(text) {
     .filter(Boolean);
   const named = lines.find((line) => /CHANGELOG\.md is (current|stale)/.test(line));
   return plainDash((named || lines[0] || "").replace(/^(?:land|changelog):\s*/, ""));
+}
+
+// ---------- the answer: the merge, then one line per step that finishes it ----------
+
+// The three steps that finish a landing, in the order their results are KNOWABLE. The render writes the file and
+// pushes it; the tag move anchors the release at the commit that declares it, and is a confirmation rather than a
+// repeat when the render's own move already made it; the check reads both back. The tag move used to run FIRST,
+// which is why one state came back as three different answers: the tag step said it had not moved, the render then
+// moved it again and failed for its own reason, and the final check refused over whatever was left.
+export const RENDER_STEP = "the changelog render";
+export const TAG_STEP = "the release tag move";
+export const CHECK_STEP = "the changelog check";
+
+// One step's line. DONE is decided by the state the step exists to produce, never by its command's exit code, and
+// the line says both when they disagree: a renderer that committed and pushed and then failed over the anchor has
+// still rendered the file, and answering "the render failed" there is the sentence that made a worker re-run a
+// landing that was finished. FAILED always carries what the command said and what is left to do, so a reader knows
+// whether the landing is good and what remains, without reading anything else.
+export function stepLine(step = {}) {
+  const { name = "a step", done = false, did = null, said = null, left = null } = step;
+  if (done) {
+    const aside = said ? ` (its command said "${said}", but the state it produces is in place)` : "";
+    return `land-pr: step ${name}: done${did ? ` - ${did}` : ""}${aside}`;
+  }
+  return `land-pr: step ${name}: FAILED${said ? ` - ${said}` : ""}${did ? `; it ${did}` : ""}${left ? `; left to do: ${left}` : ""}`;
+}
+
+// The verdict, built from the steps: DONE only when every step's state is in place. A step still owed is a state a
+// person must fix, so that is what the run exits non-zero for - never for a merge that happened and a step that
+// completed - and the line names the step and what is left instead of calling the landing failed.
+export function landingVerdict({ number = null, mergeCommit = null, via = null, steps = [] } = {}) {
+  const owed = steps.filter((s) => !s.done);
+  const at = mergeCommit ? ` at ${short(mergeCommit)}` : "";
+  const squash = via === "squash" ? " via squash" : "";
+  if (owed.length) {
+    const each = owed.map((s) => `${s.name}${s.said ? ` (${s.said})` : ""}${s.left ? ` - ${s.left}` : ""}`);
+    return {
+      ok: false,
+      line:
+        `land-pr: merged, but ${owed.length === 1 ? "one step is" : `${owed.length} steps are`} still to do - PR #${number} is MERGED${at}${squash}: ` +
+        `${each.join("; ")}. The merge cannot be undone, and every step not named here is complete.`,
+    };
+  }
+  const done = steps.filter((s) => s.done);
+  const check = done.find((s) => s.name === CHECK_STEP);
+  const tag = done.find((s) => s.name === TAG_STEP && s.version && s.commit);
+  const count = check && check.count != null ? check.count : null;
+  return {
+    ok: true,
+    line:
+      `land-pr: done - PR #${number} landed${at}${squash}, changelog --check reads current${count === null ? "" : ` - ${count} releases`}` +
+      (tag ? `, tag v${tag.version} at ${String(tag.commit).slice(0, 7)}` : ""),
+  };
+}
+
+// Did the render land? Read from the tree it writes and from the renderer's own "is current" line, never from its
+// exit code. A render is DONE when the base the landing pushes to names the checkout's tip, the tree is clean, and
+// the tip is either the merge commit with a current file (nothing was owed) or exactly one CHANGELOG.md commit.
+// Pure, so the reading is pinned by test/land-pr.test.js without building a repository for each state.
+export function renderState({ head = null, mergeCommit = null, files = [], subject = "", clean = true, pushed = false, output = "" } = {}) {
+  const text = String(output || "");
+  const fromSubject = String(subject || "").match(/(\d+)\s+releases?\b/);
+  const count = releaseCount(text) ?? (fromSubject ? Number(fromSubject[1]) : null);
+  const current = /CHANGELOG\.md is current/.test(text);
+  if (!head) return { done: false, count, why: "the checkout names no HEAD, so no render can be read" };
+  if (!clean) return { done: false, count, why: "the tree carries tracked changes, so the file on disk is not what the base carries" };
+  if (!pushed) return { done: false, count, why: `the base does not name ${short(head)}, so the render was not pushed` };
+  if (mergeCommit && head === mergeCommit) {
+    return current
+      ? { done: true, nothing: true, commit: head, count, why: `the merged tip ${short(head)} already carries a current CHANGELOG.md, so nothing was owed` }
+      : { done: false, count, why: `the checkout is still at the merge commit ${short(head)} and its changelog is not current, so the render wrote nothing` };
+  }
+  const listed = Array.isArray(files) ? files.filter(Boolean) : [];
+  if (listed.length !== 1 || listed[0] !== CHANGELOG_PATH) {
+    return { done: false, count, why: `the tip ${short(head)} carries ${listed.length ? listed.slice(0, 4).join(", ") : "no files"}, not one CHANGELOG.md commit` };
+  }
+  return { done: true, nothing: false, commit: head, count, why: `it committed ${short(head)} (${String(subject || "a changelog render").trim()}) and pushed it to the base` };
+}
+
+// Did the anchor move? Read from the remote, the way the gate reads it: an annotated tag at the commit whose patch
+// first declares the version. A move command that returned non-zero after writing and pushing the tag has still
+// anchored the release, and a command that returned zero while the remote carries something else has not.
+export function tagState({ version = null, declared = null, remoteTag = null, readable = true, remote = "origin" } = {}) {
+  if (!readable) return { done: false, version, commit: declared, why: `could not read ${remote}'s tags, so the anchor cannot be judged` };
+  if (!version) return { done: false, version: null, commit: null, why: "the checkout declares no readable version, so there is no anchor to read" };
+  if (!declared) return { done: false, version, commit: null, why: `no commit reachable from HEAD first declares ${version}, so the tag has no anchor` };
+  if (!remoteTag) return { done: false, version, commit: declared, why: `${remote} carries no v${version} tag` };
+  if (remoteTag.commit !== declared) {
+    return { done: false, version, commit: declared, why: `${remote}'s v${version} names ${short(remoteTag.commit)}, not ${short(declared)}, the commit that first declared it` };
+  }
+  if (!remoteTag.annotated) return { done: false, version, commit: declared, why: `${remote}'s v${version} is a lightweight tag, and the gate reads an annotated one` };
+  return { done: true, version, commit: declared, why: `v${version} is an annotated tag at ${short(declared)} on ${remote}, the commit that first declared it` };
+}
+
+// A RELEASE TAG IS STRANDED when the commit it names is reachable from neither the base this landing merges into
+// nor the branch it merges. Such a tag is a claim no reader of the merged base can open: the section a render writes
+// for that release would link a sha the base does not carry, and the landing's own tag move owns exactly one
+// version, the one its tree declares. When the stranded tag is for the version THIS LANDING CARRIES, merging would
+// leave the render and the check refusing over it with the merge already made and nothing left to merge again, so it
+// is refused BEFORE the merge, with the tag, the commit and the branch named. The normal pre-landing anchor is not
+// this shape: `version.mjs apply` tags the branch's own bump commit, which the branch does carry.
+export function strandedTagRefusal({ version = null, name = null, commit = null, onBase = true, onBranch = false, branches = [], branch = null, baseRef = "origin/main" } = {}) {
+  if (!version || !name || !commit) return null;
+  if (onBase || onBranch) return null;
+  const held = branches.length ? `held by ${branches.join(", ")}` : "no branch holds it";
+  const mine = branch ? `${branch} does not carry it` : "the branch being landed does not carry it";
+  return {
+    tag: name,
+    version,
+    commit,
+    branch: branches[0] || branch || null,
+    why:
+      `the release tag ${name} names ${String(commit).slice(0, 10)}, a commit ${baseRef} never carried and ${mine} (${held}) - ` +
+      `the render at the merged tip would write v${version}'s section from that commit, and the anchor this landing moves is the one its own tree declares. ` +
+      `Re-point ${name} at the commit that declares ${version} (node tools/release-tag.mjs --ref ${baseRef}), or delete it and name the branch that held it, then run this again. Nothing was merged.`,
+  };
 }
 
 // The changelog, judged by the tool that owns the judgement: tools/land.mjs --check renders in memory and writes
@@ -693,8 +892,9 @@ function readSalvagePlan(root, baseRef, tipCommit) {
 const USAGE = [
   "node tools/land-pr.mjs [<pr>] [--base main] [--remote origin] [--check] [--squash] [--no-fetch] [--gh-script <file>]",
   "  land and render in one step: merge the PR (--rebase --admin, or --squash --admin with --squash), fast-forward",
-  "  the primary checkout, move the release's tag onto the commit the merge produced, render CHANGELOG.md at the merged tip through",
-  "  tools/land.mjs's incremental path, and confirm the check.",
+  "  the primary checkout, render CHANGELOG.md at the merged tip through tools/land.mjs's incremental path, move the",
+  "  release's tag onto the commit that first declared its number, and confirm the check. The merge is reported first,",
+  "  with its commit; each step after it is reported separately, by the state it leaves.",
   "  <pr>        the pull request number or URL; omit it for the pull request of the current branch",
   "  --check     judge only: read the PR, GitHub's mergeable/mergeStateStatus, the primary checkout and the",
   "              changelog, and say what the landing's record is - done when the merge is carried and the render is",
@@ -835,6 +1035,17 @@ function main(argv) {
     }
     if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
 
+    // THE STRANDED TAG, refused here for the same reason the real run refuses it before the merge: a tag for the
+    // version this landing carries that names a commit neither the base nor the branch can reach is a claim the
+    // landing's own anchor cannot repair, and merging over it leaves the render and the check refusing afterwards.
+    if (!pr.merged) {
+      const stranded = readStrandedTagRefusal({ root, primary, baseRef, tipCommit, version: branchVersion, branch: pr.head, remote });
+      if (stranded) {
+        console.log(`land-pr: refused - ${stranded.why}`);
+        return 1;
+      }
+    }
+
     // THE NUMBER. A MERGED pull request has already spent its number: the "move" the landing would have made is the
     // record of what it did, never a step still owed, so it must not read as one here. Only an unmerged PR is told
     // that its number would move.
@@ -891,6 +1102,20 @@ function main(argv) {
   if (plan.action === "refuse") {
     console.error(`land-pr: refused - ${plan.why}`);
     return 1;
+  }
+
+  // A STRANDED TAG IS REFUSED BEFORE THE MERGE. Read here, before the number moves and before the branch is folded,
+  // so the question is about the branch the PR names: does the tag for the version this tree carries name a commit
+  // either the base or the branch can reach? The normal pre-landing anchor does (the branch's own bump commit), and
+  // the tag move settles it after the merge. One that names a commit neither reaches is a claim this landing's
+  // anchor cannot repair, and the render and the check would refuse over it with the merge already made - which is
+  // the state a person must fix and cannot merge again. So it is named now, with the tag, the commit and the branch.
+  if (!pr.merged) {
+    const stranded = readStrandedTagRefusal({ root, primary, baseRef, tipCommit, version: branchVersion, branch: pr.head, remote });
+    if (stranded) {
+      console.error(`land-pr: refused - ${stranded.why}`);
+      return 1;
+    }
   }
 
   // The re-check acted on, before anything is merged: the number is moved on the branch's own tip and pushed, and
@@ -1063,16 +1288,40 @@ function main(argv) {
     }
   }
 
+  // ---------- the merge is the answer, and it is printed first ----------
+  //
+  // The merge cannot be undone, so the answer cannot be one word decided by the LAST command that ran. It is: the
+  // merge, with its commit, the moment the PR reads MERGED; then one line per step that finishes the landing, each
+  // judged by the state it leaves; then a verdict naming only what is really left. That is the difference between a
+  // reader who knows the landing is good and two workers who each had to reason past a "failed" that was untrue.
   const mergeCommit = pr.mergeCommit || null;
   landedMerge = mergeCommit;
-  console.log(`land-pr: PR #${pr.number} is MERGED${mergeCommit ? ` - merge commit ${mergeCommit.slice(0, 7)}` : ""}${mergedVia === "squash" ? " via squash" : ""}`);
-
-  // The fetch that makes the fast-forward a move to the MERGED tip: the merge the line above reports produced the
-  // commit this fetch now sees. It happens before the tree proof, which needs the merged commit locally.
-  const fetched = postMergeStep({ name: "the fetch of the merged tip", mergeCommit, stop: true }, () =>
-    git(primary, ["fetch", "--prune", remote, base]),
+  console.log(
+    `land-pr: merged - PR #${pr.number} is MERGED${mergeCommit ? ` at ${short(mergeCommit)} (merge commit ${mergeCommit})` : ""}${mergedVia === "squash" ? " via squash" : ""}`,
   );
-  if (!fetched.ok) return 1;
+
+  // The landing's own record. `finish()` is the only place the exit code is decided: 0 when every step's state is in
+  // place, 1 when one is not, and never 1 for a merge that happened and a step that completed.
+  const steps = [];
+  const finish = () => {
+    const verdict = landingVerdict({ number: pr.number, mergeCommit, via: mergedVia, steps });
+    if (verdict.ok) console.log(verdict.line);
+    else console.error(verdict.line);
+    return verdict.ok ? 0 : 1;
+  };
+  const stopAt = (step) => {
+    steps.push(step);
+    console.error(stepLine(step));
+    return finish();
+  };
+
+  // 1. THE FETCH. The merged commit has to be here before the proof, the fast-forward, the render or the anchor can
+  //    read it, so a fetch that fails leaves nothing knowable - and says that as its own step, after the merge.
+  const fetched = runStep(
+    { name: "the fetch of the merged tip", left: "check that the remote answers, then run npm run land:pr again; nothing below this step ran" },
+    () => git(primary, ["fetch", "--prune", remote, base]),
+  );
+  if (!fetched.done) return stopAt(fetched);
 
   // The proof that the merge carried the branch whole, made BEFORE the primary checkout moves. A rebase or a squash
   // re-creates the branch's content on a new commit, so tree equality is the only surviving evidence: the merged
@@ -1086,8 +1335,12 @@ function main(argv) {
     // the head branch may be gone). Say that plainly: the tag and the render are still owed. A FRESH merge with no
     // tip is a landing nothing can vouch for, and is refused.
     if (plan.action === "merge") {
-      console.error(`land-pr: the branch tip is not in this clone, so this landing cannot be proved - the PR reads MERGED at ${short(mergeCommit)}, but nothing was fast-forwarded or rendered`);
-      return 1;
+      return stopAt({
+        name: "the tree proof",
+        done: false,
+        said: `the branch tip is not in this clone, so the merge at ${short(mergeCommit)} cannot be proved against it`,
+        left: `inspect the merge at ${short(mergeCommit)} and run npm run land:pr again from the PR's own tree; nothing was fast-forwarded or rendered`,
+      });
     }
     console.error(
       `land-pr: the PR head ${pr.headCommit ? short(pr.headCommit) : "(gh reported no sha)"} is not in this clone, so the merged tree cannot be proved against the branch tip - PR #${pr.number} reads MERGED at ${short(mergeCommit)}; the tag and the render still run`,
@@ -1100,10 +1353,13 @@ function main(argv) {
       ? []
       : (gitOk(primary, ["diff", "--name-status", tipCommit, mergeCommit]) || "").split("\n").filter(Boolean);
     if (!proof.ok && !changelogOnlyDelta(differs)) {
-      console.error(`land-pr: ${proof.why}`);
       for (const line of differs.slice(0, 5)) console.error(`  differs: ${line}`);
-      console.error("land-pr: the merge HAS happened, but the landing did not carry the branch whole - nothing was fast-forwarded or rendered; inspect the merge before reporting it");
-      return 1;
+      return stopAt({
+        name: "the tree proof",
+        done: false,
+        said: proof.why,
+        left: `inspect the merge at ${short(mergeCommit)}: it did not carry the branch whole, and nothing was fast-forwarded or rendered`,
+      });
     }
     if (!proof.ok) {
       console.log(
@@ -1115,12 +1371,18 @@ function main(argv) {
     }
   }
 
-  const fastForwarded = postMergeStep({ name: "the fast-forward", mergeCommit, stop: true }, () => {
-    const before = git(primary, ["rev-parse", "HEAD"]);
-    git(primary, ["merge", "--ff-only", baseRef]);
-    return { before, after: git(primary, ["rev-parse", "HEAD"]) };
-  });
-  if (!fastForwarded.ok) return 1;
+  const fastForwarded = runStep(
+    {
+      name: "the fast-forward",
+      left: `move ${primary} to ${baseRef} by hand (git merge --ff-only), then run npm run land:pr again; nothing was rendered or tagged`,
+    },
+    () => {
+      const before = git(primary, ["rev-parse", "HEAD"]);
+      git(primary, ["merge", "--ff-only", baseRef]);
+      return { before, after: git(primary, ["rev-parse", "HEAD"]) };
+    },
+  );
+  if (!fastForwarded.done) return stopAt(fastForwarded);
   const { before, after } = fastForwarded.value;
   console.log(`land-pr: ${primary} fast-forwarded ${before.slice(0, 7)} -> ${after.slice(0, 7)}`);
   if (mergeCommit && after !== mergeCommit) {
@@ -1130,69 +1392,86 @@ function main(argv) {
     );
   }
 
-  // The anchor. A rebase merge re-creates the branch's bump commit, so the tag `version.mjs apply` put on the
-  // branch names a sha main does not have - and `verify-version-tags` reads it as wrong-commit on origin the moment
-  // the landing is called finished, which is how v1.66.6 was left on e0a2875 while main carried d11bb9bf. Moving it
-  // here, before the render, is what makes the move part of the landing: the release is anchored where the gate
-  // reads it even if the render that follows fails, and tools/land.mjs runs the same step when a landing is done
-  // by hand. The tag is the one the tree just fast-forwarded to declares, and the commit is the walk's.
-  const moveTag = () => moveReleaseTag({ root: primary, ref: "HEAD", remote, push: true });
-  const sayTag = (res) => {
-    for (const line of res.notes) console.log(`land-pr: ${line}`);
-    if (!res.ok) console.error(`land-pr: the release tag did not move - ${res.error}`);
-  };
-  // The tag move is NOT a stopping step: tools/land.mjs runs the same move after its render, so a tag step that
-  // throws here is reported and the render runs anyway. That is the order that keeps the anchor and the file both
-  // reachable when one of the two steps is having a bad day.
-  const anchored = postMergeStep({ name: "the release tag move", mergeCommit }, moveTag);
-  let tag = anchored.ok ? anchored.value : { ok: false, error: anchored.error, notes: [], version: null, commit: null };
-  if (anchored.ok) sayTag(tag);
-
-  // The render. tools/land.mjs is the whole of it: the incremental path, one CHANGELOG.md commit, the docs-only
-  // push, its own re-render proof. Run it here rather than reimplementing it, and echo what it said.
-  const rendered = postMergeStep({ name: "the changelog render", mergeCommit, stop: true }, () =>
+  // 4. THE CHANGELOG RENDER, its own step, in the order that makes its result knowable. tools/land.mjs is the whole
+  //    of it (the incremental path, the one-file commit, the docs-only push, its own re-render proof) and it runs in
+  //    the primary checkout at the merged tip. Its exit code is not the step's result: a renderer that committed,
+  //    pushed and then failed over the anchor has still rendered the file, and `readRenderState` reads that from the
+  //    tree. This step runs BEFORE the tag move because land.mjs moves the tag inside its own render: the explicit
+  //    move below cannot then be racing a step that runs after it.
+  const renderLeft = `run npm run land in ${primary} (it renders, commits and pushes CHANGELOG.md), then run npm run land:pr again`;
+  const rendered = runStep({ name: RENDER_STEP, left: renderLeft }, () =>
     run(process.execPath, [path.join(primary, "tools", "land.mjs"), "--no-fetch"], { cwd: primary, timeout: 600000 }),
   );
-  if (!rendered.ok) return 1;
-  const landOut = rendered.value;
-  for (const line of landOut.split("\n").filter(Boolean)) console.log(`  ${line}`);
+  const renderOut = rendered.done ? rendered.value : "";
+  if (renderOut) for (const line of String(renderOut || "").split("\n").filter(Boolean)) console.log(`  ${line}`);
+  const renderRead = readRenderState({ primary, baseRef, mergeCommit, output: rendered.done ? renderOut : rendered.output });
+  const renderStep = {
+    name: RENDER_STEP,
+    done: renderRead.done,
+    did: renderRead.done ? renderRead.why : null,
+    said: rendered.done ? null : rendered.said,
+    left: renderRead.done ? null : renderLeft,
+    count: renderRead.count == null ? null : renderRead.count,
+  };
+  steps.push(renderStep);
+  console.log(stepLine(renderStep));
 
-  // The check, in the check's own words: `changelog --check` against the tree that was just pushed.
-  const checked = postMergeStep({ name: "the changelog check after the render was pushed", mergeCommit, stop: true }, () =>
+  // 5. THE RELEASE TAG MOVE, its own step. A rebase merge re-creates the branch's bump commit, so the tag
+  //    `version.mjs apply` put on the branch names a sha the base does not have - which is how v1.66.6 was left on
+  //    e0a2875 while main carried d11bb9bf. tools/land.mjs runs the same move inside its render, so this step
+  //    normally CONFIRMS the anchor and repairs it when that move failed; reading origin is what makes the outcome
+  //    knowable, and the command's own answer is not consulted for it.
+  const tagLeft = `re-point the tag with node tools/release-tag.mjs --ref ${baseRef} (it force-moves it where the base moved), then run npm run land:pr again`;
+  const tagRun = runStep({ name: TAG_STEP, left: tagLeft }, () => moveReleaseTag({ root: primary, ref: "HEAD", remote, push: true }));
+  if (tagRun.done) for (const line of tagRun.value.notes) console.log(`land-pr: ${line}`);
+  const anchorRead =
+    tagRun.done && tagRun.value.ok
+      ? {
+          done: true,
+          version: tagRun.value.version,
+          commit: tagRun.value.commit,
+          why: `v${tagRun.value.version} is an annotated tag at ${short(tagRun.value.commit)} on ${remote}, the commit that first declared it`,
+        }
+      : readTagState({ primary, remote });
+  const tagStep = {
+    name: TAG_STEP,
+    done: anchorRead.done,
+    did: anchorRead.done ? anchorRead.why : null,
+    said: tagRun.done ? (tagRun.value.ok ? null : tagRun.value.error) : tagRun.said,
+    left: anchorRead.done ? null : tagLeft,
+    version: anchorRead.version || null,
+    commit: anchorRead.commit || null,
+  };
+  steps.push(tagStep);
+  console.log(stepLine(tagStep));
+
+  // 6. THE CHECK, in the check's own words, at the tree that was just pushed. Its refusal is THIS step's outcome and
+  //    nothing else's: the merge, the render and the anchor above are not undone because a release some other branch
+  //    left stranded is still stranded, and the line says which of the three it is about.
+  const checkLeft = `settle what the check names (node tools/release-tag.mjs --ref ${baseRef} re-points a tag the base moved; a tag of another branch's claim is deleted and the branch named), then run npm run land:pr again`;
+  const checked = runStep({ name: CHECK_STEP, left: checkLeft }, () =>
     run(process.execPath, [path.join(primary, "tools", "changelog.mjs"), "--check"], { cwd: primary, timeout: 600000 }),
   );
-  if (!checked.ok) return 1;
-  const checkOut = checked.value;
-  let count = releaseCount(checkOut);
-  for (const line of checkOut.split("\n").filter(Boolean)) console.log(`  ${line}`);
-  if (count === null) count = releaseCount(landOut);
+  const checkOut = checked.done ? checked.value : "";
+  if (checkOut) for (const line of String(checkOut || "").split("\n").filter(Boolean)) console.log(`  ${line}`);
+  const count = releaseCount(checkOut) ?? (renderStep.count == null ? null : renderStep.count);
+  const checkStep = {
+    name: CHECK_STEP,
+    done: checked.done,
+    did: checked.done ? `CHANGELOG.md is current${count == null ? "" : ` - ${count} releases`}` : null,
+    said: checked.done ? null : changelogLine(checked.output) || checked.said,
+    left: checked.done ? null : checkLeft,
+    count,
+  };
+  steps.push(checkStep);
+  console.log(stepLine(checkStep));
 
-  // tools/land.mjs runs the same step on the same tree, so a first attempt that lost its push may already have
-  // been repaired by the render it just made. Ask again rather than reporting an anchor the second pass fixed.
-  if (!tag.ok) {
-    const retried = postMergeStep({ name: "the release tag move", mergeCommit }, moveTag);
-    if (!retried.ok) return 1;
-    tag = retried.value;
-    sayTag(tag);
-    if (!tag.ok) {
-      console.error(
-        `land-pr: the merge landed and the changelog is current, but the release tag does not name the merged commit - ${tag.error}`,
-      );
-      return 1;
-    }
-  }
-
-  console.log(
-    `land-pr: done - PR #${pr.number} landed${mergeCommit ? ` at ${mergeCommit.slice(0, 7)}` : ""}${mergedVia === "squash" ? " via squash" : ""}, ` +
-      `changelog --check reads current${count === null ? "" : ` - ${count} releases`}` +
-      (tag.version && tag.commit ? `, tag v${tag.version} at ${String(tag.commit).slice(0, 7)}` : ""),
-  );
-  return 0;
+  return finish();
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // The last resort, and the reason it exists: a landing that reached its merge must never end as a bare stack
-  // trace. Every post-merge step already runs through postMergeStep, which reports one line naming the step; this
+  // trace. Every post-merge step already runs through runStep and reports its own line; this
   // catches what is left (a fault in this file itself, or in a line added later) and reports the same way. Before
   // the merge the stack is printed, because there the trace is the honest report of a tool that did not run.
   process.on("uncaughtException", (e) => {
