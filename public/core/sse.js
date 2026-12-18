@@ -376,6 +376,11 @@ function connect({ waitForSnapshot = false } = {}) {
     state.lastEventAt = Date.now();
     const job = JSON.parse(e.data).job;
     updateJob(job);
+    // A run's approval is news for the approvals dock as well as the card: the dock reads `state.approvals`, and
+    // this frame is where a live run's request arrives between snapshots (public/board/approvals.js
+    // `applyRunApproval`). The row carries the same id the snapshot's list will, so the next snapshot replaces it
+    // instead of drawing a second card.
+    if (job && typeof applyRunApproval === "function" && applyRunApproval(job)) renderApprovals();
     // A job being created, re-statused or finished is news about the worktree that owns it.
     if (job) noteEventLife(job.thread || job.id);
   });

@@ -249,7 +249,7 @@ test("the block is drawn above the command, and the command, the four buttons an
   assert.ok(at("${summary}") > at('class="ta-head mono"'), "the summary is under the head");
   assert.ok(at('<pre class="ta-cmd mono">${esc(command || "(no command text)")}</pre>') > at("${summary}"), "the command is under the summary");
   assert.ok(at("${canSend ? buttons : closed ? closedNote : approvalUnanswerableNote()}") > at("<pre class=\"ta-cmd"), "the buttons are under the command");
-  assert.ok(at("${canSend ? foot : \"\"}") > at("${canSend ? buttons"), "the countdown is last");
+  assert.ok(at("${canSend || closed ? foot : \"\"}") > at("${canSend ? buttons"), "the countdown is last");
   // The command text itself is still escaped into the <pre> verbatim, never rewritten by the summary.
   assert.match(box, /<pre class="ta-cmd mono">\$\{esc\(command \|\| "\(no command text\)"\)\}<\/pre>/);
   // The page loads the module before app.js, and the callers pass the tree the command runs in. THE TAGS are matched,

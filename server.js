@@ -104,6 +104,9 @@ import { Questions, applyPlan, buildPlan, inspectProject, parentWorktreeOf, read
 import { REASON_REQUIRED, RestartController, providerKeyCheck } from "./lib/restart.js";
 import { readPipelineDocument } from "./lib/pipeline-doc.js";
 import { Approvals } from "./lib/approvals.js";
+// The list the page's dock and GET /api/approvals read: the transport's queue plus the approvals a RUN is parked
+// on (lib/approval-feed.js). One list, because both are questions a person can answer right now.
+import { approvalFeed } from "./lib/approval-feed.js";
 import { PermissionsHistory } from "./lib/permissions-history.js";
 // The run's half of the permission history: an approval a RUN is parked on never reaches the CLI transport, so this
 // is what writes it to the store the header's popup reads, and what routes the popup's press back to the run
@@ -6108,7 +6111,9 @@ function snapshotBody() {
                 // The tree list this response carries, and whether it is the CACHED one (lib/tree-cache.js): the pages
                 // that used to open with no rows at all now open on the board the last scan had, marked as cached.
                 treeList: treeListInfo(),
-                approvals: approvals.list(),
+                // The transport's queue AND the approvals a run is parked on, one list (lib/approval-feed.js): the
+                // dock draws a card per entry, and a live run's answerable request used to be missing from here.
+                approvals: approvalFeed({ approvals, jobs }),
                 // The panel's own permission requests (a push a worker's guard parked, a merge the panel itself wants to
                 // write to a remote for). They ride with the snapshot the way the CLI-transport approvals do, so a reload
                 // comes back to the same open question instead of losing it.
@@ -8094,8 +8099,15 @@ const server = createServer(async (req, res) => {
     // The plugin (~/.hermes/plugins/worktree-panel) presents a redacted request here and polls
     // GET /api/approvals/<id>; the panel only records the human's choice. Policy, timeout and
     // fail-closed enforcement stay in Hermes.
+    //
+    // THE LIST IS WIDER THAN THE TRANSPORT'S QUEUE, on purpose. A run parked on a gateway approval never goes
+    // through the plugin (the Runs API carries its own `approval.request`), so this read answered `pending: []`
+    // beside a live job holding an answerable request with a 600 s window - the shape measured on 2026-12-18 and
+    // the reason a run died of silence. `approvalFeed` merges the run's own approvals in, each saying `runApproval:
+    // true`; the plugin does not read this list (it polls one id at a time), and a run's row is still answered
+    // through the run's own route by the answer branch below.
     if (route === "/api/approvals" && req.method === "GET") {
-      return sendJson(res, 200, { pending: approvals.list() });
+      return sendJson(res, 200, { pending: approvalFeed({ approvals, jobs }) });
     }
 
     if (route === "/api/approvals" && req.method === "POST") {
