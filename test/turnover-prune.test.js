@@ -33,6 +33,35 @@ test("an entry that resolves locally or on the remote is kept; one that resolves
   assert.deepEqual(dropped.map((e) => e.branch), ["dead"]);
 });
 
+// QUEUE ROW 1217: a dead entry the panel SAW LIVE (it has a recorded tip) is KEPT and reads absent, so the state read
+// can name the sha it used to carry and follow a rename. Only a name this panel never saw resolve is dropped.
+test("a dead entry with a recorded tip is kept as absent, not dropped by name", () => {
+  const list = entries(["seen-live", "task 7"], ["never-seen", null]);
+  const { kept, dropped, absent } = deadTurnoverEntries(list, { heads: [], remoteBranches: [], recorded: ["seen-live"] });
+  assert.deepEqual(kept.map((e) => e.branch), ["seen-live"]);
+  assert.deepEqual(dropped.map((e) => e.branch), ["never-seen"]);
+  assert.deepEqual(absent.map((e) => e.branch), ["seen-live"]);
+});
+
+test("a recorded dead entry is a quiet pass: nothing is written, nothing is journalled, and it is named absent", async () => {
+  let wrote = 0;
+  const journal = [];
+  const out = await pruneProjectTurnover({
+    project: { ...project, turnoverBranches: [{ branch: "seen-live" }] },
+    git: okGit(refLines(["refs/heads/something-else", "something-else"])),
+    recorded: ["seen-live"],
+    save: async () => {
+      wrote += 1;
+      return { ok: true };
+    },
+    journal: (line) => journal.push(line),
+  });
+  assert.equal(out.ok, true);
+  assert.equal(wrote, 0, "the entry stays: the check reports it absent");
+  assert.deepEqual(journal, []);
+  assert.deepEqual(out.absent.map((e) => e.branch), ["seen-live"]);
+});
+
 test("the key rides with the entry and survives both sides of the rule", () => {
   const list = entries(["alive", "init_mx0hbwc0_eqq4ly"], ["gone", "task 821"]);
   const { kept, dropped } = deadTurnoverEntries(list, { heads: ["alive"] });
@@ -169,6 +198,9 @@ test("the ref read parses a REAL repository: local slashes stay local, origin/HE
   assert.ok(refs.remoteBranches.includes("on-the-remote"), "an origin branch is read, with the prefix off");
   assert.ok(!refs.remoteBranches.includes("HEAD"), "origin/HEAD is refused");
   assert.ok(!refs.remoteBranches.includes("feat/kept"), "the local slash branch never leaks into the remote list");
+  // ...AND EACH REF'S SHA (queue row 1217): a recorded tip is compared against these, and an absent turnover reports one.
+  assert.equal(refs.shas["feat/kept"], run("rev-parse", "feat/kept").trim().toLowerCase(), "a local branch carries its sha");
+  assert.equal(refs.shas["on-the-remote"], run("rev-parse", "HEAD").trim().toLowerCase(), "a remote-only branch carries the sha the ref holds");
 });
 
 test("an entry whose branch is only on the project's own remote (not origin) is kept", async () => {

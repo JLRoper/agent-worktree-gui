@@ -170,7 +170,12 @@ import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
 import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
-import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses } from "./lib/turnover-prune.js";
+import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses, readTurnoverRefs } from "./lib/turnover-prune.js";
+// THE TURNOVER THE BOARD SHOWS IS CHECKED, NOT REMEMBERED (queue row 1217): resolve each named branch (or its recorded
+// tip) before presenting it, report a vanished one as absent with its sha and reason, follow a renamed one. The tip book
+// is the persisted half git cannot answer for a deleted ref.
+import { reflogRename, resolveTurnoverRefs, shortSha, turnoverAbsenceLine, turnoverView } from "./lib/turnover-ref.js";
+import { TurnoverTips } from "./lib/turnover-tips.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
 import { allowTurnoverAsk, permissionStateOf, resumeRowAfterAsk } from "./lib/turnover-ask.js";
@@ -892,6 +897,9 @@ const store = new Store();
 // is the defect this file exists for (lib/tree-cache.js). Same keys, same paths, same branches as the scan will write,
 // flagged `cached` so the page says the list is the cached one and the first fresh read of a path replaces it in place.
 const treeCache = new TreeCache({ file: config.treeCacheFile, log });
+// THE SHA EACH TURNOVER BRANCH LAST CARRIED. Loaded beside the tree cache, before any check can ask for it: a restart
+// must still be able to report a branch deleted while the panel was down, and to follow one renamed then.
+const turnoverTips = new TurnoverTips({ file: config.turnoverTipsFile, onLog: log });
 const cachedTreeList = treeCache.read();
 if (cachedTreeList?.trees?.length) {
   for (const p of cachedTreeList.projects || []) store.ensureProject(p);
@@ -953,6 +961,10 @@ let scheduler = new Scheduler({
   // The turnover registry's dead-branch prune (lib/turnover-prune.js): one read per project per turnoverPruneSeconds,
   // through the same writer a reader's save uses, journalled for each dropped branch and its key.
   pruneTurnover: (project) => pruneTurnoverForProject(project),
+  // THE TURNOVER CHECK (queue row 1217): resolve every named branch (or its recorded tip) and stamp what it resolves
+  // to, so the state read presents a checked fact. One read per project per 30s, shared with the prune above; the
+  // stamp is what /api/state and jobs.turnoverBranchFor read between passes.
+  checkTurnover: (project) => checkTurnoverRefs(project),
   // The daily hygiene pass (lib/auto-cleanup.js): a plan of the landed trees past the age floor, journaled as
   // "would remove N" unless the reader turned `autoCleanup` on, in which case it is applied removals-only.
   autoCleanup: (project) => autoCleanupForProject(project),
@@ -1190,12 +1202,12 @@ function boardSnapshot() {
   // this a row the reader just handed to Assistant #2 read #1 until the full snapshot landed behind it — the page
   // reads the board frame first, and test/worktree-assistant.test.js reads it on purpose. Same helper the full
   // snapshot uses.
-  return withAssistantOwners({
+  return withTurnoverRefs(withAssistantOwners({
     ...store.snapshot({ settings: settingsOut() }),
     treeList: treeListInfo(),
     hosts: { ...hosts.state(), projects: Object.fromEntries(registry.projects.map((p) => [p.name, hosts.view(p)])) },
     scanRoots: config.scanRoots || [],
-  });
+  }));
 }
 
 function boardText() {
@@ -1614,8 +1626,11 @@ const jobs = new Jobs({
 for (const j of jobs.list()) rememberJobStatus(String(j.thread || j.id || ""), String(j.status || ""));
 // Which branch a cut for a project starts from, when the reader has named one. Read per cut rather than copied at
 // boot: the settings save updates the registry's record, and the very next SPAWN must cut from the new branch without
-// a restart. `registry` is built above this point; a project absent from it is answered "" (the checkout's own ref).
-jobs.turnoverBranchFor = turnoverLookup({ registry, config });
+// a restart. `registry` is built above this point; a project absent from it is answered as no branch (the checkout's
+// own ref). THE THIRD ARGUMENT IS THE CHECK (queue row 1217): the `turnoverRef` stamp the last ref read left on the
+// store record. A branch it found ABSENT is not answered, and one it found RENAMED is answered under its new name, so
+// a SPAWN cannot start from the name the board has stopped offering.
+jobs.turnoverBranchFor = turnoverLookup({ registry, config, resolved: (name) => store.projects.get(name)?.turnoverRef || null });
 // Which BASE-REF KIND a cut for this project is made on: the checkout's branch, the branch the project names, or a
 // local turnover branch the panel finds (lib/turnover-base.js). Read per cut for the same reason as the branch name -
 // the settings save updates the registry's record and the very next SPAWN must obey the new kind.
@@ -2577,10 +2592,116 @@ async function autoCleanupForProject(project) {
 // same door a reader's save uses, so the file, the live config, the registry and the store patch move together, and a
 // pruned list cannot be the file's copy disagreeing with the snapshot's. Each drop is journalled for the reader (the
 // panel's log and the assistant's journal), never for a write that refused - pruneProjectTurnover orders the two.
+// A PROJECT'S REFS, READ ONCE AND SHARED (queue row 1217). The prune needs heads and remote branch names; the check
+// needs those AND each ref's sha. They run in one project pass, so one `for-each-ref` answers both. The cache is short
+// (TURNOVER_REF_CACHE_MS) because the check is what stops the board offering a branch that was deleted a moment ago:
+// the row's live case measured a dead turnover advertised for the four minutes between the deletion and the prune's
+// 300s clock. A failed read is cached too, so a slow or broken repository is not hit once per pass, and every caller
+// treats it as "do not change anything" (fail closed).
+const TURNOVER_REF_CACHE_MS = 30_000;
+const turnoverRefReads = new Map(); // project name -> { at, path, out }
+async function turnoverRefsFor(project, { maxAgeMs = TURNOVER_REF_CACHE_MS } = {}) {
+  const name = String(project?.name || "").trim();
+  const path = String(project?.path || "").trim();
+  if (!name || !path) return { ok: false, why: "the project has no path on this machine" };
+  const now = Date.now();
+  const cached = turnoverRefReads.get(name);
+  if (cached && cached.path === path && now - cached.at < maxAgeMs) return cached.out;
+  const out = await readTurnoverRefs(project, { git: gitIn });
+  turnoverRefReads.set(name, { at: now, path, out });
+  return out;
+}
+
+// THE CHECK ITSELF: what every turnover entry the project names resolves to RIGHT NOW, stamped onto the board record
+// where `/api/state` reads it (`project.turnoverRef`) and where `jobs.turnoverBranchFor` asks before a cut.
+//
+// The stamp is `{ checkedAt, byBranch: { <lower configured name>: { state, branch, sha, at, reason } }, absent,
+// renamed }`, the resolver's own answer. `byBranch` is keyed by the name the LIST carries, so the presentation can
+// annotate each raw entry without a second git read; a renamed entry is keyed under both its old and its new name.
+//
+// A RENAME IS FOLLOWED IN THE REGISTRY TOO: the entry is rewritten to the branch that now holds the recorded commit, so
+// the settings row and the next cut read the live name without depending on this stamp. That is a config write, not a
+// branch operation - no ref is renamed, created or deleted here.
+//
+// A READ THAT FAILED CHANGES NOTHING: the previous stamp stays (an unreadable repository is not evidence of death), and
+// the caller's next pass asks again.
+async function checkTurnoverRefs(project) {
+  const name = String(project?.name || "").trim();
+  if (!name) return { ok: false, why: "no project was named" };
+  const entries = turnoverBranchesOf(project);
+  if (!entries.length) {
+    const stamp = { checkedAt: new Date().toISOString(), byBranch: {}, absent: [], renamed: [] };
+    project.turnoverRef = stamp;
+    store.patchProject(name, { turnoverRef: stamp });
+    return { ok: true, stamp, absent: [], renamed: [] };
+  }
+  const refs = await turnoverRefsFor(project);
+  if (refs.ok !== true) return { ok: false, why: refs.why };
+  const at = new Date().toISOString();
+  const prior = project && typeof project.turnoverRef === "object" && project.turnoverRef ? project.turnoverRef : null;
+  const tips = turnoverTips.get(name);
+  // THE REFLOG ASKS FOR THE RENAMES THE SHA CANNOT NAME. A recorded tip shared by several branches (the normal shape of
+  // a fresh repository, where every branch starts at one commit) is not evidence of which one the old name became, and
+  // guessing there would attach a feature to the wrong branch. Git's own `Branch: renamed ...` line is, so it is read
+  // for those candidates only; a candidate set of one is unambiguous and costs no reflog read at all.
+  const confirmed = {};
+  for (const entry of entries) {
+    const lower = String(entry.branch || "").trim().toLowerCase();
+    const tipSha = String(tips[lower]?.sha || "").trim().toLowerCase();
+    if (!lower || !tipSha || refs.shas?.[lower]) continue;
+    const carriers = Object.keys(refs.shas || {}).filter((branch) => branch !== lower && refs.shas[branch] === tipSha);
+    if (carriers.length === 1) continue;
+    const found = await reflogRename({ git: gitIn, repo: project.path, from: entry.branch, branches: carriers });
+    if (found) confirmed[lower] = found;
+  }
+  const resolution = resolveTurnoverRefs({
+    entries,
+    heads: refs.heads,
+    remoteBranches: refs.remoteBranches,
+    shas: refs.shas,
+    tips,
+    confirmed,
+    at,
+  });
+  // THE TIP IS RECORDED BEFORE THE RENAME WRITE: the book is what a LATER read needs to follow the same branch again if
+  // the config write is lost or a second rename happens.
+  turnoverTips.remember(name, resolution.tips);
+  let renamedWritten = 0;
+  if (resolution.renamed.length) {
+    const wanted = new Map(resolution.renamed.map((row) => [String(row.from).toLowerCase(), String(row.to)]));
+    const next = entries.map((entry) => {
+      const to = wanted.get(String(entry.branch).toLowerCase());
+      const branch = to || entry.branch;
+      return entry.key ? { branch, key: entry.key } : { branch };
+    });
+    const written = await setProjectTurnover(name, next, { by: "the panel (the turnover branch was renamed)" });
+    if (written && written.ok) renamedWritten = resolution.renamed.length;
+    else log(`turnover ref: ${name}: could not follow the rename to ${resolution.renamed.map((r) => r.to).join(", ")} (${String(written?.error || "the write did not answer ok")})`);
+  }
+  const stamp = { checkedAt: at, byBranch: resolution.byBranch, absent: resolution.absent, renamed: resolution.renamed };
+  project.turnoverRef = stamp;
+  store.patchProject(name, { turnoverRef: stamp });
+  // THE TRANSITION IS THE NEWS, not the state: a check every 30 seconds that sees the same absent branch must not write
+  // a line every 30 seconds. Every other surface reads the stamp; this is the reader's log.
+  const before = (branch) => prior?.byBranch?.[String(branch).toLowerCase()]?.state || null;
+  for (const row of resolution.renamed) {
+    if (renamedWritten) log(`turnover ref: ${name}: ${row.from} was renamed - following it to ${row.to} (recorded tip ${shortSha(row.sha)})`);
+  }
+  for (const row of resolution.absent) {
+    if (before(row.branch) !== "absent") log(`turnover ref: ${name}: ${turnoverAbsenceLine(row)}`);
+  }
+  return { ok: true, stamp, absent: resolution.absent, renamed: resolution.renamed };
+}
+
 async function pruneTurnoverForProject(project) {
+  // ONE REF READ for the prune and the check that follows it. A read that failed is handed on as it is: the prune must
+  // prune NOTHING from it (fail closed), and passing it avoids a second spawn against the same broken repository.
+  const refs = await turnoverRefsFor(project);
   const out = await pruneProjectTurnover({
     project,
     git: gitIn,
+    refs,
+    recorded: turnoverTips.names(project.name),
     save: (kept) => setProjectTurnover(project.name, kept, { by: "the panel's turnover prune" }),
     journal: (line) => {
       log(line);
@@ -5594,6 +5715,17 @@ function applyTreeKind(row, project = null) {
 // The same fact over every row a snapshot carries. Cost is one scan of the branch-parents book per row, capped at
 // 500 records (lib/jobs.js `saveParents`); measured at ~4 ms for a 140-row board, against a snapshot build that is
 // already 300 ms.
+// THE TURNOVER THE WIRE CARRIES IS THE CHECKED ONE (queue row 1217). A project's `turnoverBranches` on config.json is
+// a list of NAMES; `turnoverRef` is what the last ref read found behind them. This replaces the snapshot's list with
+// the OFFERED branches only - a branch the check found absent is not a base a SPAWN can use, so the chip, the chart's
+// container rows and the SPAWN FROM line must not name it - and adds `turnoverAbsent` (name, sha, recorded time,
+// reason) and `turnoverRenamed` beside it. Applied LAST so the decorators before it still read the raw registry list
+// (a row standing on a branch named by the config is still recognised as a turnover row).
+function withTurnoverRefs(snap) {
+  for (const project of snap.projects || []) Object.assign(project, turnoverView(project));
+  return snap;
+}
+
 function withTreeKinds(snap) {
   for (const project of snap.projects || []) {
     for (const row of project.worktrees || []) applyTreeKind(row, project);
@@ -5936,7 +6068,7 @@ function snapshotBody() {
   // second call. The initiatives are the same kind of fact and are applied here for the same reason. THE REVIEW LANE
   // IS APPLIED LAST OF ALL, so a row's delivery is on the row whenever a snapshot leaves this function - nothing above
   // it can strip the field.
-  return withCollisions(withReviews(withRoundNames(withAssistantOwners(withInitiatives(withParentLines(withTreeKinds(snap)))))));
+  return withTurnoverRefs(withCollisions(withReviews(withRoundNames(withAssistantOwners(withInitiatives(withParentLines(withTreeKinds(snap))))))));
 }
 
 const heartbeat = setInterval(() => {
@@ -9647,6 +9779,7 @@ const server = createServer(async (req, res) => {
           onScanComplete: (info) => broadcastTreeList(info),
           traffic: interactiveTraffic,
           pruneTurnover: (project) => pruneTurnoverForProject(project),
+          checkTurnover: (project) => checkTurnoverRefs(project),
         });
         // `{ after: true }`: this reload has just READ the file, so a discovery pass that began before the read
         // answers with the rows the file no longer holds - and `refresh()` would otherwise join it instead of
