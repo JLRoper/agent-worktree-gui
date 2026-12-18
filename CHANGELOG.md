@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.8.5 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.8.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1155 releases from v0.1.0 (2026-10-20) to v3.8.5 (2026-12-17), 3979 commits between the tags. Every release is anchored by an
+1156 releases from v0.1.0 (2026-10-20) to v3.8.6 (2026-12-17), 3981 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.8.6 — 2026-12-17 · 2 commits
+
+[`e41fa4a`](https://github.com/JLRoper/agent-worktree-gui/commit/e41fa4a2d5d2985ac8e5c358d5708db3a94b82c9) · [compare v3.8.5...v3.8.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.5...v3.8.6)
+
+### Fixed
+
+- fix(console): a tool line's key is computed before the replay check reads it (row KEY-741984) ([`e4c5720`](https://github.com/JLRoper/agent-worktree-gui/commit/e4c5720f5987981c357bf3a7e7332697c7cc594a))
+
+### Other
+
+- chore: 3.8.6 - the version this landing carries ([`e41fa4a`](https://github.com/JLRoper/agent-worktree-gui/commit/e41fa4a2d5d2985ac8e5c358d5708db3a94b82c9))
 
 ## v3.8.5 — 2026-12-17 · 3 commits
 
