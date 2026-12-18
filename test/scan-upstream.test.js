@@ -1,4 +1,4 @@
-// The raw numbers behind the Ahead / Behind column, proved against REAL git: `scanWorktree` keeps what `git status
+// The raw numbers behind the Remote column (ahead / behind, against the branch's own copy), proved against REAL git: `scanWorktree` keeps what `git status
 // --porcelain=v2 --branch` says about the branch's own upstream (row.upstream / upstreamAhead / upstreamBehind), and
 // row.ahead / row.behind stay the count against the project's main, which the verdict is built from. The same rows go
 // through lib/sync-state.js to show the answer the board draws for each situation.

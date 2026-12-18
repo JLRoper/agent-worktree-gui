@@ -7713,7 +7713,7 @@ const server = createServer(async (req, res) => {
       }
       broadcastSnapshot();
       // A branch with its own copy on the remote has just rewritten shas that copy still holds: the next push needs
-      // `--force-with-lease`, and the page's banner says so rather than letting the Ahead / Behind column look wrong.
+      // `--force-with-lease`, and the page's banner says so rather than letting the Remote column look wrong.
       return sendJson(res, 200, { ...out, ...preview, published: Boolean(ownCopyOf(row)), row: store.rowsFor(project.name).find((r) => normPathKey(r.path) === normPathKey(worktree)) || null });
     }
 

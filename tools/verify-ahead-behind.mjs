@@ -1,4 +1,5 @@
-// The Ahead / Behind column, driven end to end: a branch counted against its OWN copy on the remote, in every state.
+// The Remote column (the ahead / behind counts), driven end to end: a branch counted against its OWN copy on the
+// remote, in every state.
 //
 //   node tools/verify-ahead-behind.mjs
 //   PANEL_PLAYWRIGHT_ROOT=C:/ProjectDevelopment/heroes-js node tools/verify-ahead-behind.mjs --out C:/somewhere
@@ -225,7 +226,7 @@ try {
   // ---- the browser half: what the reader sees ----
   const engine = loadPlaywright();
   if (!engine) {
-    console.log(notRun("the Ahead / Behind cells", "no Playwright install found — set PANEL_PLAYWRIGHT_ROOT to a directory holding node_modules/playwright"));
+    console.log(notRun("the Remote column's cells", "no Playwright install found — set PANEL_PLAYWRIGHT_ROOT to a directory holding node_modules/playwright"));
     noBrowser = true;
   } else {
     await withBrowser(
@@ -265,7 +266,7 @@ try {
                 verdictTitle: badge ? badge.getAttribute("title") || "" : null,
               };
             }
-            const th = [...document.querySelectorAll("th")].find((t) => t.textContent.trim() === "Ahead / Behind");
+            const th = [...document.querySelectorAll("th")].find((t) => t.textContent.trim() === "Remote");
             out._header = th ? th.getAttribute("title") || "" : null;
             out._legacy = document.querySelectorAll('[data-sync="legacy"]').length;
             out._oldStyle = [...document.querySelectorAll("tr.row span.ab")].filter((s) => /^\d+\s*\/\s*\d+$/.test(s.textContent.trim())).length;

@@ -1,6 +1,8 @@
-// The Ahead / Behind cell as the page draws it (public/app.js, "ahead / behind cell"): the server's `row.sync` becomes
-// ↑N ↓M, the side with work to do lit, a stale count dotted with a `?`, and a page newer than its server draws the old
-// numbers labelled for what they count. Read out of the page and run with no browser, like test/branch-cell.test.js.
+// The REMOTE cell (the ahead / behind counts, public/board/merge.js "ahead / behind cell") as the page draws it: the
+// server's `row.sync` becomes ↑N ↓M, the side with work to do lit, a stale count dotted with a `?`, and a page newer
+// than its server draws the old numbers labelled for what they count. Read out of the page and run with no browser,
+// like test/branch-cell.test.js. The header reads REMOTE (row 1206) and the label is pinned below so it cannot drift
+// back to the old name; the counts are against the branch's own copy on the remote, never against main.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -124,8 +126,15 @@ test("the column header explains the arrows, and the verdict carries the count a
   // Each fact is read from the section that owns it, and the section is named first: a cut that carries the list (or
   // verdictHtml) into a neighbour drains the slice instead of quietly widening it over that neighbour's code.
   assert.match(chartColumns, /const CHART_COLUMNS = \[/, "CHART_COLUMNS is not in the chart columns section");
-  assert.match(chartColumns, /label: "Ahead \/ Behind"/);
-  assert.match(chartColumns, /title:\s*\n?\s*"↑ commits this branch has that its own copy on the remote does not[^"]*"/);
+  // THE HEADER READS REMOTE (queue row 1206), and this pin is what keeps it: the old name must not come back, because
+  // the column counts the branch against its own copy on the remote and a reader read "Ahead / Behind" as a count
+  // against main. The tooltip still carries the arrows' meaning, against that copy.
+  assert.match(chartColumns, /label: "Remote"/);
+  assert.doesNotMatch(chartColumns, /label: "Ahead \/ Behind"/);
+  assert.match(
+    chartColumns,
+    /title:\s*\n?\s*"the branch against its own copy on the remote: ↑ commits this branch has that the copy does not[^"]*"/,
+  );
   assert.match(chartColumns, /id: "ahead"/);
   // The ahead cell reads the section that owns it; a CONTAINER ROW (a turnover branch with no worktree) draws the
   // chart's dash instead, because there is no copy on the remote to count against. The ORPHAN GROUP (queue row 1175)
