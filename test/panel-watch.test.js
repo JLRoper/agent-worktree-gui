@@ -201,6 +201,26 @@ test("a run whose last activity predates the panel's own boot is not a long run"
   // The third state is not a run at all, so it is never reported as a long one (queue row 1207).
   const unresolved = { ...seenHere, status: "unknown" };
   assert.equal(sweepBoard({ jobs: [unresolved], store: storeOf(unresolved.id), state: null, now: T0, bootedAt }).alerts.length, 0);
+  // A NEW RUN ON AN OLD THREAD is this panel's own turn (queue row 1226). Measured live: two watch turns started at
+  // 03:09:51Z and 03:10:08Z carried `lastActiveAt` stamps 48 hours old from the threads they continue, and judging an
+  // inherited card by activity alone silenced the window for both. Only a run whose START and whose activity BOTH
+  // predate the boot is inherited. This case carries its OWN boot stamp, because "started after boot" and "past the
+  // 55 minute window" cannot both hold at once on the fixture's clock above.
+  const oldThreadBoot = "2026-11-07T03:00:00.000Z";
+  const watchTurn = {
+    id: "c0ffee12",
+    status: "running",
+    title: "a watch turn on an old thread",
+    startedAt: "2026-11-07T03:09:51.000Z",
+    lastActiveAt: Date.parse("2026-11-05T03:09:51.000Z"),
+  };
+  // Inside its own window, 20 minutes in: the thread's ancient stamp neither silences it nor makes it long.
+  const inside = sweepBoard({ jobs: [watchTurn], store: storeOf(watchTurn.id), state: null, now: Date.parse("2026-11-07T03:30:00.000Z"), bootedAt: oldThreadBoot });
+  assert.equal(inside.alerts.length, 0, "a new run inside its window is not long, whatever its thread's stamp says");
+  // The SAME run once its own startedAt is past the window: 80 minutes from 03:09:51 and reported.
+  const aged = sweepBoard({ jobs: [watchTurn], store: storeOf(watchTurn.id), state: null, now: Date.parse("2026-11-07T04:30:00.000Z"), bootedAt: oldThreadBoot });
+  assert.equal(aged.alerts.length, 1, "a turn this process started is judged by its own age, whatever its thread's stamp says");
+  assert.match(aged.alerts[0], /^LONG RUN c0ffee12 - a watch turn on an old thread has been running 80 min/);
 });
 
 test("a resolver that throws, or answers nothing, says owner unknown rather than naming Assistant #1", () => {
