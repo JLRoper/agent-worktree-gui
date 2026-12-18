@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1215 - worktree reap stage 2 - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-keep{ color:var(--warn); border-color:#6a5520; }
+  .v-land{ color:var(--accent); border-color:#4b3a75; }
+  .v-drop{ color:var(--bad); border-color:#6b2b27; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1215 - stage 2 worktree reap: five trees judged, one kept, four dead</h1>
+<p class="sub">agent-worktree-gui, judged from <code>wtgui/worktreeJudge-5e3709</code> against <code>origin/main</code> = <code>33626da9420805fdce68a64fb9bbfcc4033f46fb</code> (<code>33626da9</code>, "docs: render the changelog - 1147 releases") on 2026-12-18 between 02:41Z and 02:52Z. Each tree was read in its own directory: the ahead count and the porcelain status in one pass, then that tree's own uncommitted diff, then every added line tested against a snapshot of this version of main. Nothing was removed, merged, pushed or checked out. No file under <code>lib/</code>, <code>server.js</code> or <code>public/</code> was written by this row.</p>
+
+<div class="cards">
+  <div class="card"><b>5</b><span>trees judged, one row each below</span></div>
+  <div class="card"><b class="warn">1</b><span>keep: held by a live run, and that run committed it during this pass</span></div>
+  <div class="card"><b class="muted">0</b><span>land: nothing here needs a landing this row could describe</span></div>
+  <div class="card"><b class="bad">4</b><span>drop: measured dead, each against a main counterpart</span></div>
+  <div class="card"><b>3,239</b><span>lines of diff read in the four tracked trees (tree 5 is one untracked file, 206 lines)</span></div>
+</div>
+
+<h2>The rule, and how each fact was measured</h2>
+<p>Row 1215 names five trees that measured <code>git rev-list --count origin/main..HEAD</code> = 0 while their <code>git status --porcelain</code> was not empty. Stage 1 (row 1213) kept them for exactly that reason: a tree with nothing committed is not a tree with nothing in it. This row asks the other question, for each of the five: is the work in the tree still worth carrying?</p>
+<p>Two measures per tree, in the same pass, never one inferred from the other:</p>
+<ul>
+  <li><b>The shape</b>: <code>rev-list --count origin/main..HEAD</code>, <code>rev-list --count HEAD..origin/main</code>, and <code>status --porcelain</code> read together, so a tree cannot look empty because its diff was read from the wrong base. Every read used <code>git --no-optional-locks</code>, which never takes the index lock and never refreshes another run's index. That matters for the one tree a live run holds.</li>
+  <li><b>The content</b>: <code>git diff HEAD</code> inside that tree (plus untracked files, read as they are), reduced to its added lines with at least 20 characters and 8 alphanumerics, then each of those lines tested for verbatim presence in a <code>git archive origin/main</code> snapshot of all 2,427 text files. A tree whose added lines are already on main is a tree whose work landed without it; a tree whose lines are absent may still be dead, so the counterpart was then located by name and read (<code>git grep</code> on the same snapshot, and the commit that introduced it).</li>
+</ul>
+<p>What the line measure is and is not: it counts text, so it finds a change that landed verbatim or near-verbatim, and it under-counts a change that landed in a renamed or refactored form. That is why every drop below also names the function, route, selector or commit on main that carries the same behaviour. A high carried percentage plus a named counterpart is a drop; a low percentage plus a named counterpart is a drop too, and the tree 2 section is the one where those two measures disagree and the reading settles it.</p>
+
+<h2>The five, one row each</h2>
+<table>
+  <tr><th>#</th><th>Tree (directory / branch)</th><th>Entries</th><th>Ahead / behind</th><th>Diffstat</th><th>Verdict</th><th>Why, in one line</th></tr>
+  <tr>
+    <td>1</td>
+    <td><code>20261217_2110_KEY-741984_reattachLiveness</code> / same branch name</td>
+    <td>15 at the first read, 0 at the second</td>
+    <td>0 then 3 / 1</td>
+    <td>13 files +433 -92 uncommitted, then 16 files +871 -92 committed</td>
+    <td><span class="verdict v-keep">KEEP</span></td>
+    <td>The live run's own work (row 1207). It committed it while this pass was reading; nothing here is this row's to touch.</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><code>row-402-is-the-complete-brief-and-its-492ab8</code> / <code>wtgui/implement-row-402-landing-brief-492ab8</code></td>
+    <td>40</td>
+    <td>0 / 1199</td>
+    <td>40 files +1448 -917</td>
+    <td><span class="verdict v-drop">DROP</span></td>
+    <td>The 2026-11-28 draft of the kind model; main settled the same model on 2026-12-01 with the kind stated, not guessed, and calls the third kind <code>implementation</code>.</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td><code>the-reader-reports-a-bug-in-the-agent-4e2781</code> / <code>wtgui/fix-folded-thought-row-flicker-while-4e2781</code></td>
+    <td>6</td>
+    <td>0 / 1267</td>
+    <td>6 files +237 -21</td>
+    <td><span class="verdict v-drop">DROP</span></td>
+    <td>95 percent of its added lines are on main, in <code>public/board/console-stream.js</code> and <code>public/console.css</code>, with the same comments.</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><code>fix-console-corner-second-defect-351a8b</code> / <code>wtgui/fix-console-corner-second-defect-351a8b</code></td>
+    <td>2</td>
+    <td>0 / 1234</td>
+    <td>2 files +86 -5</td>
+    <td><span class="verdict v-drop">DROP</span></td>
+    <td>The rule is on main at <code>public/pipeline.css:118</code> (commit <code>db287788</code>, 2026-11-27) and the tool reads the same gap at <code>tools/verify-console-corner-drag.mjs:241</code>.</td>
+  </tr>
+  <tr>
+    <td>5</td>
+    <td><code>review-non-dal-java-for-dmr-44710-8e2a6b</code> / <code>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</code></td>
+    <td>1 (untracked)</td>
+    <td>0 / 1354</td>
+    <td>1 file, 20,236 bytes, never tracked</td>
+    <td><span class="verdict v-drop">DROP</span></td>
+    <td>A never-posted draft review of PR 6 in IT/manifest-multi; the PR merged on 2026-12-08 with both of the review's substantive findings already fixed in its own head.</td>
+  </tr>
+</table>
+<p class="muted">Entries means the count of <code>git status --porcelain</code> records. Diffstat is that tree's own <code>git diff</code>: modified and new files against that tree's HEAD, never against main, so a tree far behind main shows only its own work.</p>
+
+<h2>1. <code>20261217_2110_KEY-741984_reattachLiveness</code>: KEEP, and not this row's to touch</h2>
+<p><b>What it is.</b> Row 1207's work: a run the panel re-attaches after a restart is resolved against the gateway's runs API instead of being written off, and a card whose answer is still owed holds nothing. Files touched: <code>lib/jobs.js</code>, <code>lib/jobs/persist.js</code>, <code>lib/jobs/restore.js</code>, <code>lib/live-status.js</code>, <code>lib/panel-watch.js</code>, <code>routes/jobs.js</code>, <code>public/board/conversation.js</code>, <code>tools/panel-watch.mjs</code>, six test files (two of them new: <code>test/live-gateway-reattach.test.js</code>, 131 lines, and <code>test/panel-liveness-reattach.test.js</code>, 95 lines), a report page, and the version bump to 3.6.7.</p>
+<p><b>What was measured, and when.</b> At the first read in this pass the tree was at <code>d1c0c686</code> (one commit behind main), <code>rev-list --count origin/main..HEAD</code> = 0, and 15 porcelain entries: 13 modified, 2 untracked, tracked diff 13 files +433 -92. At the second read, minutes later, the same tree stood at <code>239ab58c</code> with 0 entries and 3 commits ahead:</p>
+<pre>239ab58c 2026-12-17 21:43:50 chore: 3.6.7 - the version this landing carries
+bbf5a959 2026-12-17 21:43:30 docs(reports): the row-1207 page carries the three states, the live gateway reading and the inherited reds
+6d2593e2 2026-12-17 21:42:56 Resolve a re-attached run against the runs API, and hold nothing while the answer is owed (row 1207)</pre>
+<p>The live run committed its own work between those two reads. The committed shape is 16 files, +871 -92, from <code>d1c0c686</code> to <code>239ab58c</code>. The first read is kept in this page because it is the state row 1215 named, and because the difference between the two reads is the evidence that a run held the tree: a dirty tree that becomes a clean, three-commit tree with nobody in this row writing to it.</p>
+<p><b>Why it is not on main, and why that is right.</b> Main's <code>lib/live-status.js:31</code> declares the live vocabulary as three words, <code>running</code>, <code>starting</code> and <code>waiting</code>, and nothing else. The tree adds the fourth state, <code>unknown</code>, for a card whose run nobody has asked about yet, and the resolve step that turns it into a live or a dead card against <code>GET /api/jobs</code>. Only 94 of its 653 distinct added lines appear anywhere in main; the rest are the work itself.</p>
+<p><b>Verdict: KEEP.</b> What is still needed: the run that holds the tree finishing its own landing, which is its business, not this row's. Work left for this row: none, and it is zero on purpose, because touching a tree a live run is writing is the one thing row 1215 forbids. It was read with <code>--no-optional-locks</code> and nothing else.</p>
+
+<h2>2. <code>wtgui/implement-row-402-landing-brief-492ab8</code>: DROP</h2>
+<p><b>What it was.</b> The row 402 landing brief, implemented against main's 2026-11-26 kind model: 40 files, +1448 -917, all of it uncommitted, on a branch cut at <code>ef80d92d</code> (2026-11-27) whose working files are stamped 2026-11-28, and now 1,199 commits behind. It is the biggest of the five and the one whose diff reads like a system: the keyed <code>turnoverBranches</code> registry with a per-key policy, a third tree kind, the cut dialog and its refusals, push-permission paragraphs, the settings glossary row, and tests for all of it.</p>
+<p><b>The measure.</b> 1,193 distinct added lines, 121 of them present verbatim on main (10 percent), and none of its 24 added test titles. By the text measure alone this would look like the strongest tree of the five.</p>
+<p><b>Why it is dead.</b> The one thing the tree and main disagree about is the premise, and main decided it on 2026-12-01, four days after the branch was cut. The tree's <code>lib/branch-kind.js:37</code> reads:</p>
+<pre>export const BRANCH_KINDS = ["turnover", "research", "landing"];
+const KIND_ALIASES = { implementation: "landing" };</pre>
+<p>and its header states the rule the whole diff rests on: "The brief decides between research and landing: a brief containing a LANDING VERB ... is a landing brief whatever its first sentence says" (<code>lib/branch-kind.js</code> header, the tree's working copy). Main's model is the opposite, in the same file, settled on 2026-12-01 by <code>7eda7a88</code> and <code>5a4da1c6</code>:</p>
+<pre>//   every tree is cut from a NAMED parent and has EXACTLY ONE kind;
+//   the kind is STATED on the SPAWN line (`KIND research|implementation|turnover`), never derived from the prose;
+export const BRANCH_KINDS = ["turnover", "research", "implementation"];      // lib/branch-kind.js:35</pre>
+<p><code>docs/tree-kinds.md:12</code> carries the same sentence as a rule ("The kind is stated, never guessed"), and main's <code>planCut</code> validates a stated word without reading the brief. So the tree's rename to <code>landing</code> and its brief-inference are not a feature main is missing; they are the shape main considered and refused. Everything else in the 40 files has a main counterpart, in the settled vocabulary:</p>
+<table>
+  <tr><th>The tree adds</th><th>Where it lives on main</th></tr>
+  <tr><td>Keyed <code>turnoverBranches</code> registry and its policy</td><td><code>lib/project-turnover.js</code> (<code>turnoverBranchesOf</code>, <code>turnoverPolicyOf</code>), merged onto the record at <code>lib/projects.js:458-462</code></td></tr>
+  <tr><td><code>planCut</code>, <code>planTurnoverContainer</code>, <code>cutParentChoices</code>, <code>kindFromAnswer</code></td><td><code>lib/branch-kind.js:355</code>, <code>:389</code>, <code>:254</code>, <code>:276</code></td></tr>
+  <tr><td><code>KIND_MARKS</code> with I for the code kind</td><td><code>lib/branch-kind.js:64-68</code> (<code>T</code>, <code>R</code>, <code>I</code>)</td></tr>
+  <tr><td>The settings glossary row <code>glossary-index-row</code></td><td><code>public/index.html:271</code>, same id, same three letters explained</td></tr>
+  <tr><td>A cut's <code>queueRow</code> stamp, and a running row repaired from it</td><td><code>lib/assistant/apply.js:1530</code>, <code>lib/assistant.js:1770</code>, and the repair as one write at <code>lib/assistant/queue.js:1257-1288</code></td></tr>
+</table>
+<p><b>The one fragment with no counterpart.</b> <code>config.example.json</code> gains a two-line <code>"turnoverBranches": [{ "branch": ..., "key": ... }]</code> sample; main's <code>config.example.json</code> carries none. That is a config-doc nit, not a reason to keep 40 files, and any future row that touches the example can carry it.</p>
+<p><b>Verdict: DROP.</b> What it was: a complete, tested implementation of a model the reader then settled differently. Why it is dead: its two load-bearing ideas, the word <code>landing</code> and a kind inferred from the brief, contradict <code>docs/tree-kinds.md:12-18</code> and <code>lib/branch-kind.js:12-17</code> on main, so no hunk of it can be carried without reopening that decision. Its tests cannot even run against main's API: <code>test/child-route.test.js</code> asserts the cut offers <code>["research", "landing"]</code>, and main offers <code>research</code> and <code>implementation</code>.</p>
+
+<h2>3. <code>wtgui/fix-folded-thought-row-flicker-while-4e2781</code>: DROP</h2>
+<p><b>What it was.</b> The fix for a reader-reported defect: a folded thought row showed the whole thought and re-folded in under 100 ms on every reasoning event. The cause is in the tree's own comment: the four-line cut was found by writing each candidate into the row's own box and reading its scroll height back, so every repaint drew the row from its source. The fix measures the cut on a hidden probe off the row, and fits every rebuilt card in the task that drew it. Files: <code>public/board/console.js</code>, <code>public/render-jobs.js</code>, <code>public/app.js</code>, <code>public/assistant.js</code>, <code>public/style.css</code>, <code>tools/verify-thinking-stream.mjs</code>, 6 files +237 -21, at <code>a4c1f805</code> (2026-11-25), 1,267 behind.</p>
+<p><b>The measure.</b> 177 distinct added lines, 168 present verbatim on main (95 percent). The nine that are not are the tree's older call signature, <code>thinkProbe(box)</code>, and one stale comment line.</p>
+<p><b>Where it lives on main.</b> The file moved in the CSS and console splits; the content did not:</p>
+<table>
+  <tr><th>The tree</th><th>Main</th></tr>
+  <tr><td><code>public/board/console.js</code> thinkLidCut, thinkProbe, THINK_MEASURE_PROPS, fitThinkRows, the guarded <code>is-open</code> write</td><td><code>public/board/console-stream.js:189-196</code>, <code>:239-277</code>, <code>:323</code>, <code>:337</code>, <code>:380</code>, comments byte-identical</td></tr>
+  <tr><td><code>public/style.css</code> the <code>.think-measure</code> rules</td><td><code>public/console.css:469-470</code>, same two declarations</td></tr>
+  <tr><td>The four rebuild call sites</td><td><code>public/app.js:5479</code>, <code>public/assistant.js:2426</code>, <code>public/board/conversation.js:723</code> and <code>:1177</code></td></tr>
+  <tr><td><code>tools/verify-thinking-stream.mjs</code>, 613 lines, per-frame <code>__lid</code> sampler and the eight-delta thought</td><td>same tool at 682 lines, sampler present, the later cases added above it</td></tr>
+</table>
+<p>Main's version is also the later one: <code>thinkProbe</code> takes the width it should measure at and returns no cut when no width has been measured yet (<code>public/board/console-stream.js:192-196</code>), which is a refinement of the tree's draft, not a different fix.</p>
+<p><b>Verdict: DROP.</b> What it was: a real defect and its real fix, carried and refined on main. Why it is dead: there is nothing in the diff that main does not already do, and the file it was written against no longer exists at that path.</p>
+
+<h2>4. <code>wtgui/fix-console-corner-second-defect-351a8b</code>: DROP</h2>
+<p><b>What it was.</b> The second half of the console corner defect: <code>.out-box</code> carries the grip at its own bottom-right, so a wrapper stretched taller than the console draws the handle in blank room and a drag grows the console under it. The tree adds one rule, so the wrapper stops taking the pane's slack once the console's height is somebody's answer, and teaches <code>tools/verify-console-corner-drag.mjs</code> to read the wrapper's height and the grip's gap. 2 files, +86 -5, at <code>d84346c7</code> (2026-11-26), 1,234 behind.</p>
+<p><b>The measure.</b> 73 distinct added lines, 59 present verbatim on main (81 percent).</p>
+<p><b>Where it lives on main.</b> The CSS rule is at <code>public/pipeline.css:118</code>, in the sheet that now owns the assistant pane's console after the split of <code>public/style.css</code> (that file no longer exists on main):</p>
+<pre>.as-subpane[data-subpane="chat"] &gt; .job &gt; .job-body &gt; .turn.is-slack &gt; .out-wrap &gt; .out-box:has(&gt; .job-out[style*="--out-h"]) {
+  flex: 0 0 auto;
+}</pre>
+<p><code>git blame</code> puts the rule on main at commit <code>db287788</code>, 2026-11-27, one day after this tree's HEAD. The tool change is there too: <code>tools/verify-console-corner-drag.mjs:237</code> reads <code>boxFlex</code>, <code>:241</code> reads <code>gripGap</code>, <code>:861-870</code> fails above the corner tolerance with the sentence the tree wrote, and <code>:13</code> and <code>:44</code> document the <code>--only</code> case filter. Main's tool is 1,240 lines against the tree's 1,103.</p>
+<p><b>The one difference.</b> The tree's CSS comment records the measured gap as 285px and 145px; main's version of the same comment records 285.41px and 145.41px, plus 28.61px at 820. Same finding, with the two numbers the tool actually printed, written by the landing that carried it.</p>
+<p><b>Verdict: DROP.</b> What it was: a correct CSS fix and the instrument that proves it, both landed the next day. Why it is dead: the rule, the measurement and the failure sentence are all on main, and the file the rule was written into has been split away.</p>
+
+<h2>5. <code>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</code>: DROP</h2>
+<p><b>What it was.</b> One untracked file, <code>docs/review/pr6-non-dal-review-2026-11-24.html</code>, 20,236 bytes, 206 lines: a self-contained review of the non-DAL half of IT/manifest-multi PR 6 (branch <code>2026111_CARTER_B_DMR-44710</code>), read against head <code>988c320b6f</code>, base <code>12f1246b</code>, 14 files +319 -8. Its own mode line is honest about what it is: "Read only. No commit, no push, no PR comment was made by this review." <code>docs/review/</code> does not exist on main; no file of this name has ever been tracked here.</p>
+<p><b>What it found.</b> A MAJOR (F1) and a MINOR (F2) that are real: <code>OutboundStripShipmentSorter</code> compared a pickup time parsed to the minute against a fallback status time parsed to the second, so a fallback row at 16:55:30 sorted above a real pickup at 16:55:00, on the majority path (10,018 of 20,000 sampled dev rows have a blank pickup time); and neither manifest SELECT has an ORDER BY, so equal timestamps could swap between runs. F1 was already open on the PR from Lefler, which the review says.</p>
+<p><b>The measure, against the remote.</b> One bounded REST read of the PR, and one of the file, both on 2026-12-18:</p>
+<pre>GET /rest/api/1.0/projects/IT/repos/manifest-multi/pull-requests/6
+  state: MERGED, closed: true, closedDate 2026-12-08T12:49:48Z
+  fromRef.latestCommit: 50a4e0b8d9ff82b294115528ea546cd2792ad472   (the review names 988c320b6f)
+  reviewers: Roper APPROVED; Lefler UNAPPROVED; two code-review groups UNAPPROVED</pre>
+<p>The head the review read is not the head that merged, and the head that merged already carries both findings fixed. <code>OutboundStripShipmentSorter.java</code> at <code>50a4e0b8d9</code>, in its own javadoc: "TRACE_HEADER.PU_TIME is stored to the minute (HHmm) while STATUS_TIME is stored to the second (HHmmss), so the effective timestamp is normalized to minute precision here before comparison", with <code>effectiveTime.truncatedTo(ChronoUnit.MINUTES)</code> in the comparator; and "Neither manifest select has an ORDER BY ... PRO is therefore used as a secondary key to give the sort a total order and make equal-timestamp output reproducible", which is F2's remedy, written as the code's own statement of what it does.</p>
+<p><b>Verdict: DROP.</b> What it was: a careful review, delivered nowhere, of a revision that no longer exists. Why it is dead: both substantive findings were fixed inside the PR before it merged on 2026-12-08, so posting it now would re-report two closed items against code that already answers them, and the draft names a head the merge replaced. Its remaining nits (F3's untested branch, F4's indentation) belonged to that PR's review and went with it.</p>
+
+<h2>What this row did not do</h2>
+<ul>
+  <li>No tree was removed, no branch deleted, no <code>git worktree remove</code>, no <code>prune</code>, no <code>--force</code> anywhere.</li>
+  <li>No tree was checked out, reset, stashed or cleaned. The four dead trees still hold every byte of their diffs; this page is the record of what they are, not a replacement for them.</li>
+  <li>The held tree was read with <code>git --no-optional-locks</code>, which does not take the index lock and does not refresh its index, and nothing in it was written. Its live run committed during the pass, on its own.</li>
+  <li>No file under <code>lib/</code>, <code>server.js</code> or <code>public/</code> was touched while the lanes are held. The only file this row writes is this page.</li>
+  <li>Nothing was pushed and no pull request was opened. This is a research tree: its work is the answer.</li>
+</ul>
+
+<h2>Re-read after the pass</h2>
+<p>All five read again at 02:52:30Z, from the same tree, to prove nothing moved except the tree its own run moved:</p>
+<pre>20261217_2110_KEY-741984_reattachLiveness      ahead=3  behind=1     entries=0
+row-402-is-the-complete-brief-and-its-492ab8   ahead=0  behind=1199  entries=40
+the-reader-reports-a-bug-in-the-agent-4e2781   ahead=0  behind=1267  entries=6
+fix-console-corner-second-defect-351a8b        ahead=0  behind=1234  entries=2
+review-non-dal-java-for-dmr-44710-8e2a6b       ahead=0  behind=1354  entries=1  (untracked)</pre>
+<p>The four drops hold exactly what they held at the first read. The kept tree holds three commits its own run made. A stage 3, if the reader wants one, is a decision about those four: each can now be released with no work lost, because what each one was is written down here.</p>
+
+<footer>
+  Row 1215, stage 2 of the worktree reap. Measured against <code>origin/main</code> = <code>33626da9420805fdce68a64fb9bbfcc4033f46fb</code> on 2026-12-18, 02:41Z to 02:52Z, from <code>wtgui/worktreeJudge-5e3709</code> (<code>.worktrees/worktreeJudge-5e3709</code>). This page is frozen at that version: a later main is a new report, never an edit to this one. Stage 1 is <code>docs/reports/worktree-reap-stage1-2026-12-18.html</code>, which lives in the stage 1 tree <code>.worktrees/worktreeReap-ae7045</code> and is not on main.
+</footer>
+
+</main>
+</body>
+</html>
