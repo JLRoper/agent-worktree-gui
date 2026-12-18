@@ -58,21 +58,33 @@ function harness({ stats = null, spark = null } = {}) {
   return { ...api, state, svg };
 }
 
-const NOW = Date.parse("2026-12-18T09:00:00.000Z");
-const at = (minutes) => new Date(NOW + minutes * 60_000).toISOString();
+// A FIXED `NOW` WAS A TIME BOMB. This file used to build its "fresh" series at 2026-12-18T09:00:00Z and ask the
+// painter not to add an age; thirty minutes later the same fixture is half an hour old and the painter correctly says
+// `sampled 33m ago`, so the test failed on a wall clock rather than on a change (measured while landing queue row
+// 1256, which touched neither the painter nor this fixture).
+//
+// ONE CLOCK PER RUN, read once: a fresh series must be the SAME series every time a test builds it (a repaint key is
+// `samples#at`, and two `Date.now()` reads a millisecond apart made two fixtures that disagreed by 1 ms), and it must
+// be recent whenever the file runs. The stale case below still names its own clock explicitly.
+const START = Date.now();
+const at = (minutes, base = START) => new Date(base + minutes * 60_000).toISOString();
 
 /** Three one-minute samples, the last of them owning a two-minute gap: the shape the painter must break at. */
 function series({ currentAt = at(0), ageMinutes = 0 } = {}) {
+  // Every stamp hangs off the SERIES' OWN last sample, so a stale fixture is stale from top to bottom and the
+  // samples never read out of order.
+  const base = Date.parse(currentAt);
+  const from = (minutes) => at(minutes, base);
   const samples = [
-    { startAt: at(-3), at: at(-2), seconds: 60, events: 12, eps: 0.2, gapSeconds: 0 },
-    { startAt: at(-2), at: at(-1), seconds: 60, events: 6, eps: 0.1, gapSeconds: 0 },
-    { startAt: at(-1), at: currentAt, seconds: 60, events: 36, eps: 0.6, gapSeconds: 120 },
+    { startAt: from(-3), at: from(-2), seconds: 60, events: 12, eps: 0.2, gapSeconds: 0 },
+    { startAt: from(-2), at: from(-1), seconds: 60, events: 6, eps: 0.1, gapSeconds: 0 },
+    { startAt: from(-1), at: currentAt, seconds: 60, events: 36, eps: 0.6, gapSeconds: 120 },
   ];
   return {
     intervalSeconds: 60,
     limit: 60,
     samples,
-    window: { from: at(-3), to: currentAt, seconds: 180, measuredSeconds: 180, gapSeconds: 120, samples: 3 },
+    window: { from: from(-3), to: currentAt, seconds: 180, measuredSeconds: 180, gapSeconds: 120, samples: 3 },
     current: { ...samples[2] },
     ageMinutes,
   };

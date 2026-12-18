@@ -252,9 +252,12 @@ test("the block is drawn above the command, and the command, the four buttons an
   assert.ok(at("${canSend ? foot : \"\"}") > at("${canSend ? buttons"), "the countdown is last");
   // The command text itself is still escaped into the <pre> verbatim, never rewritten by the summary.
   assert.match(box, /<pre class="ta-cmd mono">\$\{esc\(command \|\| "\(no command text\)"\)\}<\/pre>/);
-  // The page loads the module before app.js, and the callers pass the tree the command runs in.
-  assert.ok(html.indexOf('/core/command-summary.js') > 0);
-  assert.ok(html.indexOf('/core/command-summary.js') < html.indexOf('/app.js'));
+  // The page loads the module before app.js, and the callers pass the tree the command runs in. THE TAGS are matched,
+  // not the bare file names: a comment naming `public/app.js` above both script tags (added by the events-per-second
+  // landing, row 1227) made the bare-name search answer "app.js comes first" and failed this test on prose alone.
+  const loaded = (src) => html.indexOf(`<script src="${src}">`);
+  assert.ok(loaded("/core/command-summary.js") > 0);
+  assert.ok(loaded("/core/command-summary.js") < loaded("/app.js"));
   assert.match(approvals, /root: turn\.cwd \|\| ""/);
   assert.match(approvals, /root: r\.worktree \|\| ""/);
   // And the look is a stylesheet rule, not an inline style.
