@@ -55,6 +55,12 @@ body.focus-mode .topbar {
 /* The status line takes the row's free space and ellipsizes when there is none, so its own length is never a layout
    input for the buttons after it. `font-variant-numeric` keeps the digits from jittering inside the box. */
 #stream-rate { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+/* THE RATE'S HISTORY (queue row 1227): a short line beside the number it belongs to. Fixed size and no flex growth,
+   so drawing or hiding it can never move the buttons to its right; `currentColor` means the stroke follows .meta's
+   colour and its dim/hover states without a second colour to keep in step. The [hidden] rule is explicit for the
+   same reason the header's other controls carry one: a rule here must not be able to outrank the attribute. */
+.stream-spark { flex: 0 0 auto; display: block; width: 96px; height: 14px; color: var(--dim); overflow: visible; }
+.stream-spark[hidden] { display: none; }
 
 /* zoom control: the page owns a scale factor so Ctrl +/- keeps working inside a host that
    swallows the browser's own zoom shortcuts */

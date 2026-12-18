@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-18, queue row 1227">
+<title>Events per second, with a history - row 1227</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 30px 60px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 30px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+  .spark { display: block; margin: 10px 0 2px; color: #7fb6e8; }
+  .cap { color: #9aa4b2; font-size: 12.5px; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Events per second is a series now, not an average since boot</h1>
+<p class="prov">Queue row 1227. Measured on the branch <code>20261218_0321_ASSISTANT-3_eventsPerSecondHasNoHistoryStats</code>, cut from origin/main at <code>7da1de01</code>, on 2026-12-18. No package version is named here on purpose: the branch bumps at its landing and this page is frozen at the code it measured.</p>
+
+<h2>The question this answers</h2>
+<p>The reader asked whether the console's events-per-second fall from above 4/s to about 2.2/s was time of day or a slower provider. The panel could not answer it, and this is why: <code>GET /api/state</code> stats was exactly <code>{ rowEvents, startedAt }</code>, and <code>startedAt</code> is the PANEL'S BOOT. The only rate those two fields yield is row writes divided by the age of this process, so a panel bounce erased the curve, two readings from two instances measured different spans, and <code>rowEvents</code> answered 4,104 over 23.7 minutes (2.90/s) while the SAME counter advanced 7 rows in one 60 s window and 10 in the next (about 0.17/s at that moment). Both numbers were right and neither could be compared with the other.</p>
+
+<h2>The window chosen</h2>
+<p><b>60 samples, one every 60 seconds, so the ring covers one hour at one-minute resolution.</b> That is the row's own floor ("at least one hour of history at a resolution of one minute"). The bound is by COUNT, not by age: sample 61 drops sample 1, so a panel that lives for a month serves the same payload size as one that booted an hour ago. The whole ring serialises to about 6 KB in the state read and in the heartbeat frame that carries it.</p>
+<p>A <b>sample is one counter read</b>: <code>store.stats.rowEvents</code>, an integer, and the clock. No scan, no git, no file list. The ring writes its small JSON to <code>&lt;dataDir&gt;/eps-history.json</code> once a minute (atomic temp + rename), and that write is what lets a restart serve the history it recorded before it. The state read's cache is invalidated once per sample so <code>/api/state</code> can never serve a series older than the sample it already took; the invalidation costs the same rebuild the panel already pays for any board change.</p>
+
+<h2>The shape of the payload</h2>
+<pre>stats.eps = {
+  intervalSeconds: 60,
+  limit: 60,
+  samples: [ { startAt, at, seconds, events, eps, gapSeconds }, ... ],   // oldest first
+  window:  { from, to, seconds, measuredSeconds, gapSeconds, samples },  // the span the series covers
+  current: { startAt, at, seconds, events, eps, gapSeconds }             // the NEWEST SAMPLE, verbatim
+}</pre>
+<p><code>current</code> is not a second computation over the series: it is the last element of <code>samples</code>. The number beside the line and the line cannot disagree, because they are one object. Each sample names the window it covers (<code>startAt</code> to <code>at</code>, and <code>seconds</code>), so no rate is ever presented without its window.</p>
+<p>A restart is a GAP, not a negative rate: the counter begins at zero, so the first interval after a boot is not measurable. The ring re-bases on the new counter and the next sample carries the unmeasured span as <code>gapSeconds</code>; the header's line starts a new stroke there, so downtime reads as a break instead of a slope. A series older than two windows (two hours) is not loaded at all, rather than stretched across an absence nobody measured.</p>
+
+<h2>The two tests the row asked for</h2>
+<table>
+<tr><th>Test</th><th>What it asserts</th></tr>
+<tr><td><code>test/eps-ring.test.js</code> - "the ring wraps past its bound and keeps the newest samples, and names the window it covers"</td><td>A ring of limit 4 is fed seven one-minute intervals (10, 20, ... 70 events). It holds exactly 4 samples, the deltas <code>[40, 50, 60, 70]</code> in order, each with its own <code>at</code>/<code>startAt</code>/<code>seconds</code>/<code>eps</code>; <code>window</code> reads <code>{from: 03:03, to: 03:07, seconds: 240, measuredSeconds: 240, gapSeconds: 0, samples: 4}</code>. The three oldest are the only ones lost.</td></tr>
+<tr><td><code>test/eps-ring.test.js</code> - "the state route serves the series and the current number over the same window, so they cannot disagree"</td><td>The panel's one wiring line (<code>store.stats.eps = ring.payload()</code>) is driven through the real <code>createStateRoutes</code> with a recorder. The response's <code>stats.eps</code> carries both samples; <code>current.eps</code> is <code>0.3</code> (18 events in the last 60 s) and equals <code>samples.at(-1).eps</code>; the series mean would be <code>0.25</code> and is asserted to differ. <code>window.from</code> is the first sample's <code>startAt</code>, <code>window.to</code> is <code>current.at</code>, and <code>window.seconds</code> is 120.</td></tr>
+<tr><td><code>test/eps-ring.test.js</code> - restart and counter reset</td><td>A ring writes two samples, a second ring loads the same file and serves them (2 loaded, 0 dropped, <code>current.at</code> still the pre-restart sample), then records the first post-boot interval with <code>gapSeconds: 300</code> for the five minutes it was down and <code>window.seconds: 480</code> against <code>measuredSeconds: 180</code>. A counter that goes backwards is absorbed as a gap instead of a negative rate.</td></tr>
+<tr><td><code>test/eps-spark.test.js</code> - the header line</td><td>The page's own region is evaluated against a fake SVG: the printed text is <code>41 events · 0.6/s over 60s</code> (the number and its window), a sample five minutes old reads <code>sampled 5m ago</code>, a panel with no sample prints "no rate yet" and no <code>/s</code>. The path carries TWO <code>M</code> segments for a series whose last sample owns a gap and one <code>L</code>, and the 1 s clock does not rebuild it.</td></tr>
+</table>
+<p class="ok">Run: <code>node --test test/eps-ring.test.js test/eps-spark.test.js test/state-during-boot.test.js test/static-page-roots.test.js test/tree-cache.test.js</code> - 29 tests, 29 pass, 0 fail (2.1 s).</p>
+
+<h2>The served payload, from a real boot</h2>
+<p>A sandbox panel (own <code>PANEL_CONFIG</code>, empty scan roots, own port) was booted from this branch and asked <code>GET /api/state</code>. The three reads below are verbatim from that run.</p>
+<pre>AT-BOOT               {"rowEvents":0,"startedAt":"2026-12-18T08:43:49.026Z",
+                       "eps":{"intervalSeconds":60,"limit":60,"samples":0,"window":null,"current":null}}
+
+AFTER-FIRST-SAMPLE    "eps":{"samples":1,
+                       "window":{"from":"2026-12-18T08:43:49.029Z","to":"2026-12-18T08:44:49.037Z",
+                                 "seconds":60.008,"measuredSeconds":60.008,"gapSeconds":0,"samples":1},
+                       "current":{"startAt":"2026-12-18T08:43:49.029Z","at":"2026-12-18T08:44:49.037Z",
+                                  "seconds":60.008,"events":0,"eps":0,"gapSeconds":0}}
+
+HISTORY FILE          logs/eps-history.json
+                      {"version":1,"intervalSeconds":60,"samples":[{"startAt":"...08:43:49.029Z",
+                        "at":"...08:44:49.037Z","seconds":60.008,"events":0,"eps":0,"gapSeconds":0}]}
+
+AFTER-RESTART         (new process, startedAt 08:44:56.702Z) samples:1,
+                      current.at "2026-12-18T08:44:49.037Z"  - the sample recorded BEFORE the restart</pre>
+<p>The sandbox scans no projects, so its counter never moves and every eps is 0. That is the honest reading: the probe proves the ring runs, is served with its window, is written to disk and survives a restart. It does not prove a nonzero rate on a live fleet; the live panel carries this code only after the landing.</p>
+
+<h2>The shape, from the fixture the tests use</h2>
+<svg class="spark" viewBox="0 0 320 52" width="320" height="52" role="img" aria-label="Fixture series 0.2, 0.1, then a gap, then 0.6 events per second">
+  <path d="M8 18 L156 28 M164 8 L312 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>
+  <circle cx="312" cy="8" r="2.4" fill="currentColor"></circle>
+</svg>
+<p class="cap">The test fixture: 0.2/s, 0.1/s, then a two-minute unmeasured gap, then 0.6/s. The break is a <code>gapSeconds</code> on the sample after the hole, drawn as a new stroke rather than a slope across time nobody measured.</p>
+
+<h2>What changed</h2>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>lib/eps-ring.js</code> (new)</td><td>The bounded ring: <code>createEpsRing({limit, intervalMs, file, readCount, onChange, now, setTimer})</code>; <code>sample()</code> is one counter read, <code>payload()</code> is the served object, <code>load()/save()</code> the history file. Gap and counter-reset rules, the two-window age floor.</td></tr>
+<tr><td><code>server.js</code>:1120</td><td>The ring is created after both snapshot caches (its <code>onChange</code> invalidates them, so <code>/api/state</code> carries each new sample), started at boot, stopped on shutdown. The 5 s heartbeat carries the payload only when a new sample landed, so the header is current within a tick without a second route.</td></tr>
+<tr><td><code>lib/paths.js</code>:257</td><td><code>epsHistoryFile</code>: <code>&lt;stateDir&gt;/eps-history.json</code>, beside the other panel state, overridable by <code>config.json</code>.</td></tr>
+<tr><td><code>public/app.js</code></td><td>The rate line reads <code>state.stats.eps</code>: "41 events · 0.6/s over 60s", "sampled 5m ago" when the newest sample is older than its own window, "no rate yet" before the first. <code>paintStreamSpark</code> draws the line and breaks it at a gap.</td></tr>
+<tr><td><code>public/index.html</code>, <code>public/chrome.css</code></td><td>The <code>#stream-spark</code> SVG beside the number, fixed 96x14 so hiding or drawing it never moves the header's buttons.</td></tr>
+<tr><td><code>public/settings.js</code>, <code>public/core/sse.js</code></td><td>A snapshot's <code>stats</code> lands in <code>state.stats</code> (so a page opened later draws the recorded history on its first paint); the heartbeat's <code>eps</code> replaces just the series.</td></tr>
+</table>
+
+<h2>What is not proven</h2>
+<p class="warn">No nonzero live series: the panel on this machine runs the previous build, and the sandbox has no rows. The sparkline's pixels on the live page are not captured here; the painter is proved against a fake SVG node, and the number's text and tooltip are proved from the served payload's own fields. The per-turn latency half of row 1227 (item 2 of the row's TASK) is not in this landing.</p>
+
+<h2>Not touched</h2>
+<p>No git branch was created, moved or deleted by the probe. The probe's state directory is under the scratch directory, never inside the checkout.</p>
+</main>
+</body>
+</html>
