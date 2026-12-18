@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>row 1237 - the 22 turnover containers older than 2026-12-04</title>
+<style>
+:root{--bg:#0f1115;--fg:#e7e9ee;--dim:#9aa3b2;--line:#262b36;--ok:#5fd0a0;--warn:#e6b455;--bad:#e07a7a;--accent:#7fb2ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 24px 90px}
+h1{font-size:27px;margin:0 0 4px} h2{font-size:19px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:15.5px;margin:22px 0 6px;color:var(--accent)} h4{font-size:14px;margin:16px 0 4px;color:var(--accent)}
+.sub{color:var(--dim);margin:0 0 24px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+pre{background:#141821;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:420px;white-space:pre}
+table{width:100%;border-collapse:collapse;margin:10px 0 6px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px}
+table.files code{font-size:12px;word-break:break-all}
+.num{text-align:right;font-variant-numeric:tabular-nums} .nowrap{white-space:nowrap}
+.small{font-size:12px;color:var(--dim)} .dim{color:var(--dim)}
+.k{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:600}
+.k.ok{background:rgba(95,208,160,.15);color:var(--ok)} .k.warn{background:rgba(230,180,85,.15);color:var(--warn)}
+.k.bad{background:rgba(224,122,122,.15);color:var(--bad)} .k.dim{background:rgba(154,163,178,.15);color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.card{background:#141821;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card b{display:block;font-size:24px} .card span{color:var(--dim);font-size:12px}
+.note{border-left:3px solid var(--warn);background:rgba(230,180,85,.07);padding:10px 12px;border-radius:0 8px 8px 0;margin:12px 0}
+.good{border-left:3px solid var(--ok);background:rgba(95,208,160,.06);padding:10px 12px;border-radius:0 8px 8px 0;margin:12px 0}
+ul{margin:6px 0 0 18px;padding:0} li{margin:3px 0}
+details.box{background:#131720;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
+details.box>summary{cursor:pointer;font-size:14px;font-weight:600}
+details.inner{background:#10141b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:10px 0 0}
+details.inner>summary{cursor:pointer;font-size:12.5px;color:var(--dim)}
+p.decide{margin:10px 0 4px}
+table.meta{width:auto;margin:6px 0} table.meta th{width:220px;border:none;padding:2px 10px 2px 0} table.meta td{border:none;padding:2px 0}
+table.files thead th{position:sticky;top:0;background:#10141b}
+td.st{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--accent)}
+table.wide td:nth-child(2){max-width:300px}
+table.wide code{font-size:11.5px;word-break:break-all}
+</style></head><body><div class="wrap">
+
+<h1>Row 1237: the 22 turnover containers older than 2026-12-04</h1>
+<p class="sub">agent-worktree-gui. A read-only audit, measured against <code>origin/main</code> at <code>4d110542</code>
+(package.json 3.23.0) on 2026-12-18, 20:10Z to 21:10Z. Nothing was deleted, exported, moved or pushed by the audit.
+This page is frozen at that measurement: a later main is a new report, never an edit to this one.</p>
+
+<div class="grid">
+<div class="card"><b>0</b><span>LANDED</span></div>
+<div class="card"><b>12</b><span>PARTIAL</span></div>
+<div class="card"><b>10</b><span>UNLANDED</span></div>
+<div class="card"><b>0</b><span>EMPTY</span></div>
+</div>
+<p class="small">One line: <b>0 LANDED, 12 PARTIAL, 10 UNLANDED, 0 EMPTY</b> of 22 containers older than 2026-12-04,
+by the tip-blob test this row defines. In the terms a delete cares about: <b>7</b> containers carry no byte that
+<code>origin/main</code> lacks, and <b>15</b> carry at least one file whose content exists in no commit reachable
+from <code>origin/main</code> (103 files in total, 88 of them the sole copy on any ref).</p>
+
+<h2>The question this row carries</h2>
+<p>The reap in row 1225 stopped instead of closing a feature. A turnover container is the feature branch itself,
+the parent every child of that feature is cut from and rolls back into, so removing one is not housekeeping: it
+closes whatever never came back. Row 1225 could not answer "is that work anywhere else" from ancestry, because this
+repository lands by squash and rebase and every landing rewrites the sha. This page answers it by content, file by
+file, and prices the delete.</p>
+
+<h2>Scope, as measured</h2>
+<ul>
+<li><b>53</b> local refs match the turnover name pattern at this read (the brief said 52; the 53rd is this row's own
+tree, cut 2026-12-18 20:07Z).</li>
+<li><b>22</b> of them have a last commit older than 2026-12-04, the 14-day line at 2026-12-18. Those 22 are the set
+judged here, oldest first.</li>
+<li>Row 1225 counted <b>21</b>. The difference is <code>20261127_1422_TASK-371_build-the-initiative-tag</code>, which
+has no worktree: the reap walked <code>git worktree list</code> and never saw it. It is a container all the same, it
+is judgeable by content, and it is the one row here with no tree.</li>
+<li><b>21</b> of the 22 still have a worktree standing on them; <b>1</b> has none. No container's checkout is behind
+its own branch tip: every standing tree's HEAD equals its branch's tip sha.</li>
+<li><b>14</b> <code>cleanup/*</code> refs also exist; they are not containers and are described under Children.</li>
+</ul>
+
+<h2>How a verdict was decided</h2>
+<p>Nothing here is a status word. The chain, per branch:</p>
+<pre>mb    = git merge-base origin/main &lt;branch&gt;
+files = git diff --name-status -z $mb &lt;branch&gt;          # A, M, D, R, and both paths of an R
+b     = git ls-tree -r &lt;branch&gt; -- &lt;path&gt;               # the blob id the branch holds
+m     = git ls-tree -r origin/main -- &lt;path&gt;            # the blob id main holds at the same path
+IDENTICAL when b == m, on full 40-character object ids</pre>
+<p>A blob id in a tree is the same id <code>git hash-object</code> computes over the file's bytes, so this is the
+byte comparison the row asks for, computed once per tree instead of once per pipe. The literal command was re-run
+on three files to prove the two forms agree:</p>
+<table><thead><tr><th>file</th><th>git show origin/main:&lt;path&gt; | git hash-object --stdin</th><th>git show &lt;branch&gt;:&lt;path&gt; | git hash-object --stdin</th><th>verdict</th></tr></thead><tbody>
+<tr><td><code>tools/verify-think-fold-stable.mjs</code></td><td><code>23d814eccf1b65170a91c1abb041bea2495d6de4</code></td><td><code>f34d81ccaed03848422dff3143cf9ef11f4115c4</code></td><td><span class="k bad">differ</span></td></tr><tr><td><code>public/app.js</code></td><td><code>f7ed393427f829012f66fc465a6a867541609895</code></td><td><code>c44f4ea9eae5d0ba344efa89cf6d50a485671309</code></td><td><span class="k bad">differ</span></td></tr><tr><td><code>lib/assistant.js</code></td><td><code>1471d4f6458520f96e64dbf3d103fe4f6b3cd671</code></td><td><code>d32177322db43ff84c29294ce5be6382301f69cd</code></td><td><span class="k bad">differ</span></td></tr>
+</tbody></table>
+<p>The four verdicts, with the precedence applied where the row's wording can overlap:</p>
+<ul>
+<li><span class="k ok">LANDED</span> every changed path is byte-identical in <code>origin/main</code>. No row here.</li>
+<li><span class="k bad">UNLANDED</span> at least one changed path exists only on the branch (the branch adds it and
+main has no file there, or the branch deletes a file main still holds). This takes precedence over PARTIAL, so a
+branch with nine identical files and one file main lacks is UNLANDED, not PARTIAL, and its file table shows both
+facts: 10 rows.</li>
+<li><span class="k warn">PARTIAL</span> some paths are byte-identical and every differing path still exists in
+<code>origin/main</code> under a different blob. 12 rows, and for 7 of them the differing blobs are all held by
+commits reachable from main, so main has simply moved past them.</li>
+<li><span class="k dim">EMPTY</span> the branch changes nothing against its merge-base. No row here.</li>
+</ul>
+<p>Deliberately not used: ancestry (<b>0 of 22</b> are ancestors of <code>origin/main</code>, and that number proves
+nothing here), an ahead-by count, or a PR's state. PR context is printed in each detail block as context only.</p>
+<p>Two annotations are printed beside the comparison because they change what a delete costs:</p>
+<ul>
+<li><b>origin/main history for the branch blob</b>: <code>git log --format=%H --find-object=&lt;branch blob&gt;
+origin/main -- &lt;path&gt;</code>. A hit means main held that exact file at that commit and moved past it (landed,
+then evolved). No hit means no commit reachable from main ever held those bytes.</li>
+<li><b>sole copy</b>: whether any other ref's tip tree holds the same blob id. A file that no other ref holds is the
+last copy on this disk once the branch is gone.</li>
+</ul>
+
+<h2>The 22 containers</h2>
+<table class="wide"><thead><tr><th>#</th><th>container</th><th>last commit</th><th>tree</th><th class="num">files</th><th class="num">identical</th><th class="num">unique</th><th class="num">sole copy</th><th>verdict</th><th class="num">MiB</th></tr></thead><tbody>
+<tr><td class="n">1</td><td><a href="#b1"><code>20261127_1422_TASK-371_build-the-initiative-tag</code></a><div class="small">merge: wtgui/queue-card-every-agent-on-its-own-line-71b771 (keeper: the queue card&#x27;s agent</div></td><td class="nowrap">2026-11-27 23:28</td><td><span class="k bad">no tree</span></td><td class="num">168</td><td class="num">55</td><td class="num bad">7</td><td class="num bad">7</td><td><span class="k bad">UNLANDED</span></td><td class="num">0</td></tr>
+<tr><td class="n">2</td><td><a href="#b2"><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code></a><div class="small">merge: wtgui/an-assistant-spawned-tree-carries-no-9ac8cd (the branch-kind record at the as</div></td><td class="nowrap">2026-11-29 05:20</td><td><span class="k warn">dirty 14</span></td><td class="num">11</td><td class="num">1</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">173</td></tr>
+<tr><td class="n">3</td><td><a href="#b3"><code>20261129_1249_TASK-764_surface-2-of-15-read-the</code></a><div class="small">Merge wtgui/surface-2-of-15-c0b17a: surface 2 of 15, the Worktrees groups get their own sh</div></td><td class="nowrap">2026-11-29 14:16</td><td><span class="k ok">stands</span></td><td class="num">8</td><td class="num">2</td><td class="num bad">5</td><td class="num bad">5</td><td><span class="k warn">PARTIAL</span></td><td class="num">174</td></tr>
+<tr><td class="n">4</td><td><a href="#b4"><code>20261129_1437_TASK-628_sweep-two-finished-trees</code></a><div class="small">Merge wtgui/sweep-two-finished-trees-their-work-is-c379d1: the two finished trees, removed</div></td><td class="nowrap">2026-11-29 14:56</td><td><span class="k ok">stands</span></td><td class="num">1</td><td class="num">0</td><td class="num warn">1</td><td class="num warn">0</td><td><span class="k bad">UNLANDED</span></td><td class="num">176</td></tr>
+<tr><td class="n">5</td><td><a href="#b5"><code>20261129_0611_TASK-741_two-worktrees-still-hold</code></a><div class="small">Merge wtgui/two-worktrees-still-hold-the-pre-rebase-adde05: the last two pre-rebase trees </div></td><td class="nowrap">2026-11-29 15:09</td><td><span class="k ok">stands</span></td><td class="num">4</td><td class="num">0</td><td class="num bad">2</td><td class="num bad">2</td><td><span class="k bad">UNLANDED</span></td><td class="num">174</td></tr>
+<tr><td class="n">6</td><td><a href="#b6"><code>20261129_1426_TASK-768_guard-the-full-suite-and</code></a><div class="small">merge: wtgui/row-768-s-gate-work-is-finished-on-the-252c64 (keeper: the landing is ten com</div></td><td class="nowrap">2026-11-29 16:30</td><td><span class="k ok">stands</span></td><td class="num">15</td><td class="num">4</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">176</td></tr>
+<tr><td class="n">7</td><td><a href="#b7"><code>20261129_2052_TASK-783_row-783-read-its-full-de</code></a><div class="small">merge: wtgui/row-783-read-its-full-detail-in-wag-1849d9 (keeper: an ephemeral run deletes </div></td><td class="nowrap">2026-11-29 21:37</td><td><span class="k ok">stands</span></td><td class="num">12</td><td class="num">1</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">177</td></tr>
+<tr><td class="n">8</td><td><a href="#b8"><code>20261129_2108_TASK-787_row-787-read-its-full-de</code></a><div class="small">merge: wtgui/row-787-read-its-full-detail-in-wag-b3546e (keeper: a live card no longer hol</div></td><td class="nowrap">2026-11-29 21:49</td><td><span class="k ok">stands</span></td><td class="num">4</td><td class="num">1</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">177</td></tr>
+<tr><td class="n">9</td><td><a href="#b9"><code>20261129_2216_TASK-798_row-798-read-its-full-de</code></a><div class="small">merge: wtgui/row-798-read-its-full-detail-in-wag-de16fb (row 798 landed as PR #1025 at 6a3</div></td><td class="nowrap">2026-11-29 23:10</td><td><span class="k ok">stands</span></td><td class="num">5</td><td class="num">2</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">177</td></tr>
+<tr><td class="n">10</td><td><a href="#b10"><code>20261129_2315_TASK-811_row-811-read-its-full-de</code></a><div class="small">docs: record that main moved to 1.203.16 while row 811 ran</div></td><td class="nowrap">2026-11-29 23:26</td><td><span class="k ok">stands</span></td><td class="num">2</td><td class="num">0</td><td class="num bad">2</td><td class="num bad">2</td><td><span class="k warn">PARTIAL</span></td><td class="num">177</td></tr>
+<tr><td class="n">11</td><td><a href="#b11"><code>20261129_2216_TASK-797_row-797-read-its-full-de</code></a><div class="small">merge: wtgui/row-797-read-its-full-detail-in-wag-2a17b1 (row 828: a transient open of the </div></td><td class="nowrap">2026-11-30 02:17</td><td><span class="k ok">stands</span></td><td class="num">13</td><td class="num">8</td><td class="num bad">2</td><td class="num bad">1</td><td><span class="k bad">UNLANDED</span></td><td class="num">179</td></tr>
+<tr><td class="n">12</td><td><a href="#b12"><code>20261130_0259_spawnPhraseCut</code></a><div class="small">Merge wtgui/spawnPhraseCut-983d11 into 20261130_0259_spawnPhraseCut</div></td><td class="nowrap">2026-11-30 03:24</td><td><span class="k ok">stands</span></td><td class="num">8</td><td class="num">0</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">182</td></tr>
+<tr><td class="n">13</td><td><a href="#b13"><code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code></a><div class="small">merge: wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411 (the no-AS SPAWN at 00:48:10 n</div></td><td class="nowrap">2026-11-30 20:31</td><td><span class="k ok">stands</span></td><td class="num">1</td><td class="num">0</td><td class="num warn">1</td><td class="num warn">0</td><td><span class="k bad">UNLANDED</span></td><td class="num">182</td></tr>
+<tr><td class="n">14</td><td><a href="#b14"><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code></a><div class="small">merge: wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf (keeper: a clarify card with no</div></td><td class="nowrap">2026-11-30 20:36</td><td><span class="k ok">stands</span></td><td class="num">26</td><td class="num">0</td><td class="num bad">23</td><td class="num bad">23</td><td><span class="k bad">UNLANDED</span></td><td class="num">182</td></tr>
+<tr><td class="n">15</td><td><a href="#b15"><code>20261130_2019_charterResolver</code></a><div class="small">merge: wtgui/charterResolver-ab5b22 (the charter route resolves its id, and #1&#x27;s charter m</div></td><td class="nowrap">2026-11-30 20:41</td><td><span class="k ok">stands</span></td><td class="num">13</td><td class="num">0</td><td class="num bad">13</td><td class="num bad">2</td><td><span class="k bad">UNLANDED</span></td><td class="num">182</td></tr>
+<tr><td class="n">16</td><td><a href="#b16"><code>20261201_0429_integrationAgent</code></a><div class="small">Merge wtgui/integrationAgent-a27588: children stop at ready, one integration agent per par</div></td><td class="nowrap">2026-12-01 05:25</td><td><span class="k ok">stands</span></td><td class="num">29</td><td class="num">0</td><td class="num bad">29</td><td class="num bad">29</td><td><span class="k bad">UNLANDED</span></td><td class="num">183</td></tr>
+<tr><td class="n">17</td><td><a href="#b17"><code>20261201_0526_fanoutDrive</code></a><div class="small">merge: wtgui/fanoutDrive-03f9e1 (row 909 - the evidence page for the 906 merge; the code i</div></td><td class="nowrap">2026-12-01 06:33</td><td><span class="k ok">stands</span></td><td class="num">18</td><td class="num">2</td><td class="num bad">12</td><td class="num bad">12</td><td><span class="k bad">UNLANDED</span></td><td class="num">183</td></tr>
+<tr><td class="n">18</td><td><a href="#b18"><code>20261130_2040_worktreeLayerTests</code></a><div class="small">merge: wtgui/clarifyAskOwner-8a66c2 (a permanent Ask owner control on every clarify card)</div></td><td class="nowrap">2026-12-01 14:08</td><td><span class="k warn">dirty 1</span></td><td class="num">33</td><td class="num">5</td><td class="num bad">1</td><td class="num bad">1</td><td><span class="k warn">PARTIAL</span></td><td class="num">183</td></tr>
+<tr><td class="n">19</td><td><a href="#b19"><code>20261201_1555_codeReviewPlan</code></a><div class="small">merge: wtgui/codeReviewPlan-82ef8b (correction: the sweep selects candidates, and a row ca</div></td><td class="nowrap">2026-12-01 16:03</td><td><span class="k ok">stands</span></td><td class="num">1</td><td class="num">0</td><td class="num warn">1</td><td class="num warn">0</td><td><span class="k bad">UNLANDED</span></td><td class="num">183</td></tr>
+<tr><td class="n">20</td><td><a href="#b20"><code>20261201_2001_reviewKindDone</code></a><div class="small">merge wtgui/reviewKindDone-39fc96: a review brief is research, and its row waits on the re</div></td><td class="nowrap">2026-12-01 20:24</td><td><span class="k ok">stands</span></td><td class="num">10</td><td class="num">0</td><td class="num bad">3</td><td class="num bad">3</td><td><span class="k warn">PARTIAL</span></td><td class="num">183</td></tr>
+<tr><td class="n">21</td><td><a href="#b21"><code>20261203_1557_KEY-741984_reasonFoldFlip</code></a><div class="small">wip: row 912 salvaged from run run_57f79282517545bb84e5130bfd38ce39</div></td><td class="nowrap">2026-12-03 16:28</td><td><span class="k ok">stands</span></td><td class="num">1</td><td class="num">0</td><td class="num bad">1</td><td class="num bad">1</td><td><span class="k warn">PARTIAL</span></td><td class="num">185</td></tr>
+<tr><td class="n">22</td><td><a href="#b22"><code>20261203_1759_KEY-741984_landPrPostPush</code></a><div class="small">fix(land): land-pr --check reads a finished landing as done, not as work still owed</div></td><td class="nowrap">2026-12-03 18:59</td><td><span class="k warn">dirty 2</span></td><td class="num">2</td><td class="num">0</td><td class="num dim">0</td><td class="num dim">0</td><td><span class="k warn">PARTIAL</span></td><td class="num">186</td></tr>
+</tbody></table>
+<p class="small">unique = changed files whose branch-side blob appears in no commit reachable from
+<code>origin/main</code>. sole copy = the subset that no other ref's tip tree holds. MiB is the worktree on disk, 0
+where no tree stands.</p>
+
+<h2>Each container, and the files behind its verdict</h2>
+<p>Every block below carries its own sentence, its merge-base, and the full file table: status, the branch's blob,
+the blob <code>origin/main</code> holds at that path, the comparison, and the commit that last held the branch's
+blob on main, where one exists.</p>
+
+<details class="box" id="b1">
+<summary><span class="k bad">UNLANDED</span> <code>20261127_1422_TASK-371_build-the-initiative-tag</code> <span class="dim">168 files, 7 unique, 0 MiB</span></summary>
+<p class="decide">168 files changed: 55 byte-identical in origin/main, 113 differ, and 8 paths exist only on this branch (public/board.css, public/boardchips.css, public/jobs.css and 5 more): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>151d0e6627</code> 2026-11-27 13:56</td></tr>
+<tr><th>commits since that base</th><td>48</td></tr>
+<tr><th>last commit</th><td>2026-11-27 23:28 <code>2c3917114f</code></td></tr>
+<tr><th>tree</th><td>no worktree stands on it</td></tr>
+<tr><th>diff</th><td>168 files changed, 21441 insertions(+), 7805 deletions(-)</td></tr>
+<tr><th>landing record</th><td>PR #937 merged 2026-11-27 22:31 (context only, never the verdict)</td></tr>
+</tbody></table>
+<details class="inner"><summary>168 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>README.md</code></td><td><code>fbdf7282f0</code></td><td><code>4392253a88</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7436aac01e</code> 2026-11-29 05:05</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/legend-disclosure/01-collapsed-strip.png</code></td><td><code>08429ddf00</code></td><td><code>08429ddf00</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/legend-disclosure/02-expanded-legend.png</code></td><td><code>69eb5647fc</code></td><td><code>69eb5647fc</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/01-assistant-anchored-1760x1000.png</code></td><td><code>7ac0e2c0c8</code></td><td><code>28b3f7cfc9</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/02-assistant-dragged-1760x1000.png</code></td><td><code>3c85b59e67</code></td><td><code>efb62cd3de</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/03-assistant-resized-1760x1000.png</code></td><td><code>2cb19b717a</code></td><td><code>81bf7d6a46</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/04-assistant-reopened-1760x1000.png</code></td><td><code>380a280a1f</code></td><td><code>2ae611afed</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/05-hot-anchored-1760x1000.png</code></td><td><code>3ec7ca0d2a</code></td><td><code>65b229cbb6</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/06-hot-resized-1760x1000.png</code></td><td><code>2bac7a5e04</code></td><td><code>ff7159a933</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/07-hot-reopened-1760x1000.png</code></td><td><code>b9e52876d5</code></td><td><code>70399b616e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/search-popover/run.json</code></td><td><code>e30d84df63</code></td><td><code>7ffb103c67</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/turnover-policy-bar/turnover-policy-after.png</code></td><td><code>0b334d6fe4</code></td><td><code>0b334d6fe4</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/turnover-policy-bar/turnover-policy-before.png</code></td><td><code>7ced9d524d</code></td><td><code>7ced9d524d</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/assets/turnover-policy-bar/turnover-policy-refusal.png</code></td><td><code>e485fbaff4</code></td><td><code>e485fbaff4</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/landing-initiative-tags-1.183.0-2026-11-27.md</code></td><td><code>16ad19f946</code></td><td><code>16ad19f946</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/landing-search-popover-anchor-1.188.1-2026-11-27.md</code></td><td><code>6e57bdd8dc</code></td><td><code>6e57bdd8dc</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/landing-turnover-policy-chip-1.189.0-2026-11-27.md</code></td><td><code>ed459fa0c3</code></td><td><code>ed459fa0c3</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>docs/queue-park-release.md</code></td><td><code>ca042a18e9</code></td><td><code>ca042a18e9</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/01-the-filter-row.png</code></td><td><code>2427642156</code></td><td><code>2427642156</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/02-three-chips-and-the-rest.png</code></td><td><code>8477809f06</code></td><td><code>8477809f06</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/03-the-rest-listed.png</code></td><td><code>28c789aeb6</code></td><td><code>28c789aeb6</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/04-all-mode-is-every-pressed-tag.png</code></td><td><code>4b65c552df</code></td><td><code>4b65c552df</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/05-nothing-carries-this-tag.png</code></td><td><code>5ecc81b0ce</code></td><td><code>5ecc81b0ce</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/06-survives-a-reload.png</code></td><td><code>0fcfb1c677</code></td><td><code>0fcfb1c677</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/07-a-rename-follows-every-card.png</code></td><td><code>21fc38a25c</code></td><td><code>21fc38a25c</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/08-the-delete-names-the-count.png</code></td><td><code>e8c34a4959</code></td><td><code>e8c34a4959</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/initiative-tags-1.183.0/09-after-the-delete.png</code></td><td><code>c90005eda0</code></td><td><code>c90005eda0</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split.html</code></td><td><code>5da664f1b7</code></td><td><code>c1a998fecd</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/after/assistant-float.png</code></td><td><code>a3f6529e32</code></td><td><code>a3f6529e32</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/after/board-table.png</code></td><td><code>c243a8262c</code></td><td><code>dd9f144589</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/after/console.png</code></td><td><code>983181d18a</code></td><td><code>983181d18a</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/after/initiatives.png</code></td><td><code>6596062cbd</code></td><td><code>6596062cbd</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/after/queue-cards.png</code></td><td><code>6d0f582d5e</code></td><td><code>6d0f582d5e</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/after/settings.png</code></td><td><code>e269be8fdc</code></td><td><code>e269be8fdc</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/before/assistant-float.png</code></td><td><code>a3f6529e32</code></td><td><code>a3f6529e32</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/before/board-table.png</code></td><td><code>03421b4318</code></td><td><code>6f9662e5e9</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/before/console.png</code></td><td><code>983181d18a</code></td><td><code>aae6ffadce</code></td><td><span class="k warn">differs</span></td><td class="small"><code>baff872c61</code> 2026-11-30 03:35</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/before/initiatives.png</code></td><td><code>6596062cbd</code></td><td><code>f47645a31b</code></td><td><span class="k warn">differs</span></td><td class="small"><code>baff872c61</code> 2026-11-30 03:35</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/before/queue-cards.png</code></td><td><code>6d0f582d5e</code></td><td><code>842c4cde87</code></td><td><span class="k warn">differs</span></td><td class="small"><code>baff872c61</code> 2026-11-30 03:35</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/before/settings.png</code></td><td><code>e269be8fdc</code></td><td><code>323ea0a900</code></td><td><span class="k warn">differs</span></td><td class="small"><code>baff872c61</code> 2026-11-30 03:35</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/css-split/delta.json</code></td><td><code>9698585bda</code></td><td><code>b4c687383f</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410.html</code></td><td><code>e6a2ebf010</code></td><td><code>e6a2ebf010</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after.json</code></td><td><code>a8e29dc1a2</code></td><td><code>a8e29dc1a2</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after/compact.png</code></td><td><code>73c2ffb804</code></td><td><code>73c2ffb804</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after/live.png</code></td><td><code>780e02841f</code></td><td><code>780e02841f</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after/one-agent.png</code></td><td><code>084cfb35ff</code></td><td><code>084cfb35ff</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after/provenance.png</code></td><td><code>5a890afd9f</code></td><td><code>5a890afd9f</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after/three-agents.png</code></td><td><code>d6a894e8ea</code></td><td><code>d6a894e8ea</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/after/two-agents.png</code></td><td><code>8728d03687</code></td><td><code>8728d03687</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before.json</code></td><td><code>a9632379e6</code></td><td><code>a9632379e6</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before/compact.png</code></td><td><code>73c2ffb804</code></td><td><code>73c2ffb804</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before/live.png</code></td><td><code>cab28c9399</code></td><td><code>cab28c9399</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before/one-agent.png</code></td><td><code>84566780b2</code></td><td><code>84566780b2</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before/provenance.png</code></td><td><code>9607a13e3f</code></td><td><code>9607a13e3f</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before/three-agents.png</code></td><td><code>4e129b7222</code></td><td><code>4e129b7222</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-line-410/before/two-agents.png</code></td><td><code>27a5188825</code></td><td><code>27a5188825</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-provenance-2026-11-27.html</code></td><td><code>25a08fae7c</code></td><td><code>25a08fae7c</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-agent-rows-2026-11-27.html</code></td><td><code>b925324fb8</code></td><td><code>b925324fb8</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/queue-card-pipeline-and-provenance-2026-11-27.html</code></td><td><code>a25bfb3678</code></td><td><code>a25bfb3678</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/search-popover-anchor-2026-11-27.html</code></td><td><code>da775d039a</code></td><td><code>da775d039a</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>a9769434ee</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f71dc35699</code> 2026-11-27 23:10</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/actions.js</code></td><td><code>6683864ba5</code></td><td><code>ff3c7c05ad</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f71dc35699</code> 2026-11-27 23:10</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/config.js</code></td><td><code>86691d5a79</code></td><td><code>fb063993c8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>198008ec17</code> 2026-12-03 06:08</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/notes-file.js</code></td><td><code>919acdfb15</code></td><td><code>ab2fe9e923</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7f6f787a40</code> 2026-12-18 04:50</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue.js</code></td><td><code>6f1b462ada</code></td><td><code>565a065a5e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>1df6322127</code> 2026-11-28 02:44</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/store-file.js</code></td><td><code>c368044e91</code></td><td><code>c368044e91</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/build-version.js</code></td><td><code>a4dbf92671</code></td><td><code>8d3a4d94ea</code></td><td><span class="k warn">differs</span></td><td class="small"><code>a9cdb5253c</code> 2026-11-28 22:05</td></tr>
+<tr><td class="st">M</td><td><code>lib/features/spawn.js</code></td><td><code>d05405fb11</code></td><td><code>59af490769</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f71dc35699</code> 2026-11-27 23:10</td></tr>
+<tr><td class="st">A</td><td><code>lib/initiative-tags.js</code></td><td><code>718930a27f</code></td><td><code>718930a27f</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/initiatives.js</code></td><td><code>4f37f225ff</code></td><td><code>8037b8514e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>48fcb27170</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f71dc35699</code> 2026-11-27 23:10</td></tr>
+<tr><td class="st">M</td><td><code>lib/paths.js</code></td><td><code>f8e48bd040</code></td><td><code>9f78bdcedd</code></td><td><span class="k warn">differs</span></td><td class="small"><code>ae27177e17</code> 2026-11-28 01:31</td></tr>
+<tr><td class="st">M</td><td><code>lib/remote-writes.js</code></td><td><code>6451c15ab8</code></td><td><code>f2213a5b04</code></td><td><span class="k warn">differs</span></td><td class="small"><code>70ba765de0</code> 2026-11-30 22:44</td></tr>
+<tr><td class="st">A</td><td><code>lib/turnover-ask.js</code></td><td><code>7ad9edde6a</code></td><td><code>34de21f03a</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>lib/waves-driver.js</code></td><td><code>26f56c906b</code></td><td><code>8dd7d41591</code></td><td><span class="k warn">differs</span></td><td class="small"><code>9df3ae793f</code> 2026-12-05 12:30</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>a5d97abbfb</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/app.js</code></td><td><code>05d4125aee</code></td><td><code>f7ed393427</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8f46fdeb4b</code> 2026-11-27 19:24</td></tr>
+<tr><td class="st">A</td><td><code>public/assistant-panes.css</code></td><td><code>b03023b0f6</code></td><td><code>78b913ad63</code></td><td><span class="k warn">differs</span></td><td class="small"><code>34bf34d06e</code> 2026-11-29 13:57</td></tr>
+<tr><td class="st">A</td><td><code>public/assistant.css</code></td><td><code>1ef0d156c3</code></td><td><code>7895edd6cd</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>public/assistant.js</code></td><td><code>f3480f2ca7</code></td><td><code>a3abdd7ae0</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b5aa7a4487</code> 2026-11-27 20:11</td></tr>
+<tr><td class="st">A</td><td><code>public/base.css</code></td><td><code>25d7c1f0f5</code></td><td><code>cb1ebc35d4</code></td><td><span class="k warn">differs</span></td><td class="small"><code>44249e0760</code> 2026-12-06 01:03</td></tr>
+<tr><td class="st">M</td><td><code>public/board-scaffold.js</code></td><td><code>c852cc4d4b</code></td><td><code>3307b75a7e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8f46fdeb4b</code> 2026-11-27 19:24</td></tr>
+<tr><td class="st">A</td><td><code>public/board.css</code></td><td><code>639739e477</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>a4cb193d59</code> 2026-11-28 00:06</td></tr>
+<tr><td class="st">A</td><td><code>public/boardchips.css</code></td><td><code>541f2b5f6d</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>public/chrome.css</code></td><td><code>f97b547060</code></td><td><code>c3d0d9b46c</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>public/console.css</code></td><td><code>3c6874a24c</code></td><td><code>2a5d459c29</code></td><td><span class="k warn">differs</span></td><td class="small"><code>a4cb193d59</code> 2026-11-28 00:06</td></tr>
+<tr><td class="st">M</td><td><code>public/core/initiative-fold.js</code></td><td><code>bdb1718aeb</code></td><td><code>a1f908ce7f</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5085954c71</code> 2026-12-03 06:18</td></tr>
+<tr><td class="st">M</td><td><code>public/core/search-popover.js</code></td><td><code>360f4da511</code></td><td><code>69b4e02df8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>public/feedback.css</code></td><td><code>0d5a3875eb</code></td><td><code>68e1528229</code></td><td><span class="k warn">differs</span></td><td class="small"><code>34bf34d06e</code> 2026-11-29 13:57</td></tr>
+<tr><td class="st">M</td><td><code>public/index.html</code></td><td><code>a5ef2dba15</code></td><td><code>2c950288e7</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5c84c3e5d5</code> 2026-11-28 01:08</td></tr>
+<tr><td class="st">A</td><td><code>public/initiatives.css</code></td><td><code>ea6ecf7533</code></td><td><code>065d4e2828</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>public/jobs.css</code></td><td><code>cda156ee3d</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>public/late.css</code></td><td><code>476c31513b</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>a4cb193d59</code> 2026-11-28 00:06</td></tr>
+<tr><td class="st">A</td><td><code>public/overlays.css</code></td><td><code>09437d2af0</code></td><td><code>95713f55f4</code></td><td><span class="k warn">differs</span></td><td class="small"><code>a4cb193d59</code> 2026-11-28 00:06</td></tr>
+<tr><td class="st">A</td><td><code>public/panes.css</code></td><td><code>58976c981c</code></td><td><code>00e3b260a7</code></td><td><span class="k warn">differs</span></td><td class="small"><code>34bf34d06e</code> 2026-11-29 13:57</td></tr>
+<tr><td class="st">A</td><td><code>public/pipeline.css</code></td><td><code>2692dfb31c</code></td><td><code>4eb289894c</code></td><td><span class="k warn">differs</span></td><td class="small"><code>c76ac37930</code> 2026-11-29 12:38</td></tr>
+<tr><td class="st">M</td><td><code>public/queue-cards.js</code></td><td><code>90092b9183</code></td><td><code>9bf308aff3</code></td><td><span class="k warn">differs</span></td><td class="small"><code>1df6322127</code> 2026-11-28 02:44</td></tr>
+<tr><td class="st">A</td><td><code>public/queue.css</code></td><td><code>0d7420e5c0</code></td><td><code>3beac430e3</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4fc21b7675</code> 2026-11-28 17:30</td></tr>
+<tr><td class="st">M</td><td><code>public/render-projects.js</code></td><td><code>04897d006a</code></td><td><code>f962a333c8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5c84c3e5d5</code> 2026-11-28 01:08</td></tr>
+<tr><td class="st">A</td><td><code>public/rows.css</code></td><td><code>7ca6f14496</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>a4cb193d59</code> 2026-11-28 00:06</td></tr>
+<tr><td class="st">A</td><td><code>public/rowstrips.css</code></td><td><code>790367da6f</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>public/settings.css</code></td><td><code>227f824fb0</code></td><td><code>19efea3324</code></td><td><span class="k warn">differs</span></td><td class="small"><code>cbb717113d</code> 2026-11-28 01:31</td></tr>
+<tr><td class="st">D</td><td><code>public/style.css</code></td><td><code>-</code></td><td><code>-</code></td><td><span class="k ok">absent on both</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>public/turns.css</code></td><td><code>0d84e5f1d6</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>routes/initiatives.js</code></td><td><code>52e4e11c72</code></td><td><code>b1b0942747</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>server.js</code></td><td><code>d40828cd12</code></td><td><code>d0f1c3d058</code></td><td><span class="k warn">differs</span></td><td class="small"><code>d64f21d867</code> 2026-11-27 22:00</td></tr>
+<tr><td class="st">M</td><td><code>test/approval-command-summary.test.js</code></td><td><code>82a59e833b</code></td><td><code>33dc4bb38e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-command-card.test.js</code></td><td><code>84e7a8e3b6</code></td><td><code>d7da3f3420</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-dock-setting.test.js</code></td><td><code>696c644cf3</code></td><td><code>696c644cf3</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-dock.test.js</code></td><td><code>8c03286140</code></td><td><code>2e6699ff93</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-float-header.test.js</code></td><td><code>0fec05e08e</code></td><td><code>470ba8ab2e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/assistant-journal-ids.test.js</code></td><td><code>0b992f9a8d</code></td><td><code>0b992f9a8d</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-no-thread-log.test.js</code></td><td><code>037abe037f</code></td><td><code>ad881513e5</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-notes-cap.test.js</code></td><td><code>22f4e3ca55</code></td><td><code>b0efa2a3d5</code></td><td><span class="k warn">differs</span></td><td class="small"><code>163bfaab06</code> 2026-11-28 19:39</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-queue-ui.test.js</code></td><td><code>ab1d0b0a2f</code></td><td><code>3c3d2d37ed</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-reset-ui.test.js</code></td><td><code>e8e5bb0ae6</code></td><td><code>fb8e91eb47</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-subtabs.test.js</code></td><td><code>8abb60d79f</code></td><td><code>b439164126</code></td><td><span class="k warn">differs</span></td><td class="small"><code>690fdc980f</code> 2026-12-02 06:31</td></tr>
+<tr><td class="st">M</td><td><code>test/board-lookups.test.js</code></td><td><code>2b60e498e6</code></td><td><code>a67c8fc483</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/build-http.test.js</code></td><td><code>fadcc0afb4</code></td><td><code>201dab6b7b</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/clarify-history.test.js</code></td><td><code>b427eef8d4</code></td><td><code>bbc8b41889</code></td><td><span class="k warn">differs</span></td><td class="small"><code>ad3e4085be</code> 2026-12-04 09:59</td></tr>
+<tr><td class="st">M</td><td><code>test/clarify-shape.test.js</code></td><td><code>c00247ca7b</code></td><td><code>65fba82e49</code></td><td><span class="k warn">differs</span></td><td class="small"><code>10f3f9361c</code> 2026-12-14 22:36</td></tr>
+<tr><td class="st">M</td><td><code>test/cleanup-chip.test.js</code></td><td><code>fd1a872c5b</code></td><td><code>4ea033bea4</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/cleanup-drop-all.test.js</code></td><td><code>2b2c37d480</code></td><td><code>6dd5b5cca3</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8092984f62</code> 2026-12-04 01:19</td></tr>
+<tr><td class="st">M</td><td><code>test/console-command-card-look.test.js</code></td><td><code>7129a54ad2</code></td><td><code>1e80b54a1c</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/console-docked-markdown.test.js</code></td><td><code>cbb8f1d278</code></td><td><code>6a5c0447c6</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/console-grip.test.js</code></td><td><code>036c14f7d9</code></td><td><code>5f4a7e6641</code></td><td><span class="k warn">differs</span></td><td class="small"><code>a7be702596</code> 2026-11-28 02:44</td></tr>
+<tr><td class="st">M</td><td><code>test/console-row-space.test.js</code></td><td><code>6ebd7e1372</code></td><td><code>6ebd7e1372</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/deliverables-ui.test.js</code></td><td><code>27b0593046</code></td><td><code>8e8e4e0b71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f44d411e5f</code> 2026-11-28 13:17</td></tr>
+<tr><td class="st">M</td><td><code>test/header-without-human.test.js</code></td><td><code>0a41596b11</code></td><td><code>0a41596b11</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/hot-agent-header.test.js</code></td><td><code>f04710b128</code></td><td><code>f04710b128</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/hot-mark.test.js</code></td><td><code>e52bbd0c42</code></td><td><code>cead274e76</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/initiative-chip-press.test.js</code></td><td><code>9d78c3336d</code></td><td><code>470e13dcbd</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/initiative-fold.test.js</code></td><td><code>d292373a4e</code></td><td><code>886fac8083</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/initiative-tags-fold.test.js</code></td><td><code>d141dca3b4</code></td><td><code>a4f9ac25eb</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/initiative-tags-route.test.js</code></td><td><code>52eaa33aac</code></td><td><code>530750c919</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/initiative-tags-store.test.js</code></td><td><code>f4bf1b105c</code></td><td><code>f4bf1b105c</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/initiatives-meta-read-hint.test.js</code></td><td><code>43082068bd</code></td><td><code>43082068bd</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>test/legend-disclosure.test.js</code></td><td><code>22c03f702f</code></td><td><code>d109c218df</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5c84c3e5d5</code> 2026-11-28 01:08</td></tr>
+<tr><td class="st">M</td><td><code>test/march-row.test.js</code></td><td><code>ff4031bbc6</code></td><td><code>54b93fb268</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/owner-cell.test.js</code></td><td><code>af4da95d2b</code></td><td><code>88173dd3c4</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/pipeline-chip.test.js</code></td><td><code>57e8988b09</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/pipeline-flow.test.js</code></td><td><code>f5ab79ec79</code></td><td><code>f5ab79ec79</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/pipeline-modal.test.js</code></td><td><code>86decb8036</code></td><td><code>7b71064899</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/queue-thread-trees.test.js</code></td><td><code>8e564d7462</code></td><td><code>8f75f1bf02</code></td><td><span class="k warn">differs</span></td><td class="small"><code>df85c82dbd</code> 2026-12-02 00:17</td></tr>
+<tr><td class="st">M</td><td><code>test/reply-actions-container.test.js</code></td><td><code>f078393550</code></td><td><code>f078393550</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/report-footer.test.js</code></td><td><code>0a9b100b0c</code></td><td><code>d7a5bf6ff3</code></td><td><span class="k warn">differs</span></td><td class="small"><code>34bf34d06e</code> 2026-11-29 13:57</td></tr>
+<tr><td class="st">M</td><td><code>test/review-lane.test.js</code></td><td><code>3e6878629e</code></td><td><code>6ae1c0beb0</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/row-chips.test.js</code></td><td><code>70042ef1ff</code></td><td><code>84ff90bd70</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/search-popover.test.js</code></td><td><code>ebf8963d9d</code></td><td><code>212512f112</code></td><td><span class="k warn">differs</span></td><td class="small"><code>0b02ec70b9</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">M</td><td><code>test/settings-glossary.test.js</code></td><td><code>279eb45bfb</code></td><td><code>8ed23c8e97</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5c84c3e5d5</code> 2026-11-28 01:08</td></tr>
+<tr><td class="st">M</td><td><code>test/settings-permissions-layout.test.js</code></td><td><code>92966d4ad6</code></td><td><code>51405981dc</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/settings-tabs.test.js</code></td><td><code>3775d9c86b</code></td><td><code>4297f72fd6</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/skills-search-chord.test.js</code></td><td><code>b7a2c34e85</code></td><td><code>d2932db277</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/stuck-turn-chip.test.js</code></td><td><code>7c9507500e</code></td><td><code>6b9fbf06b4</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/style-sheets.js</code></td><td><code>aaa5799293</code></td><td><code>7a15ee3fce</code></td><td><span class="k warn">differs</span></td><td class="small"><code>fe999c67ed</code> 2026-11-28 02:44</td></tr>
+<tr><td class="st">M</td><td><code>test/tail-chip-shared-rule.test.js</code></td><td><code>e191aa3322</code></td><td><code>c6520593f1</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/task-pipeline-window-ui.test.js</code></td><td><code>2e312a15ed</code></td><td><code>e0a76ad31b</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/text-styles.test.js</code></td><td><code>36df14a6a3</code></td><td><code>1789ffd9f2</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">M</td><td><code>test/tool-usage-group.test.js</code></td><td><code>42b02f37cc</code></td><td><code>4949b8932e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8a73cbbb13</code> 2026-11-28 11:17</td></tr>
+<tr><td class="st">A</td><td><code>test/turnover-ask-holds-row.test.js</code></td><td><code>6bc8523568</code></td><td><code>aaf62c84f1</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b8c9a003d4</code> 2026-11-30 04:40</td></tr>
+<tr><td class="st">M</td><td><code>test/watchdog-turn-chip.test.js</code></td><td><code>766a02910d</code></td><td><code>edfe9021ed</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4df9775539</code> 2026-12-03 16:34</td></tr>
+<tr><td class="st">M</td><td><code>tools/absolute-paths.allow</code></td><td><code>d6d94f2402</code></td><td><code>bb85d0091f</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b97cba3f47</code> 2026-11-28 02:44</td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-css-split.mjs</code></td><td><code>9781594553</code></td><td><code>94c05e2475</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-initiative-tags.mjs</code></td><td><code>c07217a84f</code></td><td><code>c07217a84f</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-legend.mjs</code></td><td><code>19248a5cf4</code></td><td><code>5a3f5b9999</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5c84c3e5d5</code> 2026-11-28 01:08</td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-queue-agents.mjs</code></td><td><code>435fcba5ac</code></td><td><code>1593f0a8bd</code></td><td><span class="k warn">differs</span></td><td class="small"><code>fe999c67ed</code> 2026-11-28 02:44</td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-search-popover.mjs</code></td><td><code>ea0c5e41e6</code></td><td><code>cef1027ea1</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2cb7344476</code> 2026-11-27 22:51</td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-turnover-policy.mjs</code></td><td><code>5efdfcac58</code></td><td><code>f56e462b19</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8f46fdeb4b</code> 2026-11-27 19:24</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b2">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_0357_TASK-740_an-assistant-spawned-tre</code> <span class="dim">11 files, 0 unique, 173 MiB</span></summary>
+<p class="decide">11 files changed: 1 byte-identical in origin/main, 10 differ (first: README.md). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>7ce140f8ca</code> 2026-11-29 04:07</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-11-29 05:20 <code>0614ec2b89</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_0357_TASK-740_an-assistant-spawned-tre</code> under the project checkout, HEAD equals the branch tip, 14 uncommitted entries</td></tr>
+<tr><th>diff</th><td>11 files changed, 771 insertions(+), 26 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>11 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>README.md</code></td><td><code>4e98a85588</code></td><td><code>4392253a88</code></td><td><span class="k warn">differs</span></td><td class="small"><code>551d4d6e83</code> 2026-11-30 00:09</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assistant-spawn-kind-record-2026-11-29.html</code></td><td><code>25075e8eb7</code></td><td><code>25075e8eb7</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>d32177322d</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><code>bd8769b006</code> 2026-11-29 06:05</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue.js</code></td><td><code>2c8e0e228b</code></td><td><code>565a065a5e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>40c43f30b2</code> 2026-11-29 05:52</td></tr>
+<tr><td class="st">M</td><td><code>lib/features/spawn.js</code></td><td><code>ce36d2d551</code></td><td><code>59af490769</code></td><td><span class="k warn">differs</span></td><td class="small"><code>d1a223d69d</code> 2026-11-29 21:35</td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>186ccaf638</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>182424cd95</code> 2026-11-29 07:37</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>f4006f8fcf</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>1477b8bd11</code> 2026-11-29 05:43</td></tr>
+<tr><td class="st">M</td><td><code>server.js</code></td><td><code>e21d4c6f93</code></td><td><code>d0f1c3d058</code></td><td><span class="k warn">differs</span></td><td class="small"><code>e6216e66ff</code> 2026-11-29 09:42</td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-from.test.js</code></td><td><code>78bd760b80</code></td><td><code>f057f4641c</code></td><td><span class="k warn">differs</span></td><td class="small"><code>d1a223d69d</code> 2026-11-29 21:35</td></tr>
+<tr><td class="st">A</td><td><code>test/spawn-kind.test.js</code></td><td><code>c4d65b00f0</code></td><td><code>8de5338099</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f548f91c3f</code> 2026-11-30 22:20</td></tr>
+<tr><td class="st">A</td><td><code>tools/backfill-branch-kinds.mjs</code></td><td><code>57f64c1ea1</code></td><td><code>afbc982d7b</code></td><td><span class="k warn">differs</span></td><td class="small"><code>e6216e66ff</code> 2026-11-29 09:42</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b3">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_1249_TASK-764_surface-2-of-15-read-the</code> <span class="dim">8 files, 5 unique, 174 MiB</span></summary>
+<p class="decide">8 files changed: 2 byte-identical in origin/main, 6 differ (first: package.json). 5 of the differing files carry content that no commit reachable from origin/main holds.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>35d291b186</code> 2026-11-29 13:11</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-11-29 14:16 <code>bb2b293e6b</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_1249_TASK-764_surface-2-of-15-read-the</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>8 files changed, 525 insertions(+), 34 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>8 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/worktrees-surface.json</code></td><td><code>cf544c31a1</code></td><td><code>cf544c31a1</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>50e7535e69</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/index.html</code></td><td><code>af881f37a9</code></td><td><code>2c950288e7</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/panes.css</code></td><td><code>37f0ce1495</code></td><td><code>00e3b260a7</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>public/worktrees.css</code></td><td><code>9be60c7ec7</code></td><td><code>9be60c7ec7</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>tools/css-split-pin.txt</code></td><td><code>a85e2d4dd4</code></td><td><code>75699a1b2c</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>tools/css-split-review.mjs</code></td><td><code>82b2e95de8</code></td><td><code>857140102a</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-worktrees-surface.mjs</code></td><td><code>3115a83b97</code></td><td><code>01a1711afe</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f5213f5f2a</code> 2026-12-17 21:09</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b4">
+<summary><span class="k bad">UNLANDED</span> <code>20261129_1437_TASK-628_sweep-two-finished-trees</code> <span class="dim">1 files, 1 unique, 176 MiB</span></summary>
+<p class="decide">1 file changed: 0 byte-identical in origin/main, 1 differ, and 1 path exists only on this branch (docs/reports/worktree-cleanup-two-finished-trees-2026-11-29.html): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>9067d4834b</code> 2026-11-29 14:05</td></tr>
+<tr><th>commits since that base</th><td>2</td></tr>
+<tr><th>last commit</th><td>2026-11-29 14:56 <code>9d1720a819</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_1437_TASK-628_sweep-two-finished-trees</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>1 file changed, 169 insertions(+)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>1 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/worktree-cleanup-two-finished-trees-2026-11-29.html</code></td><td><code>7fe69f2296</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b5">
+<summary><span class="k bad">UNLANDED</span> <code>20261129_0611_TASK-741_two-worktrees-still-hold</code> <span class="dim">4 files, 2 unique, 174 MiB</span></summary>
+<p class="decide">4 files changed: 0 byte-identical in origin/main, 4 differ, and 1 path exists only on this branch (docs/reports/worktree-cleanup-release-2026-11-29-last-two.html): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>788f753be4</code> 2026-11-29 06:13</td></tr>
+<tr><th>commits since that base</th><td>5</td></tr>
+<tr><th>last commit</th><td>2026-11-29 15:09 <code>1011cd0fcb</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_0611_TASK-741_two-worktrees-still-hold</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>4 files changed, 1121 insertions(+), 1 deletion(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>4 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/worktree-cleanup-release-2026-11-29-last-two.html</code></td><td><code>7518993ce9</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/worktree-cleanup-release-2026-11-29.html</code></td><td><code>1856e3f839</code></td><td><code>54be0171da</code></td><td><span class="k warn">differs</span></td><td class="small"><code>01e1857af2</code> 2026-11-29 08:31</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>9a44c17030</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>182424cd95</code> 2026-11-29 07:37</td></tr>
+<tr><td class="st">M</td><td><code>tools/docs-shape-baseline.json</code></td><td><code>6f90f5cbaf</code></td><td><code>2962cb2c4f</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b6">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_1426_TASK-768_guard-the-full-suite-and</code> <span class="dim">15 files, 0 unique, 176 MiB</span></summary>
+<p class="decide">15 files changed: 4 byte-identical in origin/main, 11 differ (first: AGENTS.md). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>1700419ee2</code> 2026-11-29 15:47</td></tr>
+<tr><th>commits since that base</th><td>11</td></tr>
+<tr><th>last commit</th><td>2026-11-29 16:30 <code>34f343dabf</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_1426_TASK-768_guard-the-full-suite-and</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>15 files changed, 631 insertions(+), 207 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>15 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>AGENTS.md</code></td><td><code>010d46ff08</code></td><td><code>de6491296a</code></td><td><span class="k warn">differs</span></td><td class="small"><code>ac71f123d6</code> 2026-12-02 04:50</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/test-gate-refusal-2026-11-29.html</code></td><td><code>ee5212b613</code></td><td><code>ee5212b613</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>058bd89bb7</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>ca7573b96b</code> 2026-11-29 20:19</td></tr>
+<tr><td class="st">M</td><td><code>lib/merge-prompt.js</code></td><td><code>028d64a9a5</code></td><td><code>d67be0f69d</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4e2b22b9e0</code> 2026-12-02 03:08</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>c782387716</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>ca7573b96b</code> 2026-11-29 20:19</td></tr>
+<tr><td class="st">M</td><td><code>test/harness.test.js</code></td><td><code>71bcc6edd3</code></td><td><code>950a0c2b95</code></td><td><span class="k warn">differs</span></td><td class="small"><code>76a58953f7</code> 2026-12-15 22:36</td></tr>
+<tr><td class="st">M</td><td><code>test/land-pr.test.js</code></td><td><code>f1f74afac6</code></td><td><code>2761fbbaa9</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4e2b22b9e0</code> 2026-12-02 03:08</td></tr>
+<tr><td class="st">M</td><td><code>test/merge-prompt.test.js</code></td><td><code>b1f54cbb06</code></td><td><code>b1f54cbb06</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>test/test-guard.test.js</code></td><td><code>b2517460e8</code></td><td><code>b2517460e8</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/testing-brief.test.js</code></td><td><code>6057921c18</code></td><td><code>41ead44287</code></td><td><span class="k warn">differs</span></td><td class="small"><code>684963ddc2</code> 2026-12-01 22:04</td></tr>
+<tr><td class="st">M</td><td><code>tools/land-pr.mjs</code></td><td><code>7f8a8f0b33</code></td><td><code>6394fbfb54</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4e2b22b9e0</code> 2026-12-02 03:08</td></tr>
+<tr><td class="st">M</td><td><code>tools/reap-test-panels.mjs</code></td><td><code>440820037f</code></td><td><code>1772ac6fb2</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7dc32efaba</code> 2026-12-17 11:46</td></tr>
+<tr><td class="st">M</td><td><code>tools/test-batches.mjs</code></td><td><code>ab6923b34a</code></td><td><code>ac473d2ec9</code></td><td><span class="k warn">differs</span></td><td class="small"><code>6291c62637</code> 2026-11-29 23:43</td></tr>
+<tr><td class="st">M</td><td><code>tools/test-changed.mjs</code></td><td><code>bbe9eaa735</code></td><td><code>f2cd357aa7</code></td><td><span class="k warn">differs</span></td><td class="small"><code>6a3b52b42b</code> 2026-11-29 23:07</td></tr>
+<tr><td class="st">A</td><td><code>tools/test-guard.mjs</code></td><td><code>df04ff4bd6</code></td><td><code>df04ff4bd6</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b7">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_2052_TASK-783_row-783-read-its-full-de</code> <span class="dim">12 files, 0 unique, 177 MiB</span></summary>
+<p class="decide">12 files changed: 1 byte-identical in origin/main, 11 differ (first: docs/reports/row-783-ephemeral-session-2026-11-30.html). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>69efd7bbcd</code> 2026-11-29 21:04</td></tr>
+<tr><th>commits since that base</th><td>7</td></tr>
+<tr><th>last commit</th><td>2026-11-29 21:37 <code>92b2a963b4</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_2052_TASK-783_row-783-read-its-full-de</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>12 files changed, 561 insertions(+), 10 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>12 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/row-783-ephemeral-session-2026-11-30.html</code></td><td><code>0e8f76362f</code></td><td><code>74cc5ab240</code></td><td><span class="k warn">differs</span></td><td class="small"><code>c28c37b3a9</code> 2026-11-29 21:37</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>02de1b1437</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><code>551d4d6e83</code> 2026-11-30 00:09</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/actions.js</code></td><td><code>d37dae82a6</code></td><td><code>ff3c7c05ad</code></td><td><span class="k warn">differs</span></td><td class="small"><code>551d4d6e83</code> 2026-11-30 00:09</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/apply.js</code></td><td><code>1841d7542a</code></td><td><code>6ddb01ec46</code></td><td><span class="k warn">differs</span></td><td class="small"><code>d157ce1da6</code> 2026-12-01 15:38</td></tr>
+<tr><td class="st">M</td><td><code>lib/features/spawn.js</code></td><td><code>d685e6f224</code></td><td><code>59af490769</code></td><td><span class="k warn">differs</span></td><td class="small"><code>551d4d6e83</code> 2026-11-30 00:09</td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>abbf17fc52</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4ca76fc4bc</code> 2026-11-29 21:47</td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs/job-record.js</code></td><td><code>d29d7b726b</code></td><td><code>bcea1bef4e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>945df54bb2</code> 2026-12-01 00:40</td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs/persist.js</code></td><td><code>8b138a6d0d</code></td><td><code>e20e8febda</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8ca0c35e8c</code> 2026-12-01 23:14</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>e93dbfdc86</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4ca76fc4bc</code> 2026-11-29 21:47</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-director.test.js</code></td><td><code>b9aa0a5e01</code></td><td><code>627c117d38</code></td><td><span class="k warn">differs</span></td><td class="small"><code>551d4d6e83</code> 2026-11-30 00:09</td></tr>
+<tr><td class="st">A</td><td><code>test/ephemeral-settle.test.js</code></td><td><code>f971632241</code></td><td><code>f971632241</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-from.test.js</code></td><td><code>dad12c48aa</code></td><td><code>f057f4641c</code></td><td><span class="k warn">differs</span></td><td class="small"><code>551d4d6e83</code> 2026-11-30 00:09</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b8">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_2108_TASK-787_row-787-read-its-full-de</code> <span class="dim">4 files, 0 unique, 177 MiB</span></summary>
+<p class="decide">4 files changed: 1 byte-identical in origin/main, 3 differ (first: lib/jobs.js). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>099d445455</code> 2026-11-29 21:36</td></tr>
+<tr><th>commits since that base</th><td>6</td></tr>
+<tr><th>last commit</th><td>2026-11-29 21:49 <code>6bde96ee3c</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_2108_TASK-787_row-787-read-its-full-de</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>4 files changed, 206 insertions(+), 5 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>4 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/row-787-spawn-test-linger-2026-11-29.html</code></td><td><code>1437b7128a</code></td><td><code>1437b7128a</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>fdc5afb4e7</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2a06351802</code> 2026-11-29 22:13</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>440a1b54e7</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>cd044e4b76</code> 2026-11-29 21:57</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-attachment-spawn.test.js</code></td><td><code>05028d6d6c</code></td><td><code>ad9ec5950a</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b9">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_2216_TASK-798_row-798-read-its-full-de</code> <span class="dim">5 files, 0 unique, 177 MiB</span></summary>
+<p class="decide">5 files changed: 2 byte-identical in origin/main, 3 differ (first: package.json). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>971a4a192f</code> 2026-11-29 22:54</td></tr>
+<tr><th>commits since that base</th><td>6</td></tr>
+<tr><th>last commit</th><td>2026-11-29 23:10 <code>01d1e3ad7b</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_2216_TASK-798_row-798-read-its-full-de</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>5 files changed, 379 insertions(+), 7 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>5 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/test-changed-wide-diff-2026-11-30.html</code></td><td><code>cbe64bb6ab</code></td><td><code>cbe64bb6ab</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>8730709a6a</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2a1fd8e25e</code> 2026-11-29 23:25</td></tr>
+<tr><td class="st">A</td><td><code>test/test-changed.test.js</code></td><td><code>f7109c03eb</code></td><td><code>f329e5c5a5</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f44a34bb91</code> 2026-12-06 20:05</td></tr>
+<tr><td class="st">M</td><td><code>tools/test-changed.mjs</code></td><td><code>7dbb4f94a8</code></td><td><code>f2cd357aa7</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f44a34bb91</code> 2026-12-06 20:05</td></tr>
+<tr><td class="st">A</td><td><code>tools/test-runs.mjs</code></td><td><code>7059aa945b</code></td><td><code>7059aa945b</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b10">
+<summary><span class="k warn">PARTIAL</span> <code>20261129_2315_TASK-811_row-811-read-its-full-de</code> <span class="dim">2 files, 2 unique, 177 MiB</span></summary>
+<p class="decide">2 files changed: 0 byte-identical in origin/main, 2 differ (first: docs/reports/row-811-harness-gate-wiring.html). 2 of the differing files carry content that no commit reachable from origin/main holds.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>61e6f24272</code> 2026-11-29 23:08</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-11-29 23:26 <code>aa84cd5be2</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_2315_TASK-811_row-811-read-its-full-de</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>2 files changed, 99 insertions(+)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>2 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/row-811-harness-gate-wiring.html</code></td><td><code>67946160b3</code></td><td><code>d13c554694</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>154677f03b</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b11">
+<summary><span class="k bad">UNLANDED</span> <code>20261129_2216_TASK-797_row-797-read-its-full-de</code> <span class="dim">13 files, 2 unique, 179 MiB</span></summary>
+<p class="decide">13 files changed: 8 byte-identical in origin/main, 5 differ, and 1 path exists only on this branch (docs/reports/row-797-version-record-1.203.9-2026-11-29.html): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>2a06351802</code> 2026-11-29 22:13</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-11-30 02:17 <code>d2602afcc6</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261129_2216_TASK-797_row-797-read-its-full-de</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>13 files changed, 779 insertions(+), 3 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>13 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30.html</code></td><td><code>98428feaf3</code></td><td><code>cd0b6ca4a8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5fe89d04db</code> 2026-12-09 11:05</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/1-bare-load.png</code></td><td><code>d414fd6001</code></td><td><code>d414fd6001</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/2-head-click.png</code></td><td><code>b33ab737d3</code></td><td><code>b33ab737d3</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/3-agent-link.png</code></td><td><code>3538dff1e1</code></td><td><code>3538dff1e1</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/4-after-repaint.png</code></td><td><code>fd50b960b6</code></td><td><code>fd50b960b6</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/5-after-expand-all.png</code></td><td><code>c6329881e2</code></td><td><code>c6329881e2</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/5-five-reloads.png</code></td><td><code>90c96d3eab</code></td><td><code>90c96d3eab</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/6-after-link.png</code></td><td><code>9c0d3beb74</code></td><td><code>9c0d3beb74</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/fixed-card-default-row-828-2026-11-30/6-five-reloads.png</code></td><td><code>f78ff423a8</code></td><td><code>f78ff423a8</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/row-797-version-record-1.203.9-2026-11-29.html</code></td><td><code>2678f557e8</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/app.js</code></td><td><code>c44f4ea9ea</code></td><td><code>f7ed393427</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/fixed-card-default.test.js</code></td><td><code>f58ecdc20a</code></td><td><code>eb45b10705</code></td><td><span class="k warn">differs</span></td><td class="small"><code>033a023136</code> 2026-12-05 20:21</td></tr>
+<tr><td class="st">M</td><td><code>tools/verify-fixed-card-default.mjs</code></td><td><code>92b65eebd9</code></td><td><code>6ce659cfd0</code></td><td><span class="k warn">differs</span></td><td class="small"><code>033a023136</code> 2026-12-05 20:21</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b12">
+<summary><span class="k warn">PARTIAL</span> <code>20261130_0259_spawnPhraseCut</code> <span class="dim">8 files, 0 unique, 182 MiB</span></summary>
+<p class="decide">8 files changed: 0 byte-identical in origin/main, 8 differ (first: docs/spawn-reuse.md). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>74ff037d9f</code> 2026-11-30 02:51</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-11-30 03:24 <code>65e7ff6b6d</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261130_0259_spawnPhraseCut</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>8 files changed, 747 insertions(+), 373 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>8 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>docs/spawn-reuse.md</code></td><td><code>067dac7f35</code></td><td><code>099314100f</code></td><td><span class="k warn">differs</span></td><td class="small"><code>fee9bfb0f0</code> 2026-12-04 09:34</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>b00e0dcf8f</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><code>945df54bb2</code> 2026-12-01 00:40</td></tr>
+<tr><td class="st">M</td><td><code>lib/features/spawn.js</code></td><td><code>52c506afc0</code></td><td><code>59af490769</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f548f91c3f</code> 2026-11-30 22:20</td></tr>
+<tr><td class="st">M</td><td><code>lib/spawn-reuse.js</code></td><td><code>799431fdbe</code></td><td><code>046748d1f5</code></td><td><span class="k warn">differs</span></td><td class="small"><code>cc9ce18024</code> 2026-12-04 02:55</td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>bcdc72b3b7</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>baff872c61</code> 2026-11-30 03:35</td></tr>
+<tr><td class="st">M</td><td><code>test/reuse-policy.test.js</code></td><td><code>75753c6b9b</code></td><td><code>697e584070</code></td><td><span class="k warn">differs</span></td><td class="small"><code>879e33c723</code> 2026-12-04 11:05</td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-record-and-fit-tree.test.js</code></td><td><code>476834f709</code></td><td><code>33e4963af8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-reuse.test.js</code></td><td><code>2b09fa5025</code></td><td><code>37748851ee</code></td><td><span class="k warn">differs</span></td><td class="small"><code>945df54bb2</code> 2026-12-01 00:40</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b13">
+<summary><span class="k bad">UNLANDED</span> <code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code> <span class="dim">1 files, 1 unique, 182 MiB</span></summary>
+<p class="decide">1 file changed: 0 byte-identical in origin/main, 1 differ, and 1 path exists only on this branch (docs/reports/spawn-cut-refusals-2026-12-01.html): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>8a69b1efde</code> 2026-11-30 12:22</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-11-30 20:31 <code>e1b8966fca</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>1 file changed, 484 insertions(+)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>1 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/spawn-cut-refusals-2026-12-01.html</code></td><td><code>8a24311b0c</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b14">
+<summary><span class="k bad">UNLANDED</span> <code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code> <span class="dim">26 files, 23 unique, 182 MiB</span></summary>
+<p class="decide">26 files changed: 0 byte-identical in origin/main, 26 differ, and 3 paths exist only on this branch (docs/reports/assets/clarify-no-choices-2026-11-30/card.png, test/clarify-no-choice-card.test.js, tools/verify-clarify-choices.mjs): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>8a69b1efde</code> 2026-11-30 12:22</td></tr>
+<tr><th>commits since that base</th><td>7</td></tr>
+<tr><th>last commit</th><td>2026-11-30 20:36 <code>74d5ff1feb</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>26 files changed, 1999 insertions(+), 62 deletions(-)</td></tr>
+<tr><th>landing record</th><td>PR #1047 merged 2026-12-01 01:08 (context only, never the verdict)</td></tr>
+</tbody></table>
+<details class="inner"><summary>26 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>docs/clarify-over-the-runs-api.md</code></td><td><code>1cdb2fa6d2</code></td><td><code>59d4bd08a2</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/assets/clarify-no-choices-2026-11-30/card.png</code></td><td><code>f09bf7345e</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>ec65b12840</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/briefing.js</code></td><td><code>1d31e2e068</code></td><td><code>2a14cb09f3</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/clarify-answer.js</code></td><td><code>5919074d1c</code></td><td><code>36dda0da56</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/clarify-history.js</code></td><td><code>b1be6151ad</code></td><td><code>2280920722</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/clarify-shape.js</code></td><td><code>0d50c2999c</code></td><td><code>5dd1c81f7e</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/clarify.js</code></td><td><code>cb114bf688</code></td><td><code>06bdbdbfdf</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>2a019e9163</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs/control.js</code></td><td><code>452f8696f8</code></td><td><code>ffee6f3dc6</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>eaddcd4d20</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/app.js</code></td><td><code>a1bfb717cc</code></td><td><code>f7ed393427</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/assistant-panes.css</code></td><td><code>6f168398df</code></td><td><code>78b913ad63</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/assistant.js</code></td><td><code>087b95b852</code></td><td><code>a3abdd7ae0</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/clarify-history.js</code></td><td><code>6533c03cab</code></td><td><code>c390435832</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/console-turns.css</code></td><td><code>314e9e4bbe</code></td><td><code>9f2bfce291</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/core/clarify-history.js</code></td><td><code>7616dd76d5</code></td><td><code>569c4f3174</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/feedback.css</code></td><td><code>f2c7a2ef5c</code></td><td><code>68e1528229</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/pipeline.css</code></td><td><code>f5b3a8142f</code></td><td><code>4eb289894c</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/turns.js</code></td><td><code>dfd4e6ff18</code></td><td><code>4e5c6e8992</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4df9775539</code> 2026-12-03 16:34</td></tr>
+<tr><td class="st">A</td><td><code>test/clarify-no-choice-card.test.js</code></td><td><code>8fb084069d</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>test/turn-view-pin.test.js</code></td><td><code>ca8f40e1be</code></td><td><code>987637bf24</code></td><td><span class="k warn">differs</span></td><td class="small"><code>c2d1fa58da</code> 2026-12-05 09:55</td></tr>
+<tr><td class="st">M</td><td><code>tools/css-split-pin.txt</code></td><td><code>20e127d15c</code></td><td><code>75699a1b2c</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-clarify-choices.mjs</code></td><td><code>c2f22ccf65</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>tools/verify-clarify.mjs</code></td><td><code>87df9c3e10</code></td><td><code>4c2cd86a03</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>tools/verify-turn-submit-reveal.mjs</code></td><td><code>e0eb301876</code></td><td><code>d9e7b07e94</code></td><td><span class="k warn">differs</span></td><td class="small"><code>2856294f3d</code> 2026-12-05 09:55</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b15">
+<summary><span class="k bad">UNLANDED</span> <code>20261130_2019_charterResolver</code> <span class="dim">13 files, 13 unique, 182 MiB</span></summary>
+<p class="decide">13 files changed: 0 byte-identical in origin/main, 13 differ, and 1 path exists only on this branch (test/assistant-charter-resolution.test.js): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>058229bead</code> 2026-11-30 20:19</td></tr>
+<tr><th>commits since that base</th><td>2</td></tr>
+<tr><th>last commit</th><td>2026-11-30 20:41 <code>69ffb47ef1</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261130_2019_charterResolver</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>13 files changed, 314 insertions(+), 55 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>13 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>7e9fcf922c</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/charter-file.js</code></td><td><code>61a29570bb</code></td><td><code>b5b214f90f</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/profile.js</code></td><td><code>38a60d9eb6</code></td><td><code>9d16e5dbb9</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/remove.js</code></td><td><code>dcfd884c46</code></td><td><code>6d047222ae</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistants.js</code></td><td><code>fab58164ee</code></td><td><code>fa76bd47e8</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/charter.js</code></td><td><code>548188402d</code></td><td><code>4200f4ac54</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>server.js</code></td><td><code>d41ba92d8c</code></td><td><code>d0f1c3d058</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-charter-line.test.js</code></td><td><code>c8e9649082</code></td><td><code>4b4d0220d1</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>test/assistant-charter-resolution.test.js</code></td><td><code>c01a7aa0a6</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-preamble.test.js</code></td><td><code>e191cb580e</code></td><td><code>fd8aaf524b</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/roles.test.js</code></td><td><code>20be0cc626</code></td><td><code>6b5eaf33df</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>tools/verify-charter.mjs</code></td><td><code>586c960fa6</code></td><td><code>2238fe5b08</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>tools/verify-preamble-cost.mjs</code></td><td><code>d72098a1bc</code></td><td><code>0960e4f1b5</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b16">
+<summary><span class="k bad">UNLANDED</span> <code>20261201_0429_integrationAgent</code> <span class="dim">29 files, 29 unique, 183 MiB</span></summary>
+<p class="decide">29 files changed: 0 byte-identical in origin/main, 29 differ, and 7 paths exist only on this branch (docs/integration-agent.md, lib/assistant/integration-lane.js, lib/integration-agent.js and 4 more): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>ae115128d9</code> 2026-12-01 04:17</td></tr>
+<tr><th>commits since that base</th><td>3</td></tr>
+<tr><th>last commit</th><td>2026-12-01 05:25 <code>9ae2c4299c</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261201_0429_integrationAgent</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>29 files changed, 1748 insertions(+), 94 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>29 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>docs/child-worktrees-and-rollups.md</code></td><td><code>f8d1e9b394</code></td><td><code>8a18e8de91</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/integration-agent.md</code></td><td><code>18494cbcff</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>914b43514f</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>lib/assistant/integration-lane.js</code></td><td><code>f8e4a6e0b5</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-hold.js</code></td><td><code>ce63bb96d7</code></td><td><code>b036bc0552</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-ops.js</code></td><td><code>025ed4e89c</code></td><td><code>ae7041b844</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-read.js</code></td><td><code>aeb730c912</code></td><td><code>2dc951dc04</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue.js</code></td><td><code>733b3601a2</code></td><td><code>565a065a5e</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/branch-policy.js</code></td><td><code>2ccbbe8dc1</code></td><td><code>8022fe88b2</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/cut-receipt.js</code></td><td><code>4fe587f5e5</code></td><td><code>d96c84439e</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>lib/integration-agent.js</code></td><td><code>b0158f6945</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>e31c85217f</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/spawn-check.js</code></td><td><code>fc96fa40c1</code></td><td><code>ad23bfa9b8</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/assistant.js</code></td><td><code>0609b0cff0</code></td><td><code>a3abdd7ae0</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/board/queue-detail.js</code></td><td><code>71e1ed0916</code></td><td><code>cb2a1f2e69</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/board/queue-row.js</code></td><td><code>7e330c1850</code></td><td><code>f7c8ddcdf4</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>public/core/initiative-fold.js</code></td><td><code>21ef2fcb61</code></td><td><code>a1f908ce7f</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>routes/assistant-queue.js</code></td><td><code>e62e4d5659</code></td><td><code>69aa6b79f5</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>routes/integration.js</code></td><td><code>0f6bcbfbd7</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>server.js</code></td><td><code>b6c6f632ca</code></td><td><code>d0f1c3d058</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/branch-policy.test.js</code></td><td><code>d6821a9f94</code></td><td><code>666f4710e2</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/brief-follows-the-policy.test.js</code></td><td><code>95185dfe6c</code></td><td><code>1b05c56a38</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/cut-receipt.test.js</code></td><td><code>ff7b07e7fe</code></td><td><code>f5df708198</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/initiative-fold.test.js</code></td><td><code>bd200bfeae</code></td><td><code>886fac8083</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>test/integration-agent.test.js</code></td><td><code>55d775dab1</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>test/integration-route.test.js</code></td><td><code>68e2f96ada</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>test/queue-ready.test.js</code></td><td><code>e1839279ef</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-from.test.js</code></td><td><code>12001a559f</code></td><td><code>f057f4641c</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-stage-landing.test.js</code></td><td><code>323387e881</code></td><td><code>e451bcf09b</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b17">
+<summary><span class="k bad">UNLANDED</span> <code>20261201_0526_fanoutDrive</code> <span class="dim">18 files, 12 unique, 183 MiB</span></summary>
+<p class="decide">18 files changed: 2 byte-identical in origin/main, 16 differ, and 2 paths exist only on this branch (docs/reports/pipeline-fanout-declarations-2026-12-01.html, docs/reports/row-909-fanout-merge-both-hunks-2026-12-01.html): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>ae115128d9</code> 2026-12-01 04:17</td></tr>
+<tr><th>commits since that base</th><td>12</td></tr>
+<tr><th>last commit</th><td>2026-12-01 06:33 <code>28af68a27e</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261201_0526_fanoutDrive</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>18 files changed, 2441 insertions(+), 424 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>18 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/pipeline-fanout-declarations-2026-12-01.html</code></td><td><code>516c8f2f6e</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/row-906-fanout-fingerprint-and-two-gates-2026-12-01.html</code></td><td><code>34c33abb18</code></td><td><code>34c33abb18</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/row-909-fanout-merge-both-hunks-2026-12-01.html</code></td><td><code>fc1e6dc462</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>docs/reviews/pipeline-walk/ledger.json</code></td><td><code>80abf73948</code></td><td><code>c8da2e0567</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5fe89d04db</code> 2026-12-09 11:05</td></tr>
+<tr><td class="st">M</td><td><code>docs/reviews/pipeline-walk/report.html</code></td><td><code>8cbeb62533</code></td><td><code>8cbeb62533</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>docs/task-pipeline.md</code></td><td><code>634ab07d89</code></td><td><code>261e125f49</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-ops.js</code></td><td><code>0174bf4298</code></td><td><code>ae7041b844</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>fef5db9ee7</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><code>d157ce1da6</code> 2026-12-01 15:38</td></tr>
+<tr><td class="st">M</td><td><code>lib/pipeline-bundle.js</code></td><td><code>b09e4cc946</code></td><td><code>eaf10e9482</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/pipeline-fanout.js</code></td><td><code>b58f62c4c8</code></td><td><code>be9f48353c</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/task-pipeline-document.js</code></td><td><code>3af8b24a25</code></td><td><code>9e3a224624</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/task-pipeline-drive.js</code></td><td><code>8521d2918b</code></td><td><code>ccea485a11</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/task-pipeline-tree.js</code></td><td><code>2665d6ae38</code></td><td><code>f565bced44</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/pipeline-fanout.test.js</code></td><td><code>5dc21522f9</code></td><td><code>43647fd12b</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/task-pipeline-drive.test.js</code></td><td><code>1c848108a0</code></td><td><code>4a161fe598</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>test/task-pipeline-fanout.test.js</code></td><td><code>dbcb9b4a74</code></td><td><code>8f45bf1760</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>tools/verify-pipeline-fanout.mjs</code></td><td><code>a0af1aa8c8</code></td><td><code>88415abf65</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5eadcf8982</code> 2026-12-16 07:18</td></tr>
+<tr><td class="st">M</td><td><code>tools/verify-pipeline-walk.mjs</code></td><td><code>f541cb9390</code></td><td><code>d19cc1af0c</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b602f3ec8a</code> 2026-12-01 18:36</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b18">
+<summary><span class="k warn">PARTIAL</span> <code>20261130_2040_worktreeLayerTests</code> <span class="dim">33 files, 1 unique, 183 MiB</span></summary>
+<p class="decide">33 files changed: 5 byte-identical in origin/main, 28 differ (first: docs/clarify-ask-owner-design-2026-12-01.md). 1 of the differing files carry content that no commit reachable from origin/main holds.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>42a5f03bc9</code> 2026-11-30 22:45</td></tr>
+<tr><th>commits since that base</th><td>14</td></tr>
+<tr><th>last commit</th><td>2026-12-01 14:08 <code>ed7ae4b497</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261130_2040_worktreeLayerTests</code> under the project checkout, HEAD equals the branch tip, 1 uncommitted entries</td></tr>
+<tr><th>diff</th><td>33 files changed, 3803 insertions(+), 258 deletions(-)</td></tr>
+<tr><th>landing record</th><td>PR #1049 merged 2026-12-01 03:20 (context only, never the verdict)</td></tr>
+</tbody></table>
+<details class="inner"><summary>33 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/clarify-ask-owner-design-2026-12-01.md</code></td><td><code>54f1ceec0a</code></td><td><code>0b1212e494</code></td><td><span class="k warn">differs</span></td><td class="small"><code>36b8e34698</code> 2026-12-01 15:38</td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/caps-and-titles-2026-12-01.html</code></td><td><code>9e1b31d0d6</code></td><td><code>9e1b31d0d6</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>docs/reports/cut-receipt-bind-by-id-lane-2026-12-01.html</code></td><td><code>0d65ddfc90</code></td><td><code>0d65ddfc90</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant.js</code></td><td><code>0fe4ec7e54</code></td><td><code>1471d4f645</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/actions.js</code></td><td><code>d4dc37aeac</code></td><td><code>ff3c7c05ad</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/apply.js</code></td><td><code>8a9cc2bd4f</code></td><td><code>6ddb01ec46</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/audit.js</code></td><td><code>2a1ecbd452</code></td><td><code>2a1ecbd452</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-ops.js</code></td><td><code>eda496ab17</code></td><td><code>ae7041b844</code></td><td><span class="k warn">differs</span></td><td class="small"><code>59f988bf17</code> 2026-12-01 04:15</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue.js</code></td><td><code>706f490ea7</code></td><td><code>565a065a5e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5a4da1c6a4</code> 2026-12-01 20:49</td></tr>
+<tr><td class="st">M</td><td><code>lib/clarify-answer.js</code></td><td><code>1831b4c038</code></td><td><code>36dda0da56</code></td><td><span class="k warn">differs</span></td><td class="small"><code>06d12da23d</code> 2026-12-04 13:31</td></tr>
+<tr><td class="st">M</td><td><code>lib/clarify-history.js</code></td><td><code>7f88bc1874</code></td><td><code>2280920722</code></td><td><span class="k warn">differs</span></td><td class="small"><code>ad3e4085be</code> 2026-12-04 09:59</td></tr>
+<tr><td class="st">A</td><td><code>lib/clarify-owner.js</code></td><td><code>a5710edc29</code></td><td><code>d959aaff8d</code></td><td><span class="k warn">differs</span></td><td class="small"><code>e5225c0e13</code> 2026-12-02 01:24</td></tr>
+<tr><td class="st">A</td><td><code>lib/cut-receipt.js</code></td><td><code>5afc40bac0</code></td><td><code>d96c84439e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>c601fa6241</code> 2026-12-14 14:15</td></tr>
+<tr><td class="st">M</td><td><code>lib/features/spawn.js</code></td><td><code>6115866574</code></td><td><code>59af490769</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs.js</code></td><td><code>d5e898a187</code></td><td><code>b8b8dbce71</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/jobs/job-record.js</code></td><td><code>db3150f225</code></td><td><code>bcea1bef4e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>8ca0c35e8c</code> 2026-12-01 23:14</td></tr>
+<tr><td class="st">M</td><td><code>lib/spawn-check.js</code></td><td><code>32aa83142d</code></td><td><code>ad23bfa9b8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>5944a66c68</code> 2026-12-01 21:58</td></tr>
+<tr><td class="st">M</td><td><code>lib/tree-slug.js</code></td><td><code>1b994f13eb</code></td><td><code>1b994f13eb</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>41d404e695</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7f6084daa3</code> 2026-12-01 03:50</td></tr>
+<tr><td class="st">M</td><td><code>public/app.js</code></td><td><code>91ade38457</code></td><td><code>f7ed393427</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b602f3ec8a</code> 2026-12-01 18:36</td></tr>
+<tr><td class="st">M</td><td><code>public/console-turns.css</code></td><td><code>032784ce95</code></td><td><code>9f2bfce291</code></td><td><span class="k warn">differs</span></td><td class="small"><code>e5225c0e13</code> 2026-12-02 01:24</td></tr>
+<tr><td class="st">M</td><td><code>routes/jobs.js</code></td><td><code>62df03abe9</code></td><td><code>0ac1f8dae5</code></td><td><span class="k warn">differs</span></td><td class="small"><code>3ec5dfb0aa</code> 2026-12-07 16:17</td></tr>
+<tr><td class="st">M</td><td><code>server.js</code></td><td><code>5a8483da62</code></td><td><code>d0f1c3d058</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b602f3ec8a</code> 2026-12-01 18:36</td></tr>
+<tr><td class="st">M</td><td><code>test/branch-kind.test.js</code></td><td><code>7f8d4b80c0</code></td><td><code>167a1abdb0</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">A</td><td><code>test/clarify-ask-owner.test.js</code></td><td><code>51ab4efbb8</code></td><td><code>9ef4d188d8</code></td><td><span class="k warn">differs</span></td><td class="small"><code>10f3f9361c</code> 2026-12-14 22:36</td></tr>
+<tr><td class="st">A</td><td><code>test/clarify-owner.test.js</code></td><td><code>d97874d02b</code></td><td><code>d97874d02b</code></td><td><span class="k ok">identical</span></td><td class="small"></td></tr>
+<tr><td class="st">A</td><td><code>test/cut-receipt.test.js</code></td><td><code>40cd0b07e1</code></td><td><code>f5df708198</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>test/landing-cut.test.js</code></td><td><code>4a28709940</code></td><td><code>17fecbef06</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">A</td><td><code>test/row-title.test.js</code></td><td><code>afeaaf2985</code></td><td><code>c72f56f8a7</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-check.test.js</code></td><td><code>954b8781d0</code></td><td><code>093add14d9</code></td><td><span class="k warn">differs</span></td><td class="small"><code>b19da04ff2</code> 2026-12-01 21:58</td></tr>
+<tr><td class="st">M</td><td><code>test/spawn-reuse.test.js</code></td><td><code>cdee2a928c</code></td><td><code>37748851ee</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">A</td><td><code>test/tree-caps.test.js</code></td><td><code>a2a3f12a58</code></td><td><code>c2e69b3247</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+<tr><td class="st">M</td><td><code>test/turnover-ask-holds-row.test.js</code></td><td><code>d95f413d31</code></td><td><code>aaf62c84f1</code></td><td><span class="k warn">differs</span></td><td class="small"><code>7eda7a888e</code> 2026-12-01 19:51</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b19">
+<summary><span class="k bad">UNLANDED</span> <code>20261201_1555_codeReviewPlan</code> <span class="dim">1 files, 1 unique, 183 MiB</span></summary>
+<p class="decide">1 file changed: 0 byte-identical in origin/main, 1 differ, and 1 path exists only on this branch (docs/reports/code-review-initiative-2026-12-01.html): no commit reachable from origin/main holds those bytes.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>48878d152f</code> 2026-12-01 06:47</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-12-01 16:03 <code>d221756af7</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261201_1555_codeReviewPlan</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>1 file changed, 835 insertions(+)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>1 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>docs/reports/code-review-initiative-2026-12-01.html</code></td><td><code>e5105d6514</code></td><td><code>-</code></td><td><span class="k bad">only on branch</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b20">
+<summary><span class="k warn">PARTIAL</span> <code>20261201_2001_reviewKindDone</code> <span class="dim">10 files, 3 unique, 183 MiB</span></summary>
+<p class="decide">10 files changed: 0 byte-identical in origin/main, 10 differ (first: README.md). 3 of the differing files carry content that no commit reachable from origin/main holds.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>b602f3ec8a</code> 2026-12-01 18:36</td></tr>
+<tr><th>commits since that base</th><td>4</td></tr>
+<tr><th>last commit</th><td>2026-12-01 20:24 <code>ccd96fabbf</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261201_2001_reviewKindDone</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>10 files changed, 517 insertions(+), 20 deletions(-)</td></tr>
+<tr><th>landing record</th><td>PR #1059 merged 2026-12-02 01:49 (context only, never the verdict)</td></tr>
+</tbody></table>
+<details class="inner"><summary>10 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>README.md</code></td><td><code>3868c30ceb</code></td><td><code>4392253a88</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">A</td><td><code>docs/tree-kinds.md</code></td><td><code>aab890d75a</code></td><td><code>1b6e3f80e6</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/landed.js</code></td><td><code>163c60e2e5</code></td><td><code>cb4e722df3</code></td><td><span class="k warn">differs</span></td><td class="small"><code>df85c82dbd</code> 2026-12-02 00:17</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-ops.js</code></td><td><code>859dd9bff5</code></td><td><code>ae7041b844</code></td><td><span class="k warn">differs</span></td><td class="small"><code>df85c82dbd</code> 2026-12-02 00:17</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue-read.js</code></td><td><code>fa89d95384</code></td><td><code>2dc951dc04</code></td><td><span class="k warn">differs</span></td><td class="small"><code>df85c82dbd</code> 2026-12-02 00:17</td></tr>
+<tr><td class="st">M</td><td><code>lib/assistant/queue.js</code></td><td><code>4f9676feed</code></td><td><code>565a065a5e</code></td><td><span class="k warn">differs</span></td><td class="small"><code>df85c82dbd</code> 2026-12-02 00:17</td></tr>
+<tr><td class="st">M</td><td><code>lib/branch-kind.js</code></td><td><code>924b618e3b</code></td><td><code>cca1cc109f</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+<tr><td class="st">M</td><td><code>package.json</code></td><td><code>5590dfa873</code></td><td><code>b768031fff</code></td><td><span class="k warn">differs</span></td><td class="small"><code>1ef5b01984</code> 2026-12-01 21:25</td></tr>
+<tr><td class="st">M</td><td><code>test/assistant-queue.test.js</code></td><td><code>5c45e4f58c</code></td><td><code>dc13dbc205</code></td><td><span class="k warn">differs</span></td><td class="small"><code>4a39b20c73</code> 2026-12-01 20:49</td></tr>
+<tr><td class="st">M</td><td><code>test/branch-kind-inference.test.js</code></td><td><code>65e73851df</code></td><td><code>8155073c31</code></td><td><span class="k warn">differs</span></td><td class="small"><code>f425c1ff15</code> 2026-12-01 20:49</td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b21">
+<summary><span class="k warn">PARTIAL</span> <code>20261203_1557_KEY-741984_reasonFoldFlip</code> <span class="dim">1 files, 1 unique, 185 MiB</span></summary>
+<p class="decide">1 file changed: 0 byte-identical in origin/main, 1 differ (first: tools/verify-think-fold-stable.mjs). 1 of the differing files carry content that no commit reachable from origin/main holds.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>fc0d830465</code> 2026-12-03 15:45</td></tr>
+<tr><th>commits since that base</th><td>1</td></tr>
+<tr><th>last commit</th><td>2026-12-03 16:28 <code>8088b3c730</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261203_1557_KEY-741984_reasonFoldFlip</code> under the project checkout, HEAD equals the branch tip, clean</td></tr>
+<tr><th>diff</th><td>1 file changed, 526 insertions(+)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>1 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">A</td><td><code>tools/verify-think-fold-stable.mjs</code></td><td><code>f34d81ccae</code></td><td><code>23d814eccf</code></td><td><span class="k warn">differs</span></td><td class="small"><span class="dim">never in origin/main</span></td></tr>
+</tbody></table></details>
+</details>
+
+<details class="box" id="b22">
+<summary><span class="k warn">PARTIAL</span> <code>20261203_1759_KEY-741984_landPrPostPush</code> <span class="dim">2 files, 0 unique, 186 MiB</span></summary>
+<p class="decide">2 files changed: 0 byte-identical in origin/main, 2 differ (first: test/land-pr.test.js). Every differing file&#x27;s branch-side blob is held by a commit reachable from origin/main (landed, then main moved past it), so no byte of this branch is missing from main.</p>
+<table class="meta"><tbody>
+<tr><th>merge-base with origin/main</th><td><code>2453b99f54</code> 2026-12-03 17:43</td></tr>
+<tr><th>commits since that base</th><td>1</td></tr>
+<tr><th>last commit</th><td>2026-12-03 18:59 <code>0fd58e9923</code></td></tr>
+<tr><th>tree</th><td>worktree <code>.worktrees/20261203_1759_KEY-741984_landPrPostPush</code> under the project checkout, HEAD equals the branch tip, 2 uncommitted entries</td></tr>
+<tr><th>diff</th><td>2 files changed, 155 insertions(+), 5 deletions(-)</td></tr>
+<tr><th>landing record</th><td>no merged PR names this branch (context only)</td></tr>
+</tbody></table>
+<details class="inner"><summary>2 changed files: branch blob against origin/main blob</summary>
+<table class="files"><thead><tr><th>st</th><th>path</th><th>branch blob</th><th>origin/main blob</th><th>comparison</th><th>origin/main history for the branch blob</th></tr></thead><tbody>
+<tr><td class="st">M</td><td><code>test/land-pr.test.js</code></td><td><code>0692dcb308</code></td><td><code>2761fbbaa9</code></td><td><span class="k warn">differs</span></td><td class="small"><code>aef3a8dfe4</code> 2026-12-03 21:06</td></tr>
+<tr><td class="st">M</td><td><code>tools/land-pr.mjs</code></td><td><code>8e1bccecf0</code></td><td><code>6394fbfb54</code></td><td><span class="k warn">differs</span></td><td class="small"><code>aef3a8dfe4</code> 2026-12-03 21:06</td></tr>
+</tbody></table></details>
+</details>
+
+<h2>Children: what came back, and what did not</h2>
+<p>Each container's own history carries the merges of the children that came back. Counted on the container's
+first-parent history, child merges only:</p>
+<table><thead><tr><th>container</th><th class="num">child merges</th><th>most recent</th></tr></thead><tbody>
+<tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td class="num">26</td><td class="small"><code>2c391711</code> 2026-11-27 23:28 merge: wtgui/queue-card-every-agent-on-its-own-line-71b771 (keeper: th</td></tr>
+<tr><td><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code></td><td class="num">13</td><td class="small"><code>0614ec2b</code> 2026-11-29 05:20 merge: wtgui/an-assistant-spawned-tree-carries-no-9ac8cd (the branch-k</td></tr>
+<tr><td><code>20261129_1249_TASK-764_surface-2-of-15-read-the</code></td><td class="num">13</td><td class="small"><code>bb2b293e</code> 2026-11-29 14:16 Merge wtgui/surface-2-of-15-c0b17a: surface 2 of 15, the Worktrees gro</td></tr>
+<tr><td><code>20261129_1437_TASK-628_sweep-two-finished-trees</code></td><td class="num">13</td><td class="small"><code>9d1720a8</code> 2026-11-29 14:56 Merge wtgui/sweep-two-finished-trees-their-work-is-c379d1: the two fin</td></tr>
+<tr><td><code>20261129_0611_TASK-741_two-worktrees-still-hold</code></td><td class="num">14</td><td class="small"><code>1011cd0f</code> 2026-11-29 15:09 Merge wtgui/two-worktrees-still-hold-the-pre-rebase-adde05: the last t</td></tr>
+<tr><td><code>20261129_1426_TASK-768_guard-the-full-suite-and</code></td><td class="num">15</td><td class="small"><code>34f343da</code> 2026-11-29 16:30 merge: wtgui/row-768-s-gate-work-is-finished-on-the-252c64 (keeper: th</td></tr>
+<tr><td><code>20261129_2052_TASK-783_row-783-read-its-full-de</code></td><td class="num">13</td><td class="small"><code>92b2a963</code> 2026-11-29 21:37 merge: wtgui/row-783-read-its-full-detail-in-wag-1849d9 (keeper: an ep</td></tr>
+<tr><td><code>20261129_2108_TASK-787_row-787-read-its-full-de</code></td><td class="num">13</td><td class="small"><code>6bde96ee</code> 2026-11-29 21:49 merge: wtgui/row-787-read-its-full-detail-in-wag-b3546e (keeper: a liv</td></tr>
+<tr><td><code>20261129_2216_TASK-798_row-798-read-its-full-de</code></td><td class="num">14</td><td class="small"><code>01d1e3ad</code> 2026-11-29 23:10 merge: wtgui/row-798-read-its-full-detail-in-wag-de16fb (row 798 lande</td></tr>
+<tr><td><code>20261129_2315_TASK-811_row-811-read-its-full-de</code></td><td class="num">13</td><td class="small"><code>bf691728</code> 2026-11-29 23:25 merge: wtgui/row-811-read-its-full-detail-in-wag-6af783 (keeper: a LIV</td></tr>
+<tr><td><code>20261129_2216_TASK-797_row-797-read-its-full-de</code></td><td class="num">14</td><td class="small"><code>d2602afc</code> 2026-11-30 02:17 merge: wtgui/row-797-read-its-full-detail-in-wag-2a17b1 (row 828: a tr</td></tr>
+<tr><td><code>20261130_0259_spawnPhraseCut</code></td><td class="num">13</td><td class="small"><code>65e7ff6b</code> 2026-11-30 03:24 Merge wtgui/spawnPhraseCut-983d11 into 20261130_0259_spawnPhraseCut</td></tr>
+<tr><td><code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code></td><td class="num">14</td><td class="small"><code>e1b8966f</code> 2026-11-30 20:31 merge: wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411 (the no-AS</td></tr>
+<tr><td><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code></td><td class="num">15</td><td class="small"><code>74d5ff1f</code> 2026-11-30 20:36 merge: wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf (keeper: a </td></tr>
+<tr><td><code>20261130_2019_charterResolver</code></td><td class="num">13</td><td class="small"><code>69ffb47e</code> 2026-11-30 20:41 merge: wtgui/charterResolver-ab5b22 (the charter route resolves its id</td></tr>
+<tr><td><code>20261201_0429_integrationAgent</code></td><td class="num">13</td><td class="small"><code>9ae2c429</code> 2026-12-01 05:25 Merge wtgui/integrationAgent-a27588: children stop at ready, one integ</td></tr>
+<tr><td><code>20261201_0526_fanoutDrive</code></td><td class="num">15</td><td class="small"><code>28af68a2</code> 2026-12-01 06:33 merge: wtgui/fanoutDrive-03f9e1 (row 909 - the evidence page for the 9</td></tr>
+<tr><td><code>20261130_2040_worktreeLayerTests</code></td><td class="num">18</td><td class="small"><code>ed7ae4b4</code> 2026-12-01 14:08 merge: wtgui/clarifyAskOwner-8a66c2 (a permanent Ask owner control on </td></tr>
+<tr><td><code>20261201_1555_codeReviewPlan</code></td><td class="num">14</td><td class="small"><code>d221756a</code> 2026-12-01 16:03 merge: wtgui/codeReviewPlan-82ef8b (correction: the sweep selects cand</td></tr>
+<tr><td><code>20261201_2001_reviewKindDone</code></td><td class="num">13</td><td class="small"><code>ccd96fab</code> 2026-12-01 20:24 merge wtgui/reviewKindDone-39fc96: a review brief is research, and its</td></tr>
+<tr><td><code>20261203_1557_KEY-741984_reasonFoldFlip</code></td><td class="num">12</td><td class="small"><code>c6f7e774</code> 2026-11-12 21:54 Merge pull request #733 from JLRoper/wtgui/roll-up-2026-11-13</td></tr>
+<tr><td><code>20261203_1759_KEY-741984_landPrPostPush</code></td><td class="num">12</td><td class="small"><code>c6f7e774</code> 2026-11-12 21:54 Merge pull request #733 from JLRoper/wtgui/roll-up-2026-11-13</td></tr>
+</tbody></table>
+<div class="good"><b>No container among the 22 has a child that failed to come back.</b> Three checks agree:
+(a) the cut book (<code>~/.wag/state/branch-parents.json</code>) holds no record naming any of the 22 as a parent, so
+no recorded cut is outstanding; (b) for every surviving ref that forks inside one of the 22, the child commit it
+carries is an ancestor of the container tip; (c) the child merges counted above are contained by their container by
+definition.</div>
+<p>What does exist is a set of <b>14 cleanup/* refs</b>, two per run on 2026-12-04 and 2026-12-05, made by the
+panel's cleanup path. Their first parent is main's tip at the time and their second parent is a child tree that was
+being rolled up. They are not in the container and never landed, so they are rollups that came back to nobody. Each
+holds 1 or 2 files that nothing else holds, and the child branch itself has been deleted:</p>
+<table><thead><tr><th>rollup ref</th><th>created</th><th class="num">files</th><th class="num">unique</th><th>child merged</th><th>container</th></tr></thead><tbody>
+<tr><td><code>cleanup/wtgui-charterResolver-ab5b22-20261204-2012-8be8</code></td><td class="nowrap">2026-12-04 20:15</td><td class="num">26</td><td class="num">1</td><td><code>53f646891a</code> 2026-11-30 20:36</td><td><code>20261130_2019_charterResolver</code></td></tr>
+<tr><td><code>cleanup/wtgui-charterResolver-ab5b22-20261205-0156-e748</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">26</td><td class="num">1</td><td><code>53f646891a</code> 2026-11-30 20:36</td><td><code>20261130_2019_charterResolver</code></td></tr>
+<tr><td><code>cleanup/wtgui-clarifyAskOwnerDesign-0b0d6e-20261204-2012-1ea7</code></td><td class="nowrap">2026-12-04 20:16</td><td class="num">15</td><td class="num">2</td><td><code>d2d32f6a75</code> 2026-12-01 15:55</td><td><code>(not one of the 22)</code></td></tr>
+<tr><td><code>cleanup/wtgui-clarifyAskOwnerDesign-0b0d6e-20261205-0156-72ae</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">15</td><td class="num">2</td><td><code>d2d32f6a75</code> 2026-12-01 15:55</td><td><code>(not one of the 22)</code></td></tr>
+<tr><td><code>cleanup/wtgui-cleanupInventoryRunCleanupChipPlanRead-adc676-20261204-2012-dd30</code></td><td class="nowrap">2026-12-04 20:16</td><td class="num">14</td><td class="num">1</td><td><code>6ebe80f9a2</code> 2026-12-03 17:40</td><td><code>(not one of the 22)</code></td></tr>
+<tr><td><code>cleanup/wtgui-cleanupInventoryRunCleanupChipPlanRead-adc676-20261205-0156-7e2a</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">14</td><td class="num">1</td><td><code>6ebe80f9a2</code> 2026-12-03 17:40</td><td><code>(not one of the 22)</code></td></tr>
+<tr><td><code>cleanup/wtgui-codeReviewPlan-82ef8b-20261204-2012-a60a</code></td><td class="nowrap">2026-12-04 20:16</td><td class="num">14</td><td class="num">1</td><td><code>9b8176544e</code> 2026-12-01 16:03</td><td><code>20261201_1555_codeReviewPlan</code></td></tr>
+<tr><td><code>cleanup/wtgui-codeReviewPlan-82ef8b-20261205-0156-e820</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">14</td><td class="num">1</td><td><code>9b8176544e</code> 2026-12-01 16:03</td><td><code>20261201_1555_codeReviewPlan</code></td></tr>
+<tr><td><code>cleanup/wtgui-rootCauseWhySpawnCutsSpawnCheckRefusals-69a411-20261204-2012-0d0a</code></td><td class="nowrap">2026-12-04 20:17</td><td class="num">14</td><td class="num">1</td><td><code>2eb370c686</code> 2026-11-30 20:31</td><td><code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code></td></tr>
+<tr><td><code>cleanup/wtgui-rootCauseWhySpawnCutsSpawnCheckRefusals-69a411-20261205-0156-72ef</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">14</td><td class="num">1</td><td><code>2eb370c686</code> 2026-11-30 20:31</td><td><code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code></td></tr>
+<tr><td><code>cleanup/wtgui-row-797-read-its-full-detail-in-wag-2a17b1-20261204-2012-d098</code></td><td class="nowrap">2026-12-04 20:17</td><td class="num">14</td><td class="num">1</td><td><code>8ff3651b48</code> 2026-11-30 02:17</td><td><code>20261129_2216_TASK-797_row-797-read-its-full-de</code></td></tr>
+<tr><td><code>cleanup/wtgui-row-797-read-its-full-detail-in-wag-2a17b1-20261205-0156-91d6</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">14</td><td class="num">1</td><td><code>8ff3651b48</code> 2026-11-30 02:17</td><td><code>20261129_2216_TASK-797_row-797-read-its-full-de</code></td></tr>
+<tr><td><code>cleanup/wtgui-sweep-two-finished-trees-their-work-is-c379d1-20261204-2012-c696</code></td><td class="nowrap">2026-12-04 20:17</td><td class="num">14</td><td class="num">1</td><td><code>7142af58ad</code> 2026-11-29 14:55</td><td><code>20261129_1437_TASK-628_sweep-two-finished-trees</code></td></tr>
+<tr><td><code>cleanup/wtgui-sweep-two-finished-trees-their-work-is-c379d1-20261205-0156-5d46</code></td><td class="nowrap">2026-12-05 01:56</td><td class="num">14</td><td class="num">1</td><td><code>7142af58ad</code> 2026-11-29 14:55</td><td><code>20261129_1437_TASK-628_sweep-two-finished-trees</code></td></tr>
+</tbody></table>
+<p class="small">Limit: a child whose branch ref was deleted AND whose merge never happened leaves no trace in any
+ref, so this section is a search over surviving refs, not a proof of absence.</p>
+
+<h2>Containers carrying commits newer than their own landing</h2>
+<p>Four of the 22 are the head of a merged pull request. Three of those four received commits after that merge, so
+the merged PR does not cover their tip (the fourth, <code>20261201_2001_reviewKindDone</code>, has its tip 0.42 h
+before its merge):</p>
+<table><thead><tr><th>container</th><th>merged PR</th><th>branch tip</th><th class="num">tip minus merge, h</th><th class="num">child merges after</th><th>those merges</th></tr></thead><tbody>
+<tr><td><code>20261127_1422_TASK-371_build-the-initiative-tag</code></td><td>#937 2026-11-27 22:31</td><td>2026-11-27 23:28</td><td class="num">+5.96</td><td class="num">2</td><td class="small">merge: wtgui/queue-card-every-agent-on-its-own-line-71b771 (; Merge wtgui/split-public-style-css-into-per-surface-b626df: </td></tr>
+<tr><td><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code></td><td>#1047 2026-12-01 01:08</td><td>2026-11-30 20:36</td><td class="num">+0.47</td><td class="num">1</td><td class="small">merge: wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf (</td></tr>
+<tr><td><code>20261130_2040_worktreeLayerTests</code></td><td>#1049 2026-12-01 03:20</td><td>2026-12-01 14:08</td><td class="num">+15.81</td><td class="num">3</td><td class="small">merge: wtgui/clarifyAskOwner-8a66c2 (a permanent Ask owner c; merge: wtgui/capsAndTitles-6f6969 (three live trees per bran; merge: wtgui/cutReceipt-8a55fa (one cut receipt, liveness by</td></tr>
+</tbody></table>
+
+<h2>Tree removal, and the one container with no tree</h2>
+<p>21 of the 22 have a tree standing, so there is no removal to compare a commit against. The 22nd has no tree, and
+its removal has <b>no recorded time</b> on this host: <code>~/.wag/state/worktree-removals.json</code> is empty,
+<code>releases.json</code> holds no entry for it, <code>.git/worktrees</code> holds no admin directory for it (which
+means it was removed with <code>git worktree remove</code>, not deleted by hand), and the tree list the panel served
+on 2026-12-18 03:49Z no longer carries it. The comparison the row asks for, a commit newer than its own tree
+removal, cannot be made for it from surviving records, so this report does not make it. What is provable instead:</p>
+<ul>
+<li>cut 2026-11-27 19:23Z from main <code>151d0e66</code> (parent book record, source cut);</li>
+<li>PR #937 merged at 2026-11-27 22:31Z;</li>
+<li>its tip is 2026-11-27 23:28Z, a merge of <code>wtgui/queue-card-every-agent-on-its-own-line-71b771</code> into
+the container, 5.96 h after the merge, and it also carries the <code>split-public-style-css</code> merge from the
+next morning;</li>
+<li>those commits are on the branch only: 7 files of that container exist in no commit reachable from
+<code>origin/main</code>, and all 7 are the sole copy on any ref, with no tree left to hold them.</li>
+</ul>
+
+<h2>What a delete would cost</h2>
+<div class="grid">
+<div class="card"><b>3772.9 MiB</b><span>21 standing trees (3.68 GiB)</span></div>
+<div class="card"><b>103</b><span>files only these branches hold</span></div>
+<div class="card"><b>88</b><span>of those, no other ref holds them</span></div>
+<div class="card"><b>3</b><span>trees with uncommitted work</span></div>
+</div>
+<ul>
+<li><b>Disk.</b> 3772.9 MiB across the 21 standing trees; the 22nd has no tree and costs nothing. Of that,
+<code>docs</code> is 1900.2 MiB and <code>ledger</code> is 1105.6 MiB, together 78 percent: a delete reclaims a checked
+out copy of this repository's history-heavy folders, not caches and not node_modules (there is none in any of
+them).</li>
+<li><b>Sole copies.</b> 88 files whose bytes exist on no other ref. They are listed by container below; the 15 that
+do survive elsewhere are all held by the orphaned <code>cleanup/*</code> rollups above, which are themselves
+unlanded local refs.</li>
+<li><b>Working trees.</b> 3 containers hold uncommitted edits that no commit and no export of the branch alone would
+carry: <code>20261129_0357_TASK-740</code> (14 entries, including 3 deletions),
+<code>20261130_2040_worktreeLayerTests</code> (1) and <code>20261203_1759_KEY-741984_landPrPostPush</code> (2). An
+export that takes only <code>git diff</code> against the merge-base would miss the working tree; those trees need
+the modified and untracked files taken as files.</li>
+<li><b>Renames.</b> Every one of the 103 files was also checked without a path restriction
+(<code>--find-object</code> over all of <code>origin/main</code>): none of them landed under another path, so no
+part of that 103 is a rename this audit missed.</li>
+</ul>
+<details class="box"><summary>Sole-copy files, by container (88 files)</summary>
+<h4><code>20261127_1422_TASK-371_build-the-initiative-tag</code> <span class="dim">7 files</span></h4><ul><li><code>docs/reports/css-split.html</code> <span class="dim">A</span></li><li><code>docs/reports/css-split/after/board-table.png</code> <span class="dim">A</span></li><li><code>docs/reports/css-split/before/board-table.png</code> <span class="dim">A</span></li><li><code>docs/reports/css-split/delta.json</code> <span class="dim">A</span></li><li><code>package.json</code> <span class="dim">M</span></li><li><code>public/style.css</code> <span class="dim">D</span></li><li><code>tools/verify-css-split.mjs</code> <span class="dim">A</span></li></ul>
+<h4><code>20261129_1249_TASK-764_surface-2-of-15-read-the</code> <span class="dim">5 files</span></h4><ul><li><code>package.json</code> <span class="dim">M</span></li><li><code>public/index.html</code> <span class="dim">M</span></li><li><code>public/panes.css</code> <span class="dim">M</span></li><li><code>tools/css-split-pin.txt</code> <span class="dim">M</span></li><li><code>tools/css-split-review.mjs</code> <span class="dim">M</span></li></ul>
+<h4><code>20261129_0611_TASK-741_two-worktrees-still-hold</code> <span class="dim">2 files</span></h4><ul><li><code>docs/reports/worktree-cleanup-release-2026-11-29-last-two.html</code> <span class="dim">A</span></li><li><code>tools/docs-shape-baseline.json</code> <span class="dim">M</span></li></ul>
+<h4><code>20261129_2315_TASK-811_row-811-read-its-full-de</code> <span class="dim">2 files</span></h4><ul><li><code>docs/reports/row-811-harness-gate-wiring.html</code> <span class="dim">A</span></li><li><code>package.json</code> <span class="dim">M</span></li></ul>
+<h4><code>20261129_2216_TASK-797_row-797-read-its-full-de</code> <span class="dim">1 file</span></h4><ul><li><code>public/app.js</code> <span class="dim">M</span></li></ul>
+<h4><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code> <span class="dim">23 files</span></h4><ul><li><code>docs/clarify-over-the-runs-api.md</code> <span class="dim">M</span></li><li><code>docs/reports/assets/clarify-no-choices-2026-11-30/card.png</code> <span class="dim">A</span></li><li><code>lib/assistant.js</code> <span class="dim">M</span></li><li><code>lib/assistant/briefing.js</code> <span class="dim">M</span></li><li><code>lib/clarify-answer.js</code> <span class="dim">M</span></li><li><code>lib/clarify-history.js</code> <span class="dim">M</span></li><li><code>lib/clarify-shape.js</code> <span class="dim">M</span></li><li><code>lib/clarify.js</code> <span class="dim">M</span></li><li><code>lib/jobs.js</code> <span class="dim">M</span></li><li><code>lib/jobs/control.js</code> <span class="dim">M</span></li><li><code>package.json</code> <span class="dim">M</span></li><li><code>public/app.js</code> <span class="dim">M</span></li><li><code>public/assistant-panes.css</code> <span class="dim">M</span></li><li><code>public/assistant.js</code> <span class="dim">M</span></li><li><code>public/clarify-history.js</code> <span class="dim">M</span></li><li><code>public/console-turns.css</code> <span class="dim">M</span></li><li><code>public/core/clarify-history.js</code> <span class="dim">M</span></li><li><code>public/feedback.css</code> <span class="dim">M</span></li><li><code>public/pipeline.css</code> <span class="dim">M</span></li><li><code>test/clarify-no-choice-card.test.js</code> <span class="dim">A</span></li><li><code>tools/css-split-pin.txt</code> <span class="dim">M</span></li><li><code>tools/verify-clarify-choices.mjs</code> <span class="dim">A</span></li><li><code>tools/verify-clarify.mjs</code> <span class="dim">M</span></li></ul>
+<h4><code>20261130_2019_charterResolver</code> <span class="dim">2 files</span></h4><ul><li><code>lib/assistant.js</code> <span class="dim">M</span></li><li><code>server.js</code> <span class="dim">M</span></li></ul>
+<h4><code>20261201_0429_integrationAgent</code> <span class="dim">29 files</span></h4><ul><li><code>docs/child-worktrees-and-rollups.md</code> <span class="dim">M</span></li><li><code>docs/integration-agent.md</code> <span class="dim">A</span></li><li><code>lib/assistant.js</code> <span class="dim">M</span></li><li><code>lib/assistant/integration-lane.js</code> <span class="dim">A</span></li><li><code>lib/assistant/queue-hold.js</code> <span class="dim">M</span></li><li><code>lib/assistant/queue-ops.js</code> <span class="dim">M</span></li><li><code>lib/assistant/queue-read.js</code> <span class="dim">M</span></li><li><code>lib/assistant/queue.js</code> <span class="dim">M</span></li><li><code>lib/branch-policy.js</code> <span class="dim">M</span></li><li><code>lib/cut-receipt.js</code> <span class="dim">M</span></li><li><code>lib/integration-agent.js</code> <span class="dim">A</span></li><li><code>lib/jobs.js</code> <span class="dim">M</span></li><li><code>lib/spawn-check.js</code> <span class="dim">M</span></li><li><code>public/assistant.js</code> <span class="dim">M</span></li><li><code>public/board/queue-detail.js</code> <span class="dim">M</span></li><li><code>public/board/queue-row.js</code> <span class="dim">M</span></li><li><code>public/core/initiative-fold.js</code> <span class="dim">M</span></li><li><code>routes/assistant-queue.js</code> <span class="dim">M</span></li><li><code>routes/integration.js</code> <span class="dim">A</span></li><li><code>server.js</code> <span class="dim">M</span></li><li><code>test/branch-policy.test.js</code> <span class="dim">M</span></li><li><code>test/brief-follows-the-policy.test.js</code> <span class="dim">M</span></li><li><code>test/cut-receipt.test.js</code> <span class="dim">M</span></li><li><code>test/initiative-fold.test.js</code> <span class="dim">M</span></li><li><code>test/integration-agent.test.js</code> <span class="dim">A</span></li><li><code>test/integration-route.test.js</code> <span class="dim">A</span></li><li><code>test/queue-ready.test.js</code> <span class="dim">A</span></li><li><code>test/spawn-from.test.js</code> <span class="dim">M</span></li><li><code>test/spawn-stage-landing.test.js</code> <span class="dim">M</span></li></ul>
+<h4><code>20261201_0526_fanoutDrive</code> <span class="dim">12 files</span></h4><ul><li><code>docs/reports/pipeline-fanout-declarations-2026-12-01.html</code> <span class="dim">A</span></li><li><code>docs/reports/row-909-fanout-merge-both-hunks-2026-12-01.html</code> <span class="dim">A</span></li><li><code>docs/task-pipeline.md</code> <span class="dim">M</span></li><li><code>lib/assistant/queue-ops.js</code> <span class="dim">M</span></li><li><code>lib/pipeline-bundle.js</code> <span class="dim">M</span></li><li><code>lib/pipeline-fanout.js</code> <span class="dim">M</span></li><li><code>lib/task-pipeline-document.js</code> <span class="dim">M</span></li><li><code>lib/task-pipeline-drive.js</code> <span class="dim">M</span></li><li><code>lib/task-pipeline-tree.js</code> <span class="dim">M</span></li><li><code>test/pipeline-fanout.test.js</code> <span class="dim">M</span></li><li><code>test/task-pipeline-drive.test.js</code> <span class="dim">M</span></li><li><code>test/task-pipeline-fanout.test.js</code> <span class="dim">M</span></li></ul>
+<h4><code>20261130_2040_worktreeLayerTests</code> <span class="dim">1 file</span></h4><ul><li><code>lib/jobs.js</code> <span class="dim">M</span></li></ul>
+<h4><code>20261201_2001_reviewKindDone</code> <span class="dim">3 files</span></h4><ul><li><code>README.md</code> <span class="dim">M</span></li><li><code>docs/tree-kinds.md</code> <span class="dim">A</span></li><li><code>lib/branch-kind.js</code> <span class="dim">M</span></li></ul>
+<h4><code>20261203_1557_KEY-741984_reasonFoldFlip</code> <span class="dim">1 file</span></h4><ul><li><code>tools/verify-think-fold-stable.mjs</code> <span class="dim">A</span></li></ul>
+</details>
+<details class="box"><summary>Uncommitted entries in the 3 dirty trees</summary>
+<h4><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code> <span class="dim">14 entries</span></h4><ul><li><code>M  README.md</code></li><li><code>D  docs/reports/assistant-spawn-kind-record-2026-11-29.html</code></li><li><code>M  lib/assistant.js</code></li><li><code>M  lib/assistant/queue.js</code></li><li><code>M  lib/features/spawn.js</code></li><li><code>M  lib/jobs.js</code></li><li><code>M  lib/panel-restart.cjs</code></li><li><code>M  package.json</code></li><li><code>M  server.js</code></li><li><code>M  test/panel-restart.test.js</code></li><li><code>M  test/push-permissions.test.js</code></li><li><code>M  test/spawn-from.test.js</code></li><li><code>D  test/spawn-kind.test.js</code></li><li><code>D  tools/backfill-branch-kinds.mjs</code></li></ul>
+<h4><code>20261130_2040_worktreeLayerTests</code> <span class="dim">1 entries</span></h4><ul><li><code> M CHANGELOG.md</code></li></ul>
+<h4><code>20261203_1759_KEY-741984_landPrPostPush</code> <span class="dim">2 entries</span></h4><ul><li><code> M test/land-pr.test.js</code></li><li><code> M tools/land-pr.mjs</code></li></ul>
+</details>
+
+<h2>Limits of this measurement</h2>
+<ul>
+<li>Everything is as of <code>origin/main</code> <code>4d110542</code> and the local refs on this host at
+2026-12-18 20:10Z to 21:10Z. A ref pushed since the last fetch is invisible; the audit fetched nothing.</li>
+<li>Blob identity is byte identity. A landing that re-authored the same change with a different byte (a reformat, a
+renamed symbol, a comment) reads as differing. The 81 identical files are proof; the 304 differing ones were each
+checked against main's history, which is what separates "landed then evolved" from "never landed".</li>
+<li>A branch whose only change is a version line reads as differing like any other; where that is the only
+difference, the row's sentence says so through the history annotation.</li>
+<li>The child search is over surviving refs, as stated above.</li>
+</ul>
+
+<h2>How to re-run one row</h2>
+<pre>mb=$(git merge-base origin/main &lt;branch&gt;)
+git diff --name-status $mb &lt;branch&gt;
+for p in $(git diff --name-only $mb &lt;branch&gt;); do
+  printf '%s main=%s branch=%s\n' "$p" \
+    "$(git show origin/main:$p 2&gt;/dev/null | git hash-object --stdin)" \
+    "$(git show &lt;branch&gt;:$p 2&gt;/dev/null | git hash-object --stdin)"
+done</pre>
+
+<p class="small" style="margin-top:36px">Written for queue row 1237, read-only. No worktree, branch or ref was
+modified by the audit; its scratch files stayed under the run's temp folder.</p>
+</div></body></html>
