@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1235 - the moved-facts section and the role adoption that dropped it</title>
+<style>
+  :root { color-scheme: dark; --bg:#12161c; --card:#1a2029; --ink:#e6e9ef; --dim:#9aa4b2; --line:#2b3441; --ok:#5cc98a; --bad:#ef7b7b; --warn:#e0b464; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; border-top: 1px solid var(--line); padding-top: 22px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--warn); }
+  p { margin: 8px 0; }
+  .meta { color: var(--dim); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  table { width:100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+  th, td { text-align:left; border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background:#0e1218; border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:13px; }
+  pre { background:#0e1218; border:1px solid var(--line); border-radius:6px; padding:12px; overflow:auto; font-size:13px; line-height:1.45; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:999px; padding:1px 9px; color:var(--dim); margin-right:6px; }
+  ul { margin: 8px 0; padding-left: 22px; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The red was a live document, not a code path</h1>
+<p class="meta">Row 1235 · measured 2026-12-18 · base <code>origin/main 93d7f83b</code> (3.9.1) · tree <code>20261218_0007_KEY-741984_mainNotesCapRed</code> at <code>8b4f0e83</code> (3.9.2) · all paths relative to the worktree unless absolute</p>
+
+<div class="card">
+  <p><strong>One sentence:</strong> the failing case reads the machine's live charters, and on 2026-12-18 a role adoption replaced three of them with the shared Manager text, taking the 2026-11-09 moved-facts section with it; the code that was wrong is the adopt path, which replaced the whole charter instead of carrying the assistant's own memory across.</p>
+  <p class="meta">The test was not loosened. Its expectation still asserts the section and all 28 item markers against the live charters; the charters were repaired from verbatim copies and the adopt path now keeps the section on the next replacement.</p>
+</div>
+
+<h2>1. The reproduction</h2>
+<p>The row named the case at <code>test/assistant-notes-cap.test.js:137</code>, assertion at <code>:140</code>. The reproduction is a clean archive of main, with no worktree and no branch:</p>
+<pre>mkdir -p C:/Users/roper/AppData/Local/Temp/wag/20fe733f/main-repro
+git -C C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261218_0007_KEY-741984_mainNotesCapRed archive origin/main | tar -x -C C:/Users/roper/AppData/Local/Temp/wag/20fe733f/main-repro
+cd C:/Users/roper/AppData/Local/Temp/wag/20fe733f/main-repro
+node --test --test-reporter=spec test/assistant-notes-cap.test.js</pre>
+<table>
+  <tr><th>Tree</th><th>Result</th><th>What failed</th></tr>
+  <tr><td>main <code>e19d5a8f</code> (3.8.7), the main the row named</td><td class="bad">12 tests, 11 pass, 1 fail</td><td><code>assistant-1: the charter carries the moved-facts section</code>, at <code>:140</code></td></tr>
+  <tr><td>main <code>93d7f83b</code> (3.9.1), same archive method</td><td class="bad">same one failure</td><td>same assertion</td></tr>
+  <tr><td>main <code>93d7f83b</code>, with the live charters repaired (section 4)</td><td class="ok">12 tests, 12 pass</td><td>none</td></tr>
+</table>
+<p>So the code on main was never the red: the same main file passes once the file it reads is the file the claim is about. The failure follows the live state, not the tree.</p>
+
+<h2>2. The cause</h2>
+<p>The case reads the panel's live state, not a fixture: <code>test/assistant-notes-cap.test.js:47-49</code> resolves <code>~/.wag/state</code>, and the case at <code>:137-144</code> reads <code>entry.charter</code> for each of the four assistants. On this machine, three of the four charters no longer carried the section:</p>
+<table>
+  <tr><th>Charter</th><th>Before the repair</th><th>Section</th></tr>
+  <tr><td><code>state/assistant-charter.md</code> (#1)</td><td>8,236 chars, sha <code>a6827b38</code></td><td class="bad">missing</td></tr>
+  <tr><td><code>state/assistants/assistant-2/charter.md</code></td><td>8,236 chars, sha <code>a6827b38</code> (byte-identical to #1's)</td><td class="bad">missing</td></tr>
+  <tr><td><code>state/assistants/assistant-3/charter.md</code></td><td>9,213 chars, sha <code>6c5c1241</code></td><td class="bad">missing</td></tr>
+  <tr><td><code>state/assistants/assistant-5/charter.md</code></td><td>19,140 chars, sha <code>49562359</code></td><td class="ok">present at line 231</td></tr>
+</table>
+<p>#5 is the control: it did not adopt the shared role, kept its own charter, and the case passed for it. The other three are the shared Manager text, saved in <code>state/roles.json</code> as <code>assistant-agent-manager</code> (8,236-char charter, <code>updatedAt 2026-12-18T00:51:39.841Z</code>) and adopted onto each copy. The adopt path is <code>lib/assistant.js:4515 pickRole</code>, which called <code>setCharterFor</code> with the role's text and replaced whatever the assistant held.</p>
+<p>The #1 copy carried a second injury. Its pre-lean copy (<code>state/assistant-charter.md.before-lean-2026-12-18</code>, 19,698 bytes) has the section heading but <strong>0 of #1's 7 markers and 10 of #2's 10</strong>: it is the row 1209 clobber, a save meant for another assistant landing on #1. #1's own seven bullets survive verbatim in the 2026-12-03 rule-consolidation snapshot, <code>C:/Users/roper/.wag/logs/rule-consolidations/2026-12-03T21-01-31-552Z-assistant-1.json</code> (<code>before.charter</code>, 19,869 chars), which is what the repair used. #2 and #3 were repaired from their own pre-lean copies, which carry 10 of 10 and 11 of 11 markers respectively.</p>
+<p class="meta">Row 1168 repaired the same section on 2026-12-17 after the 1209 clobber. The recurrence within a day is why the fix is in the adopt path and not only in the state.</p>
+
+<h2>3. The code that was wrong</h2>
+<p>A role's charter is the role's words. The moved-facts section is the assistant's own memory: text a one-time condensation moved out of <em>its</em> scratchpad, prose above the changelog, which the changelog's prune never reads. Adopting a role is a change of job, not a memory wipe, so the adoption now carries any such section the incoming text does not already carry, above the changelog, one copy per heading.</p>
+<table>
+  <tr><th>File:line</th><th>What it does now</th></tr>
+  <tr><td><code>lib/charter.js:38</code></td><td><code>durableSectionsOf(text)</code> extracts every <code>## Durable facts moved from the scratchpad</code> section, heading through the next <code>## </code> heading, CRs normalized.</td></tr>
+  <tr><td><code>lib/charter.js:63</code></td><td><code>carryDurableSections(previous, next)</code> inserts the sections <code>next</code> lacks, above <code>CHARTER_HEADING</code> or at the end when there is none; identical headings are not duplicated.</td></tr>
+  <tr><td><code>lib/assistant.js:4502</code></td><td><code>setCharterFor</code> reads the current copy and carries when <code>carryDurable</code> is set.</td></tr>
+  <tr><td><code>lib/assistant.js:4525</code></td><td><code>pickRole</code>'s <code>adopt</code> is the only caller that sets it. A reader's save is still a whole-file replacement, which is what the Charter tab's box promises.</td></tr>
+</table>
+<h3>Red on main, green on the landing tree</h3>
+<p>A standalone harness (<code>C:/Users/roper/AppData/Local/Temp/wag/20fe733f/adopt-proof.mjs</code>) builds a temp assistant, gives it a charter with the section, creates a role without it, and adopts:</p>
+<table>
+  <tr><th>Root</th><th>section</th><th>fact text</th><th>role text</th><th>copies</th></tr>
+  <tr><td>main <code>93d7f83b</code></td><td class="bad">false</td><td class="bad">false</td><td class="ok">true</td><td class="bad">0</td></tr>
+  <tr><td>this tree at <code>8b4f0e83</code></td><td class="ok">true</td><td class="ok">true</td><td class="ok">true</td><td class="ok">1</td></tr>
+</table>
+
+<h2>4. The live repair (state, not the repo)</h2>
+<p>Three files were backed up first with <code>node tools/state-backup.mjs</code> (stamp <code>20261218-0519</code>), then the section was inserted with the same <code>carryDurableSections</code> the landing adds. Each repair is one insertion above the changelog (or at the end where the lean text has no changelog heading); no line was deleted.</p>
+<table>
+  <tr><th>Charter</th><th>Before</th><th>After</th><th>Markers</th><th>Backup</th></tr>
+  <tr><td>#1 <code>state/assistant-charter.md</code></td><td>8,236 · <code>a6827b38</code></td><td>9,468 · <code>f1550c40</code></td><td class="ok">7 of 7</td><td><code>state/backups/assistant-charter.md.20261218-0519</code></td></tr>
+  <tr><td>#2 <code>assistants/assistant-2/charter.md</code></td><td>8,236 · <code>a6827b38</code></td><td>9,565 · <code>ec9ef7dc</code></td><td class="ok">10 of 10</td><td><code>assistants/assistant-2/backups/charter.md.20261218-0519</code></td></tr>
+  <tr><td>#3 <code>assistants/assistant-3/charter.md</code></td><td>9,213 · <code>6c5c1241</code></td><td>11,303 · <code>8e5b21a4</code></td><td class="ok">11 of 11</td><td><code>assistants/assistant-3/backups/charter.md.20261218-0519</code></td></tr>
+  <tr><td>#5 <code>assistants/assistant-5/charter.md</code></td><td>19,140 · <code>49562359</code></td><td>untouched</td><td class="ok">6 of 6</td><td>none needed</td></tr>
+</table>
+<p>Sizes are characters, sha is the first 16 hex of sha256. The live charters are outside the repo, so the landing commits the carry and this page; the repair itself is recorded here and in the PR body.</p>
+
+<h2>5. The gate</h2>
+<h3>The gate run</h3>
+<p><code>npm run test:changed</code> resolved to 233 files and ran 8 at a time. The run reached the brief's 20-minute ceiling: the forced batch's summary reads <strong>2,044 pass, 3 file-level reds, 4 skipped, 1,192,361 ms</strong> (19 min 52 s), and the 3-file batch that runs without <code>--test-force-exit</code> was interrupted at the ceiling while its prompt-budget cases were printing. The unrun tail is named as skipped by the ceiling, not as green.</p>
+<table>
+  <tr><th>Red</th><th>What it is</th><th>Measured reason</th></tr>
+  <tr><td><code>test/assistant-notes-cap.test.js</code></td><td>the file's 13 cases all pass; the process then aborts at exit</td><td><code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94</code>. Alone: 3/3 green without the flag, 3/3 with <code>--test-force-exit</code>. A process-exit assertion under the batch's load, not a case failure.</td></tr>
+  <tr><td><code>test/version-claim.test.js</code></td><td>"the post-merge move fetches, moves the claim and pushes it in one command"</td><td><code>send-pack: unexpected disconnect while reading sideband packet</code> / <code>fatal: the remote end hung up unexpectedly</code>. Alone: 2/2 green (70 s and 81 s). A git transport failure under load.</td></tr>
+  <tr><td><code>test/version-tags.test.js</code></td><td>the file reads <code>test failed</code>; the assertion is a tool exit code 2 where the case expected 0</td><td>Its cases all run against temp repositories through <code>tools/version.mjs</code> and <code>tools/verify-version-tags.mjs</code>; this diff touches neither, nor <code>lib/roles.js</code> nor the pins. The pin case passes alone on main <code>93d7f83b</code> (72 s), and "a tag no branch holds" and "pre-landing anchor" pass alone here. A load-sensitive git suite, not this diff's code.</td></tr>
+</table>
+<p class="meta">The file this row is about, and every case it contains, is green: 13/13 alone twice more after the gate. The 18/18 run beside <code>assistant-charter-target.test.js</code> covers the two files that share <code>setCharterFor</code>.</p>
+<p><code>test/settle-wake.test.js</code> was not touched. The row says leave it alone unless its ENOTEMPTY is deterministic; this run did not attempt it, so there is no flake verdict to report beyond that.</p>
+
+<h2>6. What is left, plainly</h2>
+<ul>
+  <li>The case on this machine is green because the live charters carry the section again, and the code now keeps it across the next adoption. A reader who deliberately deletes the section with a whole-file save will turn the case red again; that is the case doing its job, not a code red on main.</li>
+  <li>The 1209 clobber left no shipped-code debt: its fix is <code>71cf504b</code> on main, and the repaired #1 copy now sits under the fixed route.</li>
+  <li>The test itself is unchanged. No assertion was loosened, skipped or deleted.</li>
+</ul>
+</main>
+</body>
+</html>
