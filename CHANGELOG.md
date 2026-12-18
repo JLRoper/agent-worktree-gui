@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.23.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.24.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1193 releases from v0.1.0 (2026-10-20) to v3.23.1 (2026-12-18), 4117 commits between the tags. Every release is anchored by an
+1194 releases from v0.1.0 (2026-10-20) to v3.24.0 (2026-12-18), 4121 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.24.0 — 2026-12-18 · 4 commits
+
+[`e16355e`](https://github.com/JLRoper/agent-worktree-gui/commit/e16355ede929500956e71ec2d6d3597ea3ce807b) · [compare v3.23.1...v3.24.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.23.1...v3.24.0)
+
+### Added
+
+- feat(fetch): the dial interval is the host's own (row 1081) ([`4b35be4`](https://github.com/JLRoper/agent-worktree-gui/commit/4b35be43d4e01389a5d885199c071531fe1362d6))
+
+### Docs & tests
+
+- docs: render the changelog - 1193 releases ([`59f023f`](https://github.com/JLRoper/agent-worktree-gui/commit/59f023f0d02b7d29268cb478b2ac087e462b4cdc))
+- docs: the per-host dial interval, measured (row 1081) ([`b7ee38c`](https://github.com/JLRoper/agent-worktree-gui/commit/b7ee38cedcb78a31b850e35c02b755fb6b5a00d2))
+
+### Other
+
+- chore: 3.24.0 - the version this landing carries ([`e16355e`](https://github.com/JLRoper/agent-worktree-gui/commit/e16355ede929500956e71ec2d6d3597ea3ce807b))
 
 ## v3.23.1 — 2026-12-18 · 4 commits
 
