@@ -1897,8 +1897,8 @@ table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 /* Proportions follow what the 140 rows actually hold. Measured at a 1477px table the widest cells wanted:
    worktree 495, branch 378, life 189, verdict 200, PR 142, tip 96, ahead/behind 111, cherry/dirty 89. Nothing can
    fit all of that, so the two identifying columns get the room and the low-information ones give it up: Life held
-   248px to show "0s" and a ring, and PR is usually "none". Tip, Ahead/Behind, Cherry, Dirty and Verdict keep enough
-   for their widest real value. */
+   248px to show "0s" and a ring, and PR is usually "none". Tip, Remote (the ahead / behind counts), Cherry, Dirty and
+   Verdict keep enough for their widest real value. */
 /* The percentages below are only what the table looks like before the first measurement: `fitColumns` (app.js) sizes
    every column from its own content on the first paint and again whenever a row changes, and writes px widths onto
    the header cells. They stay as the fallback for the frame before that runs - and they are the numbers this all
@@ -1906,7 +1906,7 @@ table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead th:nth-child(1) { width: 28%; }   /* worktree: name + agent badge + chips — the widest thing in the row */
 thead th:nth-child(2) { width: 22.5%; } /* branch */
 thead th:nth-child(3) { width: 6.2%; }  /* tip */
-thead th:nth-child(4) { width: 5.6%; }  /* ahead / behind */
+thead th:nth-child(4) { width: 5.6%; }  /* remote: the branch against its own copy on the remote (ahead / behind) */
 thead th:nth-child(5) { width: 4.8%; }  /* cherry +/- */
 thead th:nth-child(6) { width: 3.8%; }  /* PR: "none" in almost every row */
 thead th:nth-child(7) { width: 4.8%; }  /* dirty */
@@ -2331,8 +2331,9 @@ td.verdict .badge.merge-start { display: inline-flex; align-items: baseline; gap
 .mc-note-rebase { color: #8d9bb0; }
 .mc-note { font-size: 10px; color: var(--dimmer); padding: 2px 4px; line-height: 1.45; }
 
-/* The Ahead / Behind cell (public/app.js, "ahead / behind cell"): ↑ not pushed lights with .dirty, ↓ not pulled lights
-   blue, and a count taken while the last fetch was failing is dotted with a ? beside it. */
+/* The Remote cell (public/board/merge.js, "ahead / behind cell"): ↑ not pushed lights with .dirty, ↓ not pulled
+   lights blue, and a count taken while the last fetch was failing is dotted with a ? beside it. The header says
+   REMOTE; the counts are the branch's own copy on the remote, not a count against main. */
 .ab-down { color: var(--blue); }
 .ab-stale { border-bottom: 1px dotted #6b7686; opacity: .75; }
 .ab-q { color: #8a7448; margin-left: 2px; }

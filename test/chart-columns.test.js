@@ -232,7 +232,10 @@ test("nothing hidden draws every header the column can speak for — and the own
   assert.doesNotMatch(chartHeaderHtml(), /data-col-id="assistant"/);
   const html = chartHeaderHtml();
   for (const id of CHART_COLUMN_IDS.filter((x) => x !== "assistant")) assert.match(html, new RegExp(`data-col-id="${id}"`));
-  assert.match(html, /Ahead \/ Behind/);
+  // The ahead column's header reads REMOTE (queue row 1206): the counts are against the branch's own copy on the
+  // remote, and the old "Ahead / Behind" name must not come back through the rebuilt header.
+  assert.match(html, /<th data-col-id="ahead"[^>]*>Remote<\/th>/);
+  assert.doesNotMatch(html, /Ahead \/ Behind/);
   // Life and Next read are two columns now: the age and its chips, the ring and its countdown. Each keeps its own
   // header and its own explanation, and the Life id is unchanged so a stored hiddenColumns entry still lands on it.
   assert.match(html, /<th data-col-id="life"[^>]*>Life<\/th>/);

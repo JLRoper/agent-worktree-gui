@@ -224,6 +224,10 @@ function columnPlan(natural, total, cols = CHART_COLUMNS.map((_, i) => i)) {
 // scroller is inside it, not the page - and the horizontal scrollbar is drawn by the page's own scrollbar rules
 // (public/base.css), not by an overlay that fades.
 //
+// THE COLUMN READS "REMOTE" NOW (row 1206), and its floor is still 112 because the floor is the counts': the widest
+// count pair is 111 while the header's six letters measure 42.7 at 10px/.07em, so nothing about the rename clips the
+// header and no other column's width shifts with it.
+//
 // The only horizontal scroll container OUTSIDE the cards is still `main` (style.css): nothing between main and the
 // table may clip sideways except this one scroller, and it only exists while the card is narrower than the floors.
 const WT_SCROLL = "wt-scroll";

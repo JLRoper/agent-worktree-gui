@@ -695,7 +695,7 @@ kits, 18 others, and one vendored file.
 | `verify-action-harvest.mjs` | 396 | a finished assistant turn's actions are read from the WHOLE reply, and each one is carried out on its own |
 | `verify-agent-card-chrome.mjs` | 284 | A card names the PROJECT its tree belongs to — not the bare word "worktree" — and the run id rides the cwd line beside the path… |
 | `verify-aggressive.mjs` | 171 | Exercises the header's aggressive-mode toggle against the real Assistant class and a real assistant.json: what the profile writes,… |
-| `verify-ahead-behind.mjs` | 344 | The Ahead / Behind column, driven end to end: a branch counted against its OWN copy on the remote, in every state |
+| `verify-ahead-behind.mjs` | 344 | The Remote column (ahead / behind), driven end to end: a branch counted against its OWN copy on the remote, in every state |
 | `verify-approval-expiry.mjs` | 269 | An approval nobody answers must not stay on the board as a button |
 | `verify-approvals-dock.mjs` | 450 | The approvals dock: a head that counts PENDING requests, records that can be cleared and age out, a click that takes the reader to… |
 | `verify-artifact-scope.mjs` | 66 | A deliverable belongs to the turn that wrote it |

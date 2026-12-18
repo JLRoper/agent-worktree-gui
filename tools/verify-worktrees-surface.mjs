@@ -79,7 +79,7 @@ const TH = [
   ["assistant", "Owner"],
   ["initiative", "Initiative"],
   ["tip", "Tip"],
-  ["ahead", "Ahead / Behind"],
+  ["ahead", "Remote"],
   ["cherry", "Cherry"],
   ["pr", "PR"],
   ["dirty", "Dirty"],

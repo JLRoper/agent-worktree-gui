@@ -225,8 +225,9 @@ function toggleShowOld(project) {
 // "OWN...", "AHEA...", "NEXT RE..." and "KI..." at 1440: the floors below were sized from the widest CELL, and the
 // header label is often wider than the value under it. Every floor is now
 // `max(cell floor, label width + the cell's 20px of padding)`, measured at the board header's own 10px/.07em
-// uppercase in the real page (tools/verify-board-header.mjs prints the pair). Owner 80 (label 60), Ahead / Behind
-// 112 (109), Next read 82 (79), Kind 50 (47), Cherry 64 (61), Initiative 78 (75) and Reviewed (extra) 120 (119)
+// uppercase in the real page (tools/verify-board-header.mjs prints the pair). Owner 80 (label 60), Remote
+// 112 (the widest count pair is 111; its label measures 43, so the floor is the CELL's and the rename moved no
+// width), Next read 82 (79), Kind 50 (47), Cherry 64 (61), Initiative 78 (75) and Reviewed (extra) 120 (119)
 // are those numbers; the Verdict floor is 186 because the widest real count's chip - "UNMERGED (99 commits)" and its
 // roll-up marker - needs a 162px border box and the cell's insets are 22px, so 186 is the first floor with a cushion
 // (two pixels); row 1007 has the measurement and the 152/158 it replaced.
@@ -286,11 +287,11 @@ const CHART_COLUMNS = [
   { id: "tip", label: "Tip", min: 70, give: 1 },
   {
     id: "ahead",
-    label: "Ahead / Behind",
+    label: "Remote",
     min: 112,
     give: 1,
     title:
-      "↑ commits this branch has that its own copy on the remote does not (not pushed yet). ↓ commits that copy has that this tree does not (not pulled). gone: the copy was deleted on the remote. —: never pushed. A dotted count with a ? is as of the last fetch that worked, because the latest one failed. The count against main is in the verdict's tooltip.",
+      "the branch against its own copy on the remote: ↑ commits this branch has that the copy does not (not pushed yet). ↓ commits the copy has that this tree does not (not pulled). gone: the copy was deleted on the remote. —: never pushed. A dotted count with a ? is as of the last fetch that worked, because the latest one failed. The count against the row's base branch is in the verdict's tooltip.",
   },
   { id: "cherry", label: "Cherry", min: 64, give: 1.1 },
   { id: "pr", label: "PR", min: 62, give: 1.1 },

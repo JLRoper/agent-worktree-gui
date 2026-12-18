@@ -1,4 +1,4 @@
-// The Ahead / Behind column's meaning: the branch against its OWN copy on the remote (lib/sync-state.js). Pure, so
+// The Remote column's meaning: the branch against its OWN copy on the remote (lib/sync-state.js). Pure, so
 // every state is pinned here without a git repo; test/scan-upstream.test.js proves the raw numbers against real git.
 import test from "node:test";
 import assert from "node:assert/strict";

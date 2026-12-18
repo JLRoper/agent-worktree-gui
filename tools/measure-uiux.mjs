@@ -1021,7 +1021,9 @@ async function main() {
       say(`  ${column("Queue thread id", 38)}${column("not found", 22)}`);
     }
     headerCase("headerOwner", "Owner", 'Header "Owner"');
-    headerCase("headerAhead", "Ahead / Behind", 'Header "Ahead / Behind"');
+    // The header was renamed REMOTE (queue row 1206): the lookup follows the live label, while the audit's case name
+    // stays as the frozen baseline records it, so the row still lines up with docs/reports/uiux-baseline.
+    headerCase("headerAhead", "Remote", 'Header "Ahead / Behind"');
     headerCase("headerNextRead", "Next read", 'Header "Next read"');
     // The Kind header clips by a pixel in this state (46 of 47) but the audit's Measurements table carries
     // no case for it, so it is reported beside the three it does carry and never asserted.

@@ -120,8 +120,8 @@ function verdictHtml(row) {
   // left behind, and which checkout git would answer for there.
   const released = String(row.released?.why || "");
   // The count against the row's OWN base lives HERE now (lib/base-branches.js: origin/main for most projects, or the
-  // row's environment branch), because the Ahead / Behind column counts the branch against its own copy on the
-  // remote. Every title below ends with it, and a plain badge, which had no title at all, carries it alone.
+  // row's environment branch), because the Remote column counts the branch against its own copy on the remote.
+  // Every title below ends with it, and a plain badge, which had no title at all, carries it alone.
   // Inline, not a helper: this region is read out of the page on its own (tools/verify-merge-chip.mjs).
   const vs =
     row.baseRef && row.ahead !== null && row.ahead !== undefined
@@ -238,7 +238,7 @@ function openMergeChooser(key) {
   else if (parent.parent) notes.push(`${parent.parent} is a main branch — the turnover destination is a PR, not a roll`);
   else notes.push(`no parent was recorded for this tree, and the panel will not invent one`);
   // A branch with its own copy on the remote is about to have that copy's shas rewritten, so the note says so before
-  // the press rather than letting the Ahead / Behind column read like a breakage afterwards.
+  // the press rather than letting the Remote column read like a breakage afterwards.
   const publishedRef = String(row?.sync?.ref || "").trim();
   const btn = (choice, label, extra = "", disabled = false, title = "") =>
     `<button type="button" class="mc-choice${extra}" data-merge-choice="${choice}" data-mc-key="${esc(key)}"${disabled ? " disabled" : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</button>`;
@@ -495,11 +495,12 @@ function branchCellHtml(row) {
 // ---- end branch cell
 
 // ---- ahead / behind cell: the branch against its OWN copy on the remote -------------------------------------------
-// ↑ is work that is not pushed, ↓ is work that is not pulled — what `git status` and every git client mean by "ahead /
-// behind". The count is the SERVER's answer (`row.sync`, lib/sync-state.js, derived from the fresh `status` read of
-// every scan); the page draws it and picks no word of its own. `row.ahead` / `row.behind` are the count against the
-// project's main — a different question, "is this work in main?" — and they live in the verdict and in this cell's
-// tooltip, not in the cell.
+// The column HEADER reads REMOTE (public/charts.js CHART_COLUMNS `ahead`), and the cell keeps this section's meaning
+// exactly: ↑ is work that is not pushed, ↓ is work that is not pulled - what `git status` and every git client mean by
+// "ahead / behind", counted against the branch's own copy on the remote. The count is the SERVER's answer (`row.sync`,
+// lib/sync-state.js, derived from the fresh `status` read of every scan); the page draws it and picks no word of its
+// own. `row.ahead` / `row.behind` are the count against the project's main - a different question, "is this work in
+// main?" — and they live in the verdict and in this cell's tooltip, not in the cell.
 //
 //   level / ahead / behind / diverged   ↑N ↓M, the side with work to do lit, a side with none dim
 //   gone       the branch's copy was deleted on the remote
