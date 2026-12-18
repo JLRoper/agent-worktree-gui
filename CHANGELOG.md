@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.6.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.7.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1150 releases from v0.1.0 (2026-10-20) to v3.6.9 (2026-12-17), 3965 commits between the tags. Every release is anchored by an
+1151 releases from v0.1.0 (2026-10-20) to v3.7.0 (2026-12-17), 3967 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.7.0 — 2026-12-17 · 2 commits
+
+[`eede68c`](https://github.com/JLRoper/agent-worktree-gui/commit/eede68c0a8d00106340f36e4ca36234957829943) · [compare v3.6.9...v3.7.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.9...v3.7.0)
+
+### Added
+
+- feat(console): an INITIATIVE NOTE draws the card every other command line draws (row 1220) ([`eede68c`](https://github.com/JLRoper/agent-worktree-gui/commit/eede68c0a8d00106340f36e4ca36234957829943))
+
+### Docs & tests
+
+- docs: render the changelog - 1150 releases ([`59c8508`](https://github.com/JLRoper/agent-worktree-gui/commit/59c850836f14146c7886cdfd00d91b43245b6be0))
 
 ## v3.6.9 — 2026-12-17 · 4 commits
 
