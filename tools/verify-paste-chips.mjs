@@ -281,6 +281,16 @@ async function browserPhase(pw) {
         if (box) box.focus();
         return Boolean(box);
       };
+      // The unattached list is a FIXED CARD THAT STARTS FOLDED (row 993): while it is folded its cards have no layout,
+      // so box.focus() is a no-op and a real keystroke lands on <body>. A reader expands it before typing; this does
+      // the same, through the panel's own toggle, so the browser half measures a box a keystroke can actually reach.
+      probe.openUnattached = () => {
+        const sec = document.getElementById("agents");
+        if (sec && sec.classList.contains("fixed-collapsed")) toggleFixed("agents");
+        const jobs = document.getElementById("jobs");
+        const rect = jobs ? jobs.getBoundingClientRect() : null;
+        return { open: Boolean(sec && !sec.classList.contains("fixed-collapsed")), jobsHeight: rect ? Math.round(rect.height) : 0 };
+      };
       probe.blur = () => document.activeElement?.blur?.();
       // A real `paste` event carrying a real DataTransfer — what the browser dispatches to a paste.
       probe.paste = (sel, kind, payload) => {
@@ -397,6 +407,11 @@ async function browserPhase(pw) {
         ownerPath: null,
         branch: null,
         runId: o.status === "running" ? "run_probe" : null,
+        // The Steer control's own predicate, carried on every job summary (public/core/steerable.js): a live turn the
+        // gateway would refuse a steer for is live but NOT steerable, and the card draws no [data-steer] for it. The
+        // Ctrl+Enter chord asks this same flag (steerOfferedFor, public/board/replies.js), so a fabricated running
+        // turn without it types a newline instead of steering and the chord's two checks read nothing posted.
+        steerable: o.status === "running" ? { ok: true, why: "" } : null,
         startedAt: new Date(Date.now() - 90_000).toISOString(),
         endedAt: o.status === "running" ? null : new Date(Date.now() - 30_000).toISOString(),
         model: "probe/model",
@@ -470,6 +485,16 @@ async function browserPhase(pw) {
     .then(() => true)
     .catch(() => false);
   ok("browser: the page is loaded with the probe and the chip module installed", ready);
+  // THE CARD HAS TO BE ON SCREEN BEFORE ANY KEYSTROKE COUNTS. A card inside the folded Unattached agents section has a
+  // zero-sized box: focus() does nothing, the browser types into <body>, and every "the prose before the paste"
+  // assertion below reads an empty box while each DOM-dispatched paste still works. That is what 24 of this half's
+  // failures were, and the check below names the condition instead of leaving it to look like a paste defect.
+  const unattached = await page.evaluate(() => window.__probe.openUnattached());
+  ok(
+    "browser: the card the box lives on is expanded, so a keystroke can reach it",
+    unattached.open && unattached.jobsHeight > 0,
+    `the Unattached agents card, its list ${unattached.jobsHeight}px tall`,
+  );
 
   const readSel = (sel) => page.evaluate((s) => window.__probe.read(s), sel);
   const read = () => readSel(boxSel);
