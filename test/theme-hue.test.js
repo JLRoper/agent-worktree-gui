@@ -93,5 +93,12 @@ test("both surfaces use this one rule, each with its own key", () => {
   assert.match(app, /PROJECT_HUE_KEY = "wm\.projectHues"/);
   assert.match(assistant, /INIT_HUE_KEY = "wm\.initiativeHues"/);
   assert.match(html, /<script src="\/core\/theme-hue\.js"><\/script>/, "the page loads it before the two that delegate");
-  assert.ok(html.indexOf("/core/theme-hue.js") < html.indexOf("/app.js"), "before app.js, whose globals are read at parse time");
+  // The order is read off the two script TAGS, not off a bare "/app.js". Every module here is named in a comment above
+  // its own tag ("public/app.js paints it from /api/state"), so a substring search finds prose first: commit f3274f28
+  // added the header's rate-history comment, the first "/app.js" in the file moved to that comment, and this assertion
+  // measured a comment against a tag. Both tags must exist, and the rule's tag comes first.
+  const themeTag = html.indexOf('<script src="/core/theme-hue.js">');
+  const appTag = html.indexOf('<script src="/app.js">');
+  assert.ok(themeTag > 0 && appTag > 0, "both script tags are in the page");
+  assert.ok(themeTag < appTag, "before app.js, whose globals are read at parse time");
 });

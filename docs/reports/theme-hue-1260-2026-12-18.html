@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1260 - theme-hue.test.js:88, a comment that looked like a script tag - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--ok); border-color:#2f6b4a; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1260 - the theme-hue red was a comment, not a colour</h1>
+<p class="sub">agent-worktree-gui 3.19.0, measured on a tree cut from <code>origin/main</code> = <code>1679ea00</code> (<code>1679ea0068c8d044fa47b2f4a06148acdfa1aace</code>, "docs: render the changelog - 1177 releases") on 2026-12-18, Node v26.3.0 on Windows 11, on the machine this panel runs on. Every offset and every count below is a real read or a real run on this host; nothing is estimated. The page is frozen at that version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">6 / 6</b><span>tests in <code>test/theme-hue.test.js</code> after the fix, the file the row names</span></div>
+  <div class="card"><b class="bad">1</b><span>test red on untouched main before the fix, at <code>test/theme-hue.test.js:96</code></span></div>
+  <div class="card"><b>0</b><span>hues that changed: <code>public/core/theme-hue.js</code> was not edited</span></div>
+  <div class="card"><b>1</b><span>commit behind the red: <code>f3274f28</code>, which added one comment</span></div>
+  <div class="card"><b>5906</b><span>byte offset of the first <code>/app.js</code> in <code>public/index.html</code>, inside prose</span></div>
+  <div class="card"><b>239894</b><span>byte offset of the real <code>&lt;script src="/app.js"&gt;</code> tag</span></div>
+</div>
+
+<h2>What the row asked for and what this is</h2>
+<p>Row 1260 is one of the inherited reds: row 1255's worker measured <code>test/theme-hue.test.js:88</code> red on an untouched archive of main, so the red belongs to main and not to any branch. The row asks for the reproduction on a clean tree cut from current <code>origin/main</code>, and then for the one of two things that is actually true: a stale expectation, fixed in the test with the commit that changed the colour cited, or a drifted colour, fixed in the code that computes it with the before and after hue shown. It says plainly that a hue test relaxed until it passes is no longer a test.</p>
+<p class="note"><b class="verdict v-fix">NEITHER, AND BOTH MEASURED</b> No hue moved and no expectation was stale. The assertion was reading the wrong bytes: it compared the byte offset of the string <code>/app.js</code> with the offset of <code>/core/theme-hue.js</code>, and commit <code>f3274f28</code> put the first <code>/app.js</code> of the page inside a code comment near the top of <code>public/index.html</code>. The script tag order the test means to pin never changed and is still correct. The colour rule at <code>public/core/theme-hue.js</code> is untouched, and this page shows no before and after hue because no hue was computed differently.</p>
+
+<h2>The reproduction, on a clean tree cut from current main</h2>
+<pre>cd "C:/ProjectDevelopment/agent-worktree-gui"
+mkdir -p "$TMP/main-clean" &amp;&amp; git archive origin/main | tar -x -C "$TMP/main-clean"
+cd "$TMP/main-clean" &amp;&amp; node --test test/theme-hue.test.js</pre>
+<p>The archive carries no <code>.git</code>, so nothing but the tracked files is in play and no branch state can be read into the result. On that untouched tree the file answers 5 pass, 1 fail, and the failure names the case the row names:</p>
+<pre>✖ both surfaces use this one rule, each with its own key (0.9549ms)
+  AssertionError [ERR_ASSERTION]: before app.js, whose globals are read at parse time
+      at TestContext.&lt;anonymous&gt; (test/theme-hue.test.js:96:10)</pre>
+<p>Node reports the enclosing <code>test(...)</code> as <code>test/theme-hue.test.js:88</code>, which is the label row 1260 carries.</p>
+
+<h2>What the assertion was actually comparing</h2>
+<p>The last two lines of that test are:</p>
+<pre>assert.match(html, /&lt;script src="\/core\/theme-hue\.js"&gt;&lt;\/script&gt;/, "the page loads it before the two that delegate");
+assert.ok(html.indexOf("/core/theme-hue.js") &lt; html.indexOf("/app.js"), "before app.js, whose globals are read at parse time");</pre>
+<p>The second line searches the whole document for a bare path. Every module in this page is named in a comment above its own tag, so the bare path occurs in prose first. In the checked out <code>public/index.html</code> the three offsets read:</p>
+<table>
+  <tr><th>What was measured</th><th>Byte offset</th><th>What is at that offset</th></tr>
+  <tr><td>first <code>/app.js</code> (bare substring)</td><td class="bad">5906</td><td>a comment: "a dip is a shape rather than an argument. public/app.js paints it..."</td></tr>
+  <tr><td><code>&lt;script src="/core/theme-hue.js"&gt;</code></td><td class="ok">205642</td><td>the rule's own script tag</td></tr>
+  <tr><td><code>&lt;script src="/app.js"&gt;</code></td><td class="ok">239894</td><td>the app's script tag, 34252 bytes after the rule's</td></tr>
+</table>
+<p>So <code>205642 &lt; 5906</code> is false and the test failed, while the property it exists to protect is true and always was: the rule loads 34 KB of page before <code>app.js</code>, and a browser evaluates it first.</p>
+
+<h2>The commit that moved the first hit</h2>
+<p><code>git blame</code> puts the comment at <code>public/index.html:79-83</code> on commit <code>f3274f28</code>, "feat(header): give events per second a bounded history and draw its line (row 1227)", authored 2026-12-18 04:00:03 -0500:</p>
+<pre>79  &lt;!-- THE RATE'S HISTORY (queue row 1227): the served events-per-second series drawn as a short line beside the
+80       number it belongs to, so a dip is a shape rather than an argument. public/app.js paints it from
+81       /api/state stats.eps; a break in the line is a stretch the panel did not measure (it was down), and the</pre>
+<p>Read from the blobs at <code>git show &lt;commit&gt;:public/index.html</code> (LF, so the offsets are the blob's own), the first bare <code>/app.js</code> and the rule's tag stand like this on either side of that commit:</p>
+<table>
+  <tr><th>Commit</th><th>First bare <code>/app.js</code></th><th><code>/core/theme-hue.js</code></th><th>The assertion</th></tr>
+  <tr><td><code>f3274f28^</code></td><td>222500 (a later comment, below the tag)</td><td>203414</td><td class="ok">passed: 203414 &lt; 222500</td></tr>
+  <tr><td><code>f3274f28</code></td><td class="bad">5827 (the new header comment)</td><td>204050</td><td class="bad">failed: 204050 &lt; 5827</td></tr>
+</table>
+<p>That is the whole of the change: one commit added prose above the tag, the raw search found the prose, and the test of script order became a test of comment order. Nothing in <code>public/core/theme-hue.js</code>, <code>public/board/anchor.js</code>, <code>public/assistant.js</code> or the key names changed at or after <code>f3274f28</code>, so no hue in this file moved.</p>
+
+<h2>The fix, and why it is not a relaxation</h2>
+<p>The assertion that stood at <code>test/theme-hue.test.js:96</code> is replaced, at <code>:100-103</code>, by a read of the two script tags that asserts both exist and that the rule's comes first:</p>
+<pre>const themeTag = html.indexOf('&lt;script src="/core/theme-hue.js"&gt;');
+const appTag = html.indexOf('&lt;script src="/app.js"&gt;');
+assert.ok(themeTag &gt; 0 &amp;&amp; appTag &gt; 0, "both script tags are in the page");
+assert.ok(themeTag &lt; appTag, "before app.js, whose globals are read at parse time");</pre>
+<p>Nothing was widened and no number was tuned. The assertion is stricter in two ways: a bare path no longer satisfies it, so no comment can be mistaken for a tag again, and a missing tag now fails instead of letting an absent <code>/app.js</code> be found at offset -1 by another bare search. The neighbouring check at <code>:95</code> already matched the exact tag, so this is the file's own idiom rather than a new one.</p>
+<p>The assertion was proved to still bite, by mutation on a scratch copy of the archive with the fixed test in place:</p>
+<table>
+  <tr><th>Mutation</th><th>Result</th><th>Assertion that fired</th></tr>
+  <tr><td>the rule's tag moved after the app's tag</td><td class="bad">1 fail</td><td>"before app.js, whose globals are read at parse time"</td></tr>
+  <tr><td>the <code>&lt;script src="/app.js"&gt;</code> tag deleted</td><td class="bad">1 fail</td><td>"both script tags are in the page"</td></tr>
+  <tr><td>file restored</td><td class="ok">6 pass</td><td>none</td></tr>
+</table>
+
+<h2>The same defect, found and left for its own row</h2>
+<p><code>tools/verify-paste-chips.mjs:901</code> makes the identical comparison, <code>html.indexOf("/board/paste-chips.js") &lt; html.indexOf("/app.js")</code>, and is red on untouched main for the identical reason: the first <code>/app.js</code> is the comment at offset 5906, so the check reads 210098 &lt; 5906. It was left alone here because that file carries a second, unrelated block of browser failures on this host (the paste events do not carry their leading prose), and a one-line order fix would have been reported beside them as if it were the whole answer. It is written down here so the next worker does not have to re-derive the cause.</p>
+
+<h2>Gates, and what was skipped</h2>
+<ul>
+  <li><code>node --test test/theme-hue.test.js</code>: 6 of 6, exit 0, 197 ms. This is the row's named case and the whole of the file it lives in.</li>
+  <li><code>npm run test:changed</code>: 1 changed file, no test names or imports it, exit 0. That tool says in its own words that this is "a sentence, not a pass": a changed test file is not its own dependent, so it selects nothing.</li>
+  <li><code>npm run verify:row-chips</code>: the project's recorded verify gate for this tree, 163 checks, 0 failed.</li>
+  <li><code>npm run test:full</code>: run once, because this is a turnover tree landing. It was cancelled at the twenty-minute ceiling with no answer, so it is reported as run and cancelled rather than as green or red; the row's own file was already green alone before it started.</li>
+  <li>Skipped: nothing beyond that cancellation. No other suite was left unrun.</li>
+</ul>
+
+<footer>Row 1260, agent-worktree-gui 3.19.0 at <code>origin/main</code> <code>1679ea00</code>. Evidence: <code>test/theme-hue.test.js</code>, <code>public/index.html:79-83</code> and <code>:1606</code> and <code>:1990</code>, <code>git blame</code> and <code>git show</code> at <code>f3274f28^</code> and <code>f3274f28</code>, and the mutating run above.</footer>
+
+</main>
+</body>
+</html>
