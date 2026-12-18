@@ -113,6 +113,158 @@ function landingBoxChipHtml(turn) {
 }
 // ---- end the landing time box chip ------------------------------------------------------------
 
+// ---- the turn's own cadence chip ---------------------------------------------------------------
+// THE FIGURES WERE SERVED AND NEVER DRAWN (queue row 1258). lib/turn-latency.js has measured a run's own cadence
+// since row 1256, and /api/jobs carries it on every turn as `turnLatency`; no card read it, so a reader looking at a
+// stalled run still saw the same words - and the one distinction the payload exists to make (a model thinking
+// against a person holding the run) stayed inside the JSON.
+//
+// ONE CHIP, and each state says only what the payload proves:
+//
+//   a park is open     "waiting 6 min on an approval" (or "on a question"). Words, never a duration drawn as a
+//                      latency figure: six minutes of a person's time is not a slow turn, and the measurement keeps
+//                      the gaps it overlaps out of the median and the p95 in the first place.
+//   enough samples     "median 13s · p95 16s (4 gaps, 4m10s)": the two percentiles, the count they rest on, and the
+//                      stretch those gaps cover, in one parenthesis the way the turn head carries its call count.
+//   one or two gaps    the payload's own sentence, "2 of 3 samples - no median or p95 yet". Below three gaps a
+//                      median is one of the numbers and a p95 is the larger one wearing a name it has not earned.
+//   no gap at all      NOTHING. A run that has not closed a gap has no cadence at all, and "0 of 3 samples" on every
+//                      card in the board would be a zero that reads as instant - the one thing this chip must never
+//                      draw. Silence is the claim the record supports.
+//
+// WHAT IT READS: `turn.turnLatency` alone, the object the job record already serves. No request of its own and no
+// clock of its own: paintCardMeta rewrites a live park's minutes from the same record the card's other slots are
+// painted from, so the wait moves on the card's existing poll and nothing new is asked of the panel.
+//
+// WHERE IT SITS: the card's head, beside the stuck chip and the live pulse - the line a reader is already looking at
+// when they ask why a run feels slow. `latest` is the card's newest turn, and the hover says so, because a card can
+// hold several turns and only the newest one is the run the head describes.
+function latencyParkOf(lat) {
+  for (const kind of ["approval", "clarify"]) {
+    const w = lat && lat.waiting ? lat.waiting[kind] : null;
+    if (!w || w.open !== true) continue;
+    const ms = Number(w.openMs);
+    return { kind, ms: Number.isFinite(ms) && ms > 0 ? ms : 0 };
+  }
+  return null;
+}
+
+// How long a person has held it, in words: seconds through the first minute, then whole minutes FLOORED, so a park
+// of 6m59s never reads as the seven minutes it has not reached.
+function heldWords(ms) {
+  const s = Math.max(0, Number(ms) || 0) / 1000;
+  return s < 60 ? `${Math.max(1, Math.round(s))}s` : `${Math.floor(s / 60)} min`;
+}
+
+// A gap is a millisecond count and can be under a second, where fmtDur would round it to a "0s" that reads as no
+// measurement at all: the sub-second form keeps the number the record holds.
+function gapWords(ms) {
+  const n = Math.max(0, Number(ms) || 0);
+  return n < 1000 ? `${Math.round(n)}ms` : fmtDur(n);
+}
+
+// A served figure is a NUMBER or it is null, and `Number(null)` is 0: judged on the raw value, so a null can never be
+// drawn (or signed) as a zero that reads as instant.
+function servedFigure(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+// The exclusions, in words, for the hover: what the median and the p95 did NOT count, and under whose name.
+function excludedWords(excluded) {
+  const counts = [];
+  for (const kind of ["approval", "clarify"]) {
+    const n = Number(excluded ? excluded[kind] : 0);
+    if (Number.isFinite(n) && n > 0) counts.push({ n, noun: kind === "clarify" ? "a question" : "an approval" });
+  }
+  if (!counts.length) return "";
+  const total = counts.reduce((sum, c) => sum + c.n, 0);
+  const list = counts.map((c) => `${c.n} that overlapped ${c.noun}`).join(" and ");
+  return ` ${list} ${total === 1 ? "was" : "were"} kept out of these figures on purpose and counted as waiting.`;
+}
+
+// THE CHIP ITSELF, as its parts: the state, the words the line carries and the hover behind it. Split from the
+// markup so paintCardMeta can move a live park's minutes without re-writing the node it lives in - the same reason
+// the stats row and the "last used" line are painted in place.
+function latencyChip(turn) {
+  const lat = turn && turn.turnLatency;
+  if (!lat) return null;
+  // 1. A PERSON IS HOLDING THE RUN. The wait is named, and no latency figure is drawn beside it.
+  const park = latencyParkOf(lat);
+  if (park) {
+    const noun = park.kind === "clarify" ? "a question" : "an approval";
+    const held = park.ms > 0 ? ` ${heldWords(park.ms)}` : "";
+    const title =
+      `this card's newest turn is parked on ${noun} right now${park.ms > 0 ? `, and has been held ${heldWords(park.ms)}` : ""}.` +
+      ` Waiting on a person is its own category, not thinking time: the gaps it overlaps are kept out of the median and the p95` +
+      ` (lib/turn-latency.js), so no latency figure here reads a person's minutes as the run being slow.`;
+    return { state: "park", kind: park.kind, text: `waiting${held} on ${noun}`, title };
+  }
+  const cadence = lat.cadence || {};
+  const samples = Number.isFinite(Number(cadence.samples)) && cadence.samples !== null && cadence.samples !== "" ? Math.round(Number(cadence.samples)) : 0;
+  const min = Number(lat.minSamples) || 3;
+  // 2. NO GAP HAS CLOSED YET: nothing to say, and nothing that could be misread as zero.
+  if (samples <= 0) return null;
+  // A served figure is a NUMBER or it is null: `Number(null)` is 0, and a null drawn as "0ms" is the zero that reads
+  // as instant - so the raw value is judged, never its coercion.
+  const median = servedFigure(cadence.medianMs);
+  const p95 = servedFigure(cadence.p95Ms);
+  // 3. TOO FEW GAPS FOR A DISTRIBUTION: the payload's own sentence, never a figure.
+  if (cadence.enough !== true || median === null || p95 === null) {
+    const note = String(cadence.note || `${samples} of ${min} samples - no median or p95 yet`);
+    const title =
+      `this card's newest turn has closed ${samples} gap${samples === 1 ? "" : "s"} between a tool result and the next tool call,` +
+      ` and ${min} are needed before a median and a p95 mean anything: the record serves null figures and this count instead of` +
+      ` a number nobody should read.`;
+    return { state: "thin", kind: "", text: note, title };
+  }
+  // 4. ENOUGH GAPS: median, p95, the count they rest on, and the stretch they cover.
+  const win = lat.window && Number.isFinite(Number(lat.window.seconds)) && Number(lat.window.seconds) > 0 ? Number(lat.window.seconds) : null;
+  const span = win !== null ? `, ${fmtDur(win * 1000)}` : "";
+  const count = `(${samples} gap${samples === 1 ? "" : "s"}${span})`;
+  const from = lat.window && lat.window.from ? String(lat.window.from) : "";
+  const to = lat.window && lat.window.to ? String(lat.window.to) : "";
+  const where = from && to ? `, from ${from} to ${to}` : "";
+  const title =
+    `the newest turn of this card: its own cadence, median ${gapWords(median)} and p95 ${gapWords(p95)}, nearest rank over the` +
+    ` ${samples} gap${samples === 1 ? "" : "s"} between a tool result and the next tool call that no person was inside.` +
+    ` The window is the ${win !== null ? fmtDur(win * 1000) : "stretch"} those gaps cover${where}` +
+    `${lat.window && Number(lat.window.samples) > samples ? `, out of ${Number(lat.window.samples)} retained gaps` : ""}.` +
+    excludedWords(cadence.excluded);
+  return { state: "figures", kind: "", text: `median ${gapWords(median)} · p95 ${gapWords(p95)} ${count}`, title };
+}
+
+function latencyChipHtml(turn) {
+  const chip = latencyChip(turn);
+  if (!chip) return "";
+  const kind = chip.kind ? ` data-latency-kind="${esc(chip.kind)}"` : "";
+  return `<span class="latency-chip is-${chip.state}" data-latency="${chip.state}"${kind} title="${esc(chip.title)}">${esc(chip.text)}</span>`;
+}
+
+// Is a person holding this card's newest turn right now? Asked by the head itself, because the cadence chip has
+// already said so in words WITH the duration, and the head's own plain "waiting on approval" word beside it was two
+// amber chips saying one thing (queue row 1258: the picture showed the pair before this guard). The pressable
+// "waiting on you" jump is not this: a control still has to offer its press.
+function parkedNow(turn) {
+  return Boolean(latencyParkOf(turn && turn.turnLatency));
+}
+
+// The repaint signature's own half: what makes the chip say something DIFFERENT, and nothing that moves on its own.
+// A park's minutes are deliberately absent - they move every second, and a rebuild per second takes the console out
+// from under the reader. A park OPENING or closing, the sample count crossing the minimum, and either percentile
+// moving all rebuild, because the chip's words and hover are written at render time.
+function latencySignature(turn) {
+  const lat = turn && turn.turnLatency;
+  if (!lat) return "";
+  const park = latencyParkOf(lat);
+  if (park) return `p:${park.kind}`;
+  const c = lat.cadence || {};
+  const samples = servedFigure(c.samples);
+  if (samples === null || samples <= 0) return "n";
+  const figure = (v) => (servedFigure(v) === null ? "-" : String(servedFigure(v)));
+  return `c:${Math.round(samples)}:${c.enough === true ? 1 : 0}:${figure(c.medianMs)}:${figure(c.p95Ms)}`;
+}
+// ---- end the turn's own cadence chip -----------------------------------------------------------
+
 // ---- the STORE card's turn, built from the card and nothing else -------------------------------
 // A card the store still holds but no turn above draws is drawn at the top of the console. Its liveness is the
 // CARD's, decided once by the caller: `open` means the panel still holds a turn parked on this prompt, so the body
@@ -481,11 +633,12 @@ function conversationHtml(conv) {
           )}">${latest.status === "failed" ? "exited" : "not-running"}<span class="pill-again" aria-hidden="true">\u21bb</span></button>`}
       ${livePulseHtml(latest)}
       ${stuckChipHtml(latest)}
+      ${latencyChipHtml(latest)}
       ${landingBoxChipHtml(latest)}
       ${gatewayProfileChipHtml(latest)}
       ${whenHtml}
       ${waitingApproval ? `<button class="sig sig-approval" data-approval-jump="${esc(waitingApproval.id)}" title="this agent is blocked on an approval — click to answer it">waiting on you →</button>` : ""}
-      ${runApproval && !waitingApproval ? `<span class="sig sig-approval" title="this run is parked on a flagged command — answer it in the card below">waiting on approval</span>` : ""}
+      ${runApproval && !waitingApproval && !parkedNow(latest) ? `<span class="sig sig-approval" title="this run is parked on a flagged command — answer it in the card below">waiting on approval</span>` : ""}
       ${runQuestion ? `<button type="button" class="sig sig-question" data-question-jump="${esc(thread)}" title="the agent stopped to ask you something — click to jump to its question box">waiting on your answer →</button>` : ""}
       ${titleHtml}
       ${meta ? `<span class="mono dim">${esc(meta)}</span>` : ""}
@@ -1050,6 +1203,13 @@ function conversationSignature(conv) {
       : "-",
     // The stats row is repainted in place too: a new reading must update the numbers, but it must not rebuild
     // the console under them.
+    //
+    // The cadence chip's own DECISION is here and its MINUTES are not (queue row 1258): a park opening or closing,
+    // the sample count crossing the minimum and either percentile moving each rebuild the card, because the chip's
+    // words and hover are written at render time - while the "6 min" inside a live park is left to paintCardMeta,
+    // which rewrites it from the same record this signature was read from. A signature that carried the minutes
+    // would rebuild the card every second and take the console out from under the reader.
+    `lat:${latencySignature(l)}`,
   ].join("~");
 }
 
@@ -1075,6 +1235,17 @@ function paintCardMeta(el, conv) {
       slot.innerHTML = html;
       slot._html = html;
     }
+  }
+  // THE CADENCE CHIP'S MINUTES (queue row 1258). Everything the chip decides - a park open or closed, a percentile
+  // moved, the sample count crossing the minimum - is in conversationSignature, so those rebuild the card. The one
+  // thing that moves WITHOUT a new fact is how long a person has held a live park, and it is rewritten here, in
+  // place, on the poll this card is already on: the same record, no new request. Only the words and the hover move,
+  // so the node the reader may have selected inside is left standing (the guard the stats row above uses).
+  const chip = el.querySelector("[data-latency]");
+  const want = latencyChip(latest);
+  if (chip && want && !selectionIn(chip)) {
+    if (chip.textContent !== want.text) chip.textContent = want.text;
+    if (chip.title !== want.title) chip.title = want.title;
   }
 }
 
