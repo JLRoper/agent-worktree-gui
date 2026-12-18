@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-18, queue row 1258">
+<title>The turn's own cadence, drawn on the card - row 1258</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.58 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 34px 30px 64px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 32px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  h3 { font-size: 14.5px; margin: 20px 0 4px; color: #dfe6ef; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+  .cap { color: #9aa4b2; font-size: 12.5px; margin: 4px 0 18px; }
+  figure { margin: 14px 0 4px; }
+  figure img { width: 100%; border: 1px solid #2a2f38; border-radius: 6px; background: #0f1115; display: block; }
+  .chipquote { background: #1a1f26; border: 1px solid #2a2f38; border-left: 3px solid #6b4d16; border-radius: 5px; padding: 8px 12px; font: 13px/1.5 Consolas, monospace; color: #e6d3a8; margin: 6px 0 12px; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The turn's own cadence, drawn on the card</h1>
+<p class="prov">Queue row 1258, the drawing half that row 1256 deliberately left out. Measured and drawn on the turnover branch <code>20261218_0509_ASSISTANT-3_turnLatencyFiguresServedButNeverDrawn</code>, cut from origin/main at <code>e0ee6a2d</code>, at version <code>3.19.3</code>. The page is frozen at the tree it measured.</p>
+
+<h2>The defect this row closes</h2>
+<p>Row 1256 landed the measurement: <code>lib/turn-latency.js</code> keeps a bounded ring of the gaps from a tool result to the next tool call, serves median and p95 by nearest rank with the sample count and a named window, and reports an approval or a clarify park under its own name with the gaps it kept out. <code>lib/jobs.js:1754</code> puts that payload on every job summary as <code>turnLatency</code>. Nothing on the page read it: a reader looking at a stalled card saw the same words as before, so the one distinction the payload exists to make (a model thinking against a person holding the run) stayed inside the JSON.</p>
+<p>This is a drawing row. The measurement is untouched, the payload shape is untouched, and no request was added: the chip is drawn from the summary the card already holds and its minutes are rewritten on the poll the card is already on.</p>
+
+<h2>What is drawn, state by state</h2>
+<p>One chip on the card's head, beside the stuck chip and the live pulse (<code>public/board/conversation.js:636</code>, built by <code>latencyChipHtml</code> at <code>public/board/conversation.js:236</code>). Four states, and each says only what the payload proves:</p>
+<table>
+<tr><th>State</th><th>What the chip says</th><th>Why that and nothing else</th></tr>
+<tr><td>a park is open</td><td><span class="chipquote">waiting 6 min on an approval</span></td><td>Words, and no latency figure beside them, even when the run also has enough gaps for a median. A person's six minutes is not a slow turn, and the measurement keeps the gaps it overlaps out of the median and the p95 in the first place. A clarify park reads <code>waiting 2 min on a question</code>.</td></tr>
+<tr><td>enough samples</td><td><span class="chipquote">median 13s · p95 16s (4 gaps, 4m10s)</span></td><td>The two percentiles, the count they rest on, and the stretch those gaps cover, in one parenthesis the way the turn head carries its call count.</td></tr>
+<tr><td>one or two gaps</td><td><span class="chipquote">2 of 3 samples - no median or p95 yet</span></td><td>The payload's own sentence. Below three gaps a median is one of the numbers and a p95 is the larger one wearing a name it has not earned.</td></tr>
+<tr><td>no gap at all</td><td>nothing at all</td><td>A run that has not closed a gap has no cadence, and a "0 of 3 samples" on every card in the board would be a zero that reads as instant. Silence is the claim the record supports.</td></tr>
+</table>
+<p>Two details that are drawing decisions, not measurements. A figure under a second is drawn as <code>420ms</code> rather than <code>fmtDur</code>'s <code>0s</code>, because a zero in that place reads as no data at all. And a null served with <code>enough: true</code> is judged on its raw value, never through <code>Number(null)</code> (which is 0), so a figure that never arrived falls to the sentence instead of being drawn as "median 0ms".</p>
+
+<h2>The pictures</h2>
+<p>Four cards read out of a real panel's own store by <code>tools/capture-latency-chip.mjs</code>, drawn by the real page in headless Chromium at 1440x900, device scale 2. The store, the payload, the summary and the markup are the shipped ones; nothing is pasted into the DOM.</p>
+
+<figure><img src="../assets/latency-chip/01-park-head.png" alt="A parked card's head: the RUNNING pill, then one amber chip reading waiting 6 min on an approval, then the meta line"></figure>
+<p class="cap">A live park. The card reads RUNNING, and the one amber chip names the wait with its duration. The card carries four measured gaps of its own, and draws none of them: a wait is not the reason the run looks slow. (<code>docs/assets/latency-chip/01-park-head.png</code>)</p>
+
+<figure><img src="../assets/latency-chip/01-park-card.png" alt="The whole parked card: the wait chip at the head, the turn head reading running 8m05s, and the approval box below saying the turn is parked until you answer"></figure>
+<p class="cap">The same card whole. The head's chip and the approval box tell one story. The box's own line "this panel cannot answer this request" belongs to the sandbox, which holds no gateway run to answer for; it is not part of this change. (<code>docs/assets/latency-chip/01-park-card.png</code>)</p>
+
+<figure><img src="../assets/latency-chip/02-figures-head.png" alt="A completed card's head: the COMPLETE pill, then a chip reading median 13s, p95 16s (4 gaps, 4m10s)"></figure>
+<p class="cap">Enough samples: median, p95, the count they rest on and the window they cover. (<code>docs/assets/latency-chip/02-figures-head.png</code>)</p>
+
+<figure><img src="../assets/latency-chip/03-thin-head.png" alt="A completed card's head: the COMPLETE pill, then a dashed chip reading 2 of 3 samples - no median or p95 yet"></figure>
+<p class="cap">Two gaps: the payload's own sentence, on a dashed edge that says "not the whole figure yet" without a warning colour. (<code>docs/assets/latency-chip/03-thin-head.png</code>)</p>
+
+<figure><img src="../assets/latency-chip/04-none-head.png" alt="A completed card's head with no cadence chip at all between the COMPLETE pill and the meta line"></figure>
+<p class="cap">No gap closed yet: nothing between the pill and the meta line. This is the state the row asked for in place of a zero. (<code>docs/assets/latency-chip/04-none-head.png</code>)</p>
+
+<figure><img src="../assets/latency-chip/05-all-four.png" alt="The four cards together in the unattached list: parked, figures, thin and silent"></figure>
+<p class="cap">All four cards in the panel's unattached list. (<code>docs/assets/latency-chip/05-all-four.png</code>)</p>
+
+<h2>The three acceptance tests</h2>
+<p><code>test/turn-latency-chip.test.js</code> drives the shipped chip with the payload the SHIPPED builder serves (<code>lib/turn-latency.js</code> <code>turnLatencyPayload</code> over a job record), so a change to the measurement turns these red instead of letting the drawing drift from it.</p>
+<table>
+<tr><th>Test</th><th>What it asserts</th></tr>
+<tr><td><code>test/turn-latency-chip.test.js:91</code> - "a card with an approval park draws the park in words and no latency figure"</td><td>A payload with four measured gaps AND an open approval park draws <code>waiting 6 min on an approval</code>, in the park state, with no median, no p95 and no millisecond count anywhere in the drawn text; the hover says the wait is its own category and that the gaps it overlaps are kept out of the figures. A clarify park reads <code>waiting 2 min on a question</code>, the first minute is counted in seconds (<code>waiting 45s on an approval</code>), and a park whose clock has not moved says <code>waiting on an approval</code> rather than <code>0s</code>.</td></tr>
+<tr><td><code>test/turn-latency-chip.test.js:122</code> - "a card with enough samples draws the median and the p95 with their window and count"</td><td>Four gaps of 10, 12, 14 and 16 s over a 4m10s stretch serve <code>medianMs: 13000</code>, <code>p95Ms: 16000</code>, <code>samples: 4</code>, <code>window.seconds: 250</code>, and the chip draws <code>median 13s · p95 16s (4 gaps, 4m10s)</code>. The hover names the window's own instants and the nearest-rank rule. A payload whose retained gaps include a park gap draws the same figures, says "out of 5 retained gaps", and names the one that was kept out and counted as waiting.</td></tr>
+<tr><td><code>test/turn-latency-chip.test.js:158</code> - "a card under three samples draws the no-median sentence and never a zero"</td><td>Two gaps draw exactly <code>2 of 3 samples - no median or p95 yet</code> in the thin state, with no figure and no zero in it; one gap says <code>1 of 3</code>; NO gap draws nothing at all, and so does a turn recorded before the measurement. A payload whose figure is null while <code>enough</code> is true falls to the sentence: the test proves that coercion would have drawn <code>median 0ms · p95 0ms</code>.</td></tr>
+<tr><td><code>test/turn-latency-chip.test.js:189</code> - "the card head draws the chip, and its minutes move without a new request"</td><td>The wiring: the head draws <code>latencyChipHtml(latest)</code>, the chip is repainted in place from <code>[data-latency]</code> by <code>paintCardMeta</code> (no request and no timer of its own), the sheet styles all three states, and the signature is CALLED to prove the property this change depends on: a park six minutes old and the same park twelve minutes old produce ONE signature, while a park opening or closing and the sample count crossing the minimum each move it.</td></tr>
+</table>
+
+<h3>These tests bite</h3>
+<p>Each was run against a deliberate mutation of the shipped file, and each mutation turned exactly one test red (the file restored byte for byte afterwards):</p>
+<table>
+<tr><th>Mutation</th><th>Result</th></tr>
+<tr><td>the park is never detected (<code>latencyParkOf</code> returns nothing)</td><td class="bad">2 of 4 red: the park case and the wiring case</td></tr>
+<tr><td>the window is dropped from the parenthesis</td><td class="bad">1 red: the enough-samples case</td></tr>
+<tr><td>a null figure is coerced (<code>Number(medianMs)</code> instead of <code>servedFigure</code>)</td><td class="bad">1 red: the thin case, with the drawn text quoted as "median 0ms · p95 0ms (5 gaps)"</td></tr>
+<tr><td>the head stops drawing the chip</td><td class="bad">1 red: the wiring case</td></tr>
+<tr><td>the signature drops the park</td><td class="bad">1 red: the wiring case</td></tr>
+<tr><td>the signature names a binding that does not exist (<code>latest</code> for <code>l</code>)</td><td class="bad">1 red: the wiring case, which is the ReferenceError this landing shipped and caught in the browser before it landed</td></tr>
+<tr><td>the head's plain approval word is drawn again beside the park chip</td><td class="bad">1 red: the wiring case</td></tr>
+</table>
+
+<h2>The gate</h2>
+<p class="ok">Focused suites: <code>npm run test:changed</code> - 22 files, 237 tests, 237 pass, 0 fail, 8.8 s on the final run (16.9 s on the first, same counts). The set is the tests that name <code>public/board/conversation.js</code> or <code>public/console.css</code>, plus this row's own file.</p>
+<p class="ok">Project verify: <code>npm run verify:row-chips</code> - 163 checks, 0 failed, in headless Chromium against a throwaway panel.</p>
+<p class="warn">One run of that verify read 163 checks, 2 failed, in the project header's verdict-count checks (rows 1148 and 1159 territory: an extra tree was still classifying when the header was read, so the hover sentence carried "still classifying" and the pending count read 3 where the check wanted 2). The same tree re-run read 163, 0 failed, and a run with this change reverted read 163, 0 failed: it is an intermittent fixture race in that gate, not this change. It is named here rather than quietly re-run.</p>
+<p class="warn">Not run: the full suite. This row's brief asks for the suites it touches, and <code>test:changed</code> is the recorded fast gate for this project.</p>
+
+<h2>What was NOT changed</h2>
+<ul>
+<li>The measurement: <code>lib/turn-latency.js</code> is untouched. The ring, the nearest-rank percentiles, the park exclusion and the too-few-samples note are row 1256's, exactly as they landed.</li>
+<li>The payload shape: no field was added, removed or renamed. The chip reads <code>turnLatency.cadence</code>, <code>turnLatency.window</code>, <code>turnLatency.waiting[kind]</code> and <code>turnLatency.minSamples</code> as they are served.</li>
+<li>Polling: no new request, no new timer. The chip is drawn at card render, and its live minutes are rewritten by <code>paintCardMeta</code> (<code>public/board/conversation.js:1244</code>) on the poll the card is already on.</li>
+<li>The head's pressable "waiting on you" jump is untouched. The one thing removed is the plain "waiting on approval" word, and only while the cadence chip is already naming the same park with its duration: the first capture showed two amber chips saying one thing, which is the noise this row exists to end (<code>public/board/conversation.js:641</code>).</li>
+</ul>
+
+<h2>Files</h2>
+<table>
+<tr><th>File</th><th>What it holds</th></tr>
+<tr><td><code>public/board/conversation.js</code></td><td>The chip region (116 to 266), the head's one call site (636), the park-word guard (641), the signature entry (1212) and the in-place repaint (1244).</td></tr>
+<tr><td><code>public/console.css</code></td><td>The chip's box and its three states (167 to 183), beside the stuck chip it sits next to.</td></tr>
+<tr><td><code>test/turn-latency-chip.test.js</code></td><td>The four cases above.</td></tr>
+<tr><td><code>tools/capture-latency-chip.mjs</code></td><td>The photograph: seeds four cards into a sandbox panel's store, drives the page and reads every chip back, 11 checks.</td></tr>
+<tr><td><code>docs/assets/latency-chip/</code></td><td>The nine pictures this page shows.</td></tr>
+</table>
+</main>
+</body>
+</html>

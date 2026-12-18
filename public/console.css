@@ -160,6 +160,27 @@
   white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums;
 }
 .stuck-chip.is-compacting { color: #c3a6ff; border-color: #3a2d56; background: rgba(140, 110, 220, .12); }
+/* THE TURN'S OWN CADENCE, ON THE CARD (queue row 1258). The same box as the stuck chip beside it - both are facts
+   about how a run is pacing, drawn from the job's own fields - and the three states are three colours: amber while a
+   person holds the run, the plain surface for the percentile pair, and a dashed slate edge while the count is too
+   small to be a distribution. Nothing here is a control: the head's own click still toggles the card. */
+.latency-chip {
+  display: inline-flex; align-items: center;
+  flex: none; align-self: center;
+  font-family: var(--mono); font-size: 11px; line-height: 1.4;
+  padding: 1px 7px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--dim);
+  white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums;
+}
+/* A person is holding the run: the card's amber, the colour the approval signature wears on this same head. A
+   question keeps the violet the question signature wears, so the kind is legible before the words are read. */
+.latency-chip.is-park { color: #ffd479; border-color: #6b4d16; background: var(--amber-bg); }
+.latency-chip.is-park[data-latency-kind="clarify"] { color: #ecd9ff; border-color: #55407a; background: #2a2044; }
+/* The percentile pair is a measured figure and nothing else: it is read, not acted on, so it carries no accent. */
+.latency-chip.is-figures { color: #c9d4e2; }
+/* Too few gaps for a distribution: a dashed edge says "not the whole figure yet" without a colour that would read
+   as a warning about the run. */
+.latency-chip.is-thin { border-style: dashed; color: var(--dim); }
 /* The console's marching tail (public/board/console.js marchRowHtml). It is a SIBLING of the console, drawn under
    the box: the record's text, height and scroll are the console's own, so the row can neither enter the record nor
    move the feed. The pulse idiom supplies the dot (the @keyframes livepulse breath above) and the mono 11px text;
