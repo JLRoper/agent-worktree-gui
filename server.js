@@ -218,6 +218,9 @@ import { pickDock } from "./lib/assistant/config.js";
 // file held, which number is in force and which file supplied it (`treeCapReading`, served on /api/state beside the
 // caps). The same module the cut refuses through, so the boot, the settings route and the refusal cannot disagree.
 import { TREE_CAP_PER_ASSISTANT, TREE_CAP_PER_BRANCH, treeCapReading } from "./lib/spawn-check.js";
+// THE STORES THAT NAME A TREE FORGET A DEAD ONE (queue row 1236): the one liveness test, and the reader that turns a
+// repository's own `for-each-ref` answer into the facts every store's plan is judged on.
+import { branchesFromRefs, factsFromRepos } from "./lib/stale-store-scrub.js";
 // The per-assistant task queue's prefix, cut into routes/ (step 8 of docs/reports/module-map-2026-11-07.html). One
 // import and one row in the mount table: the module owns the routes and the wire shape, the Assistant owns the file
 // path and the read-modify-write, and this composition root only hands both of them the transport helpers.
@@ -10030,6 +10033,9 @@ async function warmParents() {
   let guessed = 0;
   let forgotten = 0;
   let forgottenCut = 0;
+  // The branches every project answered, for the STORE scrub below (queue row 1236): the same read that fills the
+  // parent books, keyed by repository, so the three stores that name a tree can be judged without a second git pass.
+  const branchFacts = new Map();
   for (const project of projects) {
     // The whole REPO, never the rows the board happens to be showing: this pass exists to fill in every legacy tree,
     // and a board that has only scanned the project's own checkout so far used to hand it [`master`] — one branch,
@@ -10047,6 +10053,10 @@ async function warmParents() {
       // failed is passed as null and the rule prunes nothing on it.
       const listed = await worktreeList(project.path);
       const heads = await gitIn(project.path, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], 25000);
+      // AND THE THREE STORES THAT NAME A TREE (queue row 1236) read the same repository here, one call, both ref
+      // spaces: a branch that exists only on origin is live work, so it keeps its record in every store below.
+      const refs = await gitIn(project.path, ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin"], 25000);
+      branchFacts.set(String(project.path), refs.ok ? branchesFromRefs(refs.out) : null);
       const rows = store.rowsFor(project.name) || [];
       const merged = rows
         .filter((r) => r && r.branch && String((r.pr && r.pr.state) || "").toUpperCase() === "MERGED")
@@ -10066,6 +10076,26 @@ async function warmParents() {
   if (learned) log(`parents: ${learned} branch(es) resolved (${guessed} backfilled guess(es) in total — a guess never drives a write)`);
   if (forgotten) log(`parent book: forgot ${forgotten} record(s) whose branch is gone from the repo`);
   if (forgottenCut) log(`cut book: forgot ${forgottenCut} dead record(s) - no tree, no branch, or landed with no run holding it`);
+  // THE THREE STORES THAT NAME A TREE FORGET A DEAD ONE HERE (queue row 1236), on the facts the loop above already
+  // read: a collision pair is dropped only when BOTH sides are gone, a release request only when it is SETTLED and
+  // its tree and branch are gone, an initiative tree record only when its tree and branch are gone. A store whose
+  // shape cannot answer (permissions-history has no branch; initiatives-cache is a derived memo) is not reached:
+  // tools/stale-store-scrub.mjs owns those two verdicts and prints them. The same rule module decides both, so a
+  // record the tool would keep is never dropped here.
+  try {
+    const facts = factsFromRepos(branchFacts);
+    const pairs = collisions.forgetDead({ facts });
+    const asked = releases.forgetDead({ facts });
+    const attached = initiatives.forgetDeadTrees({ facts });
+    if (pairs.dropped.length || asked.dropped.length || attached.dropped.length) {
+      log(
+        `stores: forgot ${pairs.dropped.length} collision pair(s), ${asked.dropped.length} release request(s) and ` +
+          `${attached.dropped.length} initiative tree record(s) whose tree and branch are both gone`,
+      );
+    }
+  } catch (e) {
+    log(`store scrub failed: ${String((e && e.message) || e)}`);
+  }
 }
 // ---- the CHECKING agent's answer, acted on -------------------------------------------------------------------
 // A check run is read-only, so its answer is the whole product: on LANDED: YES the panel does the one thing that
