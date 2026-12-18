@@ -21,22 +21,32 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { DEFAULT_SEED_FILE, Hosts } from "../lib/hosts.js";
+import { DEFAULT_SEED_FILE } from "../lib/hosts.js";
 import { remoteHeads } from "../lib/project.js";
 import { Scheduler } from "../lib/scheduler.js";
 import { Store } from "../lib/store.js";
 import * as backoff from "../lib/remote-backoff.js";
+import { readFileSync } from "node:fs";
 
-// The interval the gate is given here, and the floor a spacing assertion accepts: timers may fire a few ms early.
+// The interval these tests give git.sefl.com's record (queue row 1081: the pace is a field of the HOST, so a test
+// writes it there), and the floor a spacing assertion accepts: timers may fire a few ms early.
 const INTERVAL = 120;
 const SPACED = 90;
 
 const dirs = [];
 let hosts = null;
 
+// The shipped seed's own document with git.sefl.com's pace set to this file's number: what `remoteHeads` resolves the
+// key from, and what the scheduler's gate reads the interval from, are the same record.
+function pacedSeed() {
+  const doc = JSON.parse(readFileSync(DEFAULT_SEED_FILE, "utf8"));
+  doc.hosts["sefl-bitbucket"].dialIntervalMs = INTERVAL;
+  return doc;
+}
+
 beforeEach(() => {
   backoff.reset();
-  hosts = new Hosts({ file: null, seedFile: DEFAULT_SEED_FILE });
+  hosts = pacedSeed();
 });
 
 afterEach(() => {
@@ -70,9 +80,10 @@ const onSefl = (name, dir) => ({
   mainBranch: "main",
 });
 
-const schedulerFor = (interval = INTERVAL) =>
+const schedulerFor = () =>
   new Scheduler({
-    config: { projects: [], fetchHostIntervalMs: interval, remoteCacheSeconds: 60, threads: 1, scanMode: "all" },
+    // No pace in the config: the host record above is what the gate reads, exactly as it does in the panel.
+    config: { projects: [], remoteCacheSeconds: 60, threads: 1, scanMode: "all" },
     store: new Store(),
     getProjects: () => [],
     hosts,
