@@ -26,6 +26,10 @@ stamp under `backups/`: [docs/state-backups.md](docs/state-backups.md).
 `GET /api/assistant/queue` rows: state, thread, tree and files. `GET /api/jobs` the run cards,
 each with its assistantId. `GET /api/initiatives` attached trees and waves. `POST
 /api/assistant/queue` a row: add, edit, wave. `POST /api/initiatives/move` a tree: add or remove.
+`POST /api/deliverables` one file into the Deliverables tab: `{path, text}` plus `clarify` when a
+card presented it. It is the only door an assistant turn has for a hand-over (the worker's DELIVER
+line is read at settle only), it writes the same record, and a path outside the panel's data
+directory or the named run's tree is refused by name.
 
 Never write into another assistant's queue, and never join on a bare row id: it names a row in
 one queue only, so carry the owner and the tree path.
