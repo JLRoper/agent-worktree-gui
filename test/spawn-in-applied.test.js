@@ -13,8 +13,10 @@
 //
 //   1. an applied entry for a SPAWN-family line always names the job it started (or the card that holds it), so a
 //      job that was already in the tree when the line was written can never make the line read applied;
-//   2. a SPAWN IN into a tree whose thread carried a finished run either starts a run or refuses in words naming the
-//      thread and what is holding it - and the refusal is what the entry and the journal hold.
+//   2. a SPAWN IN into a tree whose thread carried a finished run either starts a run or says in words that no run
+//      exists there - and the sentence names the thread, the run, and the remedy that works. A tree whose last run
+//      ENDED did not refuse the line (queue row 1203): the re-issue rule accepts it, so the line is MISSING and the
+//      sentence says to write it again. A tree with a LIVE run is the refusal, and keeps its own sentence.
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
@@ -79,11 +81,15 @@ test("the five measured shapes all parse, and only the IN-first form loses the t
 test("a SPAWN IN is not applied on the job the tree already carried, and the entry names the thread and the run", () => {
   const out = reconcileEntry(entryFor(), { jobs: () => [OLD_JOB], alerts: () => [], journal: () => [] });
   assert.notEqual(out.state, "applied", "a finished run that predates the line is not evidence the line ran");
-  assert.equal(out.state, "refused");
-  assert.equal(out.jobId || null, null, "a refused line names no job of its own");
-  assert.match(out.reason, new RegExp(OLD_THREAD), "the sentence names the thread the tree carries");
-  assert.match(out.reason, /efa3f9d3/, "and the run on it");
-  assert.match(out.reason, /nothing is live on it/, "and says what is holding it");
+  // A TREE WHOSE LAST RUN ENDED DID NOT REFUSE THE LINE (queue row 1203): the store holds no run for the line, which
+  // is MISSING, and `refused` is kept for a LIVE holder only. The sentence still names the thread and the run.
+  assert.equal(out.state, "MISSING");
+  assert.equal(out.jobId || null, null, "a line with no run of its own names no job");
+  assert.match(out.showed, new RegExp(OLD_THREAD), "the sentence names the thread the tree carries");
+  assert.match(out.showed, /efa3f9d3/, "and the run on it");
+  assert.match(out.showed, /nothing is live on it/, "and says nothing is holding the tree");
+  assert.match(out.showed, /write the SPAWN IN again/, "and names the remedy that works: the tree takes a re-issue");
+  assert.doesNotMatch(out.showed, /is refused/, "a dead tree is not a refusal");
 });
 
 test("a SPAWN IN that did start a run is applied and names that job", () => {
@@ -176,23 +182,26 @@ const turnOf = (id, text) => ({
 
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
-test("a SPAWN IN that starts no run refuses in words naming the thread and the run holding it", async (t) => {
+test("a SPAWN IN that starts no run says so in words, naming the thread and the run the tree carried", async (t) => {
   const { assistant } = await board(t, { spawner: async () => null, jobs: [OLD_JOB] });
   await assistant.harvest(turnOf("turn-norun", `SPAWN IN ${TREE} | Read the work already in this tree before you touch anything.`));
   await settle();
 
-  const refusedLine = assistant.journal.filter((e) => e.kind === "spawn-refused" && String(e.text).includes(TREE.slice(-40)));
-  assert.equal(refusedLine.length, 1, "one refusal line names the tree it could not start in");
-  assert.match(refusedLine[0].text, new RegExp(OLD_THREAD), "the refusal names the thread");
-  assert.match(refusedLine[0].text, /efa3f9d3/, "and the run on it");
-  assert.match(refusedLine[0].text, /nothing is live on it/, "and says what is holding it");
+  // The tree's last run ENDED, so nothing here is a refusal (queue row 1203): the panel starts nothing and says so,
+  // and the remedy it names is the one that works, writing the SPAWN IN again.
+  const said = assistant.journal.filter((e) => e.kind === "spawn-no-run" && String(e.text).includes(TREE.slice(-40)));
+  assert.equal(said.length, 1, "one line names the tree it could not start in");
+  assert.match(said[0].text, new RegExp(OLD_THREAD), "the sentence names the thread");
+  assert.match(said[0].text, /efa3f9d3/, "and the run on it");
+  assert.match(said[0].text, /nothing is live on it/, "and says nothing is holding the tree");
+  assert.match(said[0].text, /write the SPAWN IN again/, "and names the remedy that works");
+  assert.ok(!assistant.journal.some((e) => e.kind === "spawn-refused"), "a dead tree is not a refusal");
 
   const rows = assistant.commandAudit.forTurn("turn-norun");
   assert.equal(rows.length, 1, "the line was journalled once");
   assert.notEqual(rows[0].state, "applied", "nothing ran, so the line cannot read applied");
-  assert.equal(rows[0].state, "refused");
+  assert.equal(rows[0].state, "MISSING", "the store holds no run for the line, which is MISSING, not a refusal");
   assert.equal(rows[0].jobId || null, null);
-  assert.ok(!assistant.journal.some((e) => e.kind === "spawn-no-run"), "the old silent line is not what the panel writes");
 });
 
 test("a SPAWN IN that does start a run settles applied and the entry names the job", async (t) => {
