@@ -12,7 +12,9 @@
 //      changes the slug and keeps the six-hex tag) - the parent and the kind are recorded under the tag, not under the
 //      old name;
 //   4. a reply reaches the worker with its tree's kind and its project's own landing rules, through the real
-//      /api/agents/reply route - which is how the route proves it resolved the tree's project.
+//      /api/agents/reply route - which is how the route proves it resolved the tree's project. The stub's run bodies
+//      are read by their SESSION, never by index: the panel's own assistant posts its boot digest through the same
+//      stub, and an index into `submitted` read that digest as the reply (queue row 1250).
 //
 // The run body is read off a stub Runs API that records what was actually POSTed: "what the worker reads" is the claim.
 import assert from "node:assert/strict";
@@ -416,8 +418,16 @@ test("the reply route briefs a worker with its tree's kind and its project's own
   const spawned = await post(panel.base, "/api/agents", { body: { prompt: "create a second landing tree", cwd: repo, project: "fixture", reasoningEffort: "medium" } });
   assert.equal(spawned.status, 202, `the spawn is accepted: ${spawned.text}`);
   const job = spawned.json.job;
-  const body1 = String(stub.submitted[0]?.input || "");
-  assert.deepEqual(stub.submitted[0]?.model_options, { reasoning: { enabled: true, effort: "medium" } }, "the chosen reasoning level reaches the gateway, not just the card");
+  // THE WORKER'S OWN TURNS, never an index into `submitted` (queue row 1250). This stub is the panel's gateway, so it
+  // also carries the panel's own assistant's boot digest, and that run arrives at no fixed place: read by index, the
+  // digest landed where the reply was expected and `model_options` came back undefined. Measured on an untouched
+  // origin/main checkout: one run in three failed on exactly that, and the reply body that WAS the worker's carried
+  // its reasoning level every time. The session is what tells the two apart - a worker's turn runs in its thread, the
+  // panel's own turn in `panel-assistant`.
+  const own = () => stub.submitted.filter((s) => !String(s.session_id || "").startsWith("panel-assistant"));
+  assert.equal(own().length, 1, "the stub holds the worker's spawn and nothing else of the worker's yet");
+  const body1 = String(own()[0]?.input || "");
+  assert.deepEqual(own()[0]?.model_options, { reasoning: { enabled: true, effort: "medium" } }, "the chosen reasoning level reaches the gateway, not just the card");
   assert.equal(job.reasoningEffort, "medium", "the setting is returned on the actual job");
   assert.match(body1, /This is a research tree/, `the first turn is told the kind its brief names:\n${body1}`);
   assert.match(body1, /LANDING RULES FOR fixture:/, "and the project's own rules, resolved from the tree's project");
@@ -440,11 +450,12 @@ test("the reply route briefs a worker with its tree's kind and its project's own
 
   const replied = await post(panel.base, "/api/agents/reply", { body: { thread: job.thread, text: "Keep going" } });
   assert.equal(replied.status, 202, `the reply is accepted: ${replied.text}`);
-  const body2 = String(stub.submitted[1]?.input || "");
-  assert.deepEqual(stub.submitted[1]?.model_options, { reasoning: { enabled: true, effort: "medium" } }, "replies keep the reasoning level selected at spawn");
+  assert.equal(own().length, 2, "the reply is the worker's second turn, whatever else the stub carried in between");
+  const body2 = String(own()[1]?.input || "");
+  assert.deepEqual(own()[1]?.model_options, { reasoning: { enabled: true, effort: "medium" } }, "replies keep the reasoning level selected at spawn");
   assert.equal(replied.json.job.reasoningEffort, "medium");
-  assert.equal(stub.submitted[1]?.session_id, stub.submitted[0]?.session_id, "the route continues the same conversation");
-  assert.equal(Object.hasOwn(stub.submitted[1], "conversation_history"), false, "the route does not replace the saved history");
+  assert.equal(own()[1]?.session_id, own()[0]?.session_id, "the route continues the same conversation");
+  assert.equal(Object.hasOwn(own()[1], "conversation_history"), false, "the route does not replace the saved history");
   assert.ok(body2.includes("use absolute paths"), "the reply still re-anchors its tools");
   assert.ok(replied.json.job.lines.some((line) => line.kind === "init" && line.text.includes(`continuing session ${job.thread} · turn 2`)));
   assert.ok(!replied.json.job.lines.some((line) => /asked to work in|⇢ workspace /.test(line.text)), "no repeated setup note on the route's returned card");
