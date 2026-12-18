@@ -39,6 +39,9 @@ import { portHolder, refusalLine } from "./lib/port-guard.js";
 import { worktreeList, prIndex, prFor } from "./lib/project.js";
 import { heldBack, failed as hostFailed, answered as hostAnswered, looksLikeHostTrouble } from "./lib/remote-backoff.js";
 import { Store } from "./lib/store.js";
+// The events-per-second series the header draws (lib/eps-ring.js, queue row 1227): one counter read a minute into a
+// bounded ring, served on /api/state under stats.eps so a rate can be compared with the rate an hour ago.
+import { createEpsRing } from "./lib/eps-ring.js";
 import { TreeCache } from "./lib/tree-cache.js";
 import { Scheduler, yieldToLoop } from "./lib/scheduler.js";
 // The interactive-traffic signal: every /api request except the stream is counted while it is on the loop, and the
@@ -1112,6 +1115,31 @@ const boardCache = createSnapshotCache({
 function invalidateSnapshot() {
   snapshotCache.invalidate();
   boardCache.invalidate();
+}
+
+// THE EVENTS-PER-SECOND SERIES (lib/eps-ring.js, queue row 1227). `/api/state` stats used to be `rowEvents` and
+// this process's `startedAt`, so the header's rate was an average since boot: a panel bounce erased the curve and two
+// readings could not be compared. The ring takes one counter read a minute (an integer, never a scan), keeps a bounded
+// hour of samples and writes them beside the other state, so a boot serves the history it recorded before it.
+//
+// It lives HERE, after both caches, because a new sample is a change to the state read: the invalidation below is what
+// makes the next /api/state carry it. The ring's own onChange fires at boot too, and both caches are already declared
+// by the time this runs - a ring created above them would call into their temporal dead zone.
+const epsRing = createEpsRing({
+  file: config.epsHistoryFile,
+  readCount: () => store.stats.rowEvents,
+  onChange: (payload) => {
+    store.stats.eps = payload;
+    invalidateSnapshot();
+  },
+  log: (line) => log(line),
+});
+const epsHistory = epsRing.load();
+// start() re-bases on this process's counter and publishes the payload, so the first /api/state read after a boot
+// already carries the series (the history from before the restart included) and the gap the boot itself creates.
+epsRing.start({ events: store.stats.rowEvents });
+if (epsHistory.loaded || epsHistory.dropped) {
+  log(`eps history: ${epsHistory.loaded} sample(s) kept from before the last restart, ${epsHistory.dropped} dropped as stale`);
 }
 
 // ONE PATH FOR A JOB CARD THAT MOVED, AND ITS SNAPSHOT WITH IT.
@@ -6115,8 +6143,18 @@ function snapshotBody() {
   return withTurnoverRefs(withCollisions(withReviews(withRoundNames(withAssistantOwners(withInitiatives(withParentLines(withTreeKinds(snap))))))));
 }
 
+// The series rides the heartbeat WHEN IT MOVED: the page would otherwise wait for its own two-minute anti-entropy
+// read to see a new sample, and a reader watching a dip wants the number current within a tick. One frame a minute
+// carries the bounded payload; the other eleven say nothing extra.
+let epsHeartbeatAt = null;
 const heartbeat = setInterval(() => {
   const payload = { at: new Date().toISOString(), stats: scheduler.stats, pool: { inFlight: pool.inFlight, queued: pool.queued } };
+  const eps = store.stats.eps || null;
+  const newest = eps && eps.current ? eps.current.at : null;
+  if (newest && newest !== epsHeartbeatAt) {
+    payload.eps = eps;
+    epsHeartbeatAt = newest;
+  }
   const frame = `event: heartbeat\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const res of clients) {
     if (!writeClientFrame(res, frame, { clients, metrics: streamMetrics })) {
@@ -10417,6 +10455,7 @@ async function shutdown(code = 0) {
   stopPipelineWaitTicker();
   assistant.roundNameIndex.stop();
   clearInterval(heartbeat);
+  epsRing.stop();
   loopLag.stop();
   try {
     pool.close();

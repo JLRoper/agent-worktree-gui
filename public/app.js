@@ -600,6 +600,11 @@ const state = {
   snapshotGeneration: 0,
   awaitingStreamSnapshot: true,
   pool: null,
+  // The server's own stats, as /api/state and the board frame serve them ({ rowEvents, startedAt, eps }). The eps
+  // series is what the header's rate and sparkline read; streamSparkKey is the identity of the series last drawn, so
+  // the one-second clock repaints the line only when a new sample landed.
+  stats: null,
+  streamSparkKey: "",
   jobs: new Map(),
   jobLines: new Map(),
   // The signature of the unattached list as it was last WRITTEN (`renderJobs`). A snapshot that changes nothing a
@@ -9189,6 +9194,122 @@ $("projects").addEventListener("click", (e) => {
   );
 });
 
+// ---- the rate's history: the served eps series and the line beside it (queue row 1227) -------------------------
+// The header used to compute its own rate: SSE events received since this PAGE loaded, divided by the page's own
+// age. That number could only ever drift toward the tab's lifetime average, it vanished with the tab, and it had no
+// window to name. The panel now keeps the rate as a series (lib/eps-ring.js) and serves it on /api/state under
+// stats.eps; everything below reads that payload and never invents a rate of its own.
+const clockOf = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toTimeString().slice(0, 5);
+};
+const minutesText = (seconds) => {
+  const mins = Math.round(Number(seconds) / 60);
+  return `${mins} min`;
+};
+
+// The tooltip on the NUMBER: what it measures, the window it covers, and the gap the panel did not measure.
+function epsRateTitle(eps) {
+  const cur = eps.current;
+  const win = eps.window;
+  if (!cur) return "events per second: waiting for the panel's first one-minute sample";
+  if (!win) return `events per second over ${Math.round(cur.seconds)} s: ${cur.events} row events in that window`;
+  const gap = win.gapSeconds > 0 ? `, and ${minutesText(win.gapSeconds)} with the panel down` : "";
+  return (
+    `events per second over the last ${Math.round(cur.seconds)} s: ${cur.events} row events in that window. ` +
+    `The line beside it is ${win.samples} one-minute sample${win.samples === 1 ? "" : "s"} covering ${minutesText(win.seconds)} ` +
+    `from ${clockOf(win.from)} to ${clockOf(win.to)}${gap}. The ring keeps one hour and is written beside the panel's ` +
+    `state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.`
+  );
+}
+
+// The tooltip on the LINE: the same facts, short, because the pointer is on the shape.
+function epsSparkTitle(eps) {
+  const win = eps.window;
+  const cur = eps.current;
+  if (!win || !cur) return "events per second";
+  const gap = win.gapSeconds > 0 ? `, ${minutesText(win.gapSeconds)} unmeasured` : "";
+  return `${cur.eps.toFixed(1)}/s over ${Math.round(cur.seconds)} s · ${win.samples} one-minute samples over ${minutesText(win.seconds)}${gap}`;
+}
+
+// The number and its window, pushed onto the header's bits. Returns the series so the caller can paint the line.
+function streamRateBits(bits) {
+  const stats = state.stats || null;
+  const eps = stats && stats.eps ? stats.eps : null;
+  const total = stats && Number.isFinite(stats.rowEvents) ? stats.rowEvents : null;
+  const eventsText = total == null ? "" : `${total} event${total === 1 ? "" : "s"}`;
+  if (eps && eps.current) {
+    const cur = eps.current;
+    const seconds = Math.max(0, Number(cur.seconds) || 0);
+    const age = Math.max(0, (Date.now() - Date.parse(cur.at)) / 1000);
+    // A number older than its own window is not "current": say when it was sampled, never pass it off as now.
+    const stale = age > Math.max(90, seconds + 30);
+    const parts = [];
+    if (eventsText) parts.push(eventsText);
+    parts.push(`${Number(cur.eps).toFixed(1)}/s over ${Math.round(seconds)}s`);
+    if (stale) parts.push(`sampled ${fmtDur(age * 1000)} ago`);
+    bits.push(parts.join(" · "));
+    return eps;
+  }
+  if (eventsText) bits.push(eventsText);
+  if (eps) bits.push(`no rate yet (first ${Math.round(Number(eps.intervalSeconds) || 60)}s sample pending)`);
+  else if (state.lastEventAt) bits.push("no rate series from this panel");
+  else bits.push("no changes yet");
+  return eps;
+}
+
+// The line. One stroke per unbroken stretch: a sample that owns a gap (the panel was down before it) starts a new
+// M, so a hole reads as a break rather than as a slope nobody measured. Repainted only when the series' identity
+// moves (a new sample landed), never on the one-second clock.
+function paintStreamSpark(eps) {
+  const svg = $("stream-spark");
+  if (!svg) return;
+  const key = eps && eps.current ? `${eps.samples.length}#${eps.current.at}` : "none";
+  const enough = Boolean(eps && eps.samples && eps.samples.length >= 2);
+  if (key === state.streamSparkKey) return;
+  state.streamSparkKey = key;
+  for (const node of [...svg.children]) node.remove();
+  if (!enough) {
+    svg.hidden = true;
+    return;
+  }
+  const W = 96;
+  const H = 14;
+  const PAD = 1.5;
+  const values = eps.samples.map((s) => Math.max(0, Number(s.eps) || 0));
+  const top = Math.max(...values, 0.0001);
+  const step = (W - PAD * 2) / Math.max(1, values.length - 1);
+  const xOf = (i) => PAD + i * step;
+  const yOf = (i) => H - PAD - (values[i] / top) * (H - PAD * 2);
+  let d = "";
+  eps.samples.forEach((s, i) => {
+    const starts = i === 0 || Number(s.gapSeconds) > 0;
+    d += `${starts ? "M" : "L"}${xOf(i).toFixed(2)} ${yOf(i).toFixed(2)}`;
+  });
+  const NS = "http://www.w3.org/2000/svg";
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.1");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("stroke-linecap", "round");
+  svg.appendChild(path);
+  // The newest sample, dotted: which end of the line is now.
+  const dot = document.createElementNS(NS, "circle");
+  dot.setAttribute("cx", xOf(values.length - 1).toFixed(2));
+  dot.setAttribute("cy", yOf(values.length - 1).toFixed(2));
+  dot.setAttribute("r", "1.6");
+  dot.setAttribute("fill", "currentColor");
+  svg.appendChild(dot);
+  const title = document.createElementNS(NS, "title");
+  title.textContent = epsSparkTitle(eps);
+  svg.appendChild(title);
+  svg.hidden = false;
+}
+
+// ---- end the rate's history
+
 setInterval(() => {
   // A hidden tab has nothing to repaint: timers keep firing there, and the work (plus the layout
   // each repaint forces) is what made coming back to the tab feel like a freeze.
@@ -9262,17 +9383,14 @@ setInterval(() => {
     const running = convs.filter(convLive).length;
     if (convs.length) bits.push(`${convs.length} conversation${convs.length === 1 ? "" : "s"}${running ? ` · ${running} running` : ""}`);
   }
-  if (state.lastEventAt) {
-    const rate = state.events / Math.max(1, (Date.now() - state.eventsAt) / 1000);
-    bits.push(`${state.events} events · ${rate.toFixed(1)}/s`);
-  } else {
-    bits.push("no changes yet");
-  }
+  // THE RATE AND ITS HISTORY, from the panel's served series rather than from this tab's own event count.
+  const eps = streamRateBits(bits);
   const rateEl = $("stream-rate");
   rateEl.textContent = bits.join(" · ");
   // The line ellipsizes when the header is narrow (style.css pins it so its length cannot move the buttons to its
-  // right); the whole sentence stays one hover away.
-  rateEl.title = rateEl.textContent;
+  // right); the whole sentence, with the window it covers, stays one hover away.
+  rateEl.title = eps ? epsRateTitle(eps) : rateEl.textContent;
+  paintStreamSpark(eps);
 }, 1000);
 
 setInterval(() => {

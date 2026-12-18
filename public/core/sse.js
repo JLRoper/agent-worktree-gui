@@ -519,7 +519,11 @@ function connect({ waitForSnapshot = false } = {}) {
     if (Array.isArray(list) && typeof applyHeldReplies === "function") applyHeldReplies(list);
   });
   es.addEventListener("heartbeat", (e) => {
-    state.pool = JSON.parse(e.data).pool;
+    const d = JSON.parse(e.data);
+    state.pool = d.pool;
+    // The events-per-second series rides the heartbeat only when a new sample landed (one frame a minute), so the
+    // header's number and its line move within a tick of the sample instead of waiting for the next full read.
+    if (d.eps) state.stats = { ...(state.stats || {}), eps: d.eps };
   });
   es.addEventListener("error", () => {
     if (state.es === es && !state.paused) {

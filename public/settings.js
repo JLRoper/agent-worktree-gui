@@ -445,6 +445,10 @@ function applySnapshotPanes(data) {
     paintPaths();
   }
   if (data.hosts) state.hosts = data.hosts;
+  // The panel's own stats, and the events-per-second series riding them (queue row 1227): the header's number and
+  // sparkline are painted from HERE, so a series the panel recorded before this tab opened is drawn on its first
+  // paint. A delta frame carries no stats, and the guard keeps the last series it had.
+  if (data.stats) state.stats = { ...(state.stats || {}), ...data.stats };
   if (Array.isArray(data.scanRoots)) state.scanRoots = data.scanRoots;
   if (data.spawn) {
     state.spawn = data.spawn;
