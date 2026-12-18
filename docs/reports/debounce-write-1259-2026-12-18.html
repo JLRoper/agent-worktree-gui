@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1259 - the debounced store write was armed, never unref'd, never flushed - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--ok); border-color:#2f6b4a; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1259 - the debounced store write was armed, never unref'd and never flushed</h1>
+<p class="sub">agent-worktree-gui 3.19.9 (the version this landing carries; main had reached 3.19.8 when this branch was rebased, so the bump is one past it). Measured on a turnover tree cut from <code>origin/main</code> = <code>ba470def</code> (<code>ba470def67d1dfaf9c47479b6c0e28fa070bb944</code>, "docs: render the changelog - 1181 releases", which declared 3.19.6) on 2026-12-18, Node v26.3.0 on Windows 11, on the machine this panel runs on. The branch was rebased onto <code>8730956e</code> (3.19.8) before the landing; the six commits main added in between touched <code>CHANGELOG.md</code>, <code>package.json</code>, <code>docs/reports/paste-chips-1262-2026-12-18.html</code> and <code>tools/verify-paste-chips.mjs</code> only, so no line number below moved under the rebase. Every count and every duration in this page is a real read or a real run on this host; nothing is estimated. The page is frozen at that version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b>700</b><span>milliseconds on the debounce, unchanged. The window was not the defect</span></div>
+  <div class="card"><b class="bad">3 / 3</b><span>tests red on the base code</span></div>
+  <div class="card"><b class="ok">3 / 3</b><span>tests green on this tree</span></div>
+  <div class="card"><b>4</b><span>paths that end the process and now flush: shutdown, SIGINT/SIGTERM (same function), explicit close, exit hook</span></div>
+  <div class="card"><b>0</b><span>ref'd handles left behind by an armed write</span></div>
+</div>
+
+<h2>1. What was wrong, in the file that was wrong</h2>
+<p>The store's write half cut out of <code>lib/jobs.js</code> (row 644) armed its debounce and dropped the objects it needed to survive an ending. At the base commit the whole method was this, <code>lib/jobs/persist.js:87-90</code> at <code>ba470def</code>:</p>
+<pre>  schedulePersist() {
+    if (!this.storePath || this.persistTimer) return;
+    this.persistTimer = setTimeout(() =&gt; {
+      this.persistTimer = null;</pre>
+<p>Three consequences, and the row is each of them:</p>
+<ul>
+  <li><b>The timer was ref'd.</b> <code>setTimeout</code> with no <code>unref()</code> means an armed write is a reason for the process to stay alive. Every test that built a store and exited inside the window ended holding a handle, which is why <code>test/turnover-base.test.js</code> and <code>test/jobs-stop-stranded.test.js</code> had been taught to reach into the debounce with <code>clearTimeout(jobs.persistTimer)</code>. Clearing it in a test removes the handle and hides the production shape in the same act.</li>
+  <li><b>Nothing flushed on the way out.</b> At <code>ba470def</code> the base <code>server.js</code> had no <code>jobs.close</code> at all (a grep of <code>git show ba470def:server.js</code> for <code>jobs.close</code> answers nothing), and the store had no exit hook. A panel that left inside the window - tonight's four panel bounces are four of them - wrote nothing, read back an older store on the next boot, and said nothing about it anywhere.</li>
+  <li><b>The pending write was invisible.</b> A write the store had accepted existed only as a closure in a timer. No route, no record, no log line could name what was owed, so "the board went quiet" and "the board dropped the last write" looked the same from outside.</li>
+</ul>
+<div class="note">A longer window is not a fix, and the window is still 700 ms: <code>PERSIST_DEBOUNCE_MS = 700</code> at <code>lib/jobs/persist.js:166</code>. The debounce exists because a synchronous 1 MB write blocks every request that lands while it runs (the note above <code>writeChains</code>, <code>lib/jobs/persist.js:47-51</code>). Making every write synchronous would trade a lost write for a stalled board.</div>
+
+<h2>2. The fix, in three parts</h2>
+<table>
+  <tr><th>Part</th><th>Where</th><th>What it does</th></tr>
+  <tr><td>1. The timer is unref'd</td><td><code>lib/jobs/persist.js:224-229</code></td><td><code>this.persistTimer = setTimeout(...)</code> then <code>this.persistTimer.unref?.()</code>. An armed write is never a reason for the process to stay alive, and the write does not depend on the timer firing: the two behaviours below write it.</td></tr>
+  <tr><td>2. The store publishes what it holds</td><td><code>lib/jobs/persist.js:214-221</code>, <code>:337-358</code>, <code>server.js:8004</code></td><td><code>schedulePersist</code> records <code>pendingPersist = {at, since, jobs}</code>. <code>persistState()</code> answers the file, the window, <code>armed</code>, the pending snapshot with <code>waitingMs</code>, <code>inFlight</code>, and the last write and last flush. It is served on <code>GET /api/stats</code> as <code>jobs.persist</code>.</td></tr>
+  <tr><td>3. A synchronous flush on every ending</td><td><code>lib/jobs/persist.js:271-320</code> and <code>:325-332</code>; <code>server.js:10474-10482</code></td><td><code>flushPersistSync(reason)</code> writes when a debounce is armed OR a queued write is still in flight, records the act in the store's own file as <code>flushed: {at, reason, jobs, mode}</code>, and logs one line through <code>onLog</code>. <code>close(reason)</code> flushes and then refuses to arm again, so a store whose process is ending cannot start a new timer.</td></tr>
+  <tr><td>3a. The endings the shutdown does not reach</td><td><code>lib/jobs/persist.js:178-200</code></td><td><code>process.once("exit")</code>, installed on the first armed write, walks every store that owes a write and calls <code>flushArmedStoresSync("process exit")</code>. The exit event allows no asynchronous work, so this is the synchronous writer. A process that never persists anything carries no listener.</td></tr>
+  <tr><td>3b. The paths that do reach the shutdown</td><td><code>server.js:10497-10499</code>, <code>:10512-10517</code>, <code>:10479</code></td><td><code>SIGINT</code> and <code>SIGTERM</code> call <code>shutdown(0)</code>; with <code>PANEL_PARENT_WATCH_STDIN=1</code> a closed stdin does too; <code>shutdown</code> calls <code>jobs.close("shutdown")</code> beside the tree cache's own synchronous flush.</td></tr>
+</table>
+
+<h3>The one ordering rule the two writers needed</h3>
+<p>The queued writer keeps asynchronous writes in order by chaining them, but the synchronous flush writes outside that chain. A shutdown can land the newest snapshot while an older queued write is still waiting to rename itself over the target, and without an order the older snapshot wins and the write the store accepted last is gone again by another route. So every write takes a number when it is taken (<code>lib/jobs/persist.js:106-117</code>) and a write that finds a higher number already at the target drops its own rename (<code>:81</code> and <code>:140</code>).</p>
+
+<h2>3. The three tests, and what makes them evidence</h2>
+<p>All three live in <code>test/jobs-persist-debounce.test.js</code>. They boot a real panel through <code>tools/panel-testkit.mjs</code> where the row needs a whole process, and they use a 30 second window through <code>config.persistDebounceMs</code> so "inside the window" is a decision a test can stand in, not 700 ms of luck (<code>lib/jobs.js:1093-1097</code>, <code>lib/jobs/persist.js:207-210</code>).</p>
+<table>
+  <tr><th>#</th><th>Test</th><th>What it asserts</th><th>Green here</th><th>Red on base</th></tr>
+  <tr><td>1</td><td>a write accepted before a deliberate stop inside the window is on disk after the stop</td><td>An attach route writes once; <code>/api/stats</code> reports <code>armed</code>, the configured window, the pending snapshot and its <code>waitingMs</code>; the file does NOT have the value yet; the panel's own shutdown is delivered by closing stdin; after the process is gone the value is read back from disk with <code>flushed.reason === "shutdown"</code>.</td><td class="ok">1008 ms</td><td class="bad">TypeError: cannot read 'armed' of undefined (no <code>jobs.persist</code> existed)</td></tr>
+  <tr><td>2</td><td>a clean shutdown records that it flushed a pending write</td><td>The store file carries <code>flushed: {flushed:true, jobs:1, mode:"sync", queuedInFlight:0}</code>, and the panel's log carries <code>jobs store: flushed a pending write of 1 job(s) on shutdown (N bytes, Nms)</code>.</td><td class="ok">1472 ms</td><td class="bad">TypeError, same absent record</td></tr>
+  <tr><td>3</td><td>the armed debounce no longer holds a handle open, and the write still lands</td><td>In this process <code>jobs.persistTimer.hasRef() === false</code> and the store names the write it holds. In a child that writes and has nothing else to do, the child reports its exit delta on the way out: under 500 ms, so it did not wait the 700 ms window out; and its write is on disk afterwards with <code>flushed.reason === "process exit"</code>, which is the exit hook, not the timer.</td><td class="ok">1102 ms</td><td class="bad">true !== false at the hasRef assertion (<code>:144</code>)</td></tr>
+</table>
+<p>The green run, verbatim tail of <code>node --test test/jobs-persist-debounce.test.js</code> on this tree:</p>
+<pre>pass 3
+fail 0
+cancelled 0
+skipped 0
+duration_ms 3926.1824</pre>
+<p>The red run, verbatim, against a <code>git archive</code> of <code>ba470def</code> in a scratch directory with only the new test file and the new testkit copied in (no worktree was created):</p>
+<pre>pass 0
+fail 3
+  TypeError: Cannot read properties of undefined (reading 'armed')   (tests 1 and 2)
+  AssertionError: the armed timer does not hold this process open
+  true !== false                                                     (test 3, :144)</pre>
+<p>That is what makes the file a proof rather than a description: on the code before this landing all three fail, and each fails for the reason the row names - no record to read, and a timer that reports itself ref'd.</p>
+
+<h2>4. What this does not cover</h2>
+<ul>
+  <li><b>A hard kill still loses the window.</b> Windows delivers no signal to a <code>TerminateProcess</code>, and <code>SIGKILL</code> is not catchable anywhere; <code>process.once("exit")</code> does not run for either. A write accepted inside the window and followed by a kill is still lost. What changed is that every ending that HAS a handler now writes, and that the loss is no longer silent on those paths: the flush failure path records <code>{flushed:false, error}</code> in <code>lastFlush</code> and returns it to the caller instead of throwing.</li>
+  <li><b>The flush is synchronous, so it costs its own duration.</b> It is taken when nothing else is waiting to be served, and it is the only write an ending allows. The recorded <code>ms</code> on the flush line is that cost.</li>
+  <li><b>The tests assert the store this panel owns.</b> They do not assert the panel's own default store on the reader's disk, which is not a thing a test may touch.</li>
+</ul>
+
+<h2>5. What was run</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/jobs-persist-debounce.test.js</code></td><td class="ok">3 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/jobs-stop-stranded.test.js</code></td><td class="ok">11 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/turnover-base.test.js</code></td><td class="ok">13 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>see the landing report; the set is wide because the diff names <code>server.js</code> and <code>lib/jobs.js</code></td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>project verify surface for this row</td></tr>
+</table>
+
+<footer>
+Row 1259 of the assistant-3 queue. Fix: <code>lib/jobs/persist.js</code>, <code>lib/jobs.js</code>, <code>server.js</code>, <code>tools/panel-testkit.mjs</code>; tests: <code>test/jobs-persist-debounce.test.js</code> (new), <code>test/jobs-stop-stranded.test.js</code>, <code>test/turnover-base.test.js</code>. The two older tests no longer reach into <code>jobs.persistTimer</code>; they call <code>jobs.close("test teardown")</code>, which is the supported door and does the same work with a record.
+</footer>
+
+</main>
+</body>
+</html>
