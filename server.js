@@ -6532,10 +6532,16 @@ const server = createServer(async (req, res) => {
       });
     }
 
-    // The continuity file — the long tier of the assistant's memory, injected into every turn. GET carries
+    // The continuity file - the long tier of the assistant's memory, injected into every turn. GET carries
     // the text (the polled state carries only its path, size and mtime, so a 20 KB body is not re-sent on
     // every board event); PUT replaces it whole. Too big is its own status: the module raises the cap
     // refusal with the numbers in it, and 413 says "prune it" rather than "something broke".
+    //
+    // WHOSE COPY A PUT REPLACES IS `assistantId`, and it used to be IGNORED here: the route called `setCharter`,
+    // which is Assistant #1's writer, so a save meant for Assistant #3 landed on #1's charter and cost a restore
+    // (row 1209, measured 2026-12-18). It goes through `setCharterFor` now, which resolves the id EXACTLY: an id the
+    // roster does not hold is a 404 naming it, never a fallback to #1, and an id-less save is a 400 naming the
+    // assistants once there is more than one to choose between. A panel holding only #1 keeps the old default.
     if (route === "/api/assistant/charter" && req.method === "GET") {
       return sendJson(res, 200, { charter: assistant.charterPayload(), assistant: assistant.state() });
     }
@@ -6548,11 +6554,16 @@ const server = createServer(async (req, res) => {
         return sendJson(res, 400, { error: String((e && e.message) || e) });
       }
       try {
-        const charter = assistant.setCharter(body.text, "reader", { expectMtime: body.expectMtime });
+        const charter = assistant.setCharterFor(body.assistantId, body.text, "reader", { expectMtime: body.expectMtime });
         return sendJson(res, 200, { charter, assistant: assistant.state() });
       } catch (e) {
-        // 413 prune it · 409 someone else wrote it since you read it · 400 anything else.
-        const code = (e && e.code) === "charter-too-long" ? 413 : (e && e.code) === "charter-stale" ? 409 : 400;
+        // 413 prune it · 409 someone else wrote it since you read it · 404 no such assistant · 400 anything else
+        // (including an id-less save with more than one assistant, which names them in the message).
+        const code =
+          (e && e.code) === "charter-too-long" ? 413
+            : (e && e.code) === "charter-stale" ? 409
+              : (e && e.code) === "assistant-unknown" ? 404
+                : 400;
         return sendJson(res, code, { error: String((e && e.message) || e) });
       }
     }
@@ -6593,7 +6604,13 @@ const server = createServer(async (req, res) => {
         const charter = assistant.setCharterFor(body.assistantId, body.text, "reader", { expectMtime: body.expectMtime });
         return sendJson(res, 200, { charter, ...assistant.rolePayload(body.assistantId), assistant: assistant.state() });
       } catch (e) {
-        const code = (e && e.code) === "charter-too-long" ? 413 : (e && e.code) === "charter-stale" ? 409 : 400;
+        // The same two refusals the charter route raises, plus the one this route can now answer honestly: an id the
+        // roster does not hold is a 404 naming it (row 1209), never a save written to Assistant #1 instead.
+        const code =
+          (e && e.code) === "charter-too-long" ? 413
+            : (e && e.code) === "charter-stale" ? 409
+              : (e && e.code) === "assistant-unknown" ? 404
+                : 400;
         return sendJson(res, code, { error: String((e && e.message) || e) });
       }
     }
@@ -6995,10 +7012,11 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    // The scratchpad of ONE assistant. GET carries the text (the polled state carries Assistant #1's string only —
+    // The scratchpad of ONE assistant. GET carries the text (the polled state carries Assistant #1's string only -
     // an extra assistant's pad is a file, and the Pad tab reads it when the reader opens the tab); POST is the
-    // reader's save. `assistantId` says whose pad, #1 by default, so every old caller keeps meaning the assistant the
-    // panel has always had. A save in #2's pane writes #2's notes.md and nothing else.
+    // reader's save. `assistantId` says whose pad: a save in #2's pane writes #2's notes.md and nothing else, an id
+    // the roster does not hold is refused by name, and an id-less save is refused too once there is more than one
+    // assistant to choose between (row 1209). A panel holding only #1 keeps the old default.
     if (route === "/api/assistant/notes" && req.method === "GET") {
       const q = new URL(req.url, "http://127.0.0.1").searchParams;
       try {
@@ -7015,8 +7033,9 @@ const server = createServer(async (req, res) => {
         return sendJson(res, 200, { ...notes, assistant: assistant.state() });
       } catch (e) {
         // 413 over the cap, the same refusal the charter raises: too big is not the same as broken, and the Pad
-        // tab says which. Anything else (an unknown assistant) is a 400.
-        const code = (e && e.code) === "notes-too-long" ? 413 : 400;
+        // tab says which. An id the roster does not hold is a 404 naming it, and an id-less save with more than one
+        // assistant is a 400 naming the assistants: the same two answers the charter route gives (row 1209).
+        const code = (e && e.code) === "notes-too-long" ? 413 : (e && e.code) === "assistant-unknown" ? 404 : 400;
         return sendJson(res, code, { error: String((e && e.message) || e) });
       }
     }
