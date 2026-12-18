@@ -15,6 +15,7 @@
   "tierCheckSeconds": 60,
   "collapseAfterSeconds": 30,
   "fetchSeconds": 1800,
+  "fetchHostIntervalMs": 400,
   "autoCleanup": false,
   "autoCleanupSeconds": 86400,
   "refreshSeconds": 30,

@@ -32,6 +32,8 @@ function harness({ fail = true } = {}) {
     hosts: null,
     lastFetch: new Map(),
     lastFetchFailed: new Map(),
+    // The per-host dial gate's book (queue row 1269): a bare fake carries it exactly as a Scheduler does.
+    hostDialAt: new Map(),
     stats: { fetches: 0 },
     store: { patchProject: (name, patch) => patches.push({ name, patch }) },
     gitIn: async (cwd, args) => {
@@ -39,6 +41,9 @@ function harness({ fail = true } = {}) {
       return fail ? { ok: false, err: "fatal: Authentication failed for 'https://git.sefl.com/scm/citdev/sales-territory-poc.git/'" } : { ok: true, out: "" };
     },
   };
+  // `maybeFetch` reaches the prototype's `dialGate` (queue row 1269), so the fake has to be a Scheduler as far as
+  // the method lookup is concerned; its fields are still the ones set above, and no constructor runs.
+  Object.setPrototypeOf(fake, Scheduler.prototype);
   return { fake, calls, patches };
 }
 
@@ -91,6 +96,8 @@ test("a transient SSH reset is retried once before it is recorded", async () => 
     hosts: null,
     lastFetch: new Map(),
     lastFetchFailed: new Map(),
+    // The per-host dial gate's book (queue row 1269): a bare fake carries it exactly as a Scheduler does.
+    hostDialAt: new Map(),
     stats: { fetches: 0 },
     store: { patchProject: (name, patch) => patches.push({ name, patch }) },
     gitIn: async () =>
@@ -98,6 +105,7 @@ test("a transient SSH reset is retried once before it is recorded", async () => 
         ? { ok: false, err: "kex_exchange_identification: read: Connection reset by peer" }
         : { ok: true, out: "" },
   };
+  Object.setPrototypeOf(fake, Scheduler.prototype);
   await Scheduler.prototype.maybeFetch.call(fake, project);
   assert.equal(calls, 2, "the transient reset got one retry");
   assert.equal(fake.stats.fetches, 1);
@@ -112,6 +120,8 @@ test("a fetch pass starts its lanes apart instead of in one tick", async () => {
     fetching: false,
     lastFetch: new Map(),
     lastFetchFailed: new Map(),
+    // The per-host dial gate's book (queue row 1269): a bare fake carries it exactly as a Scheduler does.
+    hostDialAt: new Map(),
     // `fetchPass` counts the pass itself (lib/remote-status.js opens it there), so the fake carries the stats a
     // Scheduler always has; without them this test threw before it spawned a lane (inherited red on main, row 1268).
     stats: { fetchPasses: 0, fetchSkips: 0 },

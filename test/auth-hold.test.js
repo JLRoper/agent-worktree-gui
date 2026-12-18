@@ -61,6 +61,8 @@ function harness({ err = PUBLICKEY } = {}) {
     hosts: HOSTS,
     lastFetch: new Map(),
     lastFetchFailed: new Map(),
+    // The per-host dial gate's book (queue row 1269): a bare fake carries it exactly as a Scheduler does.
+    hostDialAt: new Map(),
     stats: { fetches: 0, fetchSkips: 0 },
     store,
     gitIn: async (cwd, args) => {
@@ -68,6 +70,9 @@ function harness({ err = PUBLICKEY } = {}) {
       return err ? { ok: false, err } : { ok: true, out: "" };
     },
   };
+  // `maybeFetch` reaches the prototype's `dialGate` (queue row 1269), so the fake has to be a Scheduler as far as
+  // the method lookup is concerned; its fields are still the ones set above, and no constructor runs.
+  Object.setPrototypeOf(fake, Scheduler.prototype);
   return { fake, calls, patches, notes };
 }
 
