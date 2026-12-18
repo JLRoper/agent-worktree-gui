@@ -318,8 +318,11 @@ export async function startPanel({ token = null, config = {}, env = {}, dir: giv
       // The write token comes from the environment and nowhere else: loadConfig() ignores a "token" key
       // in config.json (loudly), so a sandbox that needs one sets PANEL_TOKEN for the child instead.
       ...(token ? { PANEL_TOKEN: token } : {}),
-      // A test must never reach the developer's own gateway.
+      // A test must never reach the developer's own gateway: an empty key alone still leaves the panel
+      // dialling the real listener on 127.0.0.1:8642 and logging 401s there. Point the sandbox at a dead
+      // loopback port too, so a route that calls the gateway fails locally without touching it.
       API_SERVER_KEY: "",
+      API_SERVER_URL: "http://127.0.0.1:9",
       ...env,
     },
     stdio: ["pipe", "pipe", "pipe"],
