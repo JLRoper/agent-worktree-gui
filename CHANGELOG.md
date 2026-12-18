@@ -4,16 +4,62 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.8.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.9.2 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1157 releases from v0.1.0 (2026-10-20) to v3.8.7 (2026-12-17), 3985 commits between the tags. Every release is anchored by an
+1160 releases from v0.1.0 (2026-10-20) to v3.9.2 (2026-12-18), 3995 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.9.2 — 2026-12-18 · 3 commits
+
+[`d6b22c5`](https://github.com/JLRoper/agent-worktree-gui/commit/d6b22c54de456ab3f757f5bd220947da9b6f08f5) · [compare v3.9.1...v3.9.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.1...v3.9.2)
+
+### Fixed
+
+- fix(jobs): a card whose run stream is gone settles on the run's own ending (row 1234) ([`5e6adad`](https://github.com/JLRoper/agent-worktree-gui/commit/5e6adadef85a3dfda1dcc91d098396b9d081ba4b))
+
+### Docs & tests
+
+- docs: render the changelog - 1159 releases ([`93d7f83`](https://github.com/JLRoper/agent-worktree-gui/commit/93d7f83b7454df3048213ddaf35a14c575dfa5ea))
+
+### Other
+
+- chore: 3.9.2 - the version this landing carries ([`d6b22c5`](https://github.com/JLRoper/agent-worktree-gui/commit/d6b22c54de456ab3f757f5bd220947da9b6f08f5))
+
+## v3.9.1 — 2026-12-18 · 3 commits
+
+[`463f7ce`](https://github.com/JLRoper/agent-worktree-gui/commit/463f7cedf5f0e5aa3ef93ddcae33107966d143c9) · [compare v3.9.0...v3.9.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.0...v3.9.1)
+
+### Docs & tests
+
+- docs: render the changelog - 1158 releases ([`a48cf7a`](https://github.com/JLRoper/agent-worktree-gui/commit/a48cf7a99c1eb156ee35a4912a5a61821f28efb3))
+
+### Other
+
+- Make the run-stream fixture's answer the text its deltas streamed (row 1228) ([`634fbc2`](https://github.com/JLRoper/agent-worktree-gui/commit/634fbc23c4dc69a0c0dbdaabdcc3333ceef15ea2))
+- chore: 3.9.1 - the version this landing carries ([`463f7ce`](https://github.com/JLRoper/agent-worktree-gui/commit/463f7cedf5f0e5aa3ef93ddcae33107966d143c9))
+
+## v3.9.0 — 2026-12-17 · 4 commits
+
+[`fef68a1`](https://github.com/JLRoper/agent-worktree-gui/commit/fef68a183085dc9a86d0b1dc42f2fd403e65800d) · [compare v3.8.7...v3.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.7...v3.9.0)
+
+### Added
+
+- feat(tools): reap worktrees older than 14 days only behind a complete export ([`fd055ce`](https://github.com/JLRoper/agent-worktree-gui/commit/fd055cebe2efbdaeab92fd3f2899706eb0cad2b2))
+
+### Docs & tests
+
+- docs: render the changelog - 1157 releases ([`7c32124`](https://github.com/JLRoper/agent-worktree-gui/commit/7c32124faad57edb23ea1ec3fc22d11bd774d1a1))
+
+### Other
+
+- chore: allowlist the reaper's own paths and its fixture roots ([`4380c4b`](https://github.com/JLRoper/agent-worktree-gui/commit/4380c4bd0e04cb396fe1316815db973821c7444d))
+- chore: 3.9.0 - the version this landing carries ([`fef68a1`](https://github.com/JLRoper/agent-worktree-gui/commit/fef68a183085dc9a86d0b1dc42f2fd403e65800d))
 
 ## v3.8.7 — 2026-12-17 · 4 commits
 

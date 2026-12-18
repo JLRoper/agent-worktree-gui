@@ -11,8 +11,9 @@
 //
 //   1. the stream ends without a terminal event (a clean close), and the run is really gone -> the card settles
 //      `interrupted` with `runGone`, the reason names the boot that answered, and the text already streamed is KEPT;
-//   2. the stream ends and every status read is REFUSED -> the card still settles inside the budget, says how many
-//      reads it made and that it has no boot to quote, never claims the run is gone, and keeps the text;
+//   2. the stream ends and every status read is REFUSED -> the card reads `unknown` (queue row 1234): not live, not
+//      settled, the question still owed, never claiming the run is gone, and the text already streamed is KEPT. The
+//      panel used to write an interruption here, which was an ending nobody had evidence for;
 //   3. the events route answers 404 after the restart (the transport is gone with the process) -> same settle,
 //      quoting the fresh boot id from the answer;
 //   4. ONE 404 is not a verdict: a status read that 404s and then answers running is a gateway mid-restart, and the
@@ -147,19 +148,24 @@ test("a clean close with the run gone settles the card, names the boot, and keep
   );
 });
 
-test("a status read refused every time still settles the card, and never claims the run is gone", async (t) => {
+test("a status read refused every time leaves the card unknown, retryable, and never claims the run is gone", async (t) => {
   const f = await fixture(t, "status-rejects");
   const summary = await f.start();
   const job = await settledJob(f.store, summary.id);
 
-  assert.equal(job.status, "interrupted", "a card nobody can be answered about cannot stay live for ever");
+  // THE THIRD STATE (queue row 1234): a read that never reached the gateway is a fact about the question, not about
+  // the run. The card stops being live - it holds no tree and counts as no run - but nobody saw this turn end, so
+  // nothing is written off and the question stays owed.
+  assert.equal(job.status, "unknown", "a question nobody answered is not a verdict on the run");
+  assert.equal(job.awaitingGateway, true, "the question is still owed, so the sweep asks it again");
+  assert.equal(job.liveness?.verdict, "unanswered", "and the answer it did not get is recorded");
+  assert.ok(f.logs.some((m) => /6\/6 status read/.test(m)), "the journal says how hard the panel tried");
+  assert.match(String(job.liveness?.error || ""), /no answer|socket|fetch|ECONN|aborted/i, "the failure is named");
   assert.notEqual(job.runGone, true, "the gateway never said it has no record of the run, so the chip stays");
-  assert.match(job.error, /the gateway restarted while this was running/);
-  assert.match(job.error, /6 reads/, "the reason says how hard the panel tried");
-  assert.match(job.error, /none answered/);
-  assert.match(job.error, /no boot to quote/, "it says what it does not know instead of quoting a number nobody gave it");
+  assert.equal(job.endedAt, null, "no clock was stopped: nobody saw this turn end");
+  assert.ok(!job.completion, "and no completion was written for it");
   assert.ok(textOf(job).includes(HALF), "the text already streamed is still on the card");
-  assert.ok(job.completion?.reason, "and the record carries a reason");
+  assert.ok(!job.poller, "and nothing is left polling the question");
 });
 
 test("an events 404 after the restart settles the card too, quoting the fresh boot", async (t) => {
