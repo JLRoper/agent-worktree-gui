@@ -26,12 +26,15 @@
 //                        the one SSE frame per delivery.
 //   the list             deliverList, deliverFetch, paintDeliverRows, deliverRowHtml, deliverLinkLabel,
 //                        deliverDayLabel, deliverMarkActive and paintDeliverAges: the store read, the filter and
-//                        kind narrowing, and the rows themselves.
+//                        kind narrowing, and the rows themselves - a glyph, the title, the target, the agent/project
+//                        line with its age (the absolute time in the age's tooltip), and the purple clarify marker a
+//                        row carries when a question presented its file.
 //   the keydown          deliverKeydown: arrows, Home/End, PageDown/PageUp, Enter and Alt+Enter.
 //   the openers          deliverOpenTarget, deliverOpenOnServer, deliverTargetName, deliverAgeText,
-//                        deliverViaText, sayDeliverOpened, sayDeliverWhy, clearDeliverWhy, deliverOpenAgent and
-//                        deliverOpenWorktree: a row's one Open control, the route for a file the browser cannot
-//                        render, and the two ways a row finds the agent that delivered it.
+//                        deliverViaText, sayDeliverOpened, sayDeliverWhy, clearDeliverWhy, deliverOpenClarify,
+//                        deliverOpenAgent and deliverOpenWorktree: a row's one Open control, the route for a file
+//                        the browser cannot render, the clarify card a marked row came from, and the two ways a row
+//                        finds the agent that delivered it.
 //
 // WHAT STAYS IN public/deliverables.js, and why: the header, DELIVER_DEFAULT_CAP and the deliver state object (the
 // page's own list state, read here by bare name), the popover built once (deliverPopEl, its chips and its Tab
@@ -375,7 +378,25 @@ function deliverRowHtml(entry) {
     (window.wtDeliverScopes && typeof window.wtDeliverScopes.metaText === "function" ? window.wtDeliverScopes.metaText(entry) : "") ||
     [entry.agent, entry.project].filter(Boolean).join(" \u00b7 ");
   const metaTitle = entry.thread ? `thread ${entry.thread}${entry.task ? ` \u00b7 task ${entry.task}` : ""}` : "";
+  // THE CARD THAT PRESENTED IT, when one did (lib/deliverables.js `adoptClarify`). The marker's tooltip names the card
+  // by its own question and its ask time, and says the press opens the card - so a reader who came looking for a report
+  // an agent showed them lands on the question, not on the file. Nothing here decides WHICH rows: the reference is in
+  // the record, matched by exact path when it was written.
+  const card = entry.clarify && typeof entry.clarify === "object" ? entry.clarify : null;
+  const cardAsked = card ? new Date(card.askedAt) : null;
+  const cardTime = cardAsked && Number.isFinite(cardAsked.getTime()) ? cardAsked.toLocaleString() : "";
+  const cardWhy = card
+    ? `presented on a clarify card${card.question ? `: ${card.question}` : ""} - asked ${cardTime || card.askedAt}${cardTime ? ` (${card.askedAt})` : ""} - click to open that card, not the file`
+    : "";
+  const cardChip = card
+    ? `<button type="button" class="dl-clarify" data-dl-clarify="${esc(entry.seq)}" title="${esc(cardWhy)}" aria-label="${esc(`open the clarify card that presented this${card.question ? `: ${card.question}` : ""}`)}">?</button>`
+    : "";
   const age = fmtAgo(entry.at);
+  // The absolute moment rides on the age itself: `3h ago` answers "when", and a reader who needs the clock time hovers
+  // the same word. A row a card created was PRESENTED at its `at`; every other row was delivered then.
+  const atDate = new Date(entry.at);
+  const atWord = card && card.askedAt === entry.at ? "presented" : "delivered";
+  const atStamp = Number.isFinite(atDate.getTime()) ? `${atWord} ${atDate.toLocaleString()} (${entry.at})` : "";
   const lastSeen = entry.missingAt
     ? `last seen ${new Date(entry.missingAt).toLocaleString()} — delivered by ${entry.agent || "an agent"}`
     : "";
@@ -409,9 +430,9 @@ function deliverRowHtml(entry) {
   return `<div class="dl-row${entry.missingAt ? " is-gone" : ""}" role="option" id="dl-row-${esc(entry.seq)}" data-seq="${esc(entry.seq)}" aria-selected="false" title="${esc(target)}">
       <span class="dl-glyph" aria-hidden="true">${glyph}</span>
       <span class="dl-main">
-        <button type="button" class="dl-name${entry.missingAt ? " is-gone" : ""}" data-dl-open="${esc(entry.seq)}" title="${esc(`${how}\n${target}`)}"><span class="dl-title">${esc(entry.title || "(untitled)")}</span></button>
+        <span class="dl-titleline">${cardChip}<button type="button" class="dl-name${entry.missingAt ? " is-gone" : ""}" data-dl-open="${esc(entry.seq)}" title="${esc(`${how}\n${target}`)}"><span class="dl-title">${esc(entry.title || "(untitled)")}</span></button></span>
         <span class="dl-target mono" title="${esc(target)}">${esc(shown)}</span>
-        <span class="dl-meta"${metaTitle ? ` title="${esc(metaTitle)}"` : ""}>${esc(meta)}${meta ? " \u00b7 " : ""}<span class="dl-age" data-at="${esc(entry.at || "")}">${esc(age)}</span></span>
+        <span class="dl-meta"${metaTitle ? ` title="${esc(metaTitle)}"` : ""}><span class="dl-meta-line">${esc(meta)}${meta ? " \u00b7 " : ""}</span><span class="dl-age" data-at="${esc(entry.at || "")}"${atStamp ? ` title="${esc(atStamp)}"` : ""}>${esc(age)}</span></span>
         ${whyLine}
         ${openedLine}
       </span>
@@ -581,6 +602,24 @@ async function deliverOpenOnServer(entry, extra) {
     sayDeliverWhy(entry.seq, `could not open that deliverable: ${String((e && e.message) || e)}`);
     return false;
   }
+}
+
+// THE PURPLE MARKER'S ONE JOB: open the clarify card that presented this file, never the file. The row already carries
+// which card (`entry.clarify`, written by the store from the exact path), so this looks nothing up by title and sends
+// no path anywhere. The history module owns the landing - the agent, the turn, the question box - and says its own
+// sentence when the card is older than the store keeps.
+function deliverOpenClarify(seq) {
+  const entry = deliver.entries.find((e) => Number(e.seq) === Number(seq));
+  const card = entry && entry.clarify && typeof entry.clarify === "object" ? entry.clarify : null;
+  if (!card) return false;
+  if (typeof clarifyHistoryOpenCard !== "function") {
+    showBanner("this page cannot open a clarify card: its history module did not load");
+    return false;
+  }
+  // Closed first, so the popover cannot cover the card the landing brings forward.
+  closeDeliverPop();
+  void clarifyHistoryOpenCard(card);
+  return true;
 }
 
 // The last segment of a path or URL, for the row's answer line: what was opened, in the reader's terms.

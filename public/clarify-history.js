@@ -993,6 +993,56 @@ function flashClarifyAgent(thread) {
   }, 120);
 }
 
+// THE STORE ROW A CLICK NAMES, by the card's own key first and by its `seq` second. The popup draws ITEMS (one per
+// question, with every attempt folded behind it), so the `seq` a stored row carries can belong to an attempt rather
+// than to the item on top - and a deliverable's clarify reference names the attempt that presented the file. Both are
+// searched, the key first because it is the identity that survives a re-ask.
+function clarifyHistoryEntryFor(seq, key = "") {
+  const wantSeq = Number(seq) || 0;
+  const wantKey = String(key || "");
+  const attemptsOf = (item) => (Array.isArray(item?.attempts) ? item.attempts.filter((a) => a && typeof a === "object") : []);
+  if (wantKey) {
+    for (const item of clarifyHist.entries) {
+      const hit = [...attemptsOf(item), item].find((e) => String(e?.key || "") === wantKey);
+      if (hit) return hit;
+    }
+  }
+  if (wantSeq) {
+    for (const item of clarifyHist.entries) {
+      const hit = attemptsOf(item).find((e) => Number(e.seq) === wantSeq);
+      if (hit) return hit;
+      if (Number(item.seq) === wantSeq) return item;
+    }
+  }
+  return null;
+}
+
+/**
+ * A DELIVERABLE'S PURPLE MARKER, one card: open the question that presented the file. The reference is the store's own
+ * (`{ key, seq, askedAt, question }`), written when the card asked, so this never searches by a title or a path - the
+ * row already knows which card it came from. The popup's rows are read on its first open, so a page that has not opened
+ * it yet fetches once; a card the store has pruned says so rather than doing nothing.
+ */
+async function clarifyHistoryOpenCard(ref = {}) {
+  const find = () => clarifyHistoryEntryFor(ref?.seq, ref?.key);
+  let hit = find();
+  if (!hit) {
+    try {
+      await clarifyHistoryFetch();
+    } catch {
+      /* the fetch already answered with its own error; the row missing below says the rest */
+    }
+    hit = find();
+  }
+  if (!hit) {
+    if (typeof showBanner === "function") {
+      showBanner("that clarify card is no longer in the history - the panel keeps the newest ones, and this row is older");
+    }
+    return false;
+  }
+  return clarifyHistoryOpenItem(hit.seq);
+}
+
 /**
  * A row press: open the agent that asked, make the turn it asked in the CURRENT page (not just the agent), ring that
  * agent's row purple, and put the question in front of the reader. Returns false only when the row is gone.
@@ -1006,7 +1056,7 @@ function flashClarifyAgent(thread) {
  * rather than by a turn element that does not exist.
  */
 function clarifyHistoryOpenItem(seq) {
-  const entry = clarifyHist.entries.find((e) => Number(e.seq) === Number(seq));
+  const entry = clarifyHistoryEntryFor(seq);
   if (!entry) return false;
   clarifyHistoryClose();
   const C = chCore();

@@ -133,13 +133,27 @@
    sits inside the same button, so it is not a second control and cannot disagree with the first. */
 .deliver-pop .dl-name {
   display: flex; align-items: baseline; gap: 8px;
-  width: 100%; min-width: 0; padding: 0;
+  flex: 1 1 auto; min-width: 0; padding: 0;
   border: none; background: none;
   color: var(--text);
   font: 600 12.5px/1.4 var(--ui);
   text-align: left;
   cursor: pointer;
 }
+/* The title line is the marker (when a question presented this file) plus the row's one Open control. The marker is a
+   few pixels of the panel's own purple: enough to say "you saw this on a question", quiet enough that a 200-row scan
+   still reads the NAMES. Its press opens the card, never the file. */
+.deliver-pop .dl-titleline { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.deliver-pop .dl-clarify {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--violet); border-radius: 4px;
+  background: var(--violet-bg); color: #e6d6ff;
+  font: 700 10px/1.6 var(--term);
+  cursor: pointer;
+}
+.deliver-pop .dl-clarify:hover { background: #2a2044; color: #fff; }
+.deliver-pop .dl-clarify:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 /* The Open tag is DRAWN by the button rather than written into it: a `textContent` read of a row's name has to stay
    the name and nothing else (the row's gate, the copy button and a reader's selection all read that string), and the
    tag is the button's own affordance, not a second thing to click. */
@@ -161,8 +175,11 @@
   font: 10.5px/1.4 var(--term);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.deliver-pop .dl-meta { font: 10.5px/1.4 var(--ui); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deliver-pop .dl-age { color: var(--dimmer); }
+/* The meta line keeps its age IN REACH: the agent/project/task/size text is the part that ellipsizes, and the age is
+   a flex-none tail, so a long thread name can never clip the one number the reviewer asked every row to carry. */
+.deliver-pop .dl-meta { display: flex; min-width: 0; overflow: hidden; font: 10.5px/1.4 var(--ui); color: var(--dim); }
+.deliver-pop .dl-meta-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deliver-pop .dl-age { flex: none; color: var(--dimmer); white-space: nowrap; }
 /* A target the store last failed to find. The click still tries: the file may have been restored. */
 .deliver-pop .dl-gone {
   flex: none; align-self: center;

@@ -67,7 +67,7 @@ window.WMApp.deliverables = {
   deliverMarkActive, paintDeliverAges, deliverKeydown,
   deliverUnseenCount, paintDeliverBadge, deliverMarkSeen,
   deliverOpenTarget, deliverOpenOnServer, deliverTargetName, sayDeliverOpened, sayDeliverWhy, clearDeliverWhy,
-  deliverOpenAgent, deliverOpenWorktree,
+  deliverOpenClarify, deliverOpenAgent, deliverOpenWorktree,
   deliverPollTick, deliverHookStream,
 };
 
