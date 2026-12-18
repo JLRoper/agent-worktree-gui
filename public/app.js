@@ -11552,6 +11552,32 @@ function treeCapSentence(s = state.settings || {}) {
   return `an assistant may hold ${assistant} live tree${assistant === 1 ? "" : "s"} · a turnover branch may hold ${branch} live child tree${branch === 1 ? "" : "s"}`;
 }
 
+// WHICH FILE THE NUMBER CAME FROM (queue row 1230). The server names it per key (`treeCapSources`): the checkout's
+// config.json, a copy moved into the data directory, a PANEL_CONFIG sandbox - and a cap read from anywhere but the
+// checkout is exactly the case where a reader looking at their own file sees the wrong number. The row says the path
+// rather than "config.json", and it says when the copy is not the checkout's.
+function treeCapWhere(s = state.settings || {}) {
+  const src = s.treeCapSources?.perAssistant || s.treeCapSources?.perBranch || null;
+  const file = String(src?.file || "").trim();
+  if (!file) return "";
+  const source = String(src?.source || "").trim();
+  const note =
+    source === "dataDir"
+      ? " (a copy in the data directory, not this checkout's)"
+      : source === "PANEL_CONFIG"
+        ? " (a PANEL_CONFIG file)"
+        : "";
+  return `${file}${note}`;
+}
+
+// WHAT THE SERVER REJECTED, in its own words: the file and the value it would not accept, with the compiled number
+// that stood in its place. Empty on a panel whose caps are the reader's own - a warning about a setting that works is
+// noise.
+function treeCapWarning(s = state.settings || {}) {
+  const list = Array.isArray(s.settingsWarnings) ? s.settingsWarnings : [];
+  return list.length ? String(list[0]) : "";
+}
+
 function paintTreeCapSettings(note = "", bad = false) {
   const stored = {
     assistant: treeCapStored(state.settings, "treeCapPerAssistant", TREE_CAP_ASSISTANT_DEFAULT),
@@ -11569,10 +11595,14 @@ function paintTreeCapSettings(note = "", bad = false) {
   put("tree-cap-branch", stored.branch);
   const preview = $("tree-cap-preview");
   if (!preview) return;
+  const warning = treeCapWarning();
+  const where = treeCapWhere();
   preview.textContent = bad
     ? `NOT SAVED - ${note}. config.json still says: ${treeCapSentence()}.`
-    : `${treeCapSentence()} · set in config.json, so it applies to every browser and survives a restart`;
-  preview.classList.toggle("bad", bad);
+    : warning
+      ? `${treeCapSentence()} · ${warning}`
+      : `${treeCapSentence()} · set in config.json${where ? ` at ${where}` : ""}, so it applies to every browser and survives a restart`;
+  preview.classList.toggle("bad", bad || Boolean(warning));
 }
 
 async function saveTreeCap(patch, label) {

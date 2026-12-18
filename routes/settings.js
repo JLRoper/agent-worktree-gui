@@ -75,9 +75,9 @@ import { chartColumnsFrom } from "../lib/chart-columns.js";
 // them. One validator and one normaliser, the same pair the boot loader uses, so a value this route stores is a value
 // the next boot reads back unchanged.
 import { LOOKS_FIELDS, looksCopy, looksField, looksHeld, looksFrom, describeLooks } from "../lib/looks.js";
-// The live-tree caps' range and the one reading of a stored value. The same module the cut refuses through, so a
-// number this route accepts is the number the next SPAWN meets.
-import { TREE_CAP_MIN, TREE_CAP_MAX, treeCapSettingOf } from "../lib/spawn-check.js";
+// The live-tree caps' range, the one reading of a stored value, and the record a save keeps truthful. The same module
+// the cut refuses through, so a number this route accepts is the number the next SPAWN meets.
+import { TREE_CAP_MIN, TREE_CAP_MAX, treeCapSettingOf, treeCapAccepted } from "../lib/spawn-check.js";
 // The initiative permission tier: the four levels, the value a save may write, and the row the Settings select draws.
 import { INITIATIVE_TIERS, initiativeTierFrom, initiativeTierInfo } from "../lib/initiative-permissions.js";
 import { INITIATIVE_ORDER_MODES, initiativeOrderModeFrom, initiativeOrderModeInfo } from "../lib/initiative-view-order.js";
@@ -847,6 +847,16 @@ export function createSettingsRoutes({
       }
       if (patch.treeCapPerAssistant !== undefined) config.treeCapPerAssistant = patch.treeCapPerAssistant;
       if (patch.treeCapPerBranch !== undefined) config.treeCapPerBranch = patch.treeCapPerBranch;
+      // THE SOURCE RECORD FOLLOWS THE SAVE (queue row 1230): the value this route just wrote is the value in force, so
+      // the record /api/state serves stops warning about it. The OTHER key keeps whatever the boot found - a save of
+      // one cap must not clear a warning about the other, which is still the rejected one in the file.
+      const sources = config.treeCapSources && typeof config.treeCapSources === "object" ? config.treeCapSources : {};
+      config.treeCapSources = {
+        ...sources,
+        ...(patch.treeCapPerAssistant !== undefined ? { perAssistant: treeCapAccepted(sources.perAssistant, patch.treeCapPerAssistant) } : {}),
+        ...(patch.treeCapPerBranch !== undefined ? { perBranch: treeCapAccepted(sources.perBranch, patch.treeCapPerBranch) } : {}),
+      };
+      config.settingsWarnings = [config.treeCapSources.perAssistant?.warning, config.treeCapSources.perBranch?.warning].filter(Boolean);
       const said = [];
       if (patch.treeCapPerAssistant !== undefined) said.push(`${patch.treeCapPerAssistant} live tree${patch.treeCapPerAssistant === 1 ? "" : "s"} per assistant`);
       if (patch.treeCapPerBranch !== undefined) said.push(`${patch.treeCapPerBranch} live child tree${patch.treeCapPerBranch === 1 ? "" : "s"} per turnover branch`);

@@ -214,9 +214,10 @@ import { createHeldReplies } from "./lib/held-replies.js";
 // writes, built here for a turn the PANEL starts (a replayed hold has no page behind it to build them).
 import { inheritAttachments, inheritanceBlock } from "./lib/attachments.js";
 import { pickDock } from "./lib/assistant/config.js";
-// The two live-tree caps: the compiled defaults, the range the reader may set, and the one reading of a stored value.
-// The same module the cut refuses through, so the boot, the settings route and the refusal cannot disagree.
-import { TREE_CAP_PER_ASSISTANT, TREE_CAP_PER_BRANCH, treeCapOrDefault } from "./lib/spawn-check.js";
+// The two live-tree caps: the compiled defaults, the range the reader may set, and the one reading that says WHAT the
+// file held, which number is in force and which file supplied it (`treeCapReading`, served on /api/state beside the
+// caps). The same module the cut refuses through, so the boot, the settings route and the refusal cannot disagree.
+import { TREE_CAP_PER_ASSISTANT, TREE_CAP_PER_BRANCH, treeCapReading } from "./lib/spawn-check.js";
 // The per-assistant task queue's prefix, cut into routes/ (step 8 of docs/reports/module-map-2026-11-07.html). One
 // import and one row in the mount table: the module owns the routes and the wire shape, the Assistant owns the file
 // path and the read-modify-write, and this composition root only hands both of them the transport helpers.
@@ -562,10 +563,15 @@ function loggingSettingsFrom(value) {
 async function loadConfig() {
   // A fresh clone may have no config.json yet: start on defaults and say so, rather than dying.
   let cfg;
+  // WHY the file did not answer, when it did not. The two live-tree caps are read from it, and a stored 6 that is not
+  // in force because the file moved or cannot be parsed is the defect queue row 1230 names: the reader is told which
+  // file did not answer and which compiled number stands in its place, instead of discovering it from a refusal.
+  let configReadError = null;
   try {
     cfg = JSON.parse(await readFile(CONFIG_PATH, "utf8"));
   } catch (e) {
-    log(`no readable config.json (${String((e && e.message) || e)}) — using defaults`);
+    configReadError = String((e && e.message) || e);
+    log(`no readable config.json (${configReadError}) - using defaults`);
     // Default to the folder the panel itself sits in, so a bare clone is immediately useful. Written as an empty
     // list so the fallback is one code path: an unreadable file and an emptied list mean the same board.
     cfg = {};
@@ -631,8 +637,39 @@ async function loadConfig() {
   // the reader's own. A hand-edited value that is not a whole number in range falls back to the default rather than to
   // 0, for the same reason the age threshold does: a typo must never stop every cut, and it must never remove the cap.
   // The settings route refuses a bad value by name before it is stored, so this path is for a file edited by hand.
-  cfg.treeCapPerAssistant = treeCapOrDefault(cfg.treeCapPerAssistant, TREE_CAP_PER_ASSISTANT);
-  cfg.treeCapPerBranch = treeCapOrDefault(cfg.treeCapPerBranch, TREE_CAP_PER_BRANCH);
+  //
+  // AND THE FALLBACK IS NEVER SILENT (queue row 1230). `treeCapReading` names the file this boot read, the value it
+  // rejected and the number that is in force, and that record rides /api/state beside the caps - so a panel serving 4
+  // because config.json says "six", or because the file it expected is not there, says so rather than quietly moving
+  // the reader's 6. It also names WHICH file supplied the number (`source`: PANEL_CONFIG, dataDir or checkout), which
+  // is the fact a reader needs when a cap they did not touch is not the one they set.
+  const capReadings = {
+    perAssistant: treeCapReading({
+      key: "treeCapPerAssistant",
+      value: cfg.treeCapPerAssistant,
+      fallback: TREE_CAP_PER_ASSISTANT,
+      file: CONFIG_PATH,
+      source: CONFIG_FILE.source,
+      present: configReadError === null,
+      readError: configReadError,
+    }),
+    perBranch: treeCapReading({
+      key: "treeCapPerBranch",
+      value: cfg.treeCapPerBranch,
+      fallback: TREE_CAP_PER_BRANCH,
+      file: CONFIG_PATH,
+      source: CONFIG_FILE.source,
+      present: configReadError === null,
+      readError: configReadError,
+    }),
+  };
+  cfg.treeCapPerAssistant = capReadings.perAssistant.inForce;
+  cfg.treeCapPerBranch = capReadings.perBranch.inForce;
+  cfg.treeCapSources = capReadings;
+  // The sentences /api/state carries and the Settings row paints. Empty on the normal case (both keys accepted), so a
+  // reader who never touched the file is not handed a warning about a setting that is behaving.
+  cfg.settingsWarnings = [capReadings.perAssistant.warning, capReadings.perBranch.warning].filter(Boolean);
+  for (const said of cfg.settingsWarnings) log(`live-tree cap: ${said}`);
   cfg.hideOlderDaysIgnored = Object.prototype.hasOwnProperty.call(cfg, "hideOlderThanDays");
   // Which of the worktree chart's columns are drawn, also server-side and for the same reason: the reader can hide a
   // column in any browser and every one of them draws the same chart. The stored value is the columns to HIDE, so a
@@ -3662,6 +3699,14 @@ const settingsOut = () => ({
   // every check, so a save is in force for the very next SPAWN.
   treeCapPerAssistant: config.treeCapPerAssistant,
   treeCapPerBranch: config.treeCapPerBranch,
+  // WHICH FILE SUPPLIED EACH CAP, WHAT IT SAID AND WHAT IS IN FORCE (queue row 1230). The record is per key so the
+  // Settings row can name the file instead of saying "config.json" about a file the reader never opened: a panel
+  // whose cap comes from a config.json moved into the data directory, or one whose stored 6 was rejected for a typo,
+  // would otherwise be indistinguishable from a panel that simply has the default. `settingsWarnings` carries the
+  // sentences for whatever was rejected (empty when both keys are accepted), so a tab opened any time after the boot
+  // reads the same fact the boot logged.
+  treeCapSources: config.treeCapSources || null,
+  settingsWarnings: Array.isArray(config.settingsWarnings) ? config.settingsWarnings.slice() : [],
   // The chart's hidden columns travel with every snapshot for the same reason the age threshold does: the table's
   // header and rows are built from this list, and a page that opened before the setting moved has to agree with it.
   hiddenColumns: config.hiddenColumns,
