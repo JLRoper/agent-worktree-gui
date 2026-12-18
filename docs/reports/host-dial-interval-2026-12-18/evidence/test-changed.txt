@@ -1,0 +1,56 @@
+npm run test:changed - the project's recorded fast gate, on branch 20261218_1456_ASSISTANT-1_hostDialInterval
+at commit c87b7bb3 (feat(fetch): the dial interval is the host's own), 2026-12-18T20:31Z to 20:35Z.
+
+THE FULL LOG IS 1755 LINES AND IS NOT COMMITTED: this file keeps the counts, the runner's own summary line and the
+last 40 lines of output, which is what the report cites. Counted from the full run before it was elided:
+  passing checks (lines starting with a tick): 1413
+  failing checks (lines starting with a cross): 0
+
+--- the runner's own summary ---
+test:changed - 8 changed files against origin/main:
+test:changed - 169 test files name or import the diff (28 by name, 141 by import):
+test:changed - the set is 21297 argv chars; 1 run within 30000: 169 files
+test:changed - 8 file(s) at a time on 16 core(s); --test-force-exit on every file that can take it
+test:changed - 1 file(s) in this batch run without --test-force-exit (they close their own handles)
+test:changed - 169 file(s), 1 batch, 265.0s, exit 0
+
+--- the last 40 lines ---
+✔ end to end: a child rolled into its parent is released against the parent, and refused against origin/main without the record (11832.4143ms)
+✔ nothing to land: a clean tree 0 commits ahead of origin/main and no PR is released (5258.2261ms)
+✔ nothing to land refuses a branch that IS ahead of main, and leaves the tree completely intact (3435.7183ms)
+✔ the count is a number or it is nothing: an unreadable rev-list falls back to the tree-equal diff (1.1439ms)
+✔ refused: the count is unreadable and the trees differ — no delete on an unmeasured branch (0.5072ms)
+✔ an unmeasurable branch refuses rather than passing: no count and no diff is not a 0 (0.2726ms)
+✔ nothing to land does not skip the jobs gate: a live run still holds the tree (0.7149ms)
+✔ a Permission-denied removal is retried, and the third attempt takes the tree (5890.9836ms)
+✔ a removal refused every time names the path and the error, keeps the branch, and records the tree (5212.5094ms)
+✔ only a Permission-denied answer is retried; any other error is one attempt and one sentence (0.4426ms)
+✔ a cleanup remove row that never gets the tree names the path and the error, and the branch survives (4956.2515ms)
+✔ the boot sweep retries a recorded tree, removes it, and clears the record (5844.6028ms)
+✔ a boot sweep that is refused again keeps the tree recorded, with the newest error (6130.8098ms)
+✔ a recorded tree no project owns is dropped with its reason, never removed (3313.3407ms)
+ℹ tests 1410
+ℹ suites 0
+ℹ pass 1406
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 4
+ℹ todo 0
+ℹ duration_ms 263691.7042
+test:changed - 1 file(s) in this batch run without --test-force-exit (they close their own handles)
+✔ every budget the picture shows is the panel's own constant (0.6848ms)
+✔ the model draws the first turn of a session, an ordinary turn and the fourth wake (34.6962ms)
+✔ a maxed fixture fills the sections its caps reserve, and the first turn is the builder's own text (19.535ms)
+✔ the gates move exactly the sections they govern, and nothing else (20.6282ms)
+✔ reading the budget twice does not spend the charter's send, so the next turn still gets the text (22.8552ms)
+✔ an empty queue is an empty section, not a closed gate (20.6825ms)
+✔ the Prompt tab's route answers the model through a real panel (677.434ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1103.7536
+test:changed - 169 file(s), 1 batch, 265.0s, exit 0

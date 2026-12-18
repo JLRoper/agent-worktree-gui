@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Row 1081: the dial pace is the host's own</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e9e7e2; --paper:#121417; --panel:#171a1f; --rule:#2b3038; --muted:#9aa3ad; --accent:#c8a6ff; --accent2:#7ee2a8; --warn:#e5534b; --sunk:#1b1e24; --code:#f0c987; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.58 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:38px 28px 84px; }
+  h1{ font-size:27px; line-height:1.22; margin:0 0 8px; letter-spacing:-.015em; }
+  h2{ font-size:20px; margin:40px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:16px; margin:24px 0 8px; }
+  p{ margin:9px 0; }
+  .kicker{ color:var(--accent); font:12px ui-monospace,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; margin:0 0 8px; }
+  .sub{ color:var(--muted); margin:0 0 18px; max-width:104ch; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:18px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:11px 13px; background:var(--panel); }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr:last-child td{ border-bottom:0; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.13); padding:1px 5px; border-radius:4px; color:var(--code); overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow-x:auto; font:12.3px/1.55 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  pre code{ background:none; padding:0; color:inherit; }
+  .note{ border-left:3px solid var(--accent); padding:7px 0 7px 13px; color:var(--muted); margin:16px 0; }
+  .note b{ color:var(--ink); }
+  .box{ border:1px solid var(--rule); border-radius:10px; padding:15px 17px; margin:20px 0; background:var(--panel); }
+  .box h2,.box h3{ margin-top:0; border:0; padding:0; }
+  .okbox{ border-left:4px solid var(--accent2); }
+  .warnbox{ border-left:4px solid var(--warn); }
+  .small{ font-size:12.5px; color:var(--muted); }
+  .ok{ color:var(--accent2); }
+  .bad{ color:var(--warn); }
+  ul,ol{ padding-left:22px; }
+  li{ margin:5px 0; }
+  nav.toc{ border:1px solid var(--rule); border-radius:10px; padding:12px 16px; background:var(--panel); margin:18px 0 4px; }
+  nav.toc h2{ margin:0 0 6px; border:0; padding:0; font-size:15px; }
+  nav.toc ol{ margin:0; padding-left:20px; columns:2; column-gap:34px; }
+  nav.toc a{ color:var(--ink); text-decoration:none; border-bottom:1px dotted var(--rule); }
+</style>
+</head>
+<body>
+<main>
+
+<p class="kicker">agent-worktree-gui - row 1081 - the dial interval</p>
+<h1>Six seconds on the host that resets, four hundred milliseconds everywhere else</h1>
+<p class="sub">PR 1370 (3.21.0) paced the fetch loop and its transient retry through a per-host dial gate, and PR 1372
+(3.23.0) put the <code>ls-remote</code> branch read on the same gate. Both used ONE interval for every host: 400 ms,
+which is about 150 new SSH connections a minute. git.sefl.com (10.243.19.152:22) accepts about eighteen to twenty a
+minute and then resets at the banner, so a 131-project sweep at 400 ms is a 52-second burst that is still cut. This page
+records the interval moving onto the HOST record (6000 ms for <code>sefl-bitbucket</code>, 400 ms left as the fleet
+default), the fetch pass's budget growing to fit the sweep those paces make legitimate (131 projects at 6 s is 786 s,
+inside the 1800 s cycle), the paced runs that prove it (46 dials, zero resets, zero kex failures), and the plain statement
+of what the interval still does not cover.</p>
+
+<div class="cards">
+  <div class="card"><b>46</b><span>new SSH dials in two paced runs, both at the shipped 6 s</span></div>
+  <div class="card"><b class="ok">0</b><span>connection resets and zero kex failures across both runs</span></div>
+  <div class="card"><b>6000 ms</b><span>run B's slot gaps 5986 to 6012 ms, mean 6000, ten dials a minute</span></div>
+  <div class="card"><b>786 s</b><span>a 131-project sweep, inside the 1800 s fetch cycle</span></div>
+</div>
+
+<p class="small">Measured 2026-12-18, 20:06:40Z to 20:18:55Z, on host MISLWX189, against git.sefl.com from the
+<code>sefl-bitbucket</code> host record. Code under test: the branch commit <code>c87b7bb3</code> (main <code>4d110542</code>, panel 3.23.0, plus this change).
+The branch was rebased onto main <code>59f023f0</code> (3.23.1) after the measurement, and the three files the runs
+import are byte-identical at both commits - <code>lib/scheduler.js</code> <code>862fa11e</code>,
+<code>lib/hosts.js</code> <code>e32c8118</code>, <code>hosts.seed.json</code> <code>a8c6eac4</code>. The live panel was
+NOT restarted for the measurement: it ran build <code>62afd77633e5</code>, booted 2026-12-18T19:14:25Z, the whole time.
+<code>~/.ssh/config</code> was not touched, <code>fetchSeconds</code> was not changed, and no repository remote was
+changed.</p>
+
+<nav class="toc">
+<h2>Contents</h2>
+<ol>
+  <li><a href="#verdict">Verdict</a></li>
+  <li><a href="#gap">The gap: 400 ms is 150 a minute</a></li>
+  <li><a href="#change">The change, in four files</a></li>
+  <li><a href="#book">Why the host book and not config.json</a></li>
+  <li><a href="#budget">The pass arithmetic: 786 s inside 1800 s</a></li>
+  <li><a href="#proof">The paced runs</a></li>
+  <li><a href="#covers">What the interval covers now, and what it does not</a></li>
+  <li><a href="#suite">The suite</a></li>
+  <li><a href="#evidence">Evidence files</a></li>
+</ol>
+</nav>
+
+<h2 id="verdict">1. Verdict</h2>
+
+<div class="box okbox">
+<h3>The interval is per host, and the host that resets names its own</h3>
+<p><code>sefl-bitbucket</code> carries <code>dialIntervalMs: 6000</code> in <code>hosts.seed.json:40</code>. The seed is
+merged with the reader's live host file per host id by <code>lib/hosts.js</code> <code>mergeDocs</code>, so every install
+that has never written a <code>sefl-bitbucket</code> record of its own - this one included - picks the number up without
+editing a file. Every host that names no interval still gets 400 ms (<code>lib/scheduler.js:74</code>
+<code>HOST_DIAL_INTERVAL_MS</code>), which is what leaves github and any host nobody has measured at the pace they had.</p>
+<p>The gate keeps its O(1) shape: one <code>Map</code> entry per host key, one awaited delay for a dial that arrives
+early, no polling and no process. Hosts are still resolved separately, so a 6 s host never queues a 400 ms host behind
+it.</p>
+</div>
+
+<p>Two measured consequences, in the order they matter:</p>
+<ul>
+  <li><b>Pacing.</b> 46 dials at the shipped interval, zero <code>Connection reset by peer</code>, zero
+  <code>kex_exchange_identification</code>, and slot gaps of 5986 to 6012 ms where the gate was free (section 6).</li>
+  <li><b>Coverage.</b> 131 projects at 6 s is 786 s, 43.7% of the 1800 s fetch cycle. The pass's own budget is now sized
+  from that cost instead of a flat 60 s, which would have dialled ten projects and left 121 unfetched (section 5).</li>
+</ul>
+
+<h2 id="gap">2. The gap: 400 ms is 150 a minute</h2>
+
+<p>The ssh-fetch-burst report (<code>docs/reports/ssh-fetch-burst-2026-12-18/</code>, in the sshFetchBurstResearch tree)
+measured what the host takes: 17 SSH-only connections clean in 12.6 s, then a reset at #18, every probe for the next 45 s
+reset, first success at +62 s. That is a tolerance of roughly 18 to 20 new connections a minute.</p>
+
+<table>
+  <tr><th>pace</th><th class="n">dials a minute</th><th class="n">131-project sweep</th><th>against a host that takes 18 to 20 a minute</th></tr>
+  <tr><td>400 ms (before, every host)</td><td class="n">150</td><td class="n">52.4 s</td><td class="bad">six to eight times the tolerance: the burst that is cut</td></tr>
+  <tr><td>6000 ms (now, git.sefl.com)</td><td class="n">10</td><td class="n">786 s</td><td class="ok">half the tolerance, and the half that is left is the ls-remote dials'</td></tr>
+</table>
+
+<p>Six seconds rather than the three the measurement alone would allow, because the gate is SHARED: the fetch pass's
+dial, its transient retry, and the <code>git ls-remote --heads</code> a branch cell asks for on a PR-list refresh all
+take the same per-host key (<code>lib/project.js:185</code> hands the scheduler's <code>dialGate</code> to the read). Ten
+dials a minute is the budget for all three kinds together, which leaves the host the other ten.</p>
+
+<p>The gap is not theoretical, and it is not only in the research tree. The panel that was running while this was
+measured booted at 2026-12-18T19:14:25Z and its boot fetch pass, at 400 ms, reset four remotes inside three seconds -
+<code>evidence/api-build-before.json</code>, the <code>remotes.held</code> block it serves on <code>/api/build</code>:</p>
+
+<pre><code>n8n-pipelines        kex_exchange_identification: read: Connection reset by peer   19:14:43.756Z
+oauth2-multi         kex_exchange_identification: read: Connection reset by peer   19:14:42.645Z
+picture-manager-web  kex_exchange_identification: read: Connection reset by peer   19:14:44.431Z
+web-service-multi    kex_exchange_identification: read: Connection reset by peer   19:14:45.799Z</code></pre>
+
+<h2 id="change">3. The change, in four files</h2>
+
+<table>
+  <tr><th>file</th><th>what changed</th></tr>
+  <tr><td><code>hosts.seed.json:40</code></td><td><code>"dialIntervalMs": 6000</code> on the <code>sefl-bitbucket</code> record, and the file's own note says the field exists. The seed reaches an existing install through the merge, never by an edit.</td></tr>
+  <tr><td><code>lib/hosts.js:656</code></td><td><code>dialIntervalMs(hosts, hostId)</code>: the host's own number, or <code>null</code> when the record names none. <code>0</code> is read as "no gate for this host"; a value that is not a non-negative number is declined rather than guessed. <code>validateHostRecord</code> refuses a bad value by name (<code>lib/hosts.js:118</code>), and <code>Hosts.state()</code> serves the resolved number on <code>/api/hosts</code> so the pace is visible without reading a file.</td></tr>
+  <tr><td><code>lib/scheduler.js:96</code></td><td><code>hostDialInterval(hosts, cfg, key)</code>: the host record's number, then <code>fetchHostIntervalMs</code>, then <code>fetchRetryMs</code>, then 400. <code>dialGate</code> (<code>:404</code>) reads it per key, so the stamp in <code>hostDialAt</code> advances by THAT host's pace.</td></tr>
+  <tr><td><code>lib/scheduler.js:559</code> and <code>:573</code></td><td><code>pacedQueueMs</code> and <code>passBudgetMs</code>: the pass deadline is the larger of <code>fetchPassSeconds</code> and what the queue costs at the paces its hosts are given, capped at the fetch cycle. <code>fetchPass</code> takes its <code>stopAt</code> from it (<code>:627</code>).</td></tr>
+</table>
+
+<p>The gate's own shape is unchanged: the claim is written before the await, so two lanes cannot read the same stamp,
+and the map is keyed per host, so one host's wait is invisible to another. The one difference is that the number the
+stamp advances by is now looked up per key instead of read once from the config.</p>
+
+<h3>The tests that hold it</h3>
+<p><code>test/fetch-host-gate.test.js</code> grows two assertions and keeps its three: the shipped seed's own document
+gives <code>sefl-bitbucket</code> 6000 and <code>github</code> 400, a flat configured 400 does NOT unpace the host that
+names its own, <code>0</code> turns the gate off, a value that is not a number is no pace (<code>:117</code>);
+<code>passBudgetMs</code> is 786 000 ms for the row's fleet and is capped at the cycle (<code>:208</code>); and the pass
+takes its deadline from it - a deadline already gone dials nothing, one far ahead dials the whole queue (<code>:229</code>).
+That last one is red on the flat deadline this change replaced (<code>actual: 8, expected: 0</code>).</p>
+
+<h2 id="book">4. Why the host book and not config.json</h2>
+
+<p>The row allowed either shape: extend <code>fetchHostIntervalMs</code> to a per-host map, or put the field in the host
+book. The host book wins on three counts, and the third is the one that decided it.</p>
+
+<ol>
+  <li><b>It is a fact about the host.</b> <code>lib/hosts.js</code>'s own rule is that a host record is data and a host
+  nobody has seen yet is mapped by adding a record, never by a patch. How many handshakes a host accepts belongs beside
+  its links, its api block and its landing doctrine, not in the scheduler's config.</li>
+  <li><b>Nothing else has to be edited.</b> The live host file on this box
+  (<code>&lt;stateDir&gt;/hosts.json</code>) carries project mappings and no host records at all, so the seed's record is
+  the record in force. The live <code>config.json</code> names none of <code>fetchHostIntervalMs</code>,
+  <code>fetchRetryMs</code> or <code>fetchPassSeconds</code> either (only <code>fetchSeconds: 1800</code>), so the next
+  boot takes the seed's 6000 for this host and 400 for the rest with nothing edited. A config map would have had to be
+  written into <code>config.json</code> on every install, and a panel restart is what makes a config edit take effect -
+  which this row forbids.</li>
+  <li><b>The flat number must not win.</b> <code>config.example.json:18</code> ships
+  <code>"fetchHostIntervalMs": 400</code>. That value is a copy of the old default, not a statement that git.sefl.com
+  should be dialled 150 times a minute. If the configured number beat the host record, every install carrying that line
+  would keep the exact defect this row exists to fix. So the order is: the host's own number, then the configured fleet
+  pace, then the old retry pause, then 400.</li>
+</ol>
+
+<p>An install that wants a different pace for the host edits one field in its live host file; the file is re-read within
+1.5 s (<code>lib/hosts.js</code> <code>hostsDoc</code>), so no restart is involved. <code>docs/hosts.md:63</code> documents
+the field, its default and its place in the order.</p>
+
+<h2 id="budget">5. The pass arithmetic: 786 s inside 1800 s</h2>
+
+<p>The interval alone would have made the change worse, not better. <code>fetchPass</code> stops starting work at
+<code>stopAt = now + fetchPassSeconds</code>, and <code>fetchPassSeconds</code> defaulted to 60 s. At 400 ms that budget
+never bound (131 dials took 52 s); at 6 s it binds at the tenth dial, and the pass's only two callers are the boot and the
+reader's <b>Fetch remotes</b> button - there is no later timer that would pick the other 121 projects up. The budget is
+therefore sized from the queue:</p>
+
+<pre><code>pacedMs   = sum over the queue of hostDialInterval(host of the project)      # 131 x 6000 = 786 000 ms
+budgetMs  = min( max(fetchPassSeconds * 1000, pacedMs), fetchSeconds * 1000 )  # min(max(60 000, 786 000), 1 800 000)
+          = 786 000 ms</code></pre>
+
+<table>
+  <tr><th>queue</th><th class="n">paced cost</th><th class="n">configured</th><th class="n">cycle</th><th class="n">budget</th><th>why</th></tr>
+  <tr><td>131 on git.sefl.com</td><td class="n">786 s</td><td class="n">60 s</td><td class="n">1800 s</td><td class="n">786 s</td><td>the row's own fleet: the paces make the sweep legitimate, so the deadline admits it</td></tr>
+  <tr><td>131 on git.sefl.com</td><td class="n">786 s</td><td class="n">900 s</td><td class="n">1800 s</td><td class="n">900 s</td><td>a configured budget is a floor, so an install that raised it keeps its number</td></tr>
+  <tr><td>131 on git.sefl.com</td><td class="n">786 s</td><td class="n">60 s</td><td class="n">600 s</td><td class="n">600 s</td><td>a sweep still cannot outlive the cycle that made the queue due; the rest stay due</td></tr>
+  <tr><td>131 sefl + 20 github</td><td class="n">794 s</td><td class="n">60 s</td><td class="n">1800 s</td><td class="n">794 s</td><td>one lane dials one repo at a time, so the hosts' chains add up (an upper bound, and safe)</td></tr>
+  <tr><td>20 unmapped</td><td class="n">8 s</td><td class="n">60 s</td><td class="n">1800 s</td><td class="n">60 s</td><td>a fleet the old budget already covered is unchanged</td></tr>
+</table>
+
+<p class="small">Every row but the last is asserted in <code>test/fetch-host-gate.test.js:208</code>. The sum carries one
+interval of margin by construction: N dials need N-1 intervals, so the tightest chain the gate can run still lands inside
+the sum.</p>
+
+<p>786 s is 43.7% of the 1800 s cycle, leaving 1014 s of headroom. The pass ends when the queue is empty, so a fleet that
+is faster than its budget never spends it. Two consequences worth naming rather than discovering:</p>
+
+<ul>
+  <li><b>A boot pass now runs for up to 13 minutes on this fleet</b>, dialling one repo every six seconds with four lanes
+  waiting in the gate. That is 0.17 git children a second - less than the 2.5 a second the 400 ms gate spawned - so the
+  cost to the box went DOWN while the wall time went up.</li>
+  <li><b>A second pass is refused while one is running</b> (<code>lib/scheduler.js</code> <code>if (this.fetching)
+  return</code>), so a <b>Fetch remotes</b> press during the boot sweep does nothing. That guard predates this row (it was
+  a 60 s window before, now a 13 min one) and is not changed here; it is named in section 7 as a follow-up.</li>
+</ul>
+
+<h2 id="proof">6. The paced runs</h2>
+
+<p>Both runs used the SHIPPED code path and the SHIPPED numbers: <code>maybeFetch</code> from this tree, a config with no
+<code>fetchHostIntervalMs</code> and no <code>fetchRetryMs</code> at all, so the pace is whatever the host book says. The
+script prints the number it resolved before its first dial, and every row of both TSVs carries
+<code>interval 6000</code>:</p>
+
+<pre><code>host key sefl-bitbucket - book dialIntervalMs 6000 - gate interval 6000ms - 115 checkouts</code></pre>
+
+<h3>Run A - 26 dials, 2026-12-18T20:06:40Z to 20:09:48Z (187 s)</h3>
+<pre><code> 1 LibSeflNews                  OK  slot-gap     0ms  gate-wait     1ms  dial  2831ms
+ 2 LibSeflSQL                   OK  slot-gap  6010ms  gate-wait  3178ms  dial  1469ms
+ 3 LibSeflSQLMetadata           OK  slot-gap  5996ms  gate-wait  4527ms  dial  2056ms
+ ...
+10 ai-pipeline-factory          OK  slot-gap 15736ms  gate-wait     1ms  dial  1683ms   (after a 15.7 s dial)
+11 ai-pipeline-factory.citdev.. FAILED slot-gap  6003ms  gate-wait  4320ms  dial 20032ms   20 s bound, transfer cut
+ ...
+25 docker-web-environment       FAILED slot-gap  6007ms  gate-wait  4190ms  dial 20035ms   20 s bound, transfer cut
+26 documentretrieval            OK  slot-gap 20036ms  gate-wait     0ms  dial  2124ms
+--- paced-6s: 24/26 OK, 0 reset(s), 26 git children, elapsed 190.0s</code></pre>
+
+<p><b>Zero resets, zero kex failures.</b> The two failures are not the handshake: both dials took exactly the shipped 20 s
+fetch bound and were cut in the TRANSFER, with the post-quantum warning as the last line rather than a banner reset.
+<code>ai-pipeline-factory.citdev-2026-12-09</code> caught up on a second fetch in 4.4 s;
+<code>docker-web-environment</code> answers the handshake and then drops the pack transfer
+(<code>fetch-pack: unexpected disconnect while reading sideband packet</code>, <code>fatal: early EOF</code>) on a repo
+whose local pack is 120 KiB - a per-repo transfer problem that a slower dial interval does not fix and this row does not
+claim to. Neither is a <code>Connection reset by peer</code> and neither is a <code>kex_exchange_identification</code>
+failure.</p>
+
+<h3>Run B - 20 dials, 2026-12-18T20:17:01Z to 20:18:55Z (114 s)</h3>
+<pre><code>--- paced-6s-b: 20/20 OK, 0 reset(s), 20 git children, elapsed 116.1s, achieved 10.3 dials/min,
+    slot gaps 5986 to 6012ms (mean 6000), gate 6000ms</code></pre>
+
+<p>Ten point three dials a minute against the ten the interval names, and every gap inside 26 ms of 6000. That is the
+number the host sees: two new connections, six seconds apart, for as long as the sweep lasts.</p>
+
+<table>
+  <tr><th>run</th><th class="n">dials</th><th class="n">answered</th><th class="n">resets</th><th class="n">kex failures</th><th class="n">gap min</th><th class="n">gap max</th><th class="n">achieved</th></tr>
+  <tr><td>A</td><td class="n">26</td><td class="n">24</td><td class="n ok">0</td><td class="n ok">0</td><td class="n">5990 ms</td><td class="n">20036 ms</td><td class="n">7.6 / min</td></tr>
+  <tr><td>B</td><td class="n">20</td><td class="n">20</td><td class="n ok">0</td><td class="n ok">0</td><td class="n">5986 ms</td><td class="n">6012 ms</td><td class="n">10.3 / min</td></tr>
+</table>
+
+<p class="small">A's wider gaps (15736, 20033, 20036 ms) are the serial harness: the next dial cannot start before the
+previous one's git has returned, so a 15 s or a 20 s dial shows up in the next slot gap. B has none because no dial in it
+was slow. Of A's 25 spacings, 22 are between 5990 and 6012 ms (mean 6001).</p>
+
+<h2 id="covers">7. What the interval covers now, and what it does not</h2>
+
+<p><b>Covered.</b> Every new SSH dial the panel makes through the scheduler's gate, on one per-host budget:</p>
+<ul>
+  <li>the fetch pass's <code>git fetch</code> (<code>lib/scheduler.js:483</code>, gated at <code>:492</code>);</li>
+  <li>the transient retry behind it (<code>lib/scheduler.js:509</code>), which is a new dial and takes the host's next slot;</li>
+  <li>the <code>git ls-remote --heads</code> the branch cell asks for on a PR-list refresh (<code>lib/project.js:185</code>),
+  which takes the same key, so a 131-project refresh queues on the same six seconds rather than beside them.</li>
+</ul>
+
+<p><b>Not covered - named as after-items, not done here.</b></p>
+<ul>
+  <li><b>The cut-time fresh-base fetch</b> (<code>lib/fresh-base.js:201</code> and <code>:236</code>): the fetch a
+  <b>cut from remote</b> runs before it compares the checkout with its upstream. It is one connection per cut, priced at
+  25 s, and it does not go through the gate. A cut made during a sweep is a seventh connection in that minute.</li>
+  <li><b>The push verifier's ls-remote poll</b> (<code>server.js:2994</code>): the read that proves an auto-allowed push
+  actually reached the remote. One connection per push, priced at 12 s, ungated, so a landing burst of pushes is not
+  paced by this interval either.</li>
+  <li><b>A forced pass is refused while a pass is running</b> (<code>if (this.fetching) return</code>): with a 13 minute
+  boot sweep, a reader's <b>Fetch remotes</b> press inside that window is a no-op rather than a queue. Pre-existing
+  behaviour, made more visible by the longer pass, and not changed here.</li>
+</ul>
+
+<h2 id="suite">8. The suite</h2>
+
+<p><code>npm run test:changed</code> - the project's recorded fast gate - over the 169 files whose text or imports reach
+this diff (every importer of <code>lib/hosts.js</code> is in it, which is most of the suite):</p>
+
+<pre><code>$ npm run test:changed
+test:changed - 8 changed files against origin/main:
+test:changed - 169 test files name or import the diff (28 by name, 141 by import):
+test:changed - 169 file(s), 1 batch, 265.0s, exit 0
+
+1413 passing checks, 0 failing, counted from the full 1755-line log
+(the log is elided to its counts, the runner's summary lines and its last 40 lines:
+evidence/test-changed.txt)</code></pre>
+
+<p><code>npm run verify:row-chips</code>, the project's recorded verify step: <b>167 checks, 0 failed</b>.</p>
+
+<p class="small">One test file the change reached for its own sake: <code>test/fetch-robustness.test.js</code> drives
+<code>fetchPass</code> through a bare fake, and the fake now carries <code>Scheduler.prototype</code> like the other
+fake in that file already did - <code>fetchPass</code> asks the prototype for <code>passBudgetMs</code>, which a plain
+object does not have. That was the only red the change caused, and it is in the diff.</p>
+
+<h2 id="evidence">9. Evidence files</h2>
+
+<table>
+  <tr><th>file</th><th>what it is</th></tr>
+  <tr><td><code>evidence/dial-paced.mjs</code></td><td>The run: shipped <code>maybeFetch</code> and shipped <code>dialGate</code> imported from the tree given on the command line, no pace in the config, one row per git child.</td></tr>
+  <tr><td><code>evidence/dial-paced-6s.tsv</code></td><td>Run A, 26 rows: slot ts, tag, seq, repo, result, slot gap ms, gate wait ms, dial ms, children, gate key, interval ms, note.</td></tr>
+  <tr><td><code>evidence/dial-paced-6s-console.txt</code></td><td>Run A's console, including the resolved interval line and the summary.</td></tr>
+  <tr><td><code>evidence/dial-paced-6s-b.tsv</code></td><td>Run B, 20 rows, same columns.</td></tr>
+  <tr><td><code>evidence/dial-paced-6s-b-console.txt</code></td><td>Run B's console.</td></tr>
+  <tr><td><code>evidence/api-build-before.json</code></td><td><code>/api/build</code> from the live panel while this was written: four remotes held on a kex reset from its own boot pass at 19:14:42 to 19:14:45Z. The capture is the panel's <code>remotes</code> block with each project's drive-letter path reduced to its repository name, which the repo's absolute-paths gate requires and which is said in the file's own <code>_note</code>; every other field is as served.</td></tr>
+  <tr><td><code>evidence/test-changed.txt</code></td><td>The changed suite's counts, the runner's own summary lines and the last 40 lines of its output; the full 1755-line log was elided rather than committed.</td></tr>
+</table>
+
+<p class="small">Frozen at the version it measured: agent-worktree-gui 3.24.0, branch
+<code>20261218_1456_ASSISTANT-1_hostDialInterval</code>, commit <code>31a275bc</code>, which carries the tree the runs
+dialled (commit <code>c87b7bb3</code> before the rebase onto 3.23.1; the same blobs). A later main is a new report, not
+an edit to this one.</p>
+
+</main>
+</body>
+</html>

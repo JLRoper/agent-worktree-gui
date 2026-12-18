@@ -1,0 +1,64 @@
+{
+ "_note": "The remotes block of GET /api/build from the live panel, 2026-12-18T20:05:44Z, with each project's drive-letter path reduced to its repository name (tools/absolute-paths.mjs refuses a committed drive-letter path, and the path is not what this evidence is about). Every other field is as the panel served it.",
+ "capturedAtUtc": "2026-12-18T20:05:44Z",
+ "panel": {
+  "build": "62afd77633e5",
+  "bootedAt": "2026-12-18T19:14:25.430Z",
+  "uptimeSeconds": 3166
+ },
+ "remotes": {
+  "pass": 1,
+  "backoffPasses": 6,
+  "maxBackoffPasses": 24,
+  "held": [
+   {
+    "project": "n8n-pipelines",
+    "remote": "origin",
+    "failures": 1,
+    "reason": "kex_exchange_identification: read: Connection reset by peer\r\nConnection reset by 10.243.19.152 port 22\r\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access righ",
+    "windowPasses": 6,
+    "skipUntilPass": 8,
+    "skippedPasses": 0,
+    "held": true,
+    "passesLeft": 7,
+    "lastFailedAt": "2026-12-18T19:14:43.756Z"
+   },
+   {
+    "project": "oauth2-multi",
+    "remote": "origin",
+    "failures": 1,
+    "reason": "kex_exchange_identification: read: Connection reset by peer\r\nConnection reset by 10.243.19.152 port 22\r\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access righ",
+    "windowPasses": 6,
+    "skipUntilPass": 8,
+    "skippedPasses": 0,
+    "held": true,
+    "passesLeft": 7,
+    "lastFailedAt": "2026-12-18T19:14:42.645Z"
+   },
+   {
+    "project": "picture-manager-web",
+    "remote": "origin",
+    "failures": 1,
+    "reason": "kex_exchange_identification: read: Connection reset by peer\r\nConnection reset by 10.243.19.152 port 22\r\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access righ",
+    "windowPasses": 6,
+    "skipUntilPass": 8,
+    "skippedPasses": 0,
+    "held": true,
+    "passesLeft": 7,
+    "lastFailedAt": "2026-12-18T19:14:44.431Z"
+   },
+   {
+    "project": "web-service-multi",
+    "remote": "origin",
+    "failures": 1,
+    "reason": "kex_exchange_identification: read: Connection reset by peer\r\nConnection reset by 10.243.19.152 port 22\r\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access righ",
+    "windowPasses": 6,
+    "skipUntilPass": 8,
+    "skippedPasses": 0,
+    "held": true,
+    "passesLeft": 7,
+    "lastFailedAt": "2026-12-18T19:14:45.799Z"
+   }
+  ]
+ }
+}

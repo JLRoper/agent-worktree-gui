@@ -1,0 +1,26 @@
+1797624400958	paced-6s	1	LibSeflNews	OK	0	1	2831	1	sefl-bitbucket	6000	
+1797624406968	paced-6s	2	LibSeflSQL	OK	6010	3178	1469	1	sefl-bitbucket	6000	
+1797624412964	paced-6s	3	LibSeflSQLMetadata	OK	5996	4527	2056	1	sefl-bitbucket	6000	
+1797624418967	paced-6s	4	LibSeflTagHandlers	OK	6003	3946	2090	1	sefl-bitbucket	6000	
+1797624424968	paced-6s	5	LibSeflWebsiteMenu	OK	6001	3910	2137	1	sefl-bitbucket	6000	
+1797624430966	paced-6s	6	LibWebServices	OK	5998	3860	2921	1	sefl-bitbucket	6000	
+1797624436957	paced-6s	7	Menu	OK	5991	3069	2052	1	sefl-bitbucket	6000	
+1797624442967	paced-6s	8	ai-development-factory	OK	6010	3958	1913	1	sefl-bitbucket	6000	
+1797624448971	paced-6s	9	ai-development-factory.citdev-2026-12-09	OK	6004	4090	15735	1	sefl-bitbucket	6000	
+1797624464707	paced-6s	10	ai-pipeline-factory	OK	15736	1	1683	1	sefl-bitbucket	6000	
+1797624470710	paced-6s	11	ai-pipeline-factory.citdev-2026-12-09	FAILED	6003	4320	20032	1	sefl-bitbucket	6000	** The server may need to be upgraded. See https://openssh.com/pq.html
+1797624490743	paced-6s	12	ai-pipeline-gui	OK	20033	1	2194	1	sefl-bitbucket	6000	
+1797624496747	paced-6s	13	authentication-lib	OK	6004	3810	1690	1	sefl-bitbucket	6000	
+1797624502753	paced-6s	14	batchemailhandler	OK	6006	4315	1845	1	sefl-bitbucket	6000	
+1797624508743	paced-6s	15	batchhandlers	OK	5990	4144	1680	1	sefl-bitbucket	6000	
+1797624514746	paced-6s	16	batchoperations	OK	6003	4323	1998	1	sefl-bitbucket	6000	
+1797624520758	paced-6s	17	batchseflreports	OK	6012	4014	2207	1	sefl-bitbucket	6000	
+1797624526752	paced-6s	18	batchtablemaintenance	OK	5994	3787	2397	1	sefl-bitbucket	6000	
+1797624532757	paced-6s	19	cluster-file-server-lib	OK	6005	3608	1646	1	sefl-bitbucket	6000	
+1797624538752	paced-6s	20	copilot-agent	OK	5995	4349	1684	1	sefl-bitbucket	6000	
+1797624544746	paced-6s	21	copilot-skill	OK	5994	4310	1695	1	sefl-bitbucket	6000	
+1797624550753	paced-6s	22	cors-service	OK	6007	4312	1783	1	sefl-bitbucket	6000	
+1797624556744	paced-6s	23	dal-core-lib	OK	5991	4208	2565	1	sefl-bitbucket	6000	
+1797624562746	paced-6s	24	delay-code-handler	OK	6002	3437	1816	1	sefl-bitbucket	6000	
+1797624568753	paced-6s	25	docker-web-environment	FAILED	6007	4190	20035	1	sefl-bitbucket	6000	** The server may need to be upgraded. See https://openssh.com/pq.html
+1797624588789	paced-6s	26	documentretrieval	OK	20036	0	2124	1	sefl-bitbucket	6000	
