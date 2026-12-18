@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-18, queue row 1217">
+<title>The turnover branch is checked, not remembered - row 1217</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 30px 60px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 30px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+</style>
+</head>
+<body>
+<main>
+<h1>The turnover branch is a fact the panel checks, not a name it remembers</h1>
+<p class="prov">Queue row 1217. Frozen against the branch that carries version <b>3.6.8</b> (cut from origin/main at 3.6.7). Measured in the worktree <code>20261217_2158_KEY-741984_turnoverRef</code> on 2026-12-18.</p>
+
+<h2>The defect, and the live case</h2>
+<p>GET /api/state reported <code>turnoverBranch: "20261203_2250_KEY-741984_cleanupTurnoverDrop"</code> for agent-worktree-gui while <code>git branch --list 20261203_2250_KEY-741984_cleanupTurnoverDrop</code> answered nothing. The board advertised a turnover a SPAWN could not cut from. At 03:02:12Z the registry prune dropped the name (<code>server.out.log</code> line 95: "dropped 20261203_2250_KEY-741984_cleanupTurnoverDrop (no key)"), which stopped the offer but threw away the fact: no reason, no sha, and a renamed branch would have been lost with the name.</p>
+
+<h2>What changed</h2>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>lib/turnover-ref.js</code>:65</td><td>The pure rule. A name that resolves is live (local or remote, with its sha); a name that does not resolve but whose recorded tip is the tip of exactly one branch was renamed; anything else is absent with the sha it carried and a reason. <code>turnoverView</code>:180 offers only resolvable branches and carries <code>turnoverAbsent</code> / <code>turnoverRenamed</code>. <code>reflogRename</code>:235 reads git's own <code>Branch: renamed ...</code> line when several branches share the tip.</td></tr>
+<tr><td><code>lib/turnover-tips.js</code></td><td>The persisted tip book (<code>state/turnover-tips.json</code>): the sha each name last resolved to, written atomically and only when it moves. This is the only answer git keeps no longer.</td></tr>
+<tr><td><code>lib/turnover-prune.js</code>:61</td><td>A dead entry the panel SAW LIVE is kept and reported absent (queue row 1217); only a name that never resolved while the panel watched is dropped. <code>readTurnoverRefs</code>:99 now returns each ref's sha.</td></tr>
+<tr><td><code>server.js</code>:2628</td><td><code>checkTurnoverRefs</code> resolves every entry on the project pass (30s clock, one shared <code>for-each-ref</code>), records tips, follows a rename in the registry, and stamps <code>turnoverRef</code> on the board record. <code>withTurnoverRefs</code>:5724 applies the checked view to <code>/api/state</code> and the board frame.</td></tr>
+<tr><td><code>lib/project-turnover.js</code>:608</td><td><code>turnoverLookup</code> takes the <code>turnoverRef</code> stamp: a cut never starts from a branch the check found absent, and follows one it found renamed.</td></tr>
+<tr><td><code>public/board-scaffold.js</code>:719</td><td>The chip says "absent" with the tip and reason in its tooltip; the settings bar still shows the stored name so the reader can remove it, with the absence said beside the rows.</td></tr>
+</table>
+
+<h2>The three reads, proved in a temporary repository</h2>
+<p><code>test/turnover-ref.test.js</code>, 15/15 pass (34s). The fixture is a real git repository under the temp directory, booted twice through <code>tools/panel-testkit.mjs</code>; the reads are the panel's own <code>GET /api/state</code>.</p>
+<pre>READ 1 (live)     turnoverBranches = gone, keep, ren, same   turnoverBranch = keep   turnoverAbsent = []
+                  keep sha = &lt;rev-parse keep&gt;               turnoverRef.checkedAt present
+BRANCHES MUTATED  git branch -D gone; git branch -m ren ren2; git branch -m same same2
+READ 2 (deleted)  turnoverBranches = keep, ren2, same2      gone is NOT offered
+                  turnoverAbsent = [{ branch: "gone", sha: &lt;rev-parse gone&gt;,
+                    reason: "no current branch carries its last recorded tip ..." }]
+READ 3 (renamed)  turnoverRenamed = [[ren, ren2], [same, same2]]
+                  config.json row now names ren2 and same2 (the registry followed the rename)</pre>
+<p><b>Why both renames are covered:</b> <code>ren</code> carried its own commit, so its recorded tip names <code>ren2</code> uniquely (the sha rule). <code>same</code> shared its commit with <code>twin</code>, so the sha alone could not tell which branch the rename became; git's reflog line named <code>same2</code> (<code>reflogRename</code>). A shared tip with no reflog evidence is reported absent and lists the candidates, never guessed.</p>
+
+<h2>The live case now</h2>
+<p>On the running panel the deleted <code>cleanupTurnoverDrop</code> is no longer in the project's registry (pruned at 03:02:12Z, before this fix), so the state read no longer names it; the first offered entry is a live branch. A branch deleted AFTER this landing keeps its registry entry, its last sha in the tip book, and reads absent with the reason. A sandbox boot of this branch against the same repo answers the deleted case exactly as the fixture does.</p>
+
+<h2>What is not proven</h2>
+<p class="warn"><code>npm run verify:row-chips</code> (the recorded browser gate) and <code>npm run test:changed</code> (a 297-file set, 2 runs) were NOT run in this turn: the budget ran out while the change was being committed and the PR opened. The resolver, the view, the tip book and the prune rule are proved by the two suites above; the chip and bar rendering is covered only by source-level tests, not by the browser gate. <code>test/turnover-prune.test.js</code> is 15/15 pass (6.2s).</p>
+
+<h2>Not touched</h2>
+<p>No git branch was deleted, created or renamed. No ruleset was read or written. The test fixture lives in the temp directory and is removed by its own test.</p>
+</main>
+</body>
+</html>

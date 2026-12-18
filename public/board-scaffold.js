@@ -700,12 +700,43 @@ function turnoverEntries(name) {
   const add = (entry) => {
     const branch = String(entry && typeof entry === "object" ? entry.branch || "" : entry || "").trim();
     if (!branch || seen.has(branch.toLowerCase())) return;
+    // A BRANCH THE CHECK FOUND ABSENT IS NOT OFFERED (queue row 1217). The snapshot already drops it from the offered
+    // list; this filter is the page's own half, so a raw list copied onto the projection by a route answer cannot make
+    // the chip name a branch a SPAWN would fail to cut from.
+    if (entry && typeof entry === "object" && entry.state === "absent") return;
     seen.add(branch.toLowerCase());
     const key = String((entry && typeof entry === "object" && entry.key) || "").trim();
     out.push({ branch, key });
   };
   for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(entry);
   return out;
+}
+
+// THE TURNOVER BRANCHES THE CHECK FOUND ABSENT: name, the sha it used to carry, when that tip was recorded, and why it
+// no longer resolves. Carried beside the offered list on the project record by server.js, and said in the chip's
+// tooltip, the bar's line and its own note row, so the reader sees WHY the branch is not offered instead of a name
+// silently vanishing from the settings.
+function turnoverAbsentList(name) {
+  const p = state.projects.get(name);
+  const out = [];
+  for (const row of Array.isArray(p?.turnoverAbsent) ? p.turnoverAbsent : []) {
+    const branch = String(row && typeof row === "object" ? row.branch || "" : row || "").trim();
+    if (!branch) continue;
+    out.push({
+      branch,
+      sha: String((row && row.sha) || "").trim().slice(0, 12),
+      at: String((row && row.at) || "").trim(),
+      reason: String((row && row.reason) || "").trim(),
+    });
+  }
+  return out;
+}
+
+// One absent entry said on one line: the branch, the tip it carried, and the reason. The same sentence the server's
+// state read writes into `turnoverAbsent`, so the two surfaces cannot describe one absence differently.
+function turnoverAbsentSay(row) {
+  const carried = row.sha ? ` (last tip ${row.sha}${row.at ? ` at ${row.at}` : ""})` : "";
+  return `${row.branch} is absent${carried}${row.reason ? ` - ${row.reason}` : ""}`;
 }
 
 // One entry said in full: the branch, and the key it serves. "no key" is printed rather than left blank, because an
@@ -718,8 +749,9 @@ function turnoverEntrySay(entry) {
 // so the three surfaces cannot list different branches.
 function turnoverListing(name) {
   const entries = turnoverEntries(name);
-  if (!entries.length) return "no turnover branch";
-  return entries.map(turnoverEntrySay).join("\n");
+  const absent = turnoverAbsentList(name);
+  if (!entries.length && !absent.length) return "no turnover branch";
+  return [...entries.map(turnoverEntrySay), ...absent.map(turnoverAbsentSay)].join("\n");
 }
 
 // Which BASE-REF KIND this project's cuts are made on. The snapshot carries the normalised answer (lib/projects.js
@@ -763,7 +795,8 @@ function turnoverKindShort(name) {
   const kind = turnoverKindFor(name);
   if (kind === "local-turnover") return "local turnover";
   const entries = turnoverEntries(name);
-  if (!entries.length) return "none";
+  const absent = turnoverAbsentList(name);
+  if (!entries.length) return absent.length ? "absent" : "none";
   if (entries.length === 1) return entries[0].branch;
   return `${entries.length} branches`;
 }
@@ -849,17 +882,20 @@ function turnoverBarOpen(name) {
 
 function turnoverChipSig(name) {
   const entries = turnoverEntries(name).map((e) => `${e.branch}=${e.key}`).join(",");
-  return `${entries}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
+  const absent = turnoverAbsentList(name).map((e) => `${e.branch}=${e.sha}`).join(",");
+  return `${entries}|${absent}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
 }
 
 function turnoverChipHtml(name) {
   const entries = turnoverEntries(name);
+  const absent = turnoverAbsentList(name);
   const kind = turnoverKindFor(name);
   const open = turnoverBarOpen(name);
   // The chip's tooltip is the SAME kind-drawn sentence the bar prints, so the two surfaces cannot disagree about
   // where a cut starts; it used to assert the branch was the start whenever one was named, whatever kind was stored.
-  // The LISTING comes first: one line per branch with the key it serves, so the chip answers "which branches, for
-  // which initiatives" without opening anything.
+  // The LISTING comes first: one line per branch with the key it serves, and one line per ABSENT branch with the tip
+  // it carried and why it is not offered (queue row 1217), so the chip answers "which branches, for which initiatives,
+  // and what happened to the one that is gone" without opening anything.
   const title = `${turnoverListing(name)}\n\n${turnoverKindSentence(name)} Click to change the base, the branches or the policy.`;
   const label = `turnover: ${turnoverKindShort(name)}${entries.length > 1 ? ` - ${entries.map((e) => (e.key ? e.key : "no key")).join(", ")}` : ""}`;
   return `<button type="button" class="btn-turnover${entries.length || kind === "local-turnover" ? " has-turnover" : ""}${open ? " is-open" : ""}" data-turnover-chip="${esc(name)}" data-turnover-project="${esc(name)}" data-turnover-sig="${esc(turnoverChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(title)}">turnover: ${esc(turnoverKindShort(name))}</button>`;
@@ -877,10 +913,15 @@ function refreshTurnoverChip(name) {
 function turnoverLine(name) {
   const kind = turnoverKindFor(name);
   const entries = turnoverEntries(name);
+  const absent = turnoverAbsentList(name);
+  const gone = absent.length ? absent.map(turnoverAbsentSay).join("; ") : "";
+  const goneSaid = gone ? ` - ${gone}` : "";
   if (kind === "local-turnover") return `${name}: cut on ${turnoverKindLabel(kind)}`;
-  if (!entries.length) return `${name}: no turnover branch - a cut starts where the checkout stands`;
-  if (entries.length === 1) return `${name}: work rolls up into ${turnoverEntrySay(entries[0])}`;
-  return `${name}: ${entries.length} turnover branches, one per initiative - ${entries.map(turnoverEntrySay).join("; ")}`;
+  if (!entries.length) return absent.length
+    ? `${name}: no turnover branch to cut from${goneSaid}`
+    : `${name}: no turnover branch - a cut starts where the checkout stands`;
+  if (entries.length === 1) return `${name}: work rolls up into ${turnoverEntrySay(entries[0])}${gone ? `. Also: ${gone}` : ""}`;
+  return `${name}: ${entries.length} turnover branches, one per initiative - ${entries.map(turnoverEntrySay).join("; ")}${gone ? `. Also: ${gone}` : ""}`;
 }
 
 // ONE ROW PER BRANCH, each with the key it serves. The bar used to carry ONE branch field, so it could only save the
@@ -909,9 +950,17 @@ function turnoverBarHtml(name) {
     (id) => `<option value="${esc(id)}"${policy === id ? " selected" : ""} title="${esc(turnoverPolicyLabel(id))}">${esc(turnoverPolicyLabel(id))}</option>`,
   ).join("");
   const local = kind === "local-turnover";
-  const rows = entries.length
-    ? entries.map((entry, i) => turnoverEntryRowHtml(name, entry, i, busy, local)).join("")
+  // THE BAR EDITS WHAT IS STORED, the chip offers what resolves. `bar.entries` is the route's raw list (every entry the
+  // config row names, absent ones included) so a dead name can be seen and dropped; falling back to the offered list
+  // for the one paint between opening the bar and its read.
+  const typed = Array.isArray(bar?.entries) ? bar.entries : entries;
+  const rows = typed.length
+    ? typed.map((entry, i) => turnoverEntryRowHtml(name, entry, i, busy, local)).join("")
     : `<span class="mono dimmer turnover-empty">no turnover branch for ${esc(name)} yet - add one below</span>`;
+  const absent = turnoverAbsentList(name);
+  const absentNote = absent.length
+    ? `<span class="mono dimmer turnover-hint" data-turnover-absent="${esc(name)}">${esc(absent.map(turnoverAbsentSay).join("; "))}</span>`
+    : "";
   return `<div class="host-form turnover-form" data-turnover-bar="${esc(name)}">
       <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-turnover-status>${esc(bar?.line || turnoverLine(name))}</span>
       <span class="turnover-body">
@@ -921,6 +970,7 @@ function turnoverBarHtml(name) {
       </span>
       <span class="mono dimmer turnover-hint turnover-pair-hint" data-turnover-pair-line>${esc(turnoverPairSentence(name))}</span>
       <span class="turnover-list" data-turnover-rows="${esc(name)}">${rows}</span>
+      ${absentNote}
       <span class="turnover-body">
         <button type="button" data-turnover-save="${esc(name)}" title="store this base and the whole branch list on the project's config.json row - every row is saved with the key it serves, and an empty list clears the branches"${busy}>save</button>
         <button type="button" data-turnover-close="${esc(name)}" title="close the turnover bar">close</button>
@@ -957,12 +1007,17 @@ async function toggleTurnoverBar(name) {
     if (Array.isArray(out.kinds) && out.kinds.length) state.turnoverKinds = out.kinds.map(String);
     if (out.kindLabels && typeof out.kindLabels === "object") state.turnoverKindLabels = { ...out.kindLabels };
     const p = state.projects.get(name);
-    // The LIST is the record the bar draws: every branch with the key it serves. The singular is still answered as a
-    // wire mirror for old callers, but the page no longer copies it onto the projection - one source, one list.
-    if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
+    // The LIST is the record the bar draws: every branch with the key it serves, including one the check found absent
+    // (the chip filters those, the settings editor must show them so the reader can remove a dead name). Kept on the
+    // BAR's own state, never copied onto the projection: a route answer carrying the raw list must not make the chip
+    // offer a branch the snapshot had filtered out.
+    if (state.turnoverBar?.project === name && Array.isArray(out.turnoverBranches)) state.turnoverBar.entries = out.turnoverBranches;
     if (p && out.baseRefKind) p.baseRefKind = String(out.baseRefKind);
     if (p && out.turnoverPolicy) p.turnoverPolicy = String(out.turnoverPolicy);
-    state.turnoverBar = { project: name, line: turnoverLine(name), busy: false, error: false };
+    // ...and the finished bar keeps its own raw list: this line settles the busy/line state, and a fresh object here
+    // dropped the list the route had just delivered (the rows fell back to the offered list and an absent name vanished
+    // from the editor it was opened to change).
+    state.turnoverBar = { ...(state.turnoverBar || {}), project: name, line: turnoverLine(name), busy: false, error: false };
     repaintBar(name, "turnover");
     refreshTurnoverChip(name);
   } catch (e) {
