@@ -339,6 +339,16 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   await gitAsync(work, ["tag", "-a", "v1.1.0", "-m", "v1.1.0"]);
   await gitAsync(work, ["push", "-q", "origin", "feature"]);
   await gitAsync(work, ["push", "-q", "origin", "refs/tags/v1.1.0"]);
+  if (extra.strandedTag) {
+    // A release tag nothing can reach: a commit built on the base's tip that no branch was ever pointed at, tagged
+    // as the version the branch carries and pushed. It is the shape a rewritten branch or a force-moved claim leaves
+    // behind, and the landing must refuse it BEFORE the merge rather than discover it in the check afterwards.
+    const baseCommit = await gitAsync(work, ["rev-parse", "main"]);
+    const baseTree = await gitAsync(work, ["rev-parse", "main^{tree}"]);
+    const orphan = await gitAsync(work, ["commit-tree", baseTree, "-p", baseCommit, "-m", "the claim this landing cannot settle"]);
+    await gitAsync(work, ["tag", "-f", "-a", "v1.1.0", "-m", "v1.1.0", orphan]);
+    await gitAsync(work, ["push", "-q", "--force", "origin", "refs/tags/v1.1.0"]);
+  }
   // The primary goes back to the base before the linked tree takes the branch: the landing runs FROM a worktree
   // and renders IN the primary checkout, which is the whole shape of the command.
   await gitAsync(work, ["checkout", "-q", "main"]);
@@ -453,10 +463,20 @@ test("one run from the worktree merges, fast-forwards the primary checkout, rend
     // The merge was asked for with the admin bypass, which is what this repo's ruleset requires and what bypasses
     // the pre-push render - the reason the render has to ride in the same command.
     assert.ok(box.calls().includes("pr merge 7 --rebase --admin"), box.calls().join("\n"));
-    assert.match(text, /land-pr: PR #7 is MERGED - merge commit [0-9a-f]{7}/);
+    // THE ANSWER: the merge first, with its own commit, then each step that finishes the landing by the state it
+    // leaves. This is the row-1257 shape at its best: a succeeding render answered as merged with the render's
+    // result, not as a word decided by the last command.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.match(text, new RegExp(`land-pr: merged - PR #7 is MERGED at ${merged.slice(0, 7)} \\(merge commit ${merged}\\)`));
+    assert.match(
+      text,
+      /land-pr: step the changelog render: done - (it committed [0-9a-f]{7} \(docs: render the changelog - 2 releases\) and pushed it to the base|the merged tip [0-9a-f]{7} already carries a current CHANGELOG\.md, so nothing was owed)/,
+    );
+    assert.match(text, /land-pr: step the release tag move: done - v1\.1\.0 is an annotated tag at [0-9a-f]{7} on origin, the commit that first declared it/);
+    assert.match(text, /land-pr: step the changelog check: done - CHANGELOG\.md is current - 2 releases/);
     assert.match(text, /land-pr: the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
     assert.match(text, /fast-forwarded [0-9a-f]{7} -> [0-9a-f]{7}/);
-    assert.match(text, /changelog --check reads current - 2 releases/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}, changelog --check reads current - 2 releases, tag v1\.1\.0 at [0-9a-f]{7}/);
 
     // The primary checkout moved, and its tip is the landing plus its render - one CHANGELOG.md commit, pushed.
     const head = git(box.work, ["rev-parse", "HEAD"]);
@@ -535,13 +555,13 @@ test("--check refuses a CONFLICTING PR by the field it read, before any merge is
   }
 });
 
-test("a post-push step that throws reports one sentence naming it, and leaves the tree and main where the merge left them", { timeout: TEST_TIMEOUT_MS }, async () => {
+test("a render that fails after the merge is reported as merged with the failing step named, and the merge is not undone", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await sandbox();
   try {
     // The render step throws where nothing in tools/land.mjs catches it: a stand-in that fails on its first line,
     // committed on main so it is the tree's own state rather than an edit the landing would refuse. This is the
     // shape a transient fault takes inside a step the landing depends on, and the one the command must never answer
-    // with a stack trace once the merge has happened.
+    // by calling the landing failed.
     writeFileSync(path.join(box.work, "tools", "land.mjs"), 'throw new Error("the stand-in render cannot read the tag ledger");\n', "utf8");
     git(box.work, ["commit", "-q", "-am", "test: the render step stands in with a throwing script"]);
     git(box.work, ["push", "-q", "origin", "main"]);
@@ -553,13 +573,16 @@ test("a post-push step that throws reports one sentence naming it, and leaves th
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 1, text);
 
-    // ONE sentence, naming the step, the merge commit and what the step said.
-    const named = text.split("\n").filter((l) => l.includes("land-pr: the changelog render failed after the merge landed"));
+    // THE MERGE IS STILL THE ANSWER: it reads merged, with its commit, before the step that failed.
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    assert.match(text, new RegExp(`land-pr: merged - PR #7 is MERGED at ${merged.slice(0, 7)} \\(merge commit ${merged}\\)`));
+
+    // ONE line names the failing step, what it said and what is left - and no line calls the landing failed.
+    const named = text.split("\n").filter((l) => l.includes("land-pr: step the changelog render: FAILED"));
     assert.equal(named.length, 1, text);
-    assert.match(
-      named[0],
-      /^land-pr: the changelog render failed after the merge landed at [0-9a-f]{7} - the stand-in render cannot read the tag ledger; the merge cannot be undone, so fix the cause and run npm run land:pr again$/,
-    );
+    assert.match(named[0], /^land-pr: step the changelog render: FAILED - the stand-in render cannot read the tag ledger; left to do: run npm run land in /);
+    assert.match(text, /land-pr: merged, but 2 steps are still to do - PR #7 is MERGED at [0-9a-f]{7}: the changelog render/);
+    assert.doesNotMatch(text, /^land-pr: failed|landing failed/im, text);
     // No stack, and no echo of the source line that threw: the frames are what made a good landing unreadable.
     assert.doesNotMatch(text, /^\s+at /m, text);
     assert.doesNotMatch(text, /throw new Error\(/, text);
@@ -570,6 +593,53 @@ test("a post-push step that throws reports one sentence naming it, and leaves th
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
     assert.equal(git(box.work, ["log", "-1", "--format=%s"]), "feat: the capability this landing carries, and its version");
     assert.equal(git(box.work, ["status", "--porcelain", "-uno"]), "");
+  } finally {
+    box.done();
+  }
+});
+
+// Row 1250's sighting, driven end to end: a renderer that commits and pushes its file and THEN exits non-zero over
+// the anchor. The step completed, and the answer must say so - the whole defect this row exists for is a tool that
+// did the work and then answered "failed".
+test("a render that commits and pushes before exiting non-zero is reported as a done step, not as a failed landing", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
+  try {
+    // The stand-in runs the real render and then fails the way an anchor step does: the tree it writes is the real
+    // one, the exit code is not.
+    const real = path.join(box.work, "tools", "land-real.mjs");
+    writeFileSync(real, readFileSync(path.join(box.work, "tools", "land.mjs"), "utf8"), "utf8");
+    writeFileSync(
+      path.join(box.work, "tools", "land.mjs"),
+      [
+        'import { spawnSync } from "node:child_process";',
+        `spawnSync(process.execPath, [${JSON.stringify(real)}], { stdio: "inherit" });`,
+        'console.log("land: FAILED - the anchor ledger could not be read after the render");',
+        "process.exit(1);",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    git(box.work, ["add", "-A"]);
+    git(box.work, ["commit", "-q", "-m", "test: the render stands in and fails after it commits"]);
+    git(box.work, ["push", "-q", "origin", "main"]);
+    git(box.linked, ["rebase", "-q", "main"]);
+    git(box.linked, ["push", "-q", "--force", "origin", "feature"]);
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
+    // The render's commit is on main, on top of the merge, and the step reads DONE with the command's own words
+    // quoted beside the state that overrules them.
+    const head = git(box.work, ["rev-parse", "HEAD"]);
+    assert.notEqual(head, merged);
+    assert.deepEqual(git(box.work, ["show", "--name-only", "--format=", head]).split("\n").filter(Boolean), ["CHANGELOG.md"]);
+    assert.match(text, new RegExp(`land-pr: step the changelog render: done - it committed ${head.slice(0, 7)} \\(docs: render the changelog - 2 releases\\) and pushed it to the base`));
+    assert.match(text, /its command said "FAILED - the anchor ledger could not be read after the render", but the state it produces is in place/);
+    assert.match(text, /land-pr: step the changelog check: done - CHANGELOG\.md is current - 2 releases/);
+    assert.match(text, /land-pr: done - PR #7 landed at [0-9a-f]{7}, changelog --check reads current - 2 releases/);
+    assert.doesNotMatch(text, /still to do/, text);
   } finally {
     box.done();
   }
@@ -664,7 +734,10 @@ test("the landing moves the release tag onto the commit the rebase merge produce
 
     const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
     assert.notEqual(merged, claimed, "a rebase merge re-creates the bump commit under a new sha");
-    assert.match(text, /land-pr: moved [0-9a-f]{10} -> [0-9a-f]{10} on origin \(--force\)/);
+    // The render's own anchor move is echoed from tools/land.mjs, and the tag step then CONFIRMS the anchor the
+    // render made: two named steps, each reporting the state it leaves.
+    assert.match(text, /land: moved [0-9a-f]{10} -> [0-9a-f]{10} on origin \(--force\)/);
+    assert.match(text, new RegExp(`land-pr: step the release tag move: done - v1\\.1\\.0 is an annotated tag at ${merged.slice(0, 7)} on origin`));
     assert.match(text, new RegExp(`land-pr: done .*tag v1\\.1\\.0 at ${merged.slice(0, 7)}`));
     assert.equal(peeled(box), merged, "origin's tag names the merged commit, not the branch's pre-merge one");
 
@@ -701,7 +774,7 @@ test("a rebase GitHub refuses falls back to squash and admin, and proves the squ
     );
     assert.match(text, /GitHub refused the rebase merge - GraphQL: This branch can't be rebased because it has merge commits/);
     assert.match(text, /falling back to --squash --admin/);
-    assert.match(text, /land-pr: PR #7 is MERGED - merge commit [0-9a-f]{7} via squash/);
+    assert.match(text, /land-pr: merged - PR #7 is MERGED at [0-9a-f]{7} \(merge commit [0-9a-f]{7}\) via squash/);
     assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
     assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
     assert.match(text, /changelog --check reads current - 2 releases/);
@@ -731,7 +804,8 @@ test("a squash that did not carry the branch is refused before the checkout move
     assert.equal(r.status, 1, text);
     assert.match(text, /the merged tree [0-9a-f]{7} is neither the branch tip [0-9a-f]{7} nor the merge of origin\/main and it \([0-9a-f]{7}\)/);
     assert.match(text, /differs: M\s+package\.json/);
-    assert.match(text, /the merge HAS happened, but the landing did not carry the branch whole/);
+    assert.match(text, /land-pr: merged, but one step is still to do - PR #7 is MERGED at [0-9a-f]{7}( via squash)?: the tree proof/);
+    assert.match(text, /it did not carry the branch whole, and nothing was fast-forwarded or rendered/);
     assert.doesNotMatch(text, /land-pr: done/);
 
     // Nothing was fast-forwarded, rendered or tagged: the proof runs before the checkout moves.
@@ -795,7 +869,7 @@ test("--squash lands the PR as one squash commit, with the admin bypass, and nev
     assert.equal(r.status, 0, text);
 
     assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), ["pr merge 7 --squash --admin"], text);
-    assert.match(text, /land-pr: PR #7 is MERGED - merge commit [0-9a-f]{7} via squash/);
+    assert.match(text, /land-pr: merged - PR #7 is MERGED at [0-9a-f]{7} \(merge commit [0-9a-f]{7}\) via squash/);
     assert.match(text, /the merged tree [0-9a-f]{7} is byte-identical to the branch tip [0-9a-f]{7}/);
     assert.match(text, /changelog --check reads current - 2 releases/);
     assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
@@ -899,6 +973,43 @@ test("a merge that differs only in CHANGELOG.md finishes whole: the delta is nam
     const check = await runTool(box.work, ["tools/changelog.mjs", "--check"]);
     assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
     assert.match(readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8"), /## v1\.1\.0 /);
+  } finally {
+    box.done();
+  }
+});
+
+// Row 1257's third shape: a tag for the version the landing carries whose commit neither the base nor the branch can
+// reach. It used to surface AFTER the merge, as a check that refused over a landing already made. It is refused
+// BEFORE the merge now, with the tag, the commit and the branch named.
+test("a stranded release tag is refused before the merge, naming the tag, the commit and the branch", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { strandedTag: true });
+  try {
+    const before = git(box.work, ["rev-parse", "origin/main"]);
+    const branchBefore = git(box.linked, ["rev-parse", "HEAD"]);
+    const stranded = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.notEqual(stranded, branchBefore, "the fixture starts as the defect: the tag names a commit the branch does not carry");
+    assert.notEqual(stranded, before, "and the base does not carry it either");
+
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 1, text);
+
+    // The three facts a person needs, in one sentence: the tag, the commit it names, and the branch that does not.
+    assert.match(text, new RegExp(`land-pr: refused - the release tag v1\\.1\\.0 names ${stranded.slice(0, 10)}`));
+    assert.match(text, /a commit origin\/main never carried and feature does not carry it/);
+    assert.match(text, /Nothing was merged\.$/m);
+
+    // And nothing was merged: no merge was asked for, and the base and the branch are where they were.
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), []);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
+    assert.equal(git(box.linked, ["rev-parse", "HEAD"]), branchBefore);
+
+    // --check reads the same refusal without writing anything, so it is visible before a run is spent on it.
+    const check = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const checkText = `${check.stdout || ""}${check.stderr || ""}`;
+    assert.equal(check.status, 1, checkText);
+    assert.match(checkText, /land-pr: refused - the release tag v1\.1\.0 names/);
+    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
   } finally {
     box.done();
   }
