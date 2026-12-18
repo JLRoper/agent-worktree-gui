@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.22.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.23.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1191 releases from v0.1.0 (2026-10-20) to v3.22.0 (2026-12-18), 4108 commits between the tags. Every release is anchored by an
+1192 releases from v0.1.0 (2026-10-20) to v3.23.0 (2026-12-18), 4113 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.23.0 — 2026-12-18 · 5 commits
+
+[`f717ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/f717ff3722c92fe6ee33d9556c31c77a2f54a262) · [compare v3.22.0...v3.23.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.22.0...v3.23.0)
+
+### Added
+
+- feat(fetch): the ls-remote dial takes the host's dial gate (row 1080) ([`944ad8e`](https://github.com/JLRoper/agent-worktree-gui/commit/944ad8ecbfd2049091cf9ab76f564aba41d58b0d))
+
+### Docs & tests
+
+- test(fetch): the boot fixture's held project is a path the sandbox owns ([`80db86f`](https://github.com/JLRoper/agent-worktree-gui/commit/80db86f13dc4582de1cf4292c754de93a6045d13))
+- docs: render the changelog - 1191 releases ([`c7a9c5e`](https://github.com/JLRoper/agent-worktree-gui/commit/c7a9c5e505d6c8b2634adb921169c637b8661608))
+- docs: the ls-remote dial gate, measured (row 1080) ([`23b7438`](https://github.com/JLRoper/agent-worktree-gui/commit/23b7438c6c451008f8687b4655a6b931838ca2a1))
+
+### Other
+
+- chore: 3.23.0 - the version this landing carries ([`f717ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/f717ff3722c92fe6ee33d9556c31c77a2f54a262))
 
 ## v3.22.0 — 2026-12-18 · 3 commits
 
