@@ -31,7 +31,7 @@
 <main>
 
 <h1>Row 1248 - the Clarify popup asks for a page, and a read in flight says it is reading</h1>
-<p class="sub">agent-worktree-gui, branch <code>20261218_0148_ASSISTANT-3_clarifyPopupPulls35MbNoLimitShowsNo</code>, cut from <code>origin/main</code> = <code>bb211de5</code> (package <code>3.13.0</code>), measured 2026-12-18 between 06:46Z and 07:20Z. This page is frozen at that tree: a later <code>main</code> is a new report, never an edit to this one.</p>
+<p class="sub">agent-worktree-gui, branch <code>20261218_0148_ASSISTANT-3_clarifyPopupPulls35MbNoLimitShowsNo</code>, cut from <code>origin/main</code> = <code>b211de5d</code> (package <code>3.13.0</code>); the measurements below were taken on that tree, and the landing then merged <code>origin/main</code> = <code>02f699a9</code> (<code>3.13.1</code>) and carries <code>3.13.3</code>, after which the gate was re-run (see "What was run"). Measured 2026-12-18 between 06:46Z and 07:20Z. This page is frozen at that tree: a later <code>main</code> is a new report, never an edit to this one.</p>
 
 <div class="cards">
   <div class="card"><b class="ok">-89.5%</b><span>bytes the popup's own open asks for: 1,681,523 to 176,436 on a 400 row store</span></div>
@@ -81,9 +81,10 @@
 
 <h2>What was run</h2>
 <ul>
-<li><code>npm run test:changed</code>: 24 files, 229 tests, <span class="ok">0 failed</span> (5.7 s).</li>
+<li><code>npm run test:changed</code>, after the landing merged <code>origin/main</code> at <code>02f699a9</code> (<code>3.13.1</code>; this branch carries <code>3.13.3</code>): <b>64 files, 594 tests, <span class="ok">0 failed</span></b>, one batch, 957.5 s. The same gate on the clarify set alone, before the base moved, was 24 files and 229 tests, 0 failed (5.7 s).</li>
 <li><code>npm run verify:row-chips</code> (the project's recorded verify): 163 checks, <span class="ok">0 failed</span>.</li>
 <li><code>node tools/verify-clarify-history.mjs</code> (the popup's live gate): 76 passed, 12 failed, and the <b>same 12 fail on <code>origin/main</code> with this branch's files stashed</b>: the fixture's parked job does not restore, so the seeded open card reads closed and sections 1, 2, 7b and 10 fail on both trees. The sections this row touches pass on both sides (the cap and its footer, the search box and its counts, the count clearing, the restart), and this branch's run is byte for byte the same pass/fail list as the base. That fixture defect is not this row's, and it is named here rather than hidden.</li>
+<li>Full suite (<code>npm run test:full</code>) was <b>not</b> run, and it is named as skipped: the row's brief says to run only the suites the diff touches and to cancel any suite past 20 minutes, and the 64-file / 594-test <code>test:changed</code> set above already names every file this diff reaches (the bump to <code>package.json</code> is what pulled in the land, version and harness tests). For context, another tree's <code>test:full</code> has been running on this host since 2026-12-17 22:02 local (one process, more than nine hours), so the full suite does not complete here under the concurrent loads on this box.</li>
 </ul>
 
 <h2>Files touched</h2>
