@@ -39,9 +39,9 @@
 //
 // THE HEADER. One emoji for the kind, then the recipient, then the title when there is one: `assistant-3 |
 // Playwright test`. The recipient is the field the kind addresses - the thread for TO, the assistant for QUEUE/MESSAGE,
-// the tree or project for SPAWN, the thread for WATCH, `gateway`/`panel` for RESTART - and a kind that addresses
-// nobody (RULE, NOTE, CHARTER) draws the emoji and the title alone, or the kind's own name when it has no title
-// either, so a head is never a bare glyph.
+// the tree or project for SPAWN, the initiative id or title for INITIATIVE NOTE, the thread for WATCH, `gateway`/`panel`
+// for RESTART - and a kind that addresses nobody (RULE, NOTE, CHARTER) draws the emoji and the title alone, or the
+// kind's own name when it has no title either, so a head is never a bare glyph.
 //
 // WHERE IT IS DRAWN. public/turns.js paints the board's tail with it (a folded turn's peek, and the compact card a
 // turn freezes to), public/assistant.js paints the transcript's entries with it, and the agent card's own transcript
@@ -64,6 +64,7 @@
     TODO: "\u2611\uFE0F",
     RULE: "\u{1F4CF}",
     NOTE: "\u{1F4DD}",
+    "INITIATIVE NOTE": "\u{1F4CC}",
     WATCH: "\u{1F440}",
     CHARTER: "\u{1F4DC}",
     RESTART: "\u267B\uFE0F",
@@ -106,10 +107,10 @@
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  // The ten kinds, in the order the vocabulary lists them. TO leads because it is the one line a worker receives -
+  // The eleven kinds, in the order the vocabulary lists them. TO leads because it is the one line a worker receives -
   // the grammar says so, and the panel's own action reader (lib/assistant/actions.js) reads it with its own shape.
   // Giving it a card changes nothing about that: the card is a second, display-only reading of the same string.
-  const KINDS = ["TO", "QUEUE", "MESSAGE", "SPAWN", "TODO", "RULE", "NOTE", "WATCH", "CHARTER", "RESTART"];
+  const KINDS = ["TO", "QUEUE", "MESSAGE", "SPAWN", "TODO", "RULE", "NOTE", "INITIATIVE NOTE", "WATCH", "CHARTER", "RESTART"];
   const KIND_RE = new RegExp(`^\\s*(${KINDS.join("|")})\\b([\\s\\S]*)$`, "i");
 
   const QUOTES = /^["']|["']$/g;
@@ -163,6 +164,17 @@
     if (kind === "NOTE") {
       const m = /^\s*:\s*(.+)$/.exec(rest);
       return m ? { recipient: "", payload: m[1] } : null;
+    }
+    if (kind === "INITIATIVE NOTE") {
+      // `INITIATIVE NOTE <initiative id or title> | <what to remember>` - the grammar's own shape: the first pipe is
+      // the field break, so an initiative title may carry a colon. The initiative is the head (it is the record the
+      // line writes to), and the remembered text is the body. A line with no pipe is not this kind: it renders exactly
+      // as it did before the card existed, and the executing grammar decides whether it runs at all.
+      const m = /^([\s\S]*?)\s*\|\s*([\s\S]*)$/.exec(rest);
+      if (!m) return null;
+      const recipient = m[1].trim().replace(QUOTES, "");
+      if (!recipient) return null;
+      return { recipient, payload: m[2] };
     }
     if (kind === "WATCH") {
       // The grammar's own shape: a thread, a colon, a watched sentence that carries no pipe in it, and an optional
