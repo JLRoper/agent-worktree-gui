@@ -893,13 +893,43 @@ function sourceChecks() {
   ok("inspected: a chip-bearing draft is mirrored for a reload", /sessionStorage\.setItem\(CHIP_DRAFT_KEY/.test(mod), "CHIP_DRAFT_KEY");
   ok("inspected: the 300-character / 5-line threshold is the module's own", /PASTE_CHIP_MIN_CHARS = 300/.test(mod) && /PASTE_CHIP_MIN_LINES = 5/.test(mod), "300 chars, 5 lines");
   const html = readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+  // The load order is read off the SCRIPT TAGS, never off a bare "/app.js" (queue row 1262, the same defect row 1260
+  // fixed in test/theme-hue.test.js). Nearly every module here is named in a comment above its own tag, and commit
+  // f3274f28 added the rate-history comment at public/index.html:79-83 whose prose says "public/app.js paints it
+  // from", so in that commit's blob the first bare "/app.js" moved from byte 222499 to byte 5827 while the chip
+  // module's own entry tag sat at 208430 and the real "/app.js" tag at 237904. indexOf("/app.js") therefore answered
+  // with a comment: this check failed on untouched main for the wrong reason, and could as easily have passed for one.
+  // Read every script tag's src instead, require each script the module needs to be exactly one tag, and require the
+  // four in load order - a renamed tag, a deleted tag, a duplicated tag or a moved tag all redden here, and no comment
+  // can reach the measurement.
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)><\/script>/g)].map((m) => ({
+    src: (m[1].match(/\bsrc="([^"]+)"/) || [])[1] || "",
+    attrs: m[1],
+  }));
+  const chipScripts = ["/board/chip-edit.js", "/board/chip-paste.js", "/board/paste-chips.js", "/app.js"];
+  const tagCounts = chipScripts.map((src) => scriptTags.filter((t) => t.src === src).length);
+  const notOneTag = chipScripts.filter((src, i) => tagCounts[i] !== 1);
+  ok(
+    "inspected: each script the chip module needs is exactly one tag",
+    notOneTag.length === 0,
+    notOneTag.length
+      ? `not one tag: ${notOneTag.map((src) => `${src} (${tagCounts[chipScripts.indexOf(src)]} found)`).join(", ")}`
+      : chipScripts.join(", "),
+  );
+  // Order is load order only while the tags are plain classic scripts: async runs whenever it arrives, defer and
+  // type="module" run after parse, and the module's globals are read by the next file at parse time.
+  const chipTags = scriptTags.filter((t) => chipScripts.includes(t.src));
+  const lazy = chipTags.filter((t) => /\b(async|defer)\b|type="module"/.test(t.attrs));
+  ok(
+    "inspected: the chip module's tags are plain classic scripts, so document order is load order",
+    lazy.length === 0,
+    lazy.length ? `not plain: ${lazy.map((t) => t.src).join(", ")}` : `${chipTags.length} plain tags`,
+  );
+  const tagAt = chipScripts.map((src) => scriptTags.findIndex((t) => t.src === src));
   ok(
     "inspected: the chip module is loaded before app.js",
-    html.indexOf("/board/chip-edit.js") > 0 &&
-      html.indexOf("/board/chip-edit.js") < html.indexOf("/board/chip-paste.js") &&
-      html.indexOf("/board/chip-paste.js") < html.indexOf("/board/paste-chips.js") &&
-      html.indexOf("/board/paste-chips.js") < html.indexOf("/app.js"),
-    "script order: chip-edit.js, chip-paste.js, paste-chips.js, app.js",
+    tagAt.every((n, i) => (i === 0 ? n >= 0 : n > tagAt[i - 1])),
+    `script tags: ${chipScripts.map((src, i) => `${src}@${tagAt[i]}`).join(", ")}`,
   );
 }
 
