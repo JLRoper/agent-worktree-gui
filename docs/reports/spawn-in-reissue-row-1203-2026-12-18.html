@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>SPAWN IN takes a tree whose last run ended - queue row 1203 - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1150px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>SPAWN IN takes a tree whose last run ended</h1>
+<p class="sub">agent-worktree-gui at v3.6.4 (<code>package.json:3</code>), <code>origin/main</code> at <code>65884eca</code>, 2026-12-18. Queue row 1203, first option: a tree whose last run ENDED is accepted, and only a run the store still holds LIVE is refused. The cut already behaved this way; the panel's own sentences said the opposite. This landing makes the sentences agree with the cut and pins the behaviour in <code>test/spawn-in-hold.test.js</code>.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>decision: the row's first option</span></div>
+  <div class="card"><b>3</b><span>product files changed</span></div>
+  <div class="card"><b>2</b><span>test files changed</span></div>
+  <div class="card"><b>16</b><span>assertions run in the two spawn-in suites, all green</span></div>
+  <div class="card"><b>1 tree</b><span>a re-issue after a killed run, no second cut</span></div>
+</div>
+
+<h2>1. The conflict the row names</h2>
+<p><code>lib/spawn-in-hold.js:60-70</code> (before this change) composed this sentence for a tree whose last run had ended, including an <code>interrupted</code> one:</p>
+<pre>no run was started in &lt;tree&gt;: the thread &lt;thread&gt; carried run &lt;id&gt;, which ended &lt;status&gt; at &lt;time&gt;,
+and nothing is live on it - a SPAWN IN there has to start a fresh run in that tree, so this line is refused
+rather than counted as carried out</pre>
+<p>Read beside the panel's own re-issue rule at <code>lib/assistant/briefing.js:71</code>, which says "a disrupted run may be re-issued into its SAME tree once the runs API calls the old run DEAD", the two statements cannot both stand. The row measured the cost: six re-issues after a gateway restart cut fresh trees over work the next run was meant to continue, and the row's <code>tree</code> field kept pointing at a tree the sentence called closed.</p>
+
+<h2>2. What the cut already did, before any change</h2>
+<p>The refusal was in the SENTENCE, not in the cut. <code>lib/jobs.js:4434-4470</code> already reads the disruption exception: a new agent may go into the same tree once <code>reissueRefusal</code> (<code>lib/reuse-policy.js:92-112</code>) finds the run DEAD through the runs API, where <code>interrupted</code>, <code>failed</code>, <code>cancelled</code> and <code>completed</code> are terminal (<code>lib/reuse-policy.js:69</code>). <code>lib/jobs.js:4467</code> then attaches <code>priorWorkBrief</code> (<code>lib/reuse-policy.js:114</code>), the paragraph that tells the new agent to read the work already in the tree first.</p>
+<p>The behaviour was already pinned at <code>test/spawn-legal-forms.test.js:250</code> ("a row whose only run the runs API calls DEAD is startable again, and its tree takes the worker"). No cut refused a dead tree. What refused it was the panel TELLING the author it had been refused: the audit classified the line <code>refused</code> at <code>lib/assistant/command-audit.js:498-500</code> and the harvest journalled <code>spawn-refused</code> at <code>lib/assistant/apply.js:1682</code>, both carrying that sentence.</p>
+
+<h2>3. What changed</h2>
+<table>
+  <tr><th>file</th><th>before</th><th>now</th></tr>
+  <tr>
+    <td><code>lib/spawn-in-hold.js</code></td>
+    <td>one sentence for any run in the tree; the dead branch said the line "is refused"</td>
+    <td>a <code>refused</code> discriminator: true for a LIVE run only (<code>lib/spawn-in-hold.js:67-79</code>); the dead branch is a note that says the tree is not closed and to write the line again (<code>lib/spawn-in-hold.js:81-93</code>)</td>
+  </tr>
+  <tr>
+    <td><code>lib/assistant/command-audit.js</code></td>
+    <td><code>if (hold) return refused(hold.sentence)</code> for every carried run</td>
+    <td><code>if (hold?.refused) return refused(...)</code>; a dead tree is <code>MISSING</code>, the store's word for "read the line, ran clean, the store does not hold the change", with the sentence as <code>showed</code> (<code>lib/assistant/command-audit.js:495-508</code>)</td>
+  </tr>
+  <tr>
+    <td><code>lib/assistant/apply.js</code></td>
+    <td><code>spawn-refused</code> journal line for any carried run, and a wake remedy that told the author to wait for a run that had already ended</td>
+    <td><code>spawn-refused</code> only for a LIVE run; a dead tree journals <code>spawn-no-run</code> and wakes with the remedy that works, writing the SPAWN IN again (<code>lib/assistant/apply.js:1681-1710</code>)</td>
+  </tr>
+  <tr>
+    <td><code>lib/spawn-in-hold.js</code></td>
+    <td><code>String(exceptTurn || "")</code> compared against a job's empty turn stamp, so a NULL <code>exceptTurn</code> silently skipped every job with no turn stamp</td>
+    <td>a null <code>exceptTurn</code> skips nothing (<code>lib/spawn-in-hold.js:55-62</code>), so the sentence reaches a tree whose job carries no turn stamp</td>
+  </tr>
+</table>
+
+<h2>4. The sentences this change leaves behind</h2>
+<h3>The refusal, for a LIVE run (the one hazard)</h3>
+<pre>no run was started in &lt;tree&gt;: the thread &lt;thread&gt; is held by run &lt;id&gt; (&lt;status&gt;), so a second run there
+would edit the same files - steer that run, or wait for it to end and write the SPAWN IN again: a tree whose
+last run ended takes a new run</pre>
+<h3>The note, for a tree whose last run ENDED</h3>
+<pre>no run was started in &lt;tree&gt;: the thread &lt;thread&gt; carried run &lt;id&gt;, which ended &lt;status&gt; at &lt;time&gt;,
+and nothing is live on it - the tree is not closed: a DEAD run may be re-issued into its SAME tree, so write
+the SPAWN IN again, and the new agent reads the work already there before it overwrites anything</pre>
+<p>The two read as one ladder: the only thing that stops a SPAWN IN is a run that is live, and the way past it is to let it end (or steer it), after which the same tree takes the line. The dead note names no obstacle because there is none; it names the re-issue.</p>
+
+<h2>5. The test that pins it</h2>
+<p><code>test/spawn-in-hold.test.js</code> is new and carries six tests:</p>
+<table>
+  <tr><th>test</th><th>line</th><th>what it proves</th></tr>
+  <tr><td>a LIVE run is the refusal, and its remedy names the run ending as the way back in</td><td><code>test/spawn-in-hold.test.js:67</code></td><td><code>refused: true</code>, the run is named, and the sentence says steer or wait and then re-issue</td></tr>
+  <tr><td>a tree whose last run ENDED is not a refusal</td><td><code>test/spawn-in-hold.test.js:78</code></td><td><code>refused: false</code>, the thread and run are named, "the tree is not closed", "write the SPAWN IN again", and no "is refused" anywhere in it</td></tr>
+  <tr><td>the line's own turn is not evidence, and a run in another tree is not this tree's thread</td><td><code>test/spawn-in-hold.test.js:91</code></td><td>the two exclusions still hold</td></tr>
+  <tr><td>the audit answers MISSING for a dead tree, with the re-issue as its sentence</td><td><code>test/spawn-in-hold.test.js:98</code></td><td>not <code>applied</code>, not <code>refused</code>; <code>showed</code> carries the re-issue</td></tr>
+  <tr><td>the audit still refuses a tree a LIVE run holds, by the run's name</td><td><code>test/spawn-in-hold.test.js:108</code></td><td>the live refusal is unchanged</td></tr>
+  <tr><td>a re-issue after a KILLED run puts a new run in the SAME tree, and the row keeps that tree</td><td><code>test/spawn-in-hold.test.js:252</code></td><td>a real <code>Jobs</code> store and a stub gateway: a run the store still reads <code>running</code> but the API calls <code>interrupted</code>, then a real <code>startSpawn</code> of a <code>SPAWN IN</code> line. <code>treesAdded: 0</code>, <code>jobsAdded: 1</code>, <code>trees().length === 1</code>, the new run is in the same path, the brief carries <code>REUSE ON A DISRUPTION</code>, and the queue row still names that tree with no <code>superseded</code> field</td></tr>
+</table>
+<p>The last test is the row's acceptance sentence: a re-issue after a killed run leaves ONE tree with a new run in it, and no row pointing at a tree that cannot be entered.</p>
+
+<h2>6. What this supersedes, and what it does not</h2>
+<div class="note warnbox">
+  <p><strong>Superseded:</strong> queue row 1101's second rule, that a SPAWN IN into a tree whose thread carried a finished run must read <code>refused</code>. Its surviving half is what the row was for and is untouched: the line must never read <code>applied</code> on a job the tree already carried. Its test is updated to the chosen behaviour at <code>test/spawn-in-applied.test.js:81</code> and <code>:185</code>: the entry is <code>MISSING</code>, and the sentence still names the thread and the run.</p>
+</div>
+<div class="note">
+  <p><strong>Not superseded:</strong> the row's <code>tree</code> field. It stays valid because the tree IS enterable, so nothing is marked <code>superseded</code>; the last test asserts the row still names the tree that now carries the new run. The second option the row offered (rewrite the rule so a dead tree is closed, and mark the field superseded) is not taken, and no statement of it is left standing.</p>
+</div>
+<p>Also unchanged: the cut's own checks (<code>heldTreeRefusal</code>, <code>treeFitnessRefusal</code>, the lane), the re-issue rule in <code>lib/assistant/briefing.js:71</code>, and the read-before-overwrite brief. The change is the panel's account of the line, not the policy that starts it.</p>
+
+<h2>7. Verification run</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node --test test/spawn-in-hold.test.js test/spawn-in-applied.test.js</code></td><td>16 tests, 16 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>126 files, 1028 tests: 1023 pass, 1 fail, 4 skipped. The one failure is <code>test/assistant-notes-cap.test.js:136</code> ("the charter carries the moved-facts section"), which reads the live assistant charter on disk; it fails identically on a pristine export of <code>origin/main</code> <code>65884eca</code> (<code>git archive origin/main</code> into a scratch dir, then <code>node --test test/assistant-notes-cap.test.js</code>), so it is pre-existing and state-dependent, not this change.</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>163 checks, 0 failed</td></tr>
+</table>
+<p>Only the suites this change touches were run, plus the project's recorded verify gate. No suite was skipped for time: the changed set finished in 390 s, under the 20 minute cap.</p>
+
+<footer>
+  Frozen at v3.6.4 on <code>origin/main</code> <code>65884eca</code>; the landing commit carries the patch bump over that number. Queue row 1203, project agent-worktree-gui. Measured 2026-12-18.
+</footer>
+
+</main>
+</body>
+</html>
