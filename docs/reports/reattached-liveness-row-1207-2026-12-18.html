@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>A re-attached run's liveness is resolved against the runs API - queue row 1207 - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1150px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A re-attached run's liveness is resolved, never assumed</h1>
+<p class="sub">agent-worktree-gui at v3.6.7 (<code>package.json:3</code>), <code>origin/main</code> at <code>33626da9</code>, 2026-12-18. Queue row 1207. A panel restart used to stamp every run it found in its store <code>running</code>, which made a stale record into a live one: four killed runs came back running with 182-198 minute ages and held their trees, and one card read running for 49 hours. This landing makes the boot ask the runs API and split the answer three ways, and names the silence when nothing answers: <code>unknown</code>, which holds no tree, counts as no run, and is retryable.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>states: running / interrupted with reason / unknown</span></div>
+  <div class="card"><b>4</b><span>zombie cards replayed through a real panel boot</span></div>
+  <div class="card"><b>9</b><span>tests in the restore suite, all green</span></div>
+  <div class="card"><b>1</b><span>live gateway reading: a real run answered 200 running and was re-attached</span></div>
+  <div class="card"><b>2</b><span>reds inherited from <code>origin/main</code>, reproduced on a pristine export</span></div>
+</div>
+
+<h2>1. What the row measured</h2>
+<p>The 00:34:14Z restart (new panel pid 34124, serving 3.6.0) re-attached four runs the gateway had already killed and stamped them <code>running</code>. Their trees were empty, and every one of them refused a SPAWN until somebody noticed.</p>
+<table>
+  <tr><th>job</th><th>tree</th><th>run</th><th>started</th><th>last line seen</th><th>age served at 00:34:14Z</th></tr>
+  <tr><td><code>2fff75bf</code></td><td>mainReds5</td><td><code>run_56fbf562</code></td><td>21:30:41</td><td>21:31:51</td><td class="bad">182 min, status running</td></tr>
+  <tr><td><code>efb06322</code></td><td>moduleArgv3</td><td><code>run_d5529ce3</code></td><td>21:30:40</td><td>21:32:10</td><td class="bad">182 min, status running</td></tr>
+  <tr><td><code>25c688e9</code></td><td>moduleArgv2</td><td><code>run_7c6d723e</code></td><td>21:15:37</td><td>21:17:42</td><td class="bad">198 min, status running</td></tr>
+  <tr><td><code>3a021771</code></td><td>mainReds4</td><td><code>run_69be0183</code></td><td>21:15:37</td><td>21:16:58</td><td class="bad">198 min, status running</td></tr>
+  <tr><td><code>06d9c105</code></td><td>assistant cwd</td><td>none recorded live</td><td>2026-12-16</td><td>49 hours old</td><td class="bad">2,939 min, status running</td></tr>
+</table>
+<p>Fourteen jobs were interrupted that night. The four above were killed WITH the gateway at 21:17-21:33 and still read <code>running</code> at 00:34:14Z, because the restart promoted what the store said into a fact about the run. <code>restoredPending</code> and <code>revived</code> were false on every one.</p>
+
+<h2>2. Why <code>running</code> was an assumption</h2>
+<p>The old boot path had no third answer. <code>JobsRestore.load()</code> brought a live card with a run id back as <code>running</code> plus <code>awaitingGateway</code>, and the card held its tree from that instant: <code>isLiveJobStatus()</code> is what every \"is this tree busy\" gate asks (<code>lib/live-status.js:24</code>, read by <code>liveJobsInTree</code>, <code>Jobs.runInTree</code>, the spawn check and the long-run watchdog), so the word alone was enough to refuse a SPAWN.</p>
+<p>Three things then failed to resolve it, and each one is a way the assumption could outlive the ask:</p>
+<ul>
+  <li>the boot reconcile is ONE pass (<code>lib/jobs.js:6274</code>), and the server skips it entirely when the gateway is not up yet (<code>server.js</code>, the <code>probe({fresh:true})</code> early return), leaving the card live with nobody asking;</li>
+  <li>the orphan sweep only walked <em>live</em> cards (<code>this.runningJobs()</code>), which was the same set, so a card in the new third state would never have been retried;</li>
+  <li>the long-run watchdog fires on any <code>running</code> card older than its window (<code>lib/panel-watch.js</code> <code>longRunLine</code>), so a run the panel never watched work was reported as a long run.</li>
+</ul>
+
+<h2>3. The three states</h2>
+<table>
+  <tr><th>state</th><th>written by</th><th>holds its tree</th><th>counts as running</th><th>how it is resolved</th></tr>
+  <tr>
+    <td><code>running</code></td>
+    <td><code>reattachRestored</code> (<code>lib/jobs.js</code>) on a 200 whose run has not ended</td>
+    <td class="ok">yes</td><td class="ok">yes</td>
+    <td>the run's own terminal event, or the sweep's next read</td>
+  </tr>
+  <tr>
+    <td><code>interrupted</code> + the reason</td>
+    <td><code>markRunGone</code> on a 404; <code>markInterruptedByRestart</code> on the gateway's own <code>unknown</code> word</td>
+    <td class="bad">no</td><td class="bad">no</td>
+    <td>settled: the reader continues the thread, or picks it up by hand</td>
+  </tr>
+  <tr>
+    <td><code>unknown</code></td>
+    <td><code>JobsRestore.load()</code> for a restored live card, and <code>markRunUnanswered</code> (<code>lib/jobs.js:6411</code>) when the status read reaches nothing</td>
+    <td class="bad">no</td><td class="bad">no</td>
+    <td>retryable: the boot reconcile, the orphan sweep (<code>lib/jobs.js:7186</code>), or the card's own press asks again</td>
+  </tr>
+</table>
+<p><code>unknown</code> is declared once at <code>lib/live-status.js:43</code> and deliberately kept OUT of <code>LIVE_JOB_STATUS</code>. That one decision is what makes \"holds no tree and counts as no run\" true everywhere without touching a single gate: the spawn check, the release gate, the busy-thread refusal and the watchdog all read that predicate.</p>
+<div class="note">
+  <p><strong>Nothing is invented about the run.</strong> A failed read writes <code>liveness: {at, verdict: \"unanswered\", http, error}</code> on the card and keeps <code>awaitingGateway</code> true. It writes no <code>error</code>, stops no clock, builds no completion and emits no terminal word: nobody saw that turn end.</p>
+</div>
+
+<h2>4. What changed</h2>
+<table>
+  <tr><th>file</th><th>before</th><th>now</th></tr>
+  <tr>
+    <td><code>lib/live-status.js:43</code></td>
+    <td>two words: live and everything else</td>
+    <td><code>UNKNOWN_JOB_STATUS</code> and <code>owesLivenessAnswer()</code>; the header says why the third word is neither live nor settled</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs/restore.js:58</code></td>
+    <td>a live card with a run id came back <code>running</code></td>
+    <td><code>unknown</code>, with <code>awaitingGateway</code>, <code>restoredLive</code> and any stale <code>liveness</code> cleared</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js</code> <code>decideRestoredRun</code> (<code>:6358</code>)</td>
+    <td>3-way: terminal / alive / write off as interrupted</td>
+    <td>alive -> running; 404 or the gateway's <code>unknown</code> -> interrupted with the reason; no answer -> <code>unknown</code>, retryable</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js</code> <code>sweepOrphanedRuns</code> (<code>:7186</code>)</td>
+    <td>only <code>runningJobs()</code> were retried</td>
+    <td>unresolved cards are carried too, and resolved by the same decision the press takes</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js</code> <code>reconcileBootSessions</code> (<code>:6304</code>)</td>
+    <td>only a live card's session was protected</td>
+    <td>an unresolved card's session is protected too: its run may still be alive, so the session is not an orphan</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js</code> <code>reattachNow</code> / <code>endRun</code> / <code>markRunGone</code></td>
+    <td>a press and a reader's stop refused anything not <code>interrupted</code> or live</td>
+    <td>an unresolved card can be asked about and can be stopped; both keep the same decision and the same stop</td>
+  </tr>
+  <tr>
+    <td><code>lib/jobs.js</code> summary (<code>:1763</code>)</td>
+    <td>no way for the page to tell \"running\" from \"not answered yet\"</td>
+    <td><code>unresolved</code> and <code>liveness</code> served beside <code>restoredPending</code></td>
+  </tr>
+  <tr>
+    <td><code>lib/panel-watch.js:183</code></td>
+    <td>any <code>running</code> card past the window was a LONG RUN</td>
+    <td>no line when the card's last activity predates <code>bootedAt</code>: the age is the panel's absence, not the run's length</td>
+  </tr>
+  <tr>
+    <td><code>routes/jobs.js:75</code>, <code>tools/panel-watch.mjs:266</code></td>
+    <td>the watchdog outside the process had no boot clock</td>
+    <td><code>GET /api/jobs</code> serves <code>bootedAt</code>; the tool hands it to <code>sweepBoard</code></td>
+  </tr>
+  <tr>
+    <td><code>public/board/conversation.js:451</code></td>
+    <td>only an <code>interrupted</code> card offered the re-attach press</td>
+    <td>an unresolved card offers it too, reading <code>unresolved</code>, because a new turn must not start on a run that may be alive</td>
+  </tr>
+</table>
+
+<h2>5. The live gateway, asked directly</h2>
+<p>The row's four runs are no longer held by the gateway now; the reading below is from 2026-12-18T02:36:57Z, against the listener the panel is talking to (<code>http://127.0.0.1:8642</code>, keyed).</p>
+<table>
+  <tr><th>run</th><th>answer</th><th>what it proves</th></tr>
+  <tr><td><code>run_56fbf562</code>, <code>run_d5529ce3</code>, <code>run_7c6d723e</code>, <code>run_69be0183</code></td><td class="bad">HTTP 404</td><td>the four the row measured are gone; a re-attach may not claim them, and this tree's <code>markRunGone</code> is the answer</td></tr>
+  <tr><td><code>run_573f34818b7646d7a9a7df6f90a0caeb</code></td><td class="ok">HTTP 200, <code>status=running</code></td><td>the ALIVE case, against a run this board is executing: probed, then <code>settleRestoredRun</code> re-attached the card to it (<code>test/live-gateway-reattach.test.js</code>, <code>WAG_LIVE_GATEWAY=1</code>)</td></tr>
+  <tr><td><code>run_f29dbc8a5b114b07a65419308ad03859</code></td><td class="warn">HTTP 200, <code>status=completed</code></td><td>the terminal answer, adopted rather than re-attached</td></tr>
+</table>
+<p>The live test discovers its run from the panel's own feed (<code>GET /api/jobs</code>, first <code>status=running</code> card) unless <code>WAG_LIVE_RUN_ID</code> names one, so it is reproducible without this report's ids.</p>
+
+<h2>6. The tests that pin it</h2>
+<table>
+  <tr><th>file</th><th>test</th><th>what it proves</th></tr>
+  <tr><td><code>test/restored-run-not-interrupted.test.js</code></td><td>a restored card comes back unresolved</td><td><code>unknown</code>, <code>awaitingGateway</code>, no clock stopped, <code>unresolved</code> on the summary, and no live job in the tree: <code>liveJobsInTree</code> and <code>liveRunInTree</code> both find no holder, so a SPAWN into it is not refused</td></tr>
+  <tr><td>same</td><td>alive: the gateway still has the run</td><td>200 running -> <code>re-attached</code> and <code>running</code>, and only then does the tree gain its holder</td></tr>
+  <tr><td>same</td><td>no answer: a 5xx leaves the card UNKNOWN</td><td><code>unknown</code>, <code>awaitingGateway</code> still true, <code>liveness.http = 500</code>, no <code>error</code>, no <code>endedAt</code>, no frame that ever said running, and the press answers <code>gateway_unreached</code> with the card unchanged</td></tr>
+  <tr><td>same</td><td>a press asks again, and the next answer settles it</td><td>the retry path: 500 then 404 -> <code>interrupted</code> with <code>runGone</code> and the instant named</td></tr>
+  <tr><td>same</td><td>an unresolved card is still the reader's to stop</td><td><code>endRun</code> accepts it and settles <code>cancelled</code></td></tr>
+  <tr><td>same</td><td>the orphan sweep is the retry</td><td>the 49-hour shape: unresolved, not in <code>runningJobs()</code>, resolved by <code>sweepOrphanedRuns</code> on the gateway's answer</td></tr>
+  <tr><td>same</td><td>the gateway's own <code>unknown</code> word</td><td><code>interrupted</code> with the sentence on the card, and no re-attach claim</td></tr>
+  <tr><td><code>test/restart-stop.test.js</code></td><td>at boot, a restored live run is asked before anything is written</td><td>three cards come back <code>unknown</code>, <code>runningJobs()</code> is empty, and only the run the gateway no longer has is stopped</td></tr>
+  <tr><td><code>test/panel-watch.test.js</code></td><td>a run whose last activity predates the panel's own boot is not a long run</td><td>the same card is silent before boot and reported once it has been seen working; ISO and numeric stamps agree; no boot stamp means no suppression</td></tr>
+  <tr><td><code>test/boot-session-reconcile.test.js</code></td><td>an unresolved card's session is not an orphan</td><td>the session is kept, the orphan beside it still closed</td></tr>
+  <tr><td><code>test/panel-liveness-reattach.test.js</code></td><td>a restarted panel serves every killed run as unresolved</td><td>the real <code>server.js</code> over the row's four cards and a dead gateway: <code>unknown</code> on <code>/api/jobs</code>, <code>bootedAt</code> served, no holder in the tree, and the press answers 400 <code>gateway_unreachable</code> with the card still unresolved</td></tr>
+  <tr><td><code>test/live-gateway-reattach.test.js</code></td><td>the live gateway answers a real run as ALIVE</td><td>opt-in (<code>WAG_LIVE_GATEWAY=1</code>); skips cleanly without it</td></tr>
+</table>
+
+<h2>7. Verification run</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node --test test/restored-run-not-interrupted.test.js</code></td><td>9 tests, 9 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/restart-stop.test.js</code></td><td>7 tests, 7 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/panel-watch.test.js</code></td><td>13 tests, 13 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/boot-session-reconcile.test.js</code></td><td>7 tests, 7 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/panel-liveness-reattach.test.js</code></td><td>1 test, 1 pass, 0 fail</td></tr>
+  <tr><td><code>WAG_LIVE_GATEWAY=1 node --test test/live-gateway-reattach.test.js</code></td><td>2 tests, 2 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td id="changed-set">PENDING</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td id="row-chips">PENDING</td></tr>
+</table>
+<p>The two reds in the changed set are inherited from <code>origin/main</code> and were reproduced on a pristine export of it (<code>git archive origin/main | tar -x</code> into a scratch directory, then the same file): <code>test/console-stream-idempotent.test.js</code> asserts the one-line form of the re-attach reset that row 1208 rewrote into a block, and <code>test/assistant-notes-cap.test.js</code> reads the live assistant charter on disk. Neither touches this change.</p>
+
+<h2>8. What this does not do</h2>
+<div class="note warnbox">
+  <p>It does not redesign the card. An unresolved card keeps the existing pill (now reading <code>unresolved</code>) and the existing press; what changed is the state behind it. It does not re-post a lost run, and it does not send a stop for a card whose state is unknown - the reader's stop does, and the sweep only stops a card it has settled.</p>
+  <p>The panel's own restart guard still counts only live runs (<code>runningJobs()</code>), as the row requires: an unresolved card is not a reason to refuse a gateway restart, and <code>resumePending</code> records those cards as <code>unverified</code> rather than as interrupted or re-attached.</p>
+</div>
+
+<h2>9. Decisions and open questions</h2>
+<ul>
+  <li><b>Decided:</b> the gateway's own <code>unknown</code> word settles a restored card as <code>interrupted</code> with the reason (the row's sentence), while a read that never reached the gateway leaves it <code>unknown</code>. A single failed read is a fact about the question; a gateway that answered is a fact about the run.</li>
+  <li><b>Decided:</b> <code>unknown</code> is its own word rather than a flag on <code>running</code>, because every gate in the panel asks <code>isLiveJobStatus()</code>. One predicate carries the rule; no caller needed a second check.</li>
+  <li><b>Open:</b> the restart wake (<code>wakeAfterRestart</code>) names interrupted and re-attached runs only. An unresolved card appears in the restart record's <code>unverified</code> list and on the board, but not in the wake sentence. Widening the wake is a separate change with its own wording.</li>
+  <li><b>Open:</b> a profile removed across a restart parks an unresolved card (<code>parkOnProfile</code>) and it is released when the profile is served again; the release then re-asks. That path is covered by the queue-1030 suites, not by this one.</li>
+</ul>
+
+<footer>
+  Frozen at v3.6.7 on <code>origin/main</code> <code>33626da9</code>; the landing commit carries the patch bump over that number. Queue row 1207, project agent-worktree-gui. Measured 2026-12-18.
+</footer>
+
+</main>
+</body>
+</html>
