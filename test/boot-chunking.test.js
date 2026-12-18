@@ -64,7 +64,7 @@ function harness({ projects = PROJECTS, treesEach = TREES_EACH } = {}) {
   const calls = { turnover: 0, rows: 0, meta: 0 };
   const list = [];
   for (let p = 0; p < projects; p += 1) {
-    const path = `C:/fixture/boot-chunk/p${p}`;
+    const path = `fixture/boot-chunk/p${p}`;
     // A project that NAMES a turnover branch: the prune and the check are the reads this case is about, and a project
     // with no entry costs neither of them (lib/project-turnover.js turnoverBranchesOf).
     const project = { name: `p${p}`, path, remote: "origin", mainBranch: "main", tier: "recent", turnoverBranches: [{ branch: "turnover" }] };

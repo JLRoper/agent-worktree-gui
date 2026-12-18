@@ -29,8 +29,8 @@ function harness({ backoffPasses = 3, answer = {} } = {}) {
 
   const store = new Store();
   const projects = [
-    { name: "flaky", path: "C:/fixture/flaky", remote: "origin", mainBranch: "main", tier: "recent" },
-    { name: "healthy", path: "C:/fixture/healthy", remote: "origin", mainBranch: "main", tier: "recent" },
+    { name: "flaky", path: "fixture/flaky", remote: "origin", mainBranch: "main", tier: "recent" },
+    { name: "healthy", path: "fixture/healthy", remote: "origin", mainBranch: "main", tier: "recent" },
   ];
   for (const project of projects) {
     store.ensureProject(project);
