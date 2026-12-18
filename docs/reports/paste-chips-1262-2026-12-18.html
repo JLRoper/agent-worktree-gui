@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1262 - verify-paste-chips.mjs read a comment, not a script tag - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--ok); border-color:#2f6b4a; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1262 - the paste-chips order check was reading a comment</h1>
+<p class="sub">agent-worktree-gui 3.19.6 (the version this landing carries), measured on a tree cut from <code>origin/main</code> = <code>16e523f9</code> (<code>16e523f937b3ec0c12648bd2544b4c798297cd80</code>, "docs: render the changelog - 1180 releases", which declared 3.19.5) on 2026-12-18, Node v26.12.1 on Windows 11, on the machine this panel runs on. Every offset and every count below is a real read or a real run on this host; nothing is estimated. The page is frozen at that version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">27</b><span>checks red on an untouched archive of main: 125 checks, exit 1</span></div>
+  <div class="card"><b class="bad">1</b><span>of them was the order check this row names</span></div>
+  <div class="card"><b class="warn">26</b><span>were the browser half's own two causes, fixed in the second commit here</span></div>
+  <div class="card"><b class="ok">128 / 0</b><span>checks and failures after the fix: exit 0, <code>PASTE-CHIPS-OK</code></span></div>
+  <div class="card"><b>5827</b><span>byte offset of the first bare <code>/app.js</code> in <code>public/index.html</code>, inside a comment</span></div>
+  <div class="card"><b>208430</b><span>byte offset of the real chip module tag, <code>/board/paste-chips.js</code></span></div>
+</div>
+
+<h2>What the row asked for and what this is</h2>
+<p>Row 1262 was filed by row 1260's worker, which had fixed the identical defect one file over. The check at <code>tools/verify-paste-chips.mjs:901</code> was this expression:</p>
+<pre>html.indexOf("/board/chip-edit.js") &gt; 0 &amp;&amp;
+  html.indexOf("/board/chip-edit.js") &lt; html.indexOf("/board/chip-paste.js") &amp;&amp;
+  html.indexOf("/board/chip-paste.js") &lt; html.indexOf("/board/paste-chips.js") &amp;&amp;
+  html.indexOf("/board/paste-chips.js") &lt; html.indexOf("/app.js")</pre>
+<p>Every one of those searches reads the whole document, and nearly every module in <code>public/index.html</code> is named in a comment above its own tag. Commit <code>f3274f28</code> ("feat(header): give events per second a bounded history and draw its line (row 1227)") added the rate-history comment at <code>public/index.html:79-83</code>, whose prose says "public/app.js paints it from". From that commit on, the first bare <code>/app.js</code> in the file is inside a comment above the header, so the last comparison measured a comment against a tag. The script tag order the check means to assert is correct and was never touched.</p>
+<p class="note"><b class="verdict v-fix">FOUND, FIXED, PROVED BY MUTATION</b> The assertion now reads every script tag on the page, requires each of the four the chip module needs to be exactly one tag, requires those tags to be plain classic scripts, and requires their tag positions to increase. That is stricter than the bare search it replaces, not looser: a comment can satisfy none of the three facts, and a renamed, duplicated, deleted or moved tag reddens with its own message.</p>
+
+<h2>The reproduction, on a clean tree cut from current main</h2>
+<pre>mkdir -p "$TMP/main-clean" &amp;&amp; git archive origin/main | tar -x -C "$TMP/main-clean"
+cd "$TMP/main-clean" &amp;&amp; node tools/verify-paste-chips.mjs</pre>
+<p>The archive carries no <code>.git</code>, so nothing but the tracked files is in play. At <code>16e523f9</code> the gate answers <b class="bad">125 checks, 27 failed, exit 1</b>, and the first named failure is the case row 1262 carries:</p>
+<pre>FAIL  inspected: the chip module is loaded before app.js</pre>
+<p>The failing check printed no measured offsets of its own; it printed the sentence it means ("script order: chip-edit.js, chip-paste.js, paste-chips.js, app.js"), which is why the red looked like a real order defect. The next section is the measurement it was missing.</p>
+
+<h2>What the check was actually comparing</h2>
+<p>Read out of the blob at <code>git show 16e523f9:public/index.html</code> (the blob is LF, so these offsets are the blob's own), the four facts the old expression mixed together stand like this:</p>
+<table>
+  <tr><th>What was measured</th><th>Byte offset</th><th>What is at that offset</th></tr>
+  <tr><td>first bare <code>/app.js</code></td><td class="bad">5827</td><td>the comment at <code>public/index.html:80</code>: "a dip is a shape rather than an argument. public/app.js paints it from"</td></tr>
+  <tr><td><code>&lt;script src="/board/chip-edit.js"&gt;</code></td><td class="ok">207577</td><td>the module's first tag, <code>public/index.html:1645</code></td></tr>
+  <tr><td><code>&lt;script src="/board/chip-paste.js"&gt;</code></td><td class="ok">208013</td><td>the module's second tag, <code>public/index.html:1650</code></td></tr>
+  <tr><td><code>&lt;script src="/board/paste-chips.js"&gt;</code></td><td class="ok">208430</td><td>the module's entry tag, <code>public/index.html:1655</code></td></tr>
+  <tr><td><code>&lt;script src="/app.js"&gt;</code></td><td class="ok">237904</td><td>the app's tag, <code>public/index.html:1990</code></td></tr>
+</table>
+<p>So the old last comparison read <code>208430 &lt; 5827</code>, which is false, while the property it exists to protect is true: the chip module loads 29,474 bytes of page before <code>app.js</code>, and a browser evaluates it first.</p>
+<p>The same two blobs on either side of the commit that moved the first hit, read with <code>git show f3274f28^:public/index.html</code> and <code>git show f3274f28:public/index.html</code>:</p>
+<table>
+  <tr><th>Commit</th><th>First bare <code>/app.js</code></th><th><code>/board/paste-chips.js</code></th><th>The old assertion</th></tr>
+  <tr><td><code>f3274f28^</code></td><td>222499 (a later comment, below the tags)</td><td>207794</td><td class="ok">passed: 207794 &lt; 222499</td></tr>
+  <tr><td><code>f3274f28</code></td><td class="bad">5827 (the new header comment)</td><td>208430</td><td class="bad">failed: 208430 &lt; 5827</td></tr>
+</table>
+<p>One commit added prose above the header, the raw search found the prose, and a test of script order became a test of comment order. No chip module file changed at or after <code>f3274f28</code> (<code>git log f3274f28..HEAD -- public/board/paste-chips.js public/board/chip-edit.js public/board/chip-paste.js</code> prints nothing), and <code>public/index.html</code> itself has no commit after <code>f3274f28</code>, so the tags have not moved since the day the comment arrived.</p>
+
+<h2>The fix, and why it is not a relaxation</h2>
+<p>The bare searches are gone. The check now parses the page's script tags once, at <code>tools/verify-paste-chips.mjs:929-957</code>, and asserts three separate facts:</p>
+<pre>const scriptTags = [...html.matchAll(/&lt;script\b([^&gt;]*)&gt;&lt;\/script&gt;/g)].map((m) =&gt; ({
+  src: (m[1].match(/\bsrc="([^"]+)"/) || [])[1] || "",
+  attrs: m[1],
+}));
+const chipScripts = ["/board/chip-edit.js", "/board/chip-paste.js", "/board/paste-chips.js", "/app.js"];
+const tagCounts = chipScripts.map((src) =&gt; scriptTags.filter((t) =&gt; t.src === src).length);
+const notOneTag = chipScripts.filter((src, i) =&gt; tagCounts[i] !== 1);
+ok(
+  "inspected: each script the chip module needs is exactly one tag",
+  notOneTag.length === 0,
+  notOneTag.length
+    ? `not one tag: ${notOneTag.map((src) =&gt; `${src} (${tagCounts[chipScripts.indexOf(src)]} found)`).join(", ")}`
+    : chipScripts.join(", "),
+);
+// Order is load order only while the tags are plain classic scripts: async runs whenever it arrives, defer and
+// type="module" run after parse, and the module's globals are read by the next file at parse time.
+const chipTags = scriptTags.filter((t) =&gt; chipScripts.includes(t.src));
+const lazy = chipTags.filter((t) =&gt; /\b(async|defer)\b|type="module"/.test(t.attrs));
+ok(
+  "inspected: the chip module's tags are plain classic scripts, so document order is load order",
+  lazy.length === 0,
+  lazy.length ? `not plain: ${lazy.map((t) =&gt; t.src).join(", ")}` : `${chipTags.length} plain tags`,
+);
+const tagAt = chipScripts.map((src) =&gt; scriptTags.findIndex((t) =&gt; t.src === src));
+ok(
+  "inspected: the chip module is loaded before app.js",
+  tagAt.every((n, i) =&gt; (i === 0 ? n &gt;= 0 : n &gt; tagAt[i - 1])),
+  `script tags: ${chipScripts.map((src, i) =&gt; `${src}@${tagAt[i]}`).join(", ")}`,
+);</pre>
+<p>Three things are stricter than what stood there. A tag must EXIST: an absent tag answers -1 and fails both the presence check and the order check, where a bare search would have found the same absent name at some unrelated offset. A tag must be the ONLY one: a second copy of a module script is a load-order hazard the old expression could not see. And the four tags must be plain classic scripts, because <code>async</code>, <code>defer</code> or <code>type="module"</code> would make document position stop meaning load order at all. Nothing was widened: there is no tolerance, no nearest-match and no substring left in the assertion.</p>
+<p>On this tree the check passes and names its evidence: <code>script tags: /board/chip-edit.js@42, /board/chip-paste.js@43, /board/paste-chips.js@44, /app.js@95</code>, positions in the page's 103 script tags. That index list is exactly what the mutation receipt below moves.</p>
+
+<h2>The mutation receipt</h2>
+<p>Each arm was a real edit to <code>public/index.html</code> in place, a full run of the gate, and a restore from a scratch copy; the file was compared byte for byte at the end. The three arms are the same shape as the theme-hue receipt row 1260 published (moved, deleted, restored), plus the rename row 1262 names.</p>
+<table>
+  <tr><th>Arm</th><th>Exit</th><th>What the gate printed</th></tr>
+  <tr>
+    <td>RENAMED: <code>/board/chip-paste.js</code> tag's src changed to <code>/board/chip-paste-alt.js</code></td>
+    <td class="bad">1</td>
+    <td><code class="bad">FAIL  inspected: each script the chip module needs is exactly one tag: not one tag: /board/chip-paste.js (0 found)</code><br><code class="bad">FAIL  inspected: the chip module is loaded before app.js: script tags: /board/chip-edit.js@42, /board/chip-paste.js@-1, /board/paste-chips.js@44, /app.js@95</code><br><span class="muted">plain-script check passed, 3 plain tags</span></td>
+  </tr>
+  <tr>
+    <td>DELETED: the <code>/board/paste-chips.js</code> tag removed from the page</td>
+    <td class="bad">1</td>
+    <td><code class="bad">FAIL  inspected: each script the chip module needs is exactly one tag: not one tag: /board/paste-chips.js (0 found)</code><br><code class="bad">FAIL  inspected: the chip module is loaded before app.js: script tags: /board/chip-edit.js@42, /board/chip-paste.js@43, /board/paste-chips.js@-1, /app.js@94</code><br><span class="muted">plain-script check passed, 3 plain tags</span></td>
+  </tr>
+  <tr>
+    <td>MOVED: the <code>/board/paste-chips.js</code> tag taken out and placed after the <code>/app.js</code> tag</td>
+    <td class="bad">1</td>
+    <td><code class="ok">PASS  inspected: each script the chip module needs is exactly one tag</code><br><code class="ok">PASS  inspected: the chip module's tags are plain classic scripts, so document order is load order: 4 plain tags</code><br><code class="bad">FAIL  inspected: the chip module is loaded before app.js: script tags: /board/chip-edit.js@42, /board/chip-paste.js@43, /board/paste-chips.js@95, /app.js@94</code></td>
+  </tr>
+  <tr>
+    <td>RESTORED: the untouched file, the control arm</td>
+    <td class="ok">0</td>
+    <td><code class="ok">PASS</code> on all three, <code>128 checks, 0 failed</code>, <code>PASTE-CHIPS-OK</code>, and <code>cmp</code> reports the file identical to the scratch copy</td>
+  </tr>
+</table>
+<p>The three arms fail on three different conditions: rename and delete are caught by the presence check with the missing file named, and the move is caught by the order check alone while presence and plainness stay green. That is the separation the row asked for: no arm reddens a check that does not own its fact, and the restored arm proves the reds came from the mutations and not from the tree.</p>
+
+<h2>The browser half, the second block the row left</h2>
+<p>Row 1262 said the file carries a second, unrelated block of failures on this host and to fix it separately or file it separately. It was measured and fixed separately, in its own commit, because the cause turned out to be two fixture defects rather than a paste defect.</p>
+<p>On the base archive, 26 of the 27 failures were in the browser half, in five groups: (a) 5, (d) 6, (e) 3, (i) 9, (f) 3. The first one names the cause: "(a) the prose before the paste is in the box" read <code>""</code> where it wanted <code>"Quote this: "</code>, and every later section failed the same way while each chip check around them passed.</p>
+<p>The card this half drives lives in the Unattached agents card, which is a fixed card that starts FOLDED (<code>public/index.html:1273</code> is <code>&lt;section class="project fixed-collapsed" id="agents"&gt;</code>, and <code>public/board-table.css:107</code> hides everything below its head while that class is set). A card inside a folded section has no layout: the reply box measured 0 by 0 with <code>offsetParent</code> null, <code>box.focus()</code> was a no-op, <code>document.activeElement</code> stayed <code>BODY</code>, and every real <code>page.keyboard.type</code> and <code>page.keyboard.press</code> landed nowhere. A DOM-dispatched <code>paste</code> event still reached the box's handler, which is why the chip's own checks passed while every check that needed typing failed. The fix expands the card through the panel's own toggle before the first paste (<code>tools/verify-paste-chips.mjs:287-293</code>, called at <code>:492</code>), and a new check names the condition itself (<code>:493-497</code>) so a future default-collapse regression says so instead of surfacing as 24 paste failures. That took the browser half from 26 failures to 2.</p>
+<p>The last two were "(i) Ctrl+Enter steers the live turn" and "(i) with the chip's text in position". The chord steers only when the card offers a steer (<code>public/board/replies.js:655-671</code>), and the card offers one only for a turn whose job summary carries <code>steerable.ok</code> (<code>public/board/conversation.js:318</code>). The fabricated running turn did not carry it, so the chord took its newline arm and posted nothing. The fixture now marks a running turn steerable (<code>tools/verify-paste-chips.mjs:410-414</code>), which is what every real job summary carries.</p>
+<p>After both fixture fixes the whole gate reads <b class="ok">128 checks, 0 failed, exit 0, PASTE-CHIPS-OK</b> on this tree. The product files were not edited: the change is the gate and its fixture.</p>
+
+<h2>Gates, and what was skipped</h2>
+<ul>
+  <li><code>node tools/verify-paste-chips.mjs</code>: 128 checks, 0 failed, exit 0, <code>PASTE-CHIPS-OK</code>. This is the row's named gate, run on this tree.</li>
+  <li>The same command on a clean archive of <code>origin/main</code> <code>16e523f9</code> before the fix: 125 checks, 27 failed, exit 1. That is the inherited red this row closes.</li>
+  <li><code>npm run test:changed</code>: 1 changed file, <code>tools/verify-paste-chips.mjs</code>, no test names or imports it, exit 0. The tool says in its own words that this is "a sentence, not a pass".</li>
+  <li><code>npm run verify:row-chips</code>: the project's recorded verify gate for this tree, 163 checks, 0 failed.</li>
+  <li><code>npm run test:full</code>: started once, because this is a turnover branch landing, and cancelled at the twenty-minute ceiling with no summary line. When it was stopped its output carried 3,225 passing lines and 4 failing tests, and all four reproduce identically on the untouched archive of main: two in <code>test/css-split-pin.test.js</code> and two in <code>test/fetch-robustness.test.js</code>. They are inherited reds, not this change, and they are reported as measured rather than as a verdict.</li>
+  <li>Skipped: nothing else. The one thing missing is the full suite's own answer, because it never reached a summary line inside the ceiling; the row's own gate and the project's verify gate both answered green on their own.</li>
+</ul>
+
+<footer>Row 1262, agent-worktree-gui 3.19.6 at <code>origin/main</code> <code>16e523f9</code>. Evidence: <code>tools/verify-paste-chips.mjs</code>, <code>public/index.html:79-83</code>, <code>:1645</code>, <code>:1650</code>, <code>:1655</code>, <code>:1990</code> and <code>:1273</code>, <code>public/board-table.css:107</code>, <code>public/board/replies.js:655-671</code>, <code>public/board/conversation.js:318</code>, <code>git show</code> at <code>f3274f28^</code> and <code>f3274f28</code>, and the mutating runs above.</footer>
+
+</main>
+</body>
+</html>
