@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test, { after } from "node:test";
-import { boot, ROOT, stopBootedPanels } from "../tools/panel-testkit.mjs";
+import { boot, ROOT, stopBootedPanels, waitFor } from "../tools/panel-testkit.mjs";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -223,4 +223,34 @@ test("GET /api/build names the restart build and the releases between the tab's 
   const hit = docsOnly.releases.find((r) => r.version === "1.73.5");
   assert.ok(hit, "a docs-only release in the range is still listed");
   assert.equal(hit.note, null, "with no line - the chip is the one that says \"no changelog line found\"");
+});
+
+// THE BOOT PASS AND THE FETCH BOOK ARE ON /api/build (queue row 1246). The boot timing line existed only in stdout, so
+// a reader asking why a restart is slow had no answer in the page they were holding; and a remote skipped because it
+// resets the handshake has to say so somewhere the panel is. Both ride the route the page already polls.
+test("GET /api/build names the boot pass and the fetch book", async () => {
+  const panel = sharedPanel;
+  // The boot pass runs behind the HTTP server, so the route answers before the numbers exist (bootMs null). Poll for the
+  // pass to settle rather than assuming the order: a fixture with no projects finishes it in milliseconds.
+  const boot = await waitFor(
+    async () => {
+      const info = await (await fetch(`${panel.base}/api/build`)).json();
+      return info.boot && info.boot.bootMs != null ? info.boot : false;
+    },
+    { timeoutMs: 20_000, stepMs: 100, what: "the boot pass to report its numbers" },
+  );
+  assert.ok(boot, "the boot pass reported bootMs on /api/build");
+  assert.equal(typeof boot.bootMs, "number", "bootMs is a duration");
+  assert.ok(boot.bootMs >= 0);
+  assert.match(boot.at, /^\d{4}-\d{2}-\d{2}T/, "and it names when the pass ran");
+  for (const key of ["metaMs", "reconcileMs", "boardMs", "remoteMs", "rowsMs"]) {
+    assert.ok(Number.isFinite(boot.phases?.[key]) && boot.phases[key] >= 0, `phase ${key} is a number on the answer`);
+  }
+  assert.equal(typeof boot.slices, "number", "and how many times the pass handed the loop back");
+  assert.ok(boot.stallLimitMs > 0 && boot.sliceMs > 0, "the budget it walked by is named too");
+
+  const answer = await (await fetch(`${panel.base}/api/build`)).json();
+  assert.ok(answer.remotes && typeof answer.remotes.pass === "number", "the fetch book names the pass it is on");
+  assert.ok(Array.isArray(answer.remotes.held), "and the remotes it is holding");
+  assert.ok(answer.remotes.backoffPasses >= 1, "with the window it holds them for");
 });
