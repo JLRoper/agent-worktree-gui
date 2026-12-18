@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.6.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.6.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1144 releases from v0.1.0 (2026-10-20) to v3.6.2 (2026-12-17), 3945 commits between the tags. Every release is anchored by an
+1145 releases from v0.1.0 (2026-10-20) to v3.6.4 (2026-12-17), 3948 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.6.4 — 2026-12-17 · 3 commits
+
+[`7d753b9`](https://github.com/JLRoper/agent-worktree-gui/commit/7d753b96067aa5adebaa1bd9d414f2eb424e4266) · [compare v3.6.2...v3.6.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.2...v3.6.4)
+
+### Fixed
+
+- fix(testkit): keep sandbox panels off the live gateway's port (#1324) ([`f5b95cd`](https://github.com/JLRoper/agent-worktree-gui/commit/f5b95cd9be2dce9c02cb63689a55e6b9e96ced7a))
+- fix(console): a row's key is drawn once - a replayed line replaces, and a turn's stream can start again at line 0 (row 1208) ([`7d753b9`](https://github.com/JLRoper/agent-worktree-gui/commit/7d753b96067aa5adebaa1bd9d414f2eb424e4266))
+
+### Docs & tests
+
+- docs: render the changelog - 1144 releases ([`330fd5b`](https://github.com/JLRoper/agent-worktree-gui/commit/330fd5b1afc415c6f0a6ae262c030136390888c7))
 
 ## v3.6.2 — 2026-12-17 · 2 commits
 
