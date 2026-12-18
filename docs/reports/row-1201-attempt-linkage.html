@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Row 1201 - one attempt list, and a keyless cut that links its row</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#7ee2a8; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ font:12px ui-monospace,Consolas,monospace; background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; }
+  pre code{ background:none; padding:0; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1201 - one attempt list, and a keyless cut that links its row</h1>
+<p class="sub">agent-worktree-gui, the turnover tree <code>20261217_1845_KEY-741984_rowLinkModel</code> (this project's <code>.worktrees</code> folder) on the branch of the same name. Measured on the code this branch carries, whose base was <code>origin/main f4a27f68</code> (3.5.11), on 2026-12-17 19:00-19:27 EST (2026-12-18 00:00-00:27Z); rebased onto <code>af26e496</code> (3.5.12) afterwards with every measured file byte-identical (<code>git rev-parse</code> pairs read the same blob). The landing number lives on the row and the pull request, never in this page. Scope: <code>lib/**</code>, <code>test/**</code>, and the two model pages under <code>docs/</code>. <code>server.js</code> and <code>public/**</code> are untouched (row 1204 owns those tonight).</p>
+
+<div class="cards">
+  <div class="card"><b>4</b><span>measured symptoms, all from row 1201's detail</span></div>
+  <div class="card"><b>1</b><span>list every cut now writes: <code>runAttempts</code></span></div>
+  <div class="card"><b>0</b><span>hand edits needed for a keyless cut to reach its row</span></div>
+  <div class="card"><b>124 / 124</b><span>assertions in the seven focused suites this row touched</span></div>
+  <div class="card"><b>163 / 163</b><span><code>npm run verify:row-chips</code></span></div>
+</div>
+
+<h2>The four symptoms, as measured</h2>
+<p>All four were found on the live panel (build 3.5.11, the build <code>origin/main</code> serves) and are quoted from the row's own detail:</p>
+<table>
+  <tr><th>#</th><th>Symptom</th><th>What the record and the code said</th></tr>
+  <tr>
+    <td>1</td>
+    <td>A keyless cut never links its row</td>
+    <td>A <code>SPAWN</code> whose grammar names no row, with the row named only in the brief, starts a run and leaves the row queued. The link was made only from <code>spec.taskId</code>/<code>spec.rowId</code>, so the brief's <code>#&lt;id&gt;</code> was never read (<code>lib/assistant.js:7400</code> area, before this landing).</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><code>AS &lt;phrase&gt; ... ROW &lt;id&gt;</code> cuts nothing</td>
+    <td>The <code>ROW</code> token put the row's own recorded tree into the reuse key, so the phrase never named a tree; the line was reported dropped a minute later because no job stood in the <code>AS</code> tree (<code>lib/features/spawn.js:296</code> before this landing, <code>lib/spawn-reuse.js</code> rule 1).</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td>A live row draws NOT-RUNNING</td>
+    <td>The card draws one agent line per <code>threads[]</code> entry (<code>public/board/queue-detail.js:298,406</code>). <code>agentRowsFor</code> read only <code>threads</code>/<code>threadTrees</code> (<code>lib/assistant/queue-read.js:394</code> before this landing), so a keyless cut left no line for the live worker and the dead attempt's own chip - read from its dead job - was the only line on the row.</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td>The edit door answers <code>ok:true</code> and writes nothing</td>
+    <td><code>editTask</code> read the fields it knows and ignored the rest (<code>lib/assistant/queue.js:903</code> before this landing). <code>{action:"edit", threads:[...]}</code> and <code>{threadTrees:...}</code> both answered 200; the row on disk was untouched.</td>
+  </tr>
+</table>
+
+<h2>The two records this landing is proved on</h2>
+<p>Read from the live panel at 19:26 EST (<code>GET /api/assistant/queue?assistantId=assistant-3</code>, build 3.5.11) - the BEFORE half. Row 1201 is this tree's own row; row 1202 is the row the reader photographed with NOT-RUNNING under a live run.</p>
+<table>
+  <tr><th>Field</th><th>#1201, before</th><th>#1202, before</th></tr>
+  <tr><td><code>state</code></td><td>running</td><td>running at capture, settled to done by the panel while this row was worked</td></tr>
+  <tr><td><code>threads</code></td><td><code>[]</code></td><td><code>["wtgui-read-queue-row-1202-in-full-44867c"]</code> (interrupted run)</td></tr>
+  <tr><td><code>runId</code> / <code>runThread</code></td><td><code>run_f3d92fb0...</code> / <code>...36ee15</code>, live</td><td><code>run_0d90a49d...</code> / <code>...22f012</code> (never in <code>threads</code>)</td></tr>
+  <tr><td><code>agentRows</code></td><td><code>null</code> - the card drew "no agent yet" under a live worker</td><td>one entry, for the DEAD thread - the card drew NOT-RUNNING</td></tr>
+  <tr><td><code>cut</code> receipt</td><td>the only record of the live run: <code>{tree, branch, runId, thread, at}</code></td><td>the same, for <code>22f012</code></td></tr>
+</table>
+
+<h3>After: the same queue file, read by this landing's model</h3>
+<p>The read below is <code>decorateTasks</code> from this tree over the same <code>queue.json</code> and the same <code>/api/jobs</code> capture (104 runs). The records were NOT edited first - the receipt the keyless cut already wrote is what names the live attempt.</p>
+<pre><code>#1201  threads = ["wtgui-read-queue-row-1201-in-full-36ee15"]
+       runThread = ...36ee15   runStatus = running   stale = null
+       runAttempts[0] = { thread: ...36ee15, live: true, folded: false, status: "running",
+                          runId: "run_f3d92fb0c162458ba75c04d807c7a6b6",
+                          tree: ".../.worktrees/20261217_1845_KEY-741984_rowLinkModel" }
+       agentRows[0]   = { thread: ...36ee15, live: true, runId: run_f3d92fb0..., path: <that tree> }
+
+#1202  threads = ["...44867c", "...22f012"]        (the receipt's thread appended; done rows keep record order)
+       runThread = ...22f012
+       runAttempts[0] = { thread: ...22f012, live: false (its run ended done), folded: false,
+                          runId: "run_0d90a49d2b59432d89ac4c2310db9a32" }
+       runAttempts[1] = { thread: ...44867c, live: false, folded: true }
+       agentRows      = [ ...44867c (NO COMMITS), ...22f012 (its own run) ]</code></pre>
+<p>The before/after pair for #1201 is the acceptance proof the brief asks for: a keyless cut shows its live attempt on the row with no hand edit. #1202 was live when it was measured (its <code>runId</code>, <code>runThread</code> and <code>runStatus</code> all read live at capture); its run has since ended and the panel settled the row, so the same record now proves the OTHER half - the attempt the row is on is on the card's list, and the dead attempt is marked folded.</p>
+
+<h2>One model, one writer, one reader</h2>
+<p><code>lib/row-attempts.js</code> is the whole model. An attempt is one cut that started a run:</p>
+<pre><code>{ thread, tree, branch, runId, at, via }        via = task | row | prose | in</code></pre>
+<table>
+  <tr><th>Piece</th><th>Where</th><th>What it does</th></tr>
+  <tr><td><code>runAttempts</code></td><td><code>lib/assistant/queue.js:522</code> (<code>pickTask</code>)</td><td>the stored list, newest LAST, 20 kept, absent on every file written before the field</td></tr>
+  <tr><td>the writer</td><td><code>lib/assistant/queue.js:1318</code> (<code>linkTaskRun</code>)</td><td>appends the attempt in the SAME queue write that links the thread and the run, so a keyed cut, a <code>ROW</code> cut, a brief-named row and a SPAWN IN all leave one record</td></tr>
+  <tr><td>the reader</td><td><code>lib/row-attempts.js:213</code> (<code>attemptsFor</code>), reached as <code>taskAttempts</code></td><td>merges the stored list with what the older fields still prove - <code>threads</code>, <code>threadTrees</code>, <code>threadRuns</code> and the <code>cut</code> receipt - so no file needs migrating</td></tr>
+  <tr><td>the card's order</td><td><code>lib/row-attempts.js:256</code> (<code>presentAttempts</code>)</td><td>the live attempt first, every earlier one after it marked <code>folded</code></td></tr>
+  <tr><td>the card's lines</td><td><code>lib/assistant/queue-read.js:415</code> (<code>agentRowsFor</code>), <code>:497</code> (the live-first block)</td><td><code>agentRows[i]</code> is the tree of <code>threads[i]</code>; a running row whose named run is live presents that run's thread FIRST, and the attempt's tree fills a line <code>threadTrees</code> never got</td></tr>
+  <tr><td>the orphan</td><td><code>lib/row-attempts.js:278</code>, journalled at <code>lib/assistant.js:7622</code></td><td>a cut that resolves no row is not refused and does not vanish: one <code>spawn-orphan</code> line names the run, its tree and thread, every <code>#&lt;id&gt;</code> the brief named and why none was linked</td></tr>
+</table>
+<div class="note">
+  <b>The invariant the card depends on.</b> A row whose <code>runStatus</code> is a live status and whose <code>runId</code> names a live run presents that run's attempt first and not folded, names its thread in <code>runThread</code> (and in the legacy <code>thread</code>), has that thread on <code>threads</code>, and is never <code>stale</code>. <code>test/queue-attempts-card.test.js</code> asserts it over both measured records.
+</div>
+
+<h2>The keyless cut, the AS line, and the ROW token</h2>
+<p>A line whose grammar names no row now has its BRIEF read for one (<code>lib/link-task.js:79</code> <code>rowClaimIn</code>, called from <code>lib/assistant.js:7177</code> <code>proseRowFor</code>):</p>
+<ul>
+  <li>exactly ONE <code>#&lt;id&gt;</code> that exists in the author's queue and that the row check would accept is LINKED at the cut, with <code>via: "prose"</code> - the id stays out of the campaign key, exactly as a <code>ROW</code> token does;</li>
+  <li>a mention the clause marks as NOT the line's own ("a row it must keep out of", "a row that owns a file", "already landed") is not a claim, and a brief that names two rows claims neither;</li>
+  <li>a mention is NOT a gate: an unlinkable row never refuses, parks or re-points a cut. The cut goes ahead and the orphan record names the row and the row check's own reason;</li>
+  <li>a brief naming no row still links nothing, and the cut still records the orphan - so a run that serves no row is reconcilable.</li>
+</ul>
+<p>SYMPTOM 2 IS CLOSED BY THE SPELLING, NOT BY CHANGING THE ROW RULE: a row the BRIEF named is a link and never a tree preference (<code>lib/features/spawn.js:296</code>, the dry run at <code>lib/assistant.js:2795</code> area), so <code>SPAWN AS moduleArgv5 KIND turnover agent-worktree-gui | re-cut the work for row #1200 ...</code> cuts the phrase's tree AND links the row. A <code>ROW &lt;id&gt;</code> token keeps its old meaning (the row's recorded tree is preferred), which is the author saying "re-issue it where it was". <code>test/spawn-prose-row.test.js</code> pins both spellings side by side.</p>
+
+<h2>Evidence: the suites this landing ran</h2>
+<table>
+  <tr><th>Suite</th><th>Pins</th><th>Result</th></tr>
+  <tr><td><code>test/row-attempts.test.js</code></td><td>the model: normalisation, the resume-vs-retry rule, the receipt as an attempt, the merge order, live-first presentation, the orphan record</td><td class="ok">7 / 7</td></tr>
+  <tr><td><code>test/queue-attempts-card.test.js</code></td><td>both measured records through <code>decorateTasks</code>: the live attempt on the card, first, never stale; the done row keeps its order; nothing recorded draws nothing</td><td class="ok">5 / 5</td></tr>
+  <tr><td><code>test/spawn-queue-link.test.js</code></td><td>the cut writes the row; a brief naming one row links it (thread, tree, branch, run, <code>via: prose</code>); a finished row records the orphan instead; two rows link neither; a "keep out of" mention links nothing</td><td class="ok">17 / 17</td></tr>
+  <tr><td><code>test/spawn-prose-row.test.js</code></td><td>the dry run and the reuse decision: prose is a link (the cut stays fresh), <code>ROW</code> still prefers the row's tree, a prose row's kind does not govern the cut</td><td class="ok">5 / 5</td></tr>
+  <tr><td><code>test/queue-edit-door.test.js</code></td><td>the door: <code>threads</code>, <code>threadTrees</code>, <code>members</code> and an invented field are 400s that name the field and write nothing; another action's field names that action; the envelope is not a field</td><td class="ok">4 / 4</td></tr>
+  <tr><td><code>test/assistant-queue.test.js</code></td><td>the existing queue contract, including the wave edit's <code>members</code> case rewritten to the refusal</td><td class="ok">80 / 80</td></tr>
+  <tr><td><code>test/queue-thread-trees.test.js</code></td><td>the older per-thread model this one extends</td><td class="ok">6 / 6</td></tr>
+</table>
+<p>The focused set above is <b>124 / 124</b>. <code>npm run verify:row-chips</code> answered <b>163 checks, 0 failed</b>. <code>npm run test:changed</code> is the recorded fast gate; its answer is on the row's closing note and in the pull request.</p>
+
+<h2>The door: a field it does not carry is refused by name</h2>
+<p><code>editTask</code> now owns the list of fields it carries (<code>lib/assistant/queue.js:939</code> <code>EDIT_FIELDS</code>) and refuses anything else with <code>queue-field</code> (<code>:983</code> <code>editRefusal</code>). The route's envelope (<code>action</code>, <code>assistantId</code>, <code>id</code>, <code>by</code>) is stripped first (<code>editPatch</code>), so an ordinary edit is unchanged. The refusal names the field and, where one exists, the door that writes it: <code>state</code> -> the <code>state</code> action, <code>owner</code> -> <code>reassign</code>, <code>threads</code>/<code>threadTrees</code>/<code>threadRuns</code>/<code>runAttempts</code> -> the cut (<code>linkTaskRun</code>). The action answers 400 through the route's existing refusal path; nothing is written.</p>
+
+<h2>What this landing does NOT change</h2>
+<ul>
+  <li><b>public/</b>: the renderer still draws one agent line per <code>threads</code> entry. The live attempt is first and the earlier ones after it, each flagged <code>folded</code> on <code>runAttempts</code>, so the renderer half (draw one line, fold the rest) is a <code>public/</code> change and belongs to the tree that owns it tonight.</li>
+  <li><b>The reuse rule for <code>ROW &lt;id&gt;</code></b>: a <code>ROW</code> cut still prefers the row's recorded tree. The measurement that made that a defect was the missing prose spelling, and that spelling exists now.</li>
+  <li><b><code>attempts</code> (the count)</b>: still the settle's number of starts. A link does not bump it, because the first requeue would then read as a second start.</li>
+</ul>
+
+<footer>
+  Row 1201, agent-worktree-gui. Report frozen at the code it measured (base 3.5.11, rebased onto 3.5.12 with identical blobs); a later main is a new report, never an edit to this one.
+  Files touched: <code>lib/row-attempts.js</code> (new), <code>lib/assistant/queue.js</code>, <code>lib/assistant/queue-read.js</code>,
+  <code>lib/assistant/queue-ops.js</code>, <code>lib/assistant.js</code>, <code>lib/features/spawn.js</code>, <code>lib/link-task.js</code>,
+  <code>docs/queue-row-model.md</code>, and the seven test files above.
+</footer>
+
+</main>
+</body>
+</html>
