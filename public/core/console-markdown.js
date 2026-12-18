@@ -458,13 +458,17 @@ function consoleMdBlocks(lines, opts = {}) {
 // One console line. `data-ltext`/`data-lkind`/`data-lid` are the console's contract with every reader of the
 // DOM (see the module header), and they carry the SOURCE line — never the rendered text of a link or a bold
 // run — so a rebuild reads back exactly what the turn said.
-function consoleMdRow(line, { cls = "", inner = null, attrs = "" } = {}) {
+function consoleMdRow(line, { cls = "", inner = null, attrs = "", key = "" } = {}) {
   const kind = String((line && line.kind) || "text");
   const lid = line && line.lid != null && line.lid !== "" ? ` data-lid="${cmEsc(line.lid)}"` : "";
+  // THE ROW'S KEY (console-stream.js consoleRowKey): the turn plus the line's id, or its stamp and kind for a line
+  // that carries no id. Carried on the markup so the console can find the row a second delivery of this line already
+  // drew and replace it instead of appending a copy.
+  const lkey = key ? ` data-lkey="${cmEsc(key)}"` : "";
   const body = inner != null ? inner : consoleMdInline(cmText(line));
   return (
     `<div class="jl jl-${cmEsc(kind)} md-l${cls ? ` ${cls}` : ""}"` +
-    ` data-ltext="${cmEsc(cmText(line))}" data-lkind="${cmEsc(kind)}"${lid}${attrs}>${body}</div>`
+    ` data-ltext="${cmEsc(cmText(line))}" data-lkind="${cmEsc(kind)}"${lid}${lkey}${attrs}>${body}</div>`
   );
 }
 
@@ -684,11 +688,13 @@ function consoleMdOpenHtml(plan) {
 function consoleMdAppendRow(line, type, opts = {}) {
   const text = cmText(line);
   const taskLink = typeof opts.taskLink === "function" ? opts.taskLink : null;
+  // The row's key (consoleRowKey): the console hands it in so a line delivered again finds the row it already drew.
+  const key = opts.key ? String(opts.key) : "";
   // A caller with a drawn stream answers for a line that is still being typed; `null` means it has nothing to say
   // about this one (it has not been queued, or the whole line may be shown), and the line is drawn whole.
   const shown = typeof opts.textOf === "function" ? opts.textOf(line) : null;
   const visible = shown == null ? text : String(shown);
-  if (type === "fence") return consoleMdRow(line, { cls: "md-code-l", inner: cmEsc(text) });
+  if (type === "fence") return consoleMdRow(line, { cls: "md-code-l", inner: cmEsc(text), key });
   if (type === "list") {
     const m = CM_OL_RE.exec(text) || CM_UL_RE.exec(text);
     const ordered = Boolean(CM_OL_RE.exec(text));
@@ -696,12 +702,13 @@ function consoleMdAppendRow(line, type, opts = {}) {
     return consoleMdRow(line, {
       cls: "md-li",
       inner: `<span class="md-marker" aria-hidden="true">${cmEsc(marker)}</span><span class="md-li-t">${consoleMdInline(visible, taskLink)}</span>`,
+      key,
     });
   }
   if (type === "head") {
-    return consoleMdRow(line, { cls: "md-head-l", inner: consoleMdInline(visible.replace(/^\s{0,3}#{1,6}\s+/, ""), taskLink) });
+    return consoleMdRow(line, { cls: "md-head-l", inner: consoleMdInline(visible.replace(/^\s{0,3}#{1,6}\s+/, ""), taskLink), key });
   }
-  return consoleMdRow(line, { inner: consoleMdInline(visible, taskLink) });
+  return consoleMdRow(line, { inner: consoleMdInline(visible, taskLink), key });
 }
 
 // ---- the raw view -------------------------------------------------------------------------------------

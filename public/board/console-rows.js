@@ -913,6 +913,24 @@ function patchPiece(have, fresh) {
   return true;
 }
 
+// A turn's stream starts again at line 0: every row this console drew for it comes out, and the open block, the row
+// index and the drawn markers go with them, so the next line the console receives starts a stream of its own. The
+// nodes are REMOVED - this is not a copy hidden with CSS. The panel resets its own record on the same frame
+// (lib/jobs.js `resetRunStream`), so what the replay delivers is one copy in the record and one on the page.
+function resetTurnStream(out) {
+  if (!out) return false;
+  if (typeof out.replaceChildren === "function") out.replaceChildren();
+  else out.textContent = "";
+  out._md = null;
+  out._lidIndex = null;
+  out._drawnVer = null;
+  out._paintSig = null;
+  out._wait = null;
+  if (out.dataset) delete out.dataset.rawView;
+  grew(out);
+  return true;
+}
+
 function syncStreamConsole(out, body, stick) {
   // A live corner gesture holds this box: a patch is a rebuild of the text under the pointer, and the reader is sizing
   // the box, not reading it. What it would have drawn arrives on the release (the gesture asks for one repaint).
@@ -991,6 +1009,16 @@ function syncStreamConsole(out, body, stick) {
   // section cut by the console's own four-line lid. Doing it here keeps a settled read from drawing a provisional,
   // uncut section until the next sweep.
   for (const row of out.querySelectorAll(".jl-think[data-think-row]")) fitThinkRow(row);
+  // EVERY ROW THIS PAINT BUILT CARRIES ITS KEY. The append path's rows are handed one by consoleMdAppendRow; a
+  // rebuilt row gets the same key here, from the console's own turn and the row's id, so a line delivered again after
+  // a repaint still finds the row it already drew (see public/board/console-stream.js consoleRowKey).
+  const turn = String(out.dataset?.out || "").replace(/@pin$/, "");
+  if (turn) {
+    for (const row of out.querySelectorAll("[data-lid]")) {
+      if (!row.dataset) continue;
+      if (!row.dataset.lkey) row.dataset.lkey = consoleRowKey(turn, { lid: row.dataset.lid });
+    }
+  }
   // The rows this paint replaced include the open markdown block (if there was one): the next appended line must
   // start from the DOM that is actually there, never from a block node this page has just detached.
   out._md = null;

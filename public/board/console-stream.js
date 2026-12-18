@@ -1537,10 +1537,10 @@ function startMdBlock(plan, sep) {
   if (block && sep) block.classList.add("jl-sep");
   return block;
 }
-function appendFenceRow(md, line) {
+function appendFenceRow(md, line, key = "") {
   const body = md.el.querySelector(".md-fence-body");
   if (!body) return;
-  body.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, "fence"));
+  body.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, "fence", { key }));
   const n = body.children.length;
   md.el.dataset.mdLines = String(n);
   const count = md.el.querySelector(".md-fence-n");
@@ -1563,7 +1563,7 @@ function finishFence(md) {
   head.replaceWith(holder.firstElementChild);
   if (body) body.hidden = true;
 }
-function appendProseLine(out, line, streaming, shown = null) {
+function appendProseLine(out, line, streaming, shown = null, key = "") {
   const prev = out._md || null;
   const plan = consoleMdPlan(prev, line);
   if (plan.action === "break") {
@@ -1576,11 +1576,11 @@ function appendProseLine(out, line, streaming, shown = null) {
     return null;
   }
   if (plan.action === "code" && prev) {
-    appendFenceRow(prev, line);
+    appendFenceRow(prev, line, key);
     return prev.el;
   }
   if (prev && (plan.action === "line" || plan.action === "item")) {
-    prev.el.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, prev.type, { textOf: () => shown }));
+    prev.el.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, prev.type, { textOf: () => shown, key }));
     return prev.el;
   }
   const block = startMdBlock(plan, streaming && Boolean(out.lastElementChild));
@@ -1589,9 +1589,52 @@ function appendProseLine(out, line, streaming, shown = null) {
   // An OPENING fence is a delimiter, not a line of the well: the block is the fence, and the next lines are its
   // code. (Drawn as a row it would sit inside the body it just opened, which is the shape a repaint never makes.)
   if (plan.type === "fence") return block;
-  block.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, plan.type, { textOf: () => shown }));
+  block.insertAdjacentHTML("beforeend", consoleMdAppendRow(line, plan.type, { textOf: () => shown, key }));
   return block;
 }
+
+// ---- a turn's stream, keyed ---------------------------------------------------------------------------------
+// THE CONSOLE IS KEYED, NOT APPEND-ONLY. A turn's lines can arrive more than once - a stream that reconnects and
+// replays the run, a boot that adopts a run it lost the stream to, a gateway that resends everything so far instead
+// of a delta - and an append-only console draws each delivery as a second copy of the same words. Measured on this
+// box: job efc02de0 held its 1,907-character answer as ONE text line and drew the whole thing twice inside one card
+// (the reader's 00:36 screenshot), and job cecdeb7e held its result line twice.
+//
+// A row's key is the TURN plus the line's own id. lib/line-seq.js mints the id, the store keeps it, and a line that
+// comes round again carries the id it was first recorded under - so the key names the same row. A line with no id (a
+// panel frame, a preview) is keyed by its kind and its stamp, which is the most a row without an id can be known by.
+// The key travels on the row as `data-lkey`; the turn is also on the console itself (`data-out`), so a row a REPAINT
+// built (which carries `data-lid`, not `data-lkey`) is still keyed by the same pair.
+function consoleRowKey(turn, line) {
+  const id = String(turn == null ? "" : turn);
+  const lid = line && line.lid != null && line.lid !== "" ? String(line.lid) : "";
+  if (lid) return `${id}#${lid}`;
+  const at = Number(line && line.at) || 0;
+  return `${id}#${at}:${String((line && line.kind) || "raw")}`;
+}
+
+// A frame that STARTS THE TURN'S STREAM AGAIN AT LINE 0. The panel marks it on the frame it emits when it re-reads a
+// run from its first event (lib/jobs.js `resetRunStream`); the page answers by clearing that turn's stream before it
+// draws the replayed lines, so a replay leaves ONE copy rather than a second transcript under the first.
+function consoleStreamRestart(evt) {
+  if (!evt) return false;
+  return evt.restart === true || Boolean(evt.line && evt.line.restart === true);
+}
+
+// The row this line already owns in this console, or null. The id index answers for a line that has one (it is the
+// console's own Map, not a selector walk); a line without an id asks the DOM for its key, which is at most one query
+// per panel frame.
+function drawnRowForKey(out, line, key = consoleRowKey("", line)) {
+  if (!out) return null;
+  if (line && line.lid != null && line.lid !== "") {
+    const byLid = lidRows(out, line.lid)[0] || null;
+    if (byLid) return byLid;
+  }
+  if (!key || typeof out.querySelectorAll !== "function") return null;
+  const found = out.querySelectorAll(`[data-lkey="${key}"]`);
+  return found.length ? found[0] : null;
+}
+// ---- end a turn's stream, keyed -----------------------------------------------------------------------------
 
 // ---- the raw view, and the focus control ---------------------------------------------------------------
 // A turn's raw bytes: the console is handed text, never markup, so the reader who needs the source gets every

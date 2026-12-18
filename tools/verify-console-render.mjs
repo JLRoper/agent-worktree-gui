@@ -354,6 +354,56 @@ async function main() {
       const afterFirst = await page.evaluate((sel) => document.querySelector(sel).firstElementChild.outerHTML, box);
       ok("the append did not repaint the blocks above it", beforeFirst === afterFirst);
 
+      // ---- (a3) the KEYED stream: one line twice is ONE row, a replay from 0 is ONE copy ------------------
+      // Queue row 1208. The console was append-only, so a second delivery of the same lines - a replay after a
+      // reconnect, a boot that adopted a run it lost the stream to, a gateway that resends everything so far - drew a
+      // second copy of the whole turn (job efc02de0 holds its answer twice; the reader's 00:36 screenshot is that turn
+      // drawn twice). These feed the SHIPPED appendJobLine the two deliveries the panel can produce and read the
+      // console back: a row carries its key, a key already drawn is replaced in place, and a restart at line 0 empties
+      // the turn before the replay is drawn.
+      const keyed = await page.evaluate(({ id }) => {
+        const boxOf = () => document.querySelector(`pre.job-out[data-out="${id}"]`);
+        const rows = (lid) => document.querySelectorAll(`pre.job-out[data-out="${id}"] [data-lid="${lid}"]`).length;
+        const words = (needle) => (boxOf().innerText.match(new RegExp(needle, "g")) || []).length;
+        const line = { kind: "text", lid: 9101, at: Date.now(), text: "the same words, delivered twice" };
+        appendJobLine({ id, line: { ...line, mode: "new" } });
+        appendJobLine({ id, line: { ...line, mode: "new" } });
+        const row = boxOf().querySelector('[data-lid="9101"]');
+        const twice = {
+          rows: rows(9101),
+          words: words("delivered twice"),
+          key: row ? row.dataset.lkey || "" : "",
+          buffer: (jobLines(id) || []).filter((l) => String(l.lid) === "9101").length,
+        };
+        // A replay that restarts at line 0: the frame says `restart: true`, the console is emptied, and the replayed
+        // lines are drawn into it. Delivered twice each, so one copy means both the key and the reset hold.
+        appendJobLine({ id, restart: true });
+        const emptied = boxOf().children.length;
+        const replayed = [
+          { kind: "text", lid: 9201, at: Date.now(), text: "replayed opening line" },
+          { kind: "text", lid: 9202, at: Date.now(), text: "replayed closing line" },
+        ];
+        for (let round = 0; round < 2; round += 1) for (const l of replayed) appendJobLine({ id, line: { ...l, mode: "new" } });
+        const replay = {
+          emptied,
+          rows: replayed.map((l) => rows(l.lid)),
+          opening: words("replayed opening line"),
+          closing: words("replayed closing line"),
+          buffer: (jobLines(id) || []).filter((l) => String(l.lid).startsWith("920")).length,
+        };
+        const unkeyed = [...boxOf().querySelectorAll(".jl")].filter((el) => !el.dataset.lkey).length;
+        return { twice, replay, unkeyed, total: boxOf().querySelectorAll(".jl").length };
+      }, { id: JOB_ID });
+      ok("a line delivered twice is ONE row", keyed.twice.rows === 1, `${keyed.twice.rows} rows, ${keyed.twice.words} copies`);
+      ok("and it is drawn once, not twice with one hidden", keyed.twice.words === 1, `${keyed.twice.words} copies of the words`);
+      ok("the row carries its key: the turn plus the line's id", keyed.twice.key === `${JOB_ID}#9101`, keyed.twice.key);
+      ok("the page's own record holds the line once too", keyed.twice.buffer === 1, `${keyed.twice.buffer} buffered`);
+      ok("a restart at line 0 empties the turn before the replay", keyed.replay.emptied === 0, `${keyed.replay.emptied} rows left`);
+      ok("a replay delivered twice is ONE copy", keyed.replay.rows[0] === 1 && keyed.replay.rows[1] === 1, JSON.stringify(keyed.replay.rows));
+      ok("and each replayed line reads once", keyed.replay.opening === 1 && keyed.replay.closing === 1, JSON.stringify([keyed.replay.opening, keyed.replay.closing]));
+      ok("the record the replay built holds two lines, not four", keyed.replay.buffer === 2, `${keyed.replay.buffer} buffered`);
+      ok("every row this console holds carries a key", keyed.unkeyed === 0, `${keyed.unkeyed} of ${keyed.total} unkeyed`);
+
     },
     { viewport: VIEWPORT },
   );
