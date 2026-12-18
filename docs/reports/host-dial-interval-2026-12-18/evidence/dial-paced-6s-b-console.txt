@@ -1,0 +1,42 @@
+host key sefl-bitbucket - book dialIntervalMs 6000 - gate interval 6000ms - 115 checkouts
+20:17:03 fetched origin for LibSeflNews
+ 1 LibSeflNews            OK     slot-gap     0ms  gate-wait     0ms  dial  2011ms  children 1  
+20:17:09 fetched origin for LibSeflSQL
+ 2 LibSeflSQL             OK     slot-gap  6003ms  gate-wait  3992ms  dial  1884ms  children 1  
+20:17:16 fetched origin for LibSeflSQLMetadata
+ 3 LibSeflSQLMetadata     OK     slot-gap  6008ms  gate-wait  4124ms  dial  2817ms  children 1  
+20:17:21 fetched origin for LibSeflTagHandlers
+ 4 LibSeflTagHandlers     OK     slot-gap  5995ms  gate-wait  3178ms  dial  2084ms  children 1  
+20:17:27 fetched origin for LibSeflWebsiteMenu
+ 5 LibSeflWebsiteMenu     OK     slot-gap  6009ms  gate-wait  3924ms  dial  1960ms  children 1  
+20:17:33 fetched origin for LibWebServices
+ 6 LibWebServices         OK     slot-gap  5986ms  gate-wait  4026ms  dial  1915ms  children 1  
+20:17:40 fetched origin for Menu
+ 7 Menu                   OK     slot-gap  6000ms  gate-wait  4085ms  dial  2681ms  children 1  
+20:17:46 fetched origin for ai-development-factory
+ 8 ai-development-factory OK     slot-gap  6012ms  gate-wait  3330ms  dial  2985ms  children 1  
+20:17:51 fetched origin for ai-development-factory.citdev-2026-12-09
+ 9 ai-development-factory.citdev-2026-12-09 OK     slot-gap  5991ms  gate-wait  3006ms  dial  1909ms  children 1  
+20:17:57 fetched origin for ai-pipeline-factory
+10 ai-pipeline-factory    OK     slot-gap  6005ms  gate-wait  4095ms  dial  2302ms  children 1  
+20:18:03 fetched origin for ai-pipeline-factory.citdev-2026-12-09
+11 ai-pipeline-factory.citdev-2026-12-09 OK     slot-gap  6007ms  gate-wait  3705ms  dial  2283ms  children 1  
+20:18:09 fetched origin for ai-pipeline-gui
+12 ai-pipeline-gui        OK     slot-gap  5992ms  gate-wait  3709ms  dial  1832ms  children 1  
+20:18:15 fetched origin for authentication-lib
+13 authentication-lib     OK     slot-gap  5992ms  gate-wait  4160ms  dial  1943ms  children 1  
+20:18:21 fetched origin for batchemailhandler
+14 batchemailhandler      OK     slot-gap  6004ms  gate-wait  4061ms  dial  1969ms  children 1  
+20:18:27 fetched origin for batchhandlers
+15 batchhandlers          OK     slot-gap  6000ms  gate-wait  4031ms  dial  2204ms  children 1  
+20:18:33 fetched origin for batchoperations
+16 batchoperations        OK     slot-gap  6001ms  gate-wait  3797ms  dial  1704ms  children 1  
+20:18:39 fetched origin for batchseflreports
+17 batchseflreports       OK     slot-gap  5997ms  gate-wait  4293ms  dial  1888ms  children 1  
+20:18:46 fetched origin for batchtablemaintenance
+18 batchtablemaintenance  OK     slot-gap  5999ms  gate-wait  4111ms  dial  3154ms  children 1  
+20:18:51 fetched origin for cluster-file-server-lib
+19 cluster-file-server-lib OK     slot-gap  6000ms  gate-wait  2846ms  dial  1996ms  children 1  
+20:18:57 fetched origin for copilot-agent
+20 copilot-agent          OK     slot-gap  6004ms  gate-wait  4008ms  dial  2056ms  children 1  
+--- paced-6s-b: 20/20 OK, 0 reset(s), 20 git children, elapsed 116.1s, achieved 10.3 dials/min, slot gaps 5986 to 6012ms (mean 6000), gate 6000ms

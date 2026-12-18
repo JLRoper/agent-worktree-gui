@@ -1,0 +1,58 @@
+host key sefl-bitbucket - book dialIntervalMs 6000 - gate interval 6000ms - 115 checkouts
+20:06:43 fetched origin for LibSeflNews
+ 1 LibSeflNews            OK     slot-gap     0ms  gate-wait     1ms  dial  2831ms  children 1  
+20:06:48 fetched origin for LibSeflSQL
+ 2 LibSeflSQL             OK     slot-gap  6010ms  gate-wait  3178ms  dial  1469ms  children 1  
+20:06:55 fetched origin for LibSeflSQLMetadata
+ 3 LibSeflSQLMetadata     OK     slot-gap  5996ms  gate-wait  4527ms  dial  2056ms  children 1  
+20:07:01 fetched origin for LibSeflTagHandlers
+ 4 LibSeflTagHandlers     OK     slot-gap  6003ms  gate-wait  3946ms  dial  2090ms  children 1  
+20:07:07 fetched origin for LibSeflWebsiteMenu
+ 5 LibSeflWebsiteMenu     OK     slot-gap  6001ms  gate-wait  3910ms  dial  2137ms  children 1  
+20:07:13 fetched origin for LibWebServices
+ 6 LibWebServices         OK     slot-gap  5998ms  gate-wait  3860ms  dial  2921ms  children 1  
+20:07:19 fetched origin for Menu
+ 7 Menu                   OK     slot-gap  5991ms  gate-wait  3069ms  dial  2052ms  children 1  
+20:07:24 fetched origin for ai-development-factory
+ 8 ai-development-factory OK     slot-gap  6010ms  gate-wait  3958ms  dial  1913ms  children 1  
+20:07:44 fetched origin for ai-development-factory.citdev-2026-12-09
+ 9 ai-development-factory.citdev-2026-12-09 OK     slot-gap  6004ms  gate-wait  4090ms  dial 15735ms  children 1  
+20:07:46 fetched origin for ai-pipeline-factory
+10 ai-pipeline-factory    OK     slot-gap 15736ms  gate-wait     1ms  dial  1683ms  children 1  
+20:08:10 fetch failed for ai-pipeline-factory.citdev-2026-12-09: ** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+11 ai-pipeline-factory.citdev-2026-12-09 FAILED slot-gap  6003ms  gate-wait  4320ms  dial 20032ms  children 1  ** The server may need to be upgraded. See https://openssh.com/pq.html
+20:08:12 fetched origin for ai-pipeline-gui
+12 ai-pipeline-gui        OK     slot-gap 20033ms  gate-wait     1ms  dial  2194ms  children 1  
+20:08:18 fetched origin for authentication-lib
+13 authentication-lib     OK     slot-gap  6004ms  gate-wait  3810ms  dial  1690ms  children 1  
+20:08:24 fetched origin for batchemailhandler
+14 batchemailhandler      OK     slot-gap  6006ms  gate-wait  4315ms  dial  1845ms  children 1  
+20:08:30 fetched origin for batchhandlers
+15 batchhandlers          OK     slot-gap  5990ms  gate-wait  4144ms  dial  1680ms  children 1  
+20:08:36 fetched origin for batchoperations
+16 batchoperations        OK     slot-gap  6003ms  gate-wait  4323ms  dial  1998ms  children 1  
+20:08:42 fetched origin for batchseflreports
+17 batchseflreports       OK     slot-gap  6012ms  gate-wait  4014ms  dial  2207ms  children 1  
+20:08:49 fetched origin for batchtablemaintenance
+18 batchtablemaintenance  OK     slot-gap  5994ms  gate-wait  3787ms  dial  2397ms  children 1  
+20:08:54 fetched origin for cluster-file-server-lib
+19 cluster-file-server-lib OK     slot-gap  6005ms  gate-wait  3608ms  dial  1646ms  children 1  
+20:09:00 fetched origin for copilot-agent
+20 copilot-agent          OK     slot-gap  5995ms  gate-wait  4349ms  dial  1684ms  children 1  
+20:09:06 fetched origin for copilot-skill
+21 copilot-skill          OK     slot-gap  5994ms  gate-wait  4310ms  dial  1695ms  children 1  
+20:09:12 fetched origin for cors-service
+22 cors-service           OK     slot-gap  6007ms  gate-wait  4312ms  dial  1783ms  children 1  
+20:09:19 fetched origin for dal-core-lib
+23 dal-core-lib           OK     slot-gap  5991ms  gate-wait  4208ms  dial  2565ms  children 1  
+20:09:24 fetched origin for delay-code-handler
+24 delay-code-handler     OK     slot-gap  6002ms  gate-wait  3437ms  dial  1816ms  children 1  
+20:09:48 fetch failed for docker-web-environment: ** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+25 docker-web-environment FAILED slot-gap  6007ms  gate-wait  4190ms  dial 20035ms  children 1  ** The server may need to be upgraded. See https://openssh.com/pq.html
+20:09:50 fetched origin for documentretrieval
+26 documentretrieval      OK     slot-gap 20036ms  gate-wait     0ms  dial  2124ms  children 1  
+--- paced-6s: 24/26 OK, 0 reset(s), 26 git children, elapsed 190.0s, achieved 7.6 dials/min, slot gaps 5990 to 20036ms (mean 7513), gate 6000ms
