@@ -70,7 +70,9 @@ async function board(t, { gateway = {}, hooks = {} } = {}) {
     clearInterval(jobs.approvalSweep);
     clearInterval(jobs.approvalReconcile);
     clearInterval(jobs.titleSweep);
-    clearTimeout(jobs.persistTimer);
+    // The store's own close (queue row 1259): the debounce is unref'd and this is what stops it arming after the
+    // sandbox is gone, so the teardown list stays a list of things this test started.
+    jobs.close("test teardown");
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
   return { jobs, gw, dir };
