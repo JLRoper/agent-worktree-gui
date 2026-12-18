@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Seed for logs/hosts.json: where this board's projects keep their branches and pull requests. The live file (logs/hosts.json) overrides this one per host id and per project, and is the one the reader edits. docs/hosts.md explains the tokens, the api block and the landing doctrine.",
+  "note": "Seed for logs/hosts.json: where this board's projects keep their branches and pull requests, how fast each host may be dialled (dialIntervalMs), and the landing doctrine. The live file (logs/hosts.json) overrides this one per host id and per project, and is the one the reader edits. docs/hosts.md explains the tokens, the api block and the landing doctrine.",
   "hosts": {
     "github": {
       "name": "GitHub",
@@ -37,6 +37,7 @@
       "clone": {
         "ssh": "ssh://git@git.sefl.com:7999/{projectKeyLower}/{repoSlug}.git"
       },
+      "dialIntervalMs": 6000,
       "links": {
         "repo": "{base}/projects/{projectKey}/repos/{repoSlug}",
         "branch": "{base}/projects/{projectKey}/repos/{repoSlug}/browse?at=refs/heads/{branch}",

@@ -29,6 +29,7 @@ from a host record that cannot resolve.
       "base": "https://git.sefl.com",
       "coordinates": { "projectKey": "IT" },
       "clone": { "ssh": "ssh://git at git.sefl.com:7999/{projectKeyLower}/{repoSlug}.git" },
+      "dialIntervalMs": 6000,
       "links": {
         "repo":   "{base}/projects/{projectKey}/repos/{repoSlug}",
         "branch": "{base}/projects/{projectKey}/repos/{repoSlug}/browse?at=refs/heads/{branch}",
@@ -56,6 +57,22 @@ from a host record that cannot resolve.
 every link template must start from `{base}`. A record with a typo is dropped with a warning rather than taking the
 board's links down with it: one bad host id is a project with plain text, not a panel that will not start. Warnings
 travel to the page with `GET /api/hosts` and are logged at boot.
+
+## How fast a host may be dialled
+
+`dialIntervalMs` (optional, ms) is the smallest gap between two NEW SSH connections this panel opens to that host. It is
+the same budget for every dial the panel makes on the host: the `git fetch` the fetch pass runs, the transient retry
+behind it, and the `git ls-remote` a branch cell asks for on a PR-list refresh. A host that names no interval takes the
+panel's fleet default, 400 ms (`fetchHostIntervalMs` in `config.json` overrides that default, and `fetchRetryMs` is the
+fallback for an install that tuned the old retry pause before this gate existed). `0` turns the gate off for that host.
+
+The seed ships `6000` for `sefl-bitbucket`, because git.sefl.com accepts about eighteen to twenty new connections a
+minute and then resets the handshake at the banner; 400 ms is about 150 a minute, which is the burst that was being cut.
+At six seconds a 131-project sweep is 786 s, and the fetch pass's own budget is sized from that cost (see
+`fetchPassSeconds` in lib/scheduler.js), so the sweep fits inside the 1800 s fetch cycle.
+
+The number belongs to the host, so a live `logs/hosts.json` record replaces the seed's record for that host whole: a
+record that names a `dialIntervalMs` of its own is the one the panel reads (the file is re-read within 1.5 s, no restart).
 
 ## The tokens
 

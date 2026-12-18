@@ -137,6 +137,10 @@ test("a fetch pass starts its lanes apart instead of in one tick", async () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
     },
   };
+  // `fetchPass` asks the prototype for its own pieces - the dial gate's book above, and the budget it sizes from the
+  // queue and the hosts' paces (queue row 1081) - so the fake has to be a Scheduler as far as the method lookup is
+  // concerned. Its fields are still the ones set here, and no constructor runs.
+  Object.setPrototypeOf(fake, Scheduler.prototype);
   await Scheduler.prototype.fetchPass.call(fake);
   assert.equal(starts.length, 2);
   assert.ok(starts[1] - starts[0] >= 15, `lanes started ${starts[1] - starts[0]}ms apart`);
