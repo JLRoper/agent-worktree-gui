@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1213 - worktree reap stage 1 - 2026-12-18</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1220px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:5px 7px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1213 - stage 1 worktree reap: 12 trees removed, 91 left, each with its two measurements</h1>
+<p class="sub">agent-worktree-gui, measured in every tree against <code>origin/main</code> = <code>33626da9420805fdce68a64fb9bbfcc4033f46fb</code> on 2026-12-18 between 02:30Z and 02:33Z, from <code>wtgui/worktreeReap-ae7045</code>. Every removal used plain <code>git worktree remove</code> then <code>git branch -d</code>: no <code>--force</code>, no <code>-D</code>, no <code>rm -rf</code>. No file in <code>lib/</code>, <code>server.js</code> or <code>public/</code> was touched.</p>
+
+<div class="cards">
+  <div class="card"><b>103</b><span>registered trees before (plus the primary checkout)</span></div>
+  <div class="card"><b class="ok">12</b><span>removed: 0 commits ahead and a clean status</span></div>
+  <div class="card"><b>91</b><span>registered trees remaining</span></div>
+  <div class="card"><b>2</b><span>orphan folders, both hold files, both reported not deleted</span></div>
+  <div class="card"><b class="ok">0</b><span>git refusals</span></div>
+</div>
+
+<h2>The rule, and how each fact was measured</h2>
+<p>Both facts were read in the same pass, inside each tree, immediately before any action on it:</p>
+<pre>git -C &lt;tree&gt; rev-list --count origin/main..HEAD
+git -C &lt;tree&gt; status --porcelain</pre>
+<p>A tree was removed only when the first answered <code>0</code> and the second answered nothing. The name, the age and a merged-looking branch were never used as evidence. Before each removal the tree was also walked for directory reparse points (junctions), because <code>git worktree remove</code> recurses through one; all 12 candidates held <b>0</b> links, so nothing of the primary checkout's could be reached. <code>origin/main</code> was fetched first (<code>git fetch --prune origin main</code>), and its sha did not move: <code>33626da9</code>.</p>
+<p>Each removal was then: <code>git -C &lt;repo&gt; worktree remove &lt;tree&gt;</code> (no force), a re-read of <code>git worktree list --porcelain</code> to confirm the record was gone, then <code>git -C &lt;repo&gt; branch -d &lt;branch&gt;</code> (no force), then a check that <code>refs/heads/&lt;branch&gt;</code> no longer resolved. All 12 answered cleanly on the first attempt.</p>
+
+<h2>Removed - 12 trees</h2>
+<table>
+<tr><th>tree folder</th><th>branch</th><th>tip before</th><th>ahead of origin/main</th><th>dirty entries</th><th>git's answer</th></tr>
+<tr><td><code>20261209_0720_KEY-741984_redGatesOnMain</code></td><td><code>20261209_0720_KEY-741984_redGatesOnMain</code></td><td><code>107f8726</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch)</td></tr>
+<tr><td><code>20261215_1926_ASSISTANT-3_expiredClarifyCardStaysAnswerablePrints</code></td><td><code>20261215_1926_ASSISTANT-3_expiredClarifyCardStaysAnswerablePrints</code></td><td><code>3a7dc4b6</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261215_1926_ASSISTANT-3_expiredClarifyCardStaysAnswerablePrints)</td></tr>
+<tr><td><code>20261217_0533_KEY-741984_loopTreeQuiet</code></td><td><code>20261217_0533_KEY-741984_loopTreeQuiet</code></td><td><code>39c064f2</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_0533_KEY-741984_loopTreeQuiet)</td></tr>
+<tr><td><code>20261217_1418_KEY-741984_owedGates</code></td><td><code>20261217_1418_KEY-741984_owedGates</code></td><td><code>076cb74b</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1418_KEY-741984_owedGates)</td></tr>
+<tr><td><code>20261217_1605_KEY-741984_moduleArgvLimit</code></td><td><code>20261217_1605_KEY-741984_moduleArgvLimit</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1605_KEY-741984_moduleArgvLimit)</td></tr>
+<tr><td><code>20261217_1606_KEY-741984_mainReds3</code></td><td><code>20261217_1606_KEY-741984_mainReds3</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1606_KEY-741984_mainReds3)</td></tr>
+<tr><td><code>20261217_1615_KEY-741984_mainReds4</code></td><td><code>20261217_1615_KEY-741984_mainReds4</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1615_KEY-741984_mainReds4)</td></tr>
+<tr><td><code>20261217_1615_KEY-741984_moduleArgv2</code></td><td><code>20261217_1615_KEY-741984_moduleArgv2</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1615_KEY-741984_moduleArgv2)</td></tr>
+<tr><td><code>20261217_1630_KEY-741984_mainReds5</code></td><td><code>20261217_1630_KEY-741984_mainReds5</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1630_KEY-741984_mainReds5)</td></tr>
+<tr><td><code>20261217_1630_KEY-741984_moduleArgv3</code></td><td><code>20261217_1630_KEY-741984_moduleArgv3</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1630_KEY-741984_moduleArgv3)</td></tr>
+<tr><td><code>20261217_1700_KEY-741984_moduleArgv4</code></td><td><code>20261217_1700_KEY-741984_moduleArgv4</code></td><td><code>38126698</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch 20261217_1700_KEY-741984_moduleArgv4)</td></tr>
+<tr><td><code>reviewContrast-8c12a2</code></td><td><code>wtgui/reviewContrast-8c12a2</code></td><td><code>f51e7bab</code></td><td class="ok">0</td><td class="ok">0</td><td>worktree removed, branch deleted (Deleted branch wtgui/reviewContrast-8c12a2)</td></tr>
+</table>
+<p class="muted">Seven of the twelve shared the same tip <code>38126698</code> (moduleArgvLimit, mainReds3, mainReds4, moduleArgv2, mainReds5, moduleArgv3, moduleArgv4): re-cut duplicates of one row, all ancestors of main, all clean.</p>
+
+<h2>Left - 91 trees, with the reason</h2>
+<p>85 carry commits that are not on <code>origin/main</code>; 5 are 0 commits ahead but hold uncommitted changes; 1 is this run's own tree (it holds this report). None was locked, and no live run held any of them: the three live runs at measurement time were in <code>worktreeReap-ae7045</code> (this run), <code>worktreeTriage-3e4dbf</code> and <code>20261217_2110_KEY-741984_reattachLiveness</code>, and the last of those is also dirty.</p>
+<table>
+<tr><th>tree folder</th><th>branch</th><th>HEAD</th><th>ahead</th><th>dirty</th><th>why it was left</th></tr>
+<tr><td><code>20261130_2040_worktreeLayerTests</code></td><td><code>20261130_2040_worktreeLayerTests</code></td><td><code>ed7ae4b4</code></td><td>14</td><td>1</td><td>commits not on origin/main (14)</td></tr>
+<tr><td><code>clarifyAskOwner-8a66c2</code></td><td><code>wtgui/clarifyAskOwner-8a66c2</code></td><td><code>819fc30f</code></td><td>13</td><td>0</td><td>commits not on origin/main (13)</td></tr>
+<tr><td><code>20261201_0526_fanoutDrive</code></td><td><code>20261201_0526_fanoutDrive</code></td><td><code>28af68a2</code></td><td>12</td><td>0</td><td>commits not on origin/main (12)</td></tr>
+<tr><td><code>20261129_1426_TASK-768_guard-the-full-suite-and</code></td><td><code>20261129_1426_TASK-768_guard-the-full-suite-and</code></td><td><code>34f343da</code></td><td>11</td><td>0</td><td>commits not on origin/main (11)</td></tr>
+<tr><td><code>capsAndTitles-6f6969</code></td><td><code>wtgui/capsAndTitles-6f6969</code></td><td><code>a5559166</code></td><td>10</td><td>0</td><td>commits not on origin/main (10)</td></tr>
+<tr><td><code>fanoutDrive-03f9e1</code></td><td><code>wtgui/fanoutDrive-03f9e1</code></td><td><code>15ecbee5</code></td><td>9</td><td>0</td><td>commits not on origin/main (9)</td></tr>
+<tr><td><code>20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</code></td><td><code>20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource</code></td><td><code>2e90c8f9</code></td><td>8</td><td>1</td><td>commits not on origin/main (8)</td></tr>
+<tr><td><code>cutReceipt-8a55fa</code></td><td><code>wtgui/cutReceipt-8a55fa</code></td><td><code>4538bbaa</code></td><td>8</td><td>0</td><td>commits not on origin/main (8)</td></tr>
+<tr><td><code>20261129_2052_TASK-783_row-783-read-its-full-de</code></td><td><code>20261129_2052_TASK-783_row-783-read-its-full-de</code></td><td><code>92b2a963</code></td><td>7</td><td>0</td><td>commits not on origin/main (7)</td></tr>
+<tr><td><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code></td><td><code>20261130_1920_submitBringNewTurnViewNewestPageFivePlus</code></td><td><code>74d5ff1f</code></td><td>7</td><td>0</td><td>commits not on origin/main (7)</td></tr>
+<tr><td><code>20261129_2108_TASK-787_row-787-read-its-full-de</code></td><td><code>20261129_2108_TASK-787_row-787-read-its-full-de</code></td><td><code>6bde96ee</code></td><td>6</td><td>0</td><td>commits not on origin/main (6)</td></tr>
+<tr><td><code>20261129_2216_TASK-798_row-798-read-its-full-de</code></td><td><code>20261129_2216_TASK-798_row-798-read-its-full-de</code></td><td><code>01d1e3ad</code></td><td>6</td><td>0</td><td>commits not on origin/main (6)</td></tr>
+<tr><td><code>makeClarifyCardNoMultipleChoiceOptions-ef61cf</code></td><td><code>wtgui/makeClarifyCardNoMultipleChoiceOptions-ef61cf</code></td><td><code>7bfd5c29</code></td><td>6</td><td>0</td><td>commits not on origin/main (6)</td></tr>
+<tr><td><code>20261129_0611_TASK-741_two-worktrees-still-hold</code></td><td><code>20261129_0611_TASK-741_two-worktrees-still-hold</code></td><td><code>1011cd0f</code></td><td>5</td><td>0</td><td>commits not on origin/main (5)</td></tr>
+<tr><td><code>20261217_1724_KEY-741984_moduleArgv6</code></td><td><code>20261217_1724_KEY-741984_moduleArgv6</code></td><td><code>ab0c858c</code></td><td>5</td><td>0</td><td>commits not on origin/main (5)</td></tr>
+<tr><td><code>guard-the-full-suite-and-tell-every-527579</code></td><td><code>wtgui/guard-the-full-suite-and-tell-every-527579</code></td><td><code>dbfa477c</code></td><td>5</td><td>0</td><td>commits not on origin/main (5)</td></tr>
+<tr><td><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code></td><td><code>20261129_0357_TASK-740_an-assistant-spawned-tre</code></td><td><code>0614ec2b</code></td><td>4</td><td>14</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261129_1249_TASK-764_surface-2-of-15-read-the</code></td><td><code>20261129_1249_TASK-764_surface-2-of-15-read-the</code></td><td><code>bb2b293e</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261129_2216_TASK-797_row-797-read-its-full-de</code></td><td><code>20261129_2216_TASK-797_row-797-read-its-full-de</code></td><td><code>d2602afc</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261129_2315_TASK-811_row-811-read-its-full-de</code></td><td><code>20261129_2315_TASK-811_row-811-read-its-full-de</code></td><td><code>aa84cd5b</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261130_0259_spawnPhraseCut</code></td><td><code>20261130_0259_spawnPhraseCut</code></td><td><code>65e7ff6b</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code></td><td><code>20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</code></td><td><code>e1b8966f</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261201_1555_codeReviewPlan</code></td><td><code>20261201_1555_codeReviewPlan</code></td><td><code>d221756a</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261201_2001_reviewKindDone</code></td><td><code>20261201_2001_reviewKindDone</code></td><td><code>ccd96fab</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261217_0417_KEY-741984_queueReadCheap</code></td><td><code>20261217_0417_KEY-741984_queueReadCheap</code></td><td><code>f70be4c4</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>20261217_0455_KEY-741984_staleCommentSweep</code></td><td><code>20261217_0455_KEY-741984_staleCommentSweep</code></td><td><code>e7b325a3</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>kilo-pr-1282</code></td><td><code>fix/cached-boot-floor-rescan</code></td><td><code>bda4a76d</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>initiatives-the-branch-name-links-to-its-67f4d5</code></td><td><code>wtgui/initiatives-the-branch-name-links-to-its-67f4d5</code></td><td><code>6f4bb1e9</code></td><td>4</td><td>0</td><td>commits not on origin/main (4)</td></tr>
+<tr><td><code>row-677-detail-is-in-the-queue-file-f1cbe5</code></td><td><code>wtgui/row-677-detail-is-in-the-queue-file-f1cbe5</code></td><td><code>036e1e79</code></td><td>3</td><td>3</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>20261201_0429_integrationAgent</code></td><td><code>20261201_0429_integrationAgent</code></td><td><code>9ae2c429</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>20261203_2250_KEY-741984_cleanupTurnoverDrop</code></td><td><code>20261203_2250_KEY-741984_cleanupTurnoverDrop</code></td><td><code>69f2f256</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</code></td><td><code>20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</code></td><td><code>932e1584</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>20261217_0459_KEY-741984_orphanContainerFold</code></td><td><code>20261217_0459_KEY-741984_orphanContainerFold</code></td><td><code>73c64a3b</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>20261217_0954_KEY-741984_deliverablesOpen</code></td><td><code>20261217_0954_KEY-741984_deliverablesOpen</code></td><td><code>15266368</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>clarifyAskOwnerDesign-0b0d6e</code></td><td><code>wtgui/clarifyAskOwnerDesign-0b0d6e</code></td><td><code>d2d32f6a</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>initiativeDrive-be3bdb</code></td><td><code>wtgui/initiativeDrive-be3bdb</code></td><td><code>7853e4ff</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>reviewKindDone-39fc96</code></td><td><code>wtgui/reviewKindDone-39fc96</code></td><td><code>21c6c6c0</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>submitBringNewTurnViewNewestPageFivePlus-911d8b</code></td><td><code>wtgui/submitBringNewTurnViewNewestPageFivePlus-911d8b</code></td><td><code>e067cabe</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>surface-2-of-15-c0b17a</code></td><td><code>wtgui/surface-2-of-15-c0b17a</code></td><td><code>1a00d58a</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>two-fixes-to-the-collision-card-in-this-6093c5</code></td><td><code>wtgui/two-fixes-to-the-collision-card-in-this-6093c5</code></td><td><code>1f4d902a</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>two-worktrees-still-hold-the-pre-rebase-adde05</code></td><td><code>wtgui/two-worktrees-still-hold-the-pre-rebase-adde05</code></td><td><code>59938801</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>uiuxAudit-fb205e</code></td><td><code>wtgui/uiuxAudit-fb205e</code></td><td><code>5e15aaf3</code></td><td>3</td><td>0</td><td>commits not on origin/main (3)</td></tr>
+<tr><td><code>land-finished-work-do-not-redo-it-ff32b7</code></td><td><code>wtgui/land-finished-work-do-not-redo-it-ff32b7</code></td><td><code>5714dad3</code></td><td>2</td><td>5</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>read-row-733-s-detail-first-593f9f</code></td><td><code>wtgui/css-surface-pipeline-window-593f9f</code></td><td><code>7a997f77</code></td><td>2</td><td>1</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261129_1437_TASK-628_sweep-two-finished-trees</code></td><td><code>20261129_1437_TASK-628_sweep-two-finished-trees</code></td><td><code>9d1720a8</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261130_2019_charterResolver</code></td><td><code>20261130_2019_charterResolver</code></td><td><code>69ffb47e</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</code></td><td><code>20261210_0947_DMR-45335_panelFreshPermissionLoop</code></td><td><code>f7173346</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261211_0207_KEY-741984_looksPersist</code></td><td><code>20261211_0207_KEY-741984_looksPersist</code></td><td><code>afaa0e2f</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261217_0216_KEY-741984_mainRedsTwo</code></td><td><code>20261217_0216_KEY-741984_mainRedsTwo</code></td><td><code>792007bc</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261217_0231_ASSISTANT-2_assistantThreadMessageDoor</code></td><td><code>20261217_0231_ASSISTANT-2_assistantThreadMessageDoor</code></td><td><code>74969f61</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261217_1035_KEY-741984_leakedTestPanelReap</code></td><td><code>20261217_1035_KEY-741984_leakedTestPanelReap</code></td><td><code>d8eaf402</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>codeReviewPlan-82ef8b</code></td><td><code>wtgui/codeReviewPlan-82ef8b</code></td><td><code>9b817654</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>inputKeystrokeAudit-feb2dc</code></td><td><code>wtgui/inputKeystrokeAudit-feb2dc</code></td><td><code>2561c484</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>integrationAgent-a27588</code></td><td><code>wtgui/integrationAgent-a27588</code></td><td><code>3badfc04</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>repoIdentityGuard-78c1c5</code></td><td><code>wtgui/repoIdentityGuard-78c1c5</code></td><td><code>9dfae7f2</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</code></td><td><code>wtgui/rootCauseWhySpawnCutsSpawnCheckRefusals-69a411</code></td><td><code>2eb370c6</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>row-797-read-its-full-detail-in-wag-2a17b1</code></td><td><code>wtgui/row-797-read-its-full-detail-in-wag-2a17b1</code></td><td><code>8ff3651b</code></td><td>2</td><td>0</td><td>commits not on origin/main (2)</td></tr>
+<tr><td><code>20261203_1759_KEY-741984_landPrPostPush</code></td><td><code>20261203_1759_KEY-741984_landPrPostPush</code></td><td><code>0fd58e99</code></td><td>1</td><td>2</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>20261203_1557_KEY-741984_reasonFoldFlip</code></td><td><code>20261203_1557_KEY-741984_reasonFoldFlip</code></td><td><code>8088b3c7</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>20261210_2105_KEY-741984_clarifyQueue</code></td><td><code>20261210_2105_KEY-741984_clarifyQueue</code></td><td><code>692ae037</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>charterResolver-ab5b22</code></td><td><code>wtgui/charterResolver-ab5b22</code></td><td><code>53f64689</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>20261209_0252_KEY-741984_clarifyParen1612</code></td><td><code>wtgui/clarifyParen1612-421234</code></td><td><code>59263925</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>cleanupInventoryRunCleanupChipPlanRead-adc676</code></td><td><code>wtgui/cleanupInventoryRunCleanupChipPlanRead-adc676</code></td><td><code>6ebe80f9</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>row-795-read-its-full-detail-in-wag-34a833</code></td><td><code>wtgui/counts-strip-stub-table-ea7906</code></td><td><code>24b15039</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>cssSplitReport-fed6d7</code></td><td><code>wtgui/cssSplitReport-fed6d7</code></td><td><code>452c01c4</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>gatewayProfilePlanReview-ac43c1</code></td><td><code>wtgui/gatewayProfilePlanReview-ac43c1</code></td><td><code>9530f3b8</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>memTierExternal-1f9435</code></td><td><code>wtgui/memTierExternal-1f9435</code></td><td><code>16dfb162</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>memTierInternal-0deca7</code></td><td><code>wtgui/memTierInternal-0deca7</code></td><td><code>b0b61fe0</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>memTierSynthesis-09364a</code></td><td><code>wtgui/memTierSynthesis-09364a</code></td><td><code>4b67263b</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>planClauseCheck-df3746</code></td><td><code>wtgui/planClauseCheck-df3746</code></td><td><code>4ded8743</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>planRecheck2-a23aa0</code></td><td><code>wtgui/planRecheck2-a23aa0</code></td><td><code>9d4e5250</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>planRecheck3-c52658</code></td><td><code>wtgui/planRecheck3-c52658</code></td><td><code>84ef6ff2</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>planRecheck4-1f9da9</code></td><td><code>wtgui/planRecheck4-1f9da9</code></td><td><code>a0707fa4</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>pocGuidelinesSpawnRepair-f89d51</code></td><td><code>wtgui/pocGuidelinesSpawnRepair-f89d51</code></td><td><code>a426ff44</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>recheckQueueHeight-b2fdb4</code></td><td><code>wtgui/recheckQueueHeight-b2fdb4</code></td><td><code>dc181caf</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>researchDoesSessionCounterStayRightWhen-0f4a67</code></td><td><code>wtgui/researchDoesSessionCounterStayRightWhen-0f4a67</code></td><td><code>23fdb573</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>researchTypingAgentSComposerSometimes-d7452e</code></td><td><code>wtgui/researchTypingAgentSComposerSometimes-d7452e</code></td><td><code>013c223c</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>reviewBoardHeader-17c4da</code></td><td><code>wtgui/reviewBoardHeader-17c4da</code></td><td><code>099ab782</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>reviewContrastB-cdeaa2</code></td><td><code>wtgui/reviewContrastB-cdeaa2</code></td><td><code>6f538128</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>reviewQueueTitle-9fd215</code></td><td><code>wtgui/reviewQueueTitle-9fd215</code></td><td><code>0d2387c9</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>spawnFromFix-82d0d8</code></td><td><code>wtgui/spawnFromFix-82d0d8</code></td><td><code>5a6f469b</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>spawnLiveProof-59e155</code></td><td><code>wtgui/spawnLiveProof-59e155</code></td><td><code>36d1e182</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>sweep-two-finished-trees-their-work-is-c379d1</code></td><td><code>wtgui/sweep-two-finished-trees-their-work-is-c379d1</code></td><td><code>7142af58</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>testBoardLookupsTestJsFails3TestsMain-1f2731</code></td><td><code>wtgui/testBoardLookupsTestJsFails3TestsMain-1f2731</code></td><td><code>5d4ba560</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>worktreeTriage-3e4dbf</code></td><td><code>wtgui/worktreeTriage-3e4dbf</code></td><td><code>cae4f5e1</code></td><td>1</td><td>0</td><td>commits not on origin/main (1)</td></tr>
+<tr><td><code>row-402-is-the-complete-brief-and-its-492ab8</code></td><td><code>wtgui/implement-row-402-landing-brief-492ab8</code></td><td><code>ef80d92d</code></td><td>0</td><td>40</td><td>uncommitted changes (40 entries), 0 commits ahead</td></tr>
+<tr><td><code>20261217_2110_KEY-741984_reattachLiveness</code></td><td><code>20261217_2110_KEY-741984_reattachLiveness</code></td><td><code>d1c0c686</code></td><td>0</td><td>12</td><td>uncommitted changes (12 entries), 0 commits ahead</td></tr>
+<tr><td><code>the-reader-reports-a-bug-in-the-agent-4e2781</code></td><td><code>wtgui/fix-folded-thought-row-flicker-while-4e2781</code></td><td><code>a4c1f805</code></td><td>0</td><td>6</td><td>uncommitted changes (6 entries), 0 commits ahead</td></tr>
+<tr><td><code>fix-console-corner-second-defect-351a8b</code></td><td><code>wtgui/fix-console-corner-second-defect-351a8b</code></td><td><code>d84346c7</code></td><td>0</td><td>2</td><td>uncommitted changes (2 entries), 0 commits ahead</td></tr>
+<tr><td><code>review-non-dal-java-for-dmr-44710-8e2a6b</code></td><td><code>wtgui/review-non-dal-java-for-dmr-44710-8e2a6b</code></td><td><code>144ca5ef</code></td><td>0</td><td>1</td><td>uncommitted changes (1 entries), 0 commits ahead</td></tr>
+<tr><td><code>worktreeReap-ae7045</code></td><td><code>wtgui/worktreeReap-ae7045</code></td><td><code>33626da9</code></td><td>0</td><td>0</td><td>this run&#x27;s own tree: it holds this report</td></tr>
+</table>
+
+<h2>Orphan folders - 2 found, both hold files, neither deleted</h2>
+<table>
+<tr><th>folder under .worktrees</th><th>files</th><th>dirs</th><th>bytes</th><th>decision</th></tr>
+<tr><td><code>.board-header-shots</code></td><td>4</td><td>0</td><td>562,840</td><td class="warn">left and reported: holds 4 PNG captures</td></tr>
+<tr><td><code>wag-wave-lane-counts</code></td><td>352</td><td>191</td><td>330,344</td><td class="warn">left and reported: holds a fixture checkout with its own .git</td></tr>
+</table>
+<p class="muted">No orphan folder was empty, so nothing was deleted in this step. The row's named empty case, <code>.worktrees/20261217_2047_KEY-741984_deadThreadReissue</code>, was already absent when this pass ran.</p>
+
+<h2>Stage 2 candidates, not touched here</h2>
+<p>These five trees measure 0 commits ahead of main but carry uncommitted work, so the rule keeps them. They are the next thing a stage 2 row would have to judge, file by file, not by name:</p>
+<table>
+<tr><th>tree folder</th><th>dirty entries</th><th>first entry</th></tr>
+<tr><td><code>row-402-is-the-complete-brief-and-its-492ab8</code></td><td>40</td><td><code>M config.example.json</code> ...</td></tr>
+<tr><td><code>20261217_2110_KEY-741984_reattachLiveness</code></td><td>12</td><td><code>M lib/jobs.js</code> ...</td></tr>
+<tr><td><code>the-reader-reports-a-bug-in-the-agent-4e2781</code></td><td>6</td><td><code>M public/app.js</code> ...</td></tr>
+<tr><td><code>fix-console-corner-second-defect-351a8b</code></td><td>2</td><td><code>M public/style.css</code> ...</td></tr>
+<tr><td><code>review-non-dal-java-for-dmr-44710-8e2a6b</code></td><td>1</td><td><code>?? docs/review/</code> ...</td></tr>
+</table>
+
+<h2>Result, re-read after the pass</h2>
+<pre>git worktree list --porcelain   entries 104 -&gt; 92   (registered trees 103 -&gt; 91)
+ls .worktrees                   folders 105 -&gt; 93   (91 registered + 2 orphan folders)
+refs/heads                      12 branches gone, 0 of the removed names still resolve
+.git/worktrees                  91 admin dirs, matching the 91 registered trees</pre>
+<p>Locked trees at the start: <b>0</b>. Prunable records: <b>0</b>. Detached worktrees: <b>0</b>. Git refusals: <b>0</b>. The primary checkout was never a candidate.</p>
+
+<div class="note">
+<p><b>Counts against the row's own detail.</b> The row was written at 02:28Z and named 102 registered trees and 105 folders. This pass measured 103 registered trees at 02:31Z: two trees were cut after the row was written (<code>worktreeTriage-3e4dbf</code>, <code>worktreeReap-ae7045</code>), so the 102 is the earlier count, not a disagreement about what is on disk. The folder count was 105 both times.</p>
+</div>
+
+<footer>Row 1213, stage 1 only. This page is frozen at origin/main <code>33626da9</code> and the measurement above; a later main is a new report. Written and committed on <code>wtgui/worktreeReap-ae7045</code>, which is a research tree: no merge, no push, no pull request.</footer>
+</main>
+</body>
+</html>
