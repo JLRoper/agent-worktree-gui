@@ -2,7 +2,7 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3624, split sheets 19, split rules 3533
+# sheets 21, rules 3642, split sheets 19, split rules 3551
 ## base.css
 @supports not selector(::-webkit-scrollbar)|*|scrollbar-width:thin;scrollbar-color:#333c49 transparent;
 |*::-webkit-scrollbar-button|display:none;height:0;width:0;
@@ -60,6 +60,8 @@
 |.settings-row .zoom button:hover|background:var(--panel-2);color:var(--text);
 |.settings-row .zoom button|border:none;background:transparent;padding:2px 7px;font-size:13px;line-height:1.15;color:var(--dim);
 |.settings-row .zoom|margin-left:auto;
+|.stream-spark[hidden]|display:none;
+|.stream-spark|flex:0 0 auto;display:block;width:96px;height:14px;color:var(--dim);overflow:visible;
 |.sub|color:var(--dim);font-size:12px;font-family:var(--mono);
 |.topbar .controls>[hidden]|display:none !important;
 |.topbar,.spawn-strip-head,.ap-dock-head,thead th,.settings-tabs,.as-tabs button,.as-subtabs button,.chips,.chip|user-select:none;
@@ -1990,8 +1992,11 @@
 |.cut-dialog|position:fixed;z-index:60;width:min(520px,calc(100vw - 24px));display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,0.55);font-size:12.5px;
 |.deliver-pop .dl-agent:hover|color:var(--text);border-color:#3b4757;
 |.deliver-pop .dl-agent|flex:none;align-self:center;padding:1px 6px;border:1px solid var(--line);border-radius:4px;background:#151a22;color:var(--dimmer);font:10px/1.6 var(--term);cursor:pointer;opacity:0;
-|.deliver-pop .dl-age|color:var(--dimmer);
+|.deliver-pop .dl-age|flex:none;color:var(--dimmer);white-space:nowrap;
 |.deliver-pop .dl-body|flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 6px;
+|.deliver-pop .dl-clarify:focus-visible|outline:2px solid var(--violet);outline-offset:2px;
+|.deliver-pop .dl-clarify:hover|background:#2a2044;color:#fff;
+|.deliver-pop .dl-clarify|flex:none;padding:0 4px;border:1px solid var(--violet);border-radius:4px;background:var(--violet-bg);color:#e6d6ff;font:700 10px/1.6 var(--term);cursor:pointer;
 |.deliver-pop .dl-close:hover|color:var(--text);border-color:var(--line);background:#1b2029;
 |.deliver-pop .dl-close|flex:none;padding:1px 7px;font:11px/1.6 var(--ui);color:var(--dimmer);border:1px solid transparent;border-radius:4px;background:none;
 |.deliver-pop .dl-count|flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px/1.4 var(--ui);color:var(--dim);
@@ -2016,13 +2021,14 @@
 |.deliver-pop .dl-kinds|flex:none;display:flex;align-items:center;gap:2px;
 |.deliver-pop .dl-kind|display:inline-flex;align-items:center;justify-content:center;width:22px;height:21px;padding:0;border:1px solid var(--line);border-radius:5px;background:#0c0f14;color:var(--text);font:12px/1 var(--ui);cursor:pointer;
 |.deliver-pop .dl-main|display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0;
-|.deliver-pop .dl-meta|font:10.5px/1.4 var(--ui);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+|.deliver-pop .dl-meta-line|min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+|.deliver-pop .dl-meta|display:flex;min-width:0;overflow:hidden;font:10.5px/1.4 var(--ui);color:var(--dim);
 |.deliver-pop .dl-name.is-gone .dl-title|text-decoration:line-through;color:var(--dimmer);
 |.deliver-pop .dl-name::after|content:"Open";flex:none;margin-left:auto;padding:0 5px;border:1px solid #2f4664;border-radius:4px;background:#16202c;color:#cfe6ff;font:10px/1.6 var(--term);
 |.deliver-pop .dl-name:focus-visible|outline:2px solid #3b5680;outline-offset:2px;border-radius:3px;
 |.deliver-pop .dl-name:hover .dl-title|color:#fff;text-decoration:underline;
 |.deliver-pop .dl-name:hover::after|background:#1d2b3d;border-color:#3b5680;color:#fff;
-|.deliver-pop .dl-name|display:flex;align-items:baseline;gap:8px;width:100%;min-width:0;padding:0;border:none;background:none;color:var(--text);font:600 12.5px/1.4 var(--ui);text-align:left;cursor:pointer;
+|.deliver-pop .dl-name|display:flex;align-items:baseline;gap:8px;flex:1 1 auto;min-width:0;padding:0;border:none;background:none;color:var(--text);font:600 12.5px/1.4 var(--ui);text-align:left;cursor:pointer;
 |.deliver-pop .dl-opened|color:#8ee08a;font:10.5px/1.45 var(--term);white-space:normal;overflow-wrap:anywhere;
 |.deliver-pop .dl-resize:hover|opacity:1;
 |.deliver-pop .dl-resize|position:absolute;right:3px;bottom:3px;z-index:1;width:16px;height:16px;border-radius:2px;cursor:nwse-resize;touch-action:none;opacity:.9;background-image:linear-gradient(135deg,transparent 0 78%,#6b7c96 78% 90%,transparent 90% 100%),linear-gradient(135deg,transparent 0 52%,#6b7c96 52% 64%,transparent 64% 100%),linear-gradient(135deg,transparent 0 26%,#6b7c96 26% 38%,transparent 38% 100%);
@@ -2032,6 +2038,7 @@
 |.deliver-pop .dl-row[aria-selected="true"]|background:#17202c;box-shadow:inset 0 0 0 1px #2b3b52;
 |.deliver-pop .dl-row|display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:6px;cursor:pointer;
 |.deliver-pop .dl-target|min-width:0;color:var(--dimmer);font:10.5px/1.4 var(--term);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+|.deliver-pop .dl-titleline|display:flex;align-items:baseline;gap:6px;min-width:0;
 |.deliver-pop .dl-why|color:#ff9c94;font:10.5px/1.45 var(--term);white-space:normal;overflow-wrap:anywhere;
 |.deliver-pop.is-dragging .dl-head|cursor:grabbing;
 |.deliver-pop.is-dragging|user-select:none;
@@ -3278,6 +3285,16 @@
 |.as-qpane .as-qquiet:hover|color:var(--text);border-color:#3a4553;
 |.as-qpane .as-qquiet|flex:none;background:transparent;border:1px solid var(--line);border-radius:5px;color:var(--dim);font-size:10.5px;padding:2px 7px;
 |.as-qpane .as-qrefresh|flex:none;font-size:10px;letter-spacing:.05em;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:2px 7px;opacity:.9;
+|.as-qpane .as-qwave-init,.as-qpane .as-qwave-why|color:var(--dim);font-size:9px;
+|.as-qpane .as-qwave-label|font-weight:600;
+|.as-qpane .as-qwave-list|flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;
+|.as-qpane .as-qwave-pick:focus-visible|outline:2px solid var(--green);outline-offset:1px;
+|.as-qpane .as-qwave-pick:hover|border-color:#5c7fa3;background:#1c2a38;
+|.as-qpane .as-qwave-pick|display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:260px;padding:3px 8px;border:1px solid #3d5670;border-radius:6px;background:#17222e;color:#d6e2f0;font:inherit;font-size:10px;text-align:left;cursor:pointer;
+|.as-qpane .as-qwave-said|flex:1 1 220px;min-width:0;
+|.as-qpane .as-qwave-suggest b|color:#cdd9e8;font-weight:600;
+|.as-qpane .as-qwave-suggest.is-bad|border-left-color:var(--red,#d9534f);color:#e8b4b0;
+|.as-qpane .as-qwave-suggest|display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 0 8px;padding:6px 8px;border:1px solid #33465c;border-left:2px solid var(--green);border-radius:6px;background:#121a23;font-size:10px;color:var(--dim);
 |.as-qpane .as-task-actions .as-qglyph|min-width:21px;padding:1px 4px;
 |.as-qpane .as-task-actions [data-as-qact="delete"]|margin-left:3px;color:var(--dimmer);
 |.as-qpane .as-task-actions button|min-height:22px;padding:1px 5px;font-size:11px;
@@ -3323,6 +3340,7 @@
 |.as-qpane .as-task-more>summary|width:fit-content;cursor:pointer;padding:0;font-size:9.5px;line-height:1.45;color:var(--dimmer);user-select:none;white-space:nowrap;
 |.as-qpane .as-task-note.is-stale|display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;white-space:normal;overflow:visible;
 |.as-qpane .as-task-note|margin:1px 0 0 18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+|.as-qpane .as-task-nowave|font-style:normal;letter-spacing:0.02em;
 |.as-qpane .as-task-pipeline .as-qflow|margin-left:0;padding:0 5px;font-size:9px;line-height:1.3;border-radius:999px;
 |.as-qpane .as-task-pipeline|flex:none;margin:0;display:inline-flex;align-items:center;gap:4px;
 |.as-qpane .as-task-pipe|font-size:9px;line-height:1.3;padding:0 6px;
