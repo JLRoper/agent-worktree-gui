@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.18.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.18.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1175 releases from v0.1.0 (2026-10-20) to v3.18.3 (2026-12-18), 4048 commits between the tags. Every release is anchored by an
+1176 releases from v0.1.0 (2026-10-20) to v3.18.4 (2026-12-18), 4051 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.18.4 — 2026-12-18 · 3 commits
+
+[`b32b825`](https://github.com/JLRoper/agent-worktree-gui/commit/b32b825bcf78a9f2de9ef8b0ada5ac3d00086c77) · [compare v3.18.3...v3.18.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.3...v3.18.4)
+
+### Fixed
+
+- fix(test): turnover-base stops the store's debounced write, and the teardown list stays as it is (row 1255) ([`8b37c20`](https://github.com/JLRoper/agent-worktree-gui/commit/8b37c20db965c8bc8664b8235b455b4294f3bf06))
+
+### Docs & tests
+
+- docs: render the changelog - 1175 releases ([`fbc18e4`](https://github.com/JLRoper/agent-worktree-gui/commit/fbc18e4a2a0753961a8400d9852707e578374186))
+
+### Other
+
+- chore: 3.18.4 - the version this landing carries ([`b32b825`](https://github.com/JLRoper/agent-worktree-gui/commit/b32b825bcf78a9f2de9ef8b0ada5ac3d00086c77))
 
 ## v3.18.3 — 2026-12-18 · 3 commits
 
