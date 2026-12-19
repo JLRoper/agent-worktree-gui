@@ -1189,6 +1189,37 @@ function clarifyRung(el) {
   }, 1900);
 }
 
+// THE FLOAT IS A PANE, NOT A DOOR TO THE PAGE. An assistant's clarify card is drawn INSIDE the rail, and the rail is
+// `position: sticky` in the document, so `scrollIntoView` on a turn in the float scrolls the PAGE as well: the board
+// behind the float travels, and the re-ask landing's 150ms watchdog re-issues the call from wherever the page just
+// landed, so ONE press walks the reader down the board (measured on row 1245: 13 calls, 4582 -> 7104px, the doc never
+// shrinking - the prime suspect's clamp to the new maximum never fired). Land inside the float instead: `followTailBodyFor`
+// hands back the card's own scrollport when the thread lives in a pane and null on the board, so a board landing keeps
+// the one behaviour it had. A pane that already shows the target is left alone, and a float with no scroller is left
+// alone too - the page is never the answer for a target in the rail.
+function clarifyLandInto(target, thread) {
+  const rail = target && typeof target.closest === "function" ? target.closest("#assistant") : null;
+  if (!rail) {
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    return false;
+  }
+  let pane = typeof followTailBodyFor === "function" ? followTailBodyFor(thread) : null;
+  for (let el = pane ? null : target.parentElement; !pane && el && el !== rail; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight + 1) pane = el;
+  }
+  if (!pane) return true;
+  const r = target.getBoundingClientRect();
+  const pr = pane.getBoundingClientRect();
+  const dy = Math.round(r.top + r.height / 2 - (pr.top + pr.height / 2));
+  if (Math.abs(dy) < 2) return true;
+  const max = Math.max(0, pane.scrollHeight - pane.clientHeight);
+  const next = Math.max(0, Math.min(max, Math.round(pane.scrollTop + dy)));
+  if (Math.abs(next - Math.round(pane.scrollTop)) < 2) return true;
+  if (typeof setScroll === "function") setScroll(pane, next);
+  else pane.scrollTop = next;
+  return true;
+}
+
 // Where the question itself lives now. An unanswered row is landed on its BOX: centred, ringed purple, with the first
 // answer control under the caret, because answering it is what the reader came for. A settled row is landed on the turn
 // that asked, so the answered (or closed) line is read in the place it was written. The CARD is rung when the turn is
@@ -1217,7 +1248,7 @@ function clarifyHistoryLand(entry, thread) {
     // Not the box's moment: the turn is not painted yet, or the question has settled. Ring what is there once.
     if (!target._clarifyRung) {
       const r = target.getBoundingClientRect();
-      if (Math.abs(r.top + r.height / 2 - window.innerHeight / 2) > 120) target.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (Math.abs(r.top + r.height / 2 - window.innerHeight / 2) > 120) clarifyLandInto(target, thread);
       clarifyRung(target);
     }
     if (storeBox && open === false) clarifyRung(storeBox);
@@ -1226,7 +1257,7 @@ function clarifyHistoryLand(entry, thread) {
   const rect = box.getBoundingClientRect();
   if (Math.abs(rect.top + rect.height / 2 - window.innerHeight / 2) > 120) {
     if (typeof programmaticScroll === "function") programmaticScroll();
-    box.scrollIntoView({ block: "center", behavior: "smooth" });
+    clarifyLandInto(box, thread);
   }
   clarifyRung(box);
   const control = box.querySelector("input[data-qpick], button.tq-choice, textarea.tq-other, button.tq-send");
@@ -1523,7 +1554,7 @@ function clarifyHistoryReaskLand(thread, job = null) {
     const r = turn.getBoundingClientRect();
     if (Math.abs(r.top + r.height / 2 - window.innerHeight / 2) > 120) {
       if (typeof programmaticScroll === "function") programmaticScroll();
-      turn.scrollIntoView({ block: "center", behavior: "smooth" });
+      clarifyLandInto(turn, on);
     }
     clarifyRung(turn);
     return true;
