@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1280 - a gate that can read red and never be consulted</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1280 - a gate that can read red and never be consulted</h1>
+<p class="sub">agent-worktree-gui. The branch was cut at <code>origin/main</code> = <code>8db3c41b</code> (3.26.3) and rebased onto <code>0998066d</code> (3.27.2, "docs: render the changelog - 1205 releases") before landing, so the numbers below are that base's: the chip's seven rules moved the pin from 3778 to 3785 while this row was open, and 3.27.1 and 3.27.2 touched no sheet, no pin and no receipt, so the measurement holds on the last base. It lands 3.29.0; this page is frozen at the tree that lands, and a later main is a new report. Both defects were found by the row 1276 worker while landing PR #1382.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>gates that now run where a landing looks</span></div>
+  <div class="card"><b class="ok">0</b><span>receipt-less edits on the tree, was 3</span></div>
+  <div class="card"><b>3785</b><span>rules in 21 sheets, the accepted baseline</span></div>
+  <div class="card"><b>117</b><span>accepted edit receipts, all spent</span></div>
+  <div class="card"><b>43</b><span>accepted removal receipts, all spent</span></div>
+</div>
+
+<h2>The two defects, as they happened</h2>
+
+<h3>One: a red that main carried and nobody was told about</h3>
+<p><code>tools/verify-css-split.mjs</code> proves the per-surface cut of the one sheet 1.191.0 removed, in two halves. Half A's <em>pin</em> was in the suite (<code>test/css-split-pin.test.js</code>); its <em>origin</em> half, which refuses a rule edit that no <code>ACCEPTED_EDITS</code> receipt explains, was inside the script and reachable only from <code>npm run verify:css-split</code>. <code>npm run test:full</code> runs <code>test/*.test.js</code>, so nothing in the suite read it, and <code>npm run test:changed</code> selects a test by the file names its text mentions, so a changed sheet was reached only if some test happened to spell that sheet's name.</p>
+<p>Row 1218 (<code>88d26985</code>) changed three <code>.deliver-pop</code> rules for the deliverables age and landed without receipts. The origin half read those three as edits it could not explain from that commit until row 1276, re-pinning for its own landing, recorded them by name with the commit that made them. That is the whole defect: a gate that is right, a landing that did not run it, and a red that sat on main until an unrelated row tripped over it.</p>
+
+<h3>Two: a gate that refused every push, over a record the landing should have added</h3>
+<p>The absolute-paths gate (<code>tools/absolute-paths.mjs</code>, allowlist <code>tools/absolute-paths.allow</code>) refuses any drive-letter path that is not recorded, and it ran in exactly one place: <code>.githooks/pre-push</code>, on the commit being pushed. Row 1273 landed two records that named a folder on this machine without adding them to the allowlist, so the <em>next</em> landing met the refusal at push time and had to allowlist both with their commit (<code>82e835bf</code>, row 1276) before its own bump could go out. The gate was behaving as designed; the landing that introduced the paths never met it.</p>
+
+<h2>What now carries each check</h2>
+<table>
+  <tr><th>Subject</th><th>Tool</th><th>Before this row</th><th>Now</th></tr>
+  <tr>
+    <td>A rule edit with no <code>ACCEPTED_EDITS</code> receipt</td>
+    <td><code>originVerdict</code> in <code>tools/verify-css-split.mjs</code></td>
+    <td><code>npm run verify:css-split</code> only</td>
+    <td><code>npm run test:changed</code> before it selects a test (<code>tools/landing-gates.mjs</code>, called at <code>tools/test-changed.mjs:137</code>), and <code>npm run test:full</code> through <code>test/css-split-origin.test.js</code>. <code>npm run verify:landing-gates</code> on demand.</td>
+  </tr>
+  <tr>
+    <td>A drive-letter path with no ALLOW entry</td>
+    <td><code>tools/absolute-paths.mjs</code></td>
+    <td><code>.githooks/pre-push</code> only, on the commit</td>
+    <td>The same tool, same <code>evaluate()</code>, on the working tree in <code>npm run test:changed</code> (what the next commit will carry), plus the hook unchanged on the commit. <code>test/landing-gates.test.js</code> holds both readings to the shipped tool.</td>
+  </tr>
+</table>
+<p class="note">The two checks are the same ones, not copies: <code>tools/landing-gates.mjs</code> imports <code>evaluate</code> and <code>refusalLines</code> from the tool the hook runs, and <code>originHalf</code> from the gate script. The hook's reading is the pushed commit (<code>--rev</code>); the suite's is the tree that the commit is about to be made from. One rule, two readings.</p>
+
+<h2>The failure, as the landing sees it</h2>
+<p>Both canaries were run on this branch by editing the tree and running <code>node tools/test-changed.mjs --list</code> (no test file was reached; the run exits 1). The drive path is redacted here on purpose, because this page is committed.</p>
+<pre>test:changed - the landing gates, on this working tree:
+  absolute-paths: refused - 1 file naming a folder on this machine
+
+  docs/agents/driving-the-board.md
+    docs/agents/driving-the-board.md:139           [forward] &lt;a drive path&gt;
+    add to tools/absolute-paths.allow:
+      docs/agents/driving-the-board.md | 1 | &lt;say why this path is there - the reader cannot open it, so the reason is the record&gt;
+
+  css-split origin: refused - 1 edited rule with no receipt
+
+    public/overlays.css:134   .deliver-pop .dl-name
+      was  display:flex;align-items:baseline;gap:8px;width:100%;min-width:0;padding:0;border:none;background:none;color:var(--text);font:600 12.5px/1.4 var(--ui);text-align:left;cursor:pointer;
+      now  display:flex;align-items:baseline;gap:8px;flex:1 1 auto;min-width:0;padding:0;border:none;background:none;color:var(--text);font:600 12.5px/1.4 var(--ui);text-align:left;cursor:pointer;z-index:1;
+      add this receipt to ACCEPTED_EDITS in tools/verify-css-split.mjs, beside the rule it records:
+        { sel: ".deliver-pop .dl-name", was: "...", now: "...", by: "&lt;version&gt;, row &lt;id&gt; - what the edit does" },
+test:changed - the landing gates refused above. A rule edit needs an ACCEPTED_EDITS receipt in tools/verify-css-split.mjs,
+and a path a reader cannot open needs an entry in tools/absolute-paths.allow - in the commit that makes the change, not the
+next one. No test file was run.</pre>
+<p>The second edit also had to be re-pinned, and the pin was restored with the sheet; the canaries are not on this branch. The origin half names the sheet and the line the rule's block opens on (<code>locateRule</code> in <code>tools/verify-css-split.mjs:1198</code>, from a character offset <code>parseRules</code> now keeps), both declaration values, and the receipt in pasteable form. A lost rule is named at the line it used to sit on in the pre-split file (<code>public/style.css@&lt;rev&gt;:&lt;line&gt;</code>) with the <code>ACCEPTED_REMOVALS</code> entry to add.</p>
+
+<h2>Proof the gate can bite</h2>
+<ul>
+  <li><strong>The suite case fails when the verdict is loosened.</strong> Forcing <code>originVerdict</code>'s <code>ok</code> to <code>true</code> and running <code>node --test test/css-split-origin.test.js</code> turns 3 of its 4 cases red (the baseline case stays green because nothing refused it), which is the property the row asks for: a gate case that only passes is not a gate case.</li>
+  <li><strong>The row-1218 defect, reproduced by name.</strong> Withholding the three receipts whose <code>by</code> starts <code>88d26985</code> makes exactly <code>.deliver-pop .dl-name</code>, <code>.dl-meta</code> and <code>.dl-age</code> read unexplained, each with its own line in <code>public/overlays.css</code>.</li>
+  <li><strong>The removals are held to the same bar.</strong> Withholding one removal receipt reads that rule as lost, not as an edit, and names the <code>ACCEPTED_REMOVALS</code> entry.</li>
+  <li><strong>The accepted baseline still passes untouched.</strong> <code>verify:css-split --stream</code> on the rebased tree: <code>21 sheets / 3785 rules</code>, origin <code>0 lost, 20 moved to chart.css, 43 removed (43 accepted), 0 edited (117 accepted), 247 borrowed at the split, 613 added since</code>, exit 0.</li>
+</ul>
+
+<h2>Where the record lives, and why not in a landing note</h2>
+<p>The record belongs in the commit: <code>tools/absolute-paths.allow</code> and the two receipt lists in <code>tools/verify-css-split.mjs</code>. The gate reads the allowlist out of the commit it judges (<code>--rev</code> reads that tree's own copy), so a record that is only in a pull request body or a landing note cannot be checked by any reader's tree, and a branch that widens the list has to show that widening in its diff - which is a decision a reviewer sees. A landing note is the wrong place, and the alternative is not a looser gate: it is the <code>by:</code> field beside the receipt, which is where "why, and in which landing" already lives. Changing the gate to accept "recorded in the PR" would make the record unreadable to the only thing that can enforce it.</p>
+
+<h2>What ran on this branch</h2>
+<table>
+  <tr><th>Command</th><th>Result</th></tr>
+  <tr><td><code>node tools/verify-css-split.mjs --stream</code></td><td>3 PASS, exit 0: counts, pin (3785 rules in 21 sheets), origin (0 edited, 117 accepted, 0 lost)</td></tr>
+  <tr><td><code>npm run absolute-paths</code></td><td>clean: 3683 tracked files, 1788 paths in 299 allowlisted files, none new</td></tr>
+  <tr><td><code>npm run verify:landing-gates</code></td><td>PASS: both checks on the working tree</td></tr>
+  <tr><td><code>node --test test/css-split-pin.test.js test/css-split-origin.test.js test/absolute-paths.test.js test/landing-gates.test.js test/test-changed.test.js</code></td><td>39 tests, 39 pass, 0 fail, 36.5 s</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>74 test files selected, 740 tests: 736 pass, 4 skipped, 0 fail, 362.4 s, exit 0. The gates ran first and both read clean.</td></tr>
+  <tr><td>The two canaries above, through <code>test:changed --list</code></td><td>exit 1, no test file reached, each failure naming its file, line and record</td></tr>
+</table>
+
+<h2>What changed</h2>
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>tools/landing-gates.mjs</code></td><td>new: <code>absolutePathsGate</code>, <code>cssOriginGate</code>, <code>landingGates</code>, and a command line (exit 1 on a refusal, 2 on a usage error)</td></tr>
+  <tr><td><code>tools/test-changed.mjs</code></td><td>runs both gates before selecting a test; a refusal exits 1 and starts no test process</td></tr>
+  <tr><td><code>tools/verify-css-split.mjs</code></td><td>the origin arithmetic lifted out of <code>halfStream</code> into <code>originVerdict</code>; <code>originHalf</code>, <code>locateRule</code>, <code>originFailureLines</code>; <code>parseRules</code> keeps each rule's offset so a failure names a line; the two receipt lists are exported so a suite can withhold one</td></tr>
+  <tr><td><code>tools/absolute-paths.mjs</code></td><td><code>refusalLines</code> prints, per file, the exact ALLOW entry with the file's new total and the reason slot</td></tr>
+  <tr><td><code>test/css-split-origin.test.js</code></td><td>new: the baseline, the receipt-less edit, the three row-1218 receipts, the withheld removal</td></tr>
+  <tr><td><code>test/landing-gates.test.js</code></td><td>new: this tree passes both; a fixture's unrecorded path and grown file are refused with the entry to add; a base-less tree says SKIPPED; the wiring is asserted in the source</td></tr>
+  <tr><td><code>test/absolute-paths.test.js</code></td><td>the refusal must print the entry to add, at the fixture's count</td></tr>
+  <tr><td><code>package.json</code>, <code>AGENTS.md</code>, <code>docs/agents/driving-the-board.md</code></td><td><code>verify:landing-gates</code>; the gate paragraph names what test:changed now carries</td></tr>
+</table>
+
+<footer>Frozen at the branch that lands 3.29.0, rebased onto <code>origin/main</code> <code>0998066d</code> (3.27.2). Every count above was read from a run on this tree on 2026-12-19. No absolute path is quoted in this page: the gate it describes refuses them.</footer>
+
+</main>
+</body>
+</html>
