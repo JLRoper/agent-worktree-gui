@@ -1,0 +1,660 @@
+// The per-repo bug list's page half: the count on a project's header, the Bugs bar under it, the entry that expands
+// to its repro and links, the status control, and the one promote action.
+//
+// WHAT IT IS. An inbox of observations, not work. Any agent files a bug through POST /api/bugs with a title, what it
+// saw and how to reproduce it; nothing here turns one into a queue row on its own. Promoting an entry is the reader's
+// press: it opens the queue's add form pre-filled from the entry, the reader files it, and the row id the queue answers
+// with is recorded back on the entry as `status promoted`. That is the whole reason the entry keeps a row reference:
+// the bug and the work it became stay one line apart.
+//
+// THE ORDER IS THE STORE'S. `bugOrder` here is the same rule as lib/bugs.js: severity rank first, then age (oldest
+// first), then id. The route returns the same order; this module re-sorts anyway, because a page that receives a list
+// from a stale answer must still draw it the one way the reader learned to read.
+//
+// THE COUNT IS OPEN ONLY. A project's chip counts the entries still `open`; fixed, wontfix and promoted ones stay in
+// the bar with their own status and are never counted as work outstanding.
+//
+// THE FORM IS THE QUEUE'S OWN DOOR. The promote form posts to POST /api/assistant/queue with the action `add`, the
+// same route the assistant pane's + Add task uses, so the panel has one writer for a row: no second queue, no shadow
+// store, and the row's own journal records it like any other. The assistant is the bug's finder when that assistant is
+// on the roster, else the first one.
+//
+// 390. The bar is a column at any width; at 390 every control wraps onto its own line, the entry's summary keeps the
+// severity and the title, and the repro scrolls inside its own box rather than pushing the card wider.
+//
+// ---- the bugs section
+const BUG_SEVERITY_RANK = { blocker: 0, bug: 1, clunky: 2, idea: 3 };
+const BUG_SEVERITIES = ["blocker", "bug", "clunky", "idea"];
+const BUG_STATUSES = ["open", "fixed", "wontfix", "promoted"];
+const BUG_SEVERITY_LABEL = { blocker: "blocker", bug: "bug", clunky: "clunky", idea: "idea" };
+// The queue's own caps, so a pre-filled form cannot be born refused: TASK_TITLE_MAX and TASK_DETAIL_MAX in
+// lib/assistant/queue.js. A change there must change these two lines; the promote test drives both.
+const BUG_PROMOTE_TITLE_MAX = 200;
+const BUG_PROMOTE_DETAIL_MAX = 4000;
+
+// The page's one cache of the store's answers. Created lazily because this script loads before public/app.js declares
+// `state`, and a top-level read of it would be a crash at load rather than a feature.
+function bugState() {
+  if (!state.bugs) {
+    state.bugs = {
+      counts: null,
+      countsAt: 0,
+      countsLoading: false,
+      countsError: "",
+      views: new Map(),
+      promoting: null,
+      openEntries: new Set(),
+      caps: null,
+      assistants: [],
+      severities: BUG_SEVERITIES,
+      statuses: BUG_STATUSES,
+    };
+  }
+  return state.bugs;
+}
+
+/** Severity rank, the one number the order sorts on. */
+function bugRank(severity) {
+  const s = String(severity ?? "").trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(BUG_SEVERITY_RANK, s) ? BUG_SEVERITY_RANK[s] : 9;
+}
+
+/** Severity rank, then age (oldest first), then id: the rule lib/bugs.js applies to the same list. */
+function bugOrder(list) {
+  return (Array.isArray(list) ? list.slice() : []).sort((a, b) => {
+    const ra = bugRank(a?.severity);
+    const rb = bugRank(b?.severity);
+    if (ra !== rb) return ra - rb;
+    const ta = Date.parse(String(a?.createdAt ?? "")) || 0;
+    const tb = Date.parse(String(b?.createdAt ?? "")) || 0;
+    if (ta !== tb) return ta - tb;
+    return Number(a?.id ?? 0) - Number(b?.id ?? 0);
+  });
+}
+
+/** One project's counts from the last counts read, or null before it lands. */
+function bugCountsOf(name) {
+  const rec = bugState().counts?.get?.(name);
+  return rec || null;
+}
+
+/** The number a project's header draws: entries still open. Zero before the first read, never a lie about work. */
+function bugOpenCount(name) {
+  const rec = bugCountsOf(name);
+  return rec ? Number(rec.open) || 0 : 0;
+}
+
+/** The chip's change signature: a repaint replaces the node only when this moves. */
+function bugChipSig(name) {
+  const rec = bugCountsOf(name);
+  return rec ? `${rec.open}/${rec.total}` : "none";
+}
+
+/** The chip's tooltip: what the count means and what the bar is for. */
+function bugChipTitle(name) {
+  const rec = bugCountsOf(name);
+  if (!rec) return `bugs in ${name}: no count has been read yet - press to open the list`;
+  const parts = [`${rec.open} open`, `${rec.total} in the list`];
+  if (rec.promoted) parts.push(`${rec.promoted} promoted to rows`);
+  if (rec.fixed) parts.push(`${rec.fixed} fixed`);
+  if (rec.wontfix) parts.push(`${rec.wontfix} wontfix`);
+  return `bugs in ${name}: ${parts.join(", ")} - any agent may file one; promoting to a row is a deliberate press`;
+}
+
+function bugsBarOpen(name) {
+  return barsOf(name).includes("bugs");
+}
+
+function bugChipHtml(name) {
+  const open = bugsBarOpen(name);
+  const n = bugOpenCount(name);
+  const known = Boolean(bugCountsOf(name));
+  // The header is the page's first read of the store, and the only hook this feature adds to the boot: a chip that
+  // has no count yet asks for one, throttled inside loadBugCounts, so a board of forty projects pays one request.
+  if (!known && !bugState().countsLoading && typeof loadBugCounts === "function") void loadBugCounts();
+  return `<button type="button" class="btn-bugs${n ? " has-bugs" : ""}${open ? " is-open" : ""}${known ? "" : " no-count"}" data-bugs-project="${esc(name)}" data-bugs-sig="${esc(bugChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(`bugs: ${known ? n : "?"} open in ${name}`)}" title="${esc(bugChipTitle(name))}">bugs: ${known ? n : "?"}</button>`;
+}
+
+function refreshBugsChip(name) {
+  const el = projectNode("data-bugs-project", name);
+  if (!el) return;
+  if (el.dataset.bugsSig === bugChipSig(name) && el.getAttribute("aria-expanded") === String(bugsBarOpen(name))) return;
+  el.outerHTML = bugChipHtml(name);
+}
+
+function refreshAllBugChips() {
+  for (const name of state.projects.keys()) refreshBugsChip(name);
+}
+
+/** The severity label, as the chip draws it. */
+function bugSeverityLabel(severity) {
+  const s = String(severity ?? "").toLowerCase();
+  return BUG_SEVERITY_LABEL[s] || s || "bug";
+}
+
+/** One link: an anchor for an http(s) url, a plain path for a file the panel does not serve. */
+function bugLinkHtml(link) {
+  if (!link) return "";
+  const label = String(link.label || "").trim();
+  if (link.url) {
+    const text = label || String(link.url);
+    return `<a class="bug-link" href="${esc(link.url)}" target="_blank" rel="noreferrer noopener" title="${esc(link.url)}">${esc(text)}</a>`;
+  }
+  if (link.path) {
+    return `<span class="bug-link bug-path mono" title="${esc(`a path in the finder's tree: ${link.path}`)}">${esc(label ? `${label}: ${link.path}` : link.path)}</span>`;
+  }
+  return "";
+}
+
+/** Who found it, under which row, on which commit and build. Only what the record carries. */
+function bugFoundLine(entry) {
+  const by = entry?.found_by || {};
+  const at = entry?.found_at || {};
+  const parts = [];
+  if (by.assistant) parts.push(`found by ${by.assistant}`);
+  if (by.row) parts.push(`under row ${by.row}`);
+  if (at.commit) parts.push(`on ${String(at.commit).slice(0, 12)}`);
+  if (at.build) parts.push(`build ${at.build}`);
+  return parts.join(" ");
+}
+
+/** The status control: the four states, with the current one selected. */
+function bugStatusOptions(current) {
+  const want = String(current || "open").toLowerCase();
+  return BUG_STATUSES.map((s) => `<option value="${esc(s)}"${s === want ? " selected" : ""}>${esc(s)}</option>`).join("");
+}
+
+/**
+ * The queue add form's fields, pre-filled from one entry. The title and the detail are the entry's own words, clipped
+ * to the queue's caps; the repro is carried in the detail under a REPRO heading, so the row a worker opens says how to
+ * see the thing. The files are NOT guessed: a bug's links are evidence, not the paths a fix will touch.
+ */
+function bugPrefill(entry) {
+  const title = String(entry?.title || "").replace(/\s+/g, " ").trim().slice(0, BUG_PROMOTE_TITLE_MAX);
+  const body = String(entry?.body || "").replace(/\s+/g, " ").trim();
+  // The queue's detail is a ONE-LINE field (its add form is an input), so the repro's own line breaks would be dropped
+  // by the control. Each line is kept and separated by " ; ", which reads as steps rather than as one run-on sentence.
+  const repro = String(entry?.repro || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ; ");
+  const said = [body, repro ? `repro: ${repro}` : ""].filter(Boolean).join(" - ");
+  const detail = (said || title).slice(0, BUG_PROMOTE_DETAIL_MAX);
+  return { title, detail, files: "" };
+}
+
+/** The queue's add body for one promotion: the door the + Add task form itself posts to. */
+function bugPromoteBody(project, entry, fields) {
+  const assistantId = String(fields?.assistant || "").trim() || String(bugState().assistants[0]?.id || "");
+  return {
+    assistantId,
+    action: "add",
+    by: "the bug list",
+    project,
+    title: String(fields?.title || "").replace(/\s+/g, " ").trim().slice(0, BUG_PROMOTE_TITLE_MAX),
+    detail: String(fields?.detail || "").slice(0, BUG_PROMOTE_DETAIL_MAX),
+    files: String(fields?.files || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  };
+}
+
+/** The write that records a promotion: the state AND the row it became, in one call. */
+function bugPromoteRecord(project, entry, task, assistantId) {
+  return {
+    project,
+    id: entry?.id ?? null,
+    status: "promoted",
+    rowId: task?.id ?? null,
+    rowAssistant: assistantId || task?.assistantId || null,
+    by: "reader",
+  };
+}
+
+/** One entry: a summary that always shows severity, title and status, and a body with the repro, the links, the
+    status control and the one promote action. `<details>` gives the expand for free and keeps it in the DOM, so the
+    reader's press never costs a read. */
+function bugEntryHtml(project, entry, { promoting = null, busy = false, assistants = [] } = {}) {
+  const id = Number(entry?.id ?? 0);
+  const key = `${project}::${id}`;
+  const open = bugState().openEntries.has(key);
+  const status = String(entry?.status || "open").toLowerCase();
+  const sev = bugSeverityLabel(entry?.severity);
+  const found = bugFoundLine(entry);
+  const links = (Array.isArray(entry?.links) ? entry.links : []).map(bugLinkHtml).filter(Boolean);
+  const promotedTo = entry?.rowId
+    ? `<span class="bug-rowref mono" title="${esc(`promoted to a queue row${entry.rowAssistant ? ` in ${entry.rowAssistant}` : ""}`)}">row ${esc(String(entry.rowId))}${entry.rowAssistant ? ` in ${esc(entry.rowAssistant)}` : ""}</span>`
+    : "";
+  const repro = String(entry?.repro || "");
+  const body = String(entry?.body || "");
+  const isPromoting = Boolean(promoting && Number(promoting.id) === id && promoting.project === project);
+  return `<details class="bug-entry sev-${esc(sev)} status-${esc(status)}" data-bug-id="${id}"${open ? " open" : ""}>
+      <summary title="${esc(`bug #${id}: press to read the repro, the links and the status control`)}">
+        <span class="bug-sev">${esc(sev)}</span>
+        <span class="bug-title">${esc(String(entry?.title || ""))}</span>
+        <span class="bug-status">${esc(status)}</span>
+        ${promotedTo}
+        <span class="bug-age mono dimmer">${esc(relTime(entry?.createdAt))} old</span>
+      </summary>
+      <div class="bug-body">
+        ${body ? `<p class="bug-said">${esc(body)}</p>` : ""}
+        ${repro ? `<div class="bug-repro"><span class="bug-label">repro</span><pre class="mono">${esc(repro)}</pre></div>` : `<div class="bug-repro"><span class="bug-label">repro</span><span class="dimmer">the finder wrote no steps - ask for them before promoting this one</span></div>`}
+        ${found ? `<div class="bug-meta mono dimmer">${esc(found)}</div>` : ""}
+        ${links.length ? `<div class="bug-links">${links.join("")}</div>` : ""}
+        <div class="bug-actions">
+          <label class="bug-status-field" title="open is the only state the project's count draws; promoted is written by the promote action">status
+            <select class="bug-select" data-bug-status="${esc(project)}" data-bug-id="${id}"${busy ? " disabled" : ""} aria-label="status of bug ${id} in ${esc(project)}">${bugStatusOptions(status)}</select>
+          </label>
+          ${status === "promoted" && entry?.rowId
+            ? `<span class="bug-done mono">promoted: row ${esc(String(entry.rowId))}</span>`
+            : `<button type="button" class="bug-promote-open" data-bug-promote="${esc(project)}" data-bug-id="${id}" title="opens the queue's add form pre-filled from this entry - nothing is filed until you press File the row"${busy ? " disabled" : ""}>Promote to a row</button>`}
+        </div>
+        ${isPromoting ? bugPromoteHtml(project, entry, { busy, assistants }) : ""}
+      </div>
+    </details>`;
+}
+
+/** The promote form: the queue's add fields, pre-filled, with the one press that files the row and records it. */
+function bugPromoteHtml(project, entry, { busy = false, assistants = [] } = {}) {
+  const rec = bugState().promoting || {};
+  const fields = rec.project === project && Number(rec.id) === Number(entry.id) ? rec.fields || {} : bugPrefill(entry);
+  const cap = bugState().caps || {};
+  const titleMax = Number(cap.title) || BUG_PROMOTE_TITLE_MAX;
+  const detailMax = Math.min(Number(cap.body) || BUG_PROMOTE_DETAIL_MAX, BUG_PROMOTE_DETAIL_MAX);
+  const roster = Array.isArray(assistants) && assistants.length ? assistants : bugState().assistants;
+  const want = String(fields.assistant || rec.assistant || entry?.found_by?.assistant || roster?.[0]?.id || "").trim();
+  const options = (Array.isArray(roster) ? roster : [])
+    .filter((a) => a && a.id)
+    .map((a) => `<option value="${esc(a.id)}"${String(a.id) === want ? " selected" : ""}>${esc(a.name || a.id)}</option>`)
+    .join("");
+  return `<div class="bug-promote" data-bug-promote-form="${esc(project)}" data-bug-id="${Number(entry.id)}">
+      <span class="bug-label">promote bug #${Number(entry.id)} to a queue row</span>
+      <div class="bug-promote-line">
+        <label title="which assistant's queue the row is filed into - a task id is per assistant">assistant
+          <select class="bug-select" data-bug-promote-assistant="${esc(project)}"${busy ? " disabled" : ""} aria-label="assistant whose queue the row is filed into">${options || `<option value="">(no assistant on the roster)</option>`}</select>
+        </label>
+      </div>
+      <div class="bug-promote-line">
+        <label class="bug-grow" title="the row's title - the entry's own words, editable">title
+          <input class="bug-input" type="text" maxlength="${BUG_PROMOTE_TITLE_MAX}" spellcheck="false" data-bug-promote-title="${esc(project)}" value="${esc(String(fields.title ?? ""))}"${busy ? " disabled" : ""} aria-label="the queue row's title">
+        </label>
+      </div>
+      <div class="bug-promote-line">
+        <label class="bug-grow" title="the row's detail - the observation and its repro, editable">detail
+          <input class="bug-input" type="text" maxlength="${detailMax}" spellcheck="false" data-bug-promote-detail="${esc(project)}" value="${esc(String(fields.detail ?? ""))}"${busy ? " disabled" : ""} aria-label="the queue row's detail">
+        </label>
+      </div>
+      <div class="bug-promote-line">
+        <label class="bug-grow" title="optional: comma-separated paths the fix will touch - the row's own overlap guard reads them">files
+          <input class="bug-input mono" type="text" maxlength="300" spellcheck="false" data-bug-promote-files="${esc(project)}" value="${esc(String(fields.files ?? ""))}"${busy ? " disabled" : ""} aria-label="the paths the row will touch, comma separated">
+        </label>
+      </div>
+      <div class="bug-promote-line bug-promote-actions">
+        <button type="button" class="primary" data-bug-promote-file="${esc(project)}" data-bug-id="${Number(entry.id)}" title="files this row into the assistant's queue, then records the row id on the entry"${busy ? " disabled" : ""}>File the row</button>
+        <button type="button" data-bug-promote-cancel="${esc(project)}" title="close the form - nothing is filed"${busy ? " disabled" : ""}>cancel</button>
+        <span class="bug-err" data-bug-promote-err>${esc(String(bugState().promoting?.error || ""))}</span>
+      </div>
+      <span class="bug-note dimmer">the queue's own add route files it; nothing is written until this press, and the entry records the row id it gets.</span>
+    </div>`;
+}
+
+/** The whole bar: the line, the tools, the list. */
+function bugsBarHtml(name) {
+  if (!bugsBarOpen(name)) return "";
+  const view = bugState().views.get(name) || { loading: true, entries: [], error: "", at: 0 };
+  const counts = bugCountsOf(name);
+  const line = view.error
+    ? `the list could not be read: ${view.error}`
+    : counts
+      ? `${counts.open} open, ${counts.total} in the list - severity first, then age`
+      : view.loading
+        ? "reading this project's bug list..."
+        : "no bug has been filed against this project";
+  const promoting = bugState().promoting;
+  return `<div class="host-form bugs-form" data-bugs-bar="${esc(name)}">
+      <span class="mono host-line${view.error ? " clone-err" : ""}" data-bugs-status>${esc(line)}</span>
+      <span class="bugs-tools">
+        ${view.loading ? `<span class="bugs-reading dimmer" data-bugs-reading>refreshing...</span>` : ""}
+        <button type="button" data-bugs-reload="${esc(name)}" title="read this project's bug list again">Refresh</button>
+        <button type="button" data-bugs-close="${esc(name)}" title="close the bugs bar">close</button>
+      </span>
+      <span class="bugs-hint mono dimmer">any agent may file one: POST /api/bugs {project, title, body, repro, severity, found_by}</span>
+      <div class="bugs-list" data-bugs-list="${esc(name)}">
+        ${(view.entries || []).map((entry) => bugEntryHtml(name, entry, { promoting, busy: Boolean(view.busy), assistants: bugState().assistants })).join("") || (view.loading ? "" : `<span class="bug-empty dimmer">nothing filed yet - any agent may file the first one</span>`)}
+      </div>
+    </div>`;
+}
+
+/** The bar's node in one project's section. */
+function bugsBarNode(name) {
+  const sec = document.querySelector(`section.project[data-project="${CSS.escape(name)}"]`);
+  return sec ? sec.querySelector(`[data-bugs-bar="${CSS.escape(name)}"]`) : null;
+}
+
+/** Repaint one project's bar in place, keeping the section's other nodes alone. */
+function repaintBugsBar(name) {
+  const node = bugsBarNode(name);
+  const html = bugsBarHtml(name);
+  if (!node) {
+    if (html) repaintBar(name, "bugs");
+    return;
+  }
+  if (!html) {
+    repaintBar(name, "bugs");
+    return;
+  }
+  // A form being typed into is not rebuilt under the reader: the fields are the same nodes, and only the list and the
+  // line are replaced. The one exception is the promote form itself opening or closing, which is a node change.
+  const oldList = node.querySelector("[data-bugs-list]");
+  const oldLine = node.querySelector("[data-bugs-status]");
+  const oldBar = node;
+  const holder = document.createElement("div");
+  holder.innerHTML = html;
+  const fresh = holder.firstElementChild;
+  const freshList = fresh.querySelector("[data-bugs-list]");
+  const freshLine = fresh.querySelector("[data-bugs-status]");
+  const wantForm = fresh.querySelector("[data-bug-promote-form]");
+  const haveForm = oldBar.querySelector("[data-bug-promote-form]");
+  const formChanged = Boolean(wantForm) !== Boolean(haveForm) || (wantForm && haveForm && wantForm.dataset.bugId !== haveForm.dataset.bugId);
+  if (oldLine && freshLine) oldLine.outerHTML = freshLine.outerHTML;
+  if (oldList && freshList && !formChanged) oldList.innerHTML = freshList.innerHTML;
+  else oldBar.outerHTML = html;
+  const tools = oldBar.querySelector(".bugs-tools");
+  const freshTools = fresh.querySelector(".bugs-tools");
+  if (tools && freshTools && tools.innerHTML !== freshTools.innerHTML) tools.innerHTML = freshTools.innerHTML;
+}
+// ---- end the bugs section
+
+// ---- the bugs reads and writes -----------------------------------------------------------------------------------
+// Everything below is the network and the DOM: kept out of the slice above so a page test can drive the renderers and
+// the pre-fill without a document.
+
+/** The counts read: one request, every project's open count. A refused read leaves the last answer and says so. */
+async function loadBugCounts({ force = false } = {}) {
+  const bs = bugState();
+  if (bs.countsLoading) return bs.counts;
+  if (!force && bs.counts && Date.now() - bs.countsAt < 30_000) return bs.counts;
+  bs.countsLoading = true;
+  try {
+    const r = await apiFetch("/api/bugs");
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    const map = new Map();
+    for (const rec of Array.isArray(d.projects) ? d.projects : []) {
+      if (!rec || !rec.project) continue;
+      map.set(String(rec.project), { ...rec.counts, file: rec.file || null });
+    }
+    bs.counts = map;
+    bs.countsAt = Date.now();
+    bs.countsError = "";
+    bs.assistants = Array.isArray(d.assistants) && d.assistants.length ? d.assistants : bs.assistants;
+    bs.caps = d.caps || bs.caps;
+    if (Array.isArray(d.severities) && d.severities.length) bs.severities = d.severities;
+    if (Array.isArray(d.statuses) && d.statuses.length) bs.statuses = d.statuses;
+    refreshAllBugChips();
+  } catch (err) {
+    bs.countsError = String((err && err.message) || err);
+    bs.countsAt = Date.now();
+  } finally {
+    bs.countsLoading = false;
+  }
+  return bs.counts;
+}
+
+/** One project's list. A single in-flight read per project, so a press plus a repaint cannot queue two. */
+async function loadBugs(name, { force = false } = {}) {
+  const bs = bugState();
+  const prior = bs.views.get(name);
+  if (prior?.inflight && !force) return prior.inflight;
+  bs.views.set(name, { ...(prior || {}), loading: true, error: "", entries: prior?.entries || [] });
+  repaintBugsBar(name);
+  const read = apiFetch(`/api/bugs?project=${encodeURIComponent(name)}`)
+    .then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      bs.views.set(name, { loading: false, error: "", entries: bugOrder(Array.isArray(d.bugs) ? d.bugs : []), at: Date.now(), inflight: null, counts: d.counts || null });
+      if (d.counts) {
+        if (!bs.counts) bs.counts = new Map();
+        bs.counts.set(name, { ...d.counts, file: d.file || null });
+        bs.countsAt = Date.now();
+      }
+      if (Array.isArray(d.assistants) && d.assistants.length) bs.assistants = d.assistants;
+      if (d.caps) bs.caps = d.caps;
+      refreshBugsChip(name);
+    })
+    .catch((err) => {
+      bs.views.set(name, { loading: false, error: String((err && err.message) || err), entries: prior?.entries || [], at: Date.now(), inflight: null });
+    })
+    .finally(() => {
+      repaintBugsBar(name);
+    });
+  bs.views.set(name, { ...(bs.views.get(name) || {}), inflight: read });
+  return read;
+}
+
+/** The chip's press and the bar's close control. */
+async function toggleBugsBar(name) {
+  if (bugsBarOpen(name)) {
+    closeBugsBar(name);
+    return;
+  }
+  openBar(name, "bugs");
+  repaintBar(name, "bugs");
+  refreshBugsChip(name);
+  await loadBugs(name);
+}
+
+function closeBugsBar(name) {
+  closeBar(name, "bugs");
+  const bs = bugState();
+  if (bs.promoting && bs.promoting.project === name) bs.promoting = null;
+  repaintBar(name, "bugs");
+  refreshBugsChip(name);
+}
+
+/** The one status write. A promoted entry's select offers the other states, and leaving promoted drops the row ref. */
+async function setBugStatus(name, id, status) {
+  const bs = bugState();
+  const view = bs.views.get(name);
+  if (view) bs.views.set(name, { ...view, busy: true });
+  repaintBugsBar(name);
+  try {
+    const r = await apiFetch("/api/bugs/update", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ project: name, id: Number(id), status: String(status), by: "reader" }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    showBanner(d.note || `${name}: bug #${id} is ${status}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+  } catch (err) {
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false, error: String((err && err.message) || err) });
+    repaintBugsBar(name);
+    showBanner(`${name}: bug #${id} was not changed - ${String((err && err.message) || err)}`);
+  }
+}
+
+/** The promote action: open the form, pre-filled, with the entry's own words. */
+function openBugPromote(name, id) {
+  const view = bugState().views.get(name);
+  const entry = (view?.entries || []).find((rec) => Number(rec.id) === Number(id));
+  if (!entry) return;
+  const fields = bugPrefill(entry);
+  fields.assistant = String(entry?.found_by?.assistant || bugState().assistants[0]?.id || "");
+  bugState().promoting = { project: name, id: Number(id), fields, error: "", busy: false };
+  bugState().openEntries.add(`${name}::${Number(id)}`);
+  repaintBugsBar(name);
+  const form = bugsBarNode(name)?.querySelector("[data-bug-promote-form]");
+  const input = form?.querySelector("[data-bug-promote-title]");
+  if (input && typeof input.focus === "function") input.focus();
+}
+
+function closeBugPromote(name) {
+  if (bugState().promoting) bugState().promoting = null;
+  repaintBugsBar(name);
+}
+
+/** A field the reader typed: kept on the promoting record, so a repaint cannot take it back. */
+function bugPromoteField(name, field, value) {
+  const rec = bugState().promoting;
+  if (!rec || rec.project !== name) return;
+  rec.fields = { ...(rec.fields || {}), [field]: value };
+}
+
+/**
+ * File the row, then record it. TWO WRITES, in this order and not the other: the queue's add route mints the row and
+ * its id, and only then can the entry name what it became. A failed queue write leaves the entry open and says why; a
+ * failed second write leaves the row filed and says so, so the reader knows a row exists that the entry has not
+ * recorded rather than believing nothing happened.
+ */
+async function submitBugPromote(name, id) {
+  const bs = bugState();
+  const rec = bs.promoting;
+  const view = bs.views.get(name);
+  const entry = (view?.entries || []).find((e) => Number(e.id) === Number(id));
+  if (!rec || rec.project !== name || Number(rec.id) !== Number(id) || !entry) return;
+  const form = bugsBarNode(name)?.querySelector("[data-bug-promote-form]");
+  const readField = (sel, fallback) => {
+    const node = form?.querySelector(sel);
+    return node && typeof node.value === "string" ? node.value : fallback;
+  };
+  const fields = {
+    assistant: readField("[data-bug-promote-assistant]", rec.fields?.assistant || ""),
+    title: readField("[data-bug-promote-title]", rec.fields?.title || ""),
+    detail: readField("[data-bug-promote-detail]", rec.fields?.detail || ""),
+    files: readField("[data-bug-promote-files]", rec.fields?.files || ""),
+  };
+  rec.fields = fields;
+  if (!String(fields.title || "").trim()) {
+    rec.error = "the row needs a title: the entry's own title is pre-filled, and an empty one files nothing";
+    repaintBugsBar(name);
+    return;
+  }
+  const body = bugPromoteBody(name, entry, fields);
+  if (!body.assistantId) {
+    rec.error = "no assistant queue is on the roster, so there is nowhere to file the row";
+    repaintBugsBar(name);
+    return;
+  }
+  rec.busy = true;
+  rec.error = "";
+  repaintBugsBar(name);
+  let task = null;
+  try {
+    const q = await apiFetch("/api/assistant/queue", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const qd = await q.json().catch(() => ({}));
+    if (!q.ok) throw Object.assign(new Error(qd.error || `HTTP ${q.status}`), { at: "queue" });
+    task = qd.task || null;
+    if (!task || task.id == null) throw Object.assign(new Error("the queue answered without a row id"), { at: "queue" });
+  } catch (err) {
+    rec.busy = false;
+    rec.error = `the row was not filed: ${String((err && err.message) || err)}`;
+    repaintBugsBar(name);
+    return;
+  }
+  try {
+    const u = await apiFetch("/api/bugs/update", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(bugPromoteRecord(name, entry, task, body.assistantId)),
+    });
+    const ud = await u.json().catch(() => ({}));
+    if (!u.ok) throw new Error(ud.error || `HTTP ${u.status}`);
+    bs.promoting = null;
+    showBanner(ud.note || `${name}: bug #${entry.id} promoted to row ${task.id}`);
+    await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+  } catch (err) {
+    rec.busy = false;
+    rec.error = `row ${task.id} WAS filed, but the entry could not record it: ${String((err && err.message) || err)}`;
+    repaintBugsBar(name);
+    await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+  }
+}
+
+// ---- the wiring -------------------------------------------------------------------------------------------------
+// One listener per gesture, delegated: the chip, the reload and close controls, the expand record, the status select
+// and the promote action. The chip's press stops here, like every other chip in the head, so the project does not fold
+// under the press.
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const entry = e.target && e.target.closest && e.target.closest("details.bug-entry");
+    if (!entry) return;
+    const bar = entry.closest("[data-bugs-bar]");
+    if (!bar) return;
+    const key = `${bar.dataset.bugsBar}::${entry.dataset.bugId}`;
+    if (entry.open) bugState().openEntries.add(key);
+    else bugState().openEntries.delete(key);
+  },
+  true,
+);
+
+document.addEventListener("click", (e) => {
+  const reload = e.target.closest && e.target.closest("[data-bugs-reload]");
+  if (reload) {
+    e.preventDefault();
+    e.stopPropagation();
+    void loadBugs(reload.dataset.bugsReload, { force: true });
+    return;
+  }
+  const close = e.target.closest && e.target.closest("[data-bugs-close]");
+  if (close) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeBugsBar(close.dataset.bugsClose);
+    return;
+  }
+  const open = e.target.closest && e.target.closest("[data-bug-promote]");
+  if (open) {
+    e.preventDefault();
+    e.stopPropagation();
+    openBugPromote(open.dataset.bugPromote, open.dataset.bugId);
+    return;
+  }
+  const cancel = e.target.closest && e.target.closest("[data-bug-promote-cancel]");
+  if (cancel) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeBugPromote(cancel.dataset.bugPromoteCancel);
+    return;
+  }
+  const file = e.target.closest && e.target.closest("[data-bug-promote-file]");
+  if (file) {
+    e.preventDefault();
+    e.stopPropagation();
+    void submitBugPromote(file.dataset.bugPromoteFile, file.dataset.bugId);
+    return;
+  }
+});
+
+document.addEventListener("change", (e) => {
+  const select = e.target.closest && e.target.closest("[data-bug-status]");
+  if (select) {
+    void setBugStatus(select.dataset.bugStatus, select.dataset.bugId, select.value);
+    return;
+  }
+  const assistant = e.target.closest && e.target.closest("[data-bug-promote-assistant]");
+  if (assistant) bugPromoteField(assistant.dataset.bugPromoteAssistant, "assistant", assistant.value);
+});
+
+document.addEventListener("input", (e) => {
+  const map = [
+    ["data-bug-promote-title", "title"],
+    ["data-bug-promote-detail", "detail"],
+    ["data-bug-promote-files", "files"],
+  ];
+  for (const [attr, field] of map) {
+    const node = e.target.closest && e.target.closest(`[${attr}]`);
+    if (!node) continue;
+    bugPromoteField(node.getAttribute(attr), field, node.value);
+    return;
+  }
+});

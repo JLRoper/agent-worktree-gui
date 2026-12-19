@@ -130,6 +130,7 @@ to make for the reader. Ask once, in one sentence, with the choices the reader c
 
 - The kinds, the cut and every refusal: [tree-kinds.md](../tree-kinds.md).
 - The row after the cut, its five states and its closing rules: [queue-row-model.md](../queue-row-model.md).
+- A finding that is not work, and the one press that makes it a row: [bugs.md](../bugs.md).
 - The flow, one worker per worktree and the parent as the only merger: [turnover-workflow.md](../turnover-workflow.md).
 - Cutting a child and rolling it back: [child-worktrees-and-rollups.md](../child-worktrees-and-rollups.md).
 - Initiatives, waves and the per-assistant id hazard: [initiatives-and-waves.md](../initiatives-and-waves.md).

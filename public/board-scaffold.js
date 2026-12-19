@@ -2381,6 +2381,7 @@ function barHtml(name, kind) {
   if (kind === "landing") return landingBarHtml(name);
   if (kind === "board") return boardBarHtml(name);
   if (kind === "cleanup") return cleanupBarHtml(name);
+  if (kind === "bugs") return bugsBarHtml(name);
   return "";
 }
 
@@ -2391,6 +2392,7 @@ function barSelector(kind) {
   if (kind === "gate") return "[data-gate-bar]";
   if (kind === "landing") return "[data-landing-bar]";
   if (kind === "cleanup") return "[data-cleanup-bar]";
+  if (kind === "bugs") return "[data-bugs-bar]";
   return "[data-board-bar]";
 }
 

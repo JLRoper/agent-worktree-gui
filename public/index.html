@@ -1442,6 +1442,14 @@
        helpers from its own top-level code and runs its boot wiring the moment it loads. The extracted modules
        are listed in dependency order (see .agentboard/refactor-research/frontend-app-js.md §5). -->
   <script src="/core/dom-format.js"></script>
+  <!-- The per-repo bug list's page half (public/board/bugs.js): the open count on each project's header, the Bugs bar
+       under it with its severity-then-age order, the entry that expands to its repro and links, the status control and
+       the one promotion (the queue's own add form, pre-filled, with the row id written back on the entry). It declares
+       only, and it needs nothing but dom-format's esc and relTime at call time, so it sits early: the board's first
+       paint can run while the parser still waits on a later script, and a chip drawn by project-order.js must find this
+       function already defined (a first paint ahead of it threw "bugsChipHtml is not defined" and left no section).
+       public/app.js calls toggleBugsBar from its chip chain and re-exports the rest on window.WMApp.scaffold. -->
+  <script src="/board/bugs.js"></script>
   <!-- The one model picker: the spawn card's model field and the assistant's model setting both open it. It
        needs dom-format's esc and nothing else, so it sits before app.js; both call it through window.ModelMenu. -->
   <script src="/core/model-menu.js"></script>

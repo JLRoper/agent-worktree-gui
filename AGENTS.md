@@ -29,7 +29,10 @@ each with its assistantId. `GET /api/initiatives` attached trees and waves. `POS
 `POST /api/deliverables` one file into the Deliverables tab: `{path, text}` plus `clarify` when a
 card presented it. It is the only door an assistant turn has for a hand-over (the worker's DELIVER
 line is read at settle only), it writes the same record, and a path outside the panel's data
-directory or the named run's tree is refused by name.
+directory or the named run's tree is refused by name. `POST /api/bugs` a finding that is not work:
+`{project, title, body, repro, severity, found_by}` - one file per project under the state
+directory, and promoting it to a queue row stays the reader's press
+([docs/bugs.md](docs/bugs.md)).
 
 Never write into another assistant's queue, and never join on a bare row id: it names a row in
 one queue only, so carry the owner and the tree path.

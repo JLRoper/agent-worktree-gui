@@ -209,6 +209,11 @@ window.WMApp.scaffold = {
   cleanupDropAllBusy, cleanupDropAllSig, cleanupDropAllButtonHtml, refreshCleanupDropAll, cleanupDropAllBlockHtml,
   openCleanupDropAllConfirm, closeCleanupDropAllConfirm, runCleanupDropAll,
   barsOf, setBarOrder, openBar, closeBar, barHtml, barSelector, projectBarsHtml, repaintBars, repaintBar,
+  // The per-repo bug list (public/board/bugs.js): the chip, the bar, the entry renderer and the one promotion.
+  bugState, bugRank, bugOrder, bugCountsOf, bugOpenCount, bugChipSig, bugChipHtml, refreshBugsChip, refreshAllBugChips,
+  bugSeverityLabel, bugLinkHtml, bugFoundLine, bugStatusOptions, bugPrefill, bugPromoteBody, bugPromoteRecord,
+  bugEntryHtml, bugPromoteHtml, bugsBarHtml, bugsBarNode, repaintBugsBar, bugsBarOpen,
+  toggleBugsBar, closeBugsBar, loadBugCounts, loadBugs, setBugStatus, openBugPromote, closeBugPromote, submitBugPromote,
   ruleRowHtml, rulesLine, rulesBarHtml, toggleRulesBar, closeRulesBar, setRules, saveProjectRules,
   addRule, editRule, moveRule, deleteRule,
   gitSubHtml, DESC_SENTENCE_BREAK, descLines, TODO_GLYPH, todoAge, todoOldest, todoLine, todoPeekFor,
@@ -6955,6 +6960,16 @@ document.addEventListener("click", async (e) => {
     e.stopPropagation();
     e.preventDefault();
     closeGateBar(rgClose.dataset.gateClose);
+    return;
+  }
+  // The bugs chip, and the list it opens: the same rule as the chips beside it - the press stops here, so the head's
+  // fold gesture never sees it. The bar's own controls (reload, close, the status select, the promote form) live in
+  // public/board/bugs.js and are not in the head, so they never reach this chain.
+  const rbugs = e.target.closest("[data-bugs-project]");
+  if (rbugs) {
+    e.stopPropagation();
+    e.preventDefault();
+    void toggleBugsBar(rbugs.dataset.bugsProject);
     return;
   }
   // The landing chip beside the gate's, and the one-select bar it opens. The same rule: the press stops here, and each
