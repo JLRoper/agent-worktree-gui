@@ -124,6 +124,51 @@ function clearSentDraft(thread, sent, box = null) {
   return cleared;
 }
 
+// The thread a press belongs to, from the box that was pressed: the BOX's own binding wins over any name the
+// caller holds, because the panel can rename a thread while a turn settles and the draft belongs to the box.
+function replyBoundTo(box, thread = "") {
+  return String((box && box.dataset && box.dataset.reply) || thread || "");
+}
+
+// THE BOX A PRESS CAME FROM. A press is a button, a keystroke or the box itself, and one thread can be drawn by TWO
+// composers (the Assistant float and the board's console card), so a bare querySelector can hand back the box the
+// reader did NOT type in: the clear would empty the other one, and a refusal would put the words back somewhere they
+// were never typed. Resolved in one place, and every press path asks it: the box itself when it was the press's
+// target, else the box in the card the press came from, else the thread's own box on the page.
+function pressBoxFor(thread, node = null) {
+  const el = node && node.nodeType === 1 ? node : null;
+  if (el && el.classList && el.classList.contains("reply-box")) return el;
+  const card = el && el.closest ? el.closest(".reply") : null;
+  const inCard = card && card.querySelector ? card.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`) : null;
+  if (inCard) return inCard;
+  return document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
+}
+
+// A PRESS THE PANEL REFUSED GIVES THE DRAFT BACK. The words never reached a turn, so the reader must not have to
+// type them again: the text returns to the box the press came from, and to the draft map with it, or the next repaint
+// would find an empty map and empty the box a second time. Only an EMPTY box is written: a box holding something the
+// reader typed since the press is a newer draft and is left exactly as it is, which is the predicate clearSentDraft
+// applies on the way out.
+//
+// The just-sent record goes with it. It is what tells a repaint's typing snapshot that these words are not a draft
+// (20 seconds, restoreBoxDraftFor), and that is true of a SENT reply only: left in place it would empty the box this
+// function has just refilled.
+function restoreSentDraft(thread, sent, box = null) {
+  const bound = replyBoundTo(box, thread);
+  const text = String(sent == null ? "" : sent).trim();
+  if (!bound || !text) return false;
+  const target = box || null;
+  state.justSent.delete(bound);
+  const draft = String(state.replyDrafts[bound] == null ? "" : state.replyDrafts[bound]).trim();
+  // The map is what a repaint reads, so it gets the text back while it holds nothing newer.
+  if (!draft) state.replyDrafts[bound] = text;
+  // The box the reader typed in, and only that one: another box on the same thread is not where this press was.
+  if (!target) return !draft;
+  if (readBox(target).trim()) return false;
+  if (!restoreBoxDraft(target, text)) writeBox(target, text);
+  return true;
+}
+
 // WHAT ONE BOX COMES BACK AS after a rebuild or a repaint, in the same terms the send clears in. The map is keyed
 // on the THREAD, and two boxes can share one, so the box's own words are never written over:
 //
@@ -542,25 +587,27 @@ function applyHeldReplies(list) {
 // message can be typed and held as its own entry. A press that arrives inside the window is the same press: it is
 // refused rather than racing the first for the same box, which is what keeps a double press from holding twice.
 // The guard is asked HERE rather than in the click handler because Enter comes through this same function.
-async function queueReplyFromBox(thread) {
+async function queueReplyFromBox(thread, box = null) {
   if (queuePressInFlight(thread)) {
     // Already in flight: this press is the same press. Put a node that missed the repaint back in step, and hold
     // nothing a second time.
     paintQueueWait(thread);
     return false;
   }
-  const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
+  // The box the press came from, never merely the thread's first box on the page: the Assistant float draws its own
+  // composer for the same thread, and a held reply must be the words of the box the reader was typing in.
+  const target = box || pressBoxFor(thread, null);
   // readBox, not box.value: what is held is what the agent would receive, a chip being the text it holds.
-  const text = readBox(box).trim();
+  const text = readBox(target).trim();
   if (!text) {
-    if (box) box.focus();
+    if (target) target.focus();
     return false;
   }
   const files = attachmentsFor(thread);
   // Queueing from the composer is a submit as well: the turn this reply waits for may start minutes from now, and
   // the pane follows it when it does (board/conversation.js). The guard is for a slice of this file driven without a
   // page under it - the queue tests evaluate these bodies on their own.
-  if (typeof followTailSubmit === "function") followTailSubmit(thread, box);
+  if (typeof followTailSubmit === "function") followTailSubmit(thread, target);
   // The flight is claimed BEFORE the box is touched, so a press that lands while this one is still committing is
   // refused by the guard above rather than reading a half-cleared box.
   state.replyPress.set(thread, true);
@@ -568,7 +615,7 @@ async function queueReplyFromBox(thread) {
   try {
     // The press's own text went out as a held reply: one clear covers the map, the mirror and the box - keyed on
     // the thread the BOX is bound to - before queueReply rebuilds the card.
-    clearSentDraft(String((box && box.dataset.reply) || thread || ""), text, box);
+    clearSentDraft(replyBoundTo(target, thread), text, target);
     queueReply(thread, text, files);
     // queueReply rebuilt the card, and the rebuild draws the closed face from this same predicate. The wait is
     // what makes the window real: a second press from a double click, a held key or a stale node lands inside it
@@ -661,14 +708,16 @@ function steerOfferedFor(box) {
 // thread is looked up instead, which is the same turn the card drew its button for. `pressed` is the element the
 // press came from - the button, or the box from a keystroke - and it is what steerTurn greys for the round trip.
 function steerFromBox(thread, turnId = null, pressed = null) {
-  const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
+  // The box the press came from: the box itself from the keyboard, else the one in the card the button belongs to,
+  // else the thread's own box. Two boxes can share a thread, and the steer's clear must empty the one that was typed in.
+  const target = pressBoxFor(thread, pressed);
   // From the keyboard the turn is found through the SAME predicate the card drew its button from, never through any
   // live turn on the thread: a steer that names a different turn than the button would be a second gesture.
   const id =
     turnId ||
     [...state.jobs.values()].find((j) => (j.thread || j.id) === thread && turnLive(j) && j.steerable?.ok)?.id;
   if (!id) return Promise.resolve(false);
-  return steerTurn(thread, id, readBox(box), pressed);
+  return steerTurn(thread, id, readBox(target), pressed, target);
 }
 
 function replyQueued(thread) {
@@ -1015,18 +1064,26 @@ async function heldIdFor(entry) {
   return null;
 }
 
-async function sendReply(thread, preset = null, presetAttachments = null, { heldId = null, origin = null } = {}) {
-  const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
+async function sendReply(thread, preset = null, presetAttachments = null, { heldId = null, origin = null, box = null } = {}) {
+  // THE BOX THIS PRESS CAME FROM, when the caller was a press (the Send button, Enter, a card's own control). A
+  // preset (Retry turn, Continue, the queue's drain) has no press and falls back to the thread's own box on the page.
+  // Resolved through the one press resolver, so a thread drawn twice is never answered by the other box.
+  const pressedBox = box || null;
+  const target = pressedBox || document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
   // The thread the BOX is bound to, resolved once: the draft stores below are keyed on this, never on a name
   // the send path happens to hold a moment later.
-  const bound = String((box && box.dataset.reply) || thread || "");
+  const bound = replyBoundTo(target, thread);
   // The one place a box's text is read. A chip serializes back to the text it swallowed, IN PLACE: quotes
   // the reader put around it and the prose on either side arrive in the order they are on screen.
-  const typed = String(preset ?? (box ? readBox(box) : "")).trim();
+  const typed = String(preset ?? (target ? readBox(target) : "")).trim();
   // A queued reply hands its OWN files in: the block is built from those, and the composer's staged set is a
   // later message's — never read, never cleared here. A box send passes null and the staged set is its own.
   const held = Array.isArray(presetAttachments);
   const files = held ? presetAttachments : attachmentsFor(thread);
+  // A SEND THE READER PRESSED, as against the panel writing a turn: only a press owns a box, so only a press clears
+  // on the press and restores into that box on a refusal. `preset` and `heldId` are the two preset kinds (Retry turn
+  // or Continue, and a held record replayed), and both keep the clear where it was, on the panel's acceptance.
+  const pressSend = !preset && !heldId;
   // A HELD reply is accepted by the panel from its own record (POST action send): the words and the files are the
   // copy it stored before any turn existed, so this page does not send them a second time - it only asks for that
   // record's turn. The panel's claim is what makes the page's press and the panel's own replay unable to start two.
@@ -1043,10 +1100,16 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
   const turnOrigin = origin && typeof origin === "object" ? origin : null;
   // The typed part only: the attachment block is panel-added, and recalling it would duplicate the files.
   rememberReply(thread, typed);
+  // CLEAR ON THE PRESS, BEFORE ANY REQUEST IS MADE (row 1271). The typed words leave the box, the draft map and the
+  // paste-chip mirror in the same tick the reader presses Enter or Send, because the moment the turn starts that box
+  // is the STEER box: for the whole round-trip of the POST the sent words used to sit in all three stores at once,
+  // with Steer turn one press from sending them a second time. `text` is already built above, so the turn still
+  // carries exactly what was typed, and a box holding something the reader typed since is left where it is.
+  if (pressSend) clearSentDraft(bound, typed, target);
   // A press of Enter or Send arms the follow latch: the answer this turn produces re-pins the session pane to its
   // foot until the reader scrolls away (board/conversation.js). A preset or held reply is the panel sending, not the
   // reader pressing, so it does not latch.
-  if (!preset && !heldId && typeof followTailSubmit === "function") followTailSubmit(thread, box);
+  if (!preset && !heldId && typeof followTailSubmit === "function") followTailSubmit(thread, target);
   const btn = document.querySelector(`.btn-reply[data-thread="${CSS.escape(thread)}"]`);
   if (btn) btn.disabled = true;
   // The assistant's thread is answered through its own route: the server attaches the scratchpad and the
@@ -1068,19 +1131,27 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
     if (!r.ok) {
       // A SESSION THE PANEL NO LONGER HOLDS is not a retryable failure: nothing will ever create that thread again,
       // so the entry leaves the queue exactly as one the panel already settled does, and the clarify record it
-      // belongs to is released rather than left claiming a queue that can never send.
+      // belongs to is released rather than left claiming a queue that can never send. A PRESS is the other answer:
+      // it has a box of its own, so the reader's words go back into it instead of out of reach.
       if (String(d?.code || "") === "unknown_thread") {
+        if (pressSend) {
+          restoreSentDraft(bound, typed, target);
+          const goneWarn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`);
+          if (goneWarn) goneWarn.textContent = "the session that queued this reply is gone, so it was not sent";
+          return false;
+        }
         const warn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`);
         if (warn) warn.textContent = "the session that queued this reply is gone, so it was not sent";
         return "gone";
       }
       throw new Error(d.error || `HTTP ${r.status}`);
     }
-    // ONE clear, once the post is ACCEPTED and BEFORE the response's repaint - the map, the paste-chip mirror
-    // for the thread the box is bound to, and every box for it - so nothing between the two can put the words
-    // back (the landing repaint is exactly when the box is rebuilt). A box holding something the reader typed
-    // since is left alone, with its draft and its chips.
-    clearSentDraft(bound, typed, box);
+    // ONE clear, once the post is ACCEPTED, for the two preset kinds: a press has already cleared on the press, and
+    // clearing again would only rewrite the record it wrote. The map, the paste-chip mirror for the thread the box
+    // is bound to, and every box for it - so nothing between the accept and the response's repaint can put the words
+    // back (the landing repaint is exactly when the box is rebuilt). A box holding something the reader typed since
+    // is left alone, with its draft and its chips.
+    if (!pressSend) clearSentDraft(bound, typed, target);
     if (!held) clearAttachments(bound);
     updateJob(d.job, { scroll: true });
     if (d.assistant && typeof applyAssistant === "function") applyAssistant(d.assistant);
@@ -1101,12 +1172,17 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
     });
     if (ownSend) ownSendFocus(thread, d.job.id);
     // Sending is one keystroke away from the follow-up: keep the caret in the box instead of dropping
-    // it (the click on Send used to move focus to the button, and the rebuild replaces the textarea).
-    focusReplyBox(thread);
+    // it (the click on Send used to move focus to the button, and the rebuild replaces the textarea). A press puts the
+    // caret back in the box it came from when that node is still on the page; the two later calls find the rebuilt one.
+    focusReplyBox(thread, pressSend ? target : null);
     setTimeout(() => focusReplyBox(thread), 0);
     setTimeout(() => focusReplyBox(thread), 80);
     return true;
   } catch (err) {
+    // A REFUSED PRESS (offline, HTTP 500, anything the route throws) GIVES THE DRAFT BACK: the words are in the box
+    // the reader typed them in, with the warning beside it, so one press resends them and nothing was sent twice. A
+    // preset has no box of its own: its entry stays on the queue, which is where the drain will find it again.
+    if (pressSend) restoreSentDraft(bound, typed, target);
     const warn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`);
     if (warn) warn.textContent = `reply failed: ${err.message}`;
     return false;
@@ -1117,8 +1193,11 @@ async function sendReply(thread, preset = null, presetAttachments = null, { held
 
 // `pressed` is the element the press came from - the [data-steer] button from a click, the box from Enter - and it
 // is what the press's two controls are resolved from, so a steer waiting on the gateway is never a still frame.
-async function steerTurn(thread, id, text, pressed = null) {
+async function steerTurn(thread, id, text, pressed = null, box = null) {
   const warn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`);
+  // The box this steer was typed in: the node the press came from when it is one, else the box in the card the
+  // button belongs to. Two boxes can share one thread, so the clear and the restore are keyed on THIS box.
+  const target = box || pressBoxFor(thread, pressed);
   const typed = String(text ?? "").trim();
   const attached = attachmentBlock(thread);
   if (!typed && !attached) {
@@ -1144,6 +1223,9 @@ async function steerTurn(thread, id, text, pressed = null) {
   rememberReply(thread, typed);
   // A steer is a submit too: the turn this text joins will answer below the pane's foot.
   if (typeof followTailSubmit === "function") followTailSubmit(thread, pressed);
+  // CLEAR ON THE PRESS, as the send does and for the same reason: the steer's words have left the reader's hands, so
+  // they leave the box, the draft map and the mirror before the request goes out. A refusal gives them back below.
+  clearSentDraft(replyBoundTo(target, thread), typed, target);
   steerPaint(true, pressed);
   try {
     const res = await apiFetch("/api/jobs/steer", {
@@ -1169,13 +1251,12 @@ async function steerTurn(thread, id, text, pressed = null) {
       }
       if (reason === "past_boundary") {
         // A GENUINE 409: the run exists and is already past its last tool boundary, so this text cannot land in it and
-        // no later press will land either. Hold it as the reply the reader asked for — the same hold the Queue reply
-        // press makes — and say it was held, so nobody is left thinking the instruction was lost. The staged files are
-        // read BEFORE the box is cleared and held ON the entry: the drain sends those, not whatever is staged by then,
-        // and the text stays the reader's words (the block would be a second copy of the paths).
+        // no later press will land either. Hold it as the reply the reader asked for, the same hold the Queue reply
+        // press makes, and say it was held, so nobody is left thinking the instruction was lost. The staged files are
+        // read HERE and held ON the entry: the drain sends those, not whatever is staged by then, and the text stays
+        // the reader's words (the block would be a second copy of the paths). The box was cleared on the press, so
+        // there is nothing left in it to clear again.
         const files = attachmentsFor(thread);
-        const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
-        clearSentDraft(String((box && box.dataset.reply) || thread || ""), typed, box);
         queueReply(thread, typed, files);
         // After the repaint queueReply causes: it replaces the card, and the old warnline with it.
         const heldWarn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`);
@@ -1183,12 +1264,15 @@ async function steerTurn(thread, id, text, pressed = null) {
         steerPaint(false, null);
         return false;
       }
+      // NOTHING LANDED, so the words are the reader's draft again: back into the box the steer was typed in, with the
+      // reason beside it, and one press sends them as a plain reply.
+      restoreSentDraft(replyBoundTo(target, thread), typed, target);
       const advice =
         reason === "parked"
           ? "Nothing was queued — answer the approval above and Steer works again."
           : reason === "gone"
             ? "Nothing was queued — the card is settled now, and Send reply starts a new turn."
-            : "Nothing was queued; the text is still in the box.";
+            : "Nothing was queued; your text is back in the box.";
       // The repaint above replaced the warnline with the card, so the sentence goes on the node that is on the page
       // now — the one captured when this press started may already be detached.
       const liveWarn = document.querySelector(`[data-reply-warn="${CSS.escape(thread)}"]`) || warn;
@@ -1196,10 +1280,9 @@ async function steerTurn(thread, id, text, pressed = null) {
       steerPaint(false, null);
       return false;
     }
-    // The text went into the LIVE turn, so clear the draft: leaving it would invite sending the same
-    // instruction twice, once as a steer and once as the next turn. One clear, keyed on the box's own thread.
-    const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
-    clearSentDraft(String((box && box.dataset.reply) || thread || ""), typed, box);
+    // The text went into the LIVE turn, so the draft stays cleared: leaving it would invite sending the same
+    // instruction twice, once as a steer and once as the next turn. The press cleared it in the box it was typed in;
+    // the staged files go the same way now that the steer has landed.
     clearAttachments(thread);
     if (warn) {
       // A steer only lands at a tool boundary, and `delegate_task` is one call that can run for minutes: say what
@@ -1209,9 +1292,12 @@ async function steerTurn(thread, id, text, pressed = null) {
         ? "steered — it waits for delegate_task to return; if the turn ends first it comes back to this box unsent"
         : "steered — the agent reads this at its next tool boundary";
     }
-    focusReplyBox(thread);
+    focusReplyBox(thread, target);
     return true;
   } catch (err) {
+    // The request never landed: the words go back into the box the steer was typed in, as a draft, with the reason
+    // beside them. Nothing was steered, so nothing can be steered twice.
+    restoreSentDraft(replyBoundTo(target, thread), typed, target);
     if (warn) warn.textContent = `steer failed: ${err.message}`;
     steerPaint(false, null);
     return false;

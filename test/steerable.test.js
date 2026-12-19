@@ -268,7 +268,9 @@ function steerPage(thread, options) {
     open = resolve;
   });
   const calls = [];
-  const steerState = { replyDrafts: {}, jobs: new Map(), replyQueue: new Map() };
+  // `justSent` and the shipped restore: a steer clears its box on the PRESS and gives the words back on a refusal
+  // (row 1271), so the sandbox carries the store that record lives in.
+  const steerState = { replyDrafts: {}, jobs: new Map(), replyQueue: new Map(), justSent: new Map() };
   // The SEND's one clear (public/app.js `clearSentDraft`): a steer that lands empties the box and the draft map for
   // the thread the box is bound to. The real three-store clear (map, paste-chip mirror, DOM) is proved against a
   // browser in tools/verify-reply-draft-send.mjs; this page only needs its effect on the box and the map.
@@ -281,8 +283,8 @@ function steerPage(thread, options) {
   const run = new Function(
     "document", "CSS", "state", "apiFetch", "focusReplyBox", "attachmentBlock", "attachmentsFor", "rememberReply",
     "readBox", "writeBox", "clearBoxDraft", "clearSentDraft", "queueReply", "clearAttachments", "updateJob", "inflightToolName",
-    "jobLines",
-    `${["steerFromBox", "steerTurn"].map((n) => pageRegion(src, n)).join("\n")}\nreturn { steerFromBox, steerTurn };`,
+    "jobLines", "restoreBoxDraft",
+    `${["replyBoundTo", "pressBoxFor", "restoreSentDraft", "steerFromBox", "steerTurn"].map((n) => pageRegion(src, n)).join("\n")}\nreturn { steerFromBox, steerTurn };`,
   )(
     page.document,
     CSS,
@@ -306,6 +308,7 @@ function steerPage(thread, options) {
     () => {},
     () => "",
     () => [],
+    () => false, // restoreBoxDraft: no chip model on this page
   );
   return { page, run, calls, answer: (res) => open(res) };
 }
@@ -318,19 +321,20 @@ test("one steer press greys the box and the button before the gateway answers, a
   const { page, run } = press;
   const going = run.steerFromBox(thread, "run_steer", page.btn);
 
-  // The frame the reader sees the moment they press: the route has been asked, nothing has answered, and both
-  // controls are already grey with the words still in the box.
+  // The frame the reader sees the moment they press: the route has been asked, nothing has answered, both controls are
+  // already grey, and the words have LEFT THE BOX (row 1271: the clear is on the press, not on the answer).
   assert.equal(press.calls.length, 1, "the press reached /api/jobs/steer");
   assert.equal(press.calls[0].url, "/api/jobs/steer");
+  assert.equal(press.calls[0].body.text, "hold this heading", "the steer carries exactly what was typed");
   assert.equal(page.btn.disabled, true, "the button is disabled before the response");
   assert.equal(page.box.classList.contains("steer-pending"), true, "…and the box is greyed in the same frame");
-  assert.equal(page.box.text, "hold this heading", "…with the words still in it");
+  assert.equal(page.box.text, "", "…with the words already out of it");
 
   press.answer(ANSWER(false, { ok: false, reason: "parked", error: "this turn is parked on an approval" }));
   assert.equal(await going, false, "a refusal answers false");
   assert.equal(page.btn.disabled, false, "the button comes back");
   assert.equal(page.box.classList.contains("steer-pending"), false, "…and the box with it");
-  assert.equal(page.box.text, "hold this heading", "…the words intact");
+  assert.equal(page.box.text, "hold this heading", "…and the refused words are back in the box");
   assert.match(page.warn.textContent, /^steer refused — /);
 });
 

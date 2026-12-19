@@ -8,12 +8,15 @@
 // re-implements the clear. The chip serialization itself is proved in a real browser by
 // tools/verify-reply-draft-send.mjs; this test supplies the plain-text half of the same read/write contract.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDom } from "./fixtures/mini-dom.js";
+import { sendPage, warnOf } from "./fixtures/reply-send.js";
+import { readRepliesSource } from "./replies-source.js";
 import { sliceBetween } from "../tools/panel-testkit.mjs";
 
-const replies = readFileSync(new URL("../public/board/replies.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+// The module as the page loads it, pieces and barrel together (test/replies-source.js): a function sliced out of it is
+// the shipped one wherever the split put it.
+const replies = readRepliesSource();
 const SOURCE = sliceBetween(replies, "function clearSentDraft(thread", "// Typing state inside a card");
 
 const CSS = { escape: (s) => String(s).replace(/["\\\]]/g, (c) => `\\${c}`) };
@@ -156,4 +159,114 @@ test("every box for the thread is cleared, including a copy the page has already
   assert.equal(p.clearSentDraft(THREAD, "sent words", moved), true);
   assert.equal(live.textContent, "", "the copy on the page is emptied too");
   assert.equal(moved.textContent, "", "and so is the node the send started with");
+});
+
+// ---- THE PRESS, NOT THE ANSWER ------------------------------------------------------------------------------------
+//
+// ROW 1271. The reader typed a message with no turn running, pressed Enter, and watched "turn 60 - running 3m29s"
+// appear above a composer that STILL HELD THE WHOLE MESSAGE, its buttons now reading Steer turn / Queue reply /
+// Cancel turn. The cause was ordering inside sendReply: the draft was remembered before the POST and the box was
+// emptied only after `await r.json()`, so for the whole round trip the sent words sat in the box, the draft map and
+// the chip mirror at once, with Steer one press from sending them a second time.
+//
+// WHAT IS DRIVEN: the shipped sendReply and the shipped draft stores, sliced out of public/board/replies.js and run
+// against test/fixtures/mini-dom.js with only their free variables supplied (test/fixtures/reply-send.js). The POST is
+// a promise this file holds open, which is the case that matters: the box must be empty WHILE the request is out.
+const SENT = "land the press-order fix, and prove the box empties on the press";
+const NEXT = "the next message, typed while the POST was open";
+
+test("a press empties the box, the map and the chip mirror before the POST is answered", async () => {
+  const dom = createDom();
+  const p = sendPage(dom);
+  p.route = { hold: true, status: 200, body: { job: { id: "job-1" } } };
+  p.state.replyDrafts[THREAD] = SENT;
+  p.mirror.set(THREAD, SENT);
+  const box = boxOf(dom, THREAD, SENT);
+
+  const sending = p.sendReply(THREAD, null, null, { box });
+
+  // The request is out and unanswered: this is the window the reader was looking at.
+  assert.equal(p.posts.length, 1, "one POST is dispatched");
+  assert.equal(p.posts[0].answered, false, "and it has not been answered yet");
+  assert.equal(box.textContent, "", "the box is ALREADY empty, in the same tick as the press");
+  assert.equal(p.state.replyDrafts[THREAD], "", "the draft map holds no copy of the sent words");
+  assert.equal(p.mirror.has(THREAD), false, "and the paste-chip mirror is cleared");
+  assert.equal(p.posts[0].body.text, SENT, "while the turn carries exactly the text that was typed");
+
+  p.release();
+  assert.equal(await sending, true);
+  assert.equal(box.textContent, "", "and the box stays empty when the answer lands");
+  assert.equal(p.state.replyDrafts[THREAD], "");
+});
+
+test("a refused press puts the text back in the box with the warning, and the next press carries it once", async () => {
+  const dom = createDom();
+  const p = sendPage(dom);
+  p.route = { throw: "offline" };
+  p.state.replyDrafts[THREAD] = SENT;
+  const box = boxOf(dom, THREAD, SENT);
+  const warn = warnOf(dom, THREAD);
+
+  assert.equal(await p.sendReply(THREAD, null, null, { box }), false);
+  assert.equal(box.textContent, SENT, "the words are back in the box the reader typed them in");
+  assert.equal(p.state.replyDrafts[THREAD], SENT, "and in the map, so the next repaint keeps them");
+  assert.match(warn.textContent, /reply failed/, "the warning is on the line beside the box");
+  assert.equal(p.posts.length, 1, "one POST: a refusal is not a resend");
+  assert.equal(p.state.justSent.has(THREAD), false, "the just-sent record is gone, or the box would be emptied again");
+
+  // The second press, now that the panel answers: the same words, one turn, one POST.
+  p.route = { status: 200, body: { job: { id: "job-2" } } };
+  assert.equal(await p.sendReply(THREAD, null, null, { box }), true);
+  assert.equal(p.posts.length, 2, "one POST per press, never two for one");
+  assert.equal(p.posts[1].body.text, SENT, "and the second press carries exactly the text that was restored");
+  assert.equal(box.textContent, "", "which is the box's own text, emptied again on the press");
+});
+
+test("an HTTP 500 and a session the panel no longer holds both give the draft back", async () => {
+  for (const route of [
+    { status: 500, body: { error: "the panel could not start the turn" } },
+    { status: 404, body: { code: "unknown_thread", error: "no such thread" } },
+  ]) {
+    const dom = createDom();
+    const p = sendPage(dom);
+    p.route = route;
+    p.state.replyDrafts[THREAD] = SENT;
+    const box = boxOf(dom, THREAD, SENT);
+    const warn = warnOf(dom, THREAD);
+    assert.equal(await p.sendReply(THREAD, null, null, { box }), false, `a ${route.status} is a refusal, not a send`);
+    assert.equal(box.textContent, SENT, `the draft is back after ${route.status}`);
+    assert.equal(p.state.replyDrafts[THREAD], SENT, "and the map carries it");
+    assert.ok(String(warn.textContent).trim().length > 0, "with a sentence on the warning line");
+    assert.equal(p.state.justSent.has(THREAD), false);
+  }
+});
+
+test("a draft typed after the press survives the answer, and a refusal does not write over it", async () => {
+  const dom = createDom();
+  const p = sendPage(dom);
+  p.route = { hold: true, status: 200, body: { job: { id: "job-1" } } };
+  p.state.replyDrafts[THREAD] = SENT;
+  const box = boxOf(dom, THREAD, SENT);
+  const sending = p.sendReply(THREAD, null, null, { box });
+  // The reader types the next message while the POST is open: the box and the map both move.
+  box.replaceChildren(dom.document.createTextNode(NEXT));
+  p.state.replyDrafts[THREAD] = NEXT;
+  p.release();
+  assert.equal(await sending, true);
+  assert.equal(box.textContent, NEXT, "the draft typed after the press is untouched by the send");
+  assert.equal(p.state.replyDrafts[THREAD], NEXT, "and it is still the thread's draft");
+
+  // The same window, refused: the text comes back only into an EMPTY box, so the newer draft wins.
+  const dom2 = createDom();
+  const q = sendPage(dom2);
+  q.route = { hold: true, status: 500, body: { error: "the panel said no" } };
+  q.state.replyDrafts[THREAD] = SENT;
+  const box2 = boxOf(dom2, THREAD, SENT);
+  const sending2 = q.sendReply(THREAD, null, null, { box: box2 });
+  box2.replaceChildren(dom2.document.createTextNode(NEXT));
+  q.state.replyDrafts[THREAD] = NEXT;
+  q.release();
+  assert.equal(await sending2, false);
+  assert.equal(box2.textContent, NEXT, "a refused press never writes over a draft typed after it");
+  assert.equal(q.state.replyDrafts[THREAD], NEXT, "nor over the map's");
 });

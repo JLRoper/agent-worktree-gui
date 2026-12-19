@@ -17,9 +17,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDom } from "./fixtures/mini-dom.js";
+import { sendPage, warnOf } from "./fixtures/reply-send.js";
+import { readRepliesSource } from "./replies-source.js";
 import { sliceBetween } from "../tools/panel-testkit.mjs";
 
-const replies = readFileSync(new URL("../public/board/replies.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+const replies = readRepliesSource();
 const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const CLEAR = sliceBetween(replies, "function clearSentDraft(thread", "// Typing state inside a card");
 // The per-box restore decision lives in replies.js on a tree that carries the fix. On a base that does not, this
@@ -125,4 +127,49 @@ test("a repaint that finds the sent text in the map still refuses to hand it bac
   p.state.justSent.set(THREAD, { text: SENT, at: Date.now() - 60_000 });
   p.restoreTyping(dom.document.body, null);
   assert.equal(rebuilt.textContent, SENT, "outside the send's window the map is the draft it says it is");
+});
+
+// ---- THE PRESS, WITH TWO BOXES ON THE PAGE ------------------------------------------------------------------------
+//
+// The other half of row 1271: a bare querySelector answers with the thread's FIRST box in the document, and the
+// Assistant float's composer is not the board's. A press typed in the float must clear the float's box, and a refusal
+// must put the words back THERE, with the board's own draft left exactly as it was.
+
+test("a press from the second box of a thread clears and restores THAT box, not the thread's first", async () => {
+  const dom = createDom();
+  const p = sendPage(dom);
+  p.route = { hold: true, status: 500, body: { error: "the panel could not start the turn" } };
+  // The board's console card draws its box first in the document; the Assistant float draws its own for the same
+  // assistant thread, and that one holds the message the reader pressed Enter in.
+  const boardBox = boxOf(dom, THREAD, OTHER);
+  const floatBox = boxOf(dom, THREAD, SENT);
+  p.state.replyDrafts[THREAD] = SENT;
+  const warn = warnOf(dom, THREAD);
+
+  const sending = p.sendReply(THREAD, null, null, { box: floatBox });
+
+  assert.equal(floatBox.textContent, "", "the box the press came from is emptied");
+  assert.equal(boardBox.textContent, OTHER, "the thread's first box keeps the draft the reader typed in it");
+  assert.equal(p.posts.length, 1);
+  assert.equal(p.posts[0].body.text, SENT, "and the turn carries the words the pressed box held, not the other box's");
+
+  p.release();
+  assert.equal(await sending, false, "the panel refused it");
+  assert.equal(floatBox.textContent, SENT, "the refused words go back into the box they were typed in");
+  assert.equal(boardBox.textContent, OTHER, "and the other box is still holding its own draft");
+  assert.equal(p.state.replyDrafts[THREAD], SENT, "the map carries the restored draft, so a repaint keeps it");
+  assert.match(String(warn.textContent), /reply failed/, "with the warning beside the box");
+});
+
+test("an accepted press leaves the second box empty and the first box's draft alone", async () => {
+  const dom = createDom();
+  const p = sendPage(dom);
+  p.route = { status: 200, body: { job: { id: "job-9" } } };
+  const boardBox = boxOf(dom, THREAD, OTHER);
+  const floatBox = boxOf(dom, THREAD, SENT);
+  p.state.replyDrafts[THREAD] = SENT;
+  assert.equal(await p.sendReply(THREAD, null, null, { box: floatBox }), true);
+  assert.equal(floatBox.textContent, "", "the box that sent is empty");
+  assert.equal(boardBox.textContent, OTHER, "the other composer's draft is untouched");
+  assert.equal(p.state.replyDrafts[THREAD], "", "and the thread's draft map holds no copy of the sent words");
 });

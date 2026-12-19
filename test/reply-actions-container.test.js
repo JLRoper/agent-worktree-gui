@@ -176,3 +176,24 @@ test("the box stops reserving the strip the actions no longer sit in, and that t
       `${rule.selector} must come after the 34px rule: a container query wins nothing on specificity`);
   }
 });
+
+// ---- THE BOX THE PRESS EMPTIES IS NOT A BLANK HOLE ----------------------------------------------------------------
+//
+// The other half of the fix row 1271 asked for is an ORDER: the box, the draft map and the mirror are cleared on the
+// PRESS, before the request, so from the tick the reader presses Enter to the moment the panel answers the box holds
+// nothing at all. That makes two rules in public/console.css load-bearing, and this is where they are pinned: the
+// placeholder a `div` has instead of the `placeholder` attribute (`:empty::before`, fed by `data-ph`), and the closed
+// face paintQueueWait paints on the box for a press that is still in flight.
+
+test("an emptied box still says what it is for", () => {
+  const placeholder = decls(topRules, ".chipbox:empty::before");
+  assert.match(placeholder, /content:\s*attr\(data-ph\)/, "the placeholder is the box's own data-ph attribute");
+  assert.doesNotMatch(placeholder, /display:\s*none/, "and it is drawn, so an empty box is not blank");
+});
+
+test("the press's own face is drawn on the box, and it does not take the placeholder away", () => {
+  const waiting = decls(topRules, ".reply-box.queued-waiting");
+  assert.ok(has(waiting, "opacity", "0?\.6"), "the box is dimmed while its reply is in flight");
+  assert.ok(has(waiting, "cursor", "default"), "and does not offer a caret it will not take");
+  assert.doesNotMatch(waiting, /content:\s*none|display:\s*none/, "the placeholder stays: the box is empty and says why");
+});

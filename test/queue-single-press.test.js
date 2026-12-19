@@ -44,6 +44,10 @@ function grab(src, name) {
 const NAMES = [
   "queueReply",
   "queueReplyFromBox",
+  // The press resolves the box it came from through these two (row 1271): one thread can be drawn by two composers,
+  // and queueReplyFromBox reads and clears the box the reader typed in. Sliced in, not stubbed.
+  "replyBoundTo",
+  "pressBoxFor",
   "replyQueued",
   "queueWaitingOn",
   "queuePressInFlight",
@@ -313,11 +317,12 @@ test("(d) Enter obeys the same predicate as the button and goes through the same
   assert.match(app, /if \(queuePressInFlight\(box\.dataset\.reply\)\) return;/, "the keydown handler asks queuePressInFlight");
   assert.ok(!/if \(queueWaitingOn\(box\.dataset\.reply\)\) return;/.test(app), "and no longer asks the queue predicate");
 
-  // Both gestures are one function: the click branch and the Enter branch.
-  const clickBranch = /const queueBtn = e\.target\.closest\("\[data-queue-reply\]"\);[\s\S]{0,500}?queueReplyFromBox\(queueBtn\.dataset\.queueReply\);/.exec(app);
-  assert.ok(clickBranch, "the Queue reply button's press goes through queueReplyFromBox");
-  const enterBranch = /if \(queueOfferedFor\(box\)\) \{\s*void queueReplyFromBox\(thread\);/.exec(app);
-  assert.ok(enterBranch, "and so does Enter, through the same function");
+  // Both gestures are one function, and both hand it the box the press came from: one thread can be drawn by two
+  // composers, and the press must hold the words of the box the reader typed in (row 1271).
+  const clickBranch = /const queueBtn = e\.target\.closest\("\[data-queue-reply\]"\);[\s\S]{0,500}?queueReplyFromBox\(queueBtn\.dataset\.queueReply, pressBoxFor\(queueBtn\.dataset\.queueReply, queueBtn\)\);/.exec(app);
+  assert.ok(clickBranch, "the Queue reply button's press goes through queueReplyFromBox with its own box");
+  const enterBranch = /if \(queueOfferedFor\(box\)\) \{\s*void queueReplyFromBox\(thread, box\);/.exec(app);
+  assert.ok(enterBranch, "and so does Enter, through the same function, with the box it was typed in");
 
   // And the behaviour behind it: while a press is in flight the predicate the handler asks is true for the box's
   // thread, so the keystroke returns before it can reach a press of its own.

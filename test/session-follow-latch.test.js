@@ -275,8 +275,8 @@ test("the composer growing and the pane resizing re-pin a latched pane", () => {
 // The hook is only as good as the wiring: a submit, the reader's scroll, the jump chip, a resize, a session switch.
 test("the shipped page arms on submit, reads the reader's scroll, and relatches on the jump chip", () => {
   const replies = page("public/board/replies.js");
-  assert.ok(replies.includes("if (!preset && !heldId && typeof followTailSubmit === \"function\") followTailSubmit(thread, box);"), "Enter / Send arms the latch");
-  assert.ok(replies.includes("typeof followTailSubmit === \"function\") followTailSubmit(thread, box);\n  // The flight is claimed"), "Queue reply arms it too");
+  assert.ok(replies.includes("if (!preset && !heldId && typeof followTailSubmit === \"function\") followTailSubmit(thread, target);"), "Enter / Send arms the latch");
+  assert.ok(replies.includes("typeof followTailSubmit === \"function\") followTailSubmit(thread, target);\n  // The flight is claimed"), "Queue reply arms it too");
   assert.ok(replies.includes("typeof followTailSubmit === \"function\") followTailSubmit(thread, pressed);"), "Ctrl+Enter / Steer arms it too");
 
   const app = page("public/app.js");
