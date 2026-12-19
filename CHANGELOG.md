@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.31.4 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.31.5 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1215 releases from v0.1.0 (2026-10-20) to v3.31.4 (2026-12-19), 4209 commits between the tags. Every release is anchored by an
+1216 releases from v0.1.0 (2026-10-20) to v3.31.5 (2026-12-19), 4211 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.31.5 — 2026-12-19 · 2 commits
+
+[`3a4ef58`](https://github.com/JLRoper/agent-worktree-gui/commit/3a4ef5812c80b4a85dce15a7c86fd627a50a9a27) · [compare v3.31.4...v3.31.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.4...v3.31.5)
+
+### Docs & tests
+
+- docs: render the changelog - 1215 releases ([`183d935`](https://github.com/JLRoper/agent-worktree-gui/commit/183d935e13c39d6fd751eefd09ff542a1aa5a477))
+
+### Other
+
+- Queue row 1297: the naming 409 asks for a folder the boot sweep cannot reclaim (3.31.5) (#1397) ([`3a4ef58`](https://github.com/JLRoper/agent-worktree-gui/commit/3a4ef5812c80b4a85dce15a7c86fd627a50a9a27))
 
 ## v3.31.4 — 2026-12-19 · 3 commits
 
