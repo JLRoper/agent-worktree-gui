@@ -66,6 +66,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     queueCache, queueSeq, queueInflight, qmoveOpen, queueJobs, queueDropNotes, QUEUE_FIRST, QUEUE_MORE,
     queueSorted, queueWindowRows, queueWindowOf, queueStampOf, queueMark, queueStateName, queueStateTitle,
     queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip, queueAgentHtml,
+    queueTaskTally,
   } = row;
 
   // ---- the queue sub-tab ------------------------------------------------------------------------
@@ -528,6 +529,10 @@ window.WMApp.queueDetail = function queueDetail(deps) {
             <span class="as-agent-mark is-queued" aria-hidden="true">○</span>
             <span class="as-task-agent-label">no agent yet</span>
           </div>`;
+    // THE TALLY UNDER THE SESSION ROWS (queue row 1285): the sum of the figures drawn on them, read from the same
+    // job records, so the total and its parts cannot disagree. It draws nothing until one session has a priced
+    // record, and IT IS THE ONLY FIGURE THE CARD ADDS: no price is computed here (public/board/queue-row.js).
+    const tally = queueTaskTally(t, id, jobs, list);
     // What can be pressed depends on where the task is. A transition to the state it is already in is not offered:
     // a button that reports "already queued" is a button that wasted a click. Each press is a GLYPH on the row and the
     // real word lives in title= and aria-label=, so the row stays narrow without becoming a row of unlabelled squares.
@@ -586,7 +591,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
             ${headHtml("")}
             ${metaLine}
-            <div class="as-task-facts">${agents}</div>
+            <div class="as-task-facts">${agents}${tally}</div>
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
             ${note}
             ${queueReattachNoteHtml(id, t.id)}

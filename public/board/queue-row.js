@@ -562,6 +562,117 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-profile" data-as-qprofile="${esc(name)}"${base ? ` data-as-qprofile-base="${esc(base)}"` : ""} title="${esc(title)}">profile ${esc(name)}</span>`;
   }
 
+  // ---- what a session cost and took (queue row 1285) ----------------------------------------------
+  //
+  // THE FIGURE IS THE RECORD'S OWN, and there is no price table beside it to disagree with it:
+  // `stats.cost_usd` is the gateway's own recorded estimate for the session (`cost_basis` "record",
+  // `cost_note` "the gateway's own recorded estimate (provider_models_api)"), so this file multiplies nothing and
+  // holds no rate. `cost_estimated` is true on every record the gateway writes, and the reader's answer keeps the
+  // mark: an estimate is drawn `~$0.42`, and the word "gateway estimate" is in the hover, because the marker
+  // alone is a glyph a reader has to already know.
+  //
+  // THE TIME IS THE RECORD'S OWN TOO. `durationMs` is a turn's start to end, and a LIVE turn has none yet, so a
+  // live row reads the same record's clock (`startedAt` to now) rather than showing no time at all: a figure that
+  // appeared only once the turn ended would be missing from every row the reader is watching right now.
+  //
+  // COARSE ON PURPOSE: a session row is one line in a column of cards, and "12m" is what a reader is looking for.
+  // The precise `12m04s` is the console's own readout (public/core/dom-format.js `fmtDur`), and the two are
+  // different surfaces rather than two answers to one question.
+  function queueSessionTook(ms) {
+    const s = Math.max(0, Math.round(Number(ms) / 1000));
+    if (s < 60) return `${s}s`;
+    if (s < 3600) return `${Math.floor(s / 60)}m`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h`;
+    return `${Math.floor(s / 86400)}d`;
+  }
+
+  // The token count the hover answers with. `tokens.total` is the gateway's own count for the turn; a live turn
+  // has not been given one yet and its running counters are on `stats`, so the two are read in that order rather
+  // than a live row saying nothing. Exact, with its thousands separated: a hover has the room, where the readout's
+  // compact `383.86K` (public/app.js `fmtTokens`) is for a row with 40 px to spare.
+  function queueSessionTokens(job) {
+    const total = Number(job && job.tokens && job.tokens.total);
+    if (Number.isFinite(total) && total > 0) return total;
+    const stats = job && job.stats && typeof job.stats === "object" ? job.stats : null;
+    const counted = (Number(stats && stats.input_tokens) || 0) + (Number(stats && stats.output_tokens) || 0);
+    return counted > 0 ? counted : null;
+  }
+
+  // The session's own figures as ONE compact element: `~$0.42 · 12m`, with the tokens and the word "estimate" in
+  // its title rather than on the row. Nothing to say (no priced record and no clock) draws nothing at all.
+  function queueSessionCostHtml(job) {
+    if (!job) return "";
+    const stats = job.stats && typeof job.stats === "object" ? job.stats : null;
+    const cost = stats && Number.isFinite(stats.cost_usd) ? stats.cost_usd : null;
+    const started = Date.parse(String(job.startedAt || ""));
+    const ended = Date.parse(String(job.endedAt || ""));
+    const settled = Number.isFinite(job.durationMs);
+    const took = settled
+      ? Number(job.durationMs)
+      : !Number.isFinite(ended) && Number.isFinite(started)
+        ? Math.max(0, Date.now() - started)
+        : null;
+    if (cost === null && took === null) return "";
+    const estimated = Boolean(stats && stats.cost_estimated);
+    const money = cost === null ? "" : `${estimated ? "~" : ""}${fmtUsd(cost)}`;
+    const tokens = queueSessionTokens(job);
+    const text = [money, took === null ? "" : queueSessionTook(took)].filter(Boolean).join(" \u00b7 ");
+    const why = [
+      money
+        ? `${money} is what this session has cost${estimated ? ", a gateway estimate" : ""}${
+            stats && stats.cost_note ? `, ${stats.cost_note}` : ""
+          }`
+        : "",
+      tokens ? `${String(tokens).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} tokens on its last turn` : "",
+      took === null
+        ? ""
+        : settled
+          ? `${queueSessionTook(took)} is how long its last turn took`
+          : `${queueSessionTook(took)} so far - its turn is still running`,
+    ]
+      .filter(Boolean)
+      .join(" \u00b7 ");
+    return `<span class="as-task-agent-cost" data-as-qcost="${estimated ? "estimate" : "billed"}" title="${esc(why)}">${esc(text)}</span>`;
+  }
+
+  // ---- the task's own tally (queue row 1285) -------------------------------------------------------
+  //
+  // THE SUM OF THE SESSIONS THE TASK CARRIES, each read from its own record, never priced here. One thread is one
+  // session, so a `threads` list that names one twice is counted once, and a session the job store holds no
+  // record for contributes nothing: nothing is not the same as zero, and this figure is not a guess.
+  //
+  // "SO FAR" IS THE OPEN STATE'S WORD. A task that is not done is still spending, so its total is drawn as the
+  // running sum it is; the marker goes when the row is marked done, and the total freezes. That is also why a task
+  // with nothing priced draws NOTHING rather than $0.00 - no session of it has a record yet, and a zero would
+  // claim it cost nothing.
+  function queueTaskTally(t, id, jobs, threads) {
+    const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
+    const seen = new Set();
+    let usd = 0;
+    let priced = 0;
+    let estimated = false;
+    for (const th of Array.isArray(threads) ? threads : []) {
+      const key = String(th || "");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const stats = jobOn(key)?.stats;
+      if (!stats || !Number.isFinite(stats.cost_usd)) continue;
+      priced += 1;
+      usd += stats.cost_usd;
+      if (stats.cost_estimated) estimated = true;
+    }
+    if (!priced) return "";
+    const money = `${estimated ? "~" : ""}${fmtUsd(usd)}`;
+    const done = String(t && t.state) === "done";
+    const why =
+      `${priced} session${priced === 1 ? "" : "s"} on this task, summed from their own records: ${money}` +
+      (estimated ? ", a gateway estimate, the gateway's own recorded estimate (provider_models_api)" : "") +
+      (done ? " - the task is done, so this is the final total" : " so far - the task is not done, and the total grows with every run");
+    return `<div class="as-task-tally" data-as-qtally="${esc(money)}" data-as-qtally-sessions="${priced}"${
+      done ? " data-as-qtally-fixed" : ""
+    } title="${esc(why)}">${esc(done ? money : `${money} so far`)}</div>`;
+  }
+
   function queueAgentHtml(id, t, thread, jobs, where = null) {
     const threads = Array.isArray(t?.threads) && t.threads.length ? t.threads.filter(Boolean) : t?.thread ? [t.thread] : [];
     const current = threads.length ? threads[threads.length - 1] : "";
@@ -655,6 +766,7 @@ window.WMApp.queueRow = function queueRow(deps) {
             ${queueAgentWhere(where)}
             ${queueGatewayChip(own)}
             ${pill}
+            ${queueSessionCostHtml(own)}
             ${runChip}
           </div>`;
   }
@@ -673,7 +785,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     queueWindowRows, queueStampOf,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
     queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
-    queueProjectName, queueAgentHtml, queueGatewayChip,
+    queueProjectName, queueAgentHtml, queueGatewayChip, queueTaskTally,
     // the reader's order, and the rule a drop is judged by
     queueSorted, queueDropBlocked, queueCardsIn, queueIdsIn,
   };
