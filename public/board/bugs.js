@@ -19,6 +19,10 @@
 // store, and the row's own journal records it like any other. The assistant is the bug's finder when that assistant is
 // on the roster, else the first one.
 //
+// THE FORM FOLLOWS THE PRESS (queue row 1319). The same entry is drawn twice - in a project's bar and on the global Bugs
+// page - so the promotion's record carries the surface the press was made on, and only that surface draws the form. A
+// press on the page used to open the form in the bar underneath the page's overlay, which read as nothing happening.
+//
 // 390. The bar is a column at any width; at 390 every control wraps onto its own line, the entry's summary keeps the
 // severity and the title, and the repro scrolls inside its own box rather than pushing the card wider.
 //
@@ -493,7 +497,9 @@ function bugsBarHtml(name) {
       : view.loading
         ? "reading this project's bug list..."
         : "no bug has been filed against this project";
-  const promoting = bugState().promoting;
+  // THE FORM FOLLOWS THE PRESS (queue row 1319). One record names one promotion, and only the surface the press was
+  // made on draws it: a form opened from the global Bugs page is drawn ON the page, never in the bar underneath it.
+  const promoting = bugState().promoting?.surface === "page" ? null : bugState().promoting;
   return `<div class="host-form bugs-form" data-bugs-bar="${esc(name)}">
       <span class="mono host-line${view.error ? " clone-err" : ""}" data-bugs-status>${esc(line)}</span>
       <span class="bugs-tools">
@@ -819,24 +825,68 @@ async function submitBugResearch(name, id) {
   }
 }
 
-/** The promote action: open the form, pre-filled, with the entry's own words. */
-function openBugPromote(name, id) {
-  const view = bugState().views.get(name);
-  const entry = (view?.entries || []).find((rec) => Number(rec.id) === Number(id));
+/**
+ * THE FORM FOLLOWS THE PRESS (queue row 1319). A promotion opened from the global Bugs page used to set the record,
+ * repaint the PROJECT'S bar and focus the input inside it - a node behind the page's own overlay - so the page drew
+ * nothing and the press looked like a no-op. The record now names the surface the press was made on, that surface is
+ * the one that draws the form, the repaint is the one that surface owns, and the caret lands in the form the reader
+ * can actually see.
+ */
+
+/** The entry a press names, from whichever surface drew it: the bar's own read, or the global page's single read. */
+function bugEntryOf(name, id) {
+  const fromBar = (bugState().views.get(name)?.entries || []).find((rec) => Number(rec.id) === Number(id));
+  if (fromBar) return fromBar;
+  const page = bugState().page;
+  return (page?.entries || []).find((rec) => rec?.project === name && Number(rec.id) === Number(id)) || null;
+}
+
+/** The promote form in the document, wherever the press was made. Exactly one surface draws it, so there is one match. */
+function bugPromoteFormNode(name) {
+  for (const form of document.querySelectorAll("[data-bug-promote-form]")) {
+    if (form.dataset.bugPromoteForm === String(name)) return form;
+  }
+  return null;
+}
+
+/** Repaint the surface that holds the form: the bar always (one store, one list), the page when it is open. */
+function repaintBugSurface(name) {
+  repaintBugsBar(name);
+  if (typeof paintBugPageList === "function") paintBugPageList();
+}
+
+/** Put the caret in the form and bring it into view, so a press never opens a form the reader has to hunt for. */
+function focusBugPromoteForm() {
+  const form = bugPromoteFormNode(bugState().promoting?.project);
+  if (!form) return;
+  if (typeof form.scrollIntoView === "function") form.scrollIntoView({ block: "nearest" });
+  const input = form.querySelector("[data-bug-promote-title]");
+  if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
+}
+
+/** The promote action: open the form on the surface the press came from, pre-filled, with the entry's own words. */
+function openBugPromote(name, id, { from = "bar" } = {}) {
+  const entry = bugEntryOf(name, id);
   if (!entry) return;
   const fields = bugPrefill(entry);
   fields.assistant = String(entry?.found_by?.assistant || bugState().assistants[0]?.id || "");
-  bugState().promoting = { project: name, id: Number(id), fields, error: "", busy: false };
+  const surface = from === "page" ? "page" : "bar";
+  bugState().promoting = { project: name, id: Number(id), fields, error: "", busy: false, surface };
   bugState().openEntries.add(`${name}::${Number(id)}`);
-  repaintBugsBar(name);
-  const form = bugsBarNode(name)?.querySelector("[data-bug-promote-form]");
-  const input = form?.querySelector("[data-bug-promote-title]");
-  if (input && typeof input.focus === "function") input.focus();
+  repaintBugSurface(name);
+  focusBugPromoteForm();
 }
 
 function closeBugPromote(name) {
-  if (bugState().promoting) bugState().promoting = null;
-  repaintBugsBar(name);
+  const rec = bugState().promoting;
+  const id = Number(rec?.id ?? 0);
+  const surface = rec?.surface === "page" ? "page" : "bar";
+  if (rec) bugState().promoting = null;
+  repaintBugSurface(name);
+  // Hand the caret back to the entry the form belonged to, on the surface that drew it.
+  const root = surface === "page" ? document.getElementById("bugs-page") : bugsBarNode(name);
+  const summary = root?.querySelector(`details.bug-entry[data-bug-id="${id}"] > summary`);
+  if (summary && typeof summary.focus === "function") summary.focus({ preventScroll: true });
 }
 
 /** A field the reader typed: kept on the promoting record, so a repaint cannot take it back. */
@@ -855,10 +905,9 @@ function bugPromoteField(name, field, value) {
 async function submitBugPromote(name, id) {
   const bs = bugState();
   const rec = bs.promoting;
-  const view = bs.views.get(name);
-  const entry = (view?.entries || []).find((e) => Number(e.id) === Number(id));
+  const entry = bugEntryOf(name, id);
   if (!rec || rec.project !== name || Number(rec.id) !== Number(id) || !entry) return;
-  const form = bugsBarNode(name)?.querySelector("[data-bug-promote-form]");
+  const form = bugPromoteFormNode(name);
   const readField = (sel, fallback) => {
     const node = form?.querySelector(sel);
     return node && typeof node.value === "string" ? node.value : fallback;
@@ -872,18 +921,18 @@ async function submitBugPromote(name, id) {
   rec.fields = fields;
   if (!String(fields.title || "").trim()) {
     rec.error = "the row needs a title: the entry's own title is pre-filled, and an empty one files nothing";
-    repaintBugsBar(name);
+    repaintBugSurface(name);
     return;
   }
   const body = bugPromoteBody(name, entry, fields);
   if (!body.assistantId) {
     rec.error = "no assistant queue is on the roster, so there is nowhere to file the row";
-    repaintBugsBar(name);
+    repaintBugSurface(name);
     return;
   }
   rec.busy = true;
   rec.error = "";
-  repaintBugsBar(name);
+  repaintBugSurface(name);
   let task = null;
   try {
     const q = await apiFetch("/api/assistant/queue", {
@@ -898,7 +947,7 @@ async function submitBugPromote(name, id) {
   } catch (err) {
     rec.busy = false;
     rec.error = `the row was not filed: ${String((err && err.message) || err)}`;
-    repaintBugsBar(name);
+    repaintBugSurface(name);
     return;
   }
   try {
@@ -909,14 +958,18 @@ async function submitBugPromote(name, id) {
     });
     const ud = await u.json().catch(() => ({}));
     if (!u.ok) throw new Error(ud.error || `HTTP ${u.status}`);
+    // Where the press was made is where the caret goes back to: a page repaint replaces the list the form lived in, so
+    // the page is TOLD which entry to focus once its own read lands (queue row 1319, the keyboard half).
+    const wasPage = rec.surface === "page";
     bs.promoting = null;
     showBanner(ud.note || `${name}: bug #${entry.id} promoted to row ${task.id}`);
     await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
     bugsWritten(name);
+    if (wasPage && typeof focusBugPageEntry === "function") focusBugPageEntry(name, Number(entry.id));
   } catch (err) {
     rec.busy = false;
     rec.error = `row ${task.id} WAS filed, but the entry could not record it: ${String((err && err.message) || err)}`;
-    repaintBugsBar(name);
+    repaintBugSurface(name);
     await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
   }
 }
@@ -986,7 +1039,8 @@ document.addEventListener("click", (e) => {
   if (open) {
     e.preventDefault();
     e.stopPropagation();
-    openBugPromote(open.dataset.bugPromote, open.dataset.bugId);
+    // The press knows its own surface: a Promote inside the global page opens the form there, in front of the reader.
+    openBugPromote(open.dataset.bugPromote, open.dataset.bugId, { from: open.closest("#bugs-page") ? "page" : "bar" });
     return;
   }
   const cancel = e.target.closest && e.target.closest("[data-bug-promote-cancel]");

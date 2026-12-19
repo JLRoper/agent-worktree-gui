@@ -11,6 +11,12 @@
 // adds only the frame, the filters and the read, and it listens for `wag:bugs-changed` to read again after one of those
 // presses lands.
 //
+// THE PROMOTE FORM IS THE PRESS'S OWN (queue row 1319). A press on Promote inside this page used to open the form in the
+// PROJECT's bar, which sits behind this page's overlay: the reader saw nothing happen. The promotion's record now names
+// the surface it was opened on, this file draws the form on the row the press came from, and the caret goes into the
+// form's title box. The row is rebuilt by a filter change or a read, so the caret is asked for rather than grabbed:
+// `focusBugPageEntry` names the node the next paint puts it back on.
+//
 // THE READ IS ONE REQUEST. GET /api/bugs?all=1 returns every project's entries (already in the store's order) plus the
 // per-project counts and the vocabularies, so opening the page is one read and a filter change is no read at all.
 //
@@ -39,6 +45,8 @@ function bugPage() {
       status: BUG_PAGE_FILTER_ANY,
       q: "",
       total: 0,
+      // A selector the NEXT paint focuses, set by a press whose own repaint replaces the node the caret was in (row 1319).
+      focusAfterPaint: "",
     };
   }
   return bs.page;
@@ -120,9 +128,14 @@ function bugPageOptions(values, current, anyLabel) {
 /** One row: the project it belongs to, then the entry itself - the bar's renderer, unchanged. */
 function bugPageRowHtml(entry, { assistants = [] } = {}) {
   const project = String(entry?.project || "");
+  // THE PAGE DRAWS THE FORM THE PRESS OPENED HERE (queue row 1319). The record names the surface it was opened on, and
+  // only that surface draws it, so the page and the bar never hold two copies of one form - the bar's copy is the one
+  // the page's overlay would hide.
+  const rec = bugState().promoting;
+  const promoting = rec && rec.surface === "page" && rec.project === project && Number(rec.id) === Number(entry.id) ? rec : null;
   return `<div class="bugs-page-row" data-bugs-page-row="${esc(project)}">
       <div class="bugs-page-row-head"><span class="bugs-page-project mono" title="the project this entry belongs to">${esc(project)}</span></div>
-      ${bugEntryHtml(project, entry, { assistants })}
+      ${bugEntryHtml(project, entry, { assistants, promoting, busy: Boolean(promoting?.busy) })}
     </div>`;
 }
 
@@ -203,6 +216,25 @@ function paintBugPage() {
   node.hidden = false;
   node.innerHTML = bugPageHtml();
   paintBugsHeaderChip();
+  // A repaint REPLACES the list the caret was in, so a press that asks for a caret says which node it wants back. Only
+  // a press sets this; opening the page still focuses the first filter (openBugPage below).
+  const want = String(page.focusAfterPaint || "");
+  page.focusAfterPaint = "";
+  if (!want) return;
+  const target = node.querySelector(want);
+  if (target && typeof target.focus === "function") target.focus({ preventScroll: false });
+}
+
+/** Ask for the caret to land on a node the NEXT paint draws. */
+function focusBugPageAfterPaint(selector) {
+  bugPage().focusAfterPaint = String(selector || "");
+}
+
+/** Hand the caret to one entry after the page repaints: the row a promotion became is still there, now `promoted`. */
+function focusBugPageEntry(project, id) {
+  const name = String(project || "");
+  const sel = `[data-bugs-page-row="${CSS.escape(name)}"] details.bug-entry[data-bug-id="${Number(id)}"] > summary`;
+  focusBugPageAfterPaint(sel);
 }
 
 /** Repaint the line, the list and the count WITHOUT rebuilding the filter controls: a filter press must not take the

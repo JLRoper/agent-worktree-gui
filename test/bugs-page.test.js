@@ -28,6 +28,13 @@ const BUG_STATUSES = ["open", "fixed", "wontfix", "promoted", "gone"];
 
 const build = () => {
   const bs = { counts: null, page: null, assistants: [{ id: "assistant-2", name: "Assistant #2" }] };
+  // The renderer is board/bugs.js's own function; here it is a stub that RECORDS the options it was handed, so a test can
+  // ask which row was given the promote form and whether that form was told it is filing (row 1319).
+  const calls = [];
+  const renderer = (project, entry, opts = {}) => {
+    calls.push({ project, id: entry.id, promoting: opts.promoting || null, busy: opts.busy });
+    return `<entry data-project="${project}" data-id="${entry.id}"${opts.promoting ? ` data-form="1"` : ""}></entry>`;
+  };
   const api = new Function(
     "esc",
     "bugState",
@@ -37,8 +44,8 @@ const build = () => {
     `${region}
 return { bugPage, bugOpenTotal, bugPageMatches, bugPageFiltered, bugPageProjects, bugPageOptions, bugPageRowHtml,
   bugPageLineText, bugPageListHtml, bugPageHtml };`,
-  )(esc, () => bs, (project, entry) => `<entry data-project="${project}" data-id="${entry.id}"></entry>`, BUG_SEVERITIES, BUG_STATUSES);
-  return { ...api, bs };
+  )(esc, () => bs, renderer, BUG_SEVERITIES, BUG_STATUSES);
+  return { ...api, bs, calls };
 };
 
 const entry = (over = {}) => ({
@@ -158,4 +165,24 @@ test("a row is the project's own renderer, wrapped in the project's name", () =>
   assert.match(html, /^<div class="bugs-page-row" data-bugs-page-row="gamma">/);
   assert.match(html, /<span class="bugs-page-project mono"[^>]*>gamma<\/span>/);
   assert.match(html, /<entry data-project="gamma" data-id="7"><\/entry>/, "the entry is board/bugs.js's own markup");
+});
+
+// ROW 1319: THE FORM IS DRAWN BY THE SURFACE THE PRESS WAS MADE ON. The promotion's record names it, so a press on the
+// page draws the form on the row the press came from and a press in the bar draws nothing here - the two surfaces can
+// never hold one form each, with the page's copy hidden under the bar's overlay.
+test("the row draws the promote form only for a press made on this page", () => {
+  const api = build();
+  seed(api);
+  api.bs.promoting = { project: "alpha", id: 1, fields: {}, error: "", busy: false, surface: "bar" };
+  assert.doesNotMatch(api.bugPageHtml(), /data-form="1"/, "a form the bar owns is not drawn on the page");
+
+  api.calls.length = 0;
+  api.bs.promoting = { project: "alpha", id: 1, fields: { title: "t" }, error: "", busy: true, surface: "page" };
+  const html = api.bugPageHtml();
+  assert.match(html, /data-bugs-page-row="alpha"[\s\S]*data-form="1"/, "the row the press came from draws the form");
+  const formed = api.calls.filter((c) => c.promoting);
+  assert.equal(formed.length, 1, "exactly one row carries it");
+  assert.equal(formed[0].project, "alpha");
+  assert.equal(formed[0].id, 1);
+  assert.equal(formed[0].busy, true, "a filing form is drawn busy, so its press cannot be repeated");
 });

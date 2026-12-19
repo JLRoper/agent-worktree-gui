@@ -41,6 +41,7 @@
     "verify:row-chips": "node tools/verify-row-chips.mjs",
     "verify:read-cache": "node tools/verify-read-cache.mjs",
     "verify:bugs-slice": "node tools/verify-bugs-slice.mjs",
+    "verify:bugs-page-promote": "node tools/verify-bugs-page-promote.mjs",
     "verify:update-chip-force": "node tools/verify-update-chip-force.mjs",
     "verify:fixture-clock": "node tools/verify-fixture-clock.mjs",
     "verify:wave-open-press": "node tools/verify-wave-open-press.mjs",

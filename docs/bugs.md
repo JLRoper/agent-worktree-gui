@@ -163,6 +163,9 @@ a fresh one.
 - The promote form is the queue's own add fields (assistant, title, detail, files) pre-filled from the entry. Nothing is
   filed until File the row is pressed; a failed queue write leaves the entry open and says why, and a row that was filed
   before the second write failed is named on the entry's own error line rather than silently lost.
+- The form is drawn by the surface the press was made on: a press on a project's bar opens it in that bar, and a press on
+  the global page opens it on the page's own row, with the caret in its title box (queue row 1319). Only one surface
+  draws it, so the bar can never hold a copy behind the page's overlay.
 - The bar is a column at every width. At 390 the entry's title takes its own line, the status control, Recheck, Research
   and Promote each take a line, and the repro scrolls inside its box rather than widening the card.
 
@@ -175,6 +178,9 @@ open count) or by the `all bugs` control in any project's bar:
 - one row per entry, each naming the project it belongs to, drawn by the same renderer as the project's bar;
 - four filters - project, severity, status, and a text filter over the title, body, repro, anchor and notes - that
   narrow the list in place; the three the reader named are the three selects;
+- every press an entry offers works here: status, Recheck, Research it, a note, and Promote to a row. Promote draws the
+  promote form ON this page, inside the row the press came from, with the caret in its title box - the form is never
+  opened in the project's bar, which this page's overlay would hide (queue row 1319);
 - the line says how many entries the filters leave and how many are open in the store, and an empty answer says so
   rather than drawing nothing;
 - Escape closes it and hands the caret back to the header button; at 390 it is the whole screen and each filter takes its

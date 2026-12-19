@@ -249,6 +249,19 @@ test("the promote form is pre-filled from the entry, with the found-by assistant
   assert.match(html, /data-bug-promote-file="demo-repo" data-bug-id="1"/);
 });
 
+test("a form opened on the global page is not drawn in the bar behind it (row 1319)", () => {
+  const { bugsBarHtml, bugState } = build();
+  bugState().assistants = [{ id: "assistant-2", name: "Assistant #2" }];
+  bugState().views.set("demo-repo", { loading: false, entries: [entry()], error: "", at: Date.now() });
+  bugState().promoting = { project: "demo-repo", id: 1, fields: bugPrefillOf(entry()), error: "", busy: false, surface: "page" };
+  const onPage = bugsBarHtml("demo-repo");
+  assert.doesNotMatch(onPage, /data-bug-promote-form/, "the page's press draws no hidden copy of the form in the bar");
+  assert.match(onPage, /data-bug-promote="demo-repo"/, "the entry still offers its own Promote press");
+
+  bugState().promoting = { ...bugState().promoting, surface: "bar" };
+  assert.match(bugsBarHtml("demo-repo"), /data-bug-promote-form="demo-repo"/, "a bar press still opens the form in the bar");
+});
+
 // A local copy of the pre-fill, so the promoting fixture above is the same shape the page keeps: the body on one line,
 // then a repro block with one step per line (queue row 1286).
 function bugPrefillOf(rec) {
