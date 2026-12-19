@@ -85,10 +85,23 @@ the cut and is the number the reaper judges the run's age by. A SPAWN `BUDGET` g
 line and the row both state one, and neither means the panel's default, 1800 seconds. A run is
 reaped only when it is both silent past the quiet window and older than its budget.
 
-The suite ceiling is twenty minutes. A suite run past it is cancelled and answers nothing, so
-the gate is `npm run test:changed` plus the row's `verify:<surface>`, and `npm run test:full`
-only when the row asks for it or a turnover branch is landing. A report says what was run and
-what it answered, never a suite it meant to run.
+The suite ceiling is twenty minutes, and the suite is longer than that. Measured on 3.31.9
+(main `12452a23`, 2026-12-19): `npm run test:full` answers in **39m 53s** of runner time
+(40m 02s wall) over 726 files at four at once - 6198 tests, 6188 pass, 3 fail, 7 skipped,
+exit 1. Two facts follow, and both are the reason a 3.26.0 landing reported no summary:
+
+- **A run cancelled at twenty minutes is half done, not stuck.** Nothing in `tools/`
+  enforces the twenty minutes; it is a run budget the worker's own harness applies, so
+  a suite run past it stops with no summary and says nothing about the code. Give a full
+  suite run at least 45 minutes, or let the panel's default 1800 s run be the bound.
+- **The one ceiling the suite itself enforces is per file**: `--test-timeout=600000` in
+  the `test:full` script, ten minutes for a single test file. A file that hits it is named
+  in the summary; no file reached it in the measured run.
+
+The gate while working is still `npm run test:changed` plus the row's `verify:<surface>`;
+`npm run test:full` runs when the row asks for it or a turnover branch is landing, and a
+report says what was run and what it answered, never a suite it meant to run. The
+measurement, the three reds and their lines: `docs/reports/full-suite-on-main-3.31.9-2026-12-19.html`.
 
 `test:changed` carries two checks of its own, before it selects a test file: the absolute-paths
 gate the pre-push hook runs, and the css split's origin half (a rule edit needs a receipt). Both

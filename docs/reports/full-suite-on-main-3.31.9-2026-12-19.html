@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The full suite on main at 3.31.9: 6198 tests, 3 red, 39m 53s</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#14161a; color:#d8dee9; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; margin:0; padding:32px 24px 64px; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size:24px; line-height:1.25; margin:0 0 4px; }
+  h2 { font-size:17px; margin:32px 0 8px; color:#8fbcbb; }
+  p, li { margin:8px 0; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size:13px; }
+  pre { background:#1b1e24; border:1px solid #2b3038; border-radius:6px; padding:12px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { border:1px solid #2b3038; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#1b1e24; color:#a3be8c; font-weight:600; }
+  .ok { color:#a3be8c; }
+  .bad { color:#bf616a; font-weight:600; }
+  .muted { color:#7c8698; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:9px; background:#2b3038; font-size:12px; color:#d8dee9; }
+</style>
+</head>
+<body>
+<main>
+<h1>The full suite on main at 3.31.9: 6198 tests, 3 red, 39m 53s</h1>
+<p class="muted">Measured 2026-12-19 on <code>agent-worktree-gui</code> at <code>origin/main</code> <code>12452a23</code>, version <b>3.31.9</b>, in the turnover worktree <code>.worktrees/20261219_1707_ASSISTANT-2_panelFullSuite</code>. The tree was clean and exactly on that commit (0 ahead, 0 behind) before the run. Row 1293.</p>
+
+<h2>1. What was run, and what it answered</h2>
+<pre>npm run test:full
+> node tools/reap-test-panels.mjs --quiet &amp;&amp; node --test --test-concurrency=4 --test-timeout=600000 test/*.test.js</pre>
+<p><code>npm test</code> was tried first and refused by design (exit 1, no tests): it is <code>node tools/test-guard.mjs</code>, which points at <code>npm run test:full</code> and at <code>WTGUI_FULL_SUITE=1 npm test</code> for the same run. The row asks for the suite, so the suite is what ran, once, to its own summary.</p>
+<p>The summary line, verbatim (the tail of <code>tools</code> output is quoted below exactly as node printed it):</p>
+<pre>tests 6198
+suites 1
+pass 6188
+fail 3
+cancelled 0
+skipped 7
+todo 0
+duration_ms 2393321.8171
+EXIT=1</pre>
+<table>
+  <tr><th>Reading</th><th>Value</th></tr>
+  <tr><td>command</td><td><code>npm run test:full</code> (<code>node --test --test-concurrency=4 --test-timeout=600000 test/*.test.js</code>)</td></tr>
+  <tr><td>wall time</td><td>40m 02s (start 2026-12-19T22:10:41Z, end 2026-12-19T22:50:43Z)</td></tr>
+  <tr><td>runner duration</td><td>2393321.8171 ms = 39m 53s</td></tr>
+  <tr><td>total tests</td><td>6198 (6188 pass, 3 fail, 7 skipped, 0 cancelled, 0 todo)</td></tr>
+  <tr><td>test files</td><td>726 under <code>test/</code>, four running at once</td></tr>
+  <tr><td>exit code</td><td class="bad">1</td></tr>
+  <tr><td>machine load</td><td>a sibling worktree (<code>20261219_1602_ASSISTANT-3_panelLosesFairFightBelowNormalClaim</code>) ran <code>npm run test:changed</code> at 8-way concurrency alongside, and the primary checkout's own panel was live. The suite had 16 logical cores to share.</td></tr>
+</table>
+<p><b>main is not green.</b> Three of 6198 tests fail, and the first is a teardown crash rather than a wrong answer.</p>
+
+<h2>2. The ceiling: 20 minutes is half the run</h2>
+<p><code>docs/agents/driving-the-board.md:88</code> says: "The suite ceiling is twenty minutes. A suite run past it is cancelled and answers nothing". This run answered at <b>39m 53s</b> of runner time, 40m 02s of wall clock, with no hang and no file left running. That is the row's own question from the 3.26.0 landing answered: two runs that stopped at 20 minutes with no summary were not stuck, they were <b>half way</b>. There is no wall-clock ceiling in the code to raise - <code>tools/test-guard.mjs</code> refuses <code>npm test</code> and nothing in <code>tools/</code> enforces 20 minutes; the number is a row budget a worker's own harness applies. The one ceiling the suite does enforce is per file, <code>--test-timeout=600000</code> (10 minutes), and no file reached it here.</p>
+<p>The same document now carries the measured number beside the policy, with what happens at each bound.</p>
+
+<h2>3. The three reds</h2>
+<table>
+  <tr><th>Test</th><th>What node reported</th><th>Reading</th></tr>
+  <tr>
+    <td><code>test/project-gate.test.js:503</code><br><span class="muted">at :601</span></td>
+    <td><code>Error: EPERM, Permission denied: \\?\C:\Users\roper\AppData\Local\Temp\wtgui-gate-panel-q6qqVs</code> from <code>rmSync</code> in the test's <code>finally</code> block</td>
+    <td><b>Real defect, and not in the product.</b> Every assertion in the test passed; the failure is the teardown. The test boots a panel at <code>:518</code> and never stops it - the <code>finally</code> calls <code>rmSync(dir)</code> at <code>:601</code> while the spawned <code>server.js</code> still holds the directory on Windows. The kit's own <code>stop()</code> (<code>tools/panel-testkit.mjs:408</code>) exists for exactly this: stop the child, then remove the sandbox. A directory delete racing a live child is a test that can never be green on Windows.</td>
+  </tr>
+  <tr>
+    <td><code>test/release-sweep.test.js:125</code></td>
+    <td><code>AssertionError ... did not match /^refused: the tree is not clean \(1 changed path\)/. Input: 'refused: releaseWorktrees is off for project proj'</code></td>
+    <td><b>Real defect, shared state.</b> The test boots its panel with <code>releaseWorktrees: true</code> (<code>:117</code>) over the file's <code>sharedBoard</code> and gets the <i>previous</i> test's refusal sentence, which is the switch-off one asserted at <code>:99</code>. The panel answered from a config that is not the one this test passed. Either the shared sandbox's config is being reused where the test expects it written, or the sweep judged a request seeded by the earlier test. Not proven either way in this run: the sentence is proof that wrong config reached the row.</td>
+  </tr>
+  <tr>
+    <td><code>test/settle-wake.test.js:391</code></td>
+    <td><code>AssertionError: and the panel woke the assistant about it ... 0 !== 1</code> (test wall time 521 ms)</td>
+    <td><b>Suspected load-sensitive test.</b> <code>:387</code> settles a job and <code>:388</code> does one fixed <code>await wait()</code> before asserting one wake went out. Nothing polls and nothing bounds the wait, so the assertion is a race against the settle notice under load. The mechanism is the same shape as the named flakes below (a fixed sleep where a poll belongs), but a single red is not proof; it needs the file run alone against the same code.</td>
+  </tr>
+</table>
+
+<h2>4. The two flakes named on row 1319: what this run can and cannot say</h2>
+<p>Neither <code>test/assistant-role-restart.test.js</code> nor <code>npm run verify:row-chips</code> is part of <code>npm run test:full</code>: the suite is <code>test/*.test.js</code> only, and the two are an 8-way batch member and a browser verification gate. <b>They were not diagnosed in this run.</b> What the tree does say about the first one is a mechanism worth the next run:</p>
+<ul>
+  <li><code>test/assistant-role-restart.test.js:118</code> boots a real sandbox panel (<code>startPanel({})</code>).</li>
+  <li>It is in batch 1 (<code>tools/test-batches.mjs</code> <code>BOUNDARIES</code>) and is <b>forced</b>: <code>forceFiles(1)</code> includes it, so <code>npm run test:batch1</code> runs it under <code>--test-force-exit</code> at concurrency 8.</li>
+  <li><code>tools/test-force-exit.mjs</code> names its exception list by measurement: a file that closes the panel's three pipes can crash libuv's async close when the forced exit arrives mid-close, and reports a fully green file as failed. <code>test/maintenance.test.js</code> was measured into that list for exactly that shape; <code>assistant-role-restart</code> has the same handle and is not in the list.</li>
+</ul>
+<p>That is a hypothesis with a named mechanism, not a measurement. Closing it needs the file run N times under 8-way load with the flag (expect crashes) and N times without it (expect none), in the shape row 1249 used.</p>
+
+<h2>5. What this run did not do</h2>
+<ul>
+  <li>It did not fix the three reds. Each is diagnosed to the line above, and the first fix is small (stop the panel before the delete at <code>test/project-gate.test.js:601</code>), but a fix landed unverified is worse than a red reported with its line.</li>
+  <li>It did not run <code>test:changed</code> or any <code>verify:</code> gate: the branch's only change is documentation.</li>
+  <li>It did not re-run the suite. One run, one summary, quoted above.</li>
+</ul>
+
+<h2>6. How to check this</h2>
+<p>Every number here is one command away on this commit: <code>git rev-parse origin/main</code> answers <code>12452a23</code>, <code>node -p "require('./package.json').version"</code> answers <code>3.31.9</code>, and <code>npm run test:full</code> from a clean tree reproduces the four summary lines. The failure texts are node's own, quoted from the <code>failing tests:</code> block of that run.</p>
+</main>
+</body>
+</html>
