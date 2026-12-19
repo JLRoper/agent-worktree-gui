@@ -608,7 +608,7 @@ export const ACCEPTED_EDITS = [
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
     now: "flex:1 1 auto;display:block;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "3.29.1, row 1284 - the title on the card's first row, wrapping before the presses",
+    by: "3.29.2, row 1284 - the title on the card's first row, wrapping before the presses",
   },
   {
     sel: ".as-qpane .as-task-wait",
