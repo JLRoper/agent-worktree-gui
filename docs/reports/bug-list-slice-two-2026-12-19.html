@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The bug list's five decisions: proof at 3.26.0</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6; --amber:#d29922; --green:#2ea043; --blue:#4a90d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 22px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 30px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h3 { font-size: 14px; margin: 18px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+  p, li { color: var(--text); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .facts { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
+  .fact { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 11px; font: 12px/1.4 ui-monospace,Consolas,monospace; color: var(--dim); }
+  .fact b { color: var(--text); display: block; font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,Consolas,monospace; font-size: 12.5px; }
+  pre { background:#0c0f14; border:1px solid var(--line); border-radius:7px; padding:10px 12px; overflow:auto; }
+  figure { margin: 12px 0 20px; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dimmer); font-size: 12.5px; margin-top: 6px; }
+  .narrow { max-width: 420px; }
+  .ok { color: #9fd7b4; }
+  .warn { color: #e8c07a; }
+  .split { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  .split > div { flex: 1 1 420px; min-width: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The bug list's five decisions: proof at 3.26.0</h1>
+  <p class="sub">Row 1249, on top of the store row 1248 landed. Measured on this tree, on a sandbox panel booted from it, with
+    the page driven by a real browser. A later <code>main</code> is a new page, not an edit to this one.</p>
+
+  <div class="facts">
+    <span class="fact">version<b>3.26.0</b></span>
+    <span class="fact">branch<b>20261218_2117_ASSISTANT-2_bugListSliceTwo</b></span>
+    <span class="fact">new fields<b>author, anchor, check, notes, research</b></span>
+    <span class="fact">routes<b>6</b></span>
+    <span class="fact">captures<b>1440x900 and 390x844</b></span>
+  </div>
+
+  <h2>What was built</h2>
+  <ul>
+    <li><b>The anchor and the one-press re-check</b> (<code>lib/bug-anchor.js</code>, <code>lib/bugs.js</code>,
+      <code>routes/bugs.js</code>): every entry may carry <code>{file, snippet, commit}</code>; <code>POST
+      /api/bugs/recheck</code> reads the project's own checkout - the anchored file, then <code>git grep</code> for a moved
+      snippet - and answers <code>present</code>, <code>moved</code> or <code>gone</code>. The check's own output is stored
+      on the entry as its evidence. The age badge is gone from the entry; staleness is the anchor, not a clock.</li>
+    <li><b>One press files a RESEARCH row</b> (<code>public/board/bugs.js</code> <code>submitBugResearch</code>): the press
+      posts to the queue's own add route with <code>kind: research</code>, the bug's project, the anchor's file and the
+      entry's words, then writes the id the queue answered with back onto the entry as <code>research</code>. One check per
+      entry: a second press is refused.</li>
+    <li><b>Gone is a status with evidence</b> (<code>lib/bugs.js</code> <code>setCheck</code>): a <code>gone</code> answer
+      moves an open entry to <code>gone</code>, the check's output is the evidence, and the entry stays in the list greyed
+      (opacity .55) rather than being deleted. Nothing is removed by a check.</li>
+    <li><b>Authorship splits edit from status</b> (<code>lib/bugs.js</code> <code>update</code>): <code>author</code> is the
+      finder; only the author may rewrite the entry's own text (title, body, repro, severity, links, anchor, found_by,
+      found_at). Anybody may append a note and set a status, so a disagreement is two notes and a status, never an
+      overwrite.</li>
+    <li><b>Two places</b> (<code>public/board/bugs-page.js</code>, <code>public/index.html</code>): the project's header
+      keeps its open count and adds <code>all bugs</code> to the bar; a <code>Bugs</code> button in the panel's header
+      carries the fleet-wide open count and opens one page of every project's entries, filtered by project, severity and
+      status (plus a text filter), drawn by the same entry renderer as the bar.</li>
+  </ul>
+
+  <h2>The five decisions, proved by real acts</h2>
+  <table>
+    <thead><tr><th>decision</th><th>the act</th><th>the answer it produced</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>1. anchors, not ages</td>
+        <td>three entries anchored to a real fixture repo, one press each on the page</td>
+        <td class="ok"><code>present</code> (src/keep.js line 1), <code>moved</code> (src/old.js gone, found at src/new.js:2), <code>gone</code> (no match in the working tree); each entry keeps the check's own output, and no entry draws an age</td>
+      </tr>
+      <tr>
+        <td>2. a research row per press</td>
+        <td>one press on the present entry's <b>Research it</b></td>
+        <td class="ok">queue row 1 filed with <code>kind "research"</code>, project <code>alpha-repo</code>, files <code>["src/keep.js"]</code>; the entry draws <code>research row 1 in assistant-1</code></td>
+      </tr>
+      <tr>
+        <td>3. gone is a status</td>
+        <td>the re-check that answered gone</td>
+        <td class="ok">entry status <code>gone</code>, <code>check.output</code> holds "answer: gone", computed opacity 0.55, still one row in the store and one row on the page</td>
+      </tr>
+      <tr>
+        <td>4. notes with authorship</td>
+        <td>a note appended by <code>reader</code> to an entry filed by <code>assistant-1</code></td>
+        <td class="ok">note stored with its author; title, body and repro byte-identical before and after; a foreign rewrite is refused 403 by the route (test)</td>
+      </tr>
+      <tr>
+        <td>5. two places</td>
+        <td>the project chip, the header button, and each filter pressed on the page</td>
+        <td class="ok"><code>bugs: 3</code> on alpha-repo, <code>Bugs 5</code> in the header; project=alpha-repo leaves 3 rows, severity=blocker leaves the 2 blockers, status=gone leaves the 1 greyed row</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>The harness's own output</h3>
+  <pre>ok    five entries filed, two projects  [ids 1,2,3,1,2]
+ok    the project's header carries its open count  [bugs: 3]
+ok    the header's Bugs button counts every project's open entries  [{"hidden":false,"text":"5"}]
+ok    the project's bar lists its three entries  [3]
+ok    the bar carries the one door to the global page
+ok    no age badge is drawn on any entry  [nodes 0]
+ok    the page lists every project's entries  [5]
+ok    filtered by project: only alpha-repo's three
+ok    filtered by severity: the two blockers
+ok    filtered by status open: every entry before the checks  [5]
+ok    one press on the present entry answers present, with its own output  [checked: present]
+ok    one press on the moved entry answers moved, naming the file it is in now  [checked: moved]
+ok    the gone entry becomes status gone  [gone / checked: gone]
+ok    gone carries the check's own output as its evidence
+ok    the gone entry is drawn greyed, not removed  [opacity 0.55]
+ok    the gone entry is still in the list
+ok    the entry shows the research row it became  [research row 1 in assistant-1]
+ok    the queue holds a RESEARCH row for that entry  [1 research row(s)]
+ok    the row's stated kind is research, not implementation  [research]
+ok    the row is filed against the bug's own project  [alpha-repo]
+ok    the row names the anchor's file  [["src/keep.js"]]
+ok    the id drawn on the entry is the id the queue answered with  [research row 1 in assistant-1 vs 1]
+ok    a note appended by a non-author carries its author and its text  [reader: I disagree: the line moved for a reason...]
+ok    the entry's own text is unchanged by the note
+ok    the note is on the entry, not written over it  [1 note(s)]
+ok    filtered by status gone: exactly the greyed entry  [bug-entry sev-clunky status-gone]
+ok    no age badge anywhere on the page
+ok    the global page fits 390 with no horizontal scroll  [{"page":0,"doc":0,...}]
+ok    Escape closes the page
+ok    the project's bar fits 390 with no horizontal scroll  [{"overflow":0,"width":324}]
+ok    the page raised no uncaught error  [[]]
+ok    the page logged no console error  [[]]
+
+-- 32 checks, 0 failed</pre>
+
+  <h2>1440x900</h2>
+  <figure>
+    <img src="bug-list-slice-two/page-1440.png" alt="The global Bugs page at 1440: the header with its open count, the project, severity, status and text filters, the line, and one row per entry with its project named above it">
+    <figcaption>The global page: one read (<code>GET /api/bugs?all=1</code>), one row per entry, each row naming its
+      project, and the four filters - the three the reader named are the three selects. The line says how many entries
+      the filters leave and how many are open in the store.</figcaption>
+  </figure>
+  <figure>
+    <img src="bug-list-slice-two/page-gone-1440.png" alt="The page filtered to status gone: one greyed entry with its anchor, its re-check output ending in answer: gone, and the status select reading gone">
+    <figcaption>Filtered to <code>gone</code>: one entry, greyed, still in the list. Its anchor is untouched and its last
+      check is the evidence - what it looked for, where it looked, and <code>answer: gone</code>. The status control shows
+      the state it holds; a hand cannot set it, and the store refuses that with a sentence pointing at the re-check.</figcaption>
+  </figure>
+  <figure>
+    <img src="bug-list-slice-two/bar-1440.png" alt="The project's Bugs bar at 1440 with three entries reading blocker, bug and clunky, each with its status and check state, and the Refresh, all bugs and close controls">
+    <figcaption>The project's own surface: <code>bugs: 3</code> on the header, the bar's line, Refresh / <code>all
+      bugs</code> / close, the one-line create call, and the three entries with severity, title, status and
+      <code>checked:</code> state. No age is drawn on any of them.</figcaption>
+  </figure>
+
+  <h2>390x844</h2>
+  <div class="split">
+    <div>
+      <figure>
+        <img src="bug-list-slice-two/page-390.png" alt="The global Bugs page at 390: the four filters stacked, then a fully expanded entry with its anchor, repro, check evidence and controls">
+        <figcaption>390 wide: <code>page.scrollWidth - clientWidth = 0</code>, <code>document</code> 0. Every filter takes
+          its own line and the entry is the same renderer as the bar's, so the anchor, the check's evidence, the notes and
+          the four controls all read at this width.</figcaption>
+      </figure>
+    </div>
+    <div>
+      <figure>
+        <img src="bug-list-slice-two/bar-390.png" alt="The project's Bugs bar at 390 with the three entries and no horizontal overflow">
+        <figcaption>The bar at 390: <code>node.scrollWidth - clientWidth = 0</code>, 324 wide inside the card. The title
+          takes its own line; the controls take a line each.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <h2>Gates</h2>
+  <table>
+    <thead><tr><th>gate</th><th>answer</th></tr></thead>
+    <tbody>
+      <tr><td><code>node --test test/bugs-route.test.js</code></td><td class="ok">15 tests, 0 failed (the three re-check states, the authorship 403, the research write-back, the fleet read)</td></tr>
+      <tr><td><code>node --test test/bugs-ui.test.js</code></td><td class="ok">14 tests, 0 failed (the entry's anchor, check, notes, no-age, the research body)</td></tr>
+      <tr><td><code>node --test test/bugs-page.test.js</code></td><td class="ok">6 tests, 0 failed (each filter axis, the line, the header's total)</td></tr>
+      <tr><td><code>npm run verify:bugs-slice</code></td><td class="ok">32 checks, 0 failed (the five acts above, at 1440 and 390)</td></tr>
+      <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+      <tr><td><code>npm run docs:shapes</code></td><td class="ok">0 new hits</td></tr>
+      <tr><td><code>npm run test:changed</code></td><td class="warn">NOT ANSWERED. This branch touches <code>server.js</code>, <code>public/app.js</code>, <code>public/index.html</code> and <code>package.json</code>, so the changed set is 273 of the suite's files (measured with <code>--list</code>); it was not run to an answer and the one full run below was the attempt.</td></tr>
+      <tr><td><code>npm run test:full</code></td><td class="warn">NOT ANSWERED. Run twice: the first was cut at the 600 s call and the second was stopped at the 20-minute ceiling with no summary printed. The focused set above (35 node tests, 199 gate checks, docs shapes) is the evidence this page stands on, and the full suite is unproven for this branch.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Re-running it</h2>
+  <p><code>npm run verify:bugs-slice</code> boots a sandbox panel over two real git fixtures, files five entries through
+    <code>POST /api/bugs</code>, drives the chip, the bar, the page and every filter with Playwright, presses Recheck on the
+    three anchored entries, presses Research it, appends a note, and reads each act back through the store and the page. It
+    writes nothing outside its sandbox except the captures under <code>docs/reports/bug-list-slice-two/</code>, and it
+    removes the sandbox at the end. The three test files and the harness are the part that stays in the repo.</p>
+</main>
+</body>
+</html>
