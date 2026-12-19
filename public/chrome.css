@@ -281,6 +281,31 @@ thead th,
 .update-chip .uc-ver { flex: none; font: 10px var(--mono); color: var(--amber); }
 .update-chip .uc-line { color: var(--dim); font-size: 11px; line-height: 1.35; }
 .update-chip .uc-empty:not(:empty) { margin-top: 7px; color: var(--dimmer); font-size: 11px; }
+/* A HELD chip is the state that strands a reader on old bytes, so it is not a quiet line at the edge
+   of the page. The face goes solid amber, the sentence is full-contrast ink rather than --dim, and the
+   badge names the state in two words the reader sees before he reads anything else. core/update-check.js
+   also turns the status region into an alert and PINS the chip to the box that holds the draft; the
+   ring below is the other half of that, and it is what still names the box after a scroll. */
+.update-chip.held {
+  background: var(--amber-bg);
+  border-color: var(--amber);
+  border-left-width: 4px;
+  box-shadow: 0 10px 26px #0008, 0 0 0 1px #d2992255;
+}
+.update-chip.held .uc-text { color: var(--text); }
+.update-chip .uc-tag {
+  display: inline-block; margin-right: 7px; padding: 1px 6px;
+  border-radius: 4px; background: var(--amber); color: #1a1408;
+  font: 700 10px var(--ui); letter-spacing: .08em; text-transform: uppercase;
+}
+.update-chip .uc-tag[hidden] { display: none; }
+/* Pinned: the chip sits over the box that holds the draft, so it is a little narrower than the corner
+   chip and its release list opens downward when there is no room above it. */
+.update-chip.pinned { max-width: min(560px, calc(100vw - 24px)); }
+.update-chip.panel-down .uc-panel { top: 100%; bottom: auto; }
+/* The box the reload is waiting on. An outline, not a border: it must not move the composer or the
+   text the reader is writing in it. */
+.uc-holds-draft { outline: 2px solid var(--amber); outline-offset: 1px; }
 
 /* ---- the page footer and the clipboard flash, moved out of public/boardchips.css and chart.css ---
    Both are page chrome: `.foot` closes the page under the board, and `.copy-flash` is the fixed
