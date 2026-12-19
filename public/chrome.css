@@ -105,6 +105,23 @@ body.focus-mode .topbar {
   box-shadow: 0 0 0 1px #2f7d5455;
 }
 
+/* BUGS: the global list's one door. Amber while anything is open, because a finding nobody has settled is the same
+   signal the project's own chip carries; quiet at zero, and blue while the page behind it is up. The badge is the
+   fleet-wide OPEN count and is drawn by public/board/bugs-page.js paintBugsHeaderChip - it is removed at zero rather
+   than left as a dead 0. `[hidden]` is explicit for the same reason the bolt's is: this button's own display would
+   otherwise beat the attribute and a hidden control would sit in the header. */
+#btn-bugs.has-bugs { border-color: #5a4520; background: #241d10; color: #e8c07a; }
+#btn-bugs.has-bugs:hover { border-color: #6b531b; background: #2d2413; color: #ffd479; }
+#btn-bugs[aria-expanded="true"] { border-color: #3b5680; background: #1b2534; color: #cfe6ff; }
+#btn-bugs[aria-expanded="true"]:hover { background: #223047; }
+#bugs-badge {
+  display: inline-block; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: #d29922; color: #1a1408;
+  font: 700 10.5px/17px var(--ui); text-align: center;
+  box-shadow: 0 0 0 1px #d2992255;
+}
+#bugs-badge[hidden] { display: none; }
+
 /* The whole card flashes amber when a header control lands on it, and fades back to the panel it always
    was. Amber, not the green a jump uses: this is a prompt to answer, not a confirmation. The last frame matches
    the card's resting border and background, so it settles instead of snapping. */

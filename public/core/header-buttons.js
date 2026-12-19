@@ -8,7 +8,7 @@
 // are asked by name rather than inferred from the page.
 //
 // SETTINGS IS NOT IN THE LIST. Every OTHER button in the topbar is: Assistant, the Hot Agent search, Clarify,
-// Collisions, Permissions, Deliverables, Review, Mark all reviewed and Collapse all. The Active agents button is
+// Collisions, Permissions, Deliverables, Bugs, Review, Mark all reviewed and Collapse all. The Active agents button is
 // also a header control with a switch, but its switch already exists and owns its own stored key
 // (public/core/active-button.js, `wtgui.activeButton`), so it is deliberately not duplicated here. The two
 // modules are read together by the page and a reader finds both rows on Settings > General.
@@ -36,6 +36,7 @@
     { id: "btn-collisions", key: "collisions", label: "Collisions", def: true },
     { id: "btn-permissions", key: "permissions", label: "Permissions", def: true },
     { id: "btn-deliver", key: "deliverables", label: "Deliverables", def: true },
+    { id: "btn-bugs", key: "bugs", label: "Bugs", def: true },
     { id: "btn-review", key: "review", label: "Review", def: false },
     // Drawn only while the Review filter is on and the lane has rows (public/app.js paintReviewChip), so this
     // switch can only hide it further. `managed` keeps the first paint from briefly revealing it on a fresh page.
