@@ -294,7 +294,7 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 //   box that holds the draft. Nothing was removed, so the pin read 3687 against the sheets' 3694 until row
 //   1275 re-measured it.
 const PIN_REPINS = [
-  "331904c9 (row 1290) - the queue card's head as a block with its identity pieces floated (three selectors, one rule), the title as a block, and the landing label's rule rewritten without the ellipsis. This re-pin also measures three rules row 1285 added and left unpinned (the agent's cost and run chips and the task's tally), so it moves 3785 to 3789",
+  "2f04a939 (row 1290) - the queue card's head as a block with its identity pieces floated (one rule, three selectors) and the landing label's rule rewritten without the ellipsis: the pin moves 3791 to 3792, with the head and the title recorded as edited rules in ACCEPTED_EDITS",
   "09b3c147 (row 1276) - the bug page's second slice: 64 rules added, .bug-age renamed to .bug-checked",
   "02dd00aa (row 1275) - the reload chip's held face: 7 rules added, nothing removed",
 ];
@@ -609,7 +609,7 @@ export const ACCEPTED_EDITS = [
     sel: ".as-qpane .as-task-head",
     was: "align-items:baseline;gap:6px;min-width:0;",
     now: "display:flow-root;min-width:0;",
-    by: "3.30.1, row 1290 - the queue head as a block whose identity pieces float",
+    by: "3.30.2, row 1290 - the queue head as a block whose identity pieces float",
   },
   {
     // ROW 1284 put the title back on the head's first row, immediately after the status chip, and made it the head's
@@ -622,7 +622,7 @@ export const ACCEPTED_EDITS = [
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
     now: "display:block;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "3.30.1, row 1290 - the title as a block that wraps into the column under the identity chips",
+    by: "3.30.2, row 1290 - the title as a block that wraps into the column under the identity chips",
   },
   {
     // ROW 1286 put the provider's pooled turn figure beside the panel's row-write rate, and the two figures got fixed
