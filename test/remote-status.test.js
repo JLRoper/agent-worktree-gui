@@ -116,6 +116,62 @@ test("the pass after the window probes once and widens the window on a second fa
   assert.equal(entry.held, true);
 });
 
+test("every remote read is named while it runs: command, host, timeout and how it ended", () => {
+  // Queue row 1283: the boot's report could say `remoteMs 236203` and nothing else. The book this test drives is what
+  // makes the wait nameable - which project, which command, which host, which ceiling, and whether it timed out.
+  remoteStatus.reset();
+  let at = 1_700_000_000_000;
+  remoteStatus.configure({ clock: () => at, sink: () => {} });
+
+  // A read in flight answers with the command and the ceiling, before it has any duration.
+  remoteStatus.readStarted("fixture/one", { project: "one", kind: "heads", command: "git ls-remote --heads origin", host: "sefl-bitbucket", timeoutMs: 45000 });
+  let wait = remoteStatus.remoteWaitForProject("one");
+  assert.equal(wait.state, "in-flight");
+  assert.equal(wait.command, "git ls-remote --heads origin");
+  assert.equal(wait.host, "sefl-bitbucket");
+  assert.equal(wait.timeoutMs, 45000, "the ceiling the read was given, not one re-derived later");
+  assert.equal(wait.ms, 0);
+
+  // The PR list timing out: the state is `timeout`, the words are the abort's own, and the duration is the wait.
+  at += 20_000;
+  remoteStatus.readStarted("fixture/two", { project: "two", kind: "pr", command: "GET https://git.sefl.com/rest/api/1.0/projects/P/repos/r/pull-requests?state=ALL", host: "sefl-bitbucket", url: "https://git.sefl.com/x", timeoutMs: 20000 });
+  const finished = remoteStatus.readFinished("fixture/two", { kind: "pr", ok: false, reason: "The operation was aborted due to timeout" });
+  assert.equal(finished.state, "timeout");
+  assert.equal(finished.ms, 0, "started and finished at the same instant of the virtual clock");
+  wait = remoteStatus.remoteWaitForProject("two");
+  assert.equal(wait.state, "timeout");
+  assert.equal(wait.timeoutMs, 20000);
+  assert.match(wait.reason, /aborted due to timeout/);
+  assert.match(wait.command, /^GET /);
+
+  // An answer is named too, and it is the least interesting entry in the snapshot.
+  remoteStatus.readStarted("fixture/three", { project: "three", kind: "heads", command: "git ls-remote --heads origin", host: "github", timeoutMs: 45000 });
+  at += 850;
+  remoteStatus.readFinished("fixture/three", { kind: "heads", ok: true });
+  assert.equal(remoteStatus.remoteWaitForProject("three").state, "answered");
+  assert.equal(remoteStatus.remoteWaitForProject("three").ms, 850);
+
+  // When a project made both reads, the one still out (or the one that failed) is the one named: an answered heads
+  // list must not hide a PR list that timed out.
+  remoteStatus.readStarted("fixture/two", { project: "two", kind: "heads", command: "git ls-remote --heads origin", host: "sefl-bitbucket", timeoutMs: 45000 });
+  remoteStatus.readFinished("fixture/two", { kind: "heads", ok: true });
+  assert.equal(remoteStatus.remoteWaitForProject("two").kind, "pr", "the timeout is the wait worth naming");
+  assert.equal(remoteStatus.readsFor("fixture/two").length, 2, "and both reads are still readable");
+
+  const book = remoteStatus.snapshot();
+  assert.ok(Array.isArray(book.reads) && book.reads.length >= 3, "the snapshot names the reads");
+  assert.ok(book.reads.every((r) => typeof r.command === "string" && r.command), "each with its command");
+  assert.ok(book.reads.some((r) => r.state === "timeout"), "the timeout is in the book the panel reads");
+
+  // The classifier: a timeout is its own state, a reset is the handshake's, anything else is an error.
+  assert.equal(remoteStatus.isTimeoutShape("The operation was aborted due to timeout"), true);
+  assert.equal(remoteStatus.readStateOf("Connection reset by peer"), "reset");
+  assert.equal(remoteStatus.readStateOf("remote: Repository not found"), "error");
+  assert.equal(remoteStatus.readStateOf(""), "error");
+  // A read with no project path records nothing rather than inventing a key.
+  assert.equal(remoteStatus.readStarted("", { project: "x", kind: "heads" }), null);
+});
+
 test("an answer clears the book, and a per-repo answer is never a reset shape", async () => {
   const { scheduler, calls } = harness({ answer: { flaky: "ok" } });
   await scheduler.fetchPass();
