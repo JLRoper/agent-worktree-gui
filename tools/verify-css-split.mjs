@@ -244,8 +244,13 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 //   one slice earlier, so it read 3717 rules against the sheets' 3778 until row 1276 re-measured it - a stale pin, not
 //   a lost rule: no rule of the pre-split file went missing, and .bug-age is gone from the tree by the landing's own
 //   test (test/bugs-ui.test.js asserts the age badge is gone).
+//   02dd00aa - the reload chip's held face. Seven rules in chrome.css: the held chip's amber face and the
+//   badge beside its sentence, the pinned chip's width and its downward release list, and the ring on the
+//   box that holds the draft. Nothing was removed, so the pin read 3687 against the sheets' 3694 until row
+//   1275 re-measured it.
 const PIN_REPINS = [
   "09b3c147 (row 1276) - the bug page's second slice: 64 rules added, .bug-age renamed to .bug-checked",
+  "02dd00aa (row 1275) - the reload chip's held face: 7 rules added, nothing removed",
 ];
 
 // `measure` is [{ sheet, keys, ... }] in load order. chart.css and blocks.css are the two sheets here the cut did
