@@ -1822,6 +1822,15 @@ let assistant = null;
 // panel's own worktree cut are wired; an event that arrives before then is not lost — the 10-second title sweep
 // emits again for any card that still has no name.
 let naming = null;
+// Declared before the job stream that feeds it, for the same reason as the three above — and for a harder one: the
+// job store's own constructor restores the persisted cards and measures the trees of the ones a restart cut off,
+// and a measured card's finalise/emit pair reaches the handler below DURING that construction, before the `const`
+// further down this file has run. A null here is the handler skipping what it cannot do yet, not a failure: the
+// boot pass at the descriptions' own creation and the held store's boot replay both run after this point and
+// cover the window. (Measured: two "Cannot access 'descriptions' before initialization" lines per boot, and the
+// same for `heldDraining` on any boot that finds a hold open.)
+let descriptions = null;
+let heldDrainReady = false;
 // The reader's held replies (state/held-replies.json): a message typed while its agent was still turning, stored
 // BEFORE any turn is accepted so a restart cannot drop it. Declared HERE because the job event stream below reads
 // `openCount()` on every settle, and an event can arrive while this file is still wiring itself up.
@@ -1844,15 +1853,17 @@ const jobs = new Jobs({
     guard("worktree naming", () => void naming?.consider(evt?.job));
     // A run that just arrived (or changed) is a new chance to learn what a tree was started to do: the earliest
     // brief in a tree is in this store, and a harvest is collapsed into one pass per couple of seconds.
-    guard("description harvest", () => descriptions.harvest());
+    guard("description harvest", () => descriptions?.harvest());
     // A settled turn is the moment a release request can be acted on — and only then: the request was recorded as the
     // run ended, and this sweep is a different pass of this process, never a step inside the run.
     guard("release sweep", () => scheduleReleaseSweep?.());
     // A turn that just ended is the moment the reply the reader held behind it goes out: the record is on disk
     // (lib/held-replies.js), the acceptance is the reply route's own (`startThreadReply`), and the claim makes the
     // page's drain and this panel's replay unable to start two turns for one hold. Cheap when nothing is held.
+    // Gated on `heldDrainReady`: a settle the store's own constructor reports lands before `drainHeldReplies`'
+    // dependencies exist, and the boot replay covers the window.
     guard("held drain", () => {
-      if (!isLiveJobStatus(evt?.job?.status) && heldReplies.openCount()) void drainHeldReplies({ why: "a turn settled" });
+      if (heldDrainReady && !isLiveJobStatus(evt?.job?.status) && heldReplies.openCount()) void drainHeldReplies({ why: "a turn settled" });
     });
     guard("assistant observation", () => assistant?.observe(evt));
   },
@@ -3240,6 +3251,10 @@ assistant = new Assistant({
   // delegated children the gateway keeps in `state.db`, which never reach a parent's run stream. Each row carries the
   // project it belongs to (see rowsWithProject), because the queue card draws that name.
   getRows: rowsWithProject,
+  // The row store's write counter (lib/store.js `generation`): the queue sweep reuses its last job/row snapshot
+  // while this and the job store's `revision` both stand still, instead of rebuilding the multi-megabyte replay
+  // fingerprint every tick (lib/assistant/queue-ops.js `sweepSignals`).
+  getRowsVersion: () => store.generation,
   getChildren: () => subagentRoster({ dbPath: path.join(hermesHome(), "state.db") }),
   spawner: spawnFeature.assistantSpawnRun,
   // The reader's per-tree owner store: WHO wakes on a tree is decided from this same record the row's owner cell
@@ -4245,7 +4260,7 @@ const treeNamesReady = seedTreeNamesAtBoot();
 const parents = new ParentBook({ file: config.parentsFile, onLog: log });
 const questions = new Questions({ file: config.stewardQuestionsFile });
 
-const descriptions = createDescriptions({
+descriptions = createDescriptions({
   getConfig: () => config,
   // The RAW maps, not list()/rowsFor(): the earliest brief in a tree needs `prompt` and `startedAt`,
   // which those projections trim on purpose.
@@ -4546,6 +4561,11 @@ async function sendHeldReply(entry, { by = "reader" } = {}) {
 // promise and never run again. That is measured: it is why the first draft of this never started a hold after a
 // settle.
 let heldDraining = null;
+// FROM HERE THE HELD DRAIN IS ARMED (see the `heldDrainReady` declaration above the job stream): every name
+// `drainHeldReplies` touches synchronously - the flag, the store, the job stream, the send route - exists by
+// this line, so a settle reported from here on drains for real, and the events reported during construction
+// were skipped by the gate above rather than failing against a declaration that had not run yet.
+heldDrainReady = true;
 // The last failure line written for a record. The clock runs every 2s while anything is open, and an unchanged
 // reason is not news: without this, one permanently failing record wrote 58,119 lines in a day (measured 2026-11-21).
 const heldFailureLogged = new Map();
