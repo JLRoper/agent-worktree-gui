@@ -2001,6 +2001,11 @@ button.btn-bugs:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px;
   min-width: 0;
 }
 .bug-promote .bug-input { flex: 1 1 200px; width: 100%; }
+/* THE DETAIL IS THE ROW'S LINE LIST, NOT A ONE-LINE NOTE (queue row 1286). The repro is written one step per line and
+   the pre-fill carries those lines; an input cannot hold them, so the control is a textarea and the label's word stays
+   on the first line. It resizes vertically, never sideways, so the form cannot widen the card. */
+.bug-promote-line.is-detail > label { align-items: flex-start; }
+.bug-promote .bug-detail-box { flex: 1 1 260px; width: 100%; min-height: 62px; line-height: 1.45; resize: vertical; }
 .bug-promote .bug-select { max-width: 220px; }
 .bug-promote .bug-input:focus,
 .bug-promote .bug-select:focus { outline: none; border-color: var(--blue); }

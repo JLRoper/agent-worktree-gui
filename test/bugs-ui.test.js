@@ -4,9 +4,8 @@
 // the captures at 1440 and 390. What this file pins is the half that DECIDES anything:
 //
 //   1. `bugOrder` is the store's order - severity rank, then age, then id - so a list cannot read two ways;
-//   2. `bugPrefill` turns an entry into the queue's own add fields, with the repro kept as steps on one line (the queue's
-//      detail is an input), and `bugPromoteBody` / `bugPromoteRecord` name the row and the assistant the second write
-//      needs;
+//   2. `bugPrefill` turns an entry into the queue's own add fields, with the repro kept as SEPARATE STEPS, one per line
+//      (queue row 1286), and `bugPromoteBody` / `bugPromoteRecord` name the row and the assistant the second write needs;
 //   3. the entry markup carries the repro verbatim in a pre, an anchor for a url link and a plain path for a file, the
 //      status select with the entry's state selected, and one promote action - replaced by the row it became once the
 //      entry is promoted;
@@ -87,10 +86,12 @@ test("the pre-fill is the entry's own words, and the queue body is the add route
   const { bugPrefill, bugPromoteBody, bugPromoteRecord } = build();
   const fields = bugPrefill(entry());
   assert.equal(fields.title, "the save button answers 404 on the second press");
+  // THE STEPS STAY SEPARATE ITEMS (queue row 1286): the body is one line, the repro is its own block, and every step
+  // keeps its own line and its own indentation - so the row a worker opens lists the steps rather than one sentence.
   assert.equal(
     fields.detail,
-    "first press saves; the second answers 404 - repro: 1. open /settings ; 2. press save ; 3. press save again ; -> 404",
-    "the repro keeps its steps on the queue's one-line detail",
+    "first press saves; the second answers 404\nrepro:\n1. open /settings\n2. press save\n3. press save again\n   -> 404",
+    "the repro keeps each step on its own line, under a repro heading",
   );
   assert.equal(fields.files, "", "files are not guessed from links");
 
@@ -198,7 +199,9 @@ test("the research body states the kind, names the anchor file and carries the b
   assert.deepEqual(body.files, ["public/board/bugs.js"], "the row names the file the anchor points at");
   assert.match(body.detail, /anchor: public\/board\/bugs\.js at 56620aa3f9d3 - quoted: const want = String\(current \|\| "open"\)\.toLowerCase\(\);/);
   assert.match(body.detail, /bug #1 in demo-repo/);
-  assert.match(body.detail, /repro: 1\. open \/settings ; 2\. press save/);
+  // The RESEARCH row keeps the same separate steps (queue row 1286): its repro block is the promote path's own.
+  assert.match(body.detail, /repro:\n1\. open \/settings\n2\. press save\n3\. press save again/);
+  assert.ok(!/ ; /.test(body.detail), "no step is joined to the next with a separator: each keeps its own line");
 
   const record = bugResearchRecord("demo-repo", entry(), { id: 4242 }, "assistant-2");
   assert.deepEqual(record, { project: "demo-repo", id: 1, researchRowId: 4242, researchRowAssistant: "assistant-2", by: "reader" });
@@ -238,14 +241,21 @@ test("the promote form is pre-filled from the entry, with the found-by assistant
   assert.match(html, /data-bug-promote-form="demo-repo" data-bug-id="1"/);
   assert.match(html, /<option value="assistant-2" selected>Assistant #2<\/option>/, "the finder's queue is the default");
   assert.match(html, /data-bug-promote-title="demo-repo" value="the save button answers 404 on the second press"/);
+  // THE DETAIL BOX IS A TEXTAREA (queue row 1286): an input cannot hold a line break, so a pre-filled repro would be
+  // flattened by the control before the reader ever pressed File the row.
+  assert.match(html, /<textarea[^>]*data-bug-promote-detail="demo-repo"[^>]*>/, "the detail is a textarea");
+  assert.ok(!/<input[^>]*data-bug-promote-detail/.test(html), "and not the one-line input it used to be");
+  assert.match(html, /<textarea[^>]*>first press saves; the second answers 404\s+repro:\s+1\. open \/settings/, "pre-filled with the body and the step list");
   assert.match(html, /data-bug-promote-file="demo-repo" data-bug-id="1"/);
 });
 
-// A local copy of the pre-fill, so the promoting fixture above is the same shape the page keeps.
+// A local copy of the pre-fill, so the promoting fixture above is the same shape the page keeps: the body on one line,
+// then a repro block with one step per line (queue row 1286).
 function bugPrefillOf(rec) {
+  const steps = rec.repro.split(/\r?\n/).map((l) => l.replace(/\s+$/, "")).filter((l) => l.trim());
   return {
     title: rec.title,
-    detail: `${rec.body} - repro: ${rec.repro.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(" ; ")}`,
+    detail: [rec.body, steps.length ? `repro:\n${steps.join("\n")}` : ""].filter(Boolean).join("\n"),
     files: "",
   };
 }

@@ -825,6 +825,14 @@ export const ACCEPTED_EDITS = [
     was: "color:var(--dimmer);",
     now: "flex:none;color:var(--dimmer);white-space:nowrap;",
     by: "88d26985, row 1218 - the age is a flex-none tail beside the clipped text",
+  },  {
+    // Row 1286: the queue card's detail span keeps its own lines. A promoted bug carries its repro as one step per line,
+    // and an inline span collapses those lines into one sentence; `pre-line` is the one property that keeps them, and it
+    // changes nothing for a detail written as one line. The rule already existed, so the split reads this as an edit.
+    sel: ".as-qpane .as-task-more-body .as-task-detail",
+    was: "font-family:inherit;color:var(--dim);",
+    now: "font-family:inherit;color:var(--dim);white-space:pre-line;",
+    by: "3.31.9, row 1286 - the queue card's detail keeps a promoted bug's repro steps on their own lines",
   },
 ];
 
@@ -1102,8 +1110,7 @@ export const ACCEPTED_REMOVALS = [
     sel: "#as-initiatives .init-arrow[disabled]",
     decls: "opacity:.4;cursor:not-allowed;",
     by: "2.27.13, row 1138 (3a777700) - the disabled ends ride .init-acts .init-mini[disabled], with the base .init-mini[disabled] for the cursor",
-  },
-];
+  },];
 
 // ---------------------------------------------------------------------------------------------
 // THE ORIGIN, as functions a suite can run
