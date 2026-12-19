@@ -1865,6 +1865,166 @@ button.btn-cleanup-drop-all:disabled { color: var(--dimmer); border-color: var(-
 .rules-form .rules-add { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rules-form .rules-add button { flex: 0 0 auto; }
 
+/* ---- the bugs chip, and the list it opens in the same grey strip -------------------------------------------- */
+/* The seventh chip of the second head line: a project's OPEN bug count, drawn at zero too, because it is the one
+   control that opens the per-repo bug list and a project with no bugs is where the first one gets filed. Amber once
+   anything is open (a finding waiting), blue while its bar is up, and dimmed while no count has been read yet. */
+button.btn-bugs {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font: 10.5px/1.6 var(--mono);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #20242c;
+  color: var(--dimmer);
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.btn-bugs.has-bugs { color: #e8c07a; border-color: #5a4520; background: #241d10; }
+button.btn-bugs.no-count { opacity: .7; }
+button.btn-bugs:hover { color: var(--text); border-color: #3a4250; }
+button.btn-bugs.is-open { color: #cfe6ff; border-color: #3b5680; background: #1b2534; }
+button.btn-bugs:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px; }
+
+/* The list is a column at every width: the line, the two tools, the one-line route hint, then the entries. The band
+   is the same `.host-form` grey the other bars wear, so the strip reads as one strip whatever is open in it. */
+.bugs-form { flex-direction: column; align-items: stretch; gap: 6px; }
+.bugs-form .host-line { max-width: none; min-width: 0; }
+.bugs-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bugs-tools button { flex: 0 0 auto; }
+.bugs-reading { font: 10.5px var(--mono); }
+.bugs-hint { font-size: 10.5px; overflow-wrap: anywhere; }
+.bugs-list { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.bug-empty { font: 11px var(--mono); }
+
+/* One entry. The summary is the line a reader scans: severity, title, status, the row it became, its age. The body
+   holds what an entry is for: the repro verbatim, the links, and the two controls. */
+.bug-entry {
+  border: 1px solid var(--line);
+  border-left: 3px solid #3a4250;
+  border-radius: 6px;
+  background: var(--surface);
+  min-width: 0;
+}
+.bug-entry > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 9px;
+  cursor: pointer;
+  list-style: none;
+  min-width: 0;
+}
+.bug-entry > summary::-webkit-details-marker { display: none; }
+.bug-entry > summary::before { content: "\25b8"; color: var(--dimmer); font-size: 11px; }
+.bug-entry[open] > summary::before { content: "\25be"; }
+.bug-entry > summary:hover { background: var(--hover); }
+.bug-entry .bug-title { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.bug-entry .bug-sev {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font: 10px/1.6 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--dimmer);
+}
+.bug-entry.sev-blocker { border-left-color: var(--red); }
+.bug-entry.sev-blocker .bug-sev { color: #f2a4a0; border-color: #6b2a2a; background: #2a1618; }
+.bug-entry.sev-bug { border-left-color: var(--amber); }
+.bug-entry.sev-bug .bug-sev { color: #e8c07a; border-color: #5a4520; background: #241d10; }
+.bug-entry.sev-clunky { border-left-color: var(--blue); }
+.bug-entry.sev-clunky .bug-sev { color: #a8cdf2; border-color: #2c4560; background: #141f2c; }
+.bug-entry.sev-idea { border-left-color: #6b7686; }
+.bug-entry .bug-status {
+  flex: 0 0 auto;
+  font: 10.5px var(--mono);
+  color: var(--dim);
+}
+.bug-entry.status-open .bug-status { color: #e8c07a; }
+.bug-entry.status-fixed .bug-status { color: #9fd7b4; }
+.bug-entry.status-promoted .bug-status { color: #a8cdf2; }
+.bug-entry.status-wontfix .bug-status { color: var(--dimmer); }
+.bug-entry .bug-rowref { flex: 0 0 auto; font-size: 10.5px; color: #a8cdf2; }
+.bug-entry .bug-age { flex: 0 0 auto; font-size: 10.5px; }
+.bug-entry .bug-body { padding: 2px 9px 9px 22px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.bug-entry .bug-said { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.bug-entry .bug-label { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--dimmer); }
+.bug-entry .bug-repro { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bug-entry .bug-repro pre {
+  margin: 0;
+  padding: 6px 8px;
+  background: #0c0f14;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 11px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+}
+.bug-entry .bug-meta { font-size: 10.5px; overflow-wrap: anywhere; }
+.bug-entry .bug-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.bug-entry .bug-link { font: 10.5px var(--mono); color: #8fbfe8; overflow-wrap: anywhere; }
+.bug-entry .bug-path { color: var(--dimmer); }
+.bug-entry .bug-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bug-entry .bug-status-field { display: flex; align-items: center; gap: 5px; font: 10.5px var(--mono); color: var(--dimmer); }
+.bug-entry .bug-done { font-size: 10.5px; color: #a8cdf2; }
+
+/* The promote form: the queue's own add fields, pre-filled. At 390 every line wraps to its own row and the two
+   controls sit under the fields, which is the same shape the queue pane's add form takes there. */
+.bug-promote {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid #3b5680;
+  border-radius: 6px;
+  background: #141a24;
+  min-width: 0;
+}
+.bug-promote-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.bug-promote-line > label { display: flex; align-items: center; gap: 5px; font: 10.5px var(--mono); color: var(--dimmer); min-width: 0; }
+.bug-promote-line .bug-grow { flex: 1 1 260px; }
+.bug-promote .bug-select,
+.bug-promote .bug-input {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
+  font: 11px var(--mono);
+  min-width: 0;
+}
+.bug-promote .bug-input { flex: 1 1 200px; width: 100%; }
+.bug-promote .bug-select { max-width: 220px; }
+.bug-promote .bug-input:focus,
+.bug-promote .bug-select:focus { outline: none; border-color: var(--blue); }
+.bug-promote-actions { gap: 8px; }
+.bug-promote .bug-note { font-size: 10.5px; overflow-wrap: anywhere; }
+.bug-promote .bug-err { font: 10.5px var(--mono); color: var(--red); overflow-wrap: anywhere; }
+.bug-err:empty { display: none; }
+
+/* 640 and below is the phone card, and 390 is the width the reader measured: the head's chips already wrap, and here
+   the entry drops the age to its own line and the two controls take a line each rather than sharing one. */
+@media (max-width: 640px) {
+  .bugs-form { padding: 6px 9px; }
+  .bug-entry > summary { gap: 5px; }
+  .bug-entry .bug-title { flex: 1 1 100%; order: 2; }
+  .bug-entry .bug-age { order: 3; }
+  .bug-entry .bug-body { padding: 2px 8px 8px 8px; }
+  .bug-entry .bug-actions { align-items: stretch; }
+  .bug-entry .bug-status-field { flex: 1 1 100%; }
+  .bug-entry .bug-promote-open { flex: 1 1 100%; }
+  .bug-promote-line .bug-grow { flex: 1 1 100%; }
+  .bug-promote-actions button { flex: 1 1 auto; }
+}
+
 /* ---- the table's structure, cells and rows, moved out of public/chart.css ------------------------
    chart.css is the worktree chart's sheet, and the chart is the age column: the ring that fills
    toward the next read, its figure, and the legend under the table. Everything else it carried was

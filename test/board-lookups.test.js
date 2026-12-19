@@ -38,6 +38,7 @@ ${page("public/board/row-order.js")}
 ${page("public/render-projects.js")}
 ${page("public/render-jobs.js")}
 ${page("public/board-scaffold.js")}
+${page("public/board/bugs.js")}
 ${page("public/board/anchor.js")}
 ${page("public/app.js")}`;
 
@@ -209,6 +210,7 @@ const chipStubs = {
   refreshTurnoverChip: () => {},
   refreshGateChip: () => {},
   refreshLandingChip: () => {},
+  refreshBugsChip: () => {},
   refreshCleanupUi: () => {},
 };
 const chipCalls = [
