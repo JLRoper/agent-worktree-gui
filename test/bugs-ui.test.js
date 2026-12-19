@@ -1,0 +1,203 @@
+// THE BUG LIST'S PAGE HALF, sliced out of public/board/bugs.js and driven against fixtures.
+//
+// The browser gestures (the press, the select, the form's write) are proved by the panel's own end-to-end walk and by
+// the captures at 1440 and 390. What this file pins is the half that DECIDES anything:
+//
+//   1. `bugOrder` is the store's order - severity rank, then age, then id - so a list cannot read two ways;
+//   2. `bugPrefill` turns an entry into the queue's own add fields, with the repro kept as steps on one line (the queue's
+//      detail is an input), and `bugPromoteBody` / `bugPromoteRecord` name the row and the assistant the second write
+//      needs;
+//   3. the entry markup carries the repro verbatim in a pre, an anchor for a url link and a plain path for a file, the
+//      status select with the entry's state selected, and one promote action - replaced by the row it became once the
+//      entry is promoted;
+//   4. the chip counts OPEN only, and the bar draws the open count, the total and the one-line create call a worker brief
+//      quotes.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { sliceRegions } from "../tools/panel-testkit.mjs";
+
+const source = readFileSync(new URL("../public/board/bugs.js", import.meta.url), "utf8");
+const region = sliceRegions(source, "the bugs section");
+
+const esc = (s) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+// The page's own age formatter, cut down to the one fact the markup carries: it is never empty.
+const relTime = () => "3h";
+
+const build = () => {
+  const pageState = { projects: new Map([["demo-repo", { name: "demo-repo" }]]), bugs: undefined };
+  const api = new Function(
+    "esc",
+    "relTime",
+    "state",
+    "barsOf",
+    `${region}
+return { bugState, bugRank, bugOrder, bugCountsOf, bugOpenCount, bugChipSig, bugChipHtml, bugChipTitle, bugSeverityLabel,
+  bugLinkHtml, bugFoundLine, bugStatusOptions, bugPrefill, bugPromoteBody, bugPromoteRecord, bugEntryHtml, bugPromoteHtml,
+  bugsBarHtml, bugsBarOpen, BUG_SEVERITIES };`,
+  )(esc, relTime, pageState, (name) => (name === "demo-repo" ? ["bugs"] : []));
+  return { ...api, pageState };
+};
+
+const entry = (over = {}) => ({
+  id: 1,
+  project: "demo-repo",
+  title: "the save button answers 404 on the second press",
+  body: "first press saves; the second answers 404",
+  repro: "1. open /settings\n2. press save\n3. press save again\n   -> 404",
+  severity: "blocker",
+  status: "open",
+  found_by: { assistant: "assistant-2", row: "1248", thread: "wtgui-x", jobId: null },
+  found_at: { at: "2026-12-19T01:00:00.000Z", commit: "56620aa3f9d3", build: "3.24.2" },
+  links: [
+    { label: "the capture", url: "https://example.invalid/capture.png", path: null },
+    { label: "report", url: null, path: "docs/reports/second-press.html" },
+  ],
+  rowId: null,
+  rowAssistant: null,
+  createdAt: "2026-12-19T01:00:00.000Z",
+  updatedAt: "2026-12-19T01:00:00.000Z",
+  ...over,
+});
+
+test("the page's order is the store's order: severity, then age, then id", () => {
+  const { bugOrder } = build();
+  const list = [
+    { id: 4, severity: "idea", createdAt: "2026-01-01T00:00:00.000Z" },
+    { id: 3, severity: "clunky", createdAt: "2026-01-03T00:00:00.000Z" },
+    { id: 2, severity: "blocker", createdAt: "2026-02-01T00:00:00.000Z" },
+    { id: 1, severity: "blocker", createdAt: "2026-01-01T00:00:00.000Z" },
+    { id: 5, severity: "nonsense", createdAt: "2025-01-01T00:00:00.000Z" },
+  ];
+  assert.deepEqual(bugOrder(list).map((b) => b.id), [1, 2, 3, 4, 5], "an unknown severity sorts last, never above a blocker");
+});
+
+test("the pre-fill is the entry's own words, and the queue body is the add route's", () => {
+  const { bugPrefill, bugPromoteBody, bugPromoteRecord } = build();
+  const fields = bugPrefill(entry());
+  assert.equal(fields.title, "the save button answers 404 on the second press");
+  assert.equal(
+    fields.detail,
+    "first press saves; the second answers 404 - repro: 1. open /settings ; 2. press save ; 3. press save again ; -> 404",
+    "the repro keeps its steps on the queue's one-line detail",
+  );
+  assert.equal(fields.files, "", "files are not guessed from links");
+
+  const body = bugPromoteBody("demo-repo", entry(), { ...fields, files: "lib/a.js, public/b.js", assistant: "assistant-2" });
+  assert.deepEqual(body, {
+    assistantId: "assistant-2",
+    action: "add",
+    by: "the bug list",
+    project: "demo-repo",
+    title: fields.title,
+    detail: fields.detail,
+    files: ["lib/a.js", "public/b.js"],
+  });
+
+  const record = bugPromoteRecord("demo-repo", entry(), { id: 1249 }, "assistant-2");
+  assert.deepEqual(record, { project: "demo-repo", id: 1, status: "promoted", rowId: 1249, rowAssistant: "assistant-2", by: "reader" });
+});
+
+test("one entry: the repro verbatim, the links, the status control and the one promotion", () => {
+  const { bugEntryHtml } = build();
+  const html = bugEntryHtml("demo-repo", entry(), { promoting: null, busy: false, assistants: [{ id: "assistant-2", name: "Assistant #2" }] });
+  assert.match(html, /^<details class="bug-entry sev-blocker status-open" data-bug-id="1"/);
+  assert.match(html, /<span class="bug-sev">blocker<\/span>/);
+  assert.match(html, /the save button answers 404 on the second press/);
+  assert.ok(html.includes("1. open /settings\n2. press save\n3. press save again\n   -&gt; 404"), "the repro is in a pre, verbatim");
+  assert.match(html, /<a class="bug-link" href="https:\/\/example\.invalid\/capture\.png"/);
+  assert.match(html, /<span class="bug-link bug-path mono"[^>]*>report: docs\/reports\/second-press\.html<\/span>/, "a path is drawn, never fetched");
+  assert.match(html, /found by assistant-2 under row 1248 on 56620aa3f9d3 build 3\.24\.2/);
+  assert.match(html, /data-bug-status="demo-repo" data-bug-id="1"/);
+  assert.match(html, /<option value="open" selected>open<\/option>/, "the entry's own state is the selected one");
+  for (const state of ["open", "fixed", "wontfix", "promoted"]) assert.ok(html.includes(`<option value="${state}"`), `the control offers ${state}`);
+  assert.match(html, /data-bug-promote="demo-repo" data-bug-id="1"/);
+  assert.match(html, /Promote to a row/);
+  assert.doesNotMatch(html, /data-bug-promote-form/, "the form is closed until the action is pressed");
+});
+
+test("a promoted entry names the row it became, and offers no second promotion", () => {
+  const { bugEntryHtml } = build();
+  const html = bugEntryHtml("demo-repo", entry({ status: "promoted", rowId: "1249", rowAssistant: "assistant-2" }));
+  assert.match(html, /row 1249 in assistant-2/, "the summary carries the row");
+  assert.match(html, /promoted: row 1249/);
+  assert.doesNotMatch(html, /data-bug-promote="demo-repo"/, "one promotion, and no second one");
+  assert.doesNotMatch(html, /data-bug-promote-form/);
+});
+
+test("an entry with no repro says so rather than pretending it has steps", () => {
+  const { bugEntryHtml } = build();
+  const html = bugEntryHtml("demo-repo", entry({ repro: "" }));
+  assert.match(html, /the finder wrote no steps - ask for them before promoting this one/);
+  assert.doesNotMatch(html, /<pre class="mono"><\/pre>/);
+});
+
+test("the promote form is pre-filled from the entry, with the found-by assistant selected", () => {
+  const { bugEntryHtml, bugState } = build();
+  bugState().assistants = [
+    { id: "assistant-1", name: "Assistant #1" },
+    { id: "assistant-2", name: "Assistant #2" },
+  ];
+  const html = bugEntryHtml("demo-repo", entry(), { promoting: { project: "demo-repo", id: 1, fields: bugPrefillOf(entry()) } });
+  assert.match(html, /data-bug-promote-form="demo-repo" data-bug-id="1"/);
+  assert.match(html, /<option value="assistant-2" selected>Assistant #2<\/option>/, "the finder's queue is the default");
+  assert.match(html, /data-bug-promote-title="demo-repo" value="the save button answers 404 on the second press"/);
+  assert.match(html, /data-bug-promote-file="demo-repo" data-bug-id="1"/);
+});
+
+// A local copy of the pre-fill, so the promoting fixture above is the same shape the page keeps.
+function bugPrefillOf(rec) {
+  return {
+    title: rec.title,
+    detail: `${rec.body} - repro: ${rec.repro.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(" ; ")}`,
+    files: "",
+  };
+}
+
+test("the chip counts open only, and says when its count has not been read", () => {
+  const { bugState, bugChipHtml, bugOpenCount } = build();
+  const before = bugChipHtml("demo-repo");
+  assert.match(before, /bugs: \?/, "no read yet is an honest question mark, not a zero");
+  assert.match(before, /no-count/);
+
+  bugState().counts = new Map([["demo-repo", { open: 2, total: 5, promoted: 1, fixed: 2, wontfix: 0 }]]);
+  bugState().countsAt = Date.now();
+  assert.equal(bugOpenCount("demo-repo"), 2);
+  const after = bugChipHtml("demo-repo");
+  assert.match(after, /bugs: 2/);
+  assert.match(after, /has-bugs/);
+  assert.match(after, /aria-expanded="true"/, "the bar is open in this fixture's bar list");
+  assert.match(after, /2 open, 5 in the list, 1 promoted to rows, 2 fixed/);
+});
+
+test("the bar draws the line, the entries in order, and the one-line create call", () => {
+  const { bugState, bugsBarHtml } = build();
+  bugState().counts = new Map([["demo-repo", { open: 2, total: 3 }]]);
+  bugState().views.set("demo-repo", {
+    loading: false,
+    error: "",
+    entries: [
+      entry({ id: 1, severity: "blocker", title: "the blocker" }),
+      entry({ id: 2, severity: "clunky", title: "the clunky one" }),
+      entry({ id: 3, severity: "idea", title: "the idea" }),
+    ],
+  });
+  const html = bugsBarHtml("demo-repo");
+  assert.match(html, /data-bugs-bar="demo-repo"/);
+  assert.match(html, /2 open, 3 in the list - severity first, then age/);
+  assert.match(html, /POST \/api\/bugs \{project, title, body, repro, severity, found_by\}/);
+  const order = [...html.matchAll(/<details class="bug-entry[^"]*" data-bug-id="(\d+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, ["1", "2", "3"]);
+  assert.match(html, /data-bugs-reload="demo-repo"/);
+  assert.match(html, /data-bugs-close="demo-repo"/);
+});
+
+test("a project with no list draws nothing, so a closed bar leaves no band", () => {
+  const { bugsBarHtml } = build();
+  assert.equal(bugsBarHtml("another-repo"), "");
+});

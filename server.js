@@ -164,6 +164,10 @@ import { InitiativeTags } from "./lib/initiative-tags.js";
 // and each initiative's own order. The initiative pane reads its subset from it, so the two surfaces cannot drift.
 import { Links, migrateLinksOnBoot } from "./lib/links.js";
 import { LINKS_PATH, createLinksRoutes } from "./routes/links.js";
+// The per-repo bug list (lib/bugs.js): one file per project under the state directory, written by any agent and
+// readable by the page. routes/bugs.js owns the wire shape; the store owns the order, the ids and the refusals.
+import { Bugs } from "./lib/bugs.js";
+import { BUGS_PATH, createBugRoutes } from "./routes/bugs.js";
 import { INITIATIVES_PATH, createInitiativesRoutes } from "./routes/initiatives.js";
 // The waves of work: an ordered, gated group of tasks inside one initiative (lib/waves.js), in their own store
 // keyed by initiative id. This slice is a READ: the lane in the Initiatives tab, and one GET beside it.
@@ -3040,6 +3044,9 @@ const initiativeTags = new InitiativeTags({ file: config.initiativeTagsFile, log
 // THE BOARD-WIDE LINKS REGISTRY, built before the initiatives because the initiative store delegates its links section
 // to it. One row per normalised url, each carrying the initiatives it belongs to and their own order.
 const links = new Links({ file: config.linksFile, log });
+// THE PER-REPO BUG LIST, one file per project in its own directory under the state store. It shares nothing with the
+// queue: a bug is an observation, and only the reader promoting one files a row, through the queue's own add route.
+const bugs = new Bugs({ dir: path.join(config.stateDir, "bugs"), log });
 const initiatives = new Initiatives({ file: config.initiativesFile, log, tags: initiativeTags, links });
 // THE ONE-TIME FOLD, dry run first and then applied: every initiative's per-initiative links become records in the
 // registry, keyed by normalised url, with the per-initiative order kept. `migratedFrom` makes a second boot a no-op;
@@ -3461,6 +3468,24 @@ const PREFIX_MOUNTS = [
         dropInitiativesView();
         broadcastSnapshot();
       },
+      log,
+    }),
+  },
+  // The per-repo bug list (routes/bugs.js): the header's counts read, one project's entries, the create and the
+  // update. ONE mount covers both paths, because /api/bugs/update starts with /api/bugs and the module's own match
+  // decides which of its four answers a request gets. The store is this file's, the roster a promotion may name is
+  // the assistant manager's, and the board's project names travel in so a create can say whether the project is one
+  // this panel scans.
+  {
+    prefix: BUGS_PATH,
+    handles: createBugRoutes({
+      bugs,
+      assistants: () => (assistant && Array.isArray(assistant.assistants) ? assistant.assistants : []),
+      projectKnown: (name) => projectsOf(registry).some((project) => String(project?.name || "") === String(name || "")),
+      getConfig: () => config,
+      sendJson,
+      readBody,
+      authorised,
       log,
     }),
   },

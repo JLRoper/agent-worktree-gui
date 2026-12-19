@@ -625,7 +625,7 @@ function projectSection(name) {
     </div>
     <div class="project-head meta-line">
       <span class="mono dim">${mainLine}</span><span class="spacer"></span>${tip}
-      <span class="dimmer mono">${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
+      <span class="dimmer mono">${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${bugChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
     </div>
     ${projectBarsHtml(name)}
     <div class="wt-scroll">
@@ -672,6 +672,10 @@ function refreshChips(name) {
   // The cleanup chip is the fifth of that line and holds the last answer the server sent, so a repaint of the strip
   // is where a phase that moved while the reader was elsewhere is redrawn.
   refreshCleanupUi(name);
+  // The bugs chip is in that same line, and its count is a store another tab (or an agent, through the route) can
+  // write at any moment, so the strip's repaint asks the cheap counts read for it. loadBugCounts throttles itself.
+  if (typeof refreshBugsChip === "function") refreshBugsChip(name);
+  if (typeof loadBugCounts === "function") void loadBugCounts();
   // The chart's arrow (top-N collapse) depends on the same rows, so it is refreshed from the same place.
   refreshTopToggle(name);
   // The header's ? panel is body-level, and this is the repaint path: an open panel follows the NEW button of this
