@@ -454,6 +454,10 @@ function applySnapshotPanes(data) {
   // sparkline are painted from HERE, so a series the panel recorded before this tab opened is drawn on its first
   // paint. A delta frame carries no stats, and the guard keeps the last series it had.
   if (data.stats) state.stats = { ...(state.stats || {}), ...data.stats };
+  // THE PROVIDER'S PACE, SERVED BESIDE THE JOBS (lib/turn-latency.js poolTurnLatency, queue row 1286): median and p95
+  // of the live runs' completed turn gaps, with the count of turns behind them. The header prints THIS and computes
+  // nothing of its own, so the figure on the bar is the one the panel measured over the cards it served.
+  if (data.turnLatencyPool) state.turnLatencyPool = data.turnLatencyPool;
   if (Array.isArray(data.scanRoots)) state.scanRoots = data.scanRoots;
   if (data.spawn) {
     state.spawn = data.spawn;
