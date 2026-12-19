@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.31.9 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.31.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1220 releases from v0.1.0 (2026-10-20) to v3.31.9 (2026-12-19), 4222 commits between the tags. Every release is anchored by an
+1221 releases from v0.1.0 (2026-10-20) to v3.31.10 (2026-12-19), 4226 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.31.10 — 2026-12-19 · 4 commits
+
+[`5bbc7d7`](https://github.com/JLRoper/agent-worktree-gui/commit/5bbc7d73a6c6c34abd202724cc27e8df9ae16ae2) · [compare v3.31.9...v3.31.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.9...v3.31.10)
+
+### Fixed
+
+- fix(panel): claim NORMAL priority at boot and measure what it changes (row 1293) ([`29d5c4e`](https://github.com/JLRoper/agent-worktree-gui/commit/29d5c4eaa37beb62de8020a9d720463d7b89a665))
+
+### Performance
+
+- perf(assistant): a quiet sweep reuses its basis; boot TDZ defers ([`94649b9`](https://github.com/JLRoper/agent-worktree-gui/commit/94649b96a636b7e30783cfb8bb3e186b27130988))
+
+### Docs & tests
+
+- docs: render the changelog - 1220 releases ([`12452a2`](https://github.com/JLRoper/agent-worktree-gui/commit/12452a233bb17654cf0f27b207aba86e9649f5a2))
+
+### Other
+
+- chore: 3.31.10 - the version this landing carries ([`5bbc7d7`](https://github.com/JLRoper/agent-worktree-gui/commit/5bbc7d73a6c6c34abd202724cc27e8df9ae16ae2))
 
 ## v3.31.9 — 2026-12-19 · 2 commits
 
