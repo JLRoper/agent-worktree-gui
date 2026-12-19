@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1283 - the boot's long pole: what the four 21.47 s projects waited on</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1283 - the boot's long pole: what the four 21.47 s projects actually waited on</h1>
+<p class="sub">agent-worktree-gui. Measured against base <code>0998066d</code> (package.json 3.27.2), the live panel's 05:11:09Z boot - the first carrying row 1278's reconcile fix - and the same pass driven by probe on the base tree and on this branch. The branch is <code>20261219_0031_ASSISTANT-3_bootSLongPoleNowRemotePhase236SSummed</code>; the numbers below are the ones that branch reports, not a projection.</p>
+
+<div class="cards">
+  <div class="card"><b>139.0 s</b><span>the 05:11 boot (bootMs 138977)</span></div>
+  <div class="card"><b>236,203 ms</b><span>remote phase, SUMMED over 8 projects</span></div>
+  <div class="card"><b>21,472 ms</b><span>the worst project (fleet-kafka)</span></div>
+  <div class="card"><b>15,483 ms</b><span>of that, parked on the loop</span></div>
+</div>
+
+<h2>1. The claim, and what the numbers say instead</h2>
+<p>The row's reading was that four projects landing within 6 ms of 21.47 s is a timeout, not work, and that the long pole is therefore the remote phase. The first half is right: four lanes do not do the same work to the millisecond. The second half is not what the log shows, and the difference matters, because it decides whether loosening a timeout would buy anything (it would not) or whether the boot has to stop waiting (it does).</p>
+<p>All four projects made <b>no remote read at all</b> in that boot. Their own phase split, from the boot timing line, is:</p>
+<pre>boot timing: mapped 26 project(s), read 8 recent, 0 row scan(s) (294 deferred), 294 tree(s),
+8 remote-answer set(s) in 139.0s - meta 9969ms / reconcile 41282ms / board 0ms / remote 236203ms / rows 2ms;
+208 slice(s); slowest: fleet-kafka 21472ms [meta 9965 reconcile 3654 board 0 remote 0 rows 0 n=0] |
+sales-citdev-POC 21471ms [meta 0 reconcile 5983 board 0 remote 0 rows 0 n=0] |
+java-ruleset 21466ms [meta 1 reconcile 5983 board 0 remote 0 rows 0 n=0] |
+python-ruleset 21466ms [meta 0 reconcile 5984 board 0 remote 0 rows 0 n=0] |
+kafka-topic-workspace 21465ms [meta 1 reconcile 5983 board 0 remote 0 rows 0 n=0] |
+Menu 21464ms [meta 0 reconcile 5978 board 0 remote 0 rows 0 n=0] |
+oauth2-multi 19667ms [meta 0 reconcile 0 board 0 remote 16460 rows 1 n=0] |
+n8n-pipelines 19667ms [meta 0 reconcile 0 board 0 remote 16461 rows 0 n=0]</pre>
+<p class="muted">Source: the panel's own log, <code>~/.wag/logs/server.out.log.20261219T053022930Z-41dfd1dd</code> line 138, written at 05:13:36 by lib/scheduler-lifecycle.js:207.</p>
+
+<table>
+  <thead><tr><th>project</th><th>total ms</th><th>meta</th><th>reconcile</th><th>remote</th><th>rows</th><th>unaccounted</th><th>remote read made</th></tr></thead>
+  <tbody>
+    <tr><td>fleet-kafka</td><td class="n">21472</td><td class="n">9965</td><td class="n">3654</td><td class="n">0</td><td class="n">0</td><td class="n">7853</td><td>no</td></tr>
+    <tr><td>sales-citdev-POC</td><td class="n">21471</td><td class="n">0</td><td class="n">5983</td><td class="n">0</td><td class="n">0</td><td class="n">15488</td><td>no</td></tr>
+    <tr><td>java-ruleset</td><td class="n">21466</td><td class="n">1</td><td class="n">5983</td><td class="n">0</td><td class="n">0</td><td class="n">15482</td><td>no</td></tr>
+    <tr><td>python-ruleset</td><td class="n">21466</td><td class="n">0</td><td class="n">5984</td><td class="n">0</td><td class="n">0</td><td class="n">15482</td><td>no</td></tr>
+    <tr><td>kafka-topic-workspace</td><td class="n">21465</td><td class="n">1</td><td class="n">5983</td><td class="n">0</td><td class="n">0</td><td class="n">15481</td><td>no</td></tr>
+    <tr><td>Menu</td><td class="n">21464</td><td class="n">0</td><td class="n">5978</td><td class="n">0</td><td class="n">0</td><td class="n">15486</td><td>no</td></tr>
+    <tr><td>oauth2-multi</td><td class="n">19667</td><td class="n">0</td><td class="n">0</td><td class="n">16460</td><td class="n">1</td><td class="n">3207</td><td>yes (timed out)</td></tr>
+    <tr><td>n8n-pipelines</td><td class="n">19667</td><td class="n">0</td><td class="n">0</td><td class="n">16461</td><td class="n">0</td><td class="n">3206</td><td>yes (timed out)</td></tr>
+  </tbody>
+</table>
+<p>A lane's total minus its phases is time it spent <b>between</b> them, which on this pass is the turns of the loop it awaited (<code>passBudget().take({force:true})</code> at every phase boundary, lib/scheduler-passes.js:172, 273, 340) plus the store bookkeeping between them. The four projects whose unaccounted time is ~15.5 s made no network call in that window at all.</p>
+
+<h2>2. The cause of the 15.5 s: the host descheduled the process, and the lanes resumed together</h2>
+<p>The same log carries the panel's loop sampler (lib/loop-lag.js), and inside that boot it recorded five multi-second gaps labelled <code>descheduled</code> with the process's own CPU at 3 to 24 percent of the gap:</p>
+<pre>05:11:17 warn event loop stalled 7635ms (descheduled, cpu 24%, activity: full pass (boot))
+05:11:21 warn event loop stalled 2858ms (descheduled, cpu 8%,  activity: full pass (boot))
+05:11:36 warn event loop stalled 12064ms (descheduled, cpu 5%, activity: full pass (boot))
+05:12:27 warn event loop stalled 28936ms (descheduled, cpu 3%, activity: full pass (boot))
+05:12:56 warn event loop stalled 13818ms (descheduled, cpu 7%, activity: full pass (boot))</pre>
+<p class="muted">Same file, lines 17 to 95. "descheduled" is the sampler's label for a gap where the process consumed no CPU: it was not running, not busy (lib/loop-lag.js:16).</p>
+<p>The four gone quiet at one phase boundary and resumed together. Their reconcile figures say it: three of them took 5,983 ms and Menu 5,978 ms, and those are within 5 ms of each other too, because a lane parked on a turn does not advance until the process is scheduled again. The arithmetic for sales-citdev-POC is <b>21,471 ms total = 0 ms meta + 5,983 ms reconcile + ~15,488 ms parked on the loop</b>; the 12,064 ms deschedule starting at 05:11:36 sits inside that window.</p>
+<div class="note badbox"><p><b>The 21.5 s was not a timeout.</b> A timeout has a ceiling and a caller: it would appear in the remote column (as oauth2-multi's 16,460 ms and n8n-pipelines' 16,461 ms do), or in the row phase, or in a <code>failed</code> line naming a command. None of the four has any of those. Their figure is wall clock inflated by the host, and the four landing within 6 ms of each other is the signature of a shared freeze, not of a shared timeout.</p></div>
+
+<h2>3. What the remote phase's own log DID name: a 20,000 ms abort on git.sefl.com</h2>
+<p>The remote phase is two network reads per project and one local read. The log named the first two writing their own failures, and the ceiling each was given is fixed in the code:</p>
+<table>
+  <thead><tr><th>read</th><th>command</th><th>host</th><th>timeout</th><th>how it ends in the log</th></tr></thead>
+  <tbody>
+    <tr><td>remote heads</td><td><code>git ls-remote --heads origin</code></td><td>sefl-bitbucket (git.sefl.com)</td><td class="n">45000 ms</td><td>silent on failure (the branch cell reads "unverified")</td></tr>
+    <tr><td>PR index</td><td><code>GET https://git.sefl.com/rest/api/1.0/projects/&lt;KEY&gt;/repos/&lt;slug&gt;/pull-requests?state=ALL</code></td><td>sefl-bitbucket</td><td class="n">20000 ms</td><td><code>The operation was aborted due to timeout</code></td></tr>
+    <tr><td>local refs</td><td><code>git for-each-ref</code> (upstreams, refs/remotes)</td><td>none</td><td class="n">pool job</td><td>local, no network</td></tr>
+  </tbody>
+</table>
+<pre>05:11:54 warn PR list for oauth2-multi (sefl-bitbucket) failed: The operation was aborted due to timeout
+05:11:54 host sefl-bitbucket is not answering (2 failing call(s): The operation was aborted due to timeout) - held back 1 min
+05:11:54 warn PR list for n8n-pipelines (sefl-bitbucket) failed: The operation was aborted due to timeout
+05:12:30 warn PR list for optym-transmission-multi (sefl-bitbucket) failed: The operation was aborted due to timeout
+05:12:30 warn PR list for seflwebbl (sefl-bitbucket) failed: The operation was aborted due to timeout
+05:12:30 warn PR list for n8n-kubernetes.citdev-2026-12-09 (sefl-bitbucket) failed: The operation was aborted due to timeout
+05:12:30 warn PR list for sales-territory-poc-python (sefl-bitbucket) failed: The operation was aborted due to timeout</pre>
+<p class="muted">Same file, lines 52 to 73. At base the ceiling was a bare literal: <code>signal: AbortSignal.timeout(20000)</code> at lib/project.js:344, and <code>gitIn(..., 45000)</code> at lib/project.js:186.</p>
+<p>That is a real 20 s floor under every project whose PR index is read, and it is what the SUM of 236,203 ms over eight answer sets is made of. It is not, however, what bound the boot: those eight promise sets were started and <b>not awaited</b> by the pass (lib/scheduler-passes.js:199, 408), which is why 236 s of remote time fits inside a 139 s boot at all. Summed across parallel lanes is not a critical path.</p>
+
+<h2>4. The per-host dial gate: the arithmetic, and why it is not the 21.5 s</h2>
+<p>git.sefl.com keeps a 6,000 ms interval per dial (hosts.seed.json:40, <code>dialIntervalMs: 6000</code>), and the gate charges one slot per dial on that host whatever code path asked (lib/scheduler.js:96 to 98 and 404 to 411). Eight projects read in one boot on that host therefore start their dials 6 s apart: the first at t, the eighth at <b>t + 42 s</b>, and the day's measured answer sets sum to <b>236,203 ms</b>, an average of ~29.5 s per set. That is the gate doing its job on a host that resets a burst handshake.</p>
+<p>It is also not the 21.5 s: the four projects that figure belongs to <b>made no dial</b> (remote 0), and the two that did wait on a remote read (oauth2-multi, n8n-pipelines) waited 16.46 s, which is the 20 s abort minus the time their read had already spent. Loosening the gate would not have moved any of the six, and the gate is unchanged by this work: <b>6,000 ms on git.sefl.com, 400 ms elsewhere, 0 turns it off</b>. What changed is that the boot no longer waits behind it.</p>
+<div class="note"><p>The gate can still make a boot look slow in one way worth naming: it spaces the <b>starts</b>, so a project late in a host's queue gets its answer late. That is now a late branch cell, not a late board - see section 5.</p></div>
+
+<h2>5. The boot block that was real, and is gone</h2>
+<p>There was one place the remote phase could hold a boot row, and it was not the answer warm-up. <code>readRow</code> re-decorates a row whose <b>branch moved</b> against what the store held, and for that row it awaited the full remote answer set - the gated <code>ls-remote</code> plus the 20 s PR abort - inside the row read (lib/scheduler-lifecycle.js:925 at base). A tree the store has no branch for (a fresh tree, a branch switched inside the tree, a cached row with no branch) takes exactly that path.</p>
+<p>Both trees were driven with the same probe: four projects, rows the store holds with no branch, and a remote that never answers. The pass is raced against a 15,000 ms ceiling.</p>
+<table>
+  <thead><tr><th>tree</th><th>pass outcome</th><th>wall ms</th><th>rows drawn</th><th>row state</th></tr></thead>
+  <tbody>
+    <tr><td>base <code>0998066d</code></td><td class="bad">HUNG (raced at 15,000 ms)</td><td class="n">15002</td><td class="n">0</td><td>store rows still branchless, nothing on the board</td></tr>
+    <tr><td>this branch</td><td class="ok">returned</td><td class="n">683</td><td class="n">4</td><td><code>remoteBranch: unknown</code>, chip <code>unverified</code>, <code>remotePending: true</code>, sentence names the wait</td></tr>
+  </tbody>
+</table>
+<p>So the row's instruction - "a project whose remote is slow or held should have its board row drawn from the store with a note, and the remote answer applied when it arrives" - is what the branch does now, and the before/after is a hang against 683 ms, not a number moved by a margin.</p>
+
+<h2>6. What changed</h2>
+<table>
+  <thead><tr><th>file</th><th>change</th></tr></thead>
+  <tbody>
+    <tr><td><code>lib/scheduler-lifecycle.js:993</code></td><td><code>readRow</code> takes options. When the answers are not in hand and the caller is the boot (<code>deferRemote</code>), the row is decorated with nothing claimed and marked pending; the sweep, a reader's refresh and a rename still wait, because those callers are a person asking.</td></tr>
+    <tr><td><code>lib/scheduler-lifecycle.js:843</code></td><td><code>remotePendingSentence</code>: the wait in words from the read's own record - command, host, ceiling, elapsed.</td></tr>
+    <tr><td><code>lib/scheduler-lifecycle.js:850</code></td><td><code>decorate</code> honours the pending flag: no PR, no branch page, <code>remoteBranch: unknown</code>, chip <code>unverified</code>, the sentence in its tooltip. A row that is answered loses the flag with the decoration.</td></tr>
+    <tr><td><code>lib/scheduler-lifecycle.js:200</code></td><td>The boot report names each project's wait when it closes: the remote read it made (state, command, host, timeout, ms) from the read book, and <code>parkedMs</code> (lane total minus its phases). <code>remotePending</code> counts the projects still drawn awaiting an answer.</td></tr>
+    <tr><td><code>lib/scheduler-passes.js:376</code></td><td>The boot's row read passes <code>deferRemote: true</code>. No other caller does.</td></tr>
+    <tr><td><code>lib/scheduler-passes.js:415</code>, <code>:516</code></td><td>A project with a row drawn awaiting gets <code>remoteNote</code> on the project record; the note leaves when the answers land or fail, and a periodic pass that has the answers clears a stale one.</td></tr>
+    <tr><td><code>lib/remote-status.js:155</code></td><td>The remote read book: <code>readStarted</code>, <code>readFinished</code>, <code>readsFor</code>, <code>remoteWaitForProject</code>, <code>snapshot().reads</code>. State is <code>in-flight</code>, <code>answered</code>, <code>timeout</code>, <code>reset</code> or <code>error</code>, derived from the failure's own words.</td></tr>
+    <tr><td><code>lib/project.js:211</code>, <code>:401</code></td><td>Every remote read records its command, host, timeout and outcome as it runs, starting BEFORE the dial gate so a dial queued for a host's slot is in the duration. A read that fails or spends half its ceiling writes one log line naming all of it.</td></tr>
+    <tr><td><code>lib/boot-timing.js:62</code></td><td>/api/build's <code>boot.slowest</code> carries <code>parkedMs</code>, <code>remote</code> (or null) and <code>remotePending</code> per project, and <code>boot.remotePending</code> overall. The list is 8 entries rather than 5.</td></tr>
+    <tr><td><code>lib/store.js:260</code></td><td><code>redecorate</code> reads an <code>undefined</code> field as "gone", so a row that stops awaiting its answer actually loses the flag instead of inheriting it.</td></tr>
+    <tr><td><code>public/board/project-order.js:628</code></td><td>The project's meta line draws <code>remoteNote</code> before the fetch note: the header says what the project is waiting for.</td></tr>
+  </tbody>
+</table>
+
+<h2>7. After: the boot on this branch</h2>
+<p>Two measurements, both on this branch and both reproducible with the probes named under them.</p>
+<h3>The held-remote boot (the row's own case)</h3>
+<pre>boot timing: mapped 4 project(s), read 4 recent, 4 row scan(s), 8 tree(s), 0 remote-answer set(s)
+(4 project(s) drawn awaiting an answer) in 0.7s - meta 1ms / reconcile 0ms / board 0ms / remote 0ms / rows 1972ms;
+16 slice(s); slowest: python-ruleset 682ms [meta 0 reconcile 0 board 0 remote 0 rows 436 parked 246 n=1] | ...</pre>
+<p><code>bootMs 682</code>, <code>remotePending 4</code>, <code>remoteAnswerMs 0</code>: the boot does not wait for the remote at all, and every one of the four rows is on the board with its branch, its chip and the sentence naming the wait. Base: the same probe HUNG at its 15,000 ms ceiling with no rows drawn.</p>
+<h3>The real fleet, base against branch, on the same panel state</h3>
+<p>One boot pass each over this machine's own panel state (projects, tree cache, tiers), run back to back from the same copies, with the same probe and the same pool of 8. Same fleet both times: 43 projects mapped, 25 recent read, 268 row scans, 405 rows deferred, 673 trees.</p>
+<table>
+  <thead><tr><th>run (UTC)</th><th>tree</th><th>bootMs</th><th>meta (summed)</th><th>rows (summed)</th><th>remote (summed)</th><th>slices</th></tr></thead>
+  <tbody>
+    <tr><td>06:00:00</td><td>this branch</td><td class="n">70532</td><td class="n">87254</td><td class="n">448838</td><td class="n">39</td><td class="n">372</td></tr>
+    <tr><td>06:01:21</td><td>base <code>0998066d</code></td><td class="n">74311</td><td class="n">101192</td><td class="n">465172</td><td class="n">32</td><td class="n">386</td></tr>
+  </tbody>
+</table>
+<p>The honest reading of this pair is <b>not</b> "the boot got 3.8 s faster": the difference is inside this box's run-to-run noise, and the machine was shared. It is that the fleet's boot is <b>spawn-bound</b> - the row reads and the pool's meta jobs, summed over the lanes, are two orders of magnitude more than the remote column - and that the remote column cannot bind it at all now. What the branch changes is the ceiling: on the base, one row whose branch the store did not know could hold a lane for the 20 s abort plus the host's gate (section 5); on the branch the same row is drawn in milliseconds and decorated when the answer lands. The 139 s 05:11 boot's long pole was the host descheduling the process, which no code here can remove.</p>
+
+<h2>8. What was deliberately not changed</h2>
+<ul>
+  <li><b>The per-host gate.</b> 6,000 ms per dial on git.sefl.com, 400 ms elsewhere, unchanged (hosts.seed.json:40, lib/scheduler.js:96). The row says not to loosen it to buy a number, and the arithmetic in section 4 is why there was no number to buy.</li>
+  <li><b>The ceilings.</b> <code>ls-remote</code> 45,000 ms, the PR REST read 20,000 ms, <code>gh</code> 60,000 ms. They are now named constants in one place (lib/project.js:22 to 24) and recorded with every read, so a timeout is visible as a timeout instead of as a slow project.</li>
+  <li><b>The deferral the row pass already had.</b> A boot still reads a capped number of rows per project and spreads the rest over the backlog; that behaviour is the model the remote phase now follows.</li>
+</ul>
+
+<h2>9. Evidence</h2>
+<ul>
+  <li>The boot timing line and the loop-lag lines: the panel's rotated log <code>server.out.log.20261219T053022930Z-41dfd1dd</code> under the panel's own logs folder (<code>~/.wag/logs</code>), lines 17 to 138. The rotation is the one taken at the 05:30:22 restart, so it holds the 05:11 boot.</li>
+  <li>Held-remote probe (both trees): a scratch script beside the run, <code>probe-held-boot.mjs</code>, run against a <code>git archive HEAD</code> of the base and against this tree. It builds the real Scheduler over four fixture projects, holds every remote answer open, and races the boot pass against a 15,000 ms ceiling.</li>
+  <li>Fleet boot probe: <code>probe-boot.mjs</code>, the same shape as <code>tools/bench-boot.mjs</code>, one boot pass over the panel's own state copies.</li>
+  <li>Tests: <code>test/boot-rows-before-answers.test.js</code> (the two new cases: the row drawn awaiting its answer, and the fast project not delayed), <code>test/remote-status.test.js</code> (the read book naming command, host, ceiling, state), plus the boot, remote, pool and scheduler files the change touches.</li>
+</ul>
+
+<footer>
+  Frozen at this branch's tip. A later main is a new measurement, never an edit to this page.
+</footer>
+
+</main>
+</body>
+</html>

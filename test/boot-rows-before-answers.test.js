@@ -12,6 +12,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DEFAULT_SEED_FILE, Hosts } from "../lib/hosts.js";
+import { bootTimingOf } from "../lib/boot-timing.js";
 import { buildPrIndex } from "../lib/project.js";
 import { Scheduler } from "../lib/scheduler.js";
 import { Store } from "../lib/store.js";
@@ -133,6 +134,108 @@ test("a pass that is not a boot keeps full depth and decorates in the pass", asy
   const row = rowNow(store);
   assert.equal(row.remoteBranch, "exists", "the answers were in hand when the row was written");
   assert.match(row.branchUrl, /a-probe-row-abc123$/);
+});
+
+test("a boot row the store has no branch for is drawn awaiting its answer, not held by it", async () => {
+  // THE BOOT BLOCK THIS CHANGE REMOVES (queue row 1283). A tree whose branch the store does not know (a fresh tree, a
+  // branch switched inside the tree, a cached row with no branch) used to make the row read await `remoteAnswers`:
+  // an ls-remote behind the per-host dial gate and a PR list behind a 20 s abort. Driven here with the answers held
+  // open forever, the pass used to hang; the row must now be on the board, marked as awaiting, with the project's own
+  // note saying the same thing.
+  let release;
+  const gate = new Promise((resolve) => {
+    release = () => resolve({ heads: new Set([BRANCH]), prs: buildPrIndex([]), upstreams: new Map(), remoteRefs: null });
+  });
+  const store = new Store();
+  const answered = [];
+  const scheduler = new Scheduler({
+    config: { projects: [PROJECT], scanMode: "visible" },
+    store,
+    pool: {
+      isBusy: () => false,
+      meta: async () => ({ meta: { remoteRef: "origin/main", hasRemote: true, remoteTip: "d55e04d" }, trees: null }),
+      run: async ({ wtPath }) => ({ path: wtPath, name: "a-probe-row", branch: BRANCH, head: "d55e04d", ahead: 1, behind: 0, dirty: 0, untracked: 0 }),
+    },
+    getProjects: () => [PROJECT],
+    hosts: new Hosts({ file: null, seedFile: DEFAULT_SEED_FILE }),
+  });
+  scheduler.reconcile = async () => ({ ok: true, listed: 0 });
+  scheduler.sessionRoots = async () => new Map();
+  scheduler.claudeRoots = async () => new Map();
+  scheduler.remoteAnswers = () => {
+    answered.push(Date.now());
+    return gate;
+  };
+  store.patchProject(PROJECT.name, { path: PROJECT.path, remote: PROJECT.remote, mainBranch: PROJECT.mainBranch });
+  // No branch: the shape that used to reach `remoteAnswers` from the row read.
+  store.seedCached({ project: PROJECT.name, path: TREE, name: "a-probe-row", branch: null, sha: null });
+
+  const out = await Promise.race([
+    scheduler.fullPassProject(PROJECT, { boot: true, rows: true, fetch: false }).then(() => "returned"),
+    new Promise((resolve) => setTimeout(() => resolve("HUNG"), 2000)),
+  ]);
+  assert.equal(out, "returned", "the boot's row read did not wait for the remote answers");
+
+  const pending = rowNow(store);
+  assert.equal(pending.remotePending, true, "the row says it is awaiting an answer");
+  assert.equal(pending.remoteBranch, "unknown", "nothing was asked, so nothing is claimed");
+  assert.equal(pending.branchChip, "unverified", "the cell draws the panel's own admission");
+  assert.match(pending.branchWhy, /awaiting the remote answer/, "and its tooltip says which wait it is");
+  assert.equal(pending.branchUrl, null, "no page is guessed at");
+  assert.match(String(store.projects.get(PROJECT.name).remoteNote || ""), /awaiting the remote answer/, "the project says it too");
+
+  // The answer lands: the same row is decorated and the pending state leaves with it.
+  release();
+  for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
+  const answeredRow = rowNow(store);
+  assert.equal(answeredRow.remotePending, undefined, "the flag left when the answers arrived");
+  assert.equal(answeredRow.remoteBranch, "exists");
+  assert.match(answeredRow.branchUrl, /a-probe-row-abc123$/);
+  assert.equal(store.projects.get(PROJECT.name).remoteNote, null, "and the project's note went with it");
+});
+
+test("a project whose remote never answers does not delay one whose answers land", async () => {
+  // The same change's second promise: the lanes are independent. A holds its answers open, B answers at once; the
+  // pass returns, B's row is decorated, A's row is drawn awaiting - and no lane waited behind the other.
+  const SLOW = { ...PROJECT, name: "slow", path: `${ROOT}/slow` };
+  const FAST = { ...PROJECT, name: "fast", path: `${ROOT}/fast` };
+  const store = new Store();
+  const scheduler = new Scheduler({
+    config: { projects: [SLOW, FAST], scanMode: "all", threads: 2 },
+    store,
+    pool: {
+      isBusy: () => false,
+      meta: async (project) => ({ meta: { remoteRef: "origin/main", hasRemote: true, remoteTip: "d55e04d" }, trees: [{ path: `${project.path}/t`, branch: BRANCH }] }),
+      run: async ({ wtPath }) => ({ path: wtPath, name: "t", branch: BRANCH, head: "d55e04d", ahead: 0, behind: 0, dirty: 0, untracked: 0 }),
+    },
+    getProjects: () => [SLOW, FAST],
+    hosts: new Hosts({ file: null, seedFile: DEFAULT_SEED_FILE }),
+  });
+  scheduler.reconcile = async (project) => ({ ok: true, listed: 0, project: project.name });
+  scheduler.sessionRoots = async () => new Map();
+  scheduler.claudeRoots = async () => new Map();
+  scheduler.remoteAnswers = (project) =>
+    project.name === "slow" ? new Promise(() => {}) : Promise.resolve({ heads: new Set([BRANCH]), prs: buildPrIndex([]), upstreams: new Map(), remoteRefs: null });
+  for (const project of [SLOW, FAST]) {
+    store.patchProject(project.name, { path: project.path, remote: project.remote, mainBranch: project.mainBranch });
+    store.seedCached({ project: project.name, path: `${project.path}/t`, name: "t", branch: null, sha: null });
+  }
+
+  const out = await Promise.race([
+    scheduler.bootPass().then(() => "returned"),
+    new Promise((resolve) => setTimeout(() => resolve("HUNG"), 2000)),
+  ]);
+  assert.equal(out, "returned", "the boot pass returned with one project's answers still out");
+  for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
+
+  const fastRow = store.rowsFor("fast").find((r) => r.path === `${FAST.path}/t`);
+  const slowRow = store.rowsFor("slow").find((r) => r.path === `${SLOW.path}/t`);
+  assert.equal(fastRow.remoteBranch, "exists", "the fast project was decorated from its own answer");
+  assert.doesNotMatch(String(fastRow.branchWhy || ""), /awaiting the remote answer/, "and it is not carrying the pending sentence");
+  assert.equal(slowRow.remotePending, true, "the slow project is drawn awaiting its answer");
+  assert.equal(slowRow.remoteBranch, "unknown");
+  const boot = bootTimingOf(scheduler);
+  assert.equal(boot.remotePending, 1, "and the boot report names how many projects are waiting");
 });
 
 test("redecorate emits a row event, keeps scannedAt, and creates nothing", () => {
