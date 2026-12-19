@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.29.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.30.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1209 releases from v0.1.0 (2026-10-20) to v3.29.3 (2026-12-19), 4180 commits between the tags. Every release is anchored by an
+1210 releases from v0.1.0 (2026-10-20) to v3.30.0 (2026-12-19), 4185 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.30.0 — 2026-12-19 · 5 commits
+
+[`618011f`](https://github.com/JLRoper/agent-worktree-gui/commit/618011f50d3e8d3b0b88a5596dd2d9bb5c897614) · [compare v3.29.3...v3.30.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.3...v3.30.0)
+
+### Added
+
+- feat(queue-card): draw each session's recorded cost and duration, and the task's own tally (row 1285) ([`e65aa02`](https://github.com/JLRoper/agent-worktree-gui/commit/e65aa029a28f98601982eccf583c6f5f6fbe91cb))
+
+### Docs & tests
+
+- docs: render the changelog - 1209 releases ([`0c76f84`](https://github.com/JLRoper/agent-worktree-gui/commit/0c76f84f5b5f2a998de11f089583744f1b215db7))
+- docs: render the changelog - 1209 releases ([`8a6c070`](https://github.com/JLRoper/agent-worktree-gui/commit/8a6c070e388472f51395415df71d255447d2a372))
+- docs(report): the session figures' before and after, against the records they read (row 1285) ([`ffc4df9`](https://github.com/JLRoper/agent-worktree-gui/commit/ffc4df99da7b3ae197cd512dca96743fe9a68830))
+
+### Other
+
+- chore: 3.30.0 - the version this landing carries ([`618011f`](https://github.com/JLRoper/agent-worktree-gui/commit/618011f50d3e8d3b0b88a5596dd2d9bb5c897614))
 
 ## v3.29.3 — 2026-12-19 · 3 commits
 
