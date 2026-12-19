@@ -611,6 +611,17 @@ export const ACCEPTED_EDITS = [
     by: "3.29.2, row 1284 - the title on the card's first row, wrapping before the presses",
   },
   {
+    // ROW 1286 put the provider's pooled turn figure beside the panel's row-write rate, and the two figures got fixed
+    // boxes of their own so a crowded bar can never cut either number. That left this line as the only shrinkable item
+    // on the row, and a flex line breaks on each item's HYPOTHETICAL size before anything shrinks: with a content-sized
+    // basis its text pushed the two figures onto a second row at 1440. The basis is 0 now, so the line takes what the
+    // row has left and ellipsizes inside it. Measured at 1920/1760/1600/1440: both figures whole, both on the chip row.
+    sel: "#stream-rate",
+    was: "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;",
+    now: "flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;",
+    by: "3.30.1, row 1286 - the two header figures keep their own boxes, so the context line gives the width",
+  },
+  {
     sel: ".as-qpane .as-task-wait",
     was: "flex:none;align-self:center;font-size:9px;line-height:1.6;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
     now: "flex:none;align-self:center;font-size:9px;line-height:1.3;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
