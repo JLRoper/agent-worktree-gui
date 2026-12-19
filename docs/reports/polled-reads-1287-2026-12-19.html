@@ -169,6 +169,7 @@ answer path: quiet 25.1 ms, loaded 7.2 ms, 7 polls beside it (worst 104.1 ms), c
 <table>
   <tr><th>command</th><th>answer</th></tr>
   <tr><td><code>npm run test:changed</code></td><td>117 files, 1 batch, 894.1 s, exit 0 (its own landing gates on the tree: absolute-paths clean, css-split green)</td></tr>
+  <tr><td><code>npm run test:changed</code>, again on the final tree, rebased onto <code>183d935e</code></td><td>117 files, 1 batch, 820.4 s, 1024 pass, 1 fail: <code>test/worktree-naming.test.js</code> "a taken directory is a 409 that moves nothing and settles nothing". That test is a known flake in a parallel run and this branch does not touch it: it passed twice in a row when run alone (17/17 each), and the same failure reproduces in this worktree with the base's own <code>server.js</code> in place. Nothing this branch changes is named by it.</td></tr>
   <tr><td><code>npm run verify:row-chips</code></td><td>167 checks, 0 failed</td></tr>
   <tr><td><code>npm run verify:read-cache</code></td><td>23 checks, 0 failed</td></tr>
   <tr><td><code>node tools/verify-clarify-answer-path.mjs</code></td><td>7 checks, 0 failed</td></tr>
