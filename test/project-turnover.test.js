@@ -785,7 +785,14 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
     };
     const record = await waitForState("beta", "feature/roll-up");
     assert.equal(record.turnoverBranch, "feature/roll-up", `the snapshot carries it: ${JSON.stringify(record)}`);
-    assert.deepEqual(record.turnoverBranches, [{ branch: "feature/roll-up", key: null }], "and the list beside it");
+    // THE LIST BESIDE IT CARRIES THE CHECK, not just the name: 3965ed22 ("fix(turnover): a deleted turnover reads
+    // absent with its last sha, and a renamed one is followed", row 1217) put `state` and `sha` on every offered
+    // turnover row (lib/turnover-ref.js `turnoverView`, composed onto every project on `/api/state` by
+    // server.js:5839). A project the scan has not checked yet has no `turnoverRef` stamp, so its entry is
+    // `state: "unchecked"` with `sha: null`: the row is still OFFERED (a name nobody has checked is not evidence of
+    // death), and the chip can say "unchecked" rather than inventing "live". The fields describe the check, not the
+    // key, which is why a `key: null` row carries them too.
+    assert.deepEqual(record.turnoverBranches, [{ branch: "feature/roll-up", key: null, state: "unchecked", sha: null }], "and the list beside it");
     assert.equal((await waitForState("gamma", "feature/roll-up")).turnoverBranch, "feature/roll-up");
     // ...and the route agrees with the snapshot, which is the pair of answers the chip and the bar are drawn from.
     assert.equal((await get("?project=beta")).json.turnoverBranch, "feature/roll-up");
