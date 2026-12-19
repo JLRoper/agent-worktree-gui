@@ -22,12 +22,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readRepliesSource } from "./replies-source.js";
 import vm from "node:vm";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // The reply queue was cut out of app.js into public/board/replies.js (cut 2 of the eight in
 // docs/reports/module-separation-2026-11-28.html), so both scripts are read, in page order.
-const app = `${page("public/app.js")}\n${page("public/board/replies.js")}`;
+const app = `${page("public/app.js")}\n${readRepliesSource()}`;
 // The card is public/board/conversation.js since the render-jobs.js cut; the page load order is read.
 const renderJobs = ["public/board/stream-body.js", "public/board/conversation.js", "public/render-jobs.js"].map((f) => page(f)).join("\n");
 

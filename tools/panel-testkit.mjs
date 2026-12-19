@@ -1,7 +1,7 @@
 // Boots the real server.js against a throwaway config, so a test can assert what a route does
 // rather than what its source says. No dependencies: child_process + fetch are both built in.
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
@@ -639,6 +639,27 @@ export function consoleScriptTags() {
 }
 
 const sourceCache = new Map();
+// THE REPLIES MODULE, AS THE PAGE LOADS IT. public/board/replies.js is the barrel public/index.html names, and the
+// behaviour lives in the pieces under public/board/replies/ that the shell loads before it (drafts, queue, render,
+// send). A reader that wants a function out of the module reads all of them, joined in page order, so the function
+// follows a split without every reader being edited. On a tree with no pieces this is the one file.
+const REPLY_PIECES = ["drafts.js", "queue.js", "render.js", "send.js"];
+export function readRepliesModule() {
+  const dir = path.join(ROOT, "public", "board", "replies");
+  let names = [];
+  try {
+    names = readdirSync(dir).filter((n) => n.endsWith(".js"));
+  } catch {
+    names = [];
+  }
+  const files = names.length
+    ? [...REPLY_PIECES.filter((n) => names.includes(n)), ...names.filter((n) => !REPLY_PIECES.includes(n)).sort()].map((n) =>
+        path.join("public", "board", "replies", n),
+      )
+    : [path.join("public", "board", "replies.js")];
+  return files.map((rel) => readSource(rel).replace(/\r\n/g, "\n")).join("\n");
+}
+
 export function readSource(relPath) {
   const abs = path.resolve(ROOT, relPath);
   if (!sourceCache.has(abs)) sourceCache.set(abs, readFileSync(abs, "utf8"));

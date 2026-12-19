@@ -35,6 +35,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { readRepliesSource } from "./replies-source.js";
 import vm from "node:vm";
 import { ClarifyHistory, clarifyItems, readerReplies, reaskText } from "../lib/clarify-history.js";
 import { createClarifyHistoryRoutes } from "../routes/clarify-history.js";
@@ -205,7 +206,7 @@ function grab(src, name) {
   assert.ok(end > start, `${name}() is a top-level function`);
   return src.slice(start, end + 3);
 }
-const replies = ["public/app.js", "public/board/replies.js"].map(page).join("\n");
+const replies = [page("public/app.js"), readRepliesSource()].join("\n");
 const QUEUE_NAMES = [
   // The press names its own record as it makes the entry (queueReply calls it by bare name).
   "heldRecordId",

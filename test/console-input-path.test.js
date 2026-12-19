@@ -18,11 +18,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { createDom } from "./fixtures/mini-dom.js";
+import { readRepliesSource } from "./replies-source.js";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").split(String.fromCharCode(13)).join("");
 const app = page("public/app.js");
 const chips = page("public/board/paste-chips.js");
-const replies = page("public/board/replies.js");
+const replies = readRepliesSource();
 
 // One top-level function from a classic script, by name. `async` is part of some of them, so the prefix is optional.
 function grab(src, name) {

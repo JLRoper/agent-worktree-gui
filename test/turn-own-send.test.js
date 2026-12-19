@@ -16,6 +16,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readRepliesSource } from "./replies-source.js";
 
 await import("../public/core/turn-own-send.js");
 await import("../public/core/turn-fold.js");
@@ -24,7 +25,7 @@ const fold = globalThis.wtTurnFold;
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const app = page("public/app.js");
-const replies = page("public/board/replies.js");
+const replies = readRepliesSource();
 const html = page("public/index.html");
 
 // ---- 1. the predicate ------------------------------------------------------------------------------------------

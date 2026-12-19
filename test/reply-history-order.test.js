@@ -23,6 +23,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readRepliesSource } from "./replies-source.js";
 import vm from "node:vm";
 
 const APP_SRC = process.env.WTGUI_APP_SRC || new URL("../public/app.js", import.meta.url);
@@ -33,7 +34,7 @@ const app = readFileSync(APP_SRC, "utf8").replace(/\r\n/g, "\n");
 const repliesSrc = (() => {
   try {
     return [
-      readFileSync(new URL("../public/board/replies.js", import.meta.url), "utf8"),
+      readRepliesSource(),
       readFileSync(new URL("../public/board/spawn.js", import.meta.url), "utf8"),
     ]
       .join("\n")
