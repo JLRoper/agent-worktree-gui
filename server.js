@@ -23,6 +23,10 @@ import { bootTimingOf } from "./lib/boot-timing.js";
 import * as remoteStatus from "./lib/remote-status.js";
 import { hasLinkedWorktrees } from "./lib/linked-worktrees.js";
 import { createSnapshotCache } from "./lib/snapshot-cache.js";
+// THE POLLED READS, ONE ANSWER PER KEY (queue row 1287): a second poll inside a short window is answered from the bytes
+// the first one wrote, and a poll that arrives while the first is still reading waits for it instead of starting a
+// second scan on the same event loop. The table of routes and windows is READ_CACHE_ROUTES, beside the caches below.
+import { createReadCache } from "./lib/read-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
 // (lib/snapshot-delta.js). The first frame of a connection is unchanged - board, then the full snapshot.
 import { snapshotDelta, snapshotBaseline, snapshotRowPrints, rowFingerprint } from "./lib/snapshot-delta.js";
@@ -1131,6 +1135,43 @@ function invalidateSnapshot() {
   snapshotCache.invalidate();
   boardCache.invalidate();
 }
+
+// ---- THE POLLED READS: ONE ANSWER PER KEY, AND A SECOND POLL WAITS FOR IT (queue row 1287) ----------------------
+// What the reader's log showed was not one slow route: four pollers asked four routes on clocks of 4 s and 5 s, each
+// route folded a store to answer a list, and on one event loop the reads queued behind each other until a 300 ms read
+// answered in minutes (GET /api/assistant/queue took 290340ms at 06:21:09 and 160158ms at 06:30:08).
+//
+// The window is a fraction of the FASTEST cadence that reads the route, so an answer is never older than a poll can
+// notice: the page's own clocks are named in the comment beside each line. The coalescing above the window is what
+// costs nothing when a poll arrives alone and is what turns 13 queued polls during a 54 s read into 13 waits.
+//
+// WHAT IS NOT HERE, deliberately: /api/state and /api/board already have their own caches with generation-based
+// invalidation (lib/snapshot-cache.js); /api/stream is an attach, not a read; /api/build runs git.
+const READ_CACHE_ROUTES = {
+  // The approval feed: a wait the reader has 600 s to answer, asked for by the dock and by plugins. The shortest window
+  // here because an approval that arrives is the one read a stale answer would hide.
+  "/api/approvals": 250,
+  // The job list, which the queue pane reads for its status chips (public/board/queue-detail.js loadQueueJobs, 5 s).
+  "/api/jobs": 1000,
+  // Every assistant's queue, decorated: the heaviest JSON the panel writes (2.7 MB measured on eight live runs), asked
+  // for by the Queue tab on a 20 s clock and by the row attribution once (public/board/queue-row.js).
+  "/api/assistant/queue": 1000,
+  // The header badges and the popups that draw the same rows: CH_COUNT_MS 4000 and CH_POLL_MS 5000 in
+  // public/clarify-history.js, and the console's ?cards=1 read on the same 4 s tick.
+  "/api/clarify/history": 1000,
+  // The collisions badge and popup: CO_COUNT_MS 4000 and CO_POLL_MS 5000 in public/collision-history.js.
+  "/api/collisions/history": 1000,
+  // The settings pane's banner (public/index.html, 5 s).
+  "/api/assistant/element": 1000,
+  // The deliverables list (DELIVER_POLL_MS 60000 in public/board/deliver-rows.js, and the seen/open writes beside it).
+  "/api/deliverables": 1000,
+  // A live reasoning card asks once a second (public/board/console-stream.js sweepThinkLids, 1200 ms); the store read is
+  // a SQLite query in the worker host, and the console already cools down for 250 ms on its own.
+  "/api/thinking": 500,
+  // An open result burst, read on demand from the same store (public/board/console-stream.js).
+  "/api/tool-results": 500,
+};
+const readCache = createReadCache({ routes: READ_CACHE_ROUTES, log: (line) => log(line) });
 
 // THE EVENTS-PER-SECOND SERIES (lib/eps-ring.js, queue row 1227). `/api/state` stats used to be `rowEvents` and
 // this process's `startedAt`, so the header's rate was an average since boot: a panel bounce erased the curve and two
@@ -6440,6 +6481,47 @@ const server = createServer(async (req, res) => {
       logger.debug(`${req.method} ${route} ${Math.round(ms)}ms`);
     }
   });
+  // ---- the polled reads: answered from the cache, or made to WAIT for the read already running ----------------
+  // This sits above the mount table so every route in READ_CACHE_ROUTES is answered here, by prefix or by the board's
+  // own chain alike. A hit is the bytes the last poll wrote and costs no scan; a join is the promise of the read that is
+  // running now, so a second poll during a slow one waits instead of adding a second scan to the same loop. A write
+  // lands below and clears every answer held, because a body written before it describes a store that has moved.
+  // A CACHED ANSWER MUST NOT WIDEN WHO MAY READ IT. /api/thinking and /api/tool-results refuse a caller that is off this
+  // machine and does not carry the panel token, and a cache hit is an answer with no route behind it to ask. The same
+  // door is consulted first here; a caller it refuses falls through to the route, whose own refusal is the one sent.
+  const cachedRouteWantsToken = route === "/api/thinking" || route === "/api/tool-results";
+  // A GET is never a write: a read refused by the token door above still changes nothing, so it must not clear the cache.
+  const cacheReadable = req.method === "GET" && (!cachedRouteWantsToken || authorised(req, config.token));
+  if (cacheReadable) {
+    // The gate answers some requests before the try below, so it has its own net: a cache that cannot answer must never
+    // be the reason a read fails. Anything it throws is a log line and the request carries on to its route.
+    let plan = null;
+    try {
+      plan = readCache.begin(route, url);
+    } catch (err) {
+      log(`read cache: ${route} could not be looked up (${String((err && err.message) || err)}); answering from the route`);
+      plan = null;
+    }
+    if (plan && plan.kind === "hit") {
+      res.setHeader("x-wag-read-cache", "hit");
+      return sendJsonText(res, 200, plan.text);
+    }
+    if (plan && plan.kind === "join") {
+      const text = await plan.promise;
+      if (typeof text === "string") {
+        res.setHeader("x-wag-read-cache", "join");
+        return sendJsonText(res, 200, text);
+      }
+      // The read this request waited on never answered (it failed, or a write landed while it ran): this request
+      // builds for itself, and its answer is the one that gets stored.
+      const again = readCache.begin(route, url);
+      if (again && again.kind === "build") res.__wagReadCapture = again.capture;
+    } else if (plan && plan.kind === "build") {
+      res.__wagReadCapture = plan.capture;
+    }
+  } else if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    readCache.noteWrite();
+  }
   if (req.method === "POST" && route !== "/api/reload") {
     bootPassCanSatisfyReload = false;
   }
@@ -6508,6 +6590,9 @@ const server = createServer(async (req, res) => {
         // did about it (deferred attempts, attempts admitted by the aging rule, heavy scans holding a slot).
         interactive: interactiveTraffic.snapshot(),
         scanYield: scheduler.scanYieldStats(),
+        // The polled reads (lib/read-cache.js): how many polls were answered from a held answer, how many waited for a
+        // read already running, and how many actually scanned. Hits and joins at 0 under pollers means every poll scans.
+        readCache: { ...readCache.stats(), routes: readCache.table() },
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
