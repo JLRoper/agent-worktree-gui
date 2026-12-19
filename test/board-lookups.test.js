@@ -39,6 +39,7 @@ ${page("public/render-projects.js")}
 ${page("public/render-jobs.js")}
 ${page("public/board-scaffold.js")}
 ${page("public/board/bugs.js")}
+${page("public/board/bugs-page.js")}
 ${page("public/board/anchor.js")}
 ${page("public/app.js")}`;
 
