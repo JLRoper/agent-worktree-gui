@@ -209,11 +209,18 @@ window.WMApp.scaffold = {
   cleanupDropAllBusy, cleanupDropAllSig, cleanupDropAllButtonHtml, refreshCleanupDropAll, cleanupDropAllBlockHtml,
   openCleanupDropAllConfirm, closeCleanupDropAllConfirm, runCleanupDropAll,
   barsOf, setBarOrder, openBar, closeBar, barHtml, barSelector, projectBarsHtml, repaintBars, repaintBar,
-  // The per-repo bug list (public/board/bugs.js): the chip, the bar, the entry renderer and the one promotion.
+  // The per-repo bug list (public/board/bugs.js): the chip, the bar, the entry renderer, the one promotion, the
+  // re-check, the note and the one-press research row.
   bugState, bugRank, bugOrder, bugCountsOf, bugOpenCount, bugChipSig, bugChipHtml, refreshBugsChip, refreshAllBugChips,
-  bugSeverityLabel, bugLinkHtml, bugFoundLine, bugStatusOptions, bugPrefill, bugPromoteBody, bugPromoteRecord,
-  bugEntryHtml, bugPromoteHtml, bugsBarHtml, bugsBarNode, repaintBugsBar, bugsBarOpen,
-  toggleBugsBar, closeBugsBar, loadBugCounts, loadBugs, setBugStatus, openBugPromote, closeBugPromote, submitBugPromote,
+  bugSeverityLabel, bugLinkHtml, bugFoundLine, bugStatusChoices, bugStatusOptions, bugAnchorHtml, bugCheckHtml,
+  bugNotesHtml, bugNoteFormHtml, bugRowsLine, bugPrefill, bugPromoteBody, bugPromoteRecord, bugResearchBody,
+  bugResearchRecord, bugEntryHtml, bugPromoteHtml, bugsBarHtml, bugsBarNode, repaintBugsBar, bugsBarOpen, bugsWritten,
+  toggleBugsBar, closeBugsBar, loadBugCounts, loadBugs, setBugStatus, setBugRecheck, submitBugNote, submitBugResearch,
+  openBugPromote, closeBugPromote, submitBugPromote,
+  // The global Bugs page (public/board/bugs-page.js): every project's list, filtered by project, severity and status.
+  bugPage, bugOpenTotal, paintBugsHeaderChip, bugPageMatches, bugPageFiltered, bugPageProjects, bugPageOptions,
+  bugPageRowHtml, bugPageLineText, bugPageListHtml, bugPageHtml, bugPageEl, paintBugPage, paintBugPageList, loadAllBugs,
+  openBugPage, closeBugPage, setBugPageFilter, refreshBugsPage,
   ruleRowHtml, rulesLine, rulesBarHtml, toggleRulesBar, closeRulesBar, setRules, saveProjectRules,
   addRule, editRule, moveRule, deleteRule,
   gitSubHtml, DESC_SENTENCE_BREAK, descLines, TODO_GLYPH, todoAge, todoOldest, todoLine, todoPeekFor,

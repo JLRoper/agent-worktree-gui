@@ -25,7 +25,9 @@
 // ---- the bugs section
 const BUG_SEVERITY_RANK = { blocker: 0, bug: 1, clunky: 2, idea: 3 };
 const BUG_SEVERITIES = ["blocker", "bug", "clunky", "idea"];
-const BUG_STATUSES = ["open", "fixed", "wontfix", "promoted"];
+// The store's five states, mirrored for the markup before the first read lands. `gone` is the re-check's own answer:
+// it is in the vocabulary (a status filter and a select may show it) but never a state a caller may set by hand.
+const BUG_STATUSES = ["open", "fixed", "wontfix", "promoted", "gone"];
 const BUG_SEVERITY_LABEL = { blocker: "blocker", bug: "bug", clunky: "clunky", idea: "idea" };
 // The queue's own caps, so a pre-filled form cannot be born refused: TASK_TITLE_MAX and TASK_DETAIL_MAX in
 // lib/assistant/queue.js. A change there must change these two lines; the promote test drives both.
@@ -48,6 +50,15 @@ function bugState() {
       assistants: [],
       severities: BUG_SEVERITIES,
       statuses: BUG_STATUSES,
+      // A note being typed, per entry, and the refusal the last press of Add note was given. Kept here and not in the
+      // DOM because the list is rebuilt on every write, and words typed into a rebuilt box are words thrown away.
+      noteDrafts: new Map(),
+      noteErrors: new Map(),
+      // The last Recheck refusal, per entry: one press is one bounded read, and a search that could not run has to say
+      // so beside the entry instead of leaving the old answer standing as if it were new.
+      actionErrors: new Map(),
+      // The global page's own state (public/board/bugs-page.js): reads, the three filters, and the last text filter.
+      page: null,
     };
   }
   return state.bugs;
@@ -98,6 +109,7 @@ function bugChipTitle(name) {
   if (rec.promoted) parts.push(`${rec.promoted} promoted to rows`);
   if (rec.fixed) parts.push(`${rec.fixed} fixed`);
   if (rec.wontfix) parts.push(`${rec.wontfix} wontfix`);
+  if (rec.gone) parts.push(`${rec.gone} gone (the re-check found no code)`);
   return `bugs in ${name}: ${parts.join(", ")} - any agent may file one; promoting to a row is a deliberate press`;
 }
 
@@ -158,10 +170,164 @@ function bugFoundLine(entry) {
   return parts.join(" ");
 }
 
-/** The status control: the four states, with the current one selected. */
-function bugStatusOptions(current) {
-  const want = String(current || "open").toLowerCase();
-  return BUG_STATUSES.map((s) => `<option value="${esc(s)}"${s === want ? " selected" : ""}>${esc(s)}</option>`).join("");
+/**
+ * The status control: the states a caller may set, with the current one selected. `gone` is not one of them - it is the
+ * re-check's own answer, and the store refuses it from any other hand - so it is offered only while it is the state the
+ * entry already holds. That keeps the control honest instead of offering a write that will be refused.
+ */
+function bugStatusChoices(entry) {
+  const status = String(entry?.status || "open").toLowerCase();
+  const choices = BUG_STATUSES.filter((s) => s !== "gone");
+  if (status === "gone" || String(entry?.check?.state || "") === "gone") choices.push("gone");
+  return choices;
+}
+
+function bugStatusOptions(entry) {
+  const want = String(entry?.status || "open").toLowerCase();
+  return bugStatusChoices(entry)
+    .map((s) => `<option value="${esc(s)}"${s === want ? " selected" : ""}>${esc(s)}</option>`)
+    .join("");
+}
+
+/** The anchor, as the entry carries it: the file, the commit, and the snippet quoted from it. It is EVIDENCE, so the
+    snippet is drawn verbatim; and an entry with no anchor says so, because a Recheck that cannot answer is worse than a
+    sentence saying why. */
+function bugAnchorHtml(entry) {
+  const anchor = entry?.anchor;
+  if (!anchor) {
+    return `<div class="bug-anchor"><span class="bug-label">anchor</span><span class="dimmer">no anchor - this entry was filed without the file and snippet it was seen in, so it cannot be rechecked</span></div>`;
+  }
+  const commit = anchor.commit ? ` at ${esc(String(anchor.commit).slice(0, 12))}` : "";
+  return `<div class="bug-anchor">
+          <span class="bug-label">anchor</span>
+          <span class="bug-anchor-file mono" title="${esc(`the file and commit the finding was quoted from: ${anchor.file}${anchor.commit ? ` at ${anchor.commit}` : ""}`)}">${esc(anchor.file)}${commit}</span>
+          <pre class="mono bug-anchor-snippet" aria-label="the snippet the entry is anchored to">${esc(anchor.snippet)}</pre>
+        </div>`;
+}
+
+/** The last check, in the re-check's own words. The output IS the evidence: a `gone` entry is greyed because this block
+    says, in the check's own text, what it looked for, where, and that the working tree does not carry it. */
+function bugCheckHtml(entry) {
+  const check = entry?.check;
+  if (!check) return "";
+  const where = check.file ? `${check.file}${check.line ? `:${check.line}` : ""}` : "no file named";
+  return `<div class="bug-check state-${esc(String(check.state || "").toLowerCase())}">
+          <div class="bug-check-line">
+            <span class="bug-label">last check</span>
+            <span class="bug-check-state">${esc(String(check.state || "").toLowerCase())}</span>
+            <span class="bug-check-where mono dimmer">${esc(where)} by ${esc(check.by || "reader")}</span>
+          </div>
+          <pre class="mono bug-check-output">${esc(check.output || "")}</pre>
+        </div>`;
+}
+
+/** The notes: appended riders, each with the hand that wrote it. The entry's own text above them is untouched, which is
+    the whole point of the split - a disagreement is two notes and a status, never a rewrite. */
+function bugNotesHtml(entry) {
+  const notes = Array.isArray(entry?.notes) ? entry.notes : [];
+  if (!notes.length) return "";
+  return `<div class="bug-notes">
+          <span class="bug-label">notes</span>
+          ${notes
+            .map(
+              (note) =>
+                `<div class="bug-note-row"><span class="bug-note-by mono" title="who appended this note">${esc(note.by || "reader")}</span><span class="bug-note-text">${esc(note.text || "")}</span></div>`,
+            )
+            .join("")}
+        </div>`;
+}
+
+/** The note composer: one box and one press, open to anybody. The draft lives on the page's state (not the DOM), so a
+    repaint - the list is rebuilt on every write - cannot take the words back. */
+function bugNoteFormHtml(project, entry, { busy = false } = {}) {
+  const id = Number(entry?.id ?? 0);
+  const key = `${project}::${id}`;
+  const draft = bugState().noteDrafts.get(key) || "";
+  const error = bugState().noteErrors.get(key) || "";
+  const cap = Number(bugState().caps?.note) || 2000;
+  return `<div class="bug-note-form" data-bug-note-form="${esc(project)}" data-bug-id="${id}">
+          <label class="bug-grow" title="append a note to this entry - it is kept with your name and never rewrites the entry's own text">
+            <span class="bug-label">add a note</span>
+            <input class="bug-input" type="text" maxlength="${cap}" spellcheck="false" data-bug-note-text="${esc(project)}" data-bug-id="${id}" value="${esc(draft)}"${busy ? " disabled" : ""} aria-label="a note to append to bug ${id} in ${esc(project)}">
+          </label>
+          <button type="button" data-bug-note-send="${esc(project)}" data-bug-id="${id}" title="append this note with your name beside it - anybody may; only the finder may rewrite the entry itself"${busy ? " disabled" : ""}>Add note</button>
+          <span class="bug-err" data-bug-note-err>${esc(error)}</span>
+        </div>`;
+}
+
+/** What the entry became, if it became anything: the promoted row and the research row are two different facts, so they
+    are two different lines - one is the fix, the other is the check. */
+function bugRowsLine(entry) {
+  const parts = [];
+  if (entry?.rowId) parts.push(`<span class="bug-rowref mono" title="${esc(`promoted to a queue row${entry.rowAssistant ? ` in ${entry.rowAssistant}` : ""}`)}">row ${esc(String(entry.rowId))}${entry.rowAssistant ? ` in ${esc(entry.rowAssistant)}` : ""}</span>`);
+  if (entry?.research?.rowId) {
+    const where = entry.research.rowAssistant ? ` in ${esc(entry.research.rowAssistant)}` : "";
+    parts.push(`<span class="bug-researchref mono" title="${esc("the RESEARCH row one press filed to check this finding")}">research row ${esc(String(entry.research.rowId))}${where}</span>`);
+  }
+  return parts.join("");
+}
+
+/** One entry: a summary that always shows severity, title, status, the last check's answer and what the entry became,
+    and a body with the anchor, the repro, the check's evidence, the notes, and the four controls. `<details>` gives the
+    expand for free and keeps it in the DOM, so the reader's press never costs a read.
+
+    THERE IS NO AGE BADGE (row 1249, decision 1). The summary used to carry "<relTime> old"; staleness is the anchor's
+    answer now, and an age would be a second, weaker claim about the same thing. */
+function bugEntryHtml(project, entry, { promoting = null, busy = false, assistants = [] } = {}) {
+  const id = Number(entry?.id ?? 0);
+  const key = `${project}::${id}`;
+  const open = bugState().openEntries.has(key);
+  const status = String(entry?.status || "open").toLowerCase();
+  const sev = bugSeverityLabel(entry?.severity);
+  const found = bugFoundLine(entry);
+  const links = (Array.isArray(entry?.links) ? entry.links : []).map(bugLinkHtml).filter(Boolean);
+  const repro = String(entry?.repro || "");
+  const body = String(entry?.body || "");
+  const isPromoting = Boolean(promoting && Number(promoting.id) === id && promoting.project === project);
+  const checkState = String(entry?.check?.state || "").toLowerCase();
+  const checkedLine = checkState
+    ? `<span class="bug-checked mono" title="${esc("the last re-check's own answer - press Recheck to read the working tree again")}">checked: ${esc(checkState)}</span>`
+    : `<span class="bug-checked mono dimmer" title="${esc("never rechecked: the anchor is the only claim about this finding's freshness")}">not checked</span>`;
+  const recheckError = bugState().actionErrors.get(key) || "";
+  const research = entry?.research || null;
+  const researchLine = research
+    ? `<span class="bug-done mono">research: row ${esc(String(research.rowId))}</span>`
+    : status === "open" || status === "promoted"
+      ? `<button type="button" class="bug-research" data-bug-research="${esc(project)}" data-bug-id="${id}" title="one press files a RESEARCH row in the finder's queue, against this repo and this anchor, and records its id on the entry"${busy ? " disabled" : ""}>Research it</button>`
+      : "";
+  return `<details class="bug-entry sev-${esc(sev)} status-${esc(status)}" data-bug-id="${id}" data-bug-project="${esc(project)}"${open ? " open" : ""}>
+      <summary title="${esc(`bug #${id}: press to read the anchor, the repro, the check and the controls`)}">
+        <span class="bug-sev">${esc(sev)}</span>
+        <span class="bug-title">${esc(String(entry?.title || ""))}</span>
+        <span class="bug-status">${esc(status)}</span>
+        ${checkedLine}
+        ${bugRowsLine(entry)}
+      </summary>
+      <div class="bug-body">
+        ${bugAnchorHtml(entry)}
+        ${body ? `<p class="bug-said">${esc(body)}</p>` : ""}
+        ${repro ? `<div class="bug-repro"><span class="bug-label">repro</span><pre class="mono">${esc(repro)}</pre></div>` : `<div class="bug-repro"><span class="bug-label">repro</span><span class="dimmer">the finder wrote no steps - ask for them before promoting this one</span></div>`}
+        ${found ? `<div class="bug-meta mono dimmer">${esc(found)}</div>` : ""}
+        ${links.length ? `<div class="bug-links">${links.join("")}</div>` : ""}
+        ${bugCheckHtml(entry)}
+        ${bugNotesHtml(entry)}
+        <div class="bug-actions">
+          <label class="bug-status-field" title="open is the only state the project's count draws; gone is the re-check's own answer; promoted is written by the promote action">status
+            <select class="bug-select" data-bug-status="${esc(project)}" data-bug-id="${id}"${busy ? " disabled" : ""} aria-label="status of bug ${id} in ${esc(project)}">${bugStatusOptions(entry)}</select>
+          </label>
+          ${entry?.anchor
+            ? `<button type="button" class="bug-recheck" data-bug-recheck="${esc(project)}" data-bug-id="${id}" title="re-read the project's working tree against this entry's anchor: answers still present, moved or gone and keeps the answer as the evidence"${busy ? " disabled" : ""}>Recheck</button>`
+            : `<button type="button" class="bug-recheck" disabled title="this entry has no anchor, so there is nothing to re-read">Recheck</button>`}
+          ${researchLine}
+          ${status === "promoted" && entry?.rowId
+            ? `<span class="bug-done mono">promoted: row ${esc(String(entry.rowId))}</span>`
+            : `<button type="button" class="bug-promote-open" data-bug-promote="${esc(project)}" data-bug-id="${id}" title="opens the queue's add form pre-filled from this entry - nothing is filed until you press File the row"${busy ? " disabled" : ""}>Promote to a row</button>`}
+        </div>
+        ${recheckError ? `<span class="bug-err" data-bug-recheck-err>${esc(recheckError)}</span>` : ""}
+        ${bugNoteFormHtml(project, entry, { busy })}
+        ${isPromoting ? bugPromoteHtml(project, entry, { busy, assistants }) : ""}
+      </div>
+    </details>`;
 }
 
 /**
@@ -213,47 +379,50 @@ function bugPromoteRecord(project, entry, task, assistantId) {
   };
 }
 
-/** One entry: a summary that always shows severity, title and status, and a body with the repro, the links, the
-    status control and the one promote action. `<details>` gives the expand for free and keeps it in the DOM, so the
-    reader's press never costs a read. */
-function bugEntryHtml(project, entry, { promoting = null, busy = false, assistants = [] } = {}) {
-  const id = Number(entry?.id ?? 0);
-  const key = `${project}::${id}`;
-  const open = bugState().openEntries.has(key);
-  const status = String(entry?.status || "open").toLowerCase();
-  const sev = bugSeverityLabel(entry?.severity);
-  const found = bugFoundLine(entry);
-  const links = (Array.isArray(entry?.links) ? entry.links : []).map(bugLinkHtml).filter(Boolean);
-  const promotedTo = entry?.rowId
-    ? `<span class="bug-rowref mono" title="${esc(`promoted to a queue row${entry.rowAssistant ? ` in ${entry.rowAssistant}` : ""}`)}">row ${esc(String(entry.rowId))}${entry.rowAssistant ? ` in ${esc(entry.rowAssistant)}` : ""}</span>`
-    : "";
-  const repro = String(entry?.repro || "");
-  const body = String(entry?.body || "");
-  const isPromoting = Boolean(promoting && Number(promoting.id) === id && promoting.project === project);
-  return `<details class="bug-entry sev-${esc(sev)} status-${esc(status)}" data-bug-id="${id}"${open ? " open" : ""}>
-      <summary title="${esc(`bug #${id}: press to read the repro, the links and the status control`)}">
-        <span class="bug-sev">${esc(sev)}</span>
-        <span class="bug-title">${esc(String(entry?.title || ""))}</span>
-        <span class="bug-status">${esc(status)}</span>
-        ${promotedTo}
-        <span class="bug-age mono dimmer">${esc(relTime(entry?.createdAt))} old</span>
-      </summary>
-      <div class="bug-body">
-        ${body ? `<p class="bug-said">${esc(body)}</p>` : ""}
-        ${repro ? `<div class="bug-repro"><span class="bug-label">repro</span><pre class="mono">${esc(repro)}</pre></div>` : `<div class="bug-repro"><span class="bug-label">repro</span><span class="dimmer">the finder wrote no steps - ask for them before promoting this one</span></div>`}
-        ${found ? `<div class="bug-meta mono dimmer">${esc(found)}</div>` : ""}
-        ${links.length ? `<div class="bug-links">${links.join("")}</div>` : ""}
-        <div class="bug-actions">
-          <label class="bug-status-field" title="open is the only state the project's count draws; promoted is written by the promote action">status
-            <select class="bug-select" data-bug-status="${esc(project)}" data-bug-id="${id}"${busy ? " disabled" : ""} aria-label="status of bug ${id} in ${esc(project)}">${bugStatusOptions(status)}</select>
-          </label>
-          ${status === "promoted" && entry?.rowId
-            ? `<span class="bug-done mono">promoted: row ${esc(String(entry.rowId))}</span>`
-            : `<button type="button" class="bug-promote-open" data-bug-promote="${esc(project)}" data-bug-id="${id}" title="opens the queue's add form pre-filled from this entry - nothing is filed until you press File the row"${busy ? " disabled" : ""}>Promote to a row</button>`}
-        </div>
-        ${isPromoting ? bugPromoteHtml(project, entry, { busy, assistants }) : ""}
-      </div>
-    </details>`;
+/**
+ * The queue's add body for the one-press RESEARCH row (row 1249, decision 2). It is the same door a promotion uses -
+ * the queue's own add route - with three differences that make it a check rather than a fix: the stated tree kind is
+ * `research` (the cut then knows the work is a question), the title says what is being checked, and the anchor's file
+ * is carried in `files` so the row's own overlap guard reads the file the check will open. A research row's detail
+ * names the bug and the anchor, so a worker who opens it has the evidence without a second read.
+ */
+function bugResearchBody(project, entry, assistantId) {
+  const anchor = entry?.anchor || null;
+  const title = `research: ${String(entry?.title || "").replace(/\s+/g, " ").trim()}`.slice(0, BUG_PROMOTE_TITLE_MAX);
+  const repro = String(entry?.repro || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ; ");
+  const said = [
+    String(entry?.body || "").replace(/\s+/g, " ").trim(),
+    repro ? `repro: ${repro}` : "",
+    anchor ? `anchor: ${anchor.file}${anchor.commit ? ` at ${anchor.commit}` : ""} - quoted: ${String(anchor.snippet || "").replace(/\s+/g, " ").trim()}` : "",
+    `bug #${Number(entry?.id) || 0} in ${project}`,
+  ]
+    .filter(Boolean)
+    .join(" - ");
+  return {
+    assistantId: String(assistantId || "").trim(),
+    action: "add",
+    by: "the bug list",
+    project,
+    kind: "research",
+    title,
+    detail: said.slice(0, BUG_PROMOTE_DETAIL_MAX),
+    files: anchor?.file ? [anchor.file] : [],
+  };
+}
+
+/** The write that records the research row on the entry: its id, the queue it landed in, and who pressed. */
+function bugResearchRecord(project, entry, task, assistantId) {
+  return {
+    project,
+    id: entry?.id ?? null,
+    researchRowId: task?.id ?? null,
+    researchRowAssistant: assistantId || task?.assistantId || null,
+    by: "reader",
+  };
 }
 
 /** The promote form: the queue's add fields, pre-filled, with the one press that files the row and records it. */
@@ -318,6 +487,7 @@ function bugsBarHtml(name) {
       <span class="bugs-tools">
         ${view.loading ? `<span class="bugs-reading dimmer" data-bugs-reading>refreshing...</span>` : ""}
         <button type="button" data-bugs-reload="${esc(name)}" title="read this project's bug list again">Refresh</button>
+        <button type="button" data-bugs-all="1" title="open the global Bugs page: every project's entries, filterable by project, severity and status">all bugs</button>
         <button type="button" data-bugs-close="${esc(name)}" title="close the bugs bar">close</button>
       </span>
       <span class="bugs-hint mono dimmer">any agent may file one: POST /api/bugs {project, title, body, repro, severity, found_by}</span>
@@ -371,6 +541,22 @@ function repaintBugsBar(name) {
 // Everything below is the network and the DOM: kept out of the slice above so a page test can drive the renderers and
 // the pre-fill without a document.
 
+/**
+ * ONE PLACE A WRITE ANNOUNCES ITSELF. Every press that changes the store calls this: the project's chip is repainted,
+ * the header's global count is repainted, and one event tells the global page (public/board/bugs-page.js) to read again.
+ * The event is what keeps the two surfaces - the project's bar and the fleet-wide page - from disagreeing after a
+ * status change, a note, a re-check or a research row, without either module calling into the other.
+ */
+function bugsWritten(name) {
+  refreshBugsChip(name);
+  if (typeof paintBugsHeaderChip === "function") paintBugsHeaderChip();
+  try {
+    document.dispatchEvent(new CustomEvent("wag:bugs-changed", { detail: { project: name } }));
+  } catch {
+    /* a page without CustomEvent (a test harness) keeps the two function calls above */
+  }
+}
+
 /** The counts read: one request, every project's open count. A refused read leaves the last answer and says so. */
 async function loadBugCounts({ force = false } = {}) {
   const bs = bugState();
@@ -394,6 +580,7 @@ async function loadBugCounts({ force = false } = {}) {
     if (Array.isArray(d.severities) && d.severities.length) bs.severities = d.severities;
     if (Array.isArray(d.statuses) && d.statuses.length) bs.statuses = d.statuses;
     refreshAllBugChips();
+    if (typeof paintBugsHeaderChip === "function") paintBugsHeaderChip();
   } catch (err) {
     bs.countsError = String((err && err.message) || err);
     bs.countsAt = Date.now();
@@ -423,6 +610,7 @@ async function loadBugs(name, { force = false } = {}) {
       if (Array.isArray(d.assistants) && d.assistants.length) bs.assistants = d.assistants;
       if (d.caps) bs.caps = d.caps;
       refreshBugsChip(name);
+      if (typeof paintBugsHeaderChip === "function") paintBugsHeaderChip();
     })
     .catch((err) => {
       bs.views.set(name, { loading: false, error: String((err && err.message) || err), entries: prior?.entries || [], at: Date.now(), inflight: null });
@@ -469,12 +657,153 @@ async function setBugStatus(name, id, status) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
     showBanner(d.note || `${name}: bug #${id} is ${status}`);
+    bs.actionErrors.delete(`${name}::${Number(id)}`);
     if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
     await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+    bugsWritten(name);
   } catch (err) {
     if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false, error: String((err && err.message) || err) });
     repaintBugsBar(name);
     showBanner(`${name}: bug #${id} was not changed - ${String((err && err.message) || err)}`);
+  }
+}
+
+/**
+ * ONE PRESS RECHECKS ONE ENTRY (row 1249, decisions 1 and 3). The route reads the project's working tree against the
+ * entry's anchor and answers present, moved or gone; the answer is stored with its own output, and a `gone` one moves
+ * the status. The entry is never removed: a gone finding stays in the list, greyed, with the check's text as the reason
+ * it reads that way. A refused check (no anchor, an unscanned project, a git that could not run) says so beside the
+ * entry and leaves the old answer alone, because a stale answer under a failed check would be a lie about freshness.
+ */
+async function setBugRecheck(name, id) {
+  const bs = bugState();
+  const key = `${name}::${Number(id)}`;
+  const view = bs.views.get(name);
+  if (view) bs.views.set(name, { ...view, busy: true });
+  bs.actionErrors.delete(key);
+  repaintBugsBar(name);
+  try {
+    const r = await apiFetch("/api/bugs/recheck", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ project: name, id: Number(id), by: "reader" }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    showBanner(d.note || `${name}: bug #${id} rechecked - ${d.state}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+    bugsWritten(name);
+  } catch (err) {
+    bs.actionErrors.set(key, `the re-check answered nothing: ${String((err && err.message) || err)}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    await loadBugs(name, { force: true });
+    repaintBugsBar(name);
+    showBanner(`${name}: bug #${id} was not rechecked - ${String((err && err.message) || err)}`);
+  }
+}
+
+/**
+ * A NOTE IS APPENDED BY ANYBODY (decision 4). The request carries the note and the caller's name and nothing else, so
+ * there is no shape in which this press could rewrite the entry: the store's own authorship guard would refuse it, and
+ * this path never asks. The draft is cleared only when the write lands.
+ */
+async function submitBugNote(name, id) {
+  const bs = bugState();
+  const key = `${name}::${Number(id)}`;
+  const view = bs.views.get(name);
+  const text = String(bs.noteDrafts.get(key) || "").trim();
+  if (!text) {
+    bs.noteErrors.set(key, "a note needs text: type the sentence to append");
+    repaintBugsBar(name);
+    return;
+  }
+  bs.noteErrors.delete(key);
+  if (view) bs.views.set(name, { ...view, busy: true });
+  repaintBugsBar(name);
+  try {
+    const r = await apiFetch("/api/bugs/update", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ project: name, id: Number(id), note: text, by: "reader" }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    bs.noteDrafts.delete(key);
+    showBanner(d.note || `${name}: a note was appended to bug #${id}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    await loadBugs(name, { force: true });
+    bugsWritten(name);
+  } catch (err) {
+    bs.noteErrors.set(key, String((err && err.message) || err));
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    repaintBugsBar(name);
+    showBanner(`${name}: the note was not appended to bug #${id} - ${String((err && err.message) || err)}`);
+  }
+}
+
+/**
+ * ONE PRESS FILES A RESEARCH ROW (decision 2). This is the promotion's own two-write shape, with the deliberate part
+ * removed because the reader asked for a single press: the queue's add route mints a RESEARCH row against this repo,
+ * the anchor's file and the entry's own words, and the id it answers with is written back onto the entry. A failed
+ * queue write files nothing; a failed second write leaves the row filed and says so, so a row that exists is never
+ * silently unrecorded.
+ */
+async function submitBugResearch(name, id) {
+  const bs = bugState();
+  const key = `${name}::${Number(id)}`;
+  const view = bs.views.get(name);
+  const entry = (view?.entries || []).find((e) => Number(e.id) === Number(id));
+  if (!entry) return;
+  if (entry.research?.rowId) {
+    showBanner(`${name}: bug #${id} already names research row ${entry.research.rowId} - one check per entry`);
+    return;
+  }
+  const roster = Array.isArray(bs.assistants) ? bs.assistants : [];
+  const want = String(entry?.found_by?.assistant || "").trim();
+  const chosen = roster.find((a) => String(a?.id || "") === want) || roster[0] || null;
+  if (!chosen) {
+    bs.actionErrors.set(key, "no assistant queue is on the roster, so there is nowhere to file the research row");
+    repaintBugsBar(name);
+    return;
+  }
+  bs.actionErrors.delete(key);
+  if (view) bs.views.set(name, { ...view, busy: true });
+  repaintBugsBar(name);
+  let task = null;
+  try {
+    const q = await apiFetch("/api/assistant/queue", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(bugResearchBody(name, entry, chosen.id)),
+    });
+    const qd = await q.json().catch(() => ({}));
+    if (!q.ok) throw Object.assign(new Error(qd.error || `HTTP ${q.status}`), { at: "queue" });
+    task = qd.task || null;
+    if (!task || task.id == null) throw Object.assign(new Error("the queue answered without a row id"), { at: "queue" });
+  } catch (err) {
+    bs.actionErrors.set(key, `the research row was not filed: ${String((err && err.message) || err)}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    repaintBugsBar(name);
+    return;
+  }
+  try {
+    const u = await apiFetch("/api/bugs/update", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(bugResearchRecord(name, entry, task, chosen.id)),
+    });
+    const ud = await u.json().catch(() => ({}));
+    if (!u.ok) throw new Error(ud.error || `HTTP ${u.status}`);
+    showBanner(ud.note || `${name}: bug #${entry.id} now names research row ${task.id}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+    bugsWritten(name);
+  } catch (err) {
+    bs.actionErrors.set(key, `research row ${task.id} WAS filed, but the entry could not record it: ${String((err && err.message) || err)}`);
+    if (bs.views.has(name)) bs.views.set(name, { ...bs.views.get(name), busy: false });
+    await loadBugs(name, { force: true });
+    repaintBugsBar(name);
   }
 }
 
@@ -571,6 +900,7 @@ async function submitBugPromote(name, id) {
     bs.promoting = null;
     showBanner(ud.note || `${name}: bug #${entry.id} promoted to row ${task.id}`);
     await Promise.all([loadBugs(name, { force: true }), loadBugCounts({ force: true })]);
+    bugsWritten(name);
   } catch (err) {
     rec.busy = false;
     rec.error = `row ${task.id} WAS filed, but the entry could not record it: ${String((err && err.message) || err)}`;
@@ -588,9 +918,9 @@ document.addEventListener(
   (e) => {
     const entry = e.target && e.target.closest && e.target.closest("details.bug-entry");
     if (!entry) return;
-    const bar = entry.closest("[data-bugs-bar]");
-    if (!bar) return;
-    const key = `${bar.dataset.bugsBar}::${entry.dataset.bugId}`;
+    // The entry carries its own project now, so the same record serves the project's bar AND the global page: an
+    // expanded entry stays expanded through a write whichever surface drew it.
+    const key = `${entry.dataset.bugProject}::${entry.dataset.bugId}`;
     if (entry.open) bugState().openEntries.add(key);
     else bugState().openEntries.delete(key);
   },
@@ -603,6 +933,34 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     void loadBugs(reload.dataset.bugsReload, { force: true });
+    return;
+  }
+  const all = e.target.closest && e.target.closest("[data-bugs-all]");
+  if (all) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof openBugPage === "function") openBugPage();
+    return;
+  }
+  const recheck = e.target.closest && e.target.closest("[data-bug-recheck]");
+  if (recheck) {
+    e.preventDefault();
+    e.stopPropagation();
+    void setBugRecheck(recheck.dataset.bugRecheck, recheck.dataset.bugId);
+    return;
+  }
+  const research = e.target.closest && e.target.closest("[data-bug-research]");
+  if (research) {
+    e.preventDefault();
+    e.stopPropagation();
+    void submitBugResearch(research.dataset.bugResearch, research.dataset.bugId);
+    return;
+  }
+  const note = e.target.closest && e.target.closest("[data-bug-note-send]");
+  if (note) {
+    e.preventDefault();
+    e.stopPropagation();
+    void submitBugNote(note.dataset.bugNoteSend, note.dataset.bugId);
     return;
   }
   const close = e.target.closest && e.target.closest("[data-bugs-close]");
@@ -646,6 +1004,13 @@ document.addEventListener("change", (e) => {
 });
 
 document.addEventListener("input", (e) => {
+  // The note being typed is kept on the page's state, per entry: the list is rebuilt after every write, and words typed
+  // into a box that is about to be replaced are words thrown away.
+  const note = e.target.closest && e.target.closest("[data-bug-note-text]");
+  if (note) {
+    bugState().noteDrafts.set(`${note.dataset.bugNoteText}::${Number(note.dataset.bugId)}`, note.value);
+    return;
+  }
   const map = [
     ["data-bug-promote-title", "title"],
     ["data-bug-promote-detail", "detail"],

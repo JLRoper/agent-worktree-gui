@@ -121,6 +121,11 @@
            request is answered: one route, one answer, and the request leaves it when it is answered. -->
       <button id="btn-permissions" type="button" class="btn-permissions" aria-haspopup="dialog" aria-expanded="false" aria-controls="permissions-pop" title="Permissions - every permission request this panel has held, the ones still waiting first. A waiting row keeps the exact text the gateway sent, the gateway's own policy note and one button per choice it allowed; pressing one answers through the panel's own approval route, exactly as the permission box on a card does, and nothing else ever answers one. Answered rows say what you chose and when; a request nobody answered says that it expired and why, never that a person denied it. Click a row to open the agent, the thread and the run it belongs to. Up and Down step the rows, Escape closes."><svg class="pm-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3.2" y="7" width="9.6" height="6.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="10.1" r=".9" fill="currentColor"/></svg><span class="pm-label">Permissions</span><span id="permissions-badge" hidden>0</span></button>
       <button id="btn-deliver" type="button" aria-haspopup="dialog" aria-expanded="false" title="Deliverables — every deliverable produced on this panel, newest first, each with how long ago it was handed back. Click or press D to open the list. Each row has one Open control: a link, or a file this panel serves, opens in a new browser tab; a file it cannot serve opens in the browser this machine is registered to use, and names that browser (or the fallback that took it) on the row; and a row that cannot be opened says why on the row itself. Clicking the row opens the agent that produced it. An agent hands something back with one line in its final message: DELIVER <link|file|image> <target> | <title>."><span id="deliver-label">📦 Deliverables</span></button>
+      <!-- The Bugs button: the global bug list's one door. The badge is the entries still OPEN across every project (the
+           same numbers the project chips add up to); the page behind it is public/board/bugs-page.js, every entry in one
+           list filtered by project, severity and status. A finding is not work, so this is not the queue's count: an
+           entry becomes a queue row only when its own promote press files one. -->
+      <button id="btn-bugs" type="button" aria-haspopup="dialog" aria-expanded="false" title="Bugs - every project's bug list on one page, filterable by project, severity and status. The number is the entries still open across every project; a gone entry is the re-check's own answer that the working tree no longer carries the finding, and it stays in the list greyed rather than being deleted."><span id="bugs-label">Bugs</span><span id="bugs-badge" hidden>0</span></button>
       <button id="btn-review" type="button" class="btn-review" aria-pressed="false" title="Review — every finished row whose result you have not checked yet, counted from the rows on the board. A row lands here when its run ends with something to read (what it said last, plus the report path and next steps it named), and leaves when you press ✓ Reviewed on it or Mark all reviewed. Click the count to filter the table to exactly those rows; click it again to show everything. The amber ▣ on a row is this lane — it is not the yellow lock (a tree held by a live run) and not the blue turnover marker. This is the header's ONE count of results to read: no other control in the header counts them, and clicking it filters the table to exactly the rows behind the number."><span id="review-label">▣ Review</span><span id="review-badge" hidden>0</span></button>
       <button id="btn-review-all" type="button" class="btn-review-all" title="Mark every row awaiting review as reviewed in one press — for when you have read the batch and want the lane empty. It clears the amber marker and the header count; the delivery itself stays on each row's card, so nothing you checked becomes unreadable." hidden>Mark all reviewed</button>
       <button id="btn-settings" type="button" title="settings — fonts, and the gateway's approval window (Ctrl+,)">⚙ Settings</button>
@@ -208,6 +213,12 @@
         <label class="settings-row" for="general-header-deliverables" title="Whether the floating header draws the Deliverables button, the list of every file or link an agent handed back. ON by default. Off hides the button and makes D inert; the deliveries themselves stay in the store and on each card, so nothing handed back disappears with the header entry.">
           <span>Show the Deliverables button <span class="settings-info">ⓘ</span></span>
           <input id="general-header-deliverables" type="checkbox" data-header-toggle="btn-deliver">
+          <span class="settings-unit mono">header</span>
+        </label>
+
+        <label class="settings-row" for="general-header-bugs" title="Whether the floating header draws the Bugs button, the one count of findings still open across every project and the door to the global Bugs page. ON by default. Off hides the button and leaves every entry, its anchor, its checks and its notes exactly where they are; the project chips reach the same lists without it. The page behind it is filterable by project, severity and status.">
+          <span>Show the Bugs button <span class="settings-info">ⓘ</span></span>
+          <input id="general-header-bugs" type="checkbox" data-header-toggle="btn-bugs">
           <span class="settings-unit mono">header</span>
         </label>
 
@@ -1450,6 +1461,12 @@
        function already defined (a first paint ahead of it threw "bugsChipHtml is not defined" and left no section).
        public/app.js calls toggleBugsBar from its chip chain and re-exports the rest on window.WMApp.scaffold. -->
   <script src="/board/bugs.js"></script>
+  <!-- The global Bugs page (public/board/bugs-page.js): every project's entries in one list, filtered by project,
+       severity and status, drawn by board/bugs.js's own bugEntryHtml so the two surfaces cannot read two ways. It sits
+       right after the bar for the same reason the bar sits early, and after it because it calls bugState/bugOrder/
+       bugEntryHtml by name; its own listeners are delegated, so nothing runs at load. The header's Bugs button
+       (#btn-bugs) is this surface's door. -->
+  <script src="/board/bugs-page.js"></script>
   <!-- The one model picker: the spawn card's model field and the assistant's model setting both open it. It
        needs dom-format's esc and nothing else, so it sits before app.js; both call it through window.ModelMenu. -->
   <script src="/core/model-menu.js"></script>
