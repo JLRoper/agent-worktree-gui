@@ -1,0 +1,400 @@
+// tools/capture-turn-pool.mjs - the photograph the header's TWO figures (queue row 1286) are proved by, on the real
+// page, at the panel's own width.
+//
+// THE CLAIM. The bar printed one rate and a reader read it as model speed; it is the PANEL writing its own rows
+// (store.stats.rowEvents, lib/eps-ring.js). This landing names it in the chip ("row writes 0.1/s over 75s") and puts
+// the provider's own figure beside it: median and p95 of the completed turn gaps, pooled over the LIVE runs by
+// lib/turn-latency.js and served beside the jobs (turnLatencyPool).
+//
+// WHY IT IS THE REAL PAGE AND A SEEDED STORE. The two figures are only worth anything if the panel DRAWS them from
+// what it served, so the proof boots a sandbox panel on a job store written before it starts, with a stub gateway
+// (tools/reset-harness.mjs) answering `running` for three seeded runs. `load()` rewrites a live card to `unknown`, so
+// the cards are seeded `interrupted` with a run id - the same shape tools/reset-harness.mjs seeds - and the boot
+// reconcile turns them live when the stub answers. Nothing is pasted into the DOM.
+//
+// WHAT IT PROVES, in order:
+//   1. BOTH FIGURES ARE DRAWN while several runs are live, each said in its own words, and the turn figure carries
+//      the median, the p95 and the count of turns it rests on ("turns median 9s · p95 8m20s (9 gaps, 3 turns)").
+//   2. THE FIGURE MOVES WHEN A SLOW TURN COMPLETES: one run is stopped through POST /api/jobs/stop, and the header
+//      is read again - it must carry the NEW pooled figures, which are computed here from the served pool, not typed
+//      into the harness.
+//   3. NEITHER FIGURE IS CLIPPED at the widths the panel is read at: #stream-writes and #stream-pace are fixed boxes,
+//      the context line beside them is the one that ellipsizes, and the header stays one row.
+//   4. WITH NOTHING MEASURABLE the header prints "turns: no completed turns in the window yet", never a blank and
+//      never a zero. A second sandbox has live runs that have closed no gap.
+//
+//   node tools/capture-turn-pool.mjs                          # docs/assets/turn-pool/*.png
+//   node tools/capture-turn-pool.mjs --out <dir> --json <f>   # elsewhere, and the readback for a report to cite
+//   node tools/capture-turn-pool.mjs --root <dir>             # boot ANOTHER checkout (the before/after pair)
+//
+// Exits 2 when there is no Playwright on the machine, so "not photographed" can never read as green.
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { loadPlaywright } from "./browser.mjs";
+import { makeGateway } from "./reset-harness.mjs";
+import { startPanel, waitFor } from "./panel-testkit.mjs";
+
+const argv = process.argv.slice(2);
+const opt = (name, dflt) => {
+  const i = argv.indexOf(name);
+  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
+};
+const OUT = path.resolve(process.cwd(), opt("--out", "docs/assets/turn-pool"));
+const JSON_OUT = opt("--json", "");
+const ROOT = opt("--root", process.cwd());
+mkdirSync(OUT, { recursive: true });
+
+const pw = loadPlaywright();
+if (!pw) {
+  console.log("BROWSER-NOT-RUN  the header's two figures were not photographed.");
+  console.log("  re-run with a Playwright install, e.g. PANEL_PLAYWRIGHT_ROOT=<dir with node_modules/playwright> node tools/capture-turn-pool.mjs");
+  process.exit(2);
+}
+
+const now = Date.now();
+const iso = (ms) => new Date(ms).toISOString();
+const SEC = 1000;
+
+// A gap exactly as lib/turn-latency.js writes one: the result's instant, the next call's, the interval, the part a
+// person held, and the kind that decides which side it counts on.
+let cursor = 0;
+const gap = (ms) => {
+  const from = now - 2 * 60 * 60 * 1000 + cursor * SEC;
+  cursor += Math.round(ms / SEC) + 2;
+  return { from: iso(from), at: iso(from + ms), ms, waitMs: 0, kind: "thinking" };
+};
+
+// THREE LIVE RUNS, AND ONE THAT HAS CLOSED NO GAP YET.
+//   fast  : 5, 6, 7 s       (6, 12, 18 s of its own)
+//   steady: 8, 9, 10 s
+//   slow  : 300, 400, 500 s  <- the run the movement half completes
+// pooled with all three: median of 9 gaps = 9 s, nearest-rank p95 = 500 s.
+// pooled after the slow one is stopped: median of 6 = 7.5 s (drawn 8s), p95 = 10 s.
+const RAPID = [gap(5 * SEC), gap(6 * SEC), gap(7 * SEC)];
+const STEADY = [gap(8 * SEC), gap(9 * SEC), gap(10 * SEC)];
+const SLOW = [gap(300 * SEC), gap(400 * SEC), gap(500 * SEC)];
+
+const card = ({ id, thread, minutesAgo, runId, gaps }) => ({
+  id,
+  thread,
+  turn: 1,
+  prompt: `the header turn-pool proof: ${id}`,
+  displayPrompt: `the header turn-pool proof: ${id}`,
+  // No cwd and no owner: the card belongs to the unattached list, which draws every card the same way.
+  cwd: null,
+  worktree: false,
+  worktreePath: null,
+  projectPath: null,
+  ownerPath: null,
+  branch: null,
+  runId,
+  // NOT `running`: load() rewrites a live card with a run id to `unknown`, and the boot reconcile is what asks the
+  // stub gateway for the truth. `interrupted` with a run id is the shape that gets asked (tools/reset-harness.mjs).
+  status: "interrupted",
+  exitCode: null,
+  startedAt: iso(now - minutesAgo * 60_000),
+  endedAt: iso(now - minutesAgo * 60_000 + 60_000),
+  model: "deepseek/deepseek-v4.1-flash-1214",
+  lines: [{ kind: "text", lid: 1, at: now - minutesAgo * 60_000 + 900, text: "Working." }],
+  artifacts: [],
+  attachments: [],
+  subagents: [],
+  gapRecords: gaps,
+  parkWaits: [],
+});
+
+const seed = (extra = []) => [
+  card({ id: "pool-rapid-1286", thread: "wtgui-turn-pool-rapid-1286", minutesAgo: 12, runId: "run_pool_rapid", gaps: RAPID }),
+  card({ id: "pool-steady-1286", thread: "wtgui-turn-pool-steady-1286", minutesAgo: 9, runId: "run_pool_steady", gaps: STEADY }),
+  card({ id: "pool-slow-1286", thread: "wtgui-turn-pool-slow-1286", minutesAgo: 6, runId: "run_pool_slow", gaps: SLOW }),
+  card({ id: "pool-quiet-1286", thread: "wtgui-turn-pool-quiet-1286", minutesAgo: 3, runId: "run_pool_quiet", gaps: [] }),
+  ...extra,
+];
+
+const runsFor = (cards) => Object.fromEntries(cards.map((c) => [c.runId, { run_id: c.runId, status: "running", admission_id: null, execution_generation: 1, pending_controls: [] }]));
+
+// A SEEDED ROW-WRITE HISTORY, so the panel's own chip has a sample on the first paint: the ring (lib/eps-ring.js)
+// loads what the last process recorded and serves the newest sample as `current`, which is exactly what the reader's
+// live panel does. The numbers are the row's own measurement - 7 row writes in 75.19 s, 0.093/s - so the picture shows
+// the figure that was misread as provider speed.
+const epsHistory = () => {
+  const at = now;
+  return {
+    version: 1,
+    intervalSeconds: 60,
+    samples: [
+      { startAt: iso(at - 195_190), at: iso(at - 120_000), seconds: 75.19, events: 7, eps: 0.093, gapSeconds: 0 },
+      { startAt: iso(at - 120_000), at: iso(at - 60_000), seconds: 60, events: 9, eps: 0.15, gapSeconds: 0 },
+      { startAt: iso(at - 60_000), at: iso(at), seconds: 75.19, events: 7, eps: 0.093, gapSeconds: 0 },
+    ],
+  };
+};
+
+let failures = 0;
+const ok = (label, pass, said = "") => {
+  console.log(`${pass ? "ok  " : "FAIL"} ${label}${said ? `  ${said}` : ""}`);
+  if (!pass) failures += 1;
+};
+
+// ---- one sandbox: a seeded store, a stub gateway, the panel, the page ------------------------------------------
+async function sandbox({ name, cards, runs }) {
+  const dir = path.join(process.cwd(), `.shots-turn-pool-${name}-${Date.now()}`);
+  mkdirSync(path.join(dir, "logs"), { recursive: true });
+  writeFileSync(path.join(dir, "logs", "jobs.json"), `${JSON.stringify({ version: 1, savedAt: new Date().toISOString(), jobs: cards })}\n`, "utf8");
+  const epsFile = path.join(dir, "logs", "eps-history.json");
+  writeFileSync(epsFile, `${JSON.stringify(epsHistory())}\n`, "utf8");
+  const gateway = await makeGateway();
+  gateway.state.runs = runs;
+  const panel = await startPanel({
+    dir,
+    root: ROOT,
+    config: {
+      worktreeSeconds: 3600,
+      midSeconds: 3600,
+      dormantSeconds: 3600,
+      slowSeconds: 3600,
+      refreshSeconds: 3600,
+      fetchSeconds: 3600,
+      threads: 2,
+      apiServer: { url: gateway.url, key: "sandbox-key" },
+      epsHistoryFile: epsFile,
+      assistant: { enabled: false, autonomy: "draft", seconds: 3600, maxWakesPerHour: 0 },
+    },
+  });
+  return {
+    dir,
+    panel,
+    async stop() {
+      await panel.stop?.();
+      await gateway.close();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    },
+  };
+}
+
+// The header as the page draws it: the two figures, their hovers, the context line, and whether anything is cut.
+const READ_HEADER = () => {
+  const el = (id) => document.getElementById(id);
+  const box = (node) => {
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    return {
+      text: (node.textContent || "").trim(),
+      title: (node.getAttribute("title") || "").trim(),
+      w: +r.width.toFixed(1),
+      x: +r.x.toFixed(1),
+      y: +r.y.toFixed(1),
+      scrollW: node.scrollWidth,
+      clientW: node.clientWidth,
+      clipped: node.scrollWidth > node.clientWidth + 1,
+      // An SVG element has no `hidden` property, so the ATTRIBUTE is what decides whether the stylesheet shows it.
+      hidden: (typeof node.hasAttribute === "function" ? node.hasAttribute("hidden") : Boolean(node.hidden)) || r.width === 0,
+    };
+  };
+  const controls = document.querySelector(".controls");
+  const bar = document.querySelector("header.topbar");
+  // ROWS IN THE CHIP LINE, not "distinct y": a 12px meta and a 30px button inside one centred flex row sit a few
+  // pixels apart, so the question is how many 12px bands the visible children occupy.
+  const kids = controls ? [...controls.children].filter((c) => c.getBoundingClientRect().width > 0) : [];
+  let tallest = 0;
+  for (const c of kids) tallest = Math.max(tallest, c.getBoundingClientRect().height);
+  const controlsH = controls ? controls.getBoundingClientRect().height : 0;
+  return {
+    vw: window.innerWidth,
+    writes: box(el("stream-writes")),
+    pace: box(el("stream-pace")),
+    context: box(el("stream-rate")),
+    state: (el("stream-state") || {}).textContent || "",
+    spark: box(el("stream-spark")),
+    // ONE ROW OR TWO, measured on the container: `align-items: center` gives a 12px meta and a 28px button different
+    // `y`, so counting distinct y values reports two rows for a row that is plainly one.
+    controlsRows: tallest ? Math.max(1, Math.round(controlsH / tallest)) : 0,
+    controlsWrapped: controlsH > tallest + 4,
+    controlsH: +controlsH.toFixed(1),
+    barH: bar ? +bar.getBoundingClientRect().height.toFixed(1) : 0,
+    pool: typeof state !== "undefined" ? state.turnLatencyPool : null,
+  };
+};
+
+const browser = await pw.chromium.launch();
+const report = { at: new Date().toISOString(), root: ROOT, cases: {} };
+try {
+  // ---- CASE A: several live runs, then a slow one settles -----------------------------------------------------
+  const cardsA = seed();
+  const boxA = await sandbox({ name: "moves", cards: cardsA, runs: runsFor(cardsA) });
+  try {
+    const liveA = await (async () => {
+      for (let i = 0; i < 120; i += 1) {
+        const body = await (await fetch(`${boxA.panel.base}/api/jobs`)).json();
+        const live = (body.jobs || []).filter((j) => ["running", "starting", "waiting"].includes(j.status));
+        if (live.length >= 3) return live;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return [];
+    })();
+    ok("the seeded runs are live on the board", liveA.length >= 3, `${liveA.length} live`);
+
+    // THE SAME STORED HEADER CHOICE tools/browser.mjs seeds, so a before/after pair draws the same controls: the
+    // panel's Reviews button ships OFF for a fresh profile and a harness that leaves it off photographs a bar with one
+    // button fewer than the other half of the pair.
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1000 }, deviceScaleFactor: 2 });
+    await context.addInitScript(() => {
+      try {
+        if (localStorage.getItem("wtgui.header.review") === null) localStorage.setItem("wtgui.header.review", "1");
+      } catch {
+        /* storage refused: the page runs the module's own default */
+      }
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (e) => pageErrors.push(String(e)));
+    await page.goto(boxA.panel.base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    // THE HEADER IS READY WHEN THE PANEL HAS SENT ITS FIRST SNAPSHOT, not when the one-second clock has written
+    // something: the first tick paints before any snapshot can arrive, so "the box has words" proves nothing (it was
+    // "waiting for the panel's pool" and "no changes yet" the first time this harness ran).
+    await page.waitForFunction(
+      () => {
+        if (typeof state === "undefined") return false;
+        const eps = state.stats && state.stats.eps ? state.stats.eps.current : null;
+        const writes = (document.getElementById("stream-writes")?.textContent || "").trim();
+        return Boolean(state.turnLatencyPool) && Boolean(eps) && writes.startsWith("row writes ");
+      },
+      null,
+      { timeout: 45_000 },
+    );
+    await page.waitForTimeout(700);
+
+    const before = await page.evaluate(READ_HEADER);
+    report.cases.moves = { before };
+    console.log(JSON.stringify({ writes: before.writes?.text, pace: before.pace?.text, pool: before.pool }, null, 2));
+
+    // 1. THE PANEL'S OWN NUMBER, SAID IN THOSE WORDS, WITH ITS WINDOW.
+    ok("the panel's chip names row writes in the chip itself", /^row writes \d+(\.\d)?\/s over \d+s$/.test(before.writes?.text || ""), before.writes?.text || "no chip");
+    ok("...and its hover says the counter is the panel's own store writes", /THIS PANEL's own store writes/.test(before.writes?.title || ""));
+    // 2. THE PROVIDER'S NUMBER, WITH THE COUNT IT RESTS ON. The DOM is compared with the page's OWN rendering of the
+    // pool the panel served - no formatter is re-implemented here, so this half proves the drawing and the unit test
+    // (test/eps-spark.test.js) proves the words.
+    const readDrawn = () =>
+      page.evaluate(() => ({
+        dom: (document.getElementById("stream-pace")?.textContent || "").trim(),
+        fromPool: typeof turnPoolText === "function" && typeof state !== "undefined" ? turnPoolText(state.turnLatencyPool) : "",
+        pool: typeof state !== "undefined" ? state.turnLatencyPool : null,
+      }));
+    const drawnBefore = await readDrawn();
+    const served = before.pool || {};
+    ok("the turn figure is drawn from the served pool", drawnBefore.dom === drawnBefore.fromPool && drawnBefore.dom.length > 0, drawnBefore.dom || "no figure");
+    ok("...and names the turns it rests on", /\(\d+ gaps, \d+ turns\)$/.test(before.pace?.text || ""), before.pace?.text || "");
+    ok("...with a hover that says which figure it is", /the provider's own pace, not the panel's activity/.test(before.pace?.title || ""));
+    // ...and the panel's own line is actually SHOWN beside its number (an SVG element has no `hidden` property, and
+    // the painter's assignment to one kept this drawing off the page until this row's screenshot caught it).
+    ok("the row-write line is shown beside its number", before.spark?.hidden === false, before.spark ? `${before.spark.w}x${before.spark.clientW}` : "no svg");
+    // 3. NEITHER FIGURE IS CUT, AND BOTH STAY ON THE CHIP ROW.
+    // What "wrapping" means here: the two numbers must stay on the line the other chips are on. The BUTTONS spilling to
+    // a second line below 1500px is the header's own long-standing behaviour with ten controls in it, and it is reported
+    // (not failed) so the record says where the bar is tight rather than pretending it is not.
+    for (const w of [1920, 1760, 1600, 1440]) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      await page.waitForTimeout(400);
+      const h = await page.evaluate(READ_HEADER);
+      ok(`at ${w}px the row-write chip is not clipped`, h.writes && !h.writes.clipped, `${h.writes?.scrollW}/${h.writes?.clientW}`);
+      ok(`at ${w}px the turn figure is not clipped`, h.pace && !h.pace.clipped, `${h.pace?.scrollW}/${h.pace?.clientW}`);
+      const sameRow = h.writes && h.pace && h.context && Math.abs(h.writes.y - h.context.y) <= 6 && Math.abs(h.pace.y - h.context.y) <= 6;
+      ok(`at ${w}px both figures stay on the chip row`, sameRow, `writes y${h.writes?.y}, turns y${h.pace?.y}, context y${h.context?.y}${h.controlsWrapped ? ` (buttons spill: controls ${h.controlsH}px, bar ${h.barH}px)` : ""}`);
+      report.cases.moves[`w${w}`] = { writes: h.writes, pace: h.pace, context: h.context, controlsRows: h.controlsRows, controlsWrapped: h.controlsWrapped, barH: h.barH, vw: h.vw };
+    }
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.waitForTimeout(400);
+    await page.locator("header.topbar").screenshot({ path: path.join(OUT, "01-header-both-figures-1920.png") });
+    await page.locator(".controls").screenshot({ path: path.join(OUT, "02-controls-both-figures-1920.png") });
+
+    // 4. A SLOW TURN COMPLETES: the run is stopped through the panel's own route, and the header must move.
+    const stop = await (await fetch(`${boxA.panel.base}/api/jobs/stop`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "pool-slow-1286" }),
+    })).text();
+    console.log("stop answered", stop.slice(0, 160));
+    const moved = await waitFor(async () => {
+      const h = await page.evaluate(READ_HEADER);
+      return h.pace?.text && h.pace.text !== before.pace.text ? h : null;
+    }, { timeoutMs: 30_000, stepMs: 250, what: "the header's turn figure to move" }).catch(() => null);
+    const after = moved || (await page.evaluate(READ_HEADER));
+    report.cases.moves.after = after;
+    console.log(JSON.stringify({ writes: after.writes?.text, pace: after.pace?.text, pool: after.pool }, null, 2));
+    ok("the turn figure moved when the slow turn completed", after.pace?.text !== before.pace?.text, `${before.pace?.text} -> ${after.pace?.text}`);
+    const drawnAfter = await readDrawn();
+    ok("...and the new figure is the pool the panel now serves", drawnAfter.dom === drawnAfter.fromPool && drawnAfter.dom.length > 0, drawnAfter.dom || "");
+    ok("...and its count followed the run out of the live set", (after.pool?.turns || 0) === (served.turns || 0) - 1, `${served.turns} -> ${after.pool?.turns}`);
+    ok("...while the panel's own chip is still named for row writes", /^row writes /.test(after.writes?.text || ""), after.writes?.text || "");
+    await page.waitForTimeout(300);
+    await page.locator("header.topbar").screenshot({ path: path.join(OUT, "03-header-after-slow-turn-1920.png") });
+
+    // A RELOAD IS THE CLAIM: both figures come from the payload, so a second page paints them too.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (document.getElementById("stream-pace")?.textContent || "").trim().length > 0, null, { timeout: 30_000 });
+    await page.waitForTimeout(500);
+    const reloaded = await page.evaluate(READ_HEADER);
+    ok("both figures survive a reload, so they came from the payload", reloaded.pace?.text === after.pace?.text && /^row writes /.test(reloaded.writes?.text || ""), reloaded.pace?.text || "no figure");
+    ok("no page errors", pageErrors.length === 0, pageErrors.join(" | "));
+    report.cases.moves.reloaded = reloaded;
+    report.cases.moves.pageErrors = pageErrors;
+    await page.close();
+  } finally {
+    await boxA.stop();
+  }
+
+  // ---- CASE B: live runs, and not one gap closed yet -----------------------------------------------------------
+  const cardsB = [card({ id: "pool-empty-1286", thread: "wtgui-turn-pool-empty-1286", minutesAgo: 4, runId: "run_pool_empty", gaps: [] })];
+  const boxB = await sandbox({ name: "none", cards: cardsB, runs: runsFor(cardsB) });
+  try {
+    await (async () => {
+      for (let i = 0; i < 120; i += 1) {
+        const body = await (await fetch(`${boxB.panel.base}/api/jobs`)).json();
+        if ((body.jobs || []).some((j) => ["running", "starting", "waiting"].includes(j.status))) return;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    })();
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1000 }, deviceScaleFactor: 2 });
+    await context.addInitScript(() => {
+      try {
+        if (localStorage.getItem("wtgui.header.review") === null) localStorage.setItem("wtgui.header.review", "1");
+      } catch {
+        /* storage refused */
+      }
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (e) => pageErrors.push(String(e)));
+    await page.goto(boxB.panel.base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    // WAIT FOR THE POOL, NOT FOR TEXT: the first tick of the one-second clock paints before any snapshot can have
+    // arrived, so "the box has words in it" is satisfied by the cold-boot line. The claim is about what the panel sent.
+    await page.waitForFunction(
+      () => typeof state !== "undefined" && Boolean(state.turnLatencyPool) && (document.getElementById("stream-pace")?.textContent || "").trim().length > 0,
+      null,
+      { timeout: 30_000 },
+    );
+    await page.waitForTimeout(700);
+    const none = await page.evaluate(READ_HEADER);
+    report.cases.none = none;
+    console.log(JSON.stringify({ writes: none.writes?.text, pace: none.pace?.text, pool: none.pool }, null, 2));
+    ok("with nothing measurable the header says so in words", none.pace?.text === "turns: no completed turns in the window yet", none.pace?.text || "no text");
+    ok("...and prints no zero that reads as fast", !/\b0m?s\b|\b0\.0\b/.test(none.pace?.text || ""), none.pace?.text || "");
+    ok("...and is still not clipped", none.pace && !none.pace.clipped, `${none.pace?.scrollW}/${none.pace?.clientW}`);
+    await page.locator("header.topbar").screenshot({ path: path.join(OUT, "04-header-no-turns-1920.png") });
+    ok("no page errors in the empty case", pageErrors.length === 0, pageErrors.join(" | "));
+    report.cases.none.pageErrors = pageErrors;
+    await page.close();
+  } finally {
+    await boxB.stop();
+  }
+} finally {
+  await browser.close();
+}
+
+if (JSON_OUT) {
+  mkdirSync(path.dirname(path.resolve(JSON_OUT)), { recursive: true });
+  writeFileSync(path.resolve(JSON_OUT), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  console.log(`wrote ${path.resolve(JSON_OUT)}`);
+}
+console.log(failures ? `${failures} FAILED` : "0 failed");
+process.exit(failures ? 1 : 0);
