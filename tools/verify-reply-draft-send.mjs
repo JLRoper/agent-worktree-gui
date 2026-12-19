@@ -39,7 +39,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installFakeEventSource, loadPlaywright } from "./browser.mjs";
-import { readSource, waitFor } from "./panel-testkit.mjs";
+import { readRepliesModule, readSource, waitFor } from "./panel-testkit.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
@@ -495,23 +495,29 @@ async function browserPhase(pw, base) {
     ok("(6) the send itself was accepted", (await page.evaluate(() => window.__probe.done)) === true);
 
     // ============ (7) the source contract ============
-    console.log("\n== (7) one operation, ordered after the post and before the repaint ==");
+    console.log("\n== (7) cleared on the PRESS, given back only on a refusal ==");
     // sendReply, steerTurn and the one clear were cut out of app.js into public/board/replies.js (cut 2 of the eight
-    // in docs/reports/module-separation-2026-11-28.html), so the source contract is read from the file that now
-    // carries them.
-    const repliesSrc = readSource("public/board/replies.js");
+    // in docs/reports/module-separation-2026-11-28.html), and row 1271 split that file into the pieces the shell loads
+    // before its barrel, so the source contract is read from the whole module: barrel and pieces, in page order.
+    const repliesSrc = readRepliesModule();
     const chipsSrc = readSource("public/board/paste-chips.js");
     const appSrc = readSource("public/app.js");
     const sendBody = repliesSrc.slice(repliesSrc.indexOf("async function sendReply("), repliesSrc.indexOf("async function steerTurn("));
+    const steerBody = repliesSrc.slice(repliesSrc.indexOf("async function steerTurn("));
     const clearBody = repliesSrc.slice(repliesSrc.indexOf("function clearSentDraft("), repliesSrc.indexOf("function restoreBoxDraftFor("));
     eq("(7) one definition of the clear", (repliesSrc.match(/function clearSentDraft\(/g) || []).length, 1);
     ok("(7) it clears the map, the mirror and the DOM", /state\.replyDrafts\[bound\] = ""/.test(repliesSrc) && /forgetReplyDraft\(bound, text\)/.test(repliesSrc) && /writeBox\(el, ""\)/.test(repliesSrc));
     ok("(7) the clear is per box, never all-or-nothing", !/boxes\.some\(/.test(clearBody) && /if \(held && held !== text\) continue;/.test(clearBody));
     ok("(7) the restore asks the same predicate the clear just wrote", /function restoreBoxDraftFor\(box\)/.test(repliesSrc) && /restoreBoxDraftFor\(box\)/.test(appSrc));
-    ok("(7) the send calls it exactly once", (sendBody.match(/clearSentDraft\(/g) || []).length === 1, sendBody.match(/clearSentDraft\(/g)?.length);
-    ok("(7) after the post is accepted", sendBody.indexOf("if (!r.ok) throw") >= 0 && sendBody.indexOf("clearSentDraft(") > sendBody.indexOf("if (!r.ok) throw"));
-    ok("(7) and before the response's repaint", sendBody.indexOf("clearSentDraft(") > 0 && sendBody.indexOf("clearSentDraft(") < sendBody.indexOf("updateJob(d.job"));
+    // THE ORDER ROW 1271 ASKED FOR: the press clears the box, the map and the mirror BEFORE the request, and the turn
+    // still carries the words that were typed, which is why `text` is built first.
+    ok("(7) the turn's text is built before the clear", sendBody.indexOf("const text = typed + attached;") > 0 && sendBody.indexOf("const text = typed + attached;") < sendBody.indexOf("if (pressSend) clearSentDraft("));
+    ok("(7) a press clears before any request is made", sendBody.indexOf("if (pressSend) clearSentDraft(") > 0 && sendBody.indexOf("if (pressSend) clearSentDraft(") < sendBody.indexOf("await apiFetch("));
+    ok("(7) a preset keeps its clear on the panel's acceptance", sendBody.indexOf("if (!pressSend) clearSentDraft(") > sendBody.indexOf("throw new Error("));
+    ok("(7) a refusal gives the draft back into the box the press came from", (sendBody.match(/restoreSentDraft\(bound, typed, target\)/g) || []).length >= 2);
+    ok("(7) the steer clears on its press and restores on a refusal too", /clearSentDraft\(replyBoundTo\(target, thread\), typed, target\);/.test(steerBody) && /restoreSentDraft\(replyBoundTo\(target, thread\), typed, target\);/.test(steerBody));
     ok("(7) the queue press and both steer paths use the same one", (repliesSrc.match(/clearSentDraft\(/g) || []).length >= 4, (repliesSrc.match(/clearSentDraft\(/g) || []).length);
+    ok("(7) one thread's two boxes resolve through the one press resolver", /function pressBoxFor\(thread, node = null\)/.test(repliesSrc) && /const target = pressedBox \|\| document\.querySelector/.test(sendBody));
     ok("(7) the mirror clear is keyed on the thread, not a node", /function forgetReplyDraft\(thread, text = null\)/.test(chipsSrc) && /const key = `reply:\$\{t\}`/.test(chipsSrc));
 
     // ============ page health ============

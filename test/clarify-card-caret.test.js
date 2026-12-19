@@ -13,10 +13,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDom } from "./fixtures/mini-dom.js";
+import { readRepliesSource } from "./replies-source.js";
 import { sliceBetween } from "../tools/panel-testkit.mjs";
 
 const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-const replies = readFileSync(new URL("../public/board/replies.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+const replies = readRepliesSource();
 const SOURCE =
   sliceBetween(replies, "function captureTyping(root) {", "function turnPrompts(") +
   "\n" +

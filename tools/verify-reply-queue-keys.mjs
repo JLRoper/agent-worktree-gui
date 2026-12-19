@@ -46,6 +46,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installFakeEventSource, loadPlaywright } from "./browser.mjs";
+import { readRepliesModule } from "./panel-testkit.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
@@ -461,7 +462,9 @@ async function browserPhase(pw) {
   ok("(2) the steer POST is still open, so this is the before-the-answer frame", frame.held === true, JSON.stringify(frame));
   check("(2) the Steer button is greyed before the answer", frame.disabled, true);
   check("(2) the box is greyed with it, before the answer", frame.pending, true);
-  check("(2) and it still holds the words the steer is carrying", frame.text, "steer on the very first press");
+  // Row 1271 moved the clear to the PRESS: the steer carries the words, and the box has already let them go in the
+  // same tick, so the frame the reader sees mid-round-trip is an empty box rather than a second press waiting to happen.
+  check("(2) and the words have already left it for the steer", frame.text, "");
   check("(2) the queued list did not grow", await queueOf(), []);
   await page.evaluate(() => window.__probe.release());
   await page.waitForTimeout(250);
@@ -645,7 +648,9 @@ async function browserPhase(pw) {
 function sourceChecks() {
   const lines = (rel) => readFileSync(path.join(ROOT, ...rel), "utf8").split(String.fromCharCode(10));
   const appLines = lines(["public", "app.js"]);
-  const replyLines = lines(["public", "board", "replies.js"]);
+  // The replies module is read as the page loads it: public/board/replies.js is the barrel, and row 1271's split put
+  // its functions in the pieces the shell loads before it (drafts, queue, render, send).
+  const replyLines = readRepliesModule().split(String.fromCharCode(10));
   const at = (src, needle) => src.findIndex((l) => l.includes(needle));
   // The branch ordering is only meaningful INSIDE the keystroke handler: Shift+Enter and plain Enter are handled
   // by other boxes on the page too, and a whole-file search for them finds the spawn prompt's copy.
@@ -674,7 +679,8 @@ function sourceChecks() {
   check("inspected: and called from exactly two places — the button and the Ctrl/Cmd branch", count(appLines, /steerFromBox\(/, "function steerFromBox("), 2);
   check("inspected: one steer route, in steerTurn, so the chord adds no request of its own", [...appLines, ...replyLines].join("\n").match(/\/api\/jobs\/steer/g)?.length || 0, 1);
   const clickAt = appLines.findIndex((l) => l.includes('const queueBtn = e.target.closest("[data-queue-reply]");'));
-  const clickCall = appLines.findIndex((l, i) => i > clickAt && clickAt > 0 && l.includes("queueReplyFromBox(queueBtn.dataset.queueReply)"));
+  // The press hands the function the box it came from as well (row 1271), so the needle stops at the thread argument.
+  const clickCall = appLines.findIndex((l, i) => i > clickAt && clickAt > 0 && l.includes("queueReplyFromBox(queueBtn.dataset.queueReply,"));
   ok("inspected: the Queue reply button's click path is that same call, with no body of its own", clickAt > 0 && clickCall > clickAt, `click path line ${clickAt + 1}, the call at ${clickCall + 1}`);
   const steerClickAt = appLines.findIndex((l) => l.includes('const steerBtn = e.target.closest("[data-steer]");'));
   const steerClickCall = appLines.findIndex((l, i) => i > steerClickAt && steerClickAt > 0 && l.includes("await steerFromBox("));
@@ -686,6 +692,14 @@ function sourceChecks() {
   // The net for a chord pressed with the caret off the box stays a newline: it is never a second way to steer.
   const net = appLines.slice(at(appLines, "function acceptRememberedReplyNewline("), at(appLines, "// A keystroke in a composer."));
   ok("inspected: the lost-caret net inserts the line and never steers", net.some((l) => l.includes("acceptReplyNewline(box);")) && !net.some((l) => l.includes("steerFromBox(")), `${net.length} lines`);
+  // Row 1271's other half: a steer that is REFUSED gives the draft back into the box it was typed in. The frame above
+  // measured the accepted path; this is the sentence that makes "the text is back" a contract rather than luck.
+  const steerSrc = readRepliesModule();
+  ok(
+    "inspected: a refused steer restores the draft into the pressed box",
+    /restoreSentDraft\(replyBoundTo\(target, thread\), typed, target\);/.test(steerSrc) && /if \(reason === "past_boundary"\)/.test(steerSrc),
+    "steerTurn restores on every refusal but past_boundary, which queues the words instead",
+  );
 }
 
 // ---- run -----------------------------------------------------------------------------------------
@@ -729,7 +743,7 @@ try {
   console.log("WHAT WAS INSPECTED, NOT DRIVEN: that both halves of the chord sit inside the .reply-box handler with the");
   console.log("newline above the press-in-flight guard and the steer below it, that steerFromBox is called from exactly");
   console.log("the button and the chord (one route, one body), and that the lost-caret net never steers - read off");
-  console.log("public/app.js and public/board/replies.js.");
+  console.log("public/app.js and the replies module (public/board/replies.js and its pieces).");
   if (!failures) console.log("REPLY-QUEUE-KEYS-OK");
 } catch (err) {
   failures += 1;

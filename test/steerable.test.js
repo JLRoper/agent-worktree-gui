@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readRepliesSource } from "./replies-source.js";
 import { Jobs } from "../lib/jobs.js";
 
 await import("../public/core/steerable.js");
@@ -206,9 +207,10 @@ test("a 404 from the gateway is the gone refusal, and the row settles in the sam
 // `apiFetch` is a gate this file holds open by hand, which is what makes "before the response" a state a test can
 // stand in. The steer paths were cut out of app.js into public/board/replies.js (cut 2 of the eight in
 // docs/reports/module-separation-2026-11-28.html), so both files are read and the page order is preserved.
+// The replies module is read through test/replies-source.js: the barrel and its pieces, joined in page order, so a
+// function this file slices is found wherever row 1271's split put it.
 const pageSource = () =>
-  ["../public/app.js", "../public/board/replies.js"]
-    .map((rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n"))
+  [readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), readRepliesSource()]
     .join("\n");
 
 function pageRegion(src, name) {
