@@ -169,9 +169,9 @@ n8n-pipelines 19667ms [meta 0 reconcile 0 board 0 remote 16461 rows 0 n=0]</pre>
 
 <h2>9. Evidence</h2>
 <ul>
-  <li>The boot timing line and the loop-lag lines: <code>C:/Users/roper/.wag/logs/server.out.log.20261219T053022930Z-41dfd1dd</code>, lines 17 to 138.</li>
-  <li>Held-remote probe (both trees): <code>C:/Users/roper/AppData/Local/Temp/wag/3f5e3b49/probe-held-boot.mjs</code>, run against a <code>git archive HEAD</code> of the base and against this tree.</li>
-  <li>Fleet boot probe: <code>C:/Users/roper/AppData/Local/Temp/wag/3f5e3b49/probe-boot.mjs</code>, one boot pass over the panel's own state copies.</li>
+  <li>The boot timing line and the loop-lag lines: the panel's rotated log <code>server.out.log.20261219T053022930Z-41dfd1dd</code> under the panel's own logs folder (<code>~/.wag/logs</code>), lines 17 to 138. The rotation is the one taken at the 05:30:22 restart, so it holds the 05:11 boot.</li>
+  <li>Held-remote probe (both trees): a scratch script beside the run, <code>probe-held-boot.mjs</code>, run against a <code>git archive HEAD</code> of the base and against this tree. It builds the real Scheduler over four fixture projects, holds every remote answer open, and races the boot pass against a 15,000 ms ceiling.</li>
+  <li>Fleet boot probe: <code>probe-boot.mjs</code>, the same shape as <code>tools/bench-boot.mjs</code>, one boot pass over the panel's own state copies.</li>
   <li>Tests: <code>test/boot-rows-before-answers.test.js</code> (the two new cases: the row drawn awaiting its answer, and the fast project not delayed), <code>test/remote-status.test.js</code> (the read book naming command, host, ceiling, state), plus the boot, remote, pool and scheduler files the change touches.</li>
 </ul>
 
