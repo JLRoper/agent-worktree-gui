@@ -1951,7 +1951,6 @@ button.btn-bugs:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px;
 .bug-entry.status-promoted .bug-status { color: #a8cdf2; }
 .bug-entry.status-wontfix .bug-status { color: var(--dimmer); }
 .bug-entry .bug-rowref { flex: 0 0 auto; font-size: 10.5px; color: #a8cdf2; }
-.bug-entry .bug-age { flex: 0 0 auto; font-size: 10.5px; }
 .bug-entry .bug-body { padding: 2px 9px 9px 22px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .bug-entry .bug-said { margin: 0; color: var(--text); overflow-wrap: anywhere; }
 .bug-entry .bug-label { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--dimmer); }
@@ -2010,19 +2009,159 @@ button.btn-bugs:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px;
 .bug-promote .bug-err { font: 10.5px var(--mono); color: var(--red); overflow-wrap: anywhere; }
 .bug-err:empty { display: none; }
 
+/* ---- the entry's anchor, its re-check, its notes and its gone state (row 1249) ------------------------------ */
+/* THE ANCHOR IS THE FRESHNESS. The snippet is drawn in the same monospace box as the repro, because it is the same
+   kind of evidence: the lines the finding was quoted from, on the file and commit named above them. There is no age
+   anywhere on an entry - the reader's rule is staleness by anchor, not by clock. */
+.bug-entry .bug-anchor { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bug-entry .bug-anchor-file { font-size: 10.5px; color: #a8cdf2; overflow-wrap: anywhere; }
+.bug-entry .bug-anchor-snippet {
+  margin: 0;
+  padding: 5px 7px;
+  background: #0c0f14;
+  border: 1px solid var(--line);
+  border-left: 2px solid #3b5680;
+  border-radius: 5px;
+  font: 10.5px/1.4 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  color: var(--dim);
+}
+/* The last check's answer in the summary: the one-word state a reader scans, present in green, moved in blue, gone in
+   amber - and "not checked" in the dim ink, which is an honest absence rather than a claim. */
+.bug-entry .bug-checked { flex: 0 0 auto; font-size: 10px; color: #9fd7b4; }
+.bug-entry .bug-checked.dimmer { color: var(--dimmer); }
+.bug-entry .bug-check {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #12161c;
+  min-width: 0;
+}
+.bug-entry .bug-check.state-present { border-color: #2f5a41; }
+.bug-entry .bug-check.state-moved { border-color: #3b5680; }
+.bug-entry .bug-check.state-gone { border-color: #5a4520; background: #1d1a12; }
+.bug-entry .bug-check-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.bug-entry .bug-check-state { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
+.bug-entry .bug-check.state-present .bug-check-state { color: #9fd7b4; }
+.bug-entry .bug-check.state-moved .bug-check-state { color: #a8cdf2; }
+.bug-entry .bug-check.state-gone .bug-check-state { color: #e8c07a; }
+.bug-entry .bug-check-where { font-size: 10px; overflow-wrap: anywhere; }
+.bug-entry .bug-check-output {
+  margin: 0;
+  font: 10.5px/1.45 var(--mono);
+  color: var(--dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+}
+/* The notes: each rider with the hand that wrote it. The entry's own words stay above them, which is the authorship
+   split made visible - the finder's text is one block, and every disagreement is a named note under it. */
+.bug-entry .bug-notes { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bug-entry .bug-note-row { display: flex; gap: 7px; align-items: baseline; min-width: 0; }
+.bug-entry .bug-note-by { flex: 0 0 auto; font-size: 10px; color: #a8cdf2; }
+.bug-entry .bug-note-text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bug-entry .bug-note-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.bug-entry .bug-note-form .bug-grow { flex: 1 1 260px; display: flex; align-items: center; gap: 5px; min-width: 0; }
+.bug-entry .bug-status-field .bug-select,
+.bug-entry .bug-note-form .bug-input {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
+  font: 11px var(--mono);
+  min-width: 0;
+}
+.bug-entry .bug-note-form .bug-input { flex: 1 1 180px; width: 100%; background: #0c0f14; }
+.bug-entry .bug-status-field .bug-select { max-width: 160px; }
+.bug-entry .bug-status-field .bug-select:focus,
+.bug-entry .bug-note-form .bug-input:focus { outline: none; border-color: var(--blue); }
+.bug-entry .bug-researchref { flex: 0 0 auto; font-size: 10.5px; color: #e8c07a; }
+/* GONE IS GREYED, NEVER DELETED (row 1249, decision 3). The entry stays in the list, with its evidence readable and its
+   controls live - a note can still be added to something the code no longer carries - but it is drawn back so the eye
+   passes over it while the open findings hold the ink. */
+.bug-entry.status-gone { opacity: .55; border-left-color: #4a4f58; background: #191c21; }
+.bug-entry.status-gone .bug-title { color: var(--dim); }
+
+/* ---- the global Bugs page: every project's list, filtered by project, severity and status -------------------- */
+/* A fixed window (z-index 100: over the board's popups at 60, under Settings at 120) with its own scroller, so a long
+   fleet-wide list scrolls inside the page instead of growing the document behind it. The rows are the project bar's
+   own entries, so this sheet styles the frame and nothing about an entry that board-table.css does not already. */
+.bugs-page {
+  position: fixed;
+  inset: 18px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 18px 60px #0008;
+  min-height: 0;
+}
+.bugs-page[hidden] { display: none; }
+.bugs-page-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.bugs-page-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.bugs-page-count { font-size: 11px; color: var(--dim); }
+.bugs-page-head .spacer { flex: 1 1 auto; }
+.bugs-page-filters { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font: 10.5px var(--mono); color: var(--dimmer); }
+.bugs-page-filters label { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.bugs-page-filters .bug-select,
+.bugs-page-filters .bug-input {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
+  font: 11px var(--mono);
+  min-width: 0;
+}
+.bugs-page-filters .bug-select { max-width: 220px; }
+.bugs-page-filters .bug-select:focus,
+.bugs-page-filters .bug-input:focus { outline: none; border-color: var(--blue); }
+.bugs-page-q { flex: 1 1 260px; max-width: 460px; }
+.bugs-page-q .bug-input { flex: 1 1 200px; width: 100%; }
+.bugs-page-line { font-size: 10.5px; color: var(--dim); overflow-wrap: anywhere; }
+.bugs-page-list { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.bugs-page-row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bugs-page-project { font-size: 10.5px; color: #a8cdf2; letter-spacing: .03em; }
+
 /* 640 and below is the phone card, and 390 is the width the reader measured: the head's chips already wrap, and here
-   the entry drops the age to its own line and the two controls take a line each rather than sharing one. */
+   the entry's title takes its own line and the controls take a line each rather than sharing one. There is no age to
+   place any more (row 1249 took the age badge out); the check's answer rides the summary beside the status. */
 @media (max-width: 640px) {
   .bugs-form { padding: 6px 9px; }
   .bug-entry > summary { gap: 5px; }
   .bug-entry .bug-title { flex: 1 1 100%; order: 2; }
-  .bug-entry .bug-age { order: 3; }
+  .bug-entry .bug-checked { order: 3; }
   .bug-entry .bug-body { padding: 2px 8px 8px 8px; }
   .bug-entry .bug-actions { align-items: stretch; }
   .bug-entry .bug-status-field { flex: 1 1 100%; }
-  .bug-entry .bug-promote-open { flex: 1 1 100%; }
+  .bug-entry .bug-status-field .bug-select { max-width: none; flex: 1 1 auto; }
+  .bug-entry .bug-promote-open,
+  .bug-entry .bug-recheck,
+  .bug-entry .bug-research { flex: 1 1 100%; }
+  .bug-entry .bug-note-form .bug-grow { flex: 1 1 100%; }
+  .bug-entry .bug-note-form .bug-input { flex: 1 1 100%; }
+  .bug-entry .bug-note-form > button { flex: 1 1 100%; }
   .bug-promote-line .bug-grow { flex: 1 1 100%; }
   .bug-promote-actions button { flex: 1 1 auto; }
+  /* The global page is the whole screen at this width: no outer margin to waste, every filter on its own line. */
+  .bugs-page { inset: 0; border-radius: 0; padding: 8px; }
+  .bugs-page-filters { align-items: stretch; gap: 6px; }
+  .bugs-page-filters label { flex: 1 1 100%; }
+  .bugs-page-filters .bug-select { max-width: none; flex: 1 1 auto; }
+  .bugs-page-q { flex: 1 1 100%; }
+  .bugs-page-q .bug-input { flex: 1 1 100%; }
 }
 
 /* ---- the table's structure, cells and rows, moved out of public/chart.css ------------------------

@@ -3533,6 +3533,12 @@ const PREFIX_MOUNTS = [
       bugs,
       assistants: () => (assistant && Array.isArray(assistant.assistants) ? assistant.assistants : []),
       projectKnown: (name) => projectsOf(registry).some((project) => String(project?.name || "") === String(name || "")),
+      // The checkout a bug's re-check reads. The registry is the one place the board's project NAMES and paths agree, so
+      // the route never guesses a folder from a name; a name this panel does not scan answers null and the route says so.
+      projectPath: (name) => {
+        const hit = projectsOf(registry).find((project) => String(project?.name || "") === String(name || ""));
+        return hit && hit.path ? String(hit.path) : null;
+      },
       getConfig: () => config,
       sendJson,
       readBody,

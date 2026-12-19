@@ -28,8 +28,21 @@
 //   (7) the source contract: ONE operation (`clearSentDraft`) covers all three stores, the send calls it once
 //       after the post is accepted and BEFORE the response's repaint, and every send path (reply, queue, steer)
 //       goes through it.
+//   (8) a REFUSED press in the same real box: the press clears it, the route's 500 puts the words back into the box
+//       the press came from, with `reply failed: ...` on the card's own [data-reply-warn] line and the same words in
+//       the draft map, and ONE more press resends exactly them.
 //
 //   node tools/verify-reply-draft-send.mjs
+//
+// THE COMPOSER MUST BE ON SCREEN FOR ANY OF THIS TO BE TYPED INTO (queue row 1274). These probe threads are unattached
+// (`cwd: null`, `worktree: false`), so the page files their cards inside the Unattached agents card, which STARTS
+// MINIMIZED (`FIXED_DEFAULT_COLLAPSED` in public/app.js; `section.project.fixed-collapsed > *:not(.project-head)` is
+// `display: none` in public/board-table.css) and is minimized again by every reload (`defaultFixedCollapse` saves the
+// default). A box in that card is in the DOM at 0x0, `focus()` cannot take the caret and `keyboard.type` types into
+// the page body, which is why this verifier used to stop in section (1) with an empty box and a Send button that never
+// became visible. The harness now presses the card's own head, like a reader, and re-opens it after every reload.
+// A check that still cannot run is printed as SKIP with its reason and counted apart from a pass (exit 2), never a
+// silent stop that reads green.
 //
 // The browser half needs a Playwright install (tools/browser.mjs finds one; BROWSER-HALF-NOT-RUN + exit 2 when
 // it cannot). Every POST is stubbed and recorded: no gateway is reached, no run is started.
@@ -48,6 +61,7 @@ const THREAD_B = "wtgui-probe-draft-b-4110bb";
 
 let failures = 0;
 let checks = 0;
+let skips = 0;
 const brief = (v) => {
   const s = typeof v === "string" ? v : JSON.stringify(v);
   if (s == null) return String(s);
@@ -60,6 +74,14 @@ const ok = (name, cond, extra = "") => {
     failures += 1;
     console.log(`FAIL  ${name}${extra ? `: ${brief(extra)}` : ""}`);
   }
+};
+// A CHECK THAT COULD NOT RUN IS SAID OUT LOUD (queue row 1274). Before this, a stop here printed the three checks it
+// had reached and nothing else, so a run that never typed into a box counted as a pass by the number at the bottom.
+// A skip names the check and the reason, is counted apart from a pass, and makes the exit code 2 (the same "a half
+// that never ran" the missing-Playwright path uses), so no reader or gate can read it as green.
+const reportSkip = (name, why) => {
+  skips += 1;
+  console.log(`SKIP  ${name}: ${why}`);
 };
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), `got ${brief(got)} want ${brief(want)}`);
 const note = (text) => console.log(`      ${text}`);
@@ -151,7 +173,7 @@ async function stopSandbox(child) {
 // through readBox; every POST stubbed and recorded. Registered before the page navigates.
 const probeScript = ({ threadA, threadB }) => {
   const realFetch = window.fetch.bind(window);
-  const probe = { posts: [], confirm: false, done: null };
+  const probe = { posts: [], confirm: false, done: null, refuse: null };
   window.__probe = probe;
   const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
   const chips = () => window.WMApp.board.pasteChips;
@@ -289,6 +311,14 @@ const probeScript = ({ threadA, threadB }) => {
     }
     probe.posts.push({ url: u, body });
     if (probe.confirm) await new Promise((r) => setTimeout(r, probe.confirm));
+    // A REFUSAL THE ROUTE WOULD GIVE (queue row 1274): the one answer that makes the page put the words back. Set by
+    // the refusal section below; null everywhere else, so every other check posts the accepted turn it always did.
+    if (probe.refuse && u.includes(probe.refuse.path)) {
+      return new Response(JSON.stringify({ error: probe.refuse.error }), {
+        status: probe.refuse.status || 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     if (u.includes("/api/agents/reply")) return json({ job: replyJob((body && body.thread) || threadA, (body && body.text) || "", probe.posts.length) });
     return json({ ok: true });
   };
@@ -322,12 +352,52 @@ async function browserPhase(pw, base) {
     ok("browser: ONE clear is installed for the send", await page.evaluate(() => typeof window.clearSentDraft === "function"));
     ok("browser: the paste-chip module publishes the send's own mirror clear", await page.evaluate(() => typeof window.WMApp.board.pasteChips.forgetReplyDraft === "function"));
 
+    // ---- THE COMPOSER HAS TO BE ON SCREEN BEFORE ANYTHING CAN TYPE INTO IT (queue row 1274) -------------------
+    // These probe threads have `cwd: null` and `worktree: false`, so the page files their cards in `#jobs`, inside the
+    // Unattached agents card. That card STARTS MINIMIZED (public/app.js `FIXED_DEFAULT_COLLAPSED`, and `section.project.
+    // fixed-collapsed > *:not(.project-head) { display: none }` in public/board-table.css), so every box in it was
+    // present in the DOM, zero by zero in layout, and unfocusable: `focus()` left the caret on the page body,
+    // `keyboard.type` typed into nothing, and the old script then waited 30s for a Send reply button that has no box to
+    // sit in. That is the "sandbox box takes no typing" this run reported, and it is the page being faithful: a reader
+    // opens the card too. So the harness presses the card's own head, exactly as a reader does, and measures the box.
+    const agentsOpen = await page.evaluate(() => {
+      const sec = document.getElementById("agents");
+      return Boolean(sec) && !sec.classList.contains("fixed-collapsed");
+    });
+    if (!agentsOpen) await page.click('[data-toggle-fixed="agents"]');
+    await page.waitForTimeout(250);
+    ok(
+      "browser: the Unattached agents card is open, so its composer has layout",
+      await page.evaluate(() => {
+        const sec = document.getElementById("agents");
+        return Boolean(sec) && !sec.classList.contains("fixed-collapsed");
+      }),
+    );
+
     const selA = `.job[data-thread="${THREAD_A}"] .reply-box`;
     const readA = () => page.evaluate((t) => window.__probe.read(t), THREAD_A);
     const readB = () => page.evaluate((t) => window.__probe.read(t), THREAD_B);
     const storeA = () => page.evaluate((t) => window.__probe.stores(t), THREAD_A);
     const storeB = () => page.evaluate((t) => window.__probe.stores(t), THREAD_B);
+    // THE CARD IS RE-MINIMIZED BY EVERY RELOAD. `defaultFixedCollapse` (public/app.js) writes the shipped default into
+    // `wm.collapsedFixed` and SAVES it, so the two reloads below (and any later one) come back with the Unattached
+    // agents card folded again. Every card draw goes through here, so the section is opened the same way the first
+    // time was: the card's own head press, never a class written from the harness.
+    const ensureAgentsOpen = async () => {
+      const open = await page.evaluate(() => {
+        const sec = document.getElementById("agents");
+        return Boolean(sec) && !sec.classList.contains("fixed-collapsed");
+      });
+      if (open) return true;
+      await page.click('[data-toggle-fixed="agents"]');
+      await page.waitForTimeout(200);
+      return page.evaluate(() => {
+        const sec = document.getElementById("agents");
+        return Boolean(sec) && !sec.classList.contains("fixed-collapsed");
+      });
+    };
     const card = async (thread, keep = false) => {
+      await ensureAgentsOpen();
       const made = await page.evaluate(([t, k]) => window.__probe.card(t, k), [thread, keep]);
       await page.waitForTimeout(200);
       return made;
@@ -358,6 +428,28 @@ async function browserPhase(pw, base) {
     // ============ (1) a plain typed draft, sent from the card's own Send reply button ============
     console.log("\n== (1) a plain typed draft, real Send reply press ==");
     ok("the card renders with its reply box", await card(THREAD_A));
+    // THE ONE STOP THAT USED TO BE SILENT. If the composer has no layout, `focus()` cannot take the caret and
+    // `keyboard.type` types into the page body: every check below would read an empty box, and the old script went on
+    // to wait 30s for a button that has no box to sit in. Measured here so the reason is printed as a SKIP (counted
+    // apart from a pass, exit 2) instead of a run that stops with three lines and no verdict.
+    const firstBox = await page.evaluate((t) => {
+      const box = document.querySelector(`.reply-box[data-reply="${t}"]`);
+      if (!box) return null;
+      const r = box.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height) };
+    }, THREAD_A);
+    if (!firstBox || !firstBox.w || !firstBox.h) {
+      const where = await page.evaluate(() => {
+        const job = document.querySelector("#jobs .job");
+        const sec = document.getElementById("agents");
+        return { sectionClass: sec?.className || null, jobsDisplay: job ? getComputedStyle(job.closest("#jobs") || job).display : null };
+      });
+      reportSkip(
+        "sections (1) to (8): typing, pasting and the two send presses",
+        `the composer is in the DOM but has no layout (${firstBox ? `${firstBox.w}x${firstBox.h}` : "no box"}), so nothing can be typed into it: ${JSON.stringify(where)}`,
+      );
+      return;
+    }
     await typeIn(THREAD_A, "plain typed draft, please run the thing");
     eq("(1) the box holds the draft before the press", await readA(), "plain typed draft, please run the thing");
     await clickSend(THREAD_A);
@@ -520,9 +612,45 @@ async function browserPhase(pw, base) {
     ok("(7) one thread's two boxes resolve through the one press resolver", /function pressBoxFor\(thread, node = null\)/.test(repliesSrc) && /const target = pressedBox \|\| document\.querySelector/.test(sendBody));
     ok("(7) the mirror clear is keyed on the thread, not a node", /function forgetReplyDraft\(thread, text = null\)/.test(chipsSrc) && /const key = `reply:\$\{t\}`/.test(chipsSrc));
 
+    // ============ (8) a REFUSED press: the words come back with the warning, one press resends ============
+    // Row 1271's fix has two halves and the second one is the half a reader only ever sees on a bad day: the press
+    // clears the box at once, and a route that REFUSES the turn puts the same words back into the same box, beside
+    // the card's own [data-reply-warn] line, so one press resends them and nothing went out twice. The source contract
+    // in (7) says the call is there; this section is the page actually doing it, which is what the split into
+    // public/board/replies/{drafts,queue,render,send}.js could have broken without any unit test noticing.
+    console.log("\n== (8) a refused press gives the draft back, with the warning ==");
+    ok("thread A's card is back", await card(THREAD_A));
+    const REFUSED = "the reply that the gateway refuses";
+    await typeIn(THREAD_A, REFUSED);
+    eq("(8) the box holds it before the press", await readA(), REFUSED);
+    await page.evaluate(() => {
+      window.__probe.done = null;
+      window.__probe.refuse = { path: "/api/agents/reply", error: "the gateway is unreachable", status: 500 };
+    });
+    await clickSend(THREAD_A);
+    eq("(8) the refused press reached the route with those words", (await pasti()).slice(-1)[0], REFUSED);
+    eq("(8) the box CLEARED on the press and was given the words back", await readA(), REFUSED);
+    eq(
+      "(8) the warning beside it names the refusal",
+      await page.evaluate((t) => document.querySelector(`[data-reply-warn="${CSS.escape(t)}"]`)?.textContent || "", THREAD_A),
+      "reply failed: the gateway is unreachable",
+    );
+    eq("(8) the draft map holds the words again, so a repaint cannot lose them", (await storeA()).draft, REFUSED);
+    await repaint();
+    eq("(8) a repaint keeps them in the box", await readA(), REFUSED);
+    // ...and ONE press resends exactly those words: the refusal left nothing to retype and nothing was sent twice.
+    await page.evaluate(() => {
+      window.__probe.refuse = null;
+    });
+    await resetPosts();
+    await clickSend(THREAD_A);
+    eq("(8) the second press posts the same words", (await pasti()).slice(-1)[0], REFUSED);
+    eq("(8) and the box is empty because it was accepted this time", await readA(), "");
+    eq("(8) the map is empty too", (await storeA()).draft, "");
+
     // ============ page health ============
-    console.log("\n== (8) the page's own console stayed quiet ==");
-    eq("(8) no page errors", pageErrors, []);
+    console.log("\n== (9) the page's own console stayed quiet ==");
+    eq("(9) no page errors", pageErrors, []);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -547,7 +675,10 @@ if (!pw) {
   } finally {
     await stopSandbox(child);
     await sleep(200);
-    console.log(`\n${checks - failures}/${checks} checks passed`);
-    process.exitCode = failures ? 1 : 0;
+    // A SKIP IS NEVER COUNTED AS A PASS (queue row 1274). The line says how many checks ran and answered, how many
+    // failed, and how many could not run at all; a run carrying a skip exits 2, the missing-Playwright path's own
+    // "a half that never ran" code, so a gate or a reader cannot read it green.
+    console.log(`\n${checks - failures}/${checks} checks passed${skips ? `, ${skips} SKIPPED - not proven` : ""}`);
+    process.exitCode = failures ? 1 : skips ? 2 : 0;
   }
 }

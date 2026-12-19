@@ -16,18 +16,31 @@
 //     the page's second write to THIS store, and the queue's own add route is the only thing that files a row.
 //   * THE WRITE GUARD IS THE PANEL'S. A route driven from a non-loopback address with no token is refused 403.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
-import { boot, stopBootedPanels } from "../tools/panel-testkit.mjs";
-import { BUGS_PATH, BUGS_UPDATE_PATH, createBugRoutes } from "../routes/bugs.js";
+import { boot, git, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
+import { BUGS_PATH, BUGS_RECHECK_PATH, BUGS_UPDATE_PATH, createBugRoutes } from "../routes/bugs.js";
 import { Bugs, bugOrder } from "../lib/bugs.js";
 
 after(stopBootedPanels);
 
 const sandbox = mkdtempSync(path.join(tmpdir(), "wag-bugs-route-"));
 after(() => rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+
+// A PROJECT THE PANEL SCANS, with real code in it, so a re-check has a working tree to read. It is made BEFORE the boot
+// because discovery is what gives the route a project path: the anchor tests are about what the working tree holds, not
+// about a path handed in by the test.
+const scanRepo = path.join(sandbox, "repos", "scan-repo");
+mkdirSync(path.join(scanRepo, "src"), { recursive: true });
+writeFileSync(path.join(scanRepo, "src", "keep.js"), "export const KEPT = \"the snippet that stays\";\nexport const OTHER = 1;\n", "utf8");
+writeFileSync(path.join(scanRepo, "src", "new.js"), "export const MOVED_LINE = \"this moved to src/new.js\";\n", "utf8");
+writeFileSync(path.join(scanRepo, "src", "gone.js"), "export const LAST_LINE = 1;\n", "utf8");
+git(scanRepo, ["init", "-q", "."]);
+git(scanRepo, ["add", "-A"]);
+git(scanRepo, ["commit", "-q", "-m", "the fixture a re-check reads"]);
+const scanSha = git(scanRepo, ["rev-parse", "--short", "HEAD"]);
 
 const panel = await boot({ dir: sandbox });
 after(() => panel.stop());
@@ -76,7 +89,7 @@ test("the counts read answers an empty store, with the vocabularies and the caps
   assert.deepEqual(json.projects, [], "no project has a file yet");
   assert.deepEqual(json.errors, []);
   assert.deepEqual(json.severities, ["blocker", "bug", "clunky", "idea"]);
-  assert.deepEqual(json.statuses, ["open", "fixed", "wontfix", "promoted"]);
+  assert.deepEqual(json.statuses, ["open", "fixed", "wontfix", "promoted", "gone"], "gone is the re-check's own state, and it is in the vocabulary");
   assert.equal(json.caps.title, 200);
   assert.ok(Array.isArray(json.assistants), "the roster a promotion may file into travels with the read");
   assert.ok(json.store.dir.endsWith(path.join("logs", "bugs")), `the store is under the state directory (got ${json.store.dir})`);
@@ -244,6 +257,170 @@ test("the write guard is the panel's own: a non-loopback POST with no token is a
   assert.equal(sent[0].status, 403);
   assert.equal(sent[0].body.error, "bad or missing x-panel-token");
   assert.deepEqual(bugs.list("p").bugs, [], "nothing was written by a refused request");
+});
+
+// ---- the anchors, the re-check, the authorship split and the research write-back (row 1249) ----------------------
+
+test("a re-check answers present, moved and gone on three anchored entries, and every answer is kept as evidence", async () => {
+  await waitForState(base, (s) => (s.projects || []).some((p) => p.name === "scan-repo"), "scan-repo discovered at boot");
+  const present = await post(BUGS_PATH, {
+    project: "scan-repo",
+    title: "a line that is still there",
+    severity: "bug",
+    anchor: { file: "src/keep.js", snippet: 'export const KEPT = "the snippet that stays";', commit: scanSha },
+    found_by: { assistant: "assistant-2" },
+    found_at: { commit: scanSha },
+  });
+  assert.equal(present.status, 201);
+  assert.equal(present.json.bug.anchor.file, "src/keep.js");
+  assert.equal(present.json.bug.anchor.commit, scanSha, "the anchor keeps the commit it was found on");
+
+  const moved = await post(BUGS_PATH, {
+    project: "scan-repo",
+    title: "a line that moved to another file",
+    anchor: { file: "src/old.js", snippet: 'export const MOVED_LINE = "this moved to src/new.js";' },
+    found_by: { assistant: "assistant-2" },
+  });
+  const gone = await post(BUGS_PATH, {
+    project: "scan-repo",
+    title: "a line the working tree does not carry",
+    anchor: { file: "src/gone.js", snippet: 'const VANISHED = "nowhere";' },
+    found_by: { assistant: "assistant-2" },
+  });
+
+  const still = await post(BUGS_RECHECK_PATH, { project: "scan-repo", id: present.json.bug.id });
+  assert.equal(still.status, 200);
+  assert.equal(still.json.state, "present");
+  assert.equal(still.json.bug.check.state, "present");
+  assert.equal(still.json.bug.check.file, "src/keep.js");
+  assert.equal(still.json.bug.check.line, 1, "the check names the line it found the snippet on");
+  assert.match(still.json.bug.check.output, /answer: present/, "the check's own output is the evidence");
+  assert.equal(still.json.bug.status, "open", "a present finding stays open");
+
+  const shifted = await post(BUGS_RECHECK_PATH, { project: "scan-repo", id: moved.json.bug.id });
+  assert.equal(shifted.status, 200);
+  assert.equal(shifted.json.state, "moved");
+  assert.equal(shifted.json.bug.check.file, "src/new.js", "moved names the file the snippet is in NOW");
+  assert.match(shifted.json.bug.check.output, /answer: moved/);
+  assert.equal(shifted.json.bug.status, "open", "moved is still present code, so the entry stays open");
+
+  const vanished = await post(BUGS_RECHECK_PATH, { project: "scan-repo", id: gone.json.bug.id });
+  assert.equal(vanished.status, 200);
+  assert.equal(vanished.json.state, "gone");
+  assert.equal(vanished.json.statusMoved, true);
+  assert.equal(vanished.json.bug.status, "gone", "gone is a status, not a deletion");
+  assert.match(vanished.json.bug.check.output, /answer: gone/);
+  assert.equal(vanished.json.bug.anchor.file, "src/gone.js", "the anchor is untouched: the check is evidence beside it");
+  assert.equal(vanished.json.counts.open, 2, "a gone entry is not work outstanding");
+  assert.equal(vanished.json.counts.gone, 1, "and it is still counted in the list");
+  assert.equal(vanished.json.counts.total, 3, "nothing was removed from the store");
+
+  const read = await get(`${BUGS_PATH}?project=scan-repo`);
+  const kept = read.json.bugs.find((b) => b.id === gone.json.bug.id);
+  assert.equal(kept.status, "gone");
+  assert.match(kept.check.output, /search: no match in the working tree/, "the stored evidence names the search it ran");
+});
+
+test("a manual gone is refused, and a re-check says why when it has nothing to read", async () => {
+  const created = await post(BUGS_PATH, { project: "scan-repo", title: "still open, no anchor", severity: "idea" });
+  const manual = await post(BUGS_UPDATE_PATH, { project: "scan-repo", id: created.json.bug.id, status: "gone" });
+  assert.equal(manual.status, 409);
+  assert.match(manual.json.error, /written by the re-check/);
+
+  const noAnchor = await post(BUGS_RECHECK_PATH, { project: "scan-repo", id: created.json.bug.id });
+  assert.equal(noAnchor.status, 409);
+  assert.match(noAnchor.json.error, /carries no anchor/);
+
+  const unscanned = await post(BUGS_PATH, {
+    project: "repo-one",
+    title: "an anchor in a repo this panel does not scan",
+    anchor: { file: "lib/a.js", snippet: "const a = 1;" },
+  });
+  const noTree = await post(BUGS_RECHECK_PATH, { project: "repo-one", id: unscanned.json.bug.id });
+  assert.equal(noTree.status, 409);
+  assert.match(noTree.json.error, /not a project this panel scans/, "an unknown project has no working tree, and the route says so");
+});
+
+test("only the author may rewrite an entry's text; anybody may note it and set its status", async () => {
+  const created = await post(BUGS_PATH, {
+    project: "repo-auth",
+    title: "the finder's own words",
+    body: "the exact sentence the finder wrote",
+    severity: "bug",
+    found_by: { assistant: "assistant-2" },
+  });
+  const id = created.json.bug.id;
+  assert.equal(created.json.bug.author, "assistant-2", "the finder is the author, recorded on the entry");
+
+  const foreignEdit = await post(BUGS_UPDATE_PATH, { project: "repo-auth", id, title: "someone else's title", by: "assistant-3" });
+  assert.equal(foreignEdit.status, 403);
+  assert.match(foreignEdit.json.error, /only assistant-2 may rewrite this entry's title/);
+  assert.match(foreignEdit.json.error, /append a note with note, or set status/, "the refusal names the two doors that are open");
+
+  const foreignBody = await post(BUGS_UPDATE_PATH, { project: "repo-auth", id, body: "a different observation", by: "assistant-3" });
+  assert.equal(foreignBody.status, 403, "the body is the author's too");
+
+  const foreignStatus = await post(BUGS_UPDATE_PATH, { project: "repo-auth", id, status: "fixed", by: "assistant-3" });
+  assert.equal(foreignStatus.status, 200, "anyone may set a status");
+  assert.equal(foreignStatus.json.bug.status, "fixed");
+
+  const noted = await post(BUGS_UPDATE_PATH, { project: "repo-auth", id, note: "I disagree: the dialog does close on Escape", by: "assistant-3" });
+  assert.equal(noted.status, 200);
+  assert.equal(noted.json.bug.notes.length, 1);
+  assert.equal(noted.json.bug.notes[0].by, "assistant-3");
+  assert.equal(noted.json.bug.notes[0].text, "I disagree: the dialog does close on Escape");
+  assert.equal(noted.json.bug.title, "the finder's own words", "the entry's own text is unchanged by a note");
+  assert.equal(noted.json.bug.body, "the exact sentence the finder wrote");
+
+  const authorEdit = await post(BUGS_UPDATE_PATH, { project: "repo-auth", id, title: "the finder's corrected title", by: "assistant-2" });
+  assert.equal(authorEdit.status, 200, "the author may rewrite the entry");
+  assert.equal(authorEdit.json.bug.title, "the finder's corrected title");
+
+  const emptyNote = await post(BUGS_UPDATE_PATH, { project: "repo-auth", id, note: "   ", by: "assistant-3" });
+  assert.equal(emptyNote.status, 400);
+  assert.match(emptyNote.json.error, /a note needs text/);
+});
+
+test("one press records a RESEARCH row on the entry, and a second press is refused", async () => {
+  const created = await post(BUGS_PATH, {
+    project: "repo-research",
+    title: "the anchor this check is about",
+    anchor: { file: "lib/x.js", snippet: "const X = 1;" },
+    found_by: { assistant: "assistant-2" },
+  });
+  const id = created.json.bug.id;
+  const recorded = await post(BUGS_UPDATE_PATH, { project: "repo-research", id, researchRowId: 4242, researchRowAssistant: "assistant-2" });
+  assert.equal(recorded.status, 200);
+  assert.equal(recorded.json.bug.research.rowId, "4242");
+  assert.equal(recorded.json.bug.research.rowAssistant, "assistant-2");
+  assert.match(recorded.json.note, /research row 4242/);
+  assert.equal(recorded.json.bug.status, "open", "a check is not a fix: the entry stays open");
+
+  const read = await get(`${BUGS_PATH}?project=repo-research`);
+  assert.equal(read.json.bugs[0].research.rowId, "4242", "the row id comes back on every later read");
+
+  const second = await post(BUGS_UPDATE_PATH, { project: "repo-research", id, researchRowId: 4243, researchRowAssistant: "assistant-2" });
+  assert.equal(second.status, 409);
+  assert.match(second.json.error, /already has research row 4242/);
+
+  // A settled entry has nothing left to check.
+  const goneEntry = (await get(`${BUGS_PATH}?project=scan-repo`)).json.bugs.find((b) => b.status === "gone");
+  assert.ok(goneEntry, "the gone entry from the re-check tests is still in the list");
+  const onGone = await post(BUGS_UPDATE_PATH, { project: "scan-repo", id: goneEntry.id, researchRowId: 4244 });
+  assert.equal(onGone.status, 409);
+  assert.match(onGone.json.error, /needs no research row/);
+});
+
+test("the fleet-wide read answers every project's entries in one list, each with its project", async () => {
+  const { status, json } = await get(`${BUGS_PATH}?all=1`);
+  assert.equal(status, 200);
+  assert.ok(Array.isArray(json.entries) && json.entries.length >= 8, "every entry the store holds is in the one list");
+  for (const entry of json.entries) assert.ok(entry.project, `#${entry.id} names its project`);
+  const names = new Set(json.entries.map((e) => e.project));
+  for (const name of ["repo-one", "repo-two", "scan-repo", "repo-auth"]) assert.ok(names.has(name), `${name} is represented`);
+  assert.equal(json.totals.total, json.entries.length, "the totals are the list's own counts");
+  assert.ok(json.projects.some((p) => p.project === "scan-repo"), "the per-project counts travel with the fleet read");
+  assert.deepEqual(json.statuses, ["open", "fixed", "wontfix", "promoted", "gone"]);
 });
 
 test("bugOrder is the one order, and it does not mutate its input", () => {
