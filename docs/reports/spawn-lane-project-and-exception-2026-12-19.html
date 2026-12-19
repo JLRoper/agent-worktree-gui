@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1306 - the spawn lane keyed by (project, path), and an exception that clears its refusal - 2026-12-19</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:5px 7px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1306 - the spawn lane keyed by (project, path), and an exception that clears its refusal</h1>
+<p class="sub">agent-worktree-gui 3.29.0, measured on branch <code>20261219_0111_ASSISTANT-2_laneProjectKey</code>, cut from <code>origin/main</code> = <code>2cc7851b</code> on 2026-12-19. Both defects were measured on queue row 1306 in assistant-2's queue, reproducing the case recorded on row 1293: a row in agent-worktree-gui claiming <code>docs</code> refused by job <code>ec0a26cb</code> writing <code>docs/audit/assets/*.png</code> in ruleset-multi, and five allow-overlap entries that answered ok while the check kept refusing.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>defects, one key and one identity</span></div>
+  <div class="card"><b class="ok">4</b><span>tests in <code>test/spawn-lane-project.test.js</code></span></div>
+  <div class="card"><b class="ok">10</b><span>tests in <code>test/spawn-lane.test.js</code>, unchanged and green</span></div>
+  <div class="card"><b>1</b><span>new module, <code>lib/lane-allow.js</code></span></div>
+  <div class="card"><b>5</b><span>rows of the one batched run, now covered by ONE entry</span></div>
+</div>
+
+<h2>Defect 1 - a claim is a path in ONE project</h2>
+<p>The row lane (<code>lib/spawn-check.js</code> <code>liveRowHolders</code>) compared the claimed paths of every row in an assistant's queue, whatever repository each row was about. <code>docs</code> in one checkout and <code>docs/audit/assets/asset-0.png</code> in another intersected by the panel's own boundary matcher, so the second row was refused against a worker it could never collide with. Reproduced against the code before this change, with two rows in different projects and one live batched run in a third:</p>
+<pre>DEFECT 1 - the row lane, a holder in project third, the asking row in project gui:
+  files in use by #1 (job run_ae46db7a... on thread t-batch, running) - #6 also claims docs, so starting it
+  would put two workers in that file. wait for job run_ae46db7a... to end and land #6, or record an explicit
+  overlap first (queue action allow-overlap, which stores who allowed it and the file).</pre>
+<p>After the change, the same probe answers <code>null</code>, and the cut carries the row. The key is now (project, path), compared by one function: a project is the panel's short name on a queue row and the checkout path on a scanned row, and one ends at the other's boundary (<code>lib/queue-files.js:60</code> <code>sameProjectKey</code>). A row that states no project keeps the old path-only answer, because silence is not evidence of a different repository.</p>
+<ul>
+  <li><code>lib/spawn-check.js:510</code> - the row lane skips a holder whose project is not the asking row's.</li>
+  <li><code>lib/spawn-check.js</code> <code>liveTreeHolders</code> - the cut's tree lane skips a live tree of another project by name as well as by checkout root.</li>
+  <li><code>lib/assistant.js:1927</code> - <code>taskLaneHolders</code> passes the row's project, resolved by <code>projectNameOfRow</code> (<code>:1955</code>) when the row does not state one.</li>
+  <li><code>lib/assistant/queue-read.js</code> - the digest passes the same project, so a SKIP is never printed for a cross-project path.</li>
+</ul>
+
+<h2>Defect 2 - one entry, one holder RUN, the same identity both sides</h2>
+<p>One run has two names on this panel: the gateway's <code>run_ae46db7a...</code> and the panel's own job id <code>ec0a26cb</code>. The check names the first; the door stored the holder's ROW id and no run at all. And a batched run holds several rows, so one entry covered one row of five. Reproduced against the code before this change, one live run of five rows in the SAME project:</p>
+<pre>allow-overlap answered ok=true, stored
+  [{"file":"docs","holder":1,"by":"reader","at":"2026-12-19T06:30:11.488Z","reason":"audit captures, not the suite"}]
+the refusal after that entry:
+  files in use by #2 (job run_ae46db7a... on thread t-batch, running) - #6 also claims docs, so starting it
+  would put two workers in that file. ...
+
+After the change, the same probe:
+allow-overlap answered ok=true, stored
+  [{"file":"docs","holder":1,"runs":["run_ae46db7a...","ec0a26cb"],"by":"reader","at":"2026-12-19T06:30:59.279Z", ...}]
+the refusal after that entry:
+  null</pre>
+<p>The entry and the holder now carry the same identity SET (<code>lib/lane-allow.js:51</code> <code>holderRuns</code>, <code>:74</code> <code>laneAllowCovers</code>): the entry matches when it names the holder's row, or when any of its run names is one of the holder's. The file is compared with the lane's own boundary matcher, so an entry on <code>docs</code> covers <code>docs/audit/assets/x.png</code>.</p>
+<p>Two more changes were needed for the round trip to actually close:</p>
+<ul>
+  <li><code>lib/spawn-check.js:725</code> - the tree holders <code>liveTreeHolders</code> pushes now carry the row id and the run names. The cut's <code>treeLaneRefusal</code> re-filters the same files against that object; without an identity, its second filter re-refused what the first had allowed, which is why the cut refused with a correct entry on the row.</li>
+  <li><code>lib/assistant/queue-ops.js:1859</code> - the door writes one entry with <code>laneAllowEntry</code>, naming every name of the holder's run, and replaces only the entries that already cover THAT run. A different run's decision on the same file stands.</li>
+</ul>
+<div class="note">
+<p><b>The door can be told which holder.</b> <code>allow-overlap</code> takes an optional <code>holder</code>: a row id, the gateway's run id, or the panel's job id - any name the refusal prints. With none, it decides about the first holder the row has no entry for (the one the check would refuse on); naming a holder that is not live is refused with the live holders listed. Without this, a second run on the same file could only be allowed by revoking the first decision.</p>
+</div>
+
+<h2>What is still refused</h2>
+<p>The real case is untouched, at both lanes: two rows in the SAME project on the same file are refused, and the refusal names the holder row, its run and the file. The test asserts the exact sentence shape <code>files in use by #&lt;row&gt; (job run_holder on thread t-holder, running)</code>, the pre-flight's <code>file_busy</code> check, the cut's <code>tree_file_busy</code> naming the live tree and the file, and that nothing is cut and the row stays queued. And an exception about one run does not license another: a second live run on the same file is still a hold, and the test asserts both entries stand side by side.</p>
+
+<h2>The proof - test/spawn-lane-project.test.js</h2>
+<table>
+<tr><th>test</th><th>what it asserts</th></tr>
+<tr><td>a claim is keyed by (project, path)</td><td><code>sameProjectKey</code>: same name true, two names false, a checkout path and its short name true, silence true.</td></tr>
+<tr><td>the cut is ALLOWED when two projects claim docs and the live holder is in a third</td><td>row lane null, pre-flight <code>ok:true</code> with no checks, no SKIP in the digest, <code>cutLaneCheck</code> null, and <code>startSpawn</code> reaches the spawner. Two queued rows in different projects both claim <code>docs</code>, five running rows in a third project share one tree and one run.</td></tr>
+<tr><td>the same project on the same file is still REFUSED</td><td>the holder row, its run and the file in the sentence; <code>file_busy</code> at the pre-flight; <code>tree_file_busy</code> at the cut naming the live tree; nothing cut, row still queued.</td></tr>
+<tr><td>allow-overlap round-trips</td><td>refusal before (naming the first row of the run by <code>run_...</code>) and <code>tree_file_busy</code> at the cut; ONE entry with <code>runs</code> of both names; refusal null after, tree lane <code>tree_file_allowed</code>, pre-flight ok, digest LANE ALLOWED and no SKIP; a second identical ask answered the same way; a restated entry replaces rather than duplicates; a second run on the file needs its own entry and keeps the first; a name no live holder carries is refused.</td></tr>
+</table>
+
+<h2>What was run</h2>
+<ul>
+  <li><code>node --test test/spawn-lane-project.test.js</code> - 4 pass, 0 fail.</li>
+  <li><code>node --test test/spawn-lane.test.js</code> - 10 pass, 0 fail (the lane's original suite, unchanged).</li>
+  <li><code>node --test test/spawn-check.test.js test/dead-tree-liveness.test.js test/assistant-queue.test.js</code> - 117 pass, 0 fail.</li>
+  <li><code>node --test test/assistant-digest.test.js test/collision-card.test.js test/collision-detect.test.js test/collision-version.test.js</code> - 32 pass, 0 fail.</li>
+  <li><code>npm run verify:row-chips</code> - 167 checks, 0 failed.</li>
+  <li><code>npm run test:changed</code> - 342 files, 2 batches, 718.3 s, exit 0: 873 pass, 0 fail, 2 skipped.</li>
+</ul>
+
+<footer>Row 1306, assistant-2, 2026-12-19. The failing behaviour was measured by reverting the five changed files against the same test file and the same probe; the passing behaviour is the run that follows it. No em dash and no en dash on this page.</footer>
+</main>
+</body>
+</html>
