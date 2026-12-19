@@ -234,6 +234,20 @@ export function originKeys(rules) {
 
 const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\s*split rules\s+(\d+)\s*$/;
 
+// THE RE-PIN LOG, carried on the pin's own header so the numbers and the landing that moved them travel together.
+// A rule count is a census: when a landing legitimately adds, edits or removes a rule, the pin is re-measured in that
+// same landing and its entry goes here, naming the commit. A row that re-pins appends its own entry; nothing is
+// rewritten, so an entry never becomes false, only older. parsePin skips every "# " line that is not the counts, so
+// these lines are comments to the gate and provenance to the reader.
+//   09b3c147 - the bugs page's second slice. It added 58 rules to board-table.css and 6 to chrome.css, and it renamed
+//   the entry's age badge to .bug-checked (three rules left with the old name). The pin was last measured at 73e9dda7,
+//   one slice earlier, so it read 3717 rules against the sheets' 3778 until row 1276 re-measured it - a stale pin, not
+//   a lost rule: no rule of the pre-split file went missing, and .bug-age is gone from the tree by the landing's own
+//   test (test/bugs-ui.test.js asserts the age badge is gone).
+const PIN_REPINS = [
+  "09b3c147 (row 1276) - the bug page's second slice: 64 rules added, .bug-age renamed to .bug-checked",
+];
+
 // `measure` is [{ sheet, keys, ... }] in load order. chart.css and blocks.css are the two sheets here the cut did
 // not produce (the chart predates the split, the block layer came after it), so the split subtotal counts them out.
 export function pinText(measure) {
@@ -246,6 +260,7 @@ export function pinText(measure) {
     "# a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is",
     "# checked against the lines, so a truncated file is refused rather than read as a shorter pin.",
     `# sheets ${measure.length}, rules ${rules}, split sheets ${split.length}, split rules ${splitRules}`,
+    ...PIN_REPINS.map((entry) => `# re-pin: ${entry}`),
   ];
   for (const m of measure) {
     out.push(`## ${m.sheet}`);
@@ -706,6 +721,30 @@ const ACCEPTED_EDITS = [
   { sel: "#as-initiatives .init-card:not(.is-titlecard) .init-head-btn", was: "padding-right:18px;", now: "position:relative;padding-right:18px;", by: "2.27.13, row 1138 (3a777700) - the caret is anchored to the title button, now that the four controls end the head" },
   { sel: "#as-initiatives .init-card.is-titlecard .init-head-btn", was: "padding-right:18px;", now: "position:relative;padding-right:18px;", by: "2.27.13, row 1138 (3a777700) - the caret is anchored to the title button, now that the four controls end the head" },
   { sel: "#as-initiatives .init-card.is-titlecard .init-caret", was: "position:absolute;right:var(--tab-s2);top:calc(var(--init-row-top)+2px);font-size:11px;line-height:1;", now: "position:absolute;right:0;top:2px;font-size:11px;line-height:1;", by: "2.27.13, row 1138 (3a777700) - the folded caret rides the title button's right edge instead of the card's" },
+  // ROW 1218 (88d26985) put an AGE on every deliverables row and split the row's meta line. The popup's age used to be
+  // the tail of one ellipsized line, so a long agent/project/thread pushed it off the row; that landing made the name
+  // the flexible item, the meta a flex row whose TEXT clips, and the age a flex-none tail. Three declarations, one rule
+  // each, all deliberate and explained in that commit. The landing changed the sheet without adding a receipt, so from
+  // 88d26985 until row 1276 ran this gate for its re-pin the origin half read them as edits it could not explain.
+  // Nothing is restored: each `now` is the rule as the landing left it, and the pin already holds those declarations.
+  {
+    sel: ".deliver-pop .dl-name",
+    was: "display:flex;align-items:baseline;gap:8px;width:100%;min-width:0;padding:0;border:none;background:none;color:var(--text);font:600 12.5px/1.4 var(--ui);text-align:left;cursor:pointer;",
+    now: "display:flex;align-items:baseline;gap:8px;flex:1 1 auto;min-width:0;padding:0;border:none;background:none;color:var(--text);font:600 12.5px/1.4 var(--ui);text-align:left;cursor:pointer;",
+    by: "88d26985, row 1218 - the name is the row's flexible item, so the age stays on the line",
+  },
+  {
+    sel: ".deliver-pop .dl-meta",
+    was: "font:10.5px/1.4 var(--ui);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
+    now: "display:flex;min-width:0;overflow:hidden;font:10.5px/1.4 var(--ui);color:var(--dim);",
+    by: "88d26985, row 1218 - the meta is a flex row whose text clips, and the age is its own tail",
+  },
+  {
+    sel: ".deliver-pop .dl-age",
+    was: "color:var(--dimmer);",
+    now: "flex:none;color:var(--dimmer);white-space:nowrap;",
+    by: "88d26985, row 1218 - the age is a flex-none tail beside the clipped text",
+  },
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later
