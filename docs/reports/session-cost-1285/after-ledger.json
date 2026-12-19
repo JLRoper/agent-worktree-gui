@@ -1,0 +1,777 @@
+{
+  "source": "the saved read in 94e41494-jobs2.json",
+  "cards": {
+    "sum": {
+      "left": 19,
+      "right": 477,
+      "top": 18,
+      "bottom": 175.03125,
+      "width": 458,
+      "height": 157.03125,
+      "text": "● #1288 running time and $ per agent session on every task card, and a task total when it is done no waveno initiativeassistant decides⇢ ✓ agent-worktree-gui:panel-assistant-3 complete ~$9.23 · 1m run_2d9a29ce2f814db6a7e… ● agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479 running ~$0.08 · 38m run_979cd9146f7347269b2… ● agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea running ~$0.12 · 10m ~$9.44 so far tree · filesfiles public/board/queue-row.js, public/queue.css ⇣‖✓✕",
+      "facts": {
+        "left": 46,
+        "right": 366,
+        "top": 86.46875,
+        "bottom": 154.265625,
+        "width": 320,
+        "height": 67.796875
+      },
+      "rows": [
+        {
+          "left": 46,
+          "right": 366,
+          "top": 86.46875,
+          "bottom": 102.234375,
+          "width": 320,
+          "height": 15.765625,
+          "text": "✓ agent-worktree-gui:panel-assistant-3 complete ~$9.23 · 1m run_2d9a29ce2f814db6a7e…",
+          "cost": {
+            "text": "~$9.23 · 1m",
+            "title": "~$9.23 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 1,437,268 tokens on its last turn · 1m is how long its last turn took",
+            "estimated": true,
+            "left": 225.53125,
+            "right": 283,
+            "top": 87.46875,
+            "bottom": 101.234375,
+            "width": 57.46875,
+            "height": 13.765625
+          },
+          "run": {
+            "text": "run_2d9a29ce2f814db6a7e…",
+            "isLast": true,
+            "left": 287,
+            "right": 363,
+            "top": 86.46875,
+            "bottom": 102.234375,
+            "width": 76,
+            "height": 15.765625
+          },
+          "thread": {
+            "text": "agent-worktree-gui:panel-assistant-3",
+            "left": 63,
+            "right": 156.640625,
+            "top": 87.09375,
+            "bottom": 101.59375,
+            "width": 93.640625,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "complete",
+            "left": 160.640625,
+            "right": 221.53125,
+            "top": 86.59375,
+            "bottom": 102.09375,
+            "width": 60.890625,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": 4
+        },
+        {
+          "left": 46,
+          "right": 366,
+          "top": 104.234375,
+          "bottom": 120,
+          "width": 320,
+          "height": 15.765625,
+          "text": "● agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479 running ~$0.08 · 38m run_979cd9146f7347269b2…",
+          "cost": {
+            "text": "~$0.08 · 38m",
+            "title": "~$0.08 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 384,483 tokens on its last turn · 38m so far - its turn is still running",
+            "estimated": true,
+            "left": 220.3125,
+            "right": 283,
+            "top": 105.234375,
+            "bottom": 119,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": {
+            "text": "run_979cd9146f7347269b2…",
+            "isLast": true,
+            "left": 287,
+            "right": 363,
+            "top": 104.234375,
+            "bottom": 120,
+            "width": 76,
+            "height": 15.765625
+          },
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479",
+            "left": 63,
+            "right": 154.8125,
+            "top": 104.859375,
+            "bottom": 119.359375,
+            "width": 91.8125,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 158.8125,
+            "right": 216.3125,
+            "top": 104.359375,
+            "bottom": 119.859375,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": 4
+        },
+        {
+          "left": 46,
+          "right": 366,
+          "top": 122,
+          "bottom": 137.5,
+          "width": 320,
+          "height": 15.5,
+          "text": "● agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea running ~$0.12 · 10m",
+          "cost": {
+            "text": "~$0.12 · 10m",
+            "title": "~$0.12 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 448,858 tokens on its last turn · 10m so far - its turn is still running",
+            "estimated": true,
+            "left": 300.3125,
+            "right": 363,
+            "top": 122.859375,
+            "bottom": 136.625,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": null,
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea",
+            "left": 63,
+            "right": 234.8125,
+            "top": 122.5,
+            "bottom": 137,
+            "width": 171.8125,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 238.8125,
+            "right": 296.3125,
+            "top": 122,
+            "bottom": 137.5,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": null
+        }
+      ],
+      "tally": {
+        "text": "~$9.44 so far",
+        "title": "3 sessions on this task, summed from their own records: ~$9.44, a gateway estimate, the gateway's own recorded estimate (provider_models_api) so far - the task is not done, and the total grows with every run",
+        "money": "~$9.44",
+        "sessions": 3,
+        "fixed": false,
+        "left": 46,
+        "right": 366,
+        "top": 140.5,
+        "bottom": 154.265625,
+        "width": 320,
+        "height": 13.765625
+      },
+      "costSpans": 3,
+      "tallies": 1
+    },
+    "settled": {
+      "left": 19,
+      "right": 477,
+      "top": 181.03125,
+      "bottom": 322.46875,
+      "width": 458,
+      "height": 141.4375,
+      "text": "✓ #1122 done time and $ per agent session on every task card, and a task total when it is done no initiativeassistant decides⇢ ✓ agent-worktree-gui:panel-assistant-3 complete ~$9.23 · 1m run_2d9a29ce2f814db6a7e… ● agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479 running ~$0.08 · 38m run_979cd9146f7347269b2… ● agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea running ~$0.12 · 10m ~$9.44 tree · filesfiles public/board/queue-row.js, public/queue.css ▸↺‖✕",
+      "facts": {
+        "left": 46,
+        "right": 366,
+        "top": 233.90625,
+        "bottom": 301.703125,
+        "width": 320,
+        "height": 67.796875
+      },
+      "rows": [
+        {
+          "left": 46,
+          "right": 366,
+          "top": 233.90625,
+          "bottom": 249.671875,
+          "width": 320,
+          "height": 15.765625,
+          "text": "✓ agent-worktree-gui:panel-assistant-3 complete ~$9.23 · 1m run_2d9a29ce2f814db6a7e…",
+          "cost": {
+            "text": "~$9.23 · 1m",
+            "title": "~$9.23 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 1,437,268 tokens on its last turn · 1m is how long its last turn took",
+            "estimated": true,
+            "left": 225.53125,
+            "right": 283,
+            "top": 234.90625,
+            "bottom": 248.671875,
+            "width": 57.46875,
+            "height": 13.765625
+          },
+          "run": {
+            "text": "run_2d9a29ce2f814db6a7e…",
+            "isLast": true,
+            "left": 287,
+            "right": 363,
+            "top": 233.90625,
+            "bottom": 249.671875,
+            "width": 76,
+            "height": 15.765625
+          },
+          "thread": {
+            "text": "agent-worktree-gui:panel-assistant-3",
+            "left": 63,
+            "right": 156.640625,
+            "top": 234.53125,
+            "bottom": 249.03125,
+            "width": 93.640625,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "complete",
+            "left": 160.640625,
+            "right": 221.53125,
+            "top": 234.03125,
+            "bottom": 249.53125,
+            "width": 60.890625,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": 4
+        },
+        {
+          "left": 46,
+          "right": 366,
+          "top": 251.671875,
+          "bottom": 267.4375,
+          "width": 320,
+          "height": 15.765625,
+          "text": "● agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479 running ~$0.08 · 38m run_979cd9146f7347269b2…",
+          "cost": {
+            "text": "~$0.08 · 38m",
+            "title": "~$0.08 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 384,483 tokens on its last turn · 38m so far - its turn is still running",
+            "estimated": true,
+            "left": 220.3125,
+            "right": 283,
+            "top": 252.671875,
+            "bottom": 266.4375,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": {
+            "text": "run_979cd9146f7347269b2…",
+            "isLast": true,
+            "left": 287,
+            "right": 363,
+            "top": 251.671875,
+            "bottom": 267.4375,
+            "width": 76,
+            "height": 15.765625
+          },
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479",
+            "left": 63,
+            "right": 154.8125,
+            "top": 252.296875,
+            "bottom": 266.796875,
+            "width": 91.8125,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 158.8125,
+            "right": 216.3125,
+            "top": 251.796875,
+            "bottom": 267.296875,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": 4
+        },
+        {
+          "left": 46,
+          "right": 366,
+          "top": 269.4375,
+          "bottom": 284.9375,
+          "width": 320,
+          "height": 15.5,
+          "text": "● agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea running ~$0.12 · 10m",
+          "cost": {
+            "text": "~$0.12 · 10m",
+            "title": "~$0.12 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 448,858 tokens on its last turn · 10m so far - its turn is still running",
+            "estimated": true,
+            "left": 300.3125,
+            "right": 363,
+            "top": 270.296875,
+            "bottom": 284.0625,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": null,
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea",
+            "left": 63,
+            "right": 234.8125,
+            "top": 269.9375,
+            "bottom": 284.4375,
+            "width": 171.8125,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 238.8125,
+            "right": 296.3125,
+            "top": 269.4375,
+            "bottom": 284.9375,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": null
+        }
+      ],
+      "tally": {
+        "text": "~$9.44",
+        "title": "3 sessions on this task, summed from their own records: ~$9.44, a gateway estimate, the gateway's own recorded estimate (provider_models_api) - the task is done, so this is the final total",
+        "money": "~$9.44",
+        "sessions": 3,
+        "fixed": true,
+        "left": 46,
+        "right": 366,
+        "top": 287.9375,
+        "bottom": 301.703125,
+        "width": 320,
+        "height": 13.765625
+      },
+      "costSpans": 3,
+      "tallies": 1
+    },
+    "own": {
+      "left": 19,
+      "right": 477,
+      "top": 473.203125,
+      "bottom": 594.703125,
+      "width": 458,
+      "height": 121.5,
+      "text": "● #1285 running time and $ per agent session on every task card, and a task total when it is done no waveno initiativeassistant decides⇢ ● agent-worktree-gui:wtgui-read-queue-row-1285-in-full-632c99 running ~$0.06 · 32m ~$0.06 so far tree · filesfiles public/board/queue-row.js, public/queue.css ⇣‖✓✕",
+      "facts": {
+        "left": 46,
+        "right": 366,
+        "top": 541.671875,
+        "bottom": 573.9375,
+        "width": 320,
+        "height": 32.265625
+      },
+      "rows": [
+        {
+          "left": 46,
+          "right": 366,
+          "top": 541.671875,
+          "bottom": 557.171875,
+          "width": 320,
+          "height": 15.5,
+          "text": "● agent-worktree-gui:wtgui-read-queue-row-1285-in-full-632c99 running ~$0.06 · 32m",
+          "cost": {
+            "text": "~$0.06 · 32m",
+            "title": "~$0.06 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 184,670 tokens on its last turn · 32m so far - its turn is still running",
+            "estimated": true,
+            "left": 300.3125,
+            "right": 363,
+            "top": 542.53125,
+            "bottom": 556.296875,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": null,
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-read-queue-row-1285-in-full-632c99",
+            "left": 63,
+            "right": 234.8125,
+            "top": 542.171875,
+            "bottom": 556.671875,
+            "width": 171.8125,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 238.8125,
+            "right": 296.3125,
+            "top": 541.671875,
+            "bottom": 557.171875,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": null
+        }
+      ],
+      "tally": {
+        "text": "~$0.06 so far",
+        "title": "1 session on this task, summed from their own records: ~$0.06, a gateway estimate, the gateway's own recorded estimate (provider_models_api) so far - the task is not done, and the total grows with every run",
+        "money": "~$0.06",
+        "sessions": 1,
+        "fixed": false,
+        "left": 46,
+        "right": 366,
+        "top": 560.171875,
+        "bottom": 573.9375,
+        "width": 320,
+        "height": 13.765625
+      },
+      "costSpans": 1,
+      "tallies": 1
+    },
+    "unpriced": {
+      "left": 19,
+      "right": 477,
+      "top": 328.46875,
+      "bottom": 433.203125,
+      "width": 458,
+      "height": 104.734375,
+      "text": "● #1287 running time and $ per agent session on every task card, and a task total when it is done no waveno initiativeassistant decides⇢ ○ agent-worktree-gui:wtgui-a-row-nothing-has-run-yet-000000 not-running↻ tree · filesfiles public/board/queue-row.js, public/queue.css ⇣‖✓✕",
+      "facts": {
+        "left": 46,
+        "right": 366,
+        "top": 396.9375,
+        "bottom": 412.4375,
+        "width": 320,
+        "height": 15.5
+      },
+      "rows": [
+        {
+          "left": 46,
+          "right": 366,
+          "top": 396.9375,
+          "bottom": 412.4375,
+          "width": 320,
+          "height": 15.5,
+          "text": "○ agent-worktree-gui:wtgui-a-row-nothing-has-run-yet-000000 not-running↻",
+          "cost": null,
+          "run": null,
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-a-row-nothing-has-run-yet-000000",
+            "left": 63,
+            "right": 262.203125,
+            "top": 397.4375,
+            "bottom": 411.9375,
+            "width": 199.203125,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "not-running↻",
+            "left": 266.203125,
+            "right": 363,
+            "top": 396.9375,
+            "bottom": 412.4375,
+            "width": 96.796875,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": null,
+          "costBeforeRun": null
+        }
+      ],
+      "tally": null,
+      "costSpans": 0,
+      "tallies": 0
+    },
+    "wideSum": {
+      "left": 19,
+      "right": 1157,
+      "top": 634.703125,
+      "bottom": 762.890625,
+      "width": 1138,
+      "height": 128.1875,
+      "text": "● #1288 running time and $ per agent session on every task card, and a task total when it is done no waveno initiativeassistant decides⇢ ✓ agent-worktree-gui:panel-assistant-3 complete ~$9.23 · 1m run_2d9a29ce2f814db6a7e… ● agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479 running ~$0.08 · 38m run_979cd9146f7347269b2… ● agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea running ~$0.12 · 10m ~$9.44 so far tree · filesfiles public/board/queue-row.js, public/queue.css ⇣‖✓✕",
+      "facts": {
+        "left": 46,
+        "right": 1046,
+        "top": 674.328125,
+        "bottom": 742.125,
+        "width": 1000,
+        "height": 67.796875
+      },
+      "rows": [
+        {
+          "left": 46,
+          "right": 1046,
+          "top": 674.328125,
+          "bottom": 690.09375,
+          "width": 1000,
+          "height": 15.765625,
+          "text": "✓ agent-worktree-gui:panel-assistant-3 complete ~$9.23 · 1m run_2d9a29ce2f814db6a7e…",
+          "cost": {
+            "text": "~$9.23 · 1m",
+            "title": "~$9.23 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 1,437,268 tokens on its last turn · 1m is how long its last turn took",
+            "estimated": true,
+            "left": 329.828125,
+            "right": 387.296875,
+            "top": 675.328125,
+            "bottom": 689.09375,
+            "width": 57.46875,
+            "height": 13.765625
+          },
+          "run": {
+            "text": "run_2d9a29ce2f814db6a7e…",
+            "isLast": true,
+            "left": 391.296875,
+            "right": 528.65625,
+            "top": 674.328125,
+            "bottom": 690.09375,
+            "width": 137.359375,
+            "height": 15.765625
+          },
+          "thread": {
+            "text": "agent-worktree-gui:panel-assistant-3",
+            "left": 63,
+            "right": 260.9375,
+            "top": 674.953125,
+            "bottom": 689.453125,
+            "width": 197.9375,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "complete",
+            "left": 264.9375,
+            "right": 325.828125,
+            "top": 674.453125,
+            "bottom": 689.953125,
+            "width": 60.890625,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": 4
+        },
+        {
+          "left": 46,
+          "right": 1046,
+          "top": 692.09375,
+          "bottom": 707.859375,
+          "width": 1000,
+          "height": 15.765625,
+          "text": "● agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479 running ~$0.08 · 38m run_979cd9146f7347269b2…",
+          "cost": {
+            "text": "~$0.08 · 38m",
+            "title": "~$0.08 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 384,483 tokens on its last turn · 38m so far - its turn is still running",
+            "estimated": true,
+            "left": 448.5,
+            "right": 511.1875,
+            "top": 693.09375,
+            "bottom": 706.859375,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": {
+            "text": "run_979cd9146f7347269b2…",
+            "isLast": true,
+            "left": 515.1875,
+            "right": 652.546875,
+            "top": 692.09375,
+            "bottom": 707.859375,
+            "width": 137.359375,
+            "height": 15.765625
+          },
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-read-queue-row-1284-in-full-d09479",
+            "left": 63,
+            "right": 383,
+            "top": 692.71875,
+            "bottom": 707.21875,
+            "width": 320,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 387,
+            "right": 444.5,
+            "top": 692.21875,
+            "bottom": 707.71875,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": 4
+        },
+        {
+          "left": 46,
+          "right": 1046,
+          "top": 709.859375,
+          "bottom": 725.359375,
+          "width": 1000,
+          "height": 15.5,
+          "text": "● agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea running ~$0.12 · 10m",
+          "cost": {
+            "text": "~$0.12 · 10m",
+            "title": "~$0.12 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) · 448,858 tokens on its last turn · 10m so far - its turn is still running",
+            "estimated": true,
+            "left": 448.5,
+            "right": 511.1875,
+            "top": 710.71875,
+            "bottom": 724.484375,
+            "width": 62.6875,
+            "height": 13.765625
+          },
+          "run": null,
+          "thread": {
+            "text": "agent-worktree-gui:wtgui-close-the-auth-build-s-own-s-ec7dea",
+            "left": 63,
+            "right": 383,
+            "top": 710.359375,
+            "bottom": 724.859375,
+            "width": 320,
+            "height": 14.5
+          },
+          "pill": {
+            "text": "running",
+            "left": 387,
+            "right": 444.5,
+            "top": 709.859375,
+            "bottom": 725.359375,
+            "width": 57.5,
+            "height": 15.5
+          },
+          "overflow": 0,
+          "costAfterPill": 4,
+          "costBeforeRun": null
+        }
+      ],
+      "tally": {
+        "text": "~$9.44 so far",
+        "title": "3 sessions on this task, summed from their own records: ~$9.44, a gateway estimate, the gateway's own recorded estimate (provider_models_api) so far - the task is not done, and the total grows with every run",
+        "money": "~$9.44",
+        "sessions": 3,
+        "fixed": false,
+        "left": 46,
+        "right": 1046,
+        "top": 728.359375,
+        "bottom": 742.125,
+        "width": 1000,
+        "height": 13.765625
+      },
+      "costSpans": 3,
+      "tallies": 1
+    },
+    "compact": {
+      "left": 8,
+      "right": 1432,
+      "top": 927.078125,
+      "bottom": 976.234375,
+      "width": 1424,
+      "height": 49.15625,
+      "text": "● #1288 running time and $ per agent session on every task card, and a task total when it is done wtgui-close-the-auth-build-s-own-s-ec7deano time recordedno wave",
+      "facts": {
+        "left": 36,
+        "right": 1423,
+        "top": 956.46875,
+        "bottom": 970.234375,
+        "width": 1387,
+        "height": 13.765625
+      },
+      "rows": [
+        {
+          "left": 36,
+          "right": 250.15625,
+          "top": 956.46875,
+          "bottom": 970.234375,
+          "width": 214.15625,
+          "height": 13.765625,
+          "text": "wtgui-close-the-auth-build-s-own-s-ec7dea",
+          "cost": null,
+          "run": null,
+          "thread": {
+            "text": "wtgui-close-the-auth-build-s-own-s-ec7dea",
+            "left": 36,
+            "right": 250.15625,
+            "top": 956.46875,
+            "bottom": 970.234375,
+            "width": 214.15625,
+            "height": 13.765625
+          },
+          "pill": null,
+          "overflow": 0,
+          "costAfterPill": null,
+          "costBeforeRun": null
+        }
+      ],
+      "tally": null,
+      "costSpans": 0,
+      "tallies": 0
+    }
+  },
+  "expected": {
+    "sum": {
+      "rows": [
+        {
+          "thread": "panel-assistant-3",
+          "job": "c40fa3dd",
+          "usd": 9.233288,
+          "tokens": 1437268,
+          "money": "~$9.23",
+          "text": "~$9.23 · 1m"
+        },
+        {
+          "thread": "wtgui-read-queue-row-1284-in-full-d09479",
+          "job": "41da7878",
+          "usd": 0.081579,
+          "tokens": 384483,
+          "money": "~$0.08",
+          "text": "~$0.08 · 38m"
+        },
+        {
+          "thread": "wtgui-close-the-auth-build-s-own-s-ec7dea",
+          "job": "6d73b5c8",
+          "usd": 0.123277,
+          "tokens": 448858,
+          "money": "~$0.12",
+          "text": "~$0.12 · 10m"
+        }
+      ],
+      "priced": 3,
+      "sum": 9.438144,
+      "estimated": true,
+      "money": "~$9.44"
+    },
+    "own": {
+      "rows": [
+        {
+          "thread": "wtgui-read-queue-row-1285-in-full-632c99",
+          "job": "94e41494",
+          "usd": 0.060715,
+          "tokens": 184670,
+          "money": "~$0.06",
+          "text": "~$0.06 · 32m"
+        }
+      ],
+      "priced": 1,
+      "sum": 0.060715,
+      "estimated": true,
+      "money": "~$0.06"
+    }
+  },
+  "notes": [
+    "records: the saved read in 94e41494-jobs2.json (122 job records, 38 threads)",
+    "the sum's sessions: c40fa3dd ~$9.23 ~$9.23 · 1m | 41da7878 ~$0.08 ~$0.08 · 38m | 6d73b5c8 ~$0.12 ~$0.12 · 10m",
+    "the sum reads ~$9.44 over 3 priced session(s)",
+    "sum: 3 session row(s), 3 cost span(s), tally \"~$9.44 so far\", card 458 x 157.03 px",
+    "settled: 3 session row(s), 3 cost span(s), tally \"~$9.44\", card 458 x 141.44 px",
+    "own: 1 session row(s), 1 cost span(s), tally \"~$0.06 so far\", card 458 x 121.5 px",
+    "unpriced: 1 session row(s), 0 cost span(s), tally none, card 458 x 104.73 px",
+    "wideSum: 3 session row(s), 3 cost span(s), tally \"~$9.44 so far\", card 1138 x 128.19 px",
+    "compact: 1 session row(s), 0 cost span(s), tally none, card 1424 x 49.16 px",
+    "screenshots written under docs/reports/session-cost-1285"
+  ]
+}
