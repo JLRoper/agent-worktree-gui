@@ -23,6 +23,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { Jobs } from "../lib/jobs.js";
+import { isLiveJobStatus } from "../lib/live-status.js";
 import {
   TURN_GAP_LIMIT,
   TURN_GAP_MIN_SAMPLES,
@@ -31,6 +32,8 @@ import {
   noteToolCall,
   noteToolResult,
   openPark,
+  poolTurnLatency,
+  turnGapSamples,
   turnLatencyPayload,
 } from "../lib/turn-latency.js";
 
@@ -146,6 +149,86 @@ test("the window is bounded, and a job with too few samples says so rather than 
   const waited = turnLatencyPayload(parked, { now: at(600) });
   assert.equal(waited.waiting.clarify.samples, TURN_PARK_LIMIT);
   assert.equal(waited.waiting.clarify.longestMs, 5000);
+});
+
+// ---- 4. the board's pooled figure: one rule, over the live runs only ---------------------------------------------
+
+test("the header's pool: median and p95 pooled over the LIVE runs' gaps, and a sentence when there is nothing", () => {
+  // A gap as the panel records it: the result's instant, the next call's, the interval, the park share and the kind.
+  const gapAt = (seconds, ms, kind = "thinking") => ({
+    from: iso(seconds),
+    at: iso(seconds + ms / 1000),
+    ms,
+    waitMs: kind === "thinking" ? 0 : ms,
+    kind,
+  });
+  const record = (status, gaps) => ({ id: `job-${status}-${gaps.length}`, status, gapRecords: gaps });
+
+  // NOTHING LIVE: no pool is a sentence, never a blank and never a zero.
+  const empty = poolTurnLatency([]);
+  assert.equal(empty.samples, 0);
+  assert.equal(empty.turns, 0);
+  assert.equal(empty.live, 0);
+  assert.equal(empty.medianMs, null, "no number at all");
+  assert.equal(empty.p95Ms, null);
+  assert.equal(empty.enough, false);
+  assert.equal(empty.note, "no completed turns in the window yet", "the sentence the header prints when nothing is measurable");
+
+  // A SETTLED TURN IS NOT IN IT: its gaps are history, and the reader is asking about the pace now.
+  const settledOnly = poolTurnLatency([record("done", [gapAt(0, 10_000), gapAt(20, 12_000), gapAt(40, 14_000)])]);
+  assert.equal(settledOnly.live, 0, "a finished run is not a live one");
+  assert.equal(settledOnly.samples, 0, "so its gaps are not pooled");
+  assert.equal(settledOnly.medianMs, null);
+
+  // ONE OR TWO GAPS POOLED IS STILL NOT A DISTRIBUTION, even across two runs.
+  const thin = poolTurnLatency([record("running", [gapAt(0, 10_000)]), record("running", [gapAt(30, 12_000)])]);
+  assert.equal(thin.live, 2);
+  assert.equal(thin.turns, 2, "both runs contributed a gap");
+  assert.equal(thin.samples, 2);
+  assert.equal(thin.medianMs, null, "a median of two numbers is one of them");
+  assert.equal(thin.note, `2 of ${TURN_GAP_MIN_SAMPLES} samples - no median or p95 yet`);
+
+  // ENOUGH GAPS ACROSS THREE RUNS, WITH A FOURTH LIVE ONE THAT HAS CLOSED NONE YET:
+  // pooled 10, 12, 14, 16, 20, 30, 40 s -> median 16 s, nearest-rank p95 the 7th of 7 = 40 s.
+  const live = [
+    record("running", [gapAt(0, 16_000), gapAt(20, 10_000), gapAt(40, 12_000), gapAt(60, 14_000)]),
+    record("waiting", [gapAt(100, 20_000), gapAt(130, 30_000)]),
+    record("starting", [gapAt(200, 40_000)]),
+    record("running", []),
+    record("done", [gapAt(300, 99_000), gapAt(400, 98_000), gapAt(500, 97_000)]),
+  ];
+  const pool = poolTurnLatency(live);
+  assert.equal(pool.live, 4, "four runs are live; the settled one is not counted");
+  assert.equal(pool.turns, 3, "three of them have closed a gap");
+  assert.equal(pool.samples, 7);
+  assert.equal(pool.medianMs, 16_000);
+  assert.equal(pool.p95Ms, 40_000);
+  assert.equal(pool.maxMs, 40_000);
+  assert.equal(pool.enough, true);
+  assert.equal(pool.note, null, "enough samples print no apology");
+  assert.ok(!`${pool.medianMs}${pool.p95Ms}`.includes("99"), "the settled run's 99 s gaps never reach the header figure");
+
+  // A PARKED GAP IS NOT THINKING TIME HERE EITHER: the same extraction a card's chip uses.
+  const parked = poolTurnLatency([
+    record("running", [gapAt(0, 11_000), gapAt(20, 12_000), gapAt(40, 13_000), gapAt(60, 600_000, "approval")]),
+  ]);
+  assert.equal(parked.samples, 3, "the approval gap is kept out of the pooled cadence");
+  assert.equal(parked.medianMs, 12_000);
+  assert.equal(parked.p95Ms, 13_000, "a person's ten minutes never becomes the provider's tail");
+
+  // ONE EXTRACTION: the pool's samples are the per-job payload's samples, for the same records.
+  for (const rec of live) {
+    if (!isLiveJobStatus(rec.status)) continue;
+    const mine = turnLatencyPayload(rec).cadence;
+    assert.equal(mine.samples, turnGapSamples(rec).length, `the card's count and the pool's extraction disagree for ${rec.id}`);
+  }
+
+  // THE RING BOUNDS EACH RUN'S CONTRIBUTION: 40 gaps in, the newest 32 out, per run.
+  const deep = { status: "running", gapRecords: Array.from({ length: 40 }, (_, i) => gapAt(i * 10, (i + 1) * 1000)) };
+  const bounded = poolTurnLatency([deep]);
+  assert.equal(bounded.samples, TURN_GAP_LIMIT, "a long turn cannot swamp the pool with its whole history");
+  assert.equal(bounded.maxMs, 40_000, "the newest 32 of 1..40 s");
+  assert.equal(bounded.medianMs, 24_500);
 });
 
 // ---- 3. the panel's own record: the event sites call it, and the card reads the live park -------------------------
