@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>time and $ per agent session on every task card, and a task total (queue row 1285)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 34px 60px; background: #0e1319; color: #d5dde7;
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 1080px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; color: #eef3f9; }
+  h2 { font-size: 16px; margin: 30px 0 8px; color: #eef3f9; border-bottom: 1px solid #232c37; padding-bottom: 5px; }
+  h3 { font-size: 13px; margin: 18px 0 6px; color: #b9c7d8; text-transform: uppercase; letter-spacing: .06em; }
+  p, li { margin: 6px 0; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { background: #161d26; border: 1px solid #232c37; border-radius: 4px; padding: 0 4px; color: #cfe0f0; }
+  .sub { color: #8b9aac; margin: 0 0 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; font-size: 12.5px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #1d2530; vertical-align: top; }
+  th { color: #93a3b7; font-weight: 600; }
+  td.num { text-align: right; font-family: "Cascadia Mono", Consolas, monospace; }
+  .ok { color: #7ee787; }
+  .bad { color: #f0a3a3; }
+  .warn { color: #e0b341; }
+  figure { margin: 14px 0 6px; }
+  figure img { max-width: 100%; border: 1px solid #232c37; border-radius: 6px; display: block; }
+  figcaption { color: #8b9aac; font-size: 12px; margin-top: 5px; }
+  .pair { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .pair figure { flex: 1 1 420px; margin-top: 0; }
+  blockquote { margin: 10px 0; padding: 8px 12px; border-left: 2px solid #35526f; background: #121a23; color: #b6c4d4; }
+  .files td:first-child { font-family: "Cascadia Mono", Consolas, monospace; white-space: nowrap; }
+</style></head><body>
+
+<h1>time and $ per agent session on every task card, and a task total when it is done</h1>
+<p class="sub">queue row 1285 &middot; turnover tree <code>20261219_0115_ASSISTANT-3_timePerAgentSessionEveryTaskCardTask</code>
+&middot; base <code>301c8fc6</code> on origin/main (the title-layout landing of row 1284 is on it) &middot; records read 2026-12-19T06:38Z, cards rendered 06:47Z
+&middot; written by assistant-3</p>
+
+<p>The reader answered four design questions at 06:12Z and this page reports the drawing that follows those answers.
+The figures on the card are the job record's own: <code>stats.cost_usd</code>, <code>durationMs</code> and
+<code>tokens</code>, all of which the store already writes. <b>No price is computed anywhere in this change</b>: the
+panel reads the gateway's recorded estimate and prints it.</p>
+
+<h2>The four answers, and where each one is drawn</h2>
+
+<table>
+  <tr><th>answer</th><th>what the card now does</th><th>code</th></tr>
+  <tr>
+    <td>1. a session row reads <code>$0.42 &middot; 12m</code>, compact, tokens in the hover and not on the row</td>
+    <td>One span per agent line, right of the status chip and left of the run chip:
+        <code>~$9.23 &middot; 1m</code>. Its <code>title=</code> carries the session's cost sentence (with the record's
+        own <code>cost_note</code>), the token count, and how long the turn took (or "so far" while it runs).</td>
+    <td class="mono">public/board/queue-row.js:603</td>
+  </tr>
+  <tr>
+    <td>2. the task tally is a live sum, "so far" while running, frozen to a plain total when done</td>
+    <td>One line under the session rows, inside the facts block: <code>~$9.44 so far</code> on an open row,
+        <code>~$9.44</code> once the row is <code>done</code> (and only then is it marked final).</td>
+    <td class="mono">public/board/queue-row.js:648</td>
+  </tr>
+  <tr>
+    <td>3. an estimate is prefixed with a tilde and its hover says "gateway estimate"</td>
+    <td>The tilde comes from the record's own <code>cost_estimated</code>, which is true on every record the gateway
+        writes; the hover spells the phrase out, on the session row and on the tally.</td>
+    <td class="mono">public/board/queue-row.js:617, 665</td>
+  </tr>
+  <tr>
+    <td>4. scope: the session rows and the task total only</td>
+    <td>Nothing else draws: no agent tree card, no pane header, no console header. The compact card (the Initiatives
+        fold) draws neither figure, because its row carries none of the sessions the tally would sum.</td>
+    <td class="mono">public/board/queue-detail.js:591</td>
+  </tr>
+</table>
+
+<h3>One record, one figure: the chain the number comes from</h3>
+<ul>
+  <li><code>lib/jobs.js:1598</code> reads the session's usage through <code>usageStats</code> and merges the gateway's
+      own figures over it (<code>lib/jobs.js:1620</code>), so <code>stats</code> is the record the card reads;</li>
+  <li><code>lib/session-usage.js:611</code> is where <code>cost_usd</code>, <code>cost_estimated</code>,
+      <code>cost_basis</code> and <code>cost_note</code> are set, and it is the only place a dollar figure is decided;</li>
+  <li><code>lib/jobs.js:1774</code> serves <code>stats</code> on <code>GET /api/jobs</code>, beside
+      <code>tokens</code> (<code>:1758</code>) and <code>durationMs</code> (<code>:1775</code>);</li>
+  <li><code>lib/jobs/persist.js:460</code> and <code>:483</code> keep both across a restart, so a repaint after a
+      panel bounce reads the same figure.</li>
+</ul>
+<p>No file under <code>lib/</code> needed a change for this row: the data was already on the wire, and the queue
+pane's own job map (<code>public/board/queue-detail.js:894</code>) already carries the newest record per thread.</p>
+
+<h2>The figures, from the panel's own records</h2>
+<p>Read from <code>GET /api/jobs</code> at 06:44Z on the live panel (118 job records, 36 threads). The three sessions
+below are one card in the gate, because the store keeps only its newest records and a live row rarely still has every
+thread it carried priced; each row is one real record, named by its job id. A live session's time is its
+<code>startedAt</code> to the moment of the render, so it moves with the clock while its money does not; the figures
+here are the ones in the screenshots below.</p>
+
+<table>
+  <tr><th>job</th><th>thread</th><th class="num">cost_usd (record)</th><th class="num">tokens (record)</th><th>row reads</th><th>hover (abridged)</th></tr>
+  <tr>
+    <td class="mono">c40fa3dd</td><td class="mono">panel-assistant-3</td>
+    <td class="num">9.233288</td><td class="num">1,437,268</td>
+    <td class="mono">~$9.23 &middot; 1m</td>
+    <td>~$9.23 is what this session has cost, a gateway estimate, the gateway's own recorded estimate (provider_models_api) &middot; 1,437,268 tokens on its last turn &middot; 1m is how long its last turn took</td>
+  </tr>
+  <tr>
+    <td class="mono">41da7878</td><td class="mono">wtgui-read-queue-row-1284-in-full-d09479</td>
+    <td class="num">0.081579</td><td class="num">384,483</td>
+    <td class="mono">~$0.08 &middot; 38m</td>
+    <td>... &middot; 384,483 tokens on its last turn &middot; 38m so far - its turn is still running</td>
+  </tr>
+  <tr>
+    <td class="mono">6d73b5c8</td><td class="mono">wtgui-close-the-auth-build-s-own-s-ec7dea</td>
+    <td class="num">0.123277</td><td class="num">448,858</td>
+    <td class="mono">~$0.12 &middot; 10m</td>
+    <td>... &middot; 448,858 tokens on its last turn &middot; 10m is how long its last turn took</td>
+  </tr>
+  <tr>
+    <td class="mono">94e41494</td><td class="mono">wtgui-read-queue-row-1285-in-full-632c99</td>
+    <td class="num">0.060715</td><td class="num">184,670</td>
+    <td class="mono">~$0.06 &middot; 32m</td>
+    <td>this row's own card, on its own real record</td>
+  </tr>
+</table>
+
+<p>The first three rows are one task: the sum is <b>~$9.44</b>, drawn as <code>~$9.44 so far</code> while the row is
+open and as <code>~$9.44</code> when it is done. The gate recomputes that sum from the same three records before it
+looks at the card, so a drawing that invents or drops a figure fails against the record rather than against an earlier
+drawing of it. A task with no priced session draws no tally at all: never <code>$0.00</code>, because a zero would
+claim it cost nothing.</p>
+
+<h2>Before and after</h2>
+<p>Both images are the same three records, the same width (480 px: the float a card is read in), and the same
+stylesheets; the "before" is the renderer and sheets of <code>origin/main</code> at <code>301c8fc6</code>, which
+carries row 1284's title row. The row is
+composed for the gate (three sessions on one card) and its three sessions are the real records above.</p>
+
+<div class="pair">
+  <figure>
+    <img src="session-cost-1285/before-480.png" alt="the cards at 480 px before: three session rows, no cost, no total">
+    <figcaption><b>Before</b>: three session rows, each ending at its run chip. No cost, no duration, no total.</figcaption>
+  </figure>
+  <figure>
+    <img src="session-cost-1285/after-480.png" alt="the cards at 480 px after: each session row carries its cost and duration, and a total line">
+    <figcaption><b>After</b>: each session row carries <code>~$9.23 &middot; 1m</code>, and <code>~$9.44 so far</code>
+      sits under them. The done card below reads a plain <code>~$9.44</code>.</figcaption>
+  </figure>
+</div>
+
+<div class="pair">
+  <figure>
+    <img src="session-cost-1285/before-sum-card.png" alt="one card before: three session rows and no figures">
+    <figcaption><b>Before</b>, one card.</figcaption>
+  </figure>
+  <figure>
+    <img src="session-cost-1285/after-sum-card.png" alt="one card after: three priced session rows and the running total">
+    <figcaption><b>After</b>, the same card: <code>~$9.23 &middot; 1m</code>, <code>~$0.08 &middot; 38m</code>,
+      <code>~$0.12 &middot; 10m</code>, and <code>~$9.44 so far</code>.</figcaption>
+  </figure>
+</div>
+
+<div class="pair">
+  <figure>
+    <img src="session-cost-1285/after-settled-card.png" alt="the same card marked done: the total is a plain figure">
+    <figcaption><b>Done</b>: the total is frozen to <code>~$9.44</code>, with no "so far".</figcaption>
+  </figure>
+  <figure>
+    <img src="session-cost-1285/after-own-card.png" alt="row 1285's own card: one session row and its running total">
+    <figcaption><b>This row's own card</b> (job <code>94e41494</code>): <code>~$0.06 &middot; 32m</code> and
+      <code>~$0.06 so far</code>.</figcaption>
+  </figure>
+</div>
+
+<h2>The one trade the figures cost, measured</h2>
+<p>A session row is one line in a card body that is about 320 px wide at the 480 px float, and the two new figures are
+about 60 px of it. The thread was the only flexible item on that line, so it absorbed the whole squeeze first: it read
+94 px, roughly <code>agent-worktree-gui:</code> and four characters of the slug. The run chip is the one item whose
+content is also in its own <code>title=</code> (the whole run id), so it now shares the squeeze
+(<code>public/queue.css:151</code>):</p>
+
+<table>
+  <tr><th>session row</th><th class="num">thread width</th><th class="num">cost span</th><th class="num">run chip</th><th class="num">row height</th></tr>
+  <tr><td>panel-assistant-3</td><td class="num">94 px</td><td class="num">57 px</td><td class="num">76 px</td><td class="num">16 px</td></tr>
+  <tr><td>wtgui-read-queue-row-1284-in-full-d09479</td><td class="num">92 px</td><td class="num">63 px</td><td class="num">76 px</td><td class="num">16 px</td></tr>
+  <tr><td>wtgui-close-the-auth-build-s-own-s-ec7dea</td><td class="num">172 px</td><td class="num">63 px</td><td class="num">none</td><td class="num">16 px</td></tr>
+</table>
+<p>Before this row the same thread had about 148 px and the run chip about 60 px. On a wide card nothing gives: at
+1160 px every row keeps its full name and the figures sit in the space that was already spare. If the reader wants
+the full name back at 480, the lever is the five action buttons' column (the body is what they leave), not the
+figures, and that is a different row's subject.</p>
+
+<h2>What the gates said</h2>
+<table>
+  <tr><th>command</th><th>result</th></tr>
+  <tr><td class="mono">node tools/verify-session-cost.mjs --jobs &lt;saved /api/jobs&gt;</td>
+      <td class="ok">52/52 checks held</td></tr>
+  <tr><td class="mono">... same gate, --root &lt;git archive of origin/main&gt;</td>
+      <td class="bad">5/15 checks held, 10 failed</td></tr>
+  <tr><td class="mono">node --test test/queue-session-cost.test.js</td>
+      <td class="ok">13/13 pass</td></tr>
+  <tr><td class="mono">npm run test:changed</td>
+      <td class="ok">122 tests pass, exit 0; the two landing gates green (absolute-paths clean on 3687 tracked files,
+      css-split origin green with 0 unexplained and 0 lost)</td></tr>
+  <tr><td class="mono">npm run verify:row-chips</td>
+      <td class="ok">167 checks, 0 failed</td></tr>
+  <tr><td class="mono">node tools/verify-queue-agents.mjs</td>
+      <td class="warn">69/71 on this tree, and 69/71 on an export of origin/main with the SAME two lines red: "the meta
+      keeps the title's own left edge" (row 1284 moved the title) and "#410: the chip carries the run id" reading
+      "guessing". Neither is this row's, and neither is touched here.</td></tr>
+  <tr><td class="mono">node tools/verify-queue-title.mjs</td>
+      <td class="warn">11 failures on this tree and 11 on an export of origin/main, an IDENTICAL set: that gate still
+      pins the T1.1 layout (title on its own line, clamped to two), which row 1284 deliberately replaced with a title
+      on the head line. The tally only draws on a card that has a priced session, so it changes none of that gate's
+      boxes either way.</td></tr>
+</table>
+
+<p>The gate's own "before" reading is the point of the second line above: pointed at an export of
+<code>origin/main</code>, the same tool renders the same cards and fails ten checks, because there is no cost span and
+no tally to find. That is the red-then-green the two screenshots show.</p>
+
+<h2>What changed, and what did not</h2>
+<table class="files">
+  <tr><th>file</th><th>what</th></tr>
+  <tr><td>public/board/queue-row.js</td>
+      <td>the session row's figures and the task's tally: <code>queueSessionTook</code>, <code>queueSessionTokens</code>,
+          <code>queueSessionCostHtml</code>, <code>queueTaskTally</code>; the span is placed between the status chip and
+          the run chip, which stays the row's last element (#410)</td></tr>
+  <tr><td>public/board/queue-detail.js</td>
+      <td>the full card asks for the tally once and draws it inside the facts block, under the sessions it sums</td></tr>
+  <tr><td>public/queue.css</td>
+      <td>the two new classes, and the run chip's share of the squeeze</td></tr>
+  <tr><td>test/queue-session-cost.test.js</td>
+      <td>13 tests over the four answers, against records measured off the live store</td></tr>
+  <tr><td>tools/verify-session-cost.mjs</td>
+      <td>the rendered gate: boxes and texts in Chromium, at 480 and 1160 px, with <code>--root</code> for the
+          before, <code>--live</code> or <code>--jobs</code> for the records, and PNGs at <code>--shots</code></td></tr>
+</table>
+<p>Not touched: <code>lib/jobs.js</code> (the record already carried every figure), the head and the title, the meta
+line, the fold, the action buttons, the pane header, the console header, the agent tree cards and the compact card.</p>
+
+<h2>How to re-run it</h2>
+<pre class="mono">node tools/verify-session-cost.mjs --live http://127.0.0.1:7331 --shots /tmp/shots
+node tools/verify-session-cost.mjs --root &lt;a git archive of origin/main&gt;   # the before
+node --test test/queue-session-cost.test.js
+npm run test:changed</pre>
+
+</body></html>
