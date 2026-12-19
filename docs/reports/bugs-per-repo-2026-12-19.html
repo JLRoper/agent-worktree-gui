@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The per-repo bug list: proof at 3.25.0</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6; --amber:#d29922; --green:#2ea043; --blue:#4a90d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 22px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 30px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p, li { color: var(--text); }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .facts { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
+  .fact { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 11px; font: 12px/1.4 ui-monospace,Consolas,monospace; color: var(--dim); }
+  .fact b { color: var(--text); display: block; font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,Consolas,monospace; font-size: 12.5px; }
+  pre { background:#0c0f14; border:1px solid var(--line); border-radius:7px; padding:10px 12px; overflow:auto; }
+  figure { margin: 12px 0 20px; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--dimmer); font-size: 12.5px; margin-top: 6px; }
+  .narrow { max-width: 420px; }
+  .ok { color: #9fd7b4; }
+  .warn { color: #e8c07a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The per-repo bug list: proof at 3.25.0</h1>
+  <p class="sub">Row 1248. Measured on this tree's commit, on a sandbox panel booted from it, with the page driven by a real
+    browser. A later <code>main</code> is a new page, not an edit to this one.</p>
+
+  <div class="facts">
+    <span class="fact">version<b>3.25.0</b></span>
+    <span class="fact">branch<b>20261218_2028_ASSISTANT-2_repoBugList</b></span>
+    <span class="fact">store<b>state/bugs/&lt;project&gt;.json</b></span>
+    <span class="fact">routes<b>4</b></span>
+    <span class="fact">captures<b>1440x900 and 390x844</b></span>
+  </div>
+
+  <h2>What was built</h2>
+  <ul>
+    <li><b>The store</b> (<code>lib/bugs.js</code>): one file per project under the panel's state directory, never inside
+      the repository it describes. An entry keeps id, project, title, body, repro verbatim, severity, status,
+      <code>found_by</code>, <code>found_at</code>, links, the row a promotion became, and its two stamps. The id comes from
+      the file's own <code>seq</code>, so a create needs no id.</li>
+    <li><b>The four routes</b> (<code>routes/bugs.js</code>): the counts read, one project's list, the create, and the
+      update. Both writes carry the panel's <code>x-panel-token</code> guard; <code>status promoted</code> without a
+      <code>rowId</code> is refused.</li>
+    <li><b>The page</b> (<code>public/board/bugs.js</code>): a <code>bugs: N</code> chip counting open only, a Bugs bar
+      ordered severity then age, an entry that expands to its repro and links, a status control, and one promote action
+      that opens the queue's add form pre-filled and records the row id it gets.</li>
+  </ul>
+
+  <h2>The proof, as the route and the page answered</h2>
+  <table>
+    <thead><tr><th>step</th><th>answer</th></tr></thead>
+    <tbody>
+      <tr><td>three creates against a project with no file, no id supplied</td><td class="ok">201, ids 1, 2, 3; the file exists after the first</td></tr>
+      <tr><td>read one project back</td><td class="ok">200, three entries, order blocker, clunky, idea</td></tr>
+      <tr><td>promote bug #1 through the page</td><td class="ok">queue answered row 1; entry reads promoted, <code>rowId "1"</code>, <code>rowAssistant "assistant-1"</code></td></tr>
+      <tr><td>counts after the promotion</td><td class="ok">total 3, open 2, promoted 1</td></tr>
+      <tr><td>the queue's own read</td><td class="ok">row 1 <code>queued</code> in assistant-1 with the entry's title</td></tr>
+      <tr><td>a promoted entry with no row id</td><td class="warn">400 naming rowId; the entry stays open</td></tr>
+      <tr><td>every assistant queue file around the bug run</td><td class="ok">byte-identical</td></tr>
+    </tbody>
+  </table>
+  <pre>POST /api/bugs {"project":"demo-repo","title":"the save button answers 404 on the second press","severity":"blocker",
+  "repro":"1. open /settings\n2. press save\n3. press save again","found_by":{"assistant":"assistant-1","row":"1248"}}
+201 {"ok":true,"bug":{"id":1,...,"status":"open"},"counts":{"total":1,"open":1},"projectKnown":false}
+
+POST /api/bugs/update {"project":"demo-repo","id":1,"status":"promoted","rowId":1,"rowAssistant":"assistant-1"}
+200 {"ok":true,"bug":{...,"status":"promoted","rowId":"1"},"counts":{"total":3,"open":2,"promoted":1}}</pre>
+
+  <h2>1440x900</h2>
+  <figure>
+    <img src="bugs-per-repo/bugs-1440.png" alt="The Bugs bar at 1440 with one blocker entry expanded to its repro, links, status control and promote action">
+    <figcaption>The chip reads <code>bugs: 3</code>. The bar carries the count line, Refresh, close, the one-line create
+      call, and the entries ordered severity then age. The expanded blocker shows its repro verbatim, the links (an anchor
+      for the url, a plain path for the file), who found it on which commit and build, the status control and the promote
+      action.</figcaption>
+  </figure>
+  <figure>
+    <img src="bugs-per-repo/bugs-promote-1440.png" alt="The promote form open under the entry, pre-filled with the entry's title and its body and repro">
+    <figcaption>The promote action opened the queue's own add fields, pre-filled: the title is the entry's, the detail is its
+      body with the repro as steps on one line, and the assistant defaults to the finder's queue.</figcaption>
+  </figure>
+  <figure>
+    <img src="bugs-per-repo/bugs-promoted-1440.png" alt="The same entry after the promotion, reading promoted row 1 in assistant-1">
+    <figcaption>After File the row: the queue answered row 1, the entry reads <code>promoted</code> with
+      <code>row 1 in assistant-1</code>, the chip's open count drops to 2, and the promote action is gone.</figcaption>
+  </figure>
+
+  <h2>390x844</h2>
+  <figure class="narrow">
+    <img src="bugs-per-repo/bugs-390.png" alt="The Bugs bar at 390 with the promoted blocker and the clunky entry expanded">
+    <figcaption>390 wide: <code>document.scrollWidth</code> 390 (no horizontal overflow), the bar 324 wide inside a 358
+      right edge. The title takes its own line; the status control and the action each take a line.</figcaption>
+  </figure>
+  <figure class="narrow">
+    <img src="bugs-per-repo/bugs-promote-390.png" alt="The promote form open at 390, every field full width and both buttons visible">
+    <figcaption>The widest thing the bar holds at 390: the form is 286 wide, every field full width, File the row and cancel
+      both visible, nothing cut off on the right.</figcaption>
+  </figure>
+
+  <h2>Gates</h2>
+  <table>
+    <thead><tr><th>gate</th><th>answer</th></tr></thead>
+    <tbody>
+      <tr><td><code>node --test test/bugs-route.test.js</code></td><td class="ok">10 tests, 0 failed</td></tr>
+      <tr><td><code>node --test test/bugs-ui.test.js</code></td><td class="ok">9 tests, 0 failed</td></tr>
+      <tr><td><code>npm run test:changed</code></td><td class="ok">green after the two chip-inventory lists learned the new chip</td></tr>
+      <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+      <tr><td><code>npm run docs:shapes:check</code></td><td class="ok">0 new hits</td></tr>
+      <tr><td><code>node tools/verify-css-split.mjs --stream</code></td><td class="ok">green with the re-pinned sheet</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Re-running it</h2>
+  <p>The sandbox probe that produced the captures boots the panel on a temporary config, files the three bugs through
+    <code>POST /api/bugs</code>, drives the chip, the entry, the promote form and the narrow view with Playwright, then
+    reads the promotion back through <code>GET /api/bugs?project=demo-repo</code> and the queue's own read. It writes
+    nothing outside its sandbox and removes it at the end. The two test files are the part that stays in the repo.</p>
+</main>
+</body>
+</html>
