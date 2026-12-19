@@ -106,11 +106,14 @@ test("the chip is drawn beside host, rules, turnover, gate and board, and is in 
   // (test/e2e/cleanup-chip.spec.mjs asserts that), and a control that drops everything belongs beside the control
   // that reads the plan rather than at a screen's remove from it. The gate chip arrived in row 769 between turnover
   // and board, and the landing chip (the project's self-merge privilege) arrived between gate and board, so the pill
-  // order is now host, rules, turnover, gate, landing, board, bugs, drop-all, cleanup.
+  // order is now host, rules, turnover, gate, landing, board, drop-all, cleanup. The bugs chip LEFT this line in queue
+  // row 1285: it rides the fold header now, so a collapsed project still draws its open count (the meta line is what
+  // `section.project.collapsed` hides).
   assert.match(
     projects,
-    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{landingChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{bugChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
+    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{landingChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
   );
+  assert.ok(!/\$\{bugChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml/.test(projects), "the bugs chip is not back on the meta line");
   // ...and refreshChips (the strip's repaint) is where the chip's own phase is redrawn, the way the other four are;
   // the drop-all button beside it is redrawn from the same call, so the two can never show two different plans. The
   // gate chip's refresh sits between turnover's and cleanup's, and the order is asserted rather than the spacing.

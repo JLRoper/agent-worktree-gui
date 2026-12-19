@@ -17,7 +17,10 @@
 //      the entry's title and body are byte-identical afterwards; a foreign rewrite is refused by the route, which the
 //      route test proves in test/bugs-route.test.js.
 //   5. TWO PLACES. The project's header carries its open count, and the global page lists every project's entries and is
-//      filtered by project, by severity and by status - each filter pressed and read back as rows.
+//      filtered by project, by severity and by status - each filter pressed and read back as rows. The count rides the
+//      FOLD header, so a COLLAPSED project still says how many open bugs it holds (queue row 1285): measured folded at
+//      1440 and at 390, focused and opened with the keyboard, because a chip a reader cannot see or reach is the defect
+//      this check exists for.
 //
 // WHAT IT DOES NOT DO: press Promote to a row (that path lands a row only when the reader files the queue's form, and
 // pressing it here would file work nobody asked for), or launch a browser window for the reader.
@@ -148,7 +151,42 @@ try {
     });
     check(headerBadge.hidden === false && headerBadge.text === "5", "the header's Bugs button counts every project's open entries", JSON.stringify(headerBadge));
 
-    // The board opens with its projects folded; a chip inside a folded head has no box, so unfold before pressing it.
+    // ROW 1285: THE FOLDED PROJECT STILL SAYS ITS COUNT. The chip rides the fold header now, so it has a box, a name and
+    // a place in the tab order while the section is collapsed - the three things the meta-line version lost.
+    const folded = await page.evaluate(() => {
+      const sec = document.querySelector("section.project[data-project='alpha-repo']");
+      const chip = sec ? sec.querySelector(".btn-bugs[data-bugs-project='alpha-repo']") : null;
+      const head = chip ? chip.closest(".project-head") : null;
+      const box = chip ? chip.getBoundingClientRect() : { width: 0, height: 0 };
+      return {
+        collapsed: Boolean(sec && sec.classList.contains("collapsed")),
+        inFoldHead: Boolean(head && head.hasAttribute("data-toggle-project")),
+        w: Math.round(box.width),
+        h: Math.round(box.height),
+        text: chip ? chip.textContent.trim() : "",
+        tabIndex: chip ? chip.tabIndex : -1,
+        role: chip ? chip.tagName : "",
+      };
+    });
+    check(folded.collapsed, "the board still opens with alpha-repo folded", JSON.stringify(folded));
+    check(folded.inFoldHead && folded.w > 0 && folded.h > 0, "a FOLDED project draws its bug count on the fold header, with a real box", `${folded.w}x${folded.h}`);
+    check(folded.text === "bugs: 3", "and the folded count is the open count", folded.text);
+    check(folded.role === "BUTTON" && folded.tabIndex >= 0, "the chip is a button in the tab order", `${folded.role} tabIndex ${folded.tabIndex}`);
+    // Keyboard, not a synthetic click: focus the chip, press Enter, and the bar is what the press produced.
+    await page.focus(".btn-bugs[data-bugs-project='alpha-repo']");
+    const focused = await page.evaluate(() => document.activeElement === document.querySelector(".btn-bugs[data-bugs-project='alpha-repo']"));
+    check(focused, "the folded header's count can take focus");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-bugs-bar='alpha-repo'] [data-bug-id]", { timeout: 20_000 });
+    check(true, "and Enter on it opens the project's bar, with the project still folded");
+    await page.click("[data-bugs-close='alpha-repo']");
+    await page.waitForFunction(() => !document.querySelector("[data-bugs-bar='alpha-repo']"), { timeout: 10_000 });
+    mkdirSync(SHOTS, { recursive: true });
+    await page.evaluate(() => document.querySelector("section.project[data-project='alpha-repo']")?.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SHOTS, "bar-1440-folded.png") });
+
+    // The board opens with its projects folded; unfold before pressing the chip in the mouse path below.
     await page.evaluate(() => {
       for (const head of document.querySelectorAll("section.project.collapsed > .project-head[data-toggle-project]")) head.click();
     });
@@ -309,6 +347,36 @@ try {
     await page.evaluate(() => document.querySelector("section.project[data-project='alpha-repo']")?.scrollIntoView({ block: "start" }));
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SHOTS, "bar-390.png") });
+
+    // ---- ROW 1285 AT 390: the same three facts at the narrow width, with the project folded ----------------------
+    await page.click("[data-bugs-close='alpha-repo']");
+    await page.waitForFunction(() => !document.querySelector("[data-bugs-bar='alpha-repo']"), { timeout: 10_000 });
+    await page.evaluate(() => {
+      const sec = document.querySelector("section.project[data-project='alpha-repo']");
+      if (sec && !sec.classList.contains("collapsed")) sec.querySelector(".project-head[data-toggle-project]")?.click();
+    });
+    await page.waitForFunction(() => document.querySelector("section.project[data-project='alpha-repo']")?.classList.contains("collapsed"), { timeout: 10_000 });
+    const folded390 = await page.evaluate(() => {
+      const sec = document.querySelector("section.project[data-project='alpha-repo']");
+      const chip = sec ? sec.querySelector(".btn-bugs[data-bugs-project='alpha-repo']") : null;
+      const box = chip ? chip.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
+      const doc = document.documentElement;
+      return { w: Math.round(box.width), h: Math.round(box.height), right: Math.round(box.right), text: chip ? chip.textContent.trim() : "", docOverflow: doc.scrollWidth - doc.clientWidth };
+    });
+    // The count it must draw is the store's own open count AT THIS MOMENT: one entry was rechecked to `gone` above.
+    const openNow = (await get("/api/bugs?project=alpha-repo")).json.counts?.open;
+    check(folded390.w > 0 && folded390.h > 0 && folded390.text === `bugs: ${openNow}`, "at 390 a folded project still draws its open count", `${JSON.stringify(folded390)} vs open ${openNow}`);
+    check(folded390.docOverflow <= 1 && folded390.right <= 391, "and the folded count fits the 390 width with no horizontal scroll", JSON.stringify(folded390));
+    // 390's chrome is tall and the head is sticky, so `scrollIntoView` can park it under the bar: scroll by arithmetic
+    // and leave most of the window below the head.
+    await page.evaluate(() => {
+      const sec = document.querySelector("section.project[data-project='alpha-repo']");
+      if (!sec) return;
+      const top = sec.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.5));
+    });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SHOTS, "bar-390-folded.png") });
 
     return { pageErrors, consoleErrors };
   }, { viewport: { width: 1440, height: 900 } });
