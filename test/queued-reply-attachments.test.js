@@ -82,6 +82,10 @@ const APP_NAMES = [
   // is resolved then, so the page's own functions here need it present.
   "clarifyReaskRecord",
   "steerTurn",
+  // The press resolves the box it came from through these two (row 1271): sendReply and steerTurn clear and restore
+  // the box the reader typed in, so the sandbox needs both shipped helpers present.
+  "replyBoundTo",
+  "pressBoxFor",
 ];
 
 const source = [...ATTACHMENT_NAMES.map((n) => grab(attachments, n)), ...APP_NAMES.map((n) => grab(app, n))].join("\n");

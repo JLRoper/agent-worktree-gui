@@ -4458,16 +4458,19 @@ async function forceRowRead(btn) {
 
 // Put the caret back in an agent's reply box — after sending, so a follow-up can be typed straight
 // away. Re-applied on the next tick because sending rebuilds the card (and so the textarea).
-function focusReplyBox(thread) {
-  const box = document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
-  if (!box || box.disabled) return false;
+// `box` is the node the press came from, when the caller has one: ONE THREAD CAN HAVE TWO COMPOSERS (the Assistant
+// float and the board's console card), and the caret belongs in the box the reader typed in. A node the repaint has
+// already replaced is not connected, and the thread's own box on the page answers instead.
+function focusReplyBox(thread, box = null) {
+  const el = box && box.isConnected ? box : document.querySelector(`.reply-box[data-reply="${CSS.escape(thread)}"]`);
+  if (!el || el.disabled) return false;
   // preventScroll: the caller has just positioned the card; the browser's own scroll-to-focus would
   // yank the page again a frame later.
-  box.focus({ preventScroll: true });
+  el.focus({ preventScroll: true });
   // The end of what the box HOLDS, a chip included: a pasted block sits at the end of the string the next
   // keystroke will extend.
-  setCaretOffset(box, readBox(box).length);
-  return document.activeElement === box;
+  setCaretOffset(el, readBox(el).length);
+  return document.activeElement === el;
 }
 
 // A real newline at the caret, for Shift+Enter. Doing it by hand rather than leaving it to the default
@@ -7235,7 +7238,9 @@ document.addEventListener("click", async (e) => {
   // so the button was dead and its own branch below was unreachable.
   const replyBtn = e.target.closest(".btn-reply[data-thread]");
   if (replyBtn) {
-    await sendReply(replyBtn.dataset.thread);
+    // The press's own box travels with the send: one thread can be drawn twice, and the box that typed the words is
+    // the one that must be cleared, focused, and given them back if the panel refuses.
+    await sendReply(replyBtn.dataset.thread, null, null, { box: pressBoxFor(replyBtn.dataset.thread, replyBtn) });
     return;
   }
   // "Pull this chat out": the maximise button sits inside the head, so it must not also toggle
@@ -7674,8 +7679,9 @@ document.addEventListener("click", async (e) => {
   if (queueBtn) {
     e.preventDefault();
     e.stopPropagation();
-    // The same press Ctrl/Cmd+Enter makes: one function, so the button and the keystroke cannot drift apart.
-    void queueReplyFromBox(queueBtn.dataset.queueReply);
+    // The same press Ctrl/Cmd+Enter makes: one function, so the button and the keystroke cannot drift apart. The
+    // press's own box travels with it.
+    void queueReplyFromBox(queueBtn.dataset.queueReply, pressBoxFor(queueBtn.dataset.queueReply, queueBtn));
     return;
   }
   // Answer an approval a run is parked on. The buttons come from the host's own choice list.
@@ -8705,7 +8711,7 @@ async function onReplyBoxKey(e, box) {
   // finished turn whose subagents are still out - the text is held for the next turn rather than sent into a
   // busy thread. With nothing to wait for there is nothing to hold, and Enter sends.
   if (queueOfferedFor(box)) {
-    void queueReplyFromBox(thread);
+    void queueReplyFromBox(thread, box);
     return;
   }
   // A card that offers no Queue reply button while a turn is live is not a state the renderer draws; if one ever
@@ -8720,7 +8726,7 @@ async function onReplyBoxKey(e, box) {
       return;
     }
   }
-  void sendReply(thread);
+  void sendReply(thread, null, null, { box });
 }
 
 // One newline at the caret, and the state that a keystroke would have written beside it. The write is

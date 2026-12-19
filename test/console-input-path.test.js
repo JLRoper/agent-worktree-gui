@@ -38,7 +38,9 @@ function grab(src, name) {
 // steerFromBox are the shipped ones from board/replies.js, so the test asks the CARD's markup the same question
 // the renderer asked when it drew its buttons - not a flag the test invented.
 const NAMES = ["onReplyBoxKey", "acceptReplyNewline", "bindReplyBoxKeys", "scheduleGrowBox"];
-const PREDICATES = ["steerOfferedFor", "queueOfferedFor", "steerFromBox"];
+// steerFromBox resolves the pressed box through the one press resolver (row 1271), so it is sliced in beside the
+// three predicates rather than stubbed.
+const PREDICATES = ["steerOfferedFor", "queueOfferedFor", "pressBoxFor", "steerFromBox"];
 const framesDecl = /const boxGrowFrames = new WeakMap\(\);/.exec(app);
 assert.ok(framesDecl, "the page declares the per-box frame map");
 // The line pad is written by the press, and it lives in board/paste-chips.js beside the one reader: the press
