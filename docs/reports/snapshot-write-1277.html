@@ -108,7 +108,7 @@
   <li><code>tools/panel-testkit.mjs</code> sandboxes, one per variant: the before tree is a <code>git archive</code> export of <code>17bae192</code>, the after tree is this worktree; ports 7431 and 7432, own config, own state.</li>
   <li>State seeded from the reader's own <code>~/.wag/state</code> (jobs, assistant, todos, descriptions, initiatives, discovery cache, tree cache) and <code>bootMode: "cached"</code>, so both variants opened on the same board instead of a ten-minute scan. The after sandbox was seeded from the before sandbox's own folder, so the two boards differ only by the writes the before run added.</li>
   <li>One lean reader attached, six real todo writes, a classic reader attached, one more write, then the panel's <code>debug</code> <code>push:</code> lines from the write window alone (a log mark before the first write excludes boot and scan pushes).</li>
-  <li>The harness is not committed: <code>C:/Users/roper/AppData/Local/Temp/wag/e39e1787/measure-1277.mjs</code>, with the two raw runs beside it (<code>measure-before.json</code>, <code>measure-after.json</code>).</li>
+  <li>The harness is not committed: it lives in the scratch folder this run was given (<code>wag/e39e1787/measure-1277.mjs</code>), with the two raw runs beside it (<code>measure-before.json</code>, <code>measure-after.json</code>).</li>
 </ul>
 </main>
 </body>
