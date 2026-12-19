@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1278 - the boot's reconcile: 1.5 s per tree, and what it actually was - 2026-12-19</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fixed{ color:var(--ok); border-color:#2c6b48; }
+  .v-open{ color:var(--warn); border-color:#6a5520; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1278 - the boot's reconcile: about 1.5 s per tree, and what that time actually was</h1>
+<p class="sub">agent-worktree-gui, measured on <code>20261218_2329_ASSISTANT-3_bootTook133SReconcileSpent122SOneProject</code> from base <code>17bae192</code> (3.26.2, "docs: render the changelog - 1201 releases") on 2026-12-19 between 04:30Z and 05:00Z. The row's own numbers were read from the live panel's <code>GET /api/build</code> and its log (<code>~/.wag/logs/server.out.log</code>) at 04:18Z; every controlled figure below was measured on this branch against the same fleet. <code>server.js</code> and <code>lib/snapshot-delta.js</code> were not touched (row 1277 holds them).</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">122,163 ms</b><span>the live boot's reconcile for agent-worktree-gui's 80 trees (1,527 ms each)</span></div>
+  <div class="card"><b class="warn">3</b><span>loop turns per tree the reconcile took: naming loop, boarding loop, drop loop</span></div>
+  <div class="card"><b>0.95 ms</b><span>the reconcile's own per-tree work (naming record + row write), measured</span></div>
+  <div class="card"><b class="ok">1</b><span>loop turns per tree after this change, plus one per 25 live rows</span></div>
+  <div class="card"><b class="ok">2.9x</b><span>per-tree boot reconcile cost, before and after, same fleet and same 400 ms loop consumer</span></div>
+</div>
+
+<h2>What the row measured, verbatim</h2>
+<p>The 04:18:34Z boot on the live panel logged one line that carries every number the row quotes:</p>
+<pre>boot timing: mapped 43 project(s), read 23 recent, 0 row scan(s) (400 deferred), 400 tree(s), 7 remote-answer set(s)
+in 133.4s - meta 5059ms / reconcile 943929ms / board 0ms / remote 29271ms / rows 0ms; 1144 slice(s);
+slowest: agent-worktree-gui 124792ms [meta 1 reconcile 122163 board 0 remote 0 rows 0 n=0] | ai-pipeline-gui
+119446ms [meta 0 reconcile 116818 ...] | ai-development-factory 119360ms [meta 0 reconcile 116733 ...] | ...</pre>
+<p>Two facts in that line matter more than the totals. <b>0 row scan(s)</b>: the pass read no worktree, so every millisecond under <code>reconcile</code> is reconcile's own. <b>1144 slice(s)</b>: the pass handed the loop back 1,144 times over 400 trees, which is the turn count below.</p>
+<p>The loop-pause lines from that same boot window (04:18:38Z to 04:20:52Z, all under <code>activity: full pass (boot)</code>):</p>
+<pre>04:18:38 warn event loop stalled 4413ms (loop-pause, cpu 39%)
+04:18:49 warn event loop stalled 4146ms (loop-pause, cpu 25%)
+04:19:14 warn event loop stalled 24107ms (descheduled, cpu 13%)
+04:20:29 warn event loop stalled 1241ms (loop-pause, cpu 34%)
+04:20:37 warn event loop stalled 1020ms (loop-pause, cpu 41%)
+04:20:51 warn event loop stalled 1196ms (loop-pause, cpu 29%)</pre>
+<p>And the two lines that name the consumer the pass was waiting behind:</p>
+<pre>04:18:38 warn slow synchronous phase: snapshot construction took 858ms
+04:19:17 warn slow synchronous phase: snapshot construction took 1610ms
+04:19:11 warn slow synchronous phase: response JSON.stringify took 1077ms</pre>
+
+<h2>What the reconcile actually does per tree, and where the 1.5 s goes</h2>
+<p><code>lib/scheduler-passes.js</code> <code>reconcile(project, prelisted)</code> is not a git loop. Its whole body over a listing is: a naming hook per tree (<code>lib/scheduler-passes.js:736-743</code>), a <code>putRow</code> for a tree the store does not hold (<code>:752</code>), and a membership test per row with two <code>stat</code> calls for a row the listing did not carry (<code>:773-774</code>). Its ONE git read is the listing itself, and on the pass that measured 122 s the listing had already been paid for by the pool's meta job and handed in as <code>prelisted</code> (<code>lib/scheduler-passes.js:230</code>).</p>
+<p>The cost was the <b>turns</b>. Each of the three loops took one turn of the loop per tree or per row, and each turn lands behind whatever the loop was doing. In the same window that was a full-board snapshot rebuild, measured at 858 to 1,610 ms, and the boot's own main-thread spawns. Three turns at roughly 0.5 s each is 1.5 s per tree, which is the row's figure to the decimal.</p>
+<p>So the honest accounting is:</p>
+<ul>
+  <li><b>The reconcile's own work per tree is about a millisecond.</b> Measured over the whole fleet: <code>onWorktreeSeen</code> (the naming record) 392 ms for 414 trees and <code>store.putRow</code> 7 ms for the 170 trees that needed a row.</li>
+  <li><b>The per-tree wall clock is the number of turns times the loop's hold.</b> A <code>take()</code> that is not spent costs nothing (quiet machine: whole-boot reconcile 13 to 14 ms for 417 trees, <code>tools/bench-boot.mjs</code>). A <code>take()</code> while a request is in flight always yields (<code>lib/boot-budget.js</code> <code>spent()</code>), and the page is polling throughout a boot.</li>
+  <li><b>No spawn in the reconcile was left on the main thread except its listing fallback.</b> That path is <code>reconcile(project, null)</code>, reached when a meta job fails and the pass falls back to <code>projectMeta</code> on the loop, or when the meta clock refreshes one project on its own (<code>lib/scheduler-passes.js:481</code>). It ran <code>git worktree list</code> on the main thread, which is the shape the pool exists to remove.</li>
+</ul>
+
+<h2>The change</h2>
+<table>
+  <tr><th>What</th><th>Where</th><th>Why it is the boot's cost</th></tr>
+  <tr>
+    <td><b>The listing is a pool job.</b> <code>pool.list(project)</code> runs <code>git worktree list</code> in a worker, kind <code>worktrees</code>, key <code>list::&lt;project&gt;</code>, <code>reserved: true</code>, <code>priority: 0</code> - the meta's and the locals' admission, one slot per project, coalescing two callers onto one job.</td>
+    <td><code>lib/pool.js:210-224</code>, <code>lib/scan-worker.js:71-86</code>, <code>lib/scheduler-passes.js:652-671</code> (<code>listTrees</code>), used at <code>:679</code></td>
+    <td>A <code>CreateProcess</code> blocks the loop that starts it: 0.6 to 4.7 s on this host under the endpoint filter (<code>lib/project.js:89</code>). The reconcile now never starts one; a refused job falls back to the injected reader, which is a pool refusal, not the normal path.</td>
+  </tr>
+  <tr>
+    <td><b>One turn per tree, not two.</b> The naming loop and the boarding loop are one pass: every tree the listing carried is named, and a tree the store does not hold gets its row in the same turn.</td>
+    <td><code>lib/scheduler-passes.js:717-754</code></td>
+    <td>The turn between them was a queue round trip for a store write of a few hundred bytes. On 400 trees with a page connected that is 400 extra turns, each one a chance to wait behind the loop again.</td>
+  </tr>
+  <tr>
+    <td><b>One turn per 25 live rows, not one per row.</b> A live row is a set lookup and at most one Map delete; a row the listing did not carry still takes its own turn, because that is the half with two <code>stat</code> calls.</td>
+    <td><code>lib/scheduler-passes.js:756-771</code>, constant at <code>:22</code></td>
+    <td>Same reason, for the drop half: four hundred set lookups do not need four hundred turns.</td>
+  </tr>
+</table>
+<p class="note">Ordering is unchanged: a tree's naming record is written before that tree's row, the outside-tree log and the empty-listing guard run before any row write, and the drop pass still clears a live row's miss count exactly as before (the batching only skips the turn, never the delete).</p>
+
+<h2>Before and after, same fleet, same loop consumer</h2>
+<p>The live 133 s boot cannot be repeated on demand, so it was reproduced: <code>scheduler.bootPass()</code> over this machine's real fleet (the panel's own projects and tree-cache copies, the real Pool), with a pending request and a 400 ms synchronous consumer on the loop - the size of the snapshot rebuilds the 04:18 window logged. The base is a <code>git archive</code> of <code>17bae192</code>; the branch is this change. Same state copy, same pool size (8), back to back.</p>
+<table>
+  <tr><th></th><th>base (<code>17bae192</code>)</th><th>branch</th><th></th></tr>
+  <tr><td>boot wall clock</td><td class="bad">105,228 ms</td><td class="ok">40,787 ms</td><td>2.6x</td></tr>
+  <tr><td><code>reconcileMs</code> (summed over projects)</td><td class="bad">499,934 ms</td><td class="ok">171,591 ms</td><td>2.9x</td></tr>
+  <tr><td>trees enumerated</td><td>414</td><td>415</td><td>same fleet</td></tr>
+  <tr><td><b>reconcile per tree</b></td><td class="bad"><b>1,207.6 ms</b></td><td class="ok"><b>413.5 ms</b></td><td>2.9x</td></tr>
+  <tr><td>slices (loop turns)</td><td>1,415</td><td>596</td><td>2.4x fewer</td></tr>
+  <tr><td>stalls &gt;= 200 ms</td><td>261 (102,213 ms)</td><td>100 (39,388 ms)</td><td>all under <code>passBudget.take</code></td></tr>
+  <tr><td>agent-worktree-gui, 82 trees</td><td class="bad">98,756 ms (1,204 ms/tree)</td><td class="ok">34,321 ms (419 ms/tree)</td><td>the row's worst case</td></tr>
+  <tr><td>fleet-kafka, 16 trees</td><td>19,337 ms</td><td>6,515 ms</td><td>same shape</td></tr>
+</table>
+<p>With the loop free (<code>tools/bench-boot.mjs</code>, the repo's own boot bench, 20 projects / 417 trees): base 5,200 ms boot with <code>reconcileMs</code> 13, branch 3,663 ms with <code>reconcileMs</code> 14. The change is neutral when nothing is holding the loop, which is the design: it removes turns and a spawn, it does not make the work cheaper, because the work was never the cost.</p>
+
+<h2>Which single tree is slow for its own reason</h2>
+<p>None. The per-tree figure tracks the turn count across every project: agent-worktree-gui's 82 trees at 419 ms each and ai-pipeline-gui's 32 trees at 419 ms each after the change, against 1,204 ms and 1,210 ms before. There is no tree with a missing <code>.git</code>, no pruned worktree and no slow path in the listing: the only per-tree outlier in the whole fleet is the project's own checkout row, which reconcile tests with the same two <code>stat</code> calls as any other, and those cost microseconds. The fleet-wide figure and the worst case differ by less than 1 percent, which is the measurement saying the cost was never tree-specific.</p>
+
+<h2>fleet-kafka: its pass runs long, its meta does not block the loop</h2>
+<p>Its boot entry was 3,690 ms with <code>metaMs</code> 3,514, which is the pool's meta job - a worker's answer, waited for asynchronously. Its ordinary pass does not read meta on the loop at all (<code>lib/scheduler-passes.js:230</code>, <code>lib/pool.js:194-197</code>). What its pass does on the loop, measured by running one pass for the project alone:</p>
+<table>
+  <tr><th>phase</th><th>base</th><th>branch</th><th>on the loop?</th></tr>
+  <tr><td>whole pass</td><td>15,611 ms</td><td>4,950 ms</td><td></td></tr>
+  <tr><td><code>remoteAnswers</code> (ls-remote + PR index)</td><td>5,921 ms</td><td>2,059 ms</td><td>yes, one <code>ls-remote</code> per TTL (<code>lib/scheduler-lifecycle.js:779-786</code>)</td></tr>
+  <tr><td><code>pruneTurnover</code></td><td>1,210 ms</td><td>216 ms</td><td>yes, one <code>for-each-ref</code> (<code>lib/turnover-prune.js</code>)</td></tr>
+  <tr><td><code>checkTurnover</code></td><td>511 ms</td><td>324 ms</td><td>yes, one <code>for-each-ref</code> (<code>lib/turnover-ref.js</code>)</td></tr>
+  <tr><td><code>reconcile</code></td><td>1 ms</td><td>1 ms</td><td>no (pool listing, one turn per tree)</td></tr>
+  <tr><td>stalls &gt;= 150 ms</td><td>2 (479 ms)</td><td>0</td><td></td></tr>
+</table>
+<p>So the answer to the row's question is: <b>its pass runs long</b> - the label is held for the whole pass, and the pass is the network read plus two turnover reads plus sixteen row scans - and <b>its meta does not block the loop</b>. The 1.1 to 1.6 s stalls under <code>full scan: fleet-kafka</code> in the live window are the same shape as the two turnover reads above: a main-thread <code>for-each-ref</code> spawn, which this host's endpoint filter holds for 0.6 to 4.7 s, plus the ls-remote spawn. That is the same defect this row fixes for the reconcile, and it is <span class="verdict v-open">OPEN</span> because those two reads are behind <code>server.js</code>'s adapters (<code>server.js:1023</code>, <code>server.js:1027</code>) over <code>turnoverRefsFor</code>, which row 1277 holds. The change that would close it, in one line each: a <code>pool.turnover(project)</code> job (kind <code>turnover</code>, reserved, the meta's admission) that runs <code>readTurnoverRefs</code> in a worker, and both adapters taking the refs it answers as their second argument instead of spawning their own.</p>
+
+<h2>A second finding: on a cached-meta boot the reconcile is handed its own rows as the listing</h2>
+<p>On the <code>useCached</code> path <code>fullPassProject</code> builds <code>mapped.trees</code> from <code>store.rowsFor(project.name)</code> (<code>lib/scheduler-passes.js:213-227</code>) and passes it to <code>reconcile</code> as <code>prelisted</code>, so <code>live</code> and <code>have</code> are the same set by construction and the drop half of the reconcile cannot fire on that boot. A worktree removed out of band - a merge agent's <code>git worktree remove</code> - keeps its row until a full meta read. <span class="verdict v-open">OPEN</span>: the fix is to hand the cached path <code>pool.list(project)</code>'s answer instead of the rows, which is now a one-line source change but changes what <code>report.trees</code> counts on a cached boot (<code>test/boot-chunking.test.js</code> asserts it), so it belongs in its own row rather than inside this one.</p>
+
+<h2>Tests, and the gate</h2>
+<ul>
+  <li><code>test/reconcile-off-loop.test.js</code> (new, 5 cases): the pool runs the listing in a worker and hands back both trees; the queue is asked for a reserved slot at priority 0 with the per-project key; a reconcile with no list takes it from the pool and never calls the main-thread reader; a refusing pool falls back to the reader; 40 trees take at most 40 + 2 turns, and fewer than 2 per tree.</li>
+  <li><code>npm run test:changed</code>: 24 files, 1 batch, 18.5 s, exit 0 (the set <code>names lib/pool.js</code> or imports <code>lib/scheduler-passes.js</code> through <code>lib/scheduler.js</code>).</li>
+  <li><code>npm run verify:row-chips</code>: the project's recorded verify gate, run on this branch.</li>
+</ul>
+
+<footer>
+  Row 1278, agent-worktree-gui. Frozen at base <code>17bae192</code> (3.26.2) plus this change; a later main is a new report, never an edit to this one. Measured on this host, one fleet, one state copy, base and branch run back to back. Scratch scripts used for the two controlled measurements were deleted before the commit; the numbers above are their printed output, quoted exactly.
+</footer>
+
+</main>
+</body>
+</html>
