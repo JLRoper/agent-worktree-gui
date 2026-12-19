@@ -374,7 +374,12 @@ function connect({ waitForSnapshot = false } = {}) {
   });
   es.addEventListener("job", (e) => {
     state.lastEventAt = Date.now();
-    const job = JSON.parse(e.data).job;
+    const frame = JSON.parse(e.data);
+    // THE PROVIDER PACE THE PANEL SERVED BESIDE THE CARD (lib/turn-latency.js, queue row 1286): kept here so the
+    // header's turn figure moves on the frame that closed a gap or settled a run, not only on the next snapshot.
+    // Nothing is computed from it on this side: it is the pool the panel measured over its live records.
+    if (frame.turnLatencyPool) state.turnLatencyPool = frame.turnLatencyPool;
+    const job = frame.job;
     updateJob(job);
     // A run's approval is news for the approvals dock as well as the card: the dock reads `state.approvals`, and
     // this frame is where a live run's request arrives between snapshots (public/board/approvals.js
@@ -504,8 +509,11 @@ function connect({ waitForSnapshot = false } = {}) {
   });
   es.addEventListener("jobs", (e) => {
     state.lastEventAt = Date.now();
+    const frame = JSON.parse(e.data);
     state.jobs.clear();
-    for (const j of JSON.parse(e.data).jobs) state.jobs.set(j.id, j);
+    for (const j of frame.jobs) state.jobs.set(j.id, j);
+    // The pool the panel measured over these very records (queue row 1286): the list and its figure are one read.
+    if (frame.turnLatencyPool) state.turnLatencyPool = frame.turnLatencyPool;
     scheduleRenderJobs();
     repaintAgentState();
   });

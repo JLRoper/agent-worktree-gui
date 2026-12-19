@@ -617,6 +617,10 @@ const state = {
   // the one-second clock repaints the line only when a new sample landed.
   stats: null,
   streamSparkKey: "",
+  // THE PROVIDER'S PACE, AS THE PANEL SERVED IT (queue row 1286): median and p95 of the live runs' completed turn
+  // gaps, pooled by lib/turn-latency.js and carried beside the jobs on every snapshot and job frame. Never computed
+  // here - the page prints this object and nothing else.
+  turnLatencyPool: null,
   jobs: new Map(),
   jobLines: new Map(),
   // The signature of the unattached list as it was last WRITTEN (`renderJobs`). A snapshot that changes nothing a
@@ -9240,14 +9244,23 @@ const minutesText = (seconds) => {
 function epsRateTitle(eps) {
   const cur = eps.current;
   const win = eps.window;
-  if (!cur) return "events per second: waiting for the panel's first one-minute sample";
-  if (!win) return `events per second over ${Math.round(cur.seconds)} s: ${cur.events} row events in that window`;
-  const gap = win.gapSeconds > 0 ? `, and ${minutesText(win.gapSeconds)} with the panel down` : "";
+  const stats = state.stats || null;
+  const total = stats && Number.isFinite(stats.rowEvents) ? stats.rowEvents : null;
+  const bootedAt = stats && stats.startedAt ? clockOf(stats.startedAt) : "";
+  const counted = total == null
+    ? ""
+    : ` The counter reads ${total} row write${total === 1 ? "" : "s"}${bootedAt ? ` since this panel booted at ${bootedAt}` : " since this panel booted"}, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read.`;
+  const which = " What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.";
+  if (!cur) return `row writes per second: waiting for the panel's first one-minute sample.${which}`;
+  const window = win ? `over the last ${Math.round(cur.seconds)} s: ${cur.events} row events in that window` : `over ${Math.round(cur.seconds)} s: ${cur.events} row events in that window`;
+  const gap = win && win.gapSeconds > 0 ? `, and ${minutesText(win.gapSeconds)} with the panel down` : "";
+  const series = win
+    ? ` The line beside it is ${win.samples} one-minute sample${win.samples === 1 ? "" : "s"} covering ${minutesText(win.seconds)} from ${clockOf(win.from)} to ${clockOf(win.to)}${gap}.`
+    : "";
   return (
-    `events per second over the last ${Math.round(cur.seconds)} s: ${cur.events} row events in that window. ` +
-    `The line beside it is ${win.samples} one-minute sample${win.samples === 1 ? "" : "s"} covering ${minutesText(win.seconds)} ` +
-    `from ${clockOf(win.from)} to ${clockOf(win.to)}${gap}. The ring keeps one hour and is written beside the panel's ` +
-    `state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.`
+    `row writes per second, ${window}.${series} The ring keeps one hour and is written beside the panel's ` +
+    `state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.` +
+    `${counted}${which}`
   );
 }
 
@@ -9255,33 +9268,95 @@ function epsRateTitle(eps) {
 function epsSparkTitle(eps) {
   const win = eps.window;
   const cur = eps.current;
-  if (!win || !cur) return "events per second";
+  if (!win || !cur) return "row writes per second";
   const gap = win.gapSeconds > 0 ? `, ${minutesText(win.gapSeconds)} unmeasured` : "";
-  return `${cur.eps.toFixed(1)}/s over ${Math.round(cur.seconds)} s · ${win.samples} one-minute samples over ${minutesText(win.seconds)}${gap}`;
+  return `${cur.eps.toFixed(1)} row writes/s over ${Math.round(cur.seconds)} s · ${win.samples} one-minute samples over ${minutesText(win.seconds)}${gap}`;
+}
+
+// THE PROVIDER'S PACE, AND THE PANEL'S ACTIVITY, ARE TWO DIFFERENT QUESTIONS (queue row 1286).
+//
+// The bar printed one rate and a reader read it as model speed: it is the panel writing its own rows. The honest
+// provider number is the turn cadence lib/turn-latency.js measures - the interval from a tool result to the next tool
+// call - pooled by that module over the LIVE runs and served beside the jobs. THIS file only prints it: no percentile
+// is computed here, so the figure on the bar and the chip on a card are one rule's answer, and a later change to the
+// measurement moves both or neither.
+//
+// Each state says only what the served payload proves:
+//   enough gaps    "turns median 12s · p95 31s (9 gaps, 3 turns)" - the two percentiles and the count they rest on.
+//   one or two     the payload's own sentence, "2 of 3 samples - no median or p95 yet".
+//   none           "turns: no completed turns in the window yet", never a blank and never a zero, because a zero
+//                  reads as fast.
+function paceWords(ms) {
+  const n = Math.max(0, Number(ms) || 0);
+  return n < 1000 ? `${Math.round(n)}ms` : fmtDur(n);
+}
+
+// A served figure is a NUMBER or it is null, and `Number(null)` is 0: judged raw, so a null can never be drawn as a
+// zero that reads as instant - the same refusal public/board/conversation.js makes on a card's chip.
+function servedMs(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+function turnPoolText(pool) {
+  // A PAGE THAT HAS NOT HAD A SNAPSHOT YET is not the same fact as a panel that served jobs without a pool: the
+  // first is a cold boot (a flash), the second is a panel too old to send one. Both say which they are.
+  if (!pool) return state.lastSnapshotAt ? "turns: no pool from this panel" : "turns: waiting for the panel's pool";
+  const median = servedMs(pool.medianMs);
+  const p95 = servedMs(pool.p95Ms);
+  if (pool.enough !== true || median === null || p95 === null) return `turns: ${pool.note || "no median or p95 yet"}`;
+  const gaps = Math.max(0, Math.round(Number(pool.samples) || 0));
+  const turns = Math.max(0, Math.round(Number(pool.turns) || 0));
+  return `turns median ${paceWords(median)} · p95 ${paceWords(p95)} (${gaps} gap${gaps === 1 ? "" : "s"}, ${turns} turn${turns === 1 ? "" : "s"})`;
+}
+
+function turnPoolTitle(pool) {
+  const head =
+    "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over " +
+    "the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws).";
+  if (!pool) {
+    return `${head} ${state.lastSnapshotAt ? "This panel served no pool with its jobs, so there is none to print." : "No snapshot has arrived yet, so there is nothing to print."}`;
+  }
+  const live = Math.max(0, Math.round(Number(pool.live) || 0));
+  const turns = Math.max(0, Math.round(Number(pool.turns) || 0));
+  const gaps = Math.max(0, Math.round(Number(pool.samples) || 0));
+  const liveWords = `${live} live turn${live === 1 ? "" : "s"}`;
+  if (!gaps) {
+    return (
+      `${head} Nothing is measured right now: ${live ? `none of the ${liveWords} on the board has closed a gap yet` : "no turn is live on the board"}.` +
+      " No number is printed rather than a zero, because a zero reads as fast."
+    );
+  }
+  if (pool.enough !== true) {
+    return `${head} ${gaps} gap${gaps === 1 ? "" : "s"} pooled across ${turns} of ${liveWords}; ${pool.minSamples || 3} are needed before a median and a p95 mean anything, so the count is printed instead of a figure.`;
+  }
+  return (
+    `${head} Median and p95 are nearest rank over the ${gaps} gaps pooled across ${turns} of the ${liveWords} on this board, ` +
+    `computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this ` +
+    `figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a ` +
+    `different question.`
+  );
 }
 
 // The number and its window, pushed onto the header's bits. Returns the series so the caller can paint the line.
 function streamRateBits(bits) {
   const stats = state.stats || null;
   const eps = stats && stats.eps ? stats.eps : null;
-  const total = stats && Number.isFinite(stats.rowEvents) ? stats.rowEvents : null;
-  const eventsText = total == null ? "" : `${total} event${total === 1 ? "" : "s"}`;
   if (eps && eps.current) {
     const cur = eps.current;
     const seconds = Math.max(0, Number(cur.seconds) || 0);
     const age = Math.max(0, (Date.now() - Date.parse(cur.at)) / 1000);
     // A number older than its own window is not "current": say when it was sampled, never pass it off as now.
     const stale = age > Math.max(90, seconds + 30);
-    const parts = [];
-    if (eventsText) parts.push(eventsText);
-    parts.push(`${Number(cur.eps).toFixed(1)}/s over ${Math.round(seconds)}s`);
-    if (stale) parts.push(`sampled ${fmtDur(age * 1000)} ago`);
-    bits.push(parts.join(" · "));
+    // THE CHIP SAYS WHAT IT COUNTS (queue row 1286). It used to read "0.1/s over 75s" beside a count of events, and a
+    // reader took it for model throughput; it counts store.stats.rowEvents (lib/eps-ring.js) - the panel writing its
+    // own rows. The two words travel WITH the number, so no hover is needed to know which figure this is.
+    let text = `row writes ${Number(cur.eps).toFixed(1)}/s over ${Math.round(seconds)}s`;
+    if (stale) text += ` · sampled ${fmtDur(age * 1000)} ago`;
+    bits.push(text);
     return eps;
   }
-  if (eventsText) bits.push(eventsText);
-  if (eps) bits.push(`no rate yet (first ${Math.round(Number(eps.intervalSeconds) || 60)}s sample pending)`);
-  else if (state.lastEventAt) bits.push("no rate series from this panel");
+  if (eps) bits.push(`no row-write rate yet (first ${Math.round(Number(eps.intervalSeconds) || 60)}s sample pending)`);
+  else if (state.lastEventAt) bits.push("no row-write rate from this panel");
   else bits.push("no changes yet");
   return eps;
 }
@@ -9289,6 +9364,17 @@ function streamRateBits(bits) {
 // The line. One stroke per unbroken stretch: a sample that owns a gap (the panel was down before it) starts a new
 // M, so a hole reads as a break rather than as a slope nobody measured. Repainted only when the series' identity
 // moves (a new sample landed), never on the one-second clock.
+//
+// AN SVG ELEMENT HAS NO `hidden` IDL PROPERTY, and this cost the line its picture (measured while landing queue row
+// 1286: the header's own screenshot showed an empty 96px gap where the sparkline belongs). `svg.hidden = false` writes
+// an expando on the JS wrapper and leaves the ATTRIBUTE that `.stream-spark[hidden]` matches, so the drawing was made,
+// kept and never shown - and the unit test could not see it, because its fake node carried a `hidden` field. The
+// attribute is what the stylesheet reads, so the attribute is what these two move.
+function showSpark(svg, on) {
+  if (on) svg.removeAttribute("hidden");
+  else svg.setAttribute("hidden", "");
+}
+
 function paintStreamSpark(eps) {
   const svg = $("stream-spark");
   if (!svg) return;
@@ -9298,7 +9384,7 @@ function paintStreamSpark(eps) {
   state.streamSparkKey = key;
   for (const node of [...svg.children]) node.remove();
   if (!enough) {
-    svg.hidden = true;
+    showSpark(svg, false);
     return;
   }
   const W = 96;
@@ -9333,7 +9419,7 @@ function paintStreamSpark(eps) {
   const title = document.createElementNS(NS, "title");
   title.textContent = epsSparkTitle(eps);
   svg.appendChild(title);
-  svg.hidden = false;
+  showSpark(svg, true);
 }
 
 // ---- end the rate's history
@@ -9411,13 +9497,26 @@ setInterval(() => {
     const running = convs.filter(convLive).length;
     if (convs.length) bits.push(`${convs.length} conversation${convs.length === 1 ? "" : "s"}${running ? ` · ${running} running` : ""}`);
   }
-  // THE RATE AND ITS HISTORY, from the panel's served series rather than from this tab's own event count.
-  const eps = streamRateBits(bits);
+  // THE TWO FIGURES, EACH IN ITS OWN WORDS (queue row 1286). The context line (the pool and the conversations) keeps
+  // the flexible box and ellipsizes when the header is narrow; the two NUMBERS get fixed boxes of their own, so a
+  // crowded bar can never cut the figure a reader came for. Neither is computed here: the row-write rate is the
+  // panel's served series and the turn figures are the pool it served with the jobs.
   const rateEl = $("stream-rate");
   rateEl.textContent = bits.join(" · ");
-  // The line ellipsizes when the header is narrow (style.css pins it so its length cannot move the buttons to its
-  // right); the whole sentence, with the window it covers, stays one hover away.
-  rateEl.title = eps ? epsRateTitle(eps) : rateEl.textContent;
+  // Hovering the context line shows the whole of it when it is cut, and claims nothing about the numbers beside it.
+  rateEl.title = bits.join(" · ");
+  const writeBits = [];
+  const eps = streamRateBits(writeBits);
+  const writesEl = $("stream-writes");
+  if (writesEl) {
+    writesEl.textContent = writeBits.join(" · ");
+    writesEl.title = eps ? epsRateTitle(eps) : writesEl.textContent;
+  }
+  const paceEl = $("stream-pace");
+  if (paceEl) {
+    paceEl.textContent = turnPoolText(state.turnLatencyPool);
+    paceEl.title = turnPoolTitle(state.turnLatencyPool);
+  }
   paintStreamSpark(eps);
 }, 1000);
 

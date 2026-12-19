@@ -46,6 +46,9 @@ import { Store } from "./lib/store.js";
 // The events-per-second series the header draws (lib/eps-ring.js, queue row 1227): one counter read a minute into a
 // bounded ring, served on /api/state under stats.eps so a rate can be compared with the rate an hour ago.
 import { createEpsRing } from "./lib/eps-ring.js";
+// The OTHER number the header prints (lib/turn-latency.js, queue row 1286): the provider's own pace, pooled over the
+// live runs' completed turn gaps. One rule, here and on every card, and the page only prints what this serves.
+import { poolTurnLatency } from "./lib/turn-latency.js";
 import { TreeCache } from "./lib/tree-cache.js";
 import { Scheduler, yieldToLoop } from "./lib/scheduler.js";
 // The interactive-traffic signal: every /api request except the stream is counted while it is on the loop, and the
@@ -1549,6 +1552,21 @@ function broadcastTreeList(info = {}) {
   broadcast({ type: "treelist", treeList: treeListInfo(), completed: info });
 }
 
+// THE PROVIDER'S OWN PACE, FOR THE HEADER (queue row 1286). The page holds the jobs; the pool is computed HERE, once,
+// from the store's own live records and rides the frames the page already receives - so there is no second request,
+// no new route and no latency arithmetic in the page that could drift from lib/turn-latency.js. `runningJobs()` is the
+// store's answer to "which runs are going", the same list the cards are drawn from, so the header figure and the cards
+// cannot disagree. A throw here must never take a frame down with it: the header keeps its last figure and the panel
+// says what happened in its log.
+function turnLatencyPoolNow() {
+  try {
+    return poolTurnLatency(jobs.runningJobs());
+  } catch (err) {
+    log(`turn pool: ${String((err && err.message) || err)}`);
+    return null;
+  }
+}
+
 function broadcast(evt) {
   // Precise invalidation: a non-snapshot broadcast is a state change (rows, drops, jobs,
   // settings, hosts, approvals, todos, locks, restarts). Heartbeats write their frame directly
@@ -1565,6 +1583,12 @@ function broadcast(evt) {
   // No subscriber can use the frame when the board is closed. In particular, a whole-board
   // snapshot may be megabytes, so do not stringify it on every event with nobody listening.
   if (!clients.size) return;
+  // A JOB OR JOBS FRAME CARRIES THE PROVIDER PACE BESIDE ITS CARDS (queue row 1286): the header's turn figure then
+  // moves on the same frames the cards do - a gap closing, a run settling, a `jobs` list replacing the board - and the
+  // page's own one-second clock repaints from it. A frame already carrying a pool is sent as it is.
+  if (evt && (evt.type === "job" || evt.type === "jobs") && !evt.turnLatencyPool) {
+    evt = { ...evt, turnLatencyPool: turnLatencyPoolNow() };
+  }
   const frame = syncTiming.measure("SSE event serialization", () => `event: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`);
   for (const res of clients) writeClientFrame(res, frame, { clients, metrics: streamMetrics });
 }
@@ -6251,6 +6275,11 @@ function snapshotBody() {
                 ...store.snapshot({ settings: settingsOut() }),
                 paths: pathsInfo(),
                 jobs: jobs.list(),
+                // THE PROVIDER'S PACE, POOLED (queue row 1286): median and p95 of the completed turn gaps across the
+                // LIVE runs, computed by lib/turn-latency.js from the same records the cards are drawn from. Served
+                // beside the jobs so the header figure and the cards cannot disagree, and so the page prints a
+                // measured number instead of computing a second one.
+                turnLatencyPool: turnLatencyPoolNow(),
                 // The tree list this response carries, and whether it is the CACHED one (lib/tree-cache.js): the pages
                 // that used to open with no rows at all now open on the board the last scan had, marked as cached.
                 treeList: treeListInfo(),

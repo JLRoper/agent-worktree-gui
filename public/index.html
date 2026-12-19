@@ -76,12 +76,23 @@
     <div class="controls">
       <span class="meta" id="stream-state">—</span>
       <span class="meta" id="stream-rate"></span>
+      <!-- THE NUMBER THAT IS THE PANEL'S OWN (queue row 1286): the row-write rate, said in those words IN the chip.
+           It counts store.stats.rowEvents - this panel scanning and rewriting its own rows - and a reader used to take
+           the bare "0.1/s" for model throughput. Fixed box, no flex growth: a crowded bar ellipsizes the context line
+           beside it rather than cutting this figure, and the hover carries the window, the since-boot total and the
+           sentence that says what it counts. Painted by public/app.js. -->
+      <span class="meta" id="stream-writes"></span>
       <!-- THE RATE'S HISTORY (queue row 1227): the served events-per-second series drawn as a short line beside the
            number it belongs to, so a dip is a shape rather than an argument. public/app.js paints it from
            /api/state stats.eps; a break in the line is a stretch the panel did not measure (it was down), and the
            tooltip names the window, the sample count and that stretch. Hidden until the panel has two samples: one
            point is not a shape. -->
       <svg id="stream-spark" class="stream-spark" viewBox="0 0 96 14" width="96" height="14" aria-hidden="true" focusable="false" hidden></svg>
+      <!-- THE NUMBER THAT IS THE PROVIDER'S OWN (queue row 1286): median and p95 of the completed turn gaps, pooled
+           over the LIVE runs by lib/turn-latency.js and served beside the jobs (turnLatencyPool). It says how many
+           turns it rests on, and with nothing measurable it says "no completed turns in the window yet" rather than
+           printing a zero, which reads as fast. Fixed box like the number it sits beside, so neither is ever cut. -->
+      <span class="meta" id="stream-pace"></span>
       <button id="btn-assistant" type="button" class="btn-assistant" title="assistant - watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)">✧ Assistant<span id="assistant-spawn-badge" class="as-spawn-badge" hidden>0</span></button>
       <button id="btn-hot" type="button" hidden title="Active agents - the agents on this board that are working right now. This button is drawn only while one is, and only when Settings &gt; General &gt; Show the Active agents button in the floating header is on: click it to land on the next one, whose row opens and whose card flashes. A turn parked on a permission or a clarify question is not active - the Permissions or Clarify count is where that is counted. It is not the Hot Agent pen search on its left, which is a different control."><span id="hot-label">⚡ Active</span><span id="hot-badge" hidden>0</span></button>
       <!-- The Hot Agent search: the turns the reader wrote to worker agents, opened by this button or by
