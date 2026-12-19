@@ -344,6 +344,45 @@ try {
       return { overflow: node.scrollWidth - node.clientWidth, width: Math.round(node.getBoundingClientRect().width) };
     });
     check(bar390.overflow <= 1, "the project's bar fits 390 with no horizontal scroll", JSON.stringify(bar390));
+    // ---- STEP 8: a promotion keeps the repro's steps as separate items (queue row 1286) ----------------------
+    // The gate's panel is disposable, so pressing the one action the reader normally presses by hand is safe HERE.
+    // What it proves is that the pre-filled textarea's lines reach the queue file unchanged, at 390, from the bar.
+    const barSel = `[data-bugs-bar='alpha-repo'] details.bug-entry[data-bug-id='${P}']`;
+    await page.waitForSelector(`${barSel} [data-bug-promote]`, { state: "attached", timeout: 10_000 });
+    await page.evaluate((s) => {
+      const node = document.querySelector(s);
+      if (node && !node.open) node.open = true;
+    }, barSel);
+    const idsBefore = new Set(((await get("/api/assistant/queue?assistantId=assistant-1")).json.queue?.tasks || []).map((t) => Number(t.id)));
+    await page.click(`${barSel} [data-bug-promote]`);
+    // The form's arrival replaces the bar, and a replaced `<details>` fires a toggle that closes the entry: reopen it.
+    await page.waitForSelector(`${barSel} [data-bug-promote-detail]`, { state: "attached", timeout: 10_000 });
+    await page.evaluate((s) => {
+      const node = document.querySelector(s);
+      if (node && !node.open) node.open = true;
+    }, barSel);
+    const box = await page.evaluate((s) => {
+      const node = document.querySelector(`${s} [data-bug-promote-detail]`);
+      return { tag: node?.tagName || "", rows: Number(node?.rows) || 0, lines: String(node?.value || "").split("\n") };
+    }, barSel);
+    check(box.tag === "TEXTAREA", "the promote form's detail is a textarea, so a line break survives the control", box.tag);
+    check(box.lines.length === 5 && box.lines[1] === "repro:" && box.lines[2] === "1. open /settings", "pre-filled with the body, a repro heading and the first step on its own line", JSON.stringify(box.lines));
+    await page.evaluate(() => document.querySelector(`[data-bugs-bar='alpha-repo'] [data-bug-promote-form]`)?.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(SHOTS, "promote-form-390.png") });
+    await page.click(`${barSel} [data-bug-promote-file]`);
+    let promoted = null;
+    for (let i = 0; i < 40 && !promoted; i += 1) {
+      const now = (await get("/api/assistant/queue?assistantId=assistant-1")).json.queue?.tasks || [];
+      promoted = now.find((t) => !idsBefore.has(Number(t.id)) && String(t.title || "") === "the save button answers 404 on the second press") || null;
+      if (!promoted) await page.waitForTimeout(250);
+    }
+    check(Boolean(promoted), "File the row files one row");
+    const promotedLines = String(promoted?.detail || "").split("\n");
+    check(promotedLines.length === box.lines.length && promotedLines[2] === "1. open /settings" && promotedLines[3] === "2. press save", "the row the queue wrote carries the steps as separate lines, not one flattened sentence", JSON.stringify(promotedLines));
+    check(!String(promoted?.detail || "").includes(" ; "), "and no step is joined to the next with a separator");
+
+
     await page.evaluate(() => document.querySelector("section.project[data-project='alpha-repo']")?.scrollIntoView({ block: "start" }));
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SHOTS, "bar-390.png") });

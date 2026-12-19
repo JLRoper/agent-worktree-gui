@@ -331,23 +331,43 @@ function bugEntryHtml(project, entry, { promoting = null, busy = false, assistan
 }
 
 /**
+ * The repro's own steps, one entry per line, in the finder's order and with their own text. A step list IS the value of
+ * the field (`lib/bugs.js` `cleanBlock` keeps the repro's lines and indentation), and this is the one place the page
+ * reads it as steps - so the promote path, the research path and the detail it hands the queue cannot disagree.
+ */
+function bugReproSteps(entry) {
+  return String(entry?.repro || "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+$/, ""))
+    .filter((line) => line.trim());
+}
+
+/** One line, for the fields whose control is a single-line input: the title and the body. */
+function bugOneLine(text) {
+  return String(text || "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The queue detail one entry becomes. THE STEPS STAY SEPARATE ITEMS (queue row 1286): the repro is written as its own
+ * `repro:` block with one step per line, and the promote form's detail control is a textarea, so the press carries
+ * those lines through instead of flattening them into one run-on sentence. The queue's detail is a string whose line
+ * breaks are kept (`lib/assistant/queue.js` `pickTask` clips it and never collapses it), and the task card draws it
+ * with `white-space: pre-line` (public/queue.css), so the row a worker opens lists the steps it will follow.
+ */
+function bugDetailText(entry, max = BUG_PROMOTE_DETAIL_MAX, extra = []) {
+  const steps = bugReproSteps(entry);
+  const said = [bugOneLine(entry?.body), steps.length ? `repro:\n${steps.join("\n")}` : "", ...extra].filter(Boolean).join("\n");
+  return (said || bugOneLine(entry?.title)).slice(0, max);
+}
+
+/**
  * The queue add form's fields, pre-filled from one entry. The title and the detail are the entry's own words, clipped
- * to the queue's caps; the repro is carried in the detail under a REPRO heading, so the row a worker opens says how to
- * see the thing. The files are NOT guessed: a bug's links are evidence, not the paths a fix will touch.
+ * to the queue's caps; the repro is carried in the detail under a REPRO heading, one step per line. The files are NOT
+ * guessed: a bug's links are evidence, not the paths a fix will touch.
  */
 function bugPrefill(entry) {
-  const title = String(entry?.title || "").replace(/\s+/g, " ").trim().slice(0, BUG_PROMOTE_TITLE_MAX);
-  const body = String(entry?.body || "").replace(/\s+/g, " ").trim();
-  // The queue's detail is a ONE-LINE field (its add form is an input), so the repro's own line breaks would be dropped
-  // by the control. Each line is kept and separated by " ; ", which reads as steps rather than as one run-on sentence.
-  const repro = String(entry?.repro || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(" ; ");
-  const said = [body, repro ? `repro: ${repro}` : ""].filter(Boolean).join(" - ");
-  const detail = (said || title).slice(0, BUG_PROMOTE_DETAIL_MAX);
-  return { title, detail, files: "" };
+  const title = bugOneLine(entry?.title).slice(0, BUG_PROMOTE_TITLE_MAX);
+  return { title, detail: bugDetailText(entry), files: "" };
 }
 
 /** The queue's add body for one promotion: the door the + Add task form itself posts to. */
@@ -388,20 +408,12 @@ function bugPromoteRecord(project, entry, task, assistantId) {
  */
 function bugResearchBody(project, entry, assistantId) {
   const anchor = entry?.anchor || null;
-  const title = `research: ${String(entry?.title || "").replace(/\s+/g, " ").trim()}`.slice(0, BUG_PROMOTE_TITLE_MAX);
-  const repro = String(entry?.repro || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(" ; ");
-  const said = [
-    String(entry?.body || "").replace(/\s+/g, " ").trim(),
-    repro ? `repro: ${repro}` : "",
-    anchor ? `anchor: ${anchor.file}${anchor.commit ? ` at ${anchor.commit}` : ""} - quoted: ${String(anchor.snippet || "").replace(/\s+/g, " ").trim()}` : "",
-    `bug #${Number(entry?.id) || 0} in ${project}`,
-  ]
-    .filter(Boolean)
-    .join(" - ");
+  const title = `research: ${bugOneLine(entry?.title)}`.slice(0, BUG_PROMOTE_TITLE_MAX);
+  const anchorLine = anchor
+    ? `anchor: ${anchor.file}${anchor.commit ? ` at ${anchor.commit}` : ""} - quoted: ${bugOneLine(anchor.snippet)}`
+    : "";
+  // The same detail a promotion carries, one step per line, plus the two lines only a check needs.
+  const detail = bugDetailText(entry, BUG_PROMOTE_DETAIL_MAX, [anchorLine, `bug #${Number(entry?.id) || 0} in ${project}`]);
   return {
     assistantId: String(assistantId || "").trim(),
     action: "add",
@@ -409,7 +421,7 @@ function bugResearchBody(project, entry, assistantId) {
     project,
     kind: "research",
     title,
-    detail: said.slice(0, BUG_PROMOTE_DETAIL_MAX),
+    detail,
     files: anchor?.file ? [anchor.file] : [],
   };
 }
@@ -450,9 +462,9 @@ function bugPromoteHtml(project, entry, { busy = false, assistants = [] } = {}) 
           <input class="bug-input" type="text" maxlength="${BUG_PROMOTE_TITLE_MAX}" spellcheck="false" data-bug-promote-title="${esc(project)}" value="${esc(String(fields.title ?? ""))}"${busy ? " disabled" : ""} aria-label="the queue row's title">
         </label>
       </div>
-      <div class="bug-promote-line">
-        <label class="bug-grow" title="the row's detail - the observation and its repro, editable">detail
-          <input class="bug-input" type="text" maxlength="${detailMax}" spellcheck="false" data-bug-promote-detail="${esc(project)}" value="${esc(String(fields.detail ?? ""))}"${busy ? " disabled" : ""} aria-label="the queue row's detail">
+      <div class="bug-promote-line is-detail">
+        <label class="bug-grow" title="the row's detail - the observation and its repro, one step per line, editable">detail
+          <textarea class="bug-input bug-detail-box" rows="4" maxlength="${detailMax}" spellcheck="false" data-bug-promote-detail="${esc(project)}"${busy ? " disabled" : ""} aria-label="the queue row's detail, one repro step per line">${esc(String(fields.detail ?? ""))}</textarea>
         </label>
       </div>
       <div class="bug-promote-line">

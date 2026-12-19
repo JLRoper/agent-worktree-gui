@@ -282,7 +282,10 @@
 /* WHY THIS ROW IS QUEUED AGAIN, the fold's first line: a sentence, so it takes the fold's whole width and the
    fold's prose face (like `.as-task-detail`), with the facts it precedes wrapping under it. */
 .as-qpane .as-task-more-body .as-task-reason { flex: 1 0 100%; font-family: inherit; color: var(--dim); overflow-wrap: anywhere; }
-.as-qpane .as-task-more-body .as-task-detail { font-family: inherit; color: var(--dim); }
+/* A ROW'S DETAIL KEEPS ITS OWN LINES (queue row 1286). A promoted bug carries its repro as one step per line, and an
+   inline span collapses those lines into one run-on sentence unless it is told otherwise; pre-line keeps every step on
+   its own line and still wraps a long one. */
+.as-qpane .as-task-more-body .as-task-detail { font-family: inherit; color: var(--dim); white-space: pre-line; }
 /* A TREE THE DISK NO LONGER HAS (lib/queue-prune.js): the path stays for the record, and the word beside it says the
    folder is gone - amber, the same family as a stale note, never the dim "here is where it works" colour. */
 .as-qpane .as-task-more-body .as-task-tree-gone { color: var(--dimmer); }
