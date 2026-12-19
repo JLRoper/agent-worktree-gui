@@ -199,6 +199,11 @@ test("each form in a fixture is refused by name, and recording it makes the same
   for (const form of ["forward", "backslash", "json-escaped", "file-url"]) {
     assert.match(refused.out, new RegExp(`\\[${form}\\]`), `the refusal says which form ${form} it found\n${refused.out}`);
   }
+  // The fix, per file: the entry with the count the allowlist means and the reason slot to fill. A refusal that only
+  // said "add an allowlist line" would leave the reader to work out the count, which is the part that is easy to get
+  // wrong (four paths on four lines are four entries in the count).
+  assert.match(refused.out, /add to tools\/absolute-paths\.allow:/, refused.out);
+  assert.match(refused.out, /^ {4}docs\/landing\.md \| 4 \| <say why this path is there.*>$/m, refused.out);
 
   // The allowlist is a decision, and the same tree passes once the decision is recorded — count and reason both.
   const allowed = await runAtHead(

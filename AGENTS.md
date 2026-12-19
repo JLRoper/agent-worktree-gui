@@ -44,3 +44,11 @@ one queue only, so carry the owner and the tree path.
 names a batch. `npm test` refuses by design and the full suite is `npm run test:full`, run when
 the row asks for it or a turnover branch is landing. A suite run past twenty minutes is cancelled
 and answers nothing, so say what you ran and what it answered.
+
+`test:changed` also runs the two tree-wide landing gates BEFORE it selects a test file, because
+neither subject belongs to one test: `tools/absolute-paths.mjs` refuses a drive-letter path that is
+not in `tools/absolute-paths.allow` (the same tool `.githooks/pre-push` runs on the commit), and the
+css split's origin half refuses a rule edit with no `ACCEPTED_EDITS` receipt in
+`tools/verify-css-split.mjs`. Both failures name the file, the line and the record to add, and the
+fix belongs in the commit that makes the change, not the next one. `npm run verify:landing-gates`
+runs the same two on demand.
