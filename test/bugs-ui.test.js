@@ -38,8 +38,9 @@ const build = () => {
     "barsOf",
     `${region}
 return { bugState, bugRank, bugOrder, bugCountsOf, bugOpenCount, bugChipSig, bugChipHtml, bugChipTitle, bugSeverityLabel,
-  bugLinkHtml, bugFoundLine, bugStatusOptions, bugPrefill, bugPromoteBody, bugPromoteRecord, bugEntryHtml, bugPromoteHtml,
-  bugsBarHtml, bugsBarOpen, BUG_SEVERITIES };`,
+  bugLinkHtml, bugFoundLine, bugStatusChoices, bugStatusOptions, bugAnchorHtml, bugCheckHtml, bugNotesHtml, bugNoteFormHtml,
+  bugRowsLine, bugPrefill, bugPromoteBody, bugPromoteRecord, bugResearchBody, bugResearchRecord, bugEntryHtml, bugPromoteHtml,
+  bugsBarHtml, bugsBarOpen, BUG_SEVERITIES, BUG_STATUSES };`,
   )(esc, relTime, pageState, (name) => (name === "demo-repo" ? ["bugs"] : []));
   return { ...api, pageState };
 };
@@ -52,6 +53,11 @@ const entry = (over = {}) => ({
   repro: "1. open /settings\n2. press save\n3. press save again\n   -> 404",
   severity: "blocker",
   status: "open",
+  author: "assistant-2",
+  anchor: { file: "public/board/bugs.js", snippet: 'const want = String(current || "open").toLowerCase();', commit: "56620aa3f9d3" },
+  check: null,
+  notes: [],
+  research: null,
   found_by: { assistant: "assistant-2", row: "1248", thread: "wtgui-x", jobId: null },
   found_at: { at: "2026-12-19T01:00:00.000Z", commit: "56620aa3f9d3", build: "3.24.2" },
   links: [
@@ -116,9 +122,94 @@ test("one entry: the repro verbatim, the links, the status control and the one p
   assert.match(html, /data-bug-status="demo-repo" data-bug-id="1"/);
   assert.match(html, /<option value="open" selected>open<\/option>/, "the entry's own state is the selected one");
   for (const state of ["open", "fixed", "wontfix", "promoted"]) assert.ok(html.includes(`<option value="${state}"`), `the control offers ${state}`);
+  assert.doesNotMatch(html, /<option value="gone"/, "gone is not a state a caller may set by hand");
   assert.match(html, /data-bug-promote="demo-repo" data-bug-id="1"/);
   assert.match(html, /Promote to a row/);
   assert.doesNotMatch(html, /data-bug-promote-form/, "the form is closed until the action is pressed");
+
+  // The anchor is the freshness: the file and commit, then the quoted lines, and no age badge anywhere.
+  assert.match(html, /public\/board\/bugs\.js at 56620aa3f9d3/, "the anchor names the file and the commit");
+  assert.ok(html.includes("const want = String(current || &quot;open&quot;).toLowerCase();"), "the snippet is quoted verbatim");
+  assert.doesNotMatch(html, /bug-age/, "the age badge is gone");
+  assert.doesNotMatch(html, /\b\d+[smhd] old\b/, "no relative age is drawn anywhere on the entry");
+  assert.match(html, /not checked/, "an entry that was never rechecked says so, rather than implying freshness");
+  assert.match(html, /data-bug-recheck="demo-repo" data-bug-id="1"/, "one press re-reads the working tree");
+  assert.match(html, /data-bug-research="demo-repo" data-bug-id="1"/, "one press files the research row");
+  assert.match(html, /data-bug-note-text="demo-repo" data-bug-id="1"/, "anybody may append a note");
+  assert.match(html, /data-bug-note-send="demo-repo" data-bug-id="1"/);
+});
+
+test("an entry with no anchor says so and offers no recheck", () => {
+  const { bugEntryHtml } = build();
+  const html = bugEntryHtml("demo-repo", entry({ anchor: null }));
+  assert.match(html, /no anchor - this entry was filed without the file and snippet it was seen in, so it cannot be rechecked/);
+  assert.doesNotMatch(html, /data-bug-recheck="demo-repo"/, "there is nothing to re-read");
+  assert.match(html, /<button type="button" class="bug-recheck" disabled/, "the press is drawn disabled, not hidden: the reason is in its title");
+});
+
+test("a gone entry is greyed, keeps the check's own evidence, and offers the gone state", () => {
+  const { bugEntryHtml } = build();
+  const check = {
+    at: "2026-12-19T03:00:00.000Z",
+    by: "reader",
+    state: "gone",
+    file: "src/gone.js",
+    line: 0,
+    head: "7b4c474",
+    output: 'rechecked 2026-12-19T03:00:00.000Z by reader\nanchor src/gone.js on commit 56620aa\nread src/gone.js (1 lines): the snippet is not in it\nsearch: git grep -F -n -I -- "const VANISHED = 1;"\nsearch: no match in the working tree (git grep exit 1)\nanswer: gone',
+  };
+  const html = bugEntryHtml("demo-repo", entry({ status: "gone", check }));
+  assert.match(html, /class="bug-entry sev-blocker status-gone"/, "the entry keeps its place in the list, greyed by its status");
+  assert.match(html, /<span class="bug-status">gone<\/span>/);
+  assert.match(html, /checked: gone/, "the summary carries the check's answer");
+  assert.match(html, /bug-check state-gone/, "the evidence block is the gone state's own");
+  assert.ok(html.includes("answer: gone"), "the check's output is stored and drawn as the evidence");
+  assert.ok(html.includes("search: no match in the working tree (git grep exit 1)"));
+  assert.match(html, /<option value="gone" selected>gone<\/option>/, "the state the entry holds is offered by its own control");
+  assert.doesNotMatch(html, /data-bug-research="demo-repo"/, "a gone entry has nothing left for a research row to check");
+});
+
+test("notes are appended with their authors, and the entry's own words are untouched", () => {
+  const { bugEntryHtml } = build();
+  const html = bugEntryHtml(
+    "demo-repo",
+    entry({
+      notes: [
+        { at: "2026-12-19T03:10:00.000Z", by: "assistant-3", text: "I disagree: the dialog does close on Escape" },
+        { at: "2026-12-19T03:11:00.000Z", by: "reader", text: "checked on 3.24.2 as well" },
+      ],
+    }),
+  );
+  assert.match(html, /<span class="bug-label">notes<\/span>/);
+  assert.match(html, /<span class="bug-note-by mono"[^>]*>assistant-3<\/span><span class="bug-note-text">I disagree: the dialog does close on Escape<\/span>/);
+  assert.match(html, /<span class="bug-note-by mono"[^>]*>reader<\/span>/);
+  assert.match(html, /the save button answers 404 on the second press/, "the title the finder wrote is still the title");
+  assert.match(html, /first press saves; the second answers 404/, "and the body is still the finder's");
+});
+
+test("the research body states the kind, names the anchor file and carries the bug", () => {
+  const { bugResearchBody, bugResearchRecord } = build();
+  const body = bugResearchBody("demo-repo", entry(), "assistant-2");
+  assert.equal(body.action, "add");
+  assert.equal(body.kind, "research", "a check is a research tree, not an implementation one");
+  assert.equal(body.project, "demo-repo");
+  assert.equal(body.assistantId, "assistant-2");
+  assert.equal(body.title, "research: the save button answers 404 on the second press");
+  assert.deepEqual(body.files, ["public/board/bugs.js"], "the row names the file the anchor points at");
+  assert.match(body.detail, /anchor: public\/board\/bugs\.js at 56620aa3f9d3 - quoted: const want = String\(current \|\| "open"\)\.toLowerCase\(\);/);
+  assert.match(body.detail, /bug #1 in demo-repo/);
+  assert.match(body.detail, /repro: 1\. open \/settings ; 2\. press save/);
+
+  const record = bugResearchRecord("demo-repo", entry(), { id: 4242 }, "assistant-2");
+  assert.deepEqual(record, { project: "demo-repo", id: 1, researchRowId: 4242, researchRowAssistant: "assistant-2", by: "reader" });
+});
+
+test("a research row already recorded is drawn on the entry instead of a second press", () => {
+  const { bugEntryHtml } = build();
+  const html = bugEntryHtml("demo-repo", entry({ research: { rowId: "4242", rowAssistant: "assistant-2", at: "2026-12-19T03:00:00.000Z", by: "reader" } }));
+  assert.match(html, /research row 4242 in assistant-2/);
+  assert.match(html, /research: row 4242/);
+  assert.doesNotMatch(html, /data-bug-research="demo-repo"/, "one check per entry");
 });
 
 test("a promoted entry names the row it became, and offers no second promotion", () => {

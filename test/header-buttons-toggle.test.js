@@ -54,6 +54,7 @@ test("one switch per topbar button except Settings, and Active agents keeps its 
       "btn-collisions",
       "btn-permissions",
       "btn-deliver",
+      "btn-bugs",
       "btn-review",
       "btn-review-all",
       "btn-settings",
