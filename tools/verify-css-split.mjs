@@ -294,6 +294,7 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 //   box that holds the draft. Nothing was removed, so the pin read 3687 against the sheets' 3694 until row
 //   1275 re-measured it.
 const PIN_REPINS = [
+  "331904c9 (row 1290) - the queue card's head as a block with its identity pieces floated (three selectors, one rule), the title as a block, and the landing label's rule rewritten without the ellipsis. This re-pin also measures three rules row 1285 added and left unpinned (the agent's cost and run chips and the task's tally), so it moves 3785 to 3789",
   "09b3c147 (row 1276) - the bug page's second slice: 64 rules added, .bug-age renamed to .bug-checked",
   "02dd00aa (row 1275) - the reload chip's held face: 7 rules added, nothing removed",
 ];
@@ -600,15 +601,28 @@ export const ACCEPTED_EDITS = [
     by: "2.11.1, row 978 - the queue title on its own line",
   },
   {
+    // ROW 1290 turned the queue card's head from a flex row into a BLOCK whose identity pieces float left
+    // (public/queue.css), so the title's wrapped lines can start at the card body's content-left edge instead of
+    // staying in a column under their own start. The split's rule was a flex head's `align-items: baseline` and
+    // `gap: 6px`; a block head has no flex properties to carry, and the 6px gap became each floated piece's own
+    // margin-right. One declaration block changed, and the pin was re-measured with the same row.
+    sel: ".as-qpane .as-task-head",
+    was: "align-items:baseline;gap:6px;min-width:0;",
+    now: "display:flow-root;min-width:0;",
+    by: "3.30.1, row 1290 - the queue head as a block whose identity pieces float",
+  },
+  {
     // ROW 1284 put the title back on the head's first row, immediately after the status chip, and made it the head's
     // flexible item: `flex: 1 1 auto` with `min-width: 0` so it wraps inside its own box instead of running under the
     // five action presses, which are a sibling column and never shrink. The clamp is GONE - the reader asked for the
-    // second line and for as many lines as a very long title needs - and the 13px/1.2 type is row 978's own. One
-    // declaration block changed, so this is row 978's receipt carried forward to the rule as row 1284 left it.
+    // second line and for as many lines as a very long title needs - and the 13px/1.2 type is row 978's own. ROW 1290
+    // then made the title an ordinary BLOCK, because a flex item's every line is confined to its own box and the column
+    // under the identity chips stayed dead: the flex declarations left with it. One declaration block changed, so this
+    // is row 978's receipt carried forward to the rule as row 1290 left it.
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
-    now: "flex:1 1 auto;display:block;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "3.29.2, row 1284 - the title on the card's first row, wrapping before the presses",
+    now: "display:block;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
+    by: "3.30.1, row 1290 - the title as a block that wraps into the column under the identity chips",
   },
   {
     // ROW 1286 put the provider's pooled turn figure beside the panel's row-write rate, and the two figures got fixed

@@ -61,22 +61,33 @@
 .as-qpane .as-task.is-done .as-task-title { font-weight: 400; color: var(--dim); }
 .as-qpane .as-task-main { display: flex; align-items: flex-start; gap: 6px; }
 .as-qpane .as-task-body { gap: 1px; }
-.as-qpane .as-task-head { align-items: baseline; gap: 6px; min-width: 0; }
+/* THE HEAD IS A BLOCK WHOSE IDENTITY PIECES FLOAT (queue row 1290, replacing row 1284's flex head). Row 1284 put the
+   title on the head's first row and made it a flex item, which confined every wrapped line to the title's own box: the
+   column under the mark, the #id and the state chip was dead, and a wrapped title read as a narrow column with a hole
+   to its left. Here the three identity pieces float left and the title is an ordinary block, so its line boxes are
+   shortened beside them: the FIRST line starts beside the chips, and every LATER line starts at the card body's
+   content-left edge. `display: flow-root` makes this box contain its own floats, so the meta line, the session row and
+   the fold under it cannot slide up under the floated chips.
+   THE FLOATS ARE ONE 15px ROW ON PURPOSE, against a 15.6px title line: a float that reaches past the first line shortens
+   the SECOND line as well and the dead column comes back. Natural heights do not clear it - the #id inherits 1.45 unit
+   line-height, so an 11px `b` is 15.95px - which is why each piece is a 15px flex box with its glyph centred in it.
+   The five action presses are untouched: they are the card's own .as-task-actions column, a sibling of this body. */
+.as-qpane .as-task-head { display: flow-root; min-width: 0; }
+.as-qpane .as-task-head > .as-task-mark,
+.as-qpane .as-task-head > b,
+.as-qpane .as-task-head > .as-task-state { float: left; display: flex; align-items: center; height: 15px; margin: 0 6px 0 0; }
 .as-qpane .as-task-head b { flex: none; font-size: 11px; color: var(--dim); }
 .as-qpane .as-task-mark { align-self: baseline; font-size: 12px; font-variant-emoji: text; }
 .as-qpane .as-task-state { flex: none; font-size: 9px; line-height: 1.5; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); border: 1px solid #2a3341; border-radius: 4px; padding: 0 4px; }
 .as-qpane .as-task-state.is-parked { color: #e0b341; background: #2a2418; border-color: #4a3d1f; }
 .as-qpane .as-task-state.is-ready { color: #8fd0c8; background: #122422; border-color: #244a44; }
 .as-qpane .as-task-state.is-done { color: #6fcf97; background: #12261a; border-color: #244a35; }
-/* THE TITLE, ON THE HEAD'S FIRST ROW (queue row 1284, replacing row 978's own line for it). The head is
-   [mark][#id][STATUS][title][chips] and the title is the item that gives: `flex: 1 1 auto` with `min-width: 0`,
-   because a flex item's automatic minimum is its min-content width - without the zero the title pushes the row
-   sideways instead of wrapping, and a long one runs under the five action presses. The presses are the card's own
-   actions column, a SIBLING of this body, which never shrinks, so they keep the first row and their size at every
-   width. The title WRAPS and is NOT clamped: the reader asked for the second line, and for a very long title as many
-   lines as it needs. `overflow-wrap: anywhere` keeps a path-like title from pushing the row sideways, and the whole
-   of it stays in title= (the renderer never truncates the text). 13px and 1.2 line-height are row 978's own type. */
-.as-qpane .as-task-title { flex: 1 1 auto; display: block; min-width: 0; font-size: 13px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+/* THE TITLE (queue row 1290, superseding row 1284's flex item). An ordinary block: it takes the head's whole width, its
+   first line flows beside the floated identity chips, and every later line starts at the body's content-left edge. It
+   WRAPS and is NOT clamped: as many lines as the title needs, and `overflow-wrap: anywhere` keeps a path-like title from
+   pushing the row sideways. The whole of it stays in title= (the renderer never truncates the text). 13px and 1.2
+   line-height are row 978's own type. */
+.as-qpane .as-task-title { display: block; font-size: 13px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 /* THE META LINE (queue row 978). Everything the state word alone cannot say, on one line under the title: the ready
    wait and its distance behind main, the row it waits on, a hold, a question, the tree's own landing (its PR) and the
    run budget. It is one wrapping flex line, not a block, so a chip is never printed twice and the budget cannot take
@@ -85,10 +96,20 @@
 /* THE PROJECT WORD LEFT THIS LINE (queue row 1016). `project <name>` used to lead the meta row and, at a 480px float,
    that one word took the line the budget, the initiative and the pipeline chips needed: the audit-shaped row wrapped
    to a second meta line and measured 125px against the 110px cap T1.1 and R1.1b settled at 109. The project is named
-   by the fold's tree sub-row and by an agent line's `project:branch`, so the span now carries only the landing (a PR)
-   and GIVES WAY instead of wrapping: it shrinks with its own ellipsis, the whole fact stays in title=, and the three
-   chips keep the one line. A wrapped meta line is the 16px this row cannot afford. */
-.as-qpane .as-task-meta-line .as-task-meta { margin: 0; font-size: 10px; color: var(--dim); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   by the fold's tree sub-row and by an agent line's `project:branch`, so the span carries only the landing (a PR) and
+   the three chips share the line. Row 1290 below changed HOW that span gives: it no longer shrinks to an ellipsis. */
+/* THE LANDING LABEL IS READ, AND IT WRAPS BEFORE IT IS CUT (queue row 1290, replacing row 1016's giving-way rule).
+   `flex: 0 1 auto` with `white-space: nowrap` and an `overflow: hidden` ellipsis made this span the ONE item that gave
+   way, and it gave way to four characters: `PR...`. Now it carries no ellipsis and no hidden overflow at all: it wraps
+   its own words, so the whole `PR #<n> <state>` is painted, and `min-width: min(100%, 12ch)` is the floor that keeps it
+   from ever becoming a one-character column - the narrowest it may be squeezed is a dozen characters, and when the
+   line cannot hold it at that width the parent's wrap gives it a row of its own. NO GROW FACTOR, deliberately: a span
+   that eats the line's free space pushes the chips to the card's far edge on the rows that carry a landing and leaves
+   them at the left on the rows that do not, and a column of cards has to read the same either way. The label is never
+   the thing that is clipped to nothing again, and the chips keep the place they had. A row with no landing draws no
+   span at all. Measured at 480px the chips are 292px of a 296px line, which is why the label takes the first row there
+   and the chips the second, at a cost of one 14px row on the card. */
+.as-qpane .as-task-meta-line .as-task-meta { margin: 0; font-size: 10px; color: var(--dim); flex: 0 1 auto; min-width: min(100%, 12ch); white-space: normal; overflow-wrap: anywhere; }
 /* The two chips are different objects: `waiting on #N` is a fact (a span), `question` is a press (a button) and says
    so with a pointer and a warmer fill. Neither is pushed to the far edge: they ride the meta line with the tree and
    the budget, in the order the row is read. */

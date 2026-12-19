@@ -415,12 +415,13 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const list = Array.isArray(t.threads) && t.threads.length ? t.threads.filter(Boolean) : t.thread ? [t.thread] : [];
     const current = cardRunThread(t, list);
     // THE HEAD, one piece of markup for both modes: the marker, the id, the state in a word, and the TITLE.
-    // Queue row 1284 moved the title up here, immediately after the status chip, and made it the head's flexible
-    // item: at a wide width it sits on the first row beside the five action presses, and when it does not fit it
-    // wraps onto another line INSIDE its own box instead of running under them. THE PRESSES DID NOT MOVE - they are
-    // the card's own actions column (.as-task-actions, a sibling of the body), which never shrinks, so the title
-    // takes the squeeze and never the buttons. The two modes differ only in CSS: the compact card (the Initiatives
-    // tab's fold) cuts the title to one line, where the full card's wraps as many lines as it needs.
+    // Queue row 1284 moved the title up here, immediately after the status chip. Queue row 1290 made the head a BLOCK
+    // whose identity pieces float left (public/queue.css), so the title's first line starts beside them and every later
+    // line starts at the card body's content-left edge: the column under the mark, the #id and the state chip is used by
+    // the wrap instead of staying dead. THE PRESSES DO NOT MOVE - they are the card's own actions column
+    // (.as-task-actions, a sibling of the body), which never shrinks, so the title takes the squeeze and never the
+    // buttons. The two modes differ only in CSS: the compact card (the Initiatives tab's fold) cuts the title to one
+    // line, where the full card's wraps as many lines as it needs.
     // Every chip stays on the meta line under the head (queue row 978), so the head is identity, state and title.
     // The whole title is in title= either way; nothing here truncates the text, so a copy takes the title the queue
     // holds.
