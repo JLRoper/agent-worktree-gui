@@ -1,0 +1,509 @@
+{
+  "at": "2026-12-19T18:31:56.456Z",
+  "root": {
+    "version": "3.30.1"
+  },
+  "before": {
+    "version": "3.30.0"
+  },
+  "cases": {
+    "before": {
+      "vw": 1920,
+      "context": {
+        "text": "4 conversations · 4 running · 0 events · 0.1/s over 75s",
+        "title": "events per second over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.",
+        "w": 977.7,
+        "x": 63.6,
+        "y": 53,
+        "scrollW": 978,
+        "clientW": 978,
+        "clipped": false,
+        "hidden": false
+      },
+      "state": "● live",
+      "spark": {
+        "text": "0.1/s over 75 s · 3 one-minute samples over 3 min",
+        "title": "",
+        "w": 0,
+        "x": 0,
+        "y": 0,
+        "scrollW": 0,
+        "clientW": 0,
+        "clipped": false,
+        "hidden": true
+      },
+      "controlsRows": 1,
+      "controlsH": 28,
+      "barH": 86.8,
+      "version": "v3.30.0 · 0 project(s) · cheap fields every 3600s · verdict/PR every 3600s · 2 scan threads · 127.0.0.1",
+      "w1760": {
+        "context": {
+          "text": "4 conversations · 4 running · 0 events · 0.1/s over 75s",
+          "title": "events per second over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.",
+          "w": 817.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 818,
+          "clientW": 818,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "barH": 86.8,
+        "vw": 1760
+      },
+      "w1600": {
+        "context": {
+          "text": "4 conversations · 4 running · 0 events · 0.1/s over 75s",
+          "title": "events per second over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.",
+          "w": 657.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 658,
+          "clientW": 658,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "barH": 86.8,
+        "vw": 1600
+      },
+      "w1440": {
+        "context": {
+          "text": "4 conversations · 4 running · 0 events · 0.1/s over 75s",
+          "title": "events per second over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure.",
+          "w": 497.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 498,
+          "clientW": 498,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "barH": 86.8,
+        "vw": 1440
+      },
+      "pageErrors": []
+    },
+    "moves": {
+      "before": {
+        "vw": 1920,
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 438.3,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 9s · p95 8m20s (9 gaps, 3 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 9 gaps pooled across 3 of the 4 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 311.5,
+          "x": 729.8,
+          "y": 53,
+          "scrollW": 312,
+          "clientW": 312,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "4 conversations · 4 running",
+          "title": "4 conversations · 4 running",
+          "w": 366.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 367,
+          "clientW": 367,
+          "clipped": false,
+          "hidden": false
+        },
+        "state": "● live",
+        "spark": {
+          "text": "0.1 row writes/s over 75 s · 3 one-minute samples over 3 min",
+          "title": "",
+          "w": 96,
+          "x": 625.8,
+          "y": 54.8,
+          "scrollW": 96,
+          "clientW": 96,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "controlsH": 28,
+        "barH": 86.8,
+        "pool": {
+          "minSamples": 3,
+          "limit": 32,
+          "live": 4,
+          "turns": 3,
+          "samples": 9,
+          "medianMs": 9000,
+          "p95Ms": 500000,
+          "maxMs": 500000,
+          "enough": true,
+          "note": null
+        }
+      },
+      "w1920": {
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 438.3,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 9s · p95 8m20s (9 gaps, 3 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 9 gaps pooled across 3 of the 4 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 311.5,
+          "x": 729.8,
+          "y": 53,
+          "scrollW": 312,
+          "clientW": 312,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "4 conversations · 4 running",
+          "title": "4 conversations · 4 running",
+          "w": 366.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 367,
+          "clientW": 367,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "barH": 86.8,
+        "vw": 1920
+      },
+      "w1760": {
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 278.3,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 9s · p95 8m20s (9 gaps, 3 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 9 gaps pooled across 3 of the 4 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 311.5,
+          "x": 569.8,
+          "y": 53,
+          "scrollW": 312,
+          "clientW": 312,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "4 conversations · 4 running",
+          "title": "4 conversations · 4 running",
+          "w": 206.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 207,
+          "clientW": 207,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "barH": 86.8,
+        "vw": 1760
+      },
+      "w1600": {
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 118.3,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 9s · p95 8m20s (9 gaps, 3 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 9 gaps pooled across 3 of the 4 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 311.5,
+          "x": 409.8,
+          "y": 53,
+          "scrollW": 312,
+          "clientW": 312,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "4 conversations · 4 running",
+          "title": "4 conversations · 4 running",
+          "w": 46.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 178,
+          "clientW": 47,
+          "clipped": true,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "barH": 86.8,
+        "vw": 1600
+      },
+      "w1440": {
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 152.3,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 9s · p95 8m20s (9 gaps, 3 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 9 gaps pooled across 3 of the 4 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 311.5,
+          "x": 339.8,
+          "y": 53,
+          "scrollW": 312,
+          "clientW": 312,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "4 conversations · 4 running",
+          "title": "4 conversations · 4 running",
+          "w": 80.7,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 178,
+          "clientW": 81,
+          "clipped": true,
+          "hidden": false
+        },
+        "controlsRows": 2,
+        "controlsWrapped": true,
+        "barH": 122.8,
+        "vw": 1440
+      },
+      "after": {
+        "vw": 1920,
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 451.5,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 8s · p95 10s (6 gaps, 2 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 6 gaps pooled across 2 of the 3 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 298.3,
+          "x": 743,
+          "y": 53,
+          "scrollW": 298,
+          "clientW": 298,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "pool 0/2 · 4 conversations · 3 running",
+          "title": "pool 0/2 · 4 conversations · 3 running",
+          "w": 379.9,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 380,
+          "clientW": 380,
+          "clipped": false,
+          "hidden": false
+        },
+        "state": "● live",
+        "spark": {
+          "text": "0.1 row writes/s over 75 s · 3 one-minute samples over 3 min",
+          "title": "",
+          "w": 96,
+          "x": 639,
+          "y": 54.8,
+          "scrollW": 96,
+          "clientW": 96,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "controlsH": 28,
+        "barH": 86.8,
+        "pool": {
+          "minSamples": 3,
+          "limit": 32,
+          "live": 3,
+          "turns": 2,
+          "samples": 6,
+          "medianMs": 7500,
+          "p95Ms": 10000,
+          "maxMs": 10000,
+          "enough": true,
+          "note": null
+        }
+      },
+      "reloaded": {
+        "vw": 1920,
+        "writes": {
+          "text": "row writes 0.1/s over 75s",
+          "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+          "w": 179.6,
+          "x": 451.5,
+          "y": 53,
+          "scrollW": 180,
+          "clientW": 180,
+          "clipped": false,
+          "hidden": false
+        },
+        "pace": {
+          "text": "turns median 8s · p95 10s (6 gaps, 2 turns)",
+          "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Median and p95 are nearest rank over the 6 gaps pooled across 2 of the 3 live turns on this board, computed once by lib/turn-latency.js and served with the jobs - never recomputed here. A turn that settles leaves this figure, so it describes the runs going now. The number to its left counts the panel's own row writes and answers a different question.",
+          "w": 298.3,
+          "x": 743,
+          "y": 53,
+          "scrollW": 298,
+          "clientW": 298,
+          "clipped": false,
+          "hidden": false
+        },
+        "context": {
+          "text": "4 conversations · 3 running",
+          "title": "4 conversations · 3 running",
+          "w": 379.9,
+          "x": 63.6,
+          "y": 53,
+          "scrollW": 380,
+          "clientW": 380,
+          "clipped": false,
+          "hidden": false
+        },
+        "state": "● live",
+        "spark": {
+          "text": "0.1 row writes/s over 75 s · 3 one-minute samples over 3 min",
+          "title": "",
+          "w": 96,
+          "x": 639,
+          "y": 54.8,
+          "scrollW": 96,
+          "clientW": 96,
+          "clipped": false,
+          "hidden": false
+        },
+        "controlsRows": 1,
+        "controlsWrapped": false,
+        "controlsH": 28,
+        "barH": 86.8,
+        "pool": {
+          "minSamples": 3,
+          "limit": 32,
+          "live": 3,
+          "turns": 2,
+          "samples": 6,
+          "medianMs": 7500,
+          "p95Ms": 10000,
+          "maxMs": 10000,
+          "enough": true,
+          "note": null
+        }
+      },
+      "pageErrors": []
+    },
+    "none": {
+      "vw": 1920,
+      "writes": {
+        "text": "row writes 0.1/s over 75s",
+        "title": "row writes per second, over the last 75 s: 7 row events in that window. The line beside it is 3 one-minute samples covering 3 min from 13:28 to 13:31. The ring keeps one hour and is written beside the panel's state, so a restart keeps the history it recorded and a break in the line is time the panel did not measure. The counter reads 0 row writes since this panel booted at 13:32, and that average INCLUDES the writes a boot makes, which is why the one-minute sample is the number to read. What this counts is THIS PANEL's own store writes - its rows being scanned and rewritten - not the provider's pace. The turn figure beside it is the provider's.",
+        "w": 179.6,
+        "x": 451.5,
+        "y": 53,
+        "scrollW": 180,
+        "clientW": 180,
+        "clipped": false,
+        "hidden": false
+      },
+      "pace": {
+        "text": "turns: no completed turns in the window yet",
+        "title": "the provider's own pace, not the panel's activity: the interval from a tool result to the next tool call, over the gaps no person was inside (lib/turn-latency.js, the same measurement a card's cadence chip draws). Nothing is measured right now: none of the 1 live turn on the board has closed a gap yet. No number is printed rather than a zero, because a zero reads as fast.",
+        "w": 298.3,
+        "x": 743,
+        "y": 53,
+        "scrollW": 298,
+        "clientW": 298,
+        "clipped": false,
+        "hidden": false
+      },
+      "context": {
+        "text": "1 conversation · 1 running",
+        "title": "1 conversation · 1 running",
+        "w": 379.9,
+        "x": 63.6,
+        "y": 53,
+        "scrollW": 380,
+        "clientW": 380,
+        "clipped": false,
+        "hidden": false
+      },
+      "state": "● live",
+      "spark": {
+        "text": "0.1 row writes/s over 75 s · 3 one-minute samples over 3 min",
+        "title": "",
+        "w": 96,
+        "x": 639,
+        "y": 54.8,
+        "scrollW": 96,
+        "clientW": 96,
+        "clipped": false,
+        "hidden": false
+      },
+      "controlsRows": 1,
+      "controlsWrapped": false,
+      "controlsH": 28,
+      "barH": 86.8,
+      "pool": {
+        "minSamples": 3,
+        "limit": 32,
+        "live": 1,
+        "turns": 0,
+        "samples": 0,
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null,
+        "enough": false,
+        "note": "no completed turns in the window yet"
+      },
+      "pageErrors": []
+    }
+  }
+}
