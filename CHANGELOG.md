@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.27.2 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.29.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1205 releases from v0.1.0 (2026-10-20) to v3.27.2 (2026-12-19), 4165 commits between the tags. Every release is anchored by an
+1206 releases from v0.1.0 (2026-10-20) to v3.29.0 (2026-12-19), 4170 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.29.0 — 2026-12-19 · 5 commits
+
+[`ddc0277`](https://github.com/JLRoper/agent-worktree-gui/commit/ddc02770eb5fd5ab7ec0836d956745732aee3d1d) · [compare v3.27.2...v3.29.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.27.2...v3.29.0)
+
+### Fixed
+
+- fix(test): run both landing gates in test:changed, and name the record they ask for (row 1280) ([`bed6adf`](https://github.com/JLRoper/agent-worktree-gui/commit/bed6adfc00cdd015530fb973dde490e265a98b09))
+
+### Docs & tests
+
+- docs(report): name the harness folder without the host path, for the absolute-paths gate ([`85befc4`](https://github.com/JLRoper/agent-worktree-gui/commit/85befc43927593122b5b381d484792c6283d2cb5))
+- docs: render the changelog - 1205 releases ([`0998066`](https://github.com/JLRoper/agent-worktree-gui/commit/0998066d8d80394b1ba7774d178117f9a841fe58))
+- docs(report): the two gates that never ran, and the landing that now meets them (row 1280) ([`8fde1b9`](https://github.com/JLRoper/agent-worktree-gui/commit/8fde1b9e5367a3e98d610fdd524048ed4d99c806))
+
+### Other
+
+- chore: 3.29.0 - the version this landing carries ([`ddc0277`](https://github.com/JLRoper/agent-worktree-gui/commit/ddc02770eb5fd5ab7ec0836d956745732aee3d1d))
 
 ## v3.27.2 — 2026-12-19 · 3 commits
 
