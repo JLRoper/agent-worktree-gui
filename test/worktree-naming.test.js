@@ -600,8 +600,17 @@ before(async () => {
   git(repoDir, ["-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-q", "-m", "first"]);
   git(repoDir, ["worktree", "add", "-q", "-b", `wtgui/${FIXED}`, treePath(FIXED), "HEAD"]);
   git(repoDir, ["worktree", "add", "-q", "-b", `wtgui/${MANUAL}`, treePath(MANUAL), "HEAD"]);
-  // Taken already, by something that is not a worktree: the rename must refuse and leave the tree as it was.
+  // Taken already, by a folder that is not a worktree: the rename must refuse and leave the tree as it was.
+  // THE FILE INSIDE IT IS LOAD-BEARING (queue row 1297). The panel's own boot orphan sweep reclaims an EMPTY
+  // directory under `.worktrees` as the leftover of a held rmdir (lib/cleanup-run.js, guard 3), and it runs
+  // about fifteen seconds after the panel boots: before this file's last test when the file has the box to
+  // itself, after it in a `test:changed` batch, where every test costs several times its lone cost. An empty
+  // fixture directory is therefore gone by the time the rename asks, the name reads free, and the rename
+  // answers 200 where the check wants the 409. A folder with content and no `.git` entry is the one shape that
+  // sweep keeps (it reports it and leaves it), and it is what "already taken" means in the first place: a
+  // folder somebody left there, not this panel's own leftover.
   mkdirSync(treePath(COLLIDE), { recursive: true });
+  writeFileSync(path.join(treePath(COLLIDE), "notes.txt"), "somebody's folder, not a worktree\n", "utf8");
 
   // The discovery cache is what the boot backfill reads: naming it here is the "panel restarted over a fleet it
   // already knew" case, which is exactly the fleet that had no entries.

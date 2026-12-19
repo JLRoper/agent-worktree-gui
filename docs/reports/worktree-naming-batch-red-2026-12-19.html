@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1297: the naming batch red was a directory the panel reclaims</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Row 1297: the naming batch red was a directory the panel itself reclaims</h1>
+<p class="sub">Found on the landing run of row 1286 and measured here against <code>main</code> at <code>90c3f13</code>,
+version 3.31.2, 2026-12-19. One file changed: <code>test/worktree-naming.test.js</code>.</p>
+
+<div class="verdict">
+<p><strong>Verdict.</strong> <code>test/worktree-naming.test.js:716</code> is not flaky and it is not order dependent
+between files. Its fixture made an <em>empty</em> directory under the sandbox repo's <code>.worktrees</code> and asserted
+that the rename it asks for is refused because that name is taken. The panel's own boot orphan sweep reclaims exactly
+that shape - an empty directory under <code>.worktrees</code> that git does not register - about fifteen seconds after
+it boots. Alone, the file's last test asks at 11 to 13 seconds and wins; in a 475-file <code>test:changed</code> run the
+same test asks after the sweep has already deleted the directory, the name reads free, and the rename answers
+<span class="red">200</span> where the check wants <span class="green">409</span>. The check was measuring the panel's
+housekeeping, not the rename rule. The fixture now puts a file inside the directory, which is the one shape that sweep
+keeps; the assertion is untouched.</p>
+</div>
+
+<h2>The red as it was filed</h2>
+<p>The landing run of row 1286 recorded it in <code>docs/reports/turn-pool-header-2026-12-19.html:134</code>:</p>
+<pre>"The one red: test/worktree-naming.test.js:716, "a taken directory is a 409 that moves nothing and settles nothing",
+answered 200 where it wants 409 after 8.72 s inside the 475-file run."</pre>
+<p>That sentence carries the whole answer, and it is worth reading twice: the assertion that fired was
+<code>assert.equal(out.status, 409, out.text)</code> and the panel answered <strong>200</strong>. A 200 from
+<code>/api/worktree/rename</code> means the route did the rename. It only reaches the move when the target name is free,
+so the directory that was supposed to be in the way was <em>gone</em> by then.</p>
+
+<h2>Where the dependence lives</h2>
+<table>
+<tr><th>Site</th><th>What it does</th></tr>
+<tr><td><code>test/worktree-naming.test.js:603</code></td>
+    <td>The fixture's <code>before</code> hook created <code>.worktrees/collide-here-667552</code> as an EMPTY directory
+        and called it "a plain directory already sitting where FIXED's rename would land".</td></tr>
+<tr><td><code>test/worktree-naming.test.js:716</code></td>
+    <td>The check: rename <code>FIXED</code> to <code>collide here</code>, expect 409, expect nothing moved and nothing
+        settled.</td></tr>
+<tr><td><code>server.js:10603</code></td>
+    <td>At boot, <code>void sweepOrphanWorktreesAtBoot()</code> - fired and not awaited, so it lands whenever the boot
+        pass has finished, seconds after the panel answers HTTP.</td></tr>
+<tr><td><code>lib/cleanup-run.js:697</code></td>
+    <td><code>sweepOrphanWorktrees</code>: <code>readdir(&lt;repo&gt;/.worktrees)</code> minus
+        <code>git worktree list --porcelain</code>, so an unregistered directory is a candidate. Its guard 3 keeps a
+        directory that has content and no <code>.git</code> entry, and treats an EMPTY one as the leftover of a held
+        rmdir - removable.</td></tr>
+<tr><td><code>lib/worktree-remove.js:240</code></td>
+    <td>The remover sends the directory to the Recycle Bin on Windows first, so an empty directory goes in one
+        PowerShell call and the sweep reports it removed.</td></tr>
+<tr><td><code>server.js:2761</code></td>
+    <td>The boot pass logs the sweep with <code>onLog: () =&gt; {}</code> and prints one summary line at the end, which is
+        why the panel's log looks innocent until the line
+        <code>worktree orphans: 1 found, 1 removed, 0 still standing</code> appears.</td></tr>
+</table>
+<p>The panel is right on both counts: it should reclaim its own leftovers, and the rename should succeed when the name is
+free. The fixture asked the wrong question of it. An empty folder is not "somebody's folder in the way" - it is the one
+shape this panel treats as its own debris.</p>
+
+<h2>Evidence, without a batch: the sweep named in the panel's own log</h2>
+<p>Each run below is a copy of the file taken at <code>90c3f13</code> with the imports rewritten to absolute URLs and one
+15 second wait injected at the top of the last test, so the sweep's own clock is not a race. The wait is the whole
+injection: the assertion and the fixture are otherwise byte for byte what the branch carried.</p>
+
+<h3>Before the fix (empty directory)</h3>
+<pre>PROBE collide-exists=false after 15s
+PROBE LOG tree-names: seeded demo-repo::build-a-project-steward-667552 as it was found - this name is fixed
+PROBE LOG 19:52:42 worktree orphans: 1 found, 1 removed, 0 still standing
+✖ a taken directory is a 409 that moves nothing and settles nothing (20509.16ms)
+    actual: 200,
+    expected: 409,
+ℹ tests 17
+ℹ pass 16
+ℹ fail 1</pre>
+
+<h3>After the fix (a folder with one file in it)</h3>
+<pre>PROBE collide-exists=true after 15s
+PROBE LOG 19:54:18 worktree orphans: 1 found, 0 removed, 1 still standing:
+        ...\.worktrees\collide-here-667552 (not a worktree folder: 1 entry and no .git entry)
+✔ a taken directory is a 409 that moves nothing and settles nothing (18084.3565ms)
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0</pre>
+<p>The second run's sweep line quotes the guard that kept it, in the panel's own words. Same wait, same assertion, same
+15 seconds; the only difference is that the directory is no longer the shape the sweep owns.</p>
+
+<h2>The fix</h2>
+<p>Ten lines, all comments but one, in the file the row owns:</p>
+<pre>mkdirSync(treePath(COLLIDE), { recursive: true });
+writeFileSync(path.join(treePath(COLLIDE), "notes.txt"), "somebody's folder, not a worktree\n", "utf8");</pre>
+<p>The comment above it names this row, the sweep and its guard, so the next reader does not empty the directory again to
+"tidy the fixture". Nothing in <code>lib/</code>, <code>routes/</code> or <code>server.js</code> was touched: the sweep's
+behaviour is the panel's, and the panel's behaviour is right.</p>
+
+<h2>Batch runs on this host</h2>
+<p>The reproduction is cheaper than a 475-file run. One neighbour is enough. The pair below is the naming file and
+<code>test/paths.test.js</code>, run exactly as <code>test:changed</code> runs a batch: one <code>node --test</code>,
+<code>--test-concurrency=8 --test-timeout=600000</code>, and with the runner's own <code>--test-force-exit</code> split
+the flag was tried both ways (it makes no difference to this race).</p>
+<table>
+<tr><th>Run</th><th>Before the fix</th><th>After the fix</th></tr>
+<tr><td>the file alone, <code>node --test test/worktree-naming.test.js</code></td>
+    <td><span class="green">17 of 17 green</span></td><td><span class="green">17 of 17 green</span></td></tr>
+<tr><td>the file beside <code>test/paths.test.js</code>, six runs (three with the flag, three without)</td>
+    <td><span class="red">2 of 6 red</span>, both at <code>worktree-naming.test.js:716</code> with
+        <code>actual: 200, expected: 409</code>, and the body the panel returned names the move it made:
+        <code>{"ok":true,"moved":true,"path":".../collide-here-667552",...}</code></td>
+    <td><span class="green">6 of 6 green</span>, 53 of 53 twice over, every run</td></tr>
+<tr><td>the alphabet's tail around the file, 19 files, the runner's flags</td>
+    <td><span class="green">249 of 249 green</span> - and that is worth recording: with the file at position 17 of 19 it
+        ran almost alone (its rename took 7029 ms against 6942 ms lone), so a window that big is not a reproduction even
+        though it is a batch</td>
+    <td>not re-run: the pair above is the same mechanism with less noise</td></tr>
+</table>
+<p>So the row's own sentence is exact and its explanation was not: the check is not a load flake, it is a race with the
+panel's boot sweep, and one neighbour is enough to lose it. Two runs in six is the rate on this box, which is also why
+the 475-file run met it and a later green run did not.</p>
+
+<h2>What was not done</h2>
+<ul>
+<li>The full suite was not run. The row forbade it and named the runner and the file as the scope.</li>
+<li>No injected wait is in the committed test. The 15 second probe copies lived in a scratch directory outside the tree
+and are quoted above as the deterministic half of the evidence; the shipped file has only the fixture change.</li>
+<li><code>lib/cleanup-run.js</code> and <code>server.js</code> were read, not changed: another row owns the server, and
+the sweep is correct.</li>
+<li>No other test file creates an empty directory under a kit-booted sandbox's <code>.worktrees</code>:
+<code>test/tier-signal-workers.test.js:55</code> makes one, but that fixture never boots a panel, so nothing reclaims it.
+The naming file was the only copy of this shape.</li>
+<li>The red was not marked flaky, no regex was widened and no case was skipped.</li>
+</ul>
+
+</body>
+</html>
