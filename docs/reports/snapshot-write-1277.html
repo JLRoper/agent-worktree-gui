@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1277 - the write path stops stringifying the board</title>
+<style>
+  body { margin: 0; background: #0f1218; color: #d7dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: #f2f6fb; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #cfe0f5; border-bottom: 1px solid #232b38; padding-bottom: 6px; }
+  p { margin: 10px 0; }
+  .sub { color: #8b97a8; margin: 0 0 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #222a36; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #b9d3f0; }
+  .ok { color: #6fdc9b; }
+  .bad { color: #f08b8b; }
+  .note { background: #151b24; border-left: 3px solid #3a5573; padding: 10px 14px; margin: 14px 0; color: #b8c4d4; }
+  .note.bad { border-left-color: #7a3a3a; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .frozen { color: #8b97a8; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1277: the write path stops stringifying the board</h1>
+<p class="sub">On origin/main 17bae192 every store write built and stringified the whole board, and then compared that text with the last frame. The comparison could never fire, and the delta path never needed the text. Measured on a real panel run, one lean reader attached, seven real writes.</p>
+<p class="frozen">Frozen at branch <code>20261218_2329_ASSISTANT-3_everyStoreWriteStillStringifiesWhole42Mb</code> over base commit <code>17bae192</code> (origin/main was <code>8db3c41b</code>, package 3.26.3, when this landed). A later main is a new report.</p>
+
+<h2>What the row measured, and what this run measured</h2>
+<ul>
+  <li>The row's live numbers: <code>GET /api/board</code> carried <code>Content-Length 4220032</code> (4.2 MB), and <code>broadcastSnapshot()</code> called <code>snapshotTextFresh()</code> on every store write.</li>
+  <li>This run, the live panel at 23:29: <code>GET /api/board</code> was <b>4,360,666 bytes</b>. The row's 4.2 MB is the same board a few hours earlier.</li>
+  <li>This run, the measured sandbox: <b>131-132 projects, 399-400 rows, a 3.90 MB full frame</b> (the snapshot the push stringifies), seeded from the reader's own jobs, assistant, todos, descriptions, initiatives and tree cache. The two variants measured the same board (4.0 MB after, 3.9 MB before).</li>
+</ul>
+
+<h2>The defect: the short-circuit compared a field that always moves</h2>
+<p><code>store.snapshot()</code> stamps <code>generatedAt: new Date().toISOString()</code> on every build (<code>lib/store.js:306</code>). The push's equality test was <code>lastPushed.text === text</code> (<code>server.js</code> before this change, the short-circuit before <code>snapshotDelta</code>), so on the running panel the two strings differed on every write no matter what else changed. Two costs followed from that one line being dead code:</p>
+<ul>
+  <li>the full text was built on every write, for the comparison and for a full frame;</li>
+  <li>when the delta came back null (nothing a tab can draw had moved), <code>useDelta</code> was false because <code>leanFrame</code> was null, so the push sent the <b>full frame to every tab</b> - the one case the short-circuit existed to silence.</li>
+</ul>
+<p>The same text was the delta's comparison only in name: since row 1273 the delta is measured against <code>lastPushed.baseline</code>, an object, and never against the text.</p>
+
+<h2>What changed</h2>
+<table>
+  <tr><th>Where</th><th>Change</th></tr>
+  <tr><td><code>server.js:1377</code> <code>broadcastSnapshot</code></td><td>The build, the baseline and the delta now run first, from objects. A null delta with no tab waiting for its first full frame returns before any stringify: no text, no frame. The decision is timed as its own <code>decide</code> phase and logged beside <code>stringify</code>.</td></tr>
+  <tr><td><code>server.js:1457</code></td><td><code>snapshotTextFresh()</code> is called only when a tab needs a full frame: a classic reader (<code>wagShape</code> not <code>delta</code>), a tab whose full frame the boot pass deferred (<code>wagNeedsFull</code>), or a delta not proven smaller than the last full frame. The exact size comparison still runs whenever the text exists, so the fallback rule is unchanged.</td></tr>
+  <tr><td><code>server.js:1341</code> <code>lastPushed</code></td><td>Holds <code>{ text, bytes, baseline }</code>. The text is no longer the short-circuit; <code>bytes</code> is the last full frame's size, the reference the delta's size rule compares against. A delta-only push leaves the text where it was and always refreshes the baseline.</td></tr>
+  <tr><td><code>server.js:1430</code> the push line</td><td><code>push: build Xms baseline Xms decide Xms stringify Xms parse 0ms delta Xms N.NNMB F full / G delta to T tab(s) text built|skipped</code>. The counts are what the tabs were actually handed, because a mixed set (a classic tab beside a lean one) cannot be described by one word.</td></tr>
+  <tr><td><code>test/snapshot-push.test.js</code></td><td>Four cases pin the new path: a null delta sends nothing and builds no text (line 146), a fresh <code>generatedAt</code> alone is not a change (line 172), a steady lean push is the delta alone (line 188), and a tab waiting for its first full frame still gets one while the settled tab gets nothing (line 217).</td></tr>
+</table>
+
+<h2>The numbers</h2>
+<p>Seven real writes through the panel's own route (<code>POST /api/todos</code>, one item added per write), 1.5 s apart, with one lean reader (<code>/api/stream?shape=delta</code>) attached. Writes 1-6 changed a todo row. Before write 7 a second, classic reader (<code>/api/stream</code>) attached, so write 7 is the one that has to send a full frame. Every value is the panel's own <code>push:</code> line, millisecond-rounded.</p>
+<table>
+  <tr><th>Write</th><th>Before: build</th><th>baseline</th><th>stringify</th><th>delta</th><th>total</th><th>Frames</th></tr>
+  <tr><td>1</td><td class="num">249</td><td class="num">16</td><td class="num bad">12</td><td class="num">18</td><td class="num">295</td><td>delta to 1 lean</td></tr>
+  <tr><td>2</td><td class="num">323</td><td class="num">21</td><td class="num bad">19</td><td class="num">23</td><td class="num">386</td><td>delta to 1 lean</td></tr>
+  <tr><td>3</td><td class="num">281</td><td class="num">20</td><td class="num bad">14</td><td class="num">21</td><td class="num">336</td><td>delta to 1 lean</td></tr>
+  <tr><td>4</td><td class="num">394</td><td class="num">19</td><td class="num bad">17</td><td class="num">24</td><td class="num">454</td><td>delta to 1 lean</td></tr>
+  <tr><td>5</td><td class="num">292</td><td class="num">18</td><td class="num bad">18</td><td class="num">20</td><td class="num">348</td><td>delta to 1 lean</td></tr>
+  <tr><td>6</td><td class="num">305</td><td class="num">19</td><td class="num bad">16</td><td class="num">19</td><td class="num">359</td><td>delta to 1 lean</td></tr>
+  <tr><td>7 (classic tab)</td><td class="num">297</td><td class="num">17</td><td class="num">20</td><td class="num">20</td><td class="num">354</td><td>full to both</td></tr>
+</table>
+<table>
+  <tr><th>Write</th><th>After: build</th><th>baseline</th><th>decide</th><th>stringify</th><th>delta</th><th>total</th><th>Frames</th></tr>
+  <tr><td>1</td><td class="num">316</td><td class="num">22</td><td class="num">2</td><td class="num ok">0</td><td class="num">29</td><td class="num">369</td><td>0 full / 1 delta</td></tr>
+  <tr><td>2</td><td class="num">252</td><td class="num">16</td><td class="num">1</td><td class="num ok">0</td><td class="num">19</td><td class="num">288</td><td>0 full / 1 delta</td></tr>
+  <tr><td>3</td><td class="num">426</td><td class="num">21</td><td class="num">1</td><td class="num ok">0</td><td class="num">20</td><td class="num">468</td><td>0 full / 1 delta</td></tr>
+  <tr><td>4</td><td class="num">263</td><td class="num">17</td><td class="num">1</td><td class="num ok">0</td><td class="num">19</td><td class="num">300</td><td>0 full / 1 delta</td></tr>
+  <tr><td>5</td><td class="num">432</td><td class="num">33</td><td class="num">1</td><td class="num ok">0</td><td class="num">33</td><td class="num">499</td><td>0 full / 1 delta</td></tr>
+  <tr><td>6</td><td class="num">323</td><td class="num">21</td><td class="num">2</td><td class="num ok">0</td><td class="num">24</td><td class="num">370</td><td>0 full / 1 delta</td></tr>
+  <tr><td>7 (classic tab)</td><td class="num">290</td><td class="num">18</td><td class="num">2</td><td class="num">18</td><td class="num">26</td><td class="num">354</td><td>1 full / 1 delta, text built</td></tr>
+</table>
+
+<div class="note">
+  <b>The stringify left the write path.</b> Before: 12 - 20 ms on every one of the seven writes (median 17, mean 16.6). After: 0 on the six lean writes, with a 1 - 2 ms <code>decide</code> in its place (median 1), and 18 ms on the one write that actually sent a full frame. Net on a lean write: about 16 ms less event-loop time, and no megabyte string written for a frame nobody receives. The deltas themselves are unchanged: writes 1 - 6 sent <code>0 full / 1 delta</code> in both runs.
+</div>
+<div class="note">
+  <b>The total is the build, and the build did not move.</b> The whole push is 288 - 499 ms after and 295 - 454 ms before, which is the 249 - 432 ms snapshot BUILD plus its noise. This report does not claim a total improvement: it claims the stringify phase, which was the write path's second-largest single turn, is gone from the writes that do not need it.
+</div>
+
+<h2>Acceptance</h2>
+<table>
+  <tr><th>Criterion</th><th>Evidence</th></tr>
+  <tr><td>Same frame bytes and same delta for the same change</td><td><code>test/snapshot-push.test.js</code> "a push sends the same frames the old path sent" holds a classic tab's frame and a lean tab's frame to the bare <code>snapshotDelta</code> output, byte for byte; the second test in this run's pair asserts the steady lean frame equals <code>deltaFrame(snapshotDelta(...))</code> (line 188).</td></tr>
+  <tr><td>The short-circuit still fires when nothing drawn changed</td><td><code>test/snapshot-push.test.js:146</code> (no frame, no stringify, delta still asked once) and <code>:172</code> (a fresh <code>generatedAt</code> with everything else identical sends nothing).</td></tr>
+  <tr><td>A new client still gets a full frame</td><td><code>test/snapshot-push.test.js:217</code>, and this run's write 7: with a classic tab attached the line reads <code>1 full / 1 delta to 2 tab(s) text built</code>, and the classic stream received its full frame (10.49 MB of stream bytes against the lean reader's 6.64 MB).</td></tr>
+  <tr><td>The full stringify happens only on writes that send one</td><td>6 of 7 writes skipped it (<code>stringify 0ms ... text skipped</code>); the seventh built it for the full frame and for the exact size comparison. Pinned by the four tests above.</td></tr>
+</table>
+
+<h2>What is not proven, and the bounds</h2>
+<ul>
+  <li><b>The size rule uses the last full frame's byte count</b> (<code>lastPushed.bytes</code>), not the next frame's. A board that shrinks a lot between two full frames could see one delta larger than the current full frame still sent as a delta. The fallback direction is safe: when the delta is not smaller than the last measured frame, the text is built and the exact rule (<code>leanFrame.length &lt; text.length</code>) decides, as before.</li>
+  <li><b>The attach still builds the text.</b> <code>streamSnapshotFrameFor</code> keeps its <code>snapshotTextFresh()</code> so a lean attach leaves the next push a baseline, a byte count and a warm <code>/api/state</code> text, exactly as row 1273 left it. That is one stringify per page load, not per write.</li>
+  <li><b>The build is untouched.</b> 249 - 432 ms per write is still one turn, and it is the next row's work. The chunked writer stays where row 1273 put it (<code>server.js</code> cache rebuilds behind <code>/api/state</code>).</li>
+  <li><b>The sandbox is not the live panel.</b> Its board was 2.17 - 2.20 MB (<code>/api/board</code>) and its full frame 3.90 MB, against the live board's 4.36 MB and a larger full snapshot; the write path's phases are the same code on both, and the delta and frame bytes are compared against the same functions.</li>
+  <li><b>Not swept:</b> no full-suite run. The gate was <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>; the snapshot, stream and broadcast suites were run directly.</li>
+</ul>
+
+<h2>How it was measured</h2>
+<ul>
+  <li><code>tools/panel-testkit.mjs</code> sandboxes, one per variant: the before tree is a <code>git archive</code> export of <code>17bae192</code>, the after tree is this worktree; ports 7431 and 7432, own config, own state.</li>
+  <li>State seeded from the reader's own <code>~/.wag/state</code> (jobs, assistant, todos, descriptions, initiatives, discovery cache, tree cache) and <code>bootMode: "cached"</code>, so both variants opened on the same board instead of a ten-minute scan. The after sandbox was seeded from the before sandbox's own folder, so the two boards differ only by the writes the before run added.</li>
+  <li>One lean reader attached, six real todo writes, a classic reader attached, one more write, then the panel's <code>debug</code> <code>push:</code> lines from the write window alone (a log mark before the first write excludes boot and scan pushes).</li>
+  <li>The harness is not committed: <code>C:/Users/roper/AppData/Local/Temp/wag/e39e1787/measure-1277.mjs</code>, with the two raw runs beside it (<code>measure-before.json</code>, <code>measure-after.json</code>).</li>
+</ul>
+</main>
+</body>
+</html>

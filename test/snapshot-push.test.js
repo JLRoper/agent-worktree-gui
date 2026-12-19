@@ -1,4 +1,4 @@
-// The write path's push (server.js broadcastSnapshot -> pushSnapshotOnce), driven with stubs.
+// The write path's push (server.js broadcastSnapshot), driven with stubs.
 //
 // Row 1273's B(1): a store write used to build the snapshot, stringify it synchronously, and then PARSE the previous
 // multi-megabyte frame to measure a delta against it - all in one turn of the panel's one event loop. This file pins
@@ -6,11 +6,16 @@
 //
 //   the full frame's bytes and the delta's shape are the ones the old path sent (a classic tab gets the text, a lean
 //     tab gets the same delta object a parsed previous frame produced);
-//   the equality short-circuit still fires: a write that changed nothing the board draws sends nothing;
+//   the short-circuit still fires: a write that changed nothing the board draws sends nothing;
 //   an absent baseline still means a full-frame delta (nothing to compare against).
 //
 //   ...and the previous frame is NEVER parsed: the baseline is handed to the delta as an object, so a held text that
 //     is not even JSON is harmless - the old code would have thrown on it.
+//
+// Row 1277: the short-circuit is decided from the baseline and the row-print ledger, never from the frame's text, and
+// the text is built only for a tab that needs a full frame. The tests below pin the four cases that must keep working:
+// a null delta sends nothing without a stringify, a fresh `generatedAt` alone is not a change, a steady lean push is
+// the delta alone, and a tab waiting for its first full frame still gets one.
 //
 // The block is sliced out of server.js the way test/broadcast-idle.test.js reads `broadcast` and its callers: the
 // composition root is not importable without booting a panel, and the pieces this file needs are pure functions of
@@ -138,20 +143,99 @@ test("a push sends the same frames the old path sent: the text to a classic tab,
   assert.equal(h.api.held().baseline[BASELINE_MARK], true, "and the comparison, as a stable baseline");
 });
 
-test("a write that changed nothing the board draws sends nothing and builds no delta", async () => {
+test("a write that changed nothing the board draws sends nothing and builds no text", async () => {
   const lean = { wagShape: "delta" };
   const h = harness([lean]);
   await h.api.broadcastSnapshot();
   assert.equal(h.calls.frames.length, 1);
 
-  // The same bytes, written again: the build ran, the stringify ran, and there is nothing to say.
+  // The same state, written again. The build runs, the DELTA is what answers "nothing to say" (it is the comparison
+  // of objects, and it is cheap), and the multi-megabyte text is not built for a frame that is not sent.
   const deltasBefore = h.calls.deltas.length;
   const buildsBefore = h.calls.builds;
+  const stringifiesBefore = h.calls.stringifies;
   await h.api.broadcastSnapshot();
   assert.equal(h.calls.frames.length, 1, "no second frame");
   assert.equal(h.calls.builds, buildsBefore + 1, "the object is still built - the board frame reads it");
-  assert.equal(h.calls.deltas.length, deltasBefore, "and no delta is built for a frame that is not sent");
-  assert.equal(h.api.held().text, h.step.text, "the baseline is still the state every tab holds");
+  assert.equal(h.calls.deltas.length, deltasBefore + 1, "the delta is the decision, so it is asked once");
+  assert.equal(h.calls.stringifies, stringifiesBefore, "and the text is never stringified for a frame nobody gets");
+  assert.equal(h.api.held().bytes, h.step.text.length, "the baseline is still the state every tab holds");
+  const line = h.calls.debug.filter((entry) => entry.startsWith("push: ")).pop();
+  assert.match(line, /stringify 0ms/, "the push names the stringify it did not pay");
+  assert.match(line, /0 full \/ 0 delta to 1 tab\(s\)/, "nothing went to the tab that already held it");
+  assert.match(line, /text skipped/);
+});
+
+// Row 1277, the live defect. `store.snapshot()` stamps a fresh `generatedAt` on every build, so the old
+// `lastPushed.text === text` short-circuit could never fire on the running panel: every write stringified 4.2 MB and
+// sent a full frame. The prints ignore generatedAt, exactly as the delta does, so the short-circuit fires now.
+test("a fresh generatedAt with nothing else moved sends nothing at all", async () => {
+  const lean = { wagShape: "delta" };
+  const h = harness([lean]);
+  await h.api.broadcastSnapshot();
+  const stringifiesAfterFirst = h.calls.stringifies;
+
+  const sameState = { ...snapOf(1), generatedAt: "2026-12-19T04:59:59.000Z" };
+  h.step.snap = sameState;
+  h.step.text = JSON.stringify(sameState);
+  await h.api.broadcastSnapshot();
+  assert.equal(h.calls.frames.length, 1, "a different stamp is not a change a tab can draw");
+  assert.equal(h.calls.stringifies, stringifiesAfterFirst, "and it costs no stringify");
+});
+
+// The other half of the acceptance: a write that DOES move a row still reaches a lean tab without the text, and the
+// full frame's byte count is what the delta was measured against.
+test("a steady-state lean push sends the delta and builds no text", async () => {
+  const lean = { wagShape: "delta" };
+  const h = harness([lean]);
+  await h.api.broadcastSnapshot();
+  const firstText = h.step.text;
+  const stringifiesAfterFirst = h.calls.stringifies;
+  assert.equal(stringifiesAfterFirst, 1, "the first push had no baseline, so it built the text");
+
+  const second = snapOf(2);
+  h.step.snap = second;
+  h.step.text = JSON.stringify(second);
+  await h.api.broadcastSnapshot();
+  assert.equal(h.calls.frames.length, 2);
+  assert.equal(h.calls.stringifies, stringifiesAfterFirst, "no text for a tab that takes the delta");
+  const ledger = snapshotRowPrints(snapOf(1));
+  assert.equal(
+    h.calls.frames[1],
+    deltaFrame(snapshotDelta(snapshotBaseline(snapOf(1), { rowPrints: ledger }), second, { printOf: ledger })),
+    "the delta's bytes are the same ones the old path sent",
+  );
+  assert.equal(h.api.held().text, firstText, "the held text is the last full frame built, not a claim about now");
+  assert.equal(h.api.held().bytes, firstText.length, "the size reference the next delta is measured against");
+  const line = h.calls.debug.filter((entry) => entry.startsWith("push: ")).pop();
+  assert.match(line, /stringify 0ms/);
+  assert.match(line, /0 full \/ 1 delta to 1 tab\(s\) text skipped/);
+});
+
+// A new tab that never received a frame of its own (the boot pass deferred it) cannot be served by a delta, and a
+// null delta must not silence its first full frame. The tabs that already hold the state still get nothing.
+test("a tab still waiting for its first full frame gets one, and the settled tab gets nothing", async () => {
+  const settled = { wagShape: "delta" };
+  const deferred = { wagShape: "delta", wagNeedsFull: true };
+  const h = harness([settled, deferred]);
+  await h.api.broadcastSnapshot();
+  assert.equal(h.calls.frames.length, 2, "both tabs got the first push");
+  assert.equal(deferred.wagNeedsFull, false, "the full frame cleared the marker");
+
+  // Nothing drawn moves, but the second tab is marked again (the shape a mid-boot attach has).
+  deferred.wagNeedsFull = true;
+  const sameState = { ...snapOf(1), generatedAt: "2026-12-19T05:00:01.000Z" };
+  h.step.snap = sameState;
+  h.step.text = JSON.stringify(sameState);
+  const framesBefore = h.calls.frames.length;
+  const stringifiesBefore = h.calls.stringifies;
+  await h.api.broadcastSnapshot();
+  assert.equal(h.calls.frames.length, framesBefore + 1, "only the waiting tab is written to");
+  assert.equal(h.calls.frames[framesBefore], `event: snapshot\ndata: ${h.step.text}\n\n`, "and it is a FULL frame");
+  assert.equal(h.calls.stringifies, stringifiesBefore + 1, "a full frame means the text was built");
+  assert.equal(deferred.wagNeedsFull, false);
+  const line = h.calls.debug.filter((entry) => entry.startsWith("push: ")).pop();
+  assert.match(line, /1 full \/ 0 delta to 2 tab\(s\)/, "one frame for the tab that was waiting, none for the one that was current");
 });
 
 test("the previous frame is never parsed: a held text that is not JSON is harmless", async () => {
@@ -198,10 +282,13 @@ test("the push names its own milliseconds, parse included at zero", async () => 
   assert.ok(line, `no push timing line in: ${JSON.stringify(h.calls.debug)}`);
   assert.match(line, /build \d+ms/);
   assert.match(line, /baseline \d+ms/);
+  assert.match(line, /decide \d+ms/);
   assert.match(line, /stringify \d+ms/);
   assert.match(line, /parse 0ms/);
   assert.match(line, /delta \d+ms/);
   assert.match(line, /\d+\.\d\dMB/);
+  assert.match(line, /1 full \/ 0 delta to 1 tab\(s\)/, "the first push is the full frame, and the line says so");
+  assert.match(line, /text built/, "a full frame says the text it paid for");
 });
 
 test("a lean attach is answered against the parsed board it received, without reading the bytes", () => {
@@ -213,6 +300,7 @@ test("a lean attach is answered against the parsed board it received, without re
   const frame = h.api.streamSnapshotFrameFor({ boardBody: "<not json>", board });
   assert.equal(frame, deltaFrame(snapshotDelta(board, second)));
   assert.equal(h.api.held().text, h.step.text, "the attach leaves the next push its baseline");
+  assert.equal(h.api.held().bytes, h.step.text.length, "and the full frame's byte count, for the next push's size rule");
   assert.equal(h.api.held().baseline[BASELINE_MARK], true);
 });
 

@@ -1271,8 +1271,10 @@ function snapshotText() {
   return syncTiming.measure("snapshot serialization", () => snapshotCache.text());
 }
 
-// THE WRITE PATH'S ANSWER, and it must be current: a push follows a change, and the delta it sends is measured against
-// this text. Serving it stale here would tell every tab that the change it just made is already in the state it holds.
+// THE WRITE PATH'S ANSWER WHEN A TAB NEEDS A FULL FRAME: a push follows a change, and the text it sends must describe
+// the state after it - serving it stale here would tell every tab that the change it just made is already in the
+// state it holds. Since row 1277 this is not built for a delta-only push; `broadcastSnapshot` asks for it only when a
+// classic tab, a deferred tab or the size rule needs the full frame.
 function snapshotTextFresh() {
   return syncTiming.measure("snapshot serialization", () => snapshotCache.text());
 }
@@ -1320,13 +1322,23 @@ function boardTextFresh() {
 // else. The shape is per client - a tab that did not ask for `?shape=delta` still receives the full frame, exactly
 // as before - and a delta that would be bigger than the full frame falls back to it.
 //
-// `lastPushed` is what the last push left every client holding: the frame's TEXT plus the BASELINE the delta is
-// measured against (lib/snapshot-delta.js snapshotBaseline). The text is the stable record of what was actually sent;
-// the baseline is the comparison read out of that same state ONCE, at push time. Neither can be the snapshot object
-// itself: its rows are the store's own row objects and `stats` is the store's own stats object, so an old snapshot
-// has already changed by the next build (see the comment on `snapshotBaseline`). Keeping the baseline means the push
-// never parses the previous frame's megabytes again - row 1273's B(1).
-let lastPushed = null; // { text, baseline }
+// `lastPushed` is what the last push left every client holding: the BASELINE the delta is measured against
+// (lib/snapshot-delta.js snapshotBaseline), the last full frame's TEXT and that frame's byte count. The baseline is
+// the comparison read out of that same state ONCE, at push time. Neither can be the snapshot object itself: its rows
+// are the store's own row objects and `stats` is the store's own stats object, so an old snapshot has already changed
+// by the next build (see the comment on `snapshotBaseline`). Keeping the baseline means the push never parses the
+// previous frame's megabytes again - row 1273's B(1).
+//
+// THE TEXT IS NOT THE SHORT-CIRCUIT ANY MORE (row 1277). The push used to stringify the whole board on EVERY write
+// just to compare it with the last frame, and `store.snapshot()` stamps a fresh `generatedAt` on every build, so on
+// the live panel those two strings were never equal: the comparison never fired and every write paid the megabytes.
+// "Did anything a tab draws change" is answered from OBJECTS now - the baseline plus the row-print ledger
+// (`clientRowPrints`), which is the same comparison `snapshotDelta` makes - and a push whose delta is null sends
+// nothing and builds no text. The text is built only when a tab needs a full frame: a classic tab, a tab whose full
+// frame the boot pass deferred, an attach rebase (`streamSnapshotFrameFor`), or a delta that is not smaller than the
+// full frame it would replace. `text` and `bytes` are the last full frame BUILT, which a delta-only push leaves as it
+// was; the baseline is always the current state.
+let lastPushed = null; // { text, bytes, baseline }
 
 // WHAT THE CLIENTS ALREADY HOLD, per row, keyed "project::path" (lib/snapshot-delta.js's own key). A row reaches a
 // tab by three routes - its own `row` frame, a drop, and a snapshot or delta frame - and every one of them records
@@ -1373,7 +1385,7 @@ function broadcastSnapshot() {
   // fast first paint, built from those same rows - is where the page first reads them. Skipping the build here left a
   // board frame with no todo lines and no initiative chips until the full snapshot landed behind it (measured by
   // test/initiatives-route.test.js, which reads a board answer on purpose). Only the stringify is skipped: that was
-  // always the megabytes, and it is what the guard below avoids.
+  // always the megabytes, and since row 1277 it is skipped on every write that has no full frame to send.
   const buildStartedAt = process.hrtime.bigint();
   const snap = snapshot();
   const buildMs = msSince(buildStartedAt);
@@ -1386,47 +1398,86 @@ function broadcastSnapshot() {
   const rowPrints = snapshotRowPrints(snap);
   const baseline = snapshotBaseline(snap, { rowPrints });
   const baselineMs = msSince(baselineStartedAt);
-  // THE WRITE PATH'S ANSWER, and it must be current: this text is what a classic tab is sent and what the equality
-  // short-circuit below compares. (It is the built-in's single JSON.stringify - see the note above the function.)
-  const stringifyStartedAt = process.hrtime.bigint();
-  const text = snapshotTextFresh();
-  const stringifyMs = msSince(stringifyStartedAt);
-  // The state is byte-identical to the one every client already holds: there is nothing to say, and saying it would
-  // cost a megabyte. (A write that changed nothing the board draws is common - a save of the same settings, a sweep
-  // that found no change.) The baseline is refreshed anyway: it is the same text, so the same state, and a later
-  // delta must be measured against the object that state has now.
-  if (lastPushed && lastPushed.text === text) {
-    lastPushed = { text, baseline };
-    return;
-  }
   // THE PARSE THAT IS NOT HERE ANY MORE. This read `JSON.parse(lastPushedText)` - the whole previous frame, on the
   // one event loop, on every write. `lastPushed.baseline` is that comparison, taken once when the frame was sent.
   const deltaStartedAt = process.hrtime.bigint();
   const delta = snapshotDelta(lastPushed ? lastPushed.baseline : null, snap, { printOf: clientRowPrints });
   const deltaMs = msSince(deltaStartedAt);
+  // THE DECISION PATH (row 1277), timed like the stringify it replaces the need for. It answers two questions from
+  // OBJECTS only - the baseline and the row-print ledger - and never from the frame's text: is there anything to say
+  // at all, and can what has to be said travel as the delta.
+  const decideStartedAt = process.hrtime.bigint();
   const leanFrame = delta ? `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: delta })}\n\n` : null;
-  // A delta is only worth sending when it is smaller than the frame it replaces (an old baseline can make it larger);
-  // past that the full frame is the cheaper answer for everyone, and it re-bases the next delta.
-  const useDelta = Boolean(leanFrame) && leanFrame.length < text.length;
+  // The tabs that cannot take the lean frame as it stands: a classic reader, and one whose full frame the boot pass
+  // deferred. A `wagNeedsFull` tab is the one thing a null delta cannot serve, because it has never held a baseline.
+  let fullFrameTab = false;
+  let deferredTab = false;
+  for (const res of clients) {
+    if (res.wagNeedsFull) deferredTab = true;
+    if (res.wagShape !== "delta" || res.wagNeedsFull) fullFrameTab = true;
+  }
+  // A delta is only worth sending when it is smaller than the frame it replaces (an old baseline can make it larger).
+  // The last full frame this process measured is the reference; when the delta is not smaller than it, the text is
+  // built below and the exact comparison decides, as it always did. `bytes` is 0 until a full frame has been built.
+  const heldBytes = lastPushed && Number.isFinite(lastPushed.bytes) ? lastPushed.bytes : 0;
+  let useDelta = Boolean(leanFrame) && heldBytes > 0 && leanFrame.length < heldBytes;
+  let text = null;
+  let stringifyMs = 0;
+  // What each tab actually received, counted in the write loop: the one-word verdict below cannot describe a mixed
+  // set (a classic tab takes the full frame while the lean tab beside it takes the delta).
+  let fullTabs = 0;
+  let deltaTabs = 0;
+  const logPush = () => {
+    const frameBytes = text ? text.length : heldBytes;
+    // THE COST OF A PUSH, NAMED. Debug rather than info: this runs on every write site, and the panel's log is the
+    // reader's. `parse` stays in the line on purpose - it is 0 now, and a line that stopped naming it would leave the
+    // next reader guessing whether the parse came back. `decide` is the new path's own line (row 1277): the delta
+    // build's client scan and the short-circuit rule, with `stringify 0ms` and `text skipped` on the writes that no
+    // longer build the megabytes at all. The full/delta counts are what the tabs were actually handed.
+    logger.debug(
+      `push: build ${Math.round(buildMs)}ms baseline ${Math.round(baselineMs)}ms decide ${Math.round(decideMs)}ms stringify ${Math.round(stringifyMs)}ms parse 0ms delta ${Math.round(deltaMs)}ms ` +
+        `${(frameBytes / 1048576).toFixed(2)}MB ${fullTabs} full / ${deltaTabs} delta to ${clients.size} tab(s) text ${text ? "built" : "skipped"}`,
+    );
+  };
+  const decideMs = msSince(decideStartedAt);
+  // NOTHING A TAB DRAWS CHANGED. The delta answered null, so every pane, project field, row and job card the ledger
+  // says the tabs hold is what this snapshot says: there is nothing to say, and saying it would cost a megabyte. (A
+  // write that changed nothing the board draws is common - a save of the same settings, a sweep that found no change,
+  // and every write whose fresh `generatedAt` used to defeat the text comparison on the live panel.) The baseline is
+  // refreshed anyway: a later delta must be measured against the state the clients hold now.
+  if (!delta && !deferredTab) {
+    lastPushed = { text: lastPushed ? lastPushed.text : null, bytes: heldBytes, baseline };
+    logPush();
+    return;
+  }
+  // THE TEXT, BUILT ONLY WHEN A TAB NEEDS A FULL FRAME. A classic tab needs it, a deferred tab needs it, and a delta
+  // that was not proven smaller than the last full frame needs the exact comparison. Otherwise the push is the lean
+  // frame alone: the multi-megabyte stringify never runs for a delta the tab can apply by itself. (It is still the
+  // built-in's single JSON.stringify - see the note above the function.)
+  if (fullFrameTab || !useDelta) {
+    const stringifyStartedAt = process.hrtime.bigint();
+    text = snapshotTextFresh();
+    stringifyMs = msSince(stringifyStartedAt);
+    if (leanFrame) useDelta = leanFrame.length < text.length;
+  }
   let fullFrame = null;
   for (const res of clients) {
     if (useDelta && res.wagShape === "delta" && !res.wagNeedsFull) {
+      deltaTabs += 1;
       writeClientFrame(res, leanFrame, { clients, metrics: streamMetrics });
       continue;
     }
+    // A null delta means every tab that is not waiting for its first full frame already holds this state; the frame
+    // below belongs to the deferred one only.
+    if (!delta && !res.wagNeedsFull) continue;
+    fullTabs += 1;
     if (!fullFrame) fullFrame = `event: snapshot\ndata: ${text}\n\n`;
     res.wagNeedsFull = false;
     writeClientFrame(res, fullFrame, { clients, metrics: streamMetrics });
   }
-  lastPushed = { text, baseline };
+  lastPushed = { text: text || (lastPushed ? lastPushed.text : null), bytes: text ? text.length : heldBytes, baseline };
   rebaseRowPrintsFrom(rowPrints);
-  // THE COST OF A PUSH, NAMED. Debug rather than info: this runs on every write site, and the panel's log is the
-  // reader's. `parse` stays in the line on purpose - it is 0 now, and a line that stopped naming it would leave the
-  // next reader guessing whether the parse came back.
-  logger.debug(
-    `push: build ${Math.round(buildMs)}ms baseline ${Math.round(baselineMs)}ms stringify ${Math.round(stringifyMs)}ms parse 0ms delta ${Math.round(deltaMs)}ms ` +
-      `${(text.length / 1048576).toFixed(2)}MB ${useDelta ? "delta" : "full"} to ${clients.size} tab(s)`,
-  );
+  logPush();
 }
 
 // The lean reader's second frame: the board text it just received is the state it holds, so the frame is the
@@ -1452,8 +1503,10 @@ function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
   // The baseline the NEXT push is measured against: the state this frame leaves the client in, kept as the text a
   // full frame would have sent. It costs the same stringify a classic attach has always paid (the board bytes are
   // already on the socket by now), and it is what keeps the first write after a page load from being answered with
-  // "everything changed since the last push, which was hours ago".
-  lastPushed = { text: snapshotTextFresh(), baseline };
+  // "everything changed since the last push, which was hours ago". The byte count rides with it: the next push's
+  // `useDelta` rule compares its delta against the last full frame it has measured (row 1277).
+  const attachedText = snapshotTextFresh();
+  lastPushed = { text: attachedText, bytes: attachedText.length, baseline };
   // The tab that just attached holds this state; when it is the only tab, the ledger can follow it - which is what
   // keeps the first write after a page load to the one row it touched. With another tab open the ledger stays where
   // the last push left it, because a delta must never run ahead of the tab that is behind.
