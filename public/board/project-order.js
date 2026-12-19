@@ -615,17 +615,24 @@ function projectSection(name) {
     ? `<span class="mono dim">${esc(p.remoteRef || "")} <code>${esc(p.remoteTip)}</code> ${esc(String(p.remoteTipSubject || "").slice(0, 60))} · ${relTime(p.remoteTipDate)} ago</span>`
     : "";
   const hue = state.projectHues.get(name);
+  // THE BUG CHIP IS ON THE FOLD HEADER, NOT THE META LINE (queue row 1285). It used to sit with the host, rules,
+  // turnover, gate and landing chips in `.project-head.meta-line`, and `section.project.collapsed` hides that line -
+  // so a folded project silently stopped saying how many open bugs it held, and the chip had no box to press until the
+  // project was unfolded (the gate used to unfold before pressing it). A native button in the first head line is
+  // reachable by Tab, keeps its focus-visible ring, and sits in the same flex row as the tally chips at every width.
+  // It is drawn OUTSIDE `.chips` on purpose: `refreshChips` rewrites that strip's innerHTML, and a chip inside it would
+  // be replaced by a copy that does not carry the bug count. `refreshBugsChip` finds it by its own attribute.
   return `<section class="project${open ? "" : " collapsed"}${hue == null ? "" : " has-hue"}" data-project="${esc(name)}"${hue == null ? "" : ` style="--proj-hue:${Number(hue)}"`}>
     <div class="project-head" data-toggle-project="${esc(name)}" title="${esc(headTitle(name))}">
       <span class="chev">${open ? "\u25be" : "\u25b8"}</span>
       <h2>${esc(name)}</h2>
       <button class="btn-plus" data-spawn-project="${esc(name)}" title="start a Hermes agent, worktree and branch in ${esc(name)}">+</button>
       <span class="path">${esc(p.path || "")}</span>
-      <span class="spacer"></span><div class="chips" data-chips="${esc(name)}">${chipsHtml(name)}</div>
+      <span class="spacer"></span><div class="chips" data-chips="${esc(name)}">${chipsHtml(name)}</div>${bugChipHtml(name)}
     </div>
     <div class="project-head meta-line">
       <span class="mono dim">${mainLine}</span><span class="spacer"></span>${tip}
-      <span class="dimmer mono">${p.remoteNote ? `${esc(p.remoteNote)} · ` : ""}${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${bugChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
+      <span class="dimmer mono">${p.remoteNote ? `${esc(p.remoteNote)} · ` : ""}${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
     </div>
     ${projectBarsHtml(name)}
     <div class="wt-scroll">
