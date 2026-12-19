@@ -4,16 +4,37 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.30.1 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.30.3 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1211 releases from v0.1.0 (2026-10-20) to v3.30.1 (2026-12-19), 4190 commits between the tags. Every release is anchored by an
+1212 releases from v0.1.0 (2026-10-20) to v3.30.3 (2026-12-19), 4198 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.30.3 — 2026-12-19 · 8 commits
+
+[`a334a79`](https://github.com/JLRoper/agent-worktree-gui/commit/a334a7940742822264d000791cc44726435e972f) · [compare v3.30.1...v3.30.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.30.1...v3.30.3)
+
+### Fixed
+
+- fix(scripts): wire row 1285's session-cost harness, which left the harness contract red on main ([`443abcf`](https://github.com/JLRoper/agent-worktree-gui/commit/443abcff552a1448641a520ae2470b8bd547e06e))
+- fix(queue-card): the title wraps into the column under the identity chips, and the landing label reads whole (row 1290) ([`f076221`](https://github.com/JLRoper/agent-worktree-gui/commit/f076221af5e28e68b68078ae95edd18d4594cab9))
+
+### Docs & tests
+
+- test(css): record the header line's basis change and re-measure the split pin (row 1286) ([`f62cbba`](https://github.com/JLRoper/agent-worktree-gui/commit/f62cbbaa64a73f8919e0e9f8be9de0dc78489bda))
+- test(header): photograph the pair from one command, the before half on main (row 1286) ([`7b366c7`](https://github.com/JLRoper/agent-worktree-gui/commit/7b366c701afbc65c93808fb07dcd3093d2124c53))
+- docs(report): row 1286's page, force-added, with the re-shot pair and the gates this run answered ([`5f1e0f1`](https://github.com/JLRoper/agent-worktree-gui/commit/5f1e0f15f7b29adee6e241e19db150dbc9418fc0))
+- docs: render the changelog - 1211 releases ([`45ec176`](https://github.com/JLRoper/agent-worktree-gui/commit/45ec1767e963c7d656fc487fe73706e0e123aedd))
+
+### Other
+
+- chore: re-pin the css split for row 1290's head, title and label ([`1599939`](https://github.com/JLRoper/agent-worktree-gui/commit/1599939c535274d92af706dcb966099d3ed3a939))
+- chore: 3.30.3 - the version this landing carries ([`a334a79`](https://github.com/JLRoper/agent-worktree-gui/commit/a334a7940742822264d000791cc44726435e972f))
 
 ## v3.30.1 — 2026-12-19 · 5 commits
 
