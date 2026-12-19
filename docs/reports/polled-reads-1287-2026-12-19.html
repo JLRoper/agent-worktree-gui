@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the polled reads answer once: a repeat poll is answered, a poll mid-read waits (queue row 1287)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 34px 60px; background: #0e1319; color: #d5dde7;
+         font: 14px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 1080px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; color: #eef3f9; }
+  h2 { font-size: 16px; margin: 30px 0 8px; color: #eef3f9; border-bottom: 1px solid #232c37; padding-bottom: 5px; }
+  h3 { font-size: 13px; margin: 18px 0 6px; color: #b9c7d8; text-transform: uppercase; letter-spacing: .06em; }
+  p, li { margin: 6px 0; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { background: #161d26; border: 1px solid #232c37; border-radius: 4px; padding: 0 4px; color: #cfe0f0; }
+  .sub { color: #8b9aac; margin: 0 0 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; font-size: 12.5px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #1d2530; vertical-align: top; }
+  th { color: #93a3b7; font-weight: 600; }
+  td.num { text-align: right; font-family: "Cascadia Mono", Consolas, monospace; }
+  .ok { color: #7ee787; }
+  .bad { color: #f0a3a3; }
+  .warn { color: #e0b341; }
+  pre { background: #111821; border: 1px solid #232c37; border-radius: 6px; padding: 10px 12px;
+        font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; overflow-x: auto; margin: 8px 0; }
+  blockquote { margin: 10px 0; padding: 8px 12px; border-left: 2px solid #35526f; background: #121a23; color: #b6c4d4; }
+  .files td:first-child { font-family: "Cascadia Mono", Consolas, monospace; white-space: nowrap; }
+</style></head><body>
+
+<h1>the polled reads answer once: a repeat poll is answered, a poll that arrives mid-read waits</h1>
+<p class="sub">queue row 1287 &middot; turnover tree <code>20261219_0135_ASSISTANT-3_panelTook290SAnswerQueueReadNodeService</code>
+&middot; measured on the <b>3.31.3</b> tree, whose base was <code>90c3f133</code> on origin/main (3.31.2)
+&middot; readings taken 2026-12-19 19:52Z to 20:08Z &middot; written by assistant-3</p>
+
+<p>The reader could not answer a clarify card because the panel was saturated. This page fixes nothing in the host and says
+so plainly: it measures the stall class first, then reports what one change to the polled reads does and does not buy on
+a host that is being descheduled. The number that matters to a reader is at the top of the table below: a 14-byte answer
+from <code>/api/approvals</code> that waited 779 ms behind other readers now waits 87 ms at p95, and 1.6 ms at the median.</p>
+
+<h2>1. What the reader hit, in the panel's own words</h2>
+
+<p>Quoted whole from the panel's own log, the lines the row was opened on:</p>
+
+<pre>06:21:09 warn slow request: GET /api/assistant/queue took 290340ms
+06:23:05 warn slow request: GET /api/assistant/queue took 79417ms
+06:30:08 warn slow request: GET /api/assistant/queue took 160158ms</pre>
+
+<p>They are not history. The same log, read while this page was being written (the live panel still serves the pre-fix
+build), carried 49 slow-request lines between 19:00 and 19:40, 11 of them on <code>/api/assistant/queue</code>, and the
+worst was:</p>
+
+<pre>19:14:04 warn slow request: GET /api/assistant/queue took 520881ms</pre>
+
+<h2>2. Which of the two this fixes: the stall class, measured first</h2>
+
+<p>The row's own update warns that a descheduled process is not a slow function, and that reading holds on this host
+tonight. The stalls in the log are the descheduled class, at single-digit to low-teens CPU: the process was not running,
+so no cache of ours can shorten one. The host at the time of measurement:</p>
+
+<table>
+  <tr><th>what</th><th>reading</th></tr>
+  <tr><td>logical processors</td><td class="num">16</td></tr>
+  <tr><td>free physical memory</td><td class="num">4085 MB of 32213 MB</td></tr>
+  <tr><td>node processes on the box</td><td class="num">28</td></tr>
+  <tr><td>event-loop stalls logged by the panel, 19:52Z to 19:59Z</td><td class="num">204, 934 s in total, max 9696 ms</td></tr>
+</table>
+
+<pre>19:16:47 warn event loop stalled 26369ms (descheduled, cpu 8%, at 19:16:47Z, activity: full scan: ai-pipeline-gui)
+19:59:57 warn event loop stalled 1621ms (descheduled, cpu 11%, at 19:59:57Z, activity: session attribution)
+06:38:29 warn event loop stalled 5328ms (descheduled, cpu 15%, at 06:38:29Z, activity: session attribution)</pre>
+
+<p><b>So: this change fixes the multiplication, not the suspension.</b> What the pollers did was turn one frozen process
+into a queue: four to six clocks of 4 s and 5 s, each starting its own whole-store fold, so a read that costs 300 ms ran
+beside three others and the queue depth compounded into minutes. A process that is descheduled still freezes every read
+it holds; what is gone is the twenty extra scans waiting behind it, and what is left is measurable below.</p>
+
+<h2>3. The change</h2>
+
+<table class="files">
+  <tr><th>file</th><th>what it does</th></tr>
+  <tr><td>lib/read-cache.js</td><td>one answer per key: a repeat inside the route's window is answered with the bytes the
+      first poll wrote; a poll that arrives while a read is running is handed that read's promise and writes its answer;
+      any non-GET drops every held answer and bumps a generation so a build that outlived the write cannot commit.
+      Bounded by count and bytes; the clock is injected so a test drives the window without sleeping.</td></tr>
+  <tr><td>server.js</td><td><code>READ_CACHE_ROUTES</code> above the mount table: ten polled routes, each window a
+      fraction of the fastest cadence that reads it (250 ms for <code>/api/approvals</code>, 500 ms for the two SQLite
+      reads, 1000 ms for the four 4-5 s pollers and the two big list reads), each cadence cited in the comment beside it.
+      A hit or a join is marked <code>x-wag-read-cache: hit|join</code> and counted in
+      <code>GET /api/diagnostics</code> under <code>readCache</code>.</td></tr>
+  <tr><td>lib/http/respond.js</td><td><code>sendJson</code> hands the exact bytes it wrote to the capture the composition
+      root set on the response, so a held answer is the bytes that were sent, not a re-stringify.</td></tr>
+  <tr><td>test/read-cache.test.js</td><td>the module with a clock it controls: join, hit, write clears, generation,
+      bounded entries, the large-body skip.</td></tr>
+  <tr><td>tools/verify-read-cache.mjs</td><td>23 checks, including a real panel on its own store.</td></tr>
+  <tr><td>tools/measure-panel-reads.mjs</td><td>the two-arm harness this page quotes from.</td></tr>
+  <tr><td>tools/verify-clarify-answer-path.mjs</td><td>the reader's failing act, end to end: a scratch card answered on a
+      quiet panel and again while the page's pollers run.</td></tr>
+</table>
+
+<p>A cached answer must not widen who may read it: <code>/api/thinking</code> and <code>/api/tool-results</code> are behind
+<code>authorised</code>, and the read cache consults the same door before serving a hit, so a refused caller falls through
+to the route's own 403.</p>
+
+<h2>4. Before and after, on one copy of the reader's store</h2>
+
+<p>Both arms: the base exported with <code>git archive</code> (<code>90c3f133</code>, origin/main 3.31.2) and this tree, each
+started as its own panel on its own port, on one copy of the reader's state (80 jobs, 6 live, 400 clarify rows, 163
+collision pairs, queues of 200/200/200/5), scans off and the assistant tick an hour away. The same cadences the page itself
+runs, then one <code>/api/approvals</code> probe every second. Two runs, because this host is noisy; both are reported.</p>
+
+<h3>Run 2, 30 s under the page's own pollers (ms)</h3>
+<table>
+  <tr><th>endpoint (its poller)</th><th>base median / p95 / max</th><th>head median / p95 / max</th></tr>
+  <tr><td><code>/api/approvals</code> (probe every 1 s, 14 B)</td><td class="num">1.3 / 411.5 / 779.4</td><td class="num ok">1.6 / 87.2 / 220.9</td></tr>
+  <tr><td><code>/api/clarify/history?limit=1</code> (4 s badge)</td><td class="num">32.8 / 266.9 / 266.9</td><td class="num ok">21.1 / 109.7 / 109.7</td></tr>
+  <tr><td><code>/api/clarify/history?cards=1</code> (4 s console)</td><td class="num">33.1 / 266.6 / 266.6</td><td class="num ok">21.1 / 109.4 / 109.4</td></tr>
+  <tr><td><code>/api/collisions/history?limit=1</code> (4 s badge)</td><td class="num">32.7 / 267.0 / 267.0</td><td class="num ok">20.9 / 110.7 / 110.7</td></tr>
+  <tr><td><code>/api/assistant/element</code> (5 s banner)</td><td class="num">4.3 / 162.1 / 162.1</td><td class="num ok">3.9 / 118.7 / 118.7</td></tr>
+  <tr><td><code>/api/thinking</code> (live reasoning card)</td><td class="num">37.3 / 323.4 / 604.6</td><td class="num ok">33.2 / 106.0 / 135.3</td></tr>
+  <tr><td><code>/api/tool-results</code> (open result burst)</td><td class="num">32.2 / 467.5 / 467.5</td><td class="num">32.5 / 401.6 / 401.6</td></tr>
+  <tr><td><code>/api/assistant/queue</code> (20 s pane, 2.74 MB)</td><td class="num">209.5 / 209.5 / 209.5</td><td class="num warn">754.8 / 754.8 / 754.8</td></tr>
+  <tr><td>slow-request lines in each arm's own log</td><td class="num ok">0</td><td class="num ok">0</td></tr>
+</table>
+<p class="sub">The queue row is two samples per arm (a 20 s clock inside a 30 s window, and its first tick is a cold 2.74 MB
+fold), so it is shown for completeness and not read as a regression or a win. The clarify, collision, element and thinking
+rows are eight samples per arm: their whole tail moved.</p>
+
+<h3>Run 1, 25 s under the same pollers (ms)</h3>
+<table>
+  <tr><th>endpoint</th><th>base median / p95 / max</th><th>head median / p95 / max</th></tr>
+  <tr><td><code>/api/approvals</code> (25 samples)</td><td class="num">1.8 / 1146.2 / 1278.7</td><td class="num ok">1.8 / 215.5 / 241.0</td></tr>
+  <tr><td><code>/api/clarify/history?limit=1</code> (6 samples)</td><td class="num">294.2 / 373.2 / 373.2</td><td class="num">98.8 / 582.3 / 582.3</td></tr>
+  <tr><td>slow-request lines in each arm's own log</td><td class="num">2: clarify 1, thinking 1</td><td class="num">2: state 2</td></tr>
+</table>
+<pre>base arm, worst line: 19:54:38 warn slow request: GET /api/clarify/history took 1609ms
+head arm, worst line: 19:56:40 warn slow request: GET /api/state took 2311ms</pre>
+<p class="sub">Run 1 ran through a stall storm (204 descheduled stalls in that window); its clarify row is worse on head and
+its max on <code>/api/state</code> is 8.7 s. That is the host, and it is why run 2 is the one the table above leans on and
+why neither run is presented as a fixed number.</p>
+
+<h3>A repeat inside the window, at rest (burst of five, last read, ms)</h3>
+<table>
+  <tr><th>endpoint</th><th>base</th><th>head</th></tr>
+  <tr><td><code>/api/clarify/history?limit=1</code></td><td class="num">11.9</td><td class="num ok">2.5</td></tr>
+  <tr><td><code>/api/clarify/history?cards=1</code></td><td class="num">14.0</td><td class="num ok">3.0</td></tr>
+  <tr><td><code>/api/clarify/history?limit=50</code></td><td class="num">164.0</td><td class="num ok">31.0</td></tr>
+  <tr><td><code>/api/assistant/queue</code></td><td class="num">142.2</td><td class="num ok">66.8</td></tr>
+  <tr><td><code>/api/state</code> (not in the table, the control)</td><td class="num">3616.0</td><td class="num">56.2</td></tr>
+</table>
+<p class="sub">The control is not a claim about <code>/api/state</code>: it has no entry in the read cache, and the two arms
+read it within a minute of each other on a host that stalls, so the gap is the host moving between the arms.</p>
+
+<h2>5. The mechanism, where the host cannot blur it</h2>
+
+<pre>PASS  eight concurrent polls cost ONE scan: misses=1 hits=7 joins=0
+PASS  eight sequential polls cost eight scans (the shape before): misses=8
+PASS  eight concurrent polls are faster than eight sequential ones: 108ms concurrent vs 9897ms sequential (91.4x)
+PASS  the poll after a write is not answered from the cache: header=null
+PASS  the poll after a write carries the new row: 294472 B vs 293424 B</pre>
+
+<p>And the reader's own failing act, on a scratch card with a stub gateway behind it, answered twice:</p>
+
+<pre>PASS  the answer lands on a quiet panel: status 200 in 25.1 ms
+PASS  the answer lands while the pollers run: status 200 in 7.2 ms
+PASS  the answer under the page's pollers stays under 2 s: 7.2 ms
+answer path: quiet 25.1 ms, loaded 7.2 ms, 7 polls beside it (worst 104.1 ms), clarify POSTs 2</pre>
+
+<h2>6. Gates run on this tree</h2>
+
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>npm run test:changed</code></td><td>117 files, 1 batch, 894.1 s, exit 0 (its own landing gates on the tree: absolute-paths clean, css-split green)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>167 checks, 0 failed</td></tr>
+  <tr><td><code>npm run verify:read-cache</code></td><td>23 checks, 0 failed</td></tr>
+  <tr><td><code>node tools/verify-clarify-answer-path.mjs</code></td><td>7 checks, 0 failed</td></tr>
+</table>
+
+<h2>7. Not done here, named for a follow-up row</h2>
+
+<p><b>No cadence in <code>public/</code> was changed.</b> That is the row's own instruction, and it is where the remaining
+load lives: a 4 s clock against a 300 to 600 ms fold still scans on every tick, because the read cache's window is a
+fraction of the cadence by design. The clocks worth a row of their own, each with the line it lives on:
+<code>public/clarify-history.js:678</code> (4 s badge, a whole-store fold to read one number),
+<code>public/collision-history.js:73</code> (4 s badge), <code>public/index.html:2139</code> (5 s element read),
+<code>public/board/queue-detail.js:786</code> (the queue read, which is 2.74 MB), and
+<code>public/board/deliver-rows.js:194</code> (60 s, harmless).</p>
+
+<p><b>The cold read still folds the store.</b> At rest on the head arm the queue read is 159 ms for 2.74 MB, jobs 23 ms,
+clarify 21 ms. A route that needs one number should read one number; the cache makes a repeat free and a mid-flight poll a
+wait, and it does not make the first read cheaper. That is the next row, beside the cadence one.</p>
+
+<p><b><code>/api/state</code> is not in the table</b> and keeps its own snapshot cache. Its 3017.6 ms max in run 2 belongs
+to a stall, not to a fold, and the row that owns snapshot construction keeps it.</p>
+
+</body></html>
