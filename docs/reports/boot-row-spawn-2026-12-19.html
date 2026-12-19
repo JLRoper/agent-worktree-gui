@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1288 - the boot's row scans: one process a row, not three</title>
+<style>
+  :root { color-scheme: dark; --bg:#12151b; --panel:#181d26; --line:#2a3240; --ink:#dfe6f2; --dim:#9aa7bb; --good:#7bd88f; --warn:#f0c674; --bad:#f08a8a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 72px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; border-top: 1px solid var(--line); padding-top: 18px; }
+  .sub { color: var(--dim); margin: 0 0 22px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card b { display: block; font-size: 25px; line-height: 1.1; }
+  .card span { color: var(--dim); font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.6px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 9px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: #0d1015; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  pre { background: #0d1015; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); } .dim { color: var(--dim); }
+  ul { padding-left: 20px; } li { margin: 4px 0; }
+  .note { border-left: 3px solid var(--warn); padding: 2px 0 2px 14px; color: var(--dim); margin: 14px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1288 - the boot's row scans: one process a row, not three</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261219_0150_ASSISTANT-3_bootSRemainingLongPoleRowScansSpawnCost</code>, the commit this page lands with (<code>5ebcef9</code>), measured against <code>origin/main</code> <code>5b0a8400</code> (package.json 3.30.0) on 2026-12-19. One boot pass per side, same probe, one frozen copy of the panel's own state.</p>
+
+<div class="cards">
+  <div class="card"><b class="good">438 -> 296</b><span>git processes in one boot pass (165 row scans, the same frozen state both sides)</span></div>
+  <div class="card"><b class="good">2.66 -> 1.79</b><span>git processes per row scan; the row's own share 2.17 -> 1.05</span></div>
+  <div class="card"><b class="good">-50.2%</b><span>row block, summed over 165 scans: 443,388 ms -> 220,933 ms (a second pair: -44.3%)</span></div>
+  <div class="card"><b>548 / 548</b><span>rows on the board after the pass, both sides: the boot still draws every row</span></div>
+</div>
+
+<h2>1. What the row asked, and what was done</h2>
+<p>The row is spawn-bound: bootMs 101,156, row scans 610,407 ms summed over 250 scans, meta 136,981 ms, remote 33 ms. A fast scan was paying three git processes: <code>status</code> (the row's own working tree), <code>log -1 %cI</code> (the commit's date) and <code>rev-list --left-right --count</code> (the count against the row's base). Two of those three are properties of the PROJECT's refs, not of the row's working tree, and the reader's direction was to batch the per-row pool jobs so 250 scans do not pay 250 spawns.</p>
+<p>This change reads those two facts ONCE per project, in the pool, before the row block reads its rows:</p>
+<ul>
+  <li><code>for-each-ref refs/heads</code> with <code>%(objectname)%09%(ahead-behind:&lt;base ref&gt;)</code>, one process per base ref, gives every branch's tip and its count against that base;</li>
+  <li><code>log --no-walk --ignore-missing --format=%H%x09%cI</code>, one process per project, gives the date of every head the rows hold.</li>
+</ul>
+<p>Each row's scan then reads its own <code>status</code> and takes the count and the date from that project answer, keyed by the sha its own <code>status</code> just reported. A branch that moved between the two reads is read the slow way; a row with no branch, an unresolvable base, a refused queue, a failed job or a one-row project falls back to its own reads. The meta job is untouched.</p>
+
+<h2>2. The arithmetic: three processes a row becomes one</h2>
+<table>
+  <tr><th>where a process goes</th><th class="n">before</th><th class="n">after</th></tr>
+  <tr><td>the row's own <code>status</code></td><td class="n">165</td><td class="n">165</td></tr>
+  <tr><td>the row's own <code>log -1</code> and <code>rev-list</code>, not served by the worker cache</td><td class="n">193</td><td class="n">0</td></tr>
+  <tr><td>the project's facts, one job per project (19 projects at 2 processes, fleet-kafka's four base refs at 5)</td><td class="n">0</td><td class="n">43</td></tr>
+  <tr><td>meta (2), locals (1) and the base-ref probe (1), per project, unchanged</td><td class="n">80</td><td class="n">80</td></tr>
+  <tr><td>rows that read their own tree or their own count anyway (a released tree, a branch that moved)</td><td class="n">0</td><td class="n">8</td></tr>
+  <tr><th>total git processes, measured by the pool's own counter</th><th class="n">438</th><th class="n">296</th></tr>
+</table>
+<p class="dim">The rows' own share is 2.17 processes per scan before and 1.05 after (358 and 173 processes over 165 scans). The floor is one <code>status</code> per row: the working tree is the one read a batch cannot share, and it is also the half that must not change.</p>
+
+<h2>3. The measurement</h2>
+<p>Two runs per side, interleaved, over ONE frozen copy of the panel's state (<code>projects.json</code>, <code>tree-cache.json</code> hashed <code>43b8c67b983c267b</code>, <code>tiers.json</code>), so base and branch walked the same 20 projects and the same 436 trees rather than two different hours. The base is a <code>git archive</code> of <code>origin/main</code> in a scratch folder, instrumented with the same three-line spawn counter this change adds (no behaviour change), so both sides are counted by the same code.</p>
+<table>
+  <tr><th>one boot pass</th><th class="n">base, pair A</th><th class="n">this branch, A</th><th class="n">base, pair B</th><th class="n">this branch, B</th></tr>
+  <tr><td>row scans (identical both sides)</td><td class="n">165</td><td class="n">165</td><td class="n">165</td><td class="n">165</td></tr>
+  <tr><td>git processes</td><td class="n">439</td><td class="n">296</td><td class="n">438</td><td class="n">296</td></tr>
+  <tr><td>git processes per row scan</td><td class="n">2.661</td><td class="n">1.794</td><td class="n">2.655</td><td class="n">1.794</td></tr>
+  <tr><td>row block, summed over the scans (ms)</td><td class="n">443,388</td><td class="n">220,933</td><td class="n">687,246</td><td class="n">382,856</td></tr>
+  <tr><td>one row scan (ms, summed / scans)</td><td class="n">2,687</td><td class="n">1,339</td><td class="n">4,165</td><td class="n">2,320</td></tr>
+  <tr><td>bootMs (wall)</td><td class="n">66,582</td><td class="n">37,763</td><td class="n">102,563</td><td class="n">62,863</td></tr>
+  <tr><td>meta, summed (ms)</td><td class="n">61,554</td><td class="n">65,449</td><td class="n">95,081</td><td class="n">89,431</td></tr>
+  <tr><td>rows on the board after the pass</td><td class="n">n/a</td><td class="n">n/a</td><td class="n">548</td><td class="n">548</td></tr>
+</table>
+<p>The spawn count is exact and it does not move between runs: 438 and 439 before, 296, 296 and 296 after. The row block falls by half in both pairs (-50.2% and -44.3%). The wall clock fell by 43.3% and 38.7%, and that is the number to read with suspicion, not the one to lead with: this box is shared and, in pair B, each side had 9 to 10 seconds of it not running the process at all (section 4).</p>
+<p class="note">The row's own figure for the landed tree was bootMs 101,156 with 250 scans. This state has 20 projects and 165 scans today (the fleet shrank since that reading); pair B's base reproduced the same shape at bootMs 102,563. The per-scan figures are the comparable unit, and both sides paid the same 165 scans.</p>
+
+<h2>4. Was a slow scan a slow scan, or a parked one?</h2>
+<p>The row asked to check the descheduling before optimising it. The probe carries the panel's own sampler (<code>lib/loop-lag.js</code>), which labels a gap by the CPU the process spent inside it: <code>descheduled</code> means the process did not run, <code>loop-pause</code> means it did.</p>
+<table>
+  <tr><th>one boot pass</th><th class="n">base A</th><th class="n">branch A</th><th class="n">base B</th><th class="n">branch B</th></tr>
+  <tr><td>descheduled stalls, and their ms</td><td class="n">9 / 5,162</td><td class="n">7 / 3,926</td><td class="n">14 / 8,928</td><td class="n">12 / 10,184</td></tr>
+  <tr><td>loop pauses (real synchronous work), and their ms</td><td class="n">12 / 7,832</td><td class="n">7 / 4,048</td><td class="n">12 / 12,034</td><td class="n">10 / 6,385</td></tr>
+  <tr><td>worst single gap</td><td class="n">2,859 ms</td><td class="n">1,578 ms</td><td class="n">2,227 ms</td><td class="n">2,657 ms</td></tr>
+</table>
+<p>So a boot on this host is both: 8 to 16 percent of its wall clock is the host not running the process, and 11 to 19 percent is genuine synchronous work. The live panel shows the same shape in the same hour, from its own log at <code>~/.wag/logs/server.out.log</code>:</p>
+<pre>18:32:37 warn event loop stalled 30002ms (descheduled, cpu 5%, activity: full scan: agent-worktree-gui)
+18:32:50 warn event loop stalled 12583ms (descheduled, cpu 11%, activity: full scan: agent-worktree-gui)
+18:33:05 warn event loop stalled 15209ms (descheduled, cpu 5%, activity: full scan: agent-worktree-gui)</pre>
+<p>A 30 second stall at 5 percent CPU is the host suspending the process, not a scan that took 30 seconds. That is why this row is proved on the count of processes and on the row block's summed time, both of which move on both sides of the comparison, rather than on one bootMs reading.</p>
+
+<h2>5. What a row still returns, and row 1283's property</h2>
+<p>Nothing about the row's shape changes. <code>test/boot-budget.test.js</code> reads the same two fixtures twice, once with the project's facts and once without, and asserts the rows are <code>deepEqual</code>, including a dirty row with one modified file and one untracked file: the working tree is still read by the row's own <code>status</code>. It also asserts the process counts exactly (one <code>status</code> with the batch, <code>status + log + rev-list</code> without, one <code>for-each-ref</code> plus one <code>log</code> for a project of any size) and that a batch computed for a sha the row no longer holds is refused in favour of the row's own <code>rev-list</code>.</p>
+<p>Row 1283's property, a row drawn before its remote answer arrives, is covered by <code>test/boot-rows-before-answers.test.js</code>: the boot reads rows at fast depth and decorates them when the answers land, and a project whose remote never answers does not hold another project's answers. That file is untouched by this change and green with it, and the probe leaves 548 of 548 rows on the board: 165 read, 271 deferred by the per-project cap, the rest from the cache.</p>
+
+<h2>6. What changed</h2>
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr><td><code>lib/scan.js:131</code></td><td><code>countFor</code>: a row's count comes from the project's facts when the fact was computed for the sha the row's own <code>status</code> reported; otherwise the row's own <code>rev-list</code>.</td></tr>
+  <tr><td><code>lib/scan.js:151</code></td><td><code>projectRowFacts</code>: one <code>for-each-ref</code> per base ref plus one <code>log --no-walk</code> per project, answering every branch's tip and count and every head's date.</td></tr>
+  <tr><td><code>lib/scan.js:199</code>, <code>:330</code></td><td><code>scanWorktree</code> takes the batch from its context and uses it for the date and the count only; every other field is still its own read.</td></tr>
+  <tr><td><code>lib/pool.js:223</code></td><td><code>rowFacts</code>: the facts job, keyed per project so two passes coalesce, reserved like the meta so a full row queue cannot defer it.</td></tr>
+  <tr><td><code>lib/pool.js:60</code>, <code>:314</code></td><td>The spawn counter: every git a worker reports up, in <code>stats()</code>, so a change to the process count is measurable instead of argued about.</td></tr>
+  <tr><td><code>lib/scan-worker.js:75</code></td><td>The <code>facts</code> job in the worker: the reads happen off the loop that starts them, like the meta and the locals.</td></tr>
+  <tr><td><code>lib/scheduler-passes.js:133</code>, <code>:408</code></td><td><code>rowFactsFor</code> and its one call before a project's row block. Best effort: a refusal, a failure, an unresolvable ref or a single row leaves every row reading its own git.</td></tr>
+  <tr><td><code>lib/scheduler-lifecycle.js:981</code></td><td>The batch rides in the scan context; nothing else about the read changes.</td></tr>
+  <tr><td><code>test/boot-budget.test.js</code></td><td>Exact process counts, the same row either way (clean and dirty), a stale batch refused, one facts job per project block, a refused job leaving rows unbatched, a one-row project paying no facts job.</td></tr>
+</table>
+
+<h2>7. What was deliberately not changed</h2>
+<ul>
+  <li><b>The per-project meta job.</b> The row said to keep it unless the measurement said otherwise, and it does not: meta summed 61,554 and 95,081 ms before against 65,449 and 89,431 ms after, which is inside this box's run to run noise, at 2 processes per project against the row block's 358.</li>
+  <li><b>What a row returns.</b> The row draw, the verdict, the dirty and untracked counts and the decoration path are the same code; only the two derived numbers are shared.</li>
+  <li><b>The boot's row cap and backlog.</b> 165 read and 271 deferred per pass, the same cap the base used.</li>
+  <li><b>The worker cache in <code>lib/scan.js</code>.</b> The immutable date cache and the 30 second count cache stay, and a batched date is seeded into them, so a later read of the same head in the same worker pays nothing either.</li>
+</ul>
+
+<h2>8. Evidence, and how to reproduce it</h2>
+<p>The probe is <code>tools/bench-boot.mjs</code> with three deliberate differences, run from each tree's <code>tools/</code> as a scratch file (not committed, the way row 1283's probe-boot.mjs was not): <code>bootMode: "full"</code> so the row block is live (a cached boot reads no rows at all: measured 0 scans, 436 deferred), <code>pool.spawns</code> printed, and <code>lib/loop-lag.js</code> wired with its CPU labels. <code>WAG_HOME</code> points at the frozen state copy, and <code>--config</code> at the same <code>config.json</code> for both sides.</p>
+<pre>node tools/probe-boot-1288.mjs --home &lt;frozen state&gt; --config &lt;config.json&gt; --json</pre>
+<p>The numbers above are the JSON it printed, recorded per run: pair A at 18:22 and 18:25, pair B at 18:40 and 18:42. The base tree is <code>git archive origin/main</code> (a commit, not a worktree) with the three-line spawn counter added to <code>lib/pool.js</code> so the before number is counted by the same code as the after.</p>
+<p>Gates on this branch: <code>npm run test:changed</code> (322 files, 1,319 s: 1 red, in <code>test/worktree-naming.test.js</code>, a "taken directory is a 409" case that passes when that file is run alone and whose code this change does not touch), <code>npm run verify:row-chips</code> (167 checks, 0 failed; a first run failed on a screenshot of an element that kept moving and passed on the rerun), and the focused files named in section 5, green. <code>npm run test:full</code> was not run: the repository's ceiling is twenty minutes and the full suite is 591 files at concurrency 4, so it would be cancelled unanswered; the 322 files that ran are every test that names or imports the files this change touches. <b>What would falsify this:</b> a spawn count per boot that does not fall, a row block that does not fall while the scan count is held, or a row whose fields differ when read with the batch. None of the three happened here.</p>
+<p class="dim">Frozen at this branch's tip. A later main is a new measurement, never an edit to this page.</p>
+</main>
+</body>
+</html>
