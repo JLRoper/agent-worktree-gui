@@ -25,10 +25,18 @@
 //
 //   node tools/capture-turn-pool.mjs                          # docs/assets/turn-pool/*.png
 //   node tools/capture-turn-pool.mjs --out <dir> --json <f>   # elsewhere, and the readback for a report to cite
-//   node tools/capture-turn-pool.mjs --root <dir>             # boot ANOTHER checkout (the before/after pair)
+//   node tools/capture-turn-pool.mjs --root <dir>             # boot ANOTHER checkout (the AFTER half of a pair)
+//   node tools/capture-turn-pool.mjs --before <dir>           # and the BEFORE half: the same fixture on a checkout
+//                                                             # that does not carry the change (git archive origin/main)
+//
+// THE BEFORE HALF IS PART OF THIS PROOF, not a picture taken by hand: the two figures are worth nothing without the bar
+// they replaced, so `--before` boots the same seeded store on an older checkout, asserts that bar carried ONE unnamed
+// rate ("0.1/s over 75s", no turn figure at all), and photographs it at the widths the after half is measured at. It is
+// skipped, and said to be skipped, when no --before is given - a pair of pictures with only an after in it is not a
+// comparison.
 //
 // Exits 2 when there is no Playwright on the machine, so "not photographed" can never read as green.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { loadPlaywright } from "./browser.mjs";
 import { makeGateway } from "./reset-harness.mjs";
@@ -42,6 +50,9 @@ const opt = (name, dflt) => {
 const OUT = path.resolve(process.cwd(), opt("--out", "docs/assets/turn-pool"));
 const JSON_OUT = opt("--json", "");
 const ROOT = opt("--root", process.cwd());
+// THE CHECKOUT THE BAR USED TO BE (git archive origin/main, unpacked): when given, the run photographs the pair and
+// asserts the old bar's own shape as well. Never required: the after half is the proof, the before half is the control.
+const BEFORE = opt("--before", "");
 mkdirSync(OUT, { recursive: true });
 
 const pw = loadPlaywright();
@@ -137,7 +148,7 @@ const ok = (label, pass, said = "") => {
 };
 
 // ---- one sandbox: a seeded store, a stub gateway, the panel, the page ------------------------------------------
-async function sandbox({ name, cards, runs }) {
+async function sandbox({ name, cards, runs, root = ROOT }) {
   const dir = path.join(process.cwd(), `.shots-turn-pool-${name}-${Date.now()}`);
   mkdirSync(path.join(dir, "logs"), { recursive: true });
   writeFileSync(path.join(dir, "logs", "jobs.json"), `${JSON.stringify({ version: 1, savedAt: new Date().toISOString(), jobs: cards })}\n`, "utf8");
@@ -147,7 +158,7 @@ async function sandbox({ name, cards, runs }) {
   gateway.state.runs = runs;
   const panel = await startPanel({
     dir,
-    root: ROOT,
+    root,
     config: {
       worktreeSeconds: 3600,
       midSeconds: 3600,
@@ -216,9 +227,73 @@ const READ_HEADER = () => {
   };
 };
 
+// WHAT THE READBACK MAY SAY ABOUT A TREE. The version a checkout carries is a label a reader can compare with the one
+// printed in each picture's own title line; the FOLDER on this machine is not a thing a reader can open, and
+// tools/absolute-paths.mjs refuses a drive-letter path in a new landing (an allow entry is for frozen records, never the
+// route a new one takes). A commit sha would be a moving label here - the readback is committed after the tree it
+// measured - so the version is the whole label, and the pictures carry the same one.
+const describeTree = (dir) => {
+  try {
+    return { version: JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")).version || null };
+  } catch {
+    return { version: null };
+  }
+};
+
 const browser = await pw.chromium.launch();
-const report = { at: new Date().toISOString(), root: ROOT, cases: {} };
+const report = { at: new Date().toISOString(), root: describeTree(ROOT), before: BEFORE ? describeTree(BEFORE) : null, cases: {} };
 try {
+  // ---- CASE 0: THE BAR THIS LANDING REPLACED (only when --before names an older checkout) ------------------------
+  if (!BEFORE) {
+    console.log("skip  no --before checkout given, so the pair's before half was not photographed");
+  } else {
+    const cards0 = seed();
+    const box0 = await sandbox({ name: "before", cards: cards0, runs: runsFor(cards0), root: BEFORE });
+    try {
+      const context = await browser.newContext({ viewport: { width: 1920, height: 1000 }, deviceScaleFactor: 2 });
+      await context.addInitScript(() => {
+        try {
+          if (localStorage.getItem("wtgui.header.review") === null) localStorage.setItem("wtgui.header.review", "1");
+        } catch {
+          /* storage refused: the page runs the module's own default */
+        }
+      });
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on("pageerror", (e) => pageErrors.push(String(e)));
+      await page.goto(box0.panel.base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      // The old page has no pool and no #stream-writes, so the thing to wait for is its one served rate.
+      await page.waitForFunction(
+        () => typeof state !== "undefined" && Boolean(state.stats && state.stats.eps && state.stats.eps.current),
+        null,
+        { timeout: 45_000 },
+      );
+      await page.waitForTimeout(700);
+      const before0 = await page.evaluate(READ_HEADER);
+      report.cases.before = { vw: before0.vw, context: before0.context, state: before0.state, spark: before0.spark, controlsRows: before0.controlsRows, controlsH: before0.controlsH, barH: before0.barH, version: await page.evaluate(() => (document.getElementById("config-line")?.textContent || "").trim()) };
+      console.log(JSON.stringify({ version: report.cases.before.version, context: before0.context?.text }, null, 2));
+      // 1. ONE RATE, UNNAMED: the number a reader took for model speed, with nothing in the bar saying what it counts.
+      ok("the old bar printed one rate and never said what it counts", /\/s over \d+s/.test(before0.context?.text || "") && !/row writes/i.test(before0.context?.text || ""), before0.context?.text || "no line");
+      // 2. NO PROVIDER FIGURE AT ALL: the element this landing adds did not exist on that page.
+      ok("...and the old bar carried no turn figure", before0.pace === null && before0.writes === null, before0.pace ? before0.pace.text : "neither element exists");
+      // 3. THE PICTURES THE PAIR IS READ FROM, at the width the after half is measured at, and at the narrow one.
+      await page.locator(".controls").screenshot({ path: path.join(OUT, "00-before-controls-1920.png") });
+      for (const w of [1760, 1600, 1440]) {
+        await page.setViewportSize({ width: w, height: 1000 });
+        await page.waitForTimeout(400);
+        const h = await page.evaluate(READ_HEADER);
+        report.cases.before[`w${w}`] = { context: h.context, controlsRows: h.controlsRows, controlsWrapped: h.controlsWrapped, barH: h.barH, vw: h.vw };
+        ok(`at ${w}px the old line says what it said at 1920`, /\/s over \d+s/.test(h.context?.text || ""), h.context?.text || "no line");
+        if (w === 1440) await page.locator(".controls").screenshot({ path: path.join(OUT, "00-before-controls-1440.png") });
+      }
+      ok("no page errors on the old bar", pageErrors.length === 0, pageErrors.join(" | "));
+      report.cases.before.pageErrors = pageErrors;
+      await page.close();
+    } finally {
+      await box0.stop();
+    }
+  }
+
   // ---- CASE A: several live runs, then a slow one settles -----------------------------------------------------
   const cardsA = seed();
   const boxA = await sandbox({ name: "moves", cards: cardsA, runs: runsFor(cardsA) });
