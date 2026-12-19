@@ -1,0 +1,231 @@
+{
+  "tree": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\45d0702a\\tree",
+  "cases": [
+    {
+      "label": "on the build the tab loaded, no chip is up",
+      "ok": true,
+      "detail": "no chip"
+    },
+    {
+      "label": "the served build changed without a restart",
+      "ok": true,
+      "detail": "585659675d0d -> 517653fe7ed2"
+    },
+    {
+      "label": "the chip is drawn when the served build changes under the page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "the chip names BOTH builds",
+      "ok": true,
+      "detail": "a newer panel build is ready (3.26.0 58565967 -> 3.26.0 517653fe)"
+    },
+    {
+      "label": "an unheld chip carries no Reload held badge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "an unheld chip is not held and not pinned",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Reload is enabled: nothing is holding it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no Force reload while nothing is held",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "the unheld chip sits in its corner",
+      "ok": true,
+      "detail": "x 16"
+    },
+    {
+      "label": "the unheld status is polite, not an alert",
+      "ok": true,
+      "detail": "status/polite"
+    },
+    {
+      "label": "the chip goes to its HELD face",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "the badge carries the two words",
+      "ok": true,
+      "detail": "reload held"
+    },
+    {
+      "label": "and draws them in capitals",
+      "ok": true,
+      "detail": "uppercase"
+    },
+    {
+      "label": "the sentence says the same thing with a capital",
+      "ok": true,
+      "detail": "a newer panel build is ready (3.26.0 58565967 -> 3.26.0 517653fe). Reload held by the unsent draft in the New agent prompt (41 characters). Send or clear it, then press Reload."
+    },
+    {
+      "label": "the held status is an ALERT, not a quiet status",
+      "ok": true,
+      "detail": "alert/assertive"
+    },
+    {
+      "label": "the sentence NAMES the box that holds the draft",
+      "ok": true,
+      "detail": "a newer panel build is ready (3.26.0 58565967 -> 3.26.0 517653fe). Reload held by the unsent draft in the New agent prompt (41 characters). Send or clear it, then press Reload."
+    },
+    {
+      "label": "and how much text it is protecting",
+      "ok": true,
+      "detail": "41 characters"
+    },
+    {
+      "label": "Reload is disabled while the draft is unsent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "the way through the hold is on the chip",
+      "ok": true,
+      "detail": "Force reload"
+    },
+    {
+      "label": "the chip is PINNED, not left in the corner",
+      "ok": true,
+      "detail": "chip x 31 y 77"
+    },
+    {
+      "label": "the box holding the draft is ringed",
+      "ok": true,
+      "detail": "solid"
+    },
+    {
+      "label": "the ring is drawn",
+      "ok": true,
+      "detail": "solid rgb(210, 153, 34)"
+    },
+    {
+      "label": "the pinned chip sits ABOVE the box",
+      "ok": true,
+      "detail": "chip bottom 147 vs box top 159"
+    },
+    {
+      "label": "and it is aligned to the box's left edge",
+      "ok": true,
+      "detail": "chip x 31 vs box 31"
+    },
+    {
+      "label": "the box was on screen for the pin (the reader's own case)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "pressing the disabled Reload does nothing at all",
+      "ok": true,
+      "detail": "navigate"
+    },
+    {
+      "label": "Force asks, naming the draft it would lose",
+      "ok": true,
+      "detail": "Force reload and lose the unsent draft? The unsent draft text in this page is lost."
+    },
+    {
+      "label": "a dismissed confirm reloads nothing",
+      "ok": true,
+      "detail": "navigate"
+    },
+    {
+      "label": "clearing the draft lets the hold go, and the chip comes back to its corner",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "and the ring leaves the box",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Reload is enabled again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "pressing Reload takes the new build",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "the navigation is a reload, not a fresh open",
+      "ok": true,
+      "detail": "reload"
+    },
+    {
+      "label": "the tab now runs the build the panel was serving",
+      "ok": true,
+      "detail": "517653fe7ed2 vs 517653fe7ed2"
+    },
+    {
+      "label": "with the tab on the served build, no chip is up",
+      "ok": true,
+      "detail": "false"
+    },
+    {
+      "label": "the no-meta page really carries no build meta",
+      "ok": true,
+      "detail": "2 metas stripped"
+    },
+    {
+      "label": "and no asset carries ?v= either",
+      "ok": true,
+      "detail": "meta '', tagged 0"
+    },
+    {
+      "label": "the chip says the tab did not name its build",
+      "ok": true,
+      "detail": "this tab did not name the build it loaded; the panel serves 3.26.0 517653fe. Press Reload to start from a build this page can see."
+    },
+    {
+      "label": "and names the build the panel serves",
+      "ok": true,
+      "detail": "this tab did not name the build it loaded; the panel serves 3.26.0 517653fe. Press Reload to start from a build this page can see."
+    },
+    {
+      "label": "Reload is offered, not held",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no hold is invented on a page with nothing drafted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "mode auto does NOT reload a page whose baseline it cannot prove",
+      "ok": true,
+      "detail": "navigate/navigate"
+    }
+  ],
+  "errors": [],
+  "builds": {
+    "servedBefore": "585659675d0d",
+    "servedAfter": "517653fe7ed2"
+  },
+  "shots": "docs/assets/update-chip-held",
+  "dialogs": [
+    {
+      "type": "confirm",
+      "message": "Force reload and lose the unsent draft? The unsent draft text in this page is lost."
+    }
+  ],
+  "checks": {
+    "checks": 42,
+    "failures": 0
+  }
+}
