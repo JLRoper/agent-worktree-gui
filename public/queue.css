@@ -139,6 +139,22 @@
    agent's name and loses the tail of this sentence. */
 .as-qpane .as-task-agent .as-task-agent-where { flex: 0 1 auto; min-width: 0; font-size: 9.5px; color: var(--dimmer); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-qpane .as-task-agent .pill { font-size: 9px; line-height: 1.5; padding: 0 5px; }
+/* WHAT THIS SESSION COST AND TOOK (queue row 1285), on the agent's own line and in ONE element: `~$0.42 · 12m`. The
+   figures come from the run's own record (the gateway's recorded cost, and the turn's start to end), so the row adds
+   no rate of its own; the token count and the words "gateway estimate" live in the title= rather than here, because
+   the row is one line and a count of tokens is not what a reader scans it for. It keeps its natural width (never
+   squeezed, never wrapped) and sits left of the run chip, which stays the line's last element (#410). */
+.as-qpane .as-task-agent .as-task-agent-cost { flex: 0 0 auto; font-family: var(--mono); font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+/* THE FIGURES MUST NOT EAT THE AGENT'S NAME. The session row is one line of packed items, and the thread was the only
+   one that could give: at the 480 px float the two new figures pushed it from a readable `agent-worktree-gui:wtgui-...`
+   down to four characters. The run chip is the one item whose content is ALSO in its own title= (the whole run id, and
+   the verdict it means), so it shares the squeeze with the thread rather than leaving the thread to absorb all of it. It
+   keeps its place as the line's last element and its own ellipsis; only its share of the squeeze is new. */
+.as-qpane .as-task-agent .as-task-agent-run { flex: 0 1 auto; min-width: 76px; }
+/* THE TASK'S TALLY, under the session rows it sums. `flex: 1 0 100%` is what puts it on a line of its own inside the
+   facts block whatever the agent count is, indented with that block rather than under the mark. It is a quiet figure:
+   the money the sessions above it have spent, marked "so far" until the row is done. */
+.as-qpane .as-task-tally { flex: 1 0 100%; margin: 1px 0 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--dim); white-space: nowrap; }
 .as-qpane .as-task-meta { margin: 0; gap: 0 8px; font-size: 10px; color: var(--dim); }
 .as-qpane .as-task-pipeline { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 4px; }
 /* THE INITIATIVE AND PIPELINE CHIPS ride the meta line now (queue row 1009), after the run budget. They travel as
