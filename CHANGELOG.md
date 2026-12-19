@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.26.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.27.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1202 releases from v0.1.0 (2026-10-20) to v3.26.3 (2026-12-18), 4151 commits between the tags. Every release is anchored by an
+1203 releases from v0.1.0 (2026-10-20) to v3.27.0 (2026-12-18), 4158 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.27.0 — 2026-12-18 · 7 commits
+
+[`3086207`](https://github.com/JLRoper/agent-worktree-gui/commit/30862070a6a7ea8a73c9de87bbfcbbc44af27d75) · [compare v3.26.3...v3.27.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.26.3...v3.27.0)
+
+### Added
+
+- feat(update-check): a held reload names its draft and pins to the box that holds it ([`cbff7a9`](https://github.com/JLRoper/agent-worktree-gui/commit/cbff7a9392537155828e7e270fb5a918770a914f))
+
+### Docs & tests
+
+- docs: render the changelog - 1202 releases ([`8db3c41`](https://github.com/JLRoper/agent-worktree-gui/commit/8db3c41b7e1beb803f04b4ce1767ad54beb49442))
+- docs(report): the held reload chip, proved in a browser, with its five captures (row 1275) ([`0aeb489`](https://github.com/JLRoper/agent-worktree-gui/commit/0aeb489e31e9e575cd03efb218c5b4850e2bf974))
+- docs(report): the gate table names the inherited reds, and the ledger carries no machine path ([`4252115`](https://github.com/JLRoper/agent-worktree-gui/commit/4252115e1de0de9024a2804427be7e60e2d6b2a9))
+
+### Other
+
+- chore(absolute-paths): record the two records row 1273 landed (row 1276) ([`82e835b`](https://github.com/JLRoper/agent-worktree-gui/commit/82e835bf35a8aa9a4bbc037a20f5255618edbc8c))
+- chore(css): re-measure the split pin for the chip's seven rules, on top of row 1276's re-pin ([`9d05c9c`](https://github.com/JLRoper/agent-worktree-gui/commit/9d05c9c4499230fb47838d37b033d4ed5be468fc))
+- chore: 3.27.0 - the version this landing carries ([`3086207`](https://github.com/JLRoper/agent-worktree-gui/commit/30862070a6a7ea8a73c9de87bbfcbbc44af27d75))
 
 ## v3.26.3 — 2026-12-18 · 3 commits
 
