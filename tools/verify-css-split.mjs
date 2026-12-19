@@ -600,10 +600,15 @@ export const ACCEPTED_EDITS = [
     by: "2.11.1, row 978 - the queue title on its own line",
   },
   {
+    // ROW 1284 put the title back on the head's first row, immediately after the status chip, and made it the head's
+    // flexible item: `flex: 1 1 auto` with `min-width: 0` so it wraps inside its own box instead of running under the
+    // five action presses, which are a sibling column and never shrink. The clamp is GONE - the reader asked for the
+    // second line and for as many lines as a very long title needs - and the 13px/1.2 type is row 978's own. One
+    // declaration block changed, so this is row 978's receipt carried forward to the rule as row 1284 left it.
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
-    now: "flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "2.11.1, row 978 - the queue title on its own line",
+    now: "flex:1 1 auto;display:block;min-width:0;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
+    by: "3.29.2, row 1284 - the title on the card's first row, wrapping before the presses",
   },
   {
     sel: ".as-qpane .as-task-wait",

@@ -539,12 +539,14 @@ test("a long project name never touches the meta line, and the fold keeps the fi
   assert.match(foldOf(html), /files lib\/a\.js, lib\/b\.js, public\/c\.js, test\/d\.test\.js…/, "the first four files and the ellipsis");
 });
 
-// ---- the head: the state in a word, the row's own hover text, and what it is waiting on -----------
-// T1.1 (queue row 978): the head is IDENTITY only - the mark, the row number and ONE state chip - because the 2.6.3
-// audit measured row 971's title at 120px of 575px with the chips beside it on the head. The title has its own line
-// and everything else the state cannot say (the tree status, the budget, a ready wait, a lane, a hold) is on the
-// meta line under it. This pins the markup; the geometry at a 480px float is measured by tools/verify-queue-title.mjs.
-test("the full card's head is identity only: the title has its own line and the chips a meta line", () => {
+// ---- the head: the state in a word, the TITLE on its first row, and what it is waiting on -------
+// ROW 1284 moved the title off its own line and onto the head's first row, immediately after the state chip, where it
+// takes the row's spare width (`flex: 1 1 auto; min-width: 0` in public/queue.css) and WRAPS rather than running under
+// the five action presses - the presses are the card's own actions column, a sibling of the body that never shrinks.
+// So the head is identity, the state and the title; everything the state cannot say (the tree status, the budget, a
+// ready wait, a lane, a hold) stays on the meta line under it (queue row 978). This pins the markup; the geometry at
+// two widths is measured by tools/verify-queue-title.mjs.
+test("the full card's head carries the title on its first row, and the chips a meta line under it", () => {
   const { queueTaskHtml } = build();
   const title = "a title long enough that the second line is doing real work, not decoration";
   const html = queueTaskHtml(
@@ -561,12 +563,16 @@ test("the full card's head is identity only: the title has its own line and the 
     new Map(),
   );
   const head = /<div class="as-task-head">([\s\S]*?)<\/div>/.exec(html)[1];
-  assert.equal(head.includes("as-task-title"), false, "the title is not on the head line");
+  assert.ok(head.includes("as-task-title"), "the title is on the head line");
   assert.equal(head.includes("as-task-budget"), false, "the budget is not on the head line");
   assert.equal((head.match(/as-task-state\b/g) || []).length, 1, "exactly ONE primary state chip");
   assert.ok(head.includes('<b class="mono">#7</b>'), "the row number stays on the head");
-  // The title is the head's next sibling, in its own block, with the whole title in title=.
-  assert.match(html, /<\/div>\s*<span class="as-task-title" title="a title long enough[^"]*">a title long enough/);
+  // The title is the head's LAST item and starts immediately after the state chip, with the whole title in title=.
+  assert.match(head, /class="as-task-state is-queued"[^>]*>queued<\/span>[\s\S]*<span class="as-task-title" title="a title long enough[^"]*">a title long enough/, "the title follows the status chip");
+  assert.equal((head.match(/as-task-title/g) || []).length, 1, "the head draws the title once");
+  // The body's next block is the meta line: the title has no second copy on a line of its own.
+  assert.match(html, /<\/div>\s*<div class="as-task-meta-line">/, "the meta line follows the head");
+  assert.equal((html.match(/as-task-title/g) || []).length, 1, "one title on the whole card");
   const meta = /<div class="as-task-meta-line">([\s\S]*?)<\/div>/.exec(html);
   assert.ok(meta, "the meta line exists under the title");
   assert.match(meta[1], /class="as-task-meta" data-as-qtree title="PR #12 open">PR #12 open/, "the tree's landing is the labelled fact on it");

@@ -413,18 +413,22 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // attempt that FINISHED on a done one, where the newest link can be a cancelled duplicate (queue rows 1189, 1193).
     const list = Array.isArray(t.threads) && t.threads.length ? t.threads.filter(Boolean) : t.thread ? [t.thread] : [];
     const current = cardRunThread(t, list);
-    // THE HEAD, one piece of markup for both modes: the marker, the id and the state in a word. The FULL card stops
-    // there - the title has its own line under it and every chip has moved to the meta line (queue row 978, the
-    // 2.6.3 audit's T1.1: the title lost eighty percent of its width to the chips on the head). The COMPACT card
-    // keeps the title on the head, one line, because that card is read inside a fold where a second line is the
-    // height the fold does not have. The whole title is in title= either way; nothing here truncates the text, so a
-    // copy takes the title the queue holds.
+    // THE HEAD, one piece of markup for both modes: the marker, the id, the state in a word, and the TITLE.
+    // Queue row 1284 moved the title up here, immediately after the status chip, and made it the head's flexible
+    // item: at a wide width it sits on the first row beside the five action presses, and when it does not fit it
+    // wraps onto another line INSIDE its own box instead of running under them. THE PRESSES DID NOT MOVE - they are
+    // the card's own actions column (.as-task-actions, a sibling of the body), which never shrinks, so the title
+    // takes the squeeze and never the buttons. The two modes differ only in CSS: the compact card (the Initiatives
+    // tab's fold) cuts the title to one line, where the full card's wraps as many lines as it needs.
+    // Every chip stays on the meta line under the head (queue row 978), so the head is identity, state and title.
+    // The whole title is in title= either way; nothing here truncates the text, so a copy takes the title the queue
+    // holds.
     const titleHtml = `<span class="as-task-title" title="${esc(t.title)}">${esc(t.title)}</span>`;
-    const headHtml = (chips, withTitle = compact) => `<div class="as-task-head">
+    const headHtml = (chips) => `<div class="as-task-head">
               <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>
               <span class="as-task-state is-${esc(stateWord)}" title="${esc(queueStateTitle(t, compact))}">${esc(stateWord)}</span>
-              ${withTitle ? titleHtml : ""}
+              ${titleHtml}
               ${chips}
             </div>`;
     if (compact) {
@@ -581,7 +585,6 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         <div class="as-task-main">
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
             ${headHtml("")}
-            ${titleHtml}
             ${metaLine}
             <div class="as-task-facts">${agents}</div>
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
