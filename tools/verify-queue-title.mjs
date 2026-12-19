@@ -1,3 +1,12 @@
+// HARNESS: FROZEN EVIDENCE - the tree this records is 7fd2d32a (2.11.14), and it is NEVER run as a gate.
+// SUPERSEDED BY QUEUE ROW 1284. This file measured T1.1 (queue row 978): the queue row's title on its own 13px line
+// under the head, clamped to two lines, so the title stopped competing with the chips for width. Row 1284 moved the
+// title BACK onto the head's first row, immediately after the status chip, wrapping before the five action presses -
+// the arrangement asserted below no longer exists on any tree, and the live gate for the arrangement in force is
+// tools/verify-queue-title-row.mjs (npm run verify:queue-title-row). What is kept here is what this measured at
+// 7fd2d32a: the audit-shaped row at 106px and the plain row at 90px on that tree. Running it now fails by design, on
+// the title's own placement.
+//
 // T1.1 (queue row 978): the queue row's title on its own 13px line, clamped to two lines, and a meta line that
 // carries the state detail, the tree status and the budget - so the title stops competing with the chips for width.
 //

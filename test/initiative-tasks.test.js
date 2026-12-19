@@ -235,10 +235,9 @@ test("the queue and the Initiatives tab call ONE function, and the pane keeps no
 
 test("one row, one head: the compact card is the queue's card with the controls left out", () => {
   // No lane, no hold and no question on this row, so the two heads draw the SAME identity: that is what makes the
-  // compact card recognisable rather than merely similar. Since T1.1 (queue row 978) the full card's head is identity
-  // only and the title sits on its own line under it; the compact card keeps the title on the head, because a fold
-  // has no height for a second line. So the identity (mark, id, state) is compared, and each mode's title is pinned
-  // where its own layout puts it.
+  // compact card recognisable rather than merely similar. BOTH modes carry the title on the head (queue row 1284
+  // moved the full card's up there, immediately after the state chip); what differs is the CSS, since the compact
+  // card cuts the title to one line because a fold has no height for a second one, where the full card's wraps.
   const row = {
     id: 474,
     title: "Initiatives: draw the assistant's tasks with the queue's own card, and this title is long enough to be cut",
@@ -262,8 +261,9 @@ test("one row, one head: the compact card is the queue's card with the controls 
       .trim();
   assert.equal(identityOf(compact), identityOf(full), "the head's identity is one piece of markup, drawn by both modes");
   assert.ok(headOf(compact).includes('class="as-task-title"'), "the compact card keeps the title on its head, one line");
-  assert.equal(headOf(full).includes("as-task-title"), false, "the full card's title is not on the head");
-  assert.ok(full.includes(`<span class="as-task-title" title="${row.title}">`), "…it is on its own line under it, whole");
+  assert.ok(headOf(full).includes('class="as-task-title"'), "the full card carries the title on its head too (queue row 1284)");
+  assert.ok(full.includes(`<span class="as-task-title" title="${row.title}">`), "…whole, with the whole title in title=");
+  assert.equal((full.match(/as-task-title/g) || []).length, 1, "the full card draws the title once, not on a second line");
   assert.match(headOf(compact), /class="as-task-state is-queued" title="queued - not started; its queue is where it is started/, "the compact hover points at the queue, not a drag it does not have");
   assert.match(headOf(full), /class="as-task-state is-queued" title="queued . not started; drag the card to change its place/, "the queue's own card keeps the drag promise");
   assert.ok(headOf(compact).includes("as-task-mark is-queued"), "the marker is the queue card's own");

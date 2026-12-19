@@ -68,13 +68,15 @@
 .as-qpane .as-task-state.is-parked { color: #e0b341; background: #2a2418; border-color: #4a3d1f; }
 .as-qpane .as-task-state.is-ready { color: #8fd0c8; background: #122422; border-color: #244a44; }
 .as-qpane .as-task-state.is-done { color: #6fcf97; background: #12261a; border-color: #244a35; }
-/* THE TITLE'S OWN LINE (queue row 978, the 2.6.3 audit's T1.1). The audit measured row 971's title at 120px of 575px
-   at a 480px float, because the state word, the row number, the budget and the waiting-on chips all shared the head
-   with it. The head is identity only now and the title sits under it at 13px, taking the body's whole width and
-   clamped to TWO lines: a long title is readable in place instead of being cut to twenty characters. The whole of it
-   stays in title= (the renderer never truncates the text), and `overflow-wrap: anywhere` keeps a path-like title from
-   pushing the row sideways. */
-.as-qpane .as-task-title { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; font-size: 13px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+/* THE TITLE, ON THE HEAD'S FIRST ROW (queue row 1284, replacing row 978's own line for it). The head is
+   [mark][#id][STATUS][title][chips] and the title is the item that gives: `flex: 1 1 auto` with `min-width: 0`,
+   because a flex item's automatic minimum is its min-content width - without the zero the title pushes the row
+   sideways instead of wrapping, and a long one runs under the five action presses. The presses are the card's own
+   actions column, a SIBLING of this body, which never shrinks, so they keep the first row and their size at every
+   width. The title WRAPS and is NOT clamped: the reader asked for the second line, and for a very long title as many
+   lines as it needs. `overflow-wrap: anywhere` keeps a path-like title from pushing the row sideways, and the whole
+   of it stays in title= (the renderer never truncates the text). 13px and 1.2 line-height are row 978's own type. */
+.as-qpane .as-task-title { flex: 1 1 auto; display: block; min-width: 0; font-size: 13px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 /* THE META LINE (queue row 978). Everything the state word alone cannot say, on one line under the title: the ready
    wait and its distance behind main, the row it waits on, a hold, a question, the tree's own landing (its PR) and the
    run budget. It is one wrapping flex line, not a block, so a chip is never printed twice and the budget cannot take
