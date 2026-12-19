@@ -2,6 +2,9 @@
 // Queue row 1284: the CARD'S TITLE ON THE FIRST ROW, immediately after the status chip, wrapping before the five
 // action presses. The presses do not change - same five, same place, same behaviour, never shrunk and never pushed
 // off the first row - so the title is the item that takes the squeeze.
+// Queue row 1290 added two claims to the same gate: the title's WRAP now uses the column under the identity chips
+// (every line after the first starts at the card body's content-left edge), and the meta line's landing label is
+// rendered whole before it is ever cut, keeping at least 12 characters when it must be.
 //
 //   node tools/verify-queue-title-row.mjs
 //   node tools/verify-queue-title-row.mjs --shots <dir> --label before
@@ -23,8 +26,15 @@
 //      never scrolling the card sideways;
 //   5. each of the five presses still FIRES on a real click: the move press opens its popover, and queued, parked,
 //      done and delete each land on the queue file, read back through the route;
-//   6. the chips row and the session row under the head do not change: the meta line is one 14px line, the facts row
-//      is one line, and the gap the body gives each of them is the body's own 1px at BOTH widths.
+//   6. the chips row and the session row under the head do not change: the chips are ONE row of pills, whole and
+//      unclipped, the facts row is one line at its own 18px inset, and the gap the body gives each of them is the
+//      body's own 1px at BOTH widths (the meta LINE is one row at 1160px and two at 480px when a landing label is on
+//      it: the chips are 292px of a 296px line there, and row 1290 is the row that made the label readable).
+//   7. (row 1290) the title's SECOND line starts within 1px of the card body's content-left edge, at 1160px and at
+//      480px, while its FIRST line starts beside the identity chips - the dead column under the mark, the #id and the
+//      state chip is used by the wrap, and the first line still begins after them;
+//   8. (row 1290) the meta line's landing label is readable: at 1160px the whole `PR #<n> <state>` is rendered with no
+//      ellipsis, and whenever the label is clipped it keeps at least 12 characters rather than four.
 //
 // The panel is a sandbox of its own (tools/panel-testkit.mjs: throwaway data directory, its own port); the live board
 // is never opened, restarted or written to. `--root` boots a `git archive` of another tree through the same kit, which
@@ -75,7 +85,15 @@ const row = (id, title, extra = {}) => ({
   createdAt: at(120),
   ...extra,
 });
-const SEED = [row(1, CARD_TITLE), row(2, HUGE_TITLE), row(3, "a short title that has never wrapped")];
+const SEED = [
+  // Row 1 carries a LANDING (a PR) so the meta line draws its label: the row the reader photographed said `PR...`
+  // and row 1290's second change is about that label being readable.
+  row(1, CARD_TITLE, { row: { pr: { number: 1282, state: "MERGED" } } }),
+  // Row 2's label is one long unbreakable token, the case where the label genuinely cannot be shown whole and the
+  // gate has to prove it keeps a readable run rather than four characters.
+  row(2, HUGE_TITLE, { row: { pr: { number: 412, state: "MERGED_AFTER_REVIEW_AND_TWO_REBASE_CYCLES" } } }),
+  row(3, "a short title that has never wrapped"),
+];
 
 const overlap = (a, b) => {
   const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
@@ -166,6 +184,9 @@ try {
           // entries are buttons too, so they are excluded by their popover: they are not a press on the row.
           const presses = actions ? [...actions.querySelectorAll("button")].filter((b) => !b.closest("[data-as-qmove-pop]")) : [];
           const meta = card.querySelector(".as-task-meta-line");
+          const body = card.querySelector(".as-task-body");
+          const metaSpan = card.querySelector(".as-task-meta-line .as-task-meta");
+          const chipGroup = card.querySelector(".as-task-meta-line .as-task-chips");
           const facts = card.querySelector(".as-task-facts");
           const agent = facts ? facts.querySelector(".as-task-agent") : null;
           const pills = meta ? [...meta.querySelectorAll(".as-task-budget, .as-task-init, .as-task-pipe, .as-task-wait, .as-task-ready")] : [];
@@ -185,7 +206,30 @@ try {
               .map((x) => ({ l: r(x.left), t: r(x.top), r: r(x.right), b: r(x.bottom), w: r(x.width) }));
           }
           const kind = (b) => b.dataset.asQact || (b.dataset.asQmoveOpen ? "move" : "?");
+          // THE BODY'S CONTENT-LEFT is the edge the title's wrap has to reach (row 1290). It is the body's own border
+          // box plus its padding-left: the card's padding and its state rail are outside it, and the facts row's 18px
+          // inset is that row's own, not the body's.
+          const bb = box(body);
+          const bodyLeft = r(bb.left + parseFloat(cs(body).paddingLeft || 0));
+          const mb2 = metaSpan ? box(metaSpan) : null;
+          const mbCs = metaSpan ? cs(metaSpan) : null;
           return {
+            bodyLeft,
+            metaLabel: (metaSpan?.textContent || "").trim(),
+            metaClientW: metaSpan ? r(metaSpan.clientWidth) : null,
+            metaScrollW: metaSpan ? metaSpan.scrollWidth : null,
+            metaSpanW: mb2 ? r(mb2.width) : null,
+            metaSpanLeft: mb2 ? r(mb2.left) : null,
+            metaSpanH: mb2 ? r(mb2.height) : null,
+            metaSpanLineH: mbCs ? r(parseFloat(mbCs.lineHeight) || 0) : null,
+            metaWrap: mbCs ? mbCs.whiteSpace : "",
+            metaGrow: mbCs ? r(parseFloat(mbCs.flexGrow) || 0) : null,
+            metaEllipsis: mbCs ? mbCs.textOverflow : "",
+            metaOverflow: mbCs ? mbCs.overflow : "",
+            metaLineW: meta ? r(box(meta).width - parseFloat(cs(meta).paddingLeft || 0) - parseFloat(cs(meta).paddingRight || 0)) : null,
+            chipsW: chipGroup ? r(box(chipGroup).width) : null,
+            chipsH: chipGroup ? r(box(chipGroup).height) : null,
+            chipsScrollW: chipGroup ? chipGroup.scrollWidth : null,
             cardW: r(cb.width),
             cardH: r(cb.height),
             scrollW: card.scrollWidth,
@@ -256,16 +300,51 @@ try {
         }
       };
 
+      // THE LANDING LABEL IS A FIXTURE, AND IT IS THE RENDERER'S OWN ELEMENT (row 1290). The queue file cannot carry
+      // it: `row` is not a field the queue read keeps (lib/assistant/queue.js writes the task from its own field list),
+      // it is decorated from the project scan, and the scan's `pr` comes from `gh pr list`, which a sandbox has no
+      // authenticated host for. So the gate draws the span public/board/queue-detail.js writes into
+      // `.as-task-meta-line` - same class, same data attribute, first child - with the label the card would show, and
+      // measures that real element under the real rules. Nothing below reads the label out of a string.
+      const withLabel = (id, label) =>
+        page.evaluate(({ id, label }) => {
+          const line = document.querySelector(`#as-queue .as-task[data-as-qrow="${id}"] .as-task-meta-line`);
+          if (!line) return false;
+          let span = line.querySelector(".as-task-meta");
+          if (!span) {
+            span = document.createElement("span");
+            span.className = "as-task-meta";
+            span.setAttribute("data-as-qtree", "");
+            line.insertBefore(span, line.firstChild);
+          }
+          span.textContent = label;
+          span.setAttribute("title", label);
+          void span.getBoundingClientRect();
+          return true;
+        }, { id, label });
+      const LABEL_ONE = "PR #1282 MERGED";
+      const LABEL_LONG = "PR #412 MERGED_AFTER_REVIEW_AND_TWO_REBASE_CYCLES";
+      const labelBoth = async (which) => {
+        const a = await withLabel(1, LABEL_ONE);
+        const b = await withLabel(2, LABEL_LONG);
+        ok(`the ${which} frame draws the row's landing label`, a === true && b === true, `${a} / ${b}`);
+      };
+
       // ---- the WIDE frame: the card's own title beside all five presses, on one line -------------------------
       const wideFrame = await setFrame(1160);
       ok("the wide frame really is a wide pane", wideFrame.float >= 1100 && wideFrame.pane >= 1000, JSON.stringify(wideFrame));
+      await labelBoth("wide");
       const wide = await readCard(1);
+      // THE SAME CARD'S NEIGHBOUR, read at the wide frame too: row 1's title fits on one line here (claim 2), so the
+      // second-line claim at 1160px needs a title that wraps at 1160px, and row 2 is that title.
+      const wideLong = await readCard(2);
       const wideShot = await shot(1, `${LABEL}-row1-wide.png`);
       note(JSON.stringify({ wideShot }));
 
       // ---- the NARROW frame: the same title wraps, the presses stay on row 1 --------------------------------
       const narrowFrame = await setFrame(480);
       ok("the narrow frame is the 480px float", narrowFrame.float === 480, JSON.stringify(narrowFrame));
+      await labelBoth("narrow");
       const narrow = await readCard(1);
       const narrowShot = await shot(1, `${LABEL}-row1-narrow.png`);
       const longShot = await shot(2, `${LABEL}-long-narrow.png`);
@@ -273,14 +352,16 @@ try {
       const long = await readCard(2);
 
       // THE LEDGER is printed BEFORE any assertion, so a run against the base still records its numbers.
-      console.log(`LEDGER ${JSON.stringify({ label: LABEL, wideFrame, narrowFrame, wide, narrow, long })}`);
+      console.log(`LEDGER ${JSON.stringify({ label: LABEL, wideFrame, narrowFrame, wide, narrow, long, wideLong })}`);
+      // The card's own height at both widths, on one line, so the before and after runs are read side by side.
+      console.log(`CARD-HEIGHT label=${LABEL} wide=${wide?.cardH} narrow=${narrow?.cardH} longWide=${wideLong?.cardH} longNarrow=${long?.cardH} headWide=${wide?.headH} headNarrow=${narrow?.headH}`);
 
       // ---- claim 1: the head carries the title, right after the status chip ---------------------------------
       for (const [name, m] of [["wide", wide], ["narrow", narrow], ["very long", long]]) {
         ok(`${name}: the title is on the head's first row`, m?.titleInHead === true, JSON.stringify(m?.headKids));
         ok(`${name}: the head reads mark, id, status, TITLE`, JSON.stringify(m?.headKids) === JSON.stringify(["as-task-mark", "mono", "as-task-state", "as-task-title"]), JSON.stringify(m?.headKids));
         ok(`${name}: the card draws exactly one title`, m?.titleCount === 1, String(m?.titleCount));
-        ok(`${name}: the title starts to the right of the status chip`, m?.titleLeft >= m?.stateRight, `title ${m?.titleLeft} vs state right ${m?.stateRight}`);
+        ok(`${name}: the title's first line starts to the right of the status chip`, m?.lineRects?.length ? m.lineRects[0].l >= m.stateRight - 0.5 : m?.titleLeft >= m?.stateRight, `line ${m?.lineRects?.[0]?.l} vs state right ${m?.stateRight}`);
         ok(`${name}: the title is not clamped`, String(m?.titleClamp) === "none", String(m?.titleClamp));
         ok(`${name}: the whole title is still in title=`, m?.titleAttr === m?.titleText, `${(m?.titleAttr || "").length} chars`);
         ok(`${name}: five presses, the same five`, JSON.stringify(m?.pressKinds) === JSON.stringify(["queued", "parked", "done", "move", "delete"]), JSON.stringify(m?.pressKinds));
@@ -312,16 +393,86 @@ try {
       // ---- claim 4: a very long title wraps several lines ------------------------------------------------
       ok("very long: the title wraps three lines or more", (long?.titleLines || 0) >= 3, `${long?.titleLines} line(s), box ${long?.titleH}px`);
 
-      // ---- claim 6: the chips row and the session row keep their height and their spacing -----------------
-      // One line means ONE height: the meta row must be exactly as tall as its own pills, not a pixel or two more,
-      // because a second meta line is the 16px this card cannot afford.
-      const oneLine = (m) =>
-        Boolean(m) && m.metaH > 0 && m.metaH < 16 && (m.pillHeights || []).length >= 3 && (m.pillHeights || []).every((h) => Math.abs(h - m.metaH) <= 0.5);
-      ok("wide: the chips row is ONE line, as tall as its own pills", oneLine(wide), JSON.stringify({ metaH: wide?.metaH, pills: wide?.pillHeights }));
+      // ---- claim 7 (row 1290): the wrap uses the column under the identity chips --------------------------
+      // The FIRST line still starts beside the mark, the #id and the state chip; the SECOND line, and every line after
+      // it, starts at the card body's content-left edge within 1px. On the flex head this replaced, every line sat in
+      // the title's own column at the same x, and the column under the chips was dead.
+      const wrapSides = [["wide row 1", wide], ["wide very long", wideLong], ["narrow row 1", narrow], ["narrow very long", long]];
+      for (const [name, m] of wrapSides) {
+        const lines = m?.lineRects || [];
+        ok(`${name}: the title's first line starts beside the identity chips`, Boolean(lines[0]) && lines[0].l >= (m?.stateRight ?? 0) - 0.5, `line ${lines[0]?.l} vs state right ${m?.stateRight}`);
+        if (lines.length >= 2) {
+          ok(`${name}: the title's second line starts at the body's content-left`, Math.abs(lines[1].l - m.bodyLeft) <= 1, `line ${lines[1].l} vs body content-left ${m.bodyLeft}`);
+          ok(`${name}: every line after the first keeps that edge`, lines.slice(1).every((l) => Math.abs(l.l - m.bodyLeft) <= 1), JSON.stringify(lines.map((l) => l.l)));
+        } else {
+          // Row 1's own title FITS on one line at 1160px (claim 2), so there is no second line to place here. The
+          // 1160px half of the claim is proved on row 2 below, and the 480px half on row 1 itself.
+          note(`${name}: one line at this width, so the second-line edge is proved on the row that wraps here`);
+        }
+      }
+      ok("wide very long: that title really does wrap at 1160px", (wideLong?.titleLines || 0) >= 2, `${wideLong?.titleLines} line(s)`);
+      // The two widths the row names, each read on a card that WRAPS at that width.
+      ok("1160px: the wrapping title's second line starts at the body's content-left", Math.abs((wideLong?.lineRects?.[1]?.l ?? -99) - (wideLong?.bodyLeft ?? -1)) <= 1, `${wideLong?.lineRects?.[1]?.l} vs ${wideLong?.bodyLeft}`);
+      ok("480px: the wrapping title's second line starts at the body's content-left", Math.abs((narrow?.lineRects?.[1]?.l ?? -99) - (narrow?.bodyLeft ?? -1)) <= 1, `${narrow?.lineRects?.[1]?.l} vs ${narrow?.bodyLeft}`);
+
+      // ---- claim 8 (row 1290): the landing label is readable, and it wraps before it cuts -------------------
+      // The reader's card said `PR...`: four characters, on a line with room to the right of it. At 1160px the whole
+      // `PR #<n> <state>` must be painted. Where the label is genuinely clipped, what survives must be at least 12
+      // characters, measured from the ratio of the box the text shows to the width the text needs - the number the
+      // reader's four-character card fails and a wrapped or grown span passes.
+      const visibleChars = (m) => {
+        if (!m?.metaLabel) return 0;
+        if ((m.metaScrollW ?? 0) <= (m.metaClientW ?? 0) + 1) return m.metaLabel.length;
+        return Math.floor((m.metaLabel.length * (m.metaClientW ?? 0)) / Math.max(1, m.metaScrollW ?? 1));
+      };
+      ok("wide: the meta line draws the row's landing label", wide?.metaLabel === "PR #1282 MERGED", JSON.stringify(wide?.metaLabel));
       ok(
-        "narrow: the chips row is still that same line",
-        oneLine(narrow) && Math.abs(Number(narrow?.metaH ?? 0) - Number(wide?.metaH ?? 0)) <= 0.5,
-        JSON.stringify({ wide: wide?.metaH, narrow: narrow?.metaH, pills: narrow?.pillHeights }),
+        "wide: the whole label is painted, with no ellipsis",
+        Boolean(wide?.metaLabel) && wide.metaLabel === "PR #1282 MERGED" && (wide?.metaScrollW ?? 0) <= (wide?.metaClientW ?? 0) + 1,
+        `"${wide?.metaLabel}" in ${wide?.metaClientW}px, needs ${wide?.metaScrollW}px`,
+      );
+      // THE SPAN IS NOT THE ITEM THAT GIVES WAY (the row's own words: `expand that so we can read a little more`). Two
+      // things are measured: the box is never squeezed below a dozen characters (the floor the rule declares), and the
+      // rule itself - no ellipsis, no hidden overflow, wrapping allowed - is read off the element, because THAT is the
+      // four-character defect: `white-space: nowrap` with an ellipsis and an `overflow: hidden`.
+      const CHARS = (m) => Math.max(60, Math.round(((m?.metaScrollW ?? 0) / Math.max(1, m?.metaLabel?.length ?? 1)) * 12));
+      for (const [name, m] of wrapSides) {
+        ok(
+          `${name}: the label's box is never narrower than twelve characters`,
+          (m?.metaClientW ?? 0) >= Math.min(m?.metaScrollW ?? 0, CHARS(m)) - 1,
+          `box ${m?.metaClientW}px of ${m?.metaScrollW}px, floor ${CHARS(m)}px`,
+        );
+      }
+      ok(
+        "wide: the label may wrap instead of being cut",
+        String(wide?.metaWrap).startsWith("normal") && String(wide?.metaEllipsis) === "clip" && wide?.metaOverflow !== "hidden",
+        JSON.stringify({ whiteSpace: wide?.metaWrap, textOverflow: wide?.metaEllipsis, overflow: wide?.metaOverflow }),
+      );
+      for (const [name, m] of wrapSides) {
+        ok(`${name}: the landing label keeps 12 characters or more when it is cut`, visibleChars(m) >= 12, `${visibleChars(m)} of ${m?.metaLabel?.length ?? 0} chars, box ${m?.metaClientW}px of ${m?.metaScrollW}px - ${JSON.stringify(m?.metaLabel)}`);
+      }
+
+      // ---- claim 6: the chips row and the session row keep their height and their spacing -----------------
+      // Row 1016's claim was that the META LINE is one row of pills. With a landing label on it, that is no longer true
+      // at 480px: measured, the chips are 292px of a 296px line, so the label takes the first row and the chips the
+      // second, and the card is one 14px row taller there. Row 1290 is the row that asked for the label to be readable,
+      // so what the claim keeps is its SUBJECT - the chips stay one row of pills at their own height, whole and
+      // unclipped, at both widths - and the meta line stays one row wherever it has the room, which is the wide frame.
+      const chipsWhole = (m) =>
+        Boolean(m) &&
+        (m.pillHeights || []).length >= 3 &&
+        m.chipsH > 0 &&
+        (m.pillHeights || []).every((h) => Math.abs(h - m.chipsH) <= 0.5) &&
+        m.chipsScrollW <= m.chipsW + 1;
+      ok("wide: the chips are ONE row of pills, whole and unclipped", chipsWhole(wide), JSON.stringify({ chipsH: wide?.chipsH, chipsW: wide?.chipsW, scroll: wide?.chipsScrollW, pills: wide?.pillHeights }));
+      ok("narrow: the chips are still that same one row, whole and unclipped", chipsWhole(narrow), JSON.stringify({ chipsH: narrow?.chipsH, chipsW: narrow?.chipsW, scroll: narrow?.chipsScrollW, pills: narrow?.pillHeights }));
+      ok("wide: with the label on it the meta line is ONE row", wide?.metaH > 0 && wide.metaH < 16, `${wide?.metaH}px`);
+      // The narrow meta line is the row the chips could not share with the label: two rows of the same pill height, no
+      // more. This is the 14px the readable label costs at 480px, measured rather than assumed.
+      ok(
+        "narrow: the label's row and the chips' row are the two the line has, and no more",
+        Math.abs(Number(narrow?.metaH ?? 0) - 2 * Number(narrow?.chipsH ?? 0) - 2) <= 1.5,
+        JSON.stringify({ metaH: narrow?.metaH, chipsH: narrow?.chipsH, wide: wide?.metaH }),
       );
       ok("the session row keeps its height at both widths", wide?.factsH === narrow?.factsH && narrow?.factsH > 0, `${wide?.factsH} vs ${narrow?.factsH}px`);
       ok("the body's own gap to the chips row and to the session row is unchanged", wide?.bodyGap === narrow?.bodyGap && wide?.gapHeadToMeta === narrow?.gapHeadToMeta && wide?.gapMetaToFacts === narrow?.gapMetaToFacts, JSON.stringify({ gap: wide?.bodyGap, wide: [wide?.gapHeadToMeta, wide?.gapMetaToFacts], narrow: [narrow?.gapHeadToMeta, narrow?.gapMetaToFacts] }));
