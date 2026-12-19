@@ -17,21 +17,21 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v3.30.0 — 2026-12-19 · 5 commits
 
-[`618011f`](https://github.com/JLRoper/agent-worktree-gui/commit/618011f50d3e8d3b0b88a5596dd2d9bb5c897614) · [compare v3.29.3...v3.30.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.3...v3.30.0)
+[`95eccde`](https://github.com/JLRoper/agent-worktree-gui/commit/95eccde066bb9d30c096ea4c271aba3c4adbb869) · [compare v3.29.3...v3.30.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.3...v3.30.0)
 
 ### Added
 
-- feat(queue-card): draw each session's recorded cost and duration, and the task's own tally (row 1285) ([`e65aa02`](https://github.com/JLRoper/agent-worktree-gui/commit/e65aa029a28f98601982eccf583c6f5f6fbe91cb))
+- feat(queue-card): draw each session's recorded cost and duration, and the task's own tally (row 1285) ([`457b157`](https://github.com/JLRoper/agent-worktree-gui/commit/457b1576faafc8344a3316791a945b600dba1201))
 
 ### Docs & tests
 
 - docs: render the changelog - 1209 releases ([`0c76f84`](https://github.com/JLRoper/agent-worktree-gui/commit/0c76f84f5b5f2a998de11f089583744f1b215db7))
 - docs: render the changelog - 1209 releases ([`8a6c070`](https://github.com/JLRoper/agent-worktree-gui/commit/8a6c070e388472f51395415df71d255447d2a372))
-- docs(report): the session figures' before and after, against the records they read (row 1285) ([`ffc4df9`](https://github.com/JLRoper/agent-worktree-gui/commit/ffc4df99da7b3ae197cd512dca96743fe9a68830))
+- docs(report): the session figures' before and after, against the records they read (row 1285) ([`185098d`](https://github.com/JLRoper/agent-worktree-gui/commit/185098d41a44238bd734979ba8cb3f62f469e9d0))
 
 ### Other
 
-- chore: 3.30.0 - the version this landing carries ([`618011f`](https://github.com/JLRoper/agent-worktree-gui/commit/618011f50d3e8d3b0b88a5596dd2d9bb5c897614))
+- chore: 3.30.0 - the version this landing carries ([`95eccde`](https://github.com/JLRoper/agent-worktree-gui/commit/95eccde066bb9d30c096ea4c271aba3c4adbb869))
 
 ## v3.29.3 — 2026-12-19 · 3 commits
 
