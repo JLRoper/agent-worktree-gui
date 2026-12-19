@@ -122,3 +122,54 @@ test("a snapshot that cannot be built is counted and logged, never written half-
   assert.equal(metrics.writeErrors, 1);
   assert.equal(broken.chunks.filter((c) => c.startsWith("event: snapshot")).length, 0);
 });
+
+// Row 1273: the board bytes a lean reader is answered against are parsed ONCE, by the cache that built them, and the
+// transport hands that object through (`boardBaseline`). A caller holding only the bytes is still answered exactly
+// as before - the frame builder's own parse is the fallback - so nothing that worked stops working.
+test("the parsed board the server already had is handed to the frame builder, not just the bytes", async () => {
+  const lean = streamFake("/api/stream?shape=delta");
+  const parsed = { projects: [{ name: "a" }] };
+  const asked = [];
+  let seen = null;
+  handleStream(lean.req, lean.res, {
+    clients: new Set(),
+    boardText,
+    boardBaseline: (text) => {
+      asked.push(text);
+      return parsed;
+    },
+    snapshotText: () => "full-body",
+    snapshotFrame: ({ boardBody, board }) => {
+      seen = { boardBody, board };
+      return `event: snapshot\ndata: ${JSON.stringify({ boardBody, hasBoard: board === parsed })}\n\n`;
+    },
+    fullReady: () => true,
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(asked, [boardText()], "the cache is asked about the exact bytes this client was sent");
+  assert.equal(seen.boardBody, boardText());
+  assert.strictEqual(seen.board, parsed, "the frame builder is handed that object, not the bytes again");
+  assert.match(lean.chunks[1], /"hasBoard":true/);
+});
+
+test("a reader with no parsed board keeps the byte-for-byte contract", async () => {
+  const lean = streamFake("/api/stream?shape=delta");
+  const seen = [];
+  handleStream(lean.req, lean.res, {
+    clients: new Set(),
+    boardText,
+    snapshotText: () => "full-body",
+    snapshotFrame: ({ boardBody, board }) => {
+      seen.push({ boardBody, board });
+      return "frame";
+    },
+    fullReady: () => true,
+  });
+  await settle();
+  await settle();
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].boardBody, boardText(), "the bytes are still handed over");
+  assert.equal(seen[0].board, null, "and there is no parsed twin for a caller that keeps none");
+  assert.equal(lean.chunks[1], "frame");
+});

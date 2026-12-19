@@ -25,7 +25,7 @@ import { hasLinkedWorktrees } from "./lib/linked-worktrees.js";
 import { createSnapshotCache } from "./lib/snapshot-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
 // (lib/snapshot-delta.js). The first frame of a connection is unchanged - board, then the full snapshot.
-import { snapshotDelta, snapshotRowPrints, rowFingerprint } from "./lib/snapshot-delta.js";
+import { snapshotDelta, snapshotBaseline, snapshotRowPrints, rowFingerprint } from "./lib/snapshot-delta.js";
 // Every SSE frame goes out through this: a peer that has stopped reading must not leave frame after frame in the
 // heap (lib/sse-write.js). A stuck client is counted and dropped; EventSource reconnects and takes a fresh board.
 import { writeClientFrame } from "./lib/sse-write.js";
@@ -1320,10 +1320,13 @@ function boardTextFresh() {
 // else. The shape is per client - a tab that did not ask for `?shape=delta` still receives the full frame, exactly
 // as before - and a delta that would be bigger than the full frame falls back to it.
 //
-// `lastPushedText` is the baseline, kept as TEXT on purpose: the snapshot's rows are the store's own row objects and
-// the decorators (withTodos, withReview, withLiveAgents) write onto them, so an old snapshot OBJECT has already
-// changed by the next build. A string is the only stable record of what a client was actually sent.
-let lastPushedText = null;
+// `lastPushed` is what the last push left every client holding: the frame's TEXT plus the BASELINE the delta is
+// measured against (lib/snapshot-delta.js snapshotBaseline). The text is the stable record of what was actually sent;
+// the baseline is the comparison read out of that same state ONCE, at push time. Neither can be the snapshot object
+// itself: its rows are the store's own row objects and `stats` is the store's own stats object, so an old snapshot
+// has already changed by the next build (see the comment on `snapshotBaseline`). Keeping the baseline means the push
+// never parses the previous frame's megabytes again - row 1273's B(1).
+let lastPushed = null; // { text, baseline }
 
 // WHAT THE CLIENTS ALREADY HOLD, per row, keyed "project::path" (lib/snapshot-delta.js's own key). A row reaches a
 // tab by three routes - its own `row` frame, a drop, and a snapshot or delta frame - and every one of them records
@@ -1340,13 +1343,25 @@ function forgetRowPrint(project, rowPath) {
   clientRowPrints.delete(`${project}::${rowPath}`);
 }
 function rebaseRowPrints(snapshotValue) {
+  rebaseRowPrintsFrom(snapshotRowPrints(snapshotValue));
+}
+function rebaseRowPrintsFrom(prints) {
   // Wholesale, not merged: the frame this follows reached every tab, and a row the snapshot no longer has is a row no
   // tab should be told about again.
-  const now = snapshotRowPrints(snapshotValue);
   clientRowPrints.clear();
-  for (const [key, print] of now) clientRowPrints.set(key, print);
+  for (const [key, print] of prints) clientRowPrints.set(key, print);
 }
 
+const msSince = (startedAt) => Number(process.hrtime.bigint() - startedAt) / 1e6;
+
+// WHY THE PUSH'S OWN STRINGIFY IS NOT CHUNKED (measured, not assumed). Queue row 1273 asked for the full frame to go
+// through lib/json-chunks.js, on the premise that its serialization is one long turn. On a real 3.2 MB board
+// (131 projects, 658 rows, 80 job cards) the built-in's stringify is 10-17ms, while stringifyInChunks at an 8ms budget
+// writes the same bytes in 316-665ms - it stringifies every LEAF through JSON.stringify and awaits between them, so it
+// costs roughly twenty times the CPU of the one call it replaces. Chunking a 15ms turn that way would have made every
+// write spend ~0.4s of loop time instead of 15ms, so the push keeps the built-in's single call and the megabytes that
+// DO land in one turn are named by the log line below: the ~600ms snapshot BUILD, which is the next row's work. The
+// chunked writer stays where it pays: the cache rebuilds behind /api/state (server.js:1121, :1128).
 function broadcastSnapshot() {
   // Invalidate and DROP both memoised texts BEFORE building: this frame follows a write, and snapshot() must
   // reflect it. The drop is load-bearing for the pollers: the stale-while path answered the pre-write value to the
@@ -1359,14 +1374,36 @@ function broadcastSnapshot() {
   // board frame with no todo lines and no initiative chips until the full snapshot landed behind it (measured by
   // test/initiatives-route.test.js, which reads a board answer on purpose). Only the stringify is skipped: that was
   // always the megabytes, and it is what the guard below avoids.
+  const buildStartedAt = process.hrtime.bigint();
   const snap = snapshot();
+  const buildMs = msSince(buildStartedAt);
   if (!clients.size) return;
+  // THE BASELINE FIRST, from the same object the text is written from: the baseline compares against the row prints,
+  // and the ledger hands the same prints to the next push, so the rows are fingerprinted once instead of twice. This
+  // pass is not new work - it is the pass rebaseRowPrints() used to run at the end of every push - and it replaces
+  // the parse of the previous frame that used to happen here.
+  const baselineStartedAt = process.hrtime.bigint();
+  const rowPrints = snapshotRowPrints(snap);
+  const baseline = snapshotBaseline(snap, { rowPrints });
+  const baselineMs = msSince(baselineStartedAt);
+  // THE WRITE PATH'S ANSWER, and it must be current: this text is what a classic tab is sent and what the equality
+  // short-circuit below compares. (It is the built-in's single JSON.stringify - see the note above the function.)
+  const stringifyStartedAt = process.hrtime.bigint();
   const text = snapshotTextFresh();
+  const stringifyMs = msSince(stringifyStartedAt);
   // The state is byte-identical to the one every client already holds: there is nothing to say, and saying it would
   // cost a megabyte. (A write that changed nothing the board draws is common - a save of the same settings, a sweep
-  // that found no change.)
-  if (lastPushedText === text) return;
-  const delta = snapshotDelta(lastPushedText ? JSON.parse(lastPushedText) : null, snap, { printOf: clientRowPrints });
+  // that found no change.) The baseline is refreshed anyway: it is the same text, so the same state, and a later
+  // delta must be measured against the object that state has now.
+  if (lastPushed && lastPushed.text === text) {
+    lastPushed = { text, baseline };
+    return;
+  }
+  // THE PARSE THAT IS NOT HERE ANY MORE. This read `JSON.parse(lastPushedText)` - the whole previous frame, on the
+  // one event loop, on every write. `lastPushed.baseline` is that comparison, taken once when the frame was sent.
+  const deltaStartedAt = process.hrtime.bigint();
+  const delta = snapshotDelta(lastPushed ? lastPushed.baseline : null, snap, { printOf: clientRowPrints });
+  const deltaMs = msSince(deltaStartedAt);
   const leanFrame = delta ? `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: delta })}\n\n` : null;
   // A delta is only worth sending when it is smaller than the frame it replaces (an old baseline can make it larger);
   // past that the full frame is the cheaper answer for everyone, and it re-bases the next delta.
@@ -1381,28 +1418,42 @@ function broadcastSnapshot() {
     res.wagNeedsFull = false;
     writeClientFrame(res, fullFrame, { clients, metrics: streamMetrics });
   }
-  lastPushedText = text;
-  rebaseRowPrints(snap);
+  lastPushed = { text, baseline };
+  rebaseRowPrintsFrom(rowPrints);
+  // THE COST OF A PUSH, NAMED. Debug rather than info: this runs on every write site, and the panel's log is the
+  // reader's. `parse` stays in the line on purpose - it is 0 now, and a line that stopped naming it would leave the
+  // next reader guessing whether the parse came back.
+  logger.debug(
+    `push: build ${Math.round(buildMs)}ms baseline ${Math.round(baselineMs)}ms stringify ${Math.round(stringifyMs)}ms parse 0ms delta ${Math.round(deltaMs)}ms ` +
+      `${(text.length / 1048576).toFixed(2)}MB ${useDelta ? "delta" : "full"} to ${clients.size} tab(s)`,
+  );
 }
 
 // The lean reader's second frame: the board text it just received is the state it holds, so the frame is the
 // difference between that and the snapshot now. Built here because this file owns the snapshot; lib/http/transport.js
 // only writes what it is handed.
-function streamSnapshotFrameFor({ boardBody }) {
-  let board = null;
-  try {
-    board = JSON.parse(boardBody);
-  } catch {
-    board = null; // an unreadable board frame means "nothing applied" - the delta below then carries everything
+//
+// `board` is that state PARSED, and the transport hands it when the composition root has it (the board cache keeps the
+// parsed twin of the text it built). An attach therefore no longer parses a megabyte of its own frame; the parse
+// below is the fallback for a caller holding only the bytes.
+function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
+  let board = parsedBoard;
+  if (!board) {
+    try {
+      board = JSON.parse(boardBody);
+    } catch {
+      board = null; // an unreadable board frame means "nothing applied" - the delta below then carries everything
+    }
   }
   const snap = snapshot();
+  const baseline = snapshotBaseline(snap);
   const delta = snapshotDelta(board, snap) || { delta: true, generatedAt: snap.generatedAt };
   const frame = `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: delta })}\n\n`;
   // The baseline the NEXT push is measured against: the state this frame leaves the client in, kept as the text a
   // full frame would have sent. It costs the same stringify a classic attach has always paid (the board bytes are
   // already on the socket by now), and it is what keeps the first write after a page load from being answered with
   // "everything changed since the last push, which was hours ago".
-  lastPushedText = snapshotTextFresh();
+  lastPushed = { text: snapshotTextFresh(), baseline };
   // The tab that just attached holds this state; when it is the only tab, the ledger can follow it - which is what
   // keeps the first write after a page load to the one row it touched. With another tab open the ledger stays where
   // the last push left it, because a delta must never run ahead of the tab that is behind.
@@ -10093,7 +10144,7 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    if (route === "/api/stream") return handleStream(req, res, { clients, boardText, snapshotText, snapshotFrame: streamSnapshotFrameFor, metrics: streamMetrics, fullReady: () => bootPassFinishedAt > 0 });
+    if (route === "/api/stream") return handleStream(req, res, { clients, boardText, boardBaseline: (text) => boardCache.parsedText(text), snapshotText, snapshotFrame: streamSnapshotFrameFor, metrics: streamMetrics, fullReady: () => bootPassFinishedAt > 0 });
 
     return serveStatic(req, res, staticRoute, build);
   } catch (e) {

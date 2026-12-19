@@ -6,7 +6,7 @@
 // is only worth anything if that one holds.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { snapshotDelta, snapshotRowPrints } from "../lib/snapshot-delta.js";
+import { snapshotDelta, snapshotBaseline, snapshotRowPrints } from "../lib/snapshot-delta.js";
 
 const row = (path, extra = {}) => ({
   path,
@@ -198,4 +198,72 @@ test("a row the client already holds from its own row frame is not sent again", 
   const one = snapshotDelta(before, edited, { printOf: held });
   assert.equal(one.rows.length, 1);
   assert.equal(one.rows[0].row.todo.items[0].status, "done");
+});
+
+// ---- row 1273: the push keeps a BASELINE, and the previous frame is never parsed again --------------------------
+//
+// `snapshotBaseline` is the comparison read out of a snapshot ONCE, while it is still true. It exists because the
+// snapshot object cannot be kept: its rows are the store's own row objects and `stats` is the store's own stats
+// object, and the next build writes onto them. These cases hold the baseline to the answers the parsed frame gave,
+// and pin the one property the object could not give.
+
+test("a held baseline answers the same delta as the previous frame, byte for byte", () => {
+  const before = snapshot(
+    [
+      project("a", [row("/repos/a/one"), row("/repos/a/two")]),
+      project("b", [row("/repos/b/one")]),
+      project("gone", [row("/repos/g/one")]),
+    ],
+    { jobs: [{ id: "job_1", lines: [{ lid: 1, text: "one" }] }, { id: "job_2", lines: [{ lid: 1, text: "two" }] }] },
+  );
+  const baseline = snapshotBaseline(before);
+
+  // Every shape a push has to answer: one row moved, a project field and a pane moved, a row and a project arrived,
+  // a row and a project and a job left, and nothing moved at all.
+  const moved = JSON.parse(JSON.stringify(before));
+  moved.projects[0].worktrees[0].todo.items[0].status = "done";
+  const projectMoved = JSON.parse(JSON.stringify(before));
+  projectMoved.projects[0].activityAt = "2026-11-23T16:00:00.000Z";
+  projectMoved.settings = { threads: 9 };
+  const arrived = JSON.parse(JSON.stringify(before));
+  arrived.projects[1].worktrees.push(row("/repos/b/two"));
+  arrived.projects.push(project("c", [row("/repos/c/one")]));
+  const left = JSON.parse(JSON.stringify(before));
+  left.projects[0].worktrees = left.projects[0].worktrees.slice(0, 1);
+  left.projects = left.projects.filter((p) => p.name !== "gone");
+  left.jobs = [left.jobs[1]];
+  const quiet = JSON.parse(JSON.stringify(before));
+
+  for (const after of [moved, projectMoved, arrived, left, quiet]) {
+    const fromFrame = snapshotDelta(JSON.parse(JSON.stringify(before)), after);
+    const fromBaseline = snapshotDelta(baseline, after);
+    assert.equal(JSON.stringify(fromBaseline), JSON.stringify(fromFrame), "a baseline must not change a byte of the frame");
+  }
+  assert.equal(snapshotDelta(baseline, quiet), null, "nothing moved is still no frame");
+});
+
+test("a baseline is stable: a pane object the two builds share cannot hide a change", () => {
+  // server.js's snapshot carries `stats: store.stats` - the SAME object in every build. Held as the previous
+  // snapshot, it has already moved by the time it is compared and the change is invisible.
+  const before = snapshot([project("a", [row("/repos/a/one")])]);
+  const baseline = snapshotBaseline(before);
+  const sharedStats = before.stats;
+  sharedStats.scans = 8;
+  const after = { ...before, generatedAt: "2026-11-23T16:00:00.000Z", stats: sharedStats };
+  assert.equal(snapshotDelta(before, after), null, "the shared object compares equal to itself - the defect");
+  const delta = snapshotDelta(baseline, after);
+  assert.ok(delta, "the baseline remembers what the client was actually sent");
+  assert.equal(delta.stats.scans, 8);
+});
+
+test("an absent or unreadable baseline still gives a full frame", () => {
+  const after = snapshot([project("a", [row("/repos/a/one")])]);
+  const fromNull = snapshotDelta(null, after);
+  const fromUnreadable = snapshotDelta(undefined, after);
+  assert.equal(JSON.stringify(fromUnreadable), JSON.stringify(fromNull), "nothing to compare is the full delta, both ways");
+  assert.equal(fromNull.projects[0].added, true);
+  assert.equal(fromNull.rows.length, 1);
+  // A caller that hands a parsed frame but no ledger, and one that hands a baseline: the ledger rule is the same.
+  const held = snapshotRowPrints(after);
+  assert.equal(snapshotDelta(snapshotBaseline(after), after, { printOf: held }), null);
 });
