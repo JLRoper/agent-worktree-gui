@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 await import("../public/core/update-check.js");
-const { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE, chipControls, forceConfirm, FORCE_LABEL } = globalThis.wtUpdateCheck;
+const { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE, chipControls, forceConfirm, FORCE_LABEL, HELD_TAG, buildName, chipSentence, pinPlan } = globalThis.wtUpdateCheck;
 
 test("the setting is off / prompt / auto, and prompt is the default", () => {
   assert.deepEqual(MODES, ["off", "prompt", "auto"]);
@@ -240,4 +240,141 @@ test("the confirm names exactly what the force costs: the draft, the streaming t
     assert.doesNotMatch(message, /[\u2013\u2014]/, "no dash of any kind in the reader's own words");
   }
   assert.match(forceConfirm(), /Nothing is held now/, "the press that lands after the hold let go costs nothing");
+});
+
+// ---- the HELD state, in the reader's words ------------------------------------------------------
+// This is the state that stranded the reader: the build had moved, the composer still held text the
+// server already had, and the chip that could have told him said so in a dim line at the bottom-left of
+// the page. The sentence is therefore data, decided here, and the page half only applies it.
+
+test("a held chip names the box that holds the draft, the count, and both builds", () => {
+  assert.equal(HELD_TAG, "reload held", "the badge's own words; the stylesheet draws them in capitals");
+  assert.equal(buildName("b056eec7fe37", "3.25.0"), "3.25.0 b056eec7", "the release, then the short hash");
+  assert.equal(buildName("b056eec7fe37", ""), "b056eec7", "a tab that named no release still names its build");
+
+  const held = chipSentence({
+    hold: true,
+    reason: "drafting",
+    loaded: "b056eec7fe37",
+    served: "9a11c0de9a11",
+    loadedSemver: "3.25.0",
+    servedSemver: "3.26.0",
+    host: "the New agent prompt",
+    chars: 37,
+  });
+  assert.equal(
+    held,
+    "a newer panel build is ready (3.25.0 b056eec7 -> 3.26.0 9a11c0de). Reload held by the unsent draft in the New agent prompt (37 characters). Send or clear it, then press Reload."
+  );
+  assert.match(held, /the New agent prompt/, "the box is NAMED, not referred to as 'a draft'");
+  assert.match(held, /37 characters/, "how much is being protected is on the chip");
+  assert.match(held, /Send or clear it, then press Reload/, "the way out is on the chip, not in a hover panel");
+
+  const one = chipSentence({ hold: true, reason: "drafting", loaded: "aaaa1111", served: "bbbb2222", loadedSemver: "3.25.0", servedSemver: "3.26.0", host: "the reply to row 1275", chars: 1 });
+  assert.match(one, /\(1 character\)/, "one character is not '1 characters'");
+
+  const anon = chipSentence({ hold: true, reason: "drafting", loaded: "aaaa1111", served: "bbbb2222", loadedSemver: "3.25.0", servedSemver: "3.26.0", host: "", chars: 0 });
+  assert.match(anon, /Reload held by an unsent draft\./, "a draft with no box to name says so, with no empty brackets");
+  assert.doesNotMatch(anon, /\(\)/, "no empty parentheses");
+
+  const streaming = chipSentence({ hold: true, reason: "streaming", loaded: "aaaa1111", served: "bbbb2222", loadedSemver: "3.25.0", servedSemver: "3.26.0" });
+  assert.match(streaming, /Reload held by a turn that is still streaming/);
+  assert.match(streaming, /when the turn finishes/, "the reader is told the hold lifts on its own");
+  assert.doesNotMatch(streaming, /draft/, "nothing unsent is named when nothing is unsent");
+
+  const offered = chipSentence({ hold: false, reason: "prompt", loaded: "aaaa1111", served: "bbbb2222", loadedSemver: "3.25.0", servedSemver: "3.26.0" });
+  assert.equal(offered, "a newer panel build is ready (3.25.0 aaaa1111 -> 3.26.0 bbbb2222)");
+  assert.doesNotMatch(offered, /Reload held/, "an unheld chip never claims a hold");
+});
+
+test("every sentence the chip can say is free of em dashes and en dashes", () => {
+  const cases = [
+    chipSentence(),
+    chipSentence({ hold: true, reason: "drafting", loaded: "aaaa1111", served: "bbbb2222", host: "the New agent prompt", chars: 12 }),
+    chipSentence({ hold: true, reason: "drafting", loaded: "aaaa1111", served: "bbbb2222" }),
+    chipSentence({ hold: true, reason: "streaming", loaded: "aaaa1111", served: "bbbb2222" }),
+    chipSentence({ loadedKnown: false, served: "bbbb2222", servedSemver: "3.26.0" }),
+  ];
+  for (const sentence of cases) assert.doesNotMatch(sentence, /[\u2013\u2014]/, sentence);
+});
+
+// ---- a page with no build meta at all -----------------------------------------------------------
+// A shell older than the build meta carries no panel-build, and a hand-made page may carry none. Such a
+// page cannot prove which build it is running, so the one answer it must never get is "current": that is
+// how a tab sits on old bytes forever. It is offered the reload, and never given it by auto.
+
+test("a page with no meta is never told it is current, and never auto reloads", () => {
+  assert.deepEqual(reloadDecision({ loadedKnown: false, mode: "prompt" }), { action: "prompt", hold: false, reason: "unknown" });
+  assert.deepEqual(reloadDecision({ loadedKnown: false, mode: "auto" }), { action: "prompt", hold: false, reason: "unknown" }, "auto cannot take a reload it cannot prove is stale");
+  assert.deepEqual(reloadDecision({ loadedKnown: false, mode: "" }), { action: "prompt", hold: false, reason: "unknown" }, "a page with no setting behaves as prompt");
+  assert.deepEqual(reloadDecision({ loadedKnown: false, mode: "off" }), { action: "none", hold: false, reason: "off" }, "off still means off");
+
+  for (const mode of ["prompt", "auto"]) {
+    assert.deepEqual(reloadDecision({ loadedKnown: false, drafting: true, mode }), { action: "hold", hold: true, reason: "drafting" });
+    assert.deepEqual(reloadDecision({ loadedKnown: false, streaming: true, mode }), { action: "hold", hold: true, reason: "streaming" });
+    assert.deepEqual(reloadDecision({ loadedKnown: false, drafting: true, streaming: true, mode }), { action: "hold", hold: true, reason: "streaming" });
+  }
+  assert.deepEqual(reloadDecision({ versionChanged: true, loadedKnown: false, mode: "auto" }), { action: "prompt", hold: false, reason: "unknown" });
+
+  // The sentence says what the page does know, and offers the one act that would put it on a known build.
+  const sentence = chipSentence({ loadedKnown: false, served: "b056eec7fe37", servedSemver: "3.26.0" });
+  assert.equal(sentence, "this tab did not name the build it loaded; the panel serves 3.26.0 b056eec7. Press Reload to start from a build this page can see.");
+  assert.doesNotMatch(sentence, /current/, "never told it is current");
+});
+
+test("a known page is unaffected by the no-meta case: every old combination still returns its old answer", () => {
+  // The same matrix the earlier tests walk, asserted again through the explicit flag, so a future change
+  // to the unknown branch cannot quietly move a known page's decision.
+  for (const mode of MODES) {
+    for (const drafting of [false, true]) {
+      for (const streaming of [false, true]) {
+        for (const versionChanged of [false, true]) {
+          const withFlag = reloadDecision({ versionChanged, drafting, streaming, mode, loadedKnown: true });
+          const without = reloadDecision({ versionChanged, drafting, streaming, mode });
+          assert.deepEqual(withFlag, without, `loadedKnown true must be the identical act (${mode} ${drafting} ${streaming} ${versionChanged})`);
+        }
+      }
+    }
+  }
+});
+
+// ---- where the held chip sits -------------------------------------------------------------------
+// The pinning is the fix the reader asked for: the chip leaves the corner for the box that holds the
+// draft. The geometry is pure, so the browser half proves it is applied rather than invented.
+
+test("a held chip is pinned above the box, clamped into the window", () => {
+  const viewport = { width: 1440, height: 900 };
+  const chip = { width: 420, height: 44 };
+  const above = pinPlan({ host: { top: 600, left: 200, width: 600, height: 80 }, chip, viewport });
+  assert.deepEqual(above, { pinned: true, left: 200, top: 544, panelDown: false }, "bottom-left of the box, one margin above it");
+
+  const clamped = pinPlan({ host: { top: 600, left: 1200, width: 400, height: 80 }, chip: { width: 452, height: 44 }, viewport });
+  assert.equal(clamped.left, 976, "a box at the right edge pulls the chip back inside the window");
+  assert.equal(clamped.pinned, true);
+
+  const narrow = pinPlan({ host: { top: 600, left: 60, width: 400, height: 80 }, chip: { width: 2000, height: 44 }, viewport });
+  assert.equal(narrow.left, 12, "a chip wider than the window still starts at the margin");
+});
+
+test("no room above the box puts the chip below it, and the panel opens downward", () => {
+  const plan = pinPlan({ host: { top: 30, left: 100, width: 600, height: 80 }, chip: { width: 420, height: 44 }, viewport: { width: 1440, height: 900 } });
+  assert.deepEqual(plan, { pinned: true, left: 100, top: 122, panelDown: true });
+
+  const high = pinPlan({ host: { top: 20, left: 100, width: 600, height: 850 }, chip: { width: 420, height: 44 }, viewport: { width: 1440, height: 900 } });
+  assert.equal(high.top, 12, "a box with room neither above nor below pins the chip at the top margin rather than off screen");
+  assert.equal(high.panelDown, true, "and the release list opens downward so it is not clipped");
+});
+
+test("a box that is off screen sends the chip home instead of pinning it to nothing", () => {
+  const viewport = { width: 1440, height: 900 };
+  for (const host of [
+    { top: -400, left: 100, width: 600, height: 80 },
+    { top: 5000, left: 100, width: 600, height: 80 },
+    { top: 400, left: -900, width: 600, height: 80 },
+    { top: 400, left: 1500, width: 600, height: 80 },
+  ]) {
+    assert.deepEqual(pinPlan({ host, viewport }), { pinned: false, left: null, top: null, panelDown: false }, JSON.stringify(host));
+  }
+  assert.deepEqual(pinPlan({ host: null, viewport }), { pinned: false, left: null, top: null, panelDown: false }, "no box at all is the home corner");
+  assert.deepEqual(pinPlan(), { pinned: false, left: null, top: null, panelDown: false });
 });
