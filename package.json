@@ -48,6 +48,7 @@
     "verify:parent-line": "node tools/verify-parent-line.mjs",
     "verify:panel-boot": "node tools/panel-boot-audit.mjs --fail",
     "verify:snapshot-worker": "node tools/verify-snapshot-worker.mjs",
+    "verify:session-cost": "node tools/verify-session-cost.mjs",
     "verify:turnover-policy": "node tools/verify-turnover-policy.mjs",
     "verify:turn-input-scroll": "node tools/verify-turn-input-scroll.mjs",
     "verify:turn-submit-reveal": "node tools/verify-turn-submit-reveal.mjs",
