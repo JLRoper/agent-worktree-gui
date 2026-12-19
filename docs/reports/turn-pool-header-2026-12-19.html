@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>Row 1286 - provider speed has no honest number on the board, and now it has two</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  figure{ margin:16px 0 8px; }
+  figure img{ width:100%; height:auto; border:1px solid var(--rule); border-radius:8px; background:#0c0e11; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1286 - provider speed has no honest number on the board, and now it has two</h1>
+<p class="sub">agent-worktree-gui. Measured against <code>origin/main</code> at <code>5b0a8400</code> (package.json 3.30.0), on the live panel's own store and state reads of 2026-12-19, and on a sandbox panel booted from this branch (package.json 3.30.1) and from <code>git archive origin/main</code>. The live panel was serving the pre-landing build when the numbers below were read, and that is said where it matters.</p>
+
+<div class="cards">
+  <div class="card"><b>0.09/s</b><span>the board read this, and the reader read it as model speed</span></div>
+  <div class="card"><b>1.84/s</b><span>the same counter, later, on a busy board: 114 row writes in 61.84 s</span></div>
+  <div class="card"><b>2.6 s / 15.5 s</b><span>the provider's own median / p95 over 242 completed turn gaps, 8 live turns</span></div>
+  <div class="card"><b>0</b><span>what the bar said about the provider before this landing</span></div>
+</div>
+
+<h2>1. The number the reader read, and what it counts</h2>
+<p>The header's rate is <code>store.stats.rowEvents</code> through lib/eps-ring.js: the PANEL scanning its rows and rewriting them. It is a fleet number and it is a useful one, and it is not model throughput. The row measured the gap between the two readings of the same counter:</p>
+<table>
+  <tr><th>reading</th><th>window</th><th class="n">events</th><th class="n">per second</th></tr>
+  <tr><td>the quiet sample the row recorded</td><td>75.19 s</td><td class="n">7</td><td class="n">0.093</td></tr>
+  <tr><td>since the 05:30:23Z boot, at the same moment</td><td>2940 s</td><td class="n">13211</td><td class="n">4.49</td></tr>
+  <tr><td>this branch's live read, 07:17:52Z (the panel rebooted at 07:09:18Z)</td><td>61.84 s</td><td class="n">114</td><td class="n">1.84</td></tr>
+  <tr><td>the same live panel's since-boot average at 07:17:52Z</td><td>514 s</td><td class="n">2258</td><td class="n">4.39</td></tr>
+</table>
+<p>The chip now carries the word instead of relying on its hover: <code>row writes 1.8/s over 62s</code>. The since-boot total moved into the hover, with the sentence that the average includes the writes a boot itself makes, because that is exactly the number that inflated the 4.49/s reading.</p>
+<p class="muted">public/app.js:9341 <code>streamRateBits</code>, public/app.js:9239 <code>epsRateTitle</code>, public/index.html:84 <code>#stream-writes</code>.</p>
+
+<h2>2. The provider's own figure, pooled over the live runs</h2>
+<p>lib/turn-latency.js has measured a run's own cadence since row 1256: the interval from a tool result to the next tool call, with the gaps a person was inside kept out and counted separately. Per job it answers only after three gaps, which is honest on a card and useless on a bar, so this landing pools the same samples over the LIVE runs and serves one median, one p95 and the count of turns behind them.</p>
+<pre>export function poolTurnLatency(jobs, { minSamples = TURN_GAP_MIN_SAMPLES, limit = TURN_GAP_LIMIT } = {})
+  live    the live records read (isLiveJobStatus)
+  turns   how many of them closed at least one gap
+  samples the gaps pooled
+  medianMs, p95Ms, maxMs   null until minSamples, then nearest rank
+  note    "no completed turns in the window yet" | "N of 3 samples - no median or p95 yet" | null</pre>
+<p>It reuses <code>turnGapSamples</code> (lib/turn-latency.js:246), the extraction the per-card payload already used, so a card's median and the bar's median cannot come to rest on different samples. It is computed once, on the panel, from <code>Jobs#runningJobs()</code> - the same records the cards are drawn from - and it rides the snapshot body and every <code>job</code> / <code>jobs</code> frame, so the page prints what was measured and computes no percentile of its own.</p>
+<p>Read over the live panel's store at 07:18:40Z (80 records, 11 live, 8 of them with gaps):</p>
+<table>
+  <tr><th>figure</th><th class="n">value</th><th>rests on</th></tr>
+  <tr><td>median turn gap</td><td class="n">2,607 ms</td><td>242 gaps pooled across 8 of the 11 live runs</td></tr>
+  <tr><td>p95 turn gap (nearest rank)</td><td class="n">15,542 ms</td><td>the same 242 gaps</td></tr>
+  <tr><td>slowest pooled gap</td><td class="n">27,612 ms</td><td>the same 242 gaps</td></tr>
+  <tr><td>what the bar prints</td><td class="n" colspan="2"><code>turns median 3s &middot; p95 16s (242 gaps, 8 turns)</code></td></tr>
+</table>
+<p>A later read of the same live panel (18:13Z that day, 161 records, 8 live runs) found not one closed gap among the
+eight: the pool answered <code>live 8, turns 0, samples 0</code>, which the bar prints as
+<code>turns: no completed turns in the window yet</code>. That is the state a reader's own panel sits in between tool
+turns, and it is exactly why the figure is a sentence and not a zero: at that same moment the row-write counter read 6
+writes in 90.521 s (0.066/s, drawn <code>0.1/s</code>) while its since-boot average was 12.3/s (136,213 writes since
+07:18:56Z). One of those numbers describes the panel, and it is not the provider's.</p>
+<p class="muted">lib/turn-latency.js:332 <code>poolTurnLatency</code>, server.js:1561 <code>turnLatencyPoolNow</code>, server.js:1589 (frames), server.js:6282 (snapshot body), public/app.js:9300 <code>turnPoolText</code>.</p>
+
+<h2>3. The page, before and after</h2>
+<p>Both halves are the same fixture - four seeded runs, a seeded one-minute row-write sample - booted as a sandbox panel, read at 1920 px. The before half is <code>git archive origin/main</code>.</p>
+<figure>
+  <img src="../snapshots/turn-pool-header-3.30.1/00-before-controls-1920.png" alt="v3.30.0 header: 4 conversations, 4 running, 0 events, 0.1/s over 75s, no name on the rate, no sparkline, no turn figure">
+  <figcaption>Before: <code>pool 0/2 &middot; 4 conversations &middot; 0 events &middot; 0.1/s over 75s</code>. Nothing says what the rate counts, there is no provider figure, and the 96 px box the sparkline belongs in is empty.</figcaption>
+</figure>
+<figure>
+  <img src="../snapshots/turn-pool-header-3.30.1/02-controls-both-figures-1920.png" alt="v3.30.1, the chip row at 2x: pool 0/2, 4 conversations, 4 running, row writes 0.1/s over 75s, a drawn sparkline, turns median 9s p95 8m20s (9 gaps, 3 turns)">
+  <figcaption>After: <code>row writes 0.1/s over 75s</code>, the row-write line drawn, and <code>turns median 9s &middot; p95 8m20s (9 gaps, 3 turns)</code> in its own box. Each figure has its own hover, and each hover says which figure it is.</figcaption>
+</figure>
+<figure>
+  <img src="../snapshots/turn-pool-header-3.30.1/03-header-after-slow-turn-1920.png" alt="the same header after the slow run was stopped: turns median 8s p95 10s (6 gaps, 2 turns)">
+  <figcaption>After the slow run (300 s, 400 s and 500 s gaps) was settled through <code>POST /api/jobs/stop</code>: <code>turns median 8s &middot; p95 10s (6 gaps, 2 turns)</code>. The figure moved because the pool changed, not because a harness typed a new one.</figcaption>
+</figure>
+<figure>
+  <img src="../snapshots/turn-pool-header-3.30.1/04-header-no-turns-1920.png" alt="a live run that has closed no gap: turns: no completed turns in the window yet">
+  <figcaption>Nothing measurable: <code>turns: no completed turns in the window yet</code>. Not a blank, not <code>0s</code>, because a zero reads as fast.</figcaption>
+</figure>
+
+<h2>4. The layout, measured rather than eyeballed</h2>
+<p>The two numbers got fixed boxes of their own (<code>#stream-writes</code>, <code>#stream-pace</code>) and the context line kept the ellipsis. Its flex basis had to change from <code>auto</code> to <code>0</code>: a flex line breaks on each item's hypothetical size before anything shrinks, so with a content-sized basis the context line pushed both figures onto a second row at 1440. The change is recorded as a receipt in tools/verify-css-split.mjs.</p>
+<table>
+  <tr><th>width</th><th class="n">row-writes box</th><th class="n">turn box</th><th>figures on the chip row</th><th>buttons</th></tr>
+  <tr><td>1920 px</td><td class="n">180 px, not clipped</td><td class="n">312 px, not clipped</td><td class="ok">yes, both at y=53</td><td>one line</td></tr>
+  <tr><td>1760 px</td><td class="n">180 px, not clipped</td><td class="n">312 px, not clipped</td><td class="ok">yes, both at y=53</td><td>one line</td></tr>
+  <tr><td>1600 px</td><td class="n">180 px, not clipped</td><td class="n">312 px, not clipped</td><td class="ok">yes, both at y=53</td><td>one line</td></tr>
+  <tr><td>1440 px</td><td class="n">180 px, not clipped</td><td class="n">312 px, not clipped</td><td class="ok">yes, both at y=53</td><td>spill to a second line</td></tr>
+</table>
+<p>Below 1500 px the sparkline is what gives way, so the two numbers keep their room; the buttons spilling at 1440 is the header's own long-standing behaviour with ten controls in it and is recorded, not hidden.</p>
+
+<h2>5. A defect this row's own screenshot found</h2>
+<p>The first header photograph on the live code showed an empty 96 px gap where the rate's sparkline belongs. <code>paintStreamSpark</code> ended with <code>svg.hidden = false</code>, and an SVG element has no <code>hidden</code> IDL property: that assignment writes an expando on the JS wrapper and leaves the attribute <code>.stream-spark[hidden]</code> matches. The line was drawn, kept and never shown, on every boot since row 1227 landed, and the unit test could not see it because its fake node carried a <code>hidden</code> field.</p>
+<p>The painter moves the attribute now (<code>showSpark</code>, public/app.js:9373), the unit test asserts <code>hasAttribute("hidden")</code> on a node that has no such field, and the capture tool's <code>readback.json</code> records <code>96x96</code> rather than <code>0x0</code>.</p>
+
+<h2>6. What was run</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>npm run test:changed</code> (the landing gates first)</td><td class="warn">475 files, 3 batches, 1678.6 s: 1 failed, and it is a load flake rather than this change (below). Both landing gates read green on the same run: absolute-paths clean over 3717 tracked files, css-split with 118 accepted edits and nothing unexplained.</td></tr>
+  <tr><td><code>node --test test/worktree-naming.test.js</code>, alone</td><td class="ok">17 of 17 in 11.8 s, the failing case in 1.27 s against 8.72 s inside the parallel run</td></tr>
+  <tr><td><code>node --test test/worktree-naming.test.js</code> on an export of <code>main</code></td><td class="ok">17 of 17 in 10.6 s, so the base is green and the red is the run's own load</td></tr>
+  <tr><td><code>node --test test/turn-latency.test.js</code></td><td class="ok">4 tests, 0 fail</td></tr>
+  <tr><td><code>node --test test/eps-spark.test.js</code></td><td class="ok">3 tests, 0 fail</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+  <tr><td><code>npm run docs:shapes:check</code></td><td class="ok">745 files scanned, 0 new hits</td></tr>
+  <tr><td><code>node tools/capture-turn-pool.mjs --before &lt;archive of main&gt;</code></td><td class="ok">35 checks, 0 failed, six screenshots and the readback</td></tr>
+</table>
+<p>The one red: <code>test/worktree-naming.test.js:716</code>, "a taken directory is a 409 that moves nothing and settles nothing", answered 200 where it wants 409 after 8.72 s inside the 475-file run. It passes alone on this tree and alone on an export of <code>main</code>, and this branch touches no naming code, so it is the load-dependent shape and not a regression. The full suite was not run: the row scoped the tests to the turn-latency, stats and page suites plus the landing gates, and <code>test:changed</code> already runs 475 of the repository's 720 test files.</p>
+
+<footer>
+  Frozen at this branch's version, 3.30.1, on 2026-12-19. Files touched: lib/turn-latency.js, server.js, public/app.js, public/core/sse.js, public/settings.js, public/index.html, public/chrome.css, test/turn-latency.test.js, test/eps-spark.test.js, tools/capture-turn-pool.mjs, tools/verify-css-split.mjs, tools/css-split-pin.txt, package.json, docs/snapshots/turn-pool-header-3.30.1.
+  <br>This page is force-added to the branch (<code>git add -f</code>): the host's global gitignore excludes every <code>reports/</code> directory, so an unforced report stays off the branch and off <code>origin/main</code>. Its pictures are relative files under <code>docs/snapshots/</code>, and <code>readback.json</code> names each tree by its package version rather than by the folder it sat in.
+</footer>
+
+</main>
+</body>
+</html>
