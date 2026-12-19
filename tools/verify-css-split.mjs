@@ -609,7 +609,7 @@ export const ACCEPTED_EDITS = [
     sel: ".as-qpane .as-task-head",
     was: "align-items:baseline;gap:6px;min-width:0;",
     now: "display:flow-root;min-width:0;",
-    by: "3.30.2, row 1290 - the queue head as a block whose identity pieces float",
+    by: "3.30.3, row 1290 - the queue head as a block whose identity pieces float",
   },
   {
     // ROW 1284 put the title back on the head's first row, immediately after the status chip, and made it the head's
@@ -622,7 +622,7 @@ export const ACCEPTED_EDITS = [
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
     now: "display:block;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "3.30.2, row 1290 - the title as a block that wraps into the column under the identity chips",
+    by: "3.30.3, row 1290 - the title as a block that wraps into the column under the identity chips",
   },
   {
     // ROW 1286 put the provider's pooled turn figure beside the panel's row-write rate, and the two figures got fixed

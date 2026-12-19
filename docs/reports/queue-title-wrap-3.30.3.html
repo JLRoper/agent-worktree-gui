@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>The queue card's dead column, and a PR label you can read (row 1290, 3.30.1)</title>
+<title>The queue card's dead column, and a PR label you can read (row 1290, 3.30.3)</title>
 <style>
   :root { --bg:#0f1115; --panel:#161a21; --card:#151a22; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6;
           --green:#2ea043; --green-bg:#12261a; --red:#e5534b; --red-bg:#2a1618; --amber:#d29922; --blue:#4a90d9;
@@ -38,7 +38,7 @@
 <body>
 
 <h1>The queue card's dead column is used, and the landing label reads whole</h1>
-<p class="sub">Queue row 1290. Measured on the base <code>5b0a8400</code> and on the branch that carries this page, version 3.30.1.
+<p class="sub">Queue row 1290. Measured on the base <code>5b0a8400</code> and on the branch that carries this page, version 3.30.3.
 Both runs are the same gate, <code>tools/verify-queue-title-row.mjs</code>, with the same fixture; the base run boots a
 <code>git archive</code> of <code>5b0a8400</code> through the panel's own sandbox.</p>
 
@@ -91,12 +91,12 @@ piece is therefore a 15px flex box with its glyph centred, which is under one ti
 </table>
 
 <div class="shot">
-  <img src="queue-title-wrap-3.30.1/row1-480-before.png" alt="Card at 480px before: the title's lines all start at 115.8px, under its own start">
+  <img src="queue-title-wrap-3.30.3/row1-480-before.png" alt="Card at 480px before: the title's lines all start at 115.8px, under its own start">
   <div class="cap"><b>Before, 480px.</b> Every line of the title starts at the same x, and the column under the tick, <code>#1</code>
   and the STALE chip is empty. Card 203.4px tall.</div>
 </div>
 <div class="shot">
-  <img src="queue-title-wrap-3.30.1/row1-480-after.png" alt="Card at 480px after: line one beside the chips, later lines at the card's left edge">
+  <img src="queue-title-wrap-3.30.3/row1-480-after.png" alt="Card at 480px after: line one beside the chips, later lines at the card's left edge">
   <div class="cap"><b>After, 480px.</b> Line one starts beside the identity chips; lines two and three start at the card body's
   left edge, and the title now takes three lines instead of four. Card 187.8px tall.</div>
 </div>
@@ -144,11 +144,11 @@ pass of this same change and rejected: a column of cards has to read the same ei
 label. The 15.6px the card loses there is the title's fourth line, which the dead column used to force.</p>
 
 <div class="shot">
-  <img src="queue-title-wrap-3.30.1/row1-1160-before.png" alt="Card at 1160px before">
+  <img src="queue-title-wrap-3.30.3/row1-1160-before.png" alt="Card at 1160px before">
   <div class="cap"><b>Before, 1160px.</b> One title line, the head 17.9px tall, the label at its content width with the chips after it.</div>
 </div>
 <div class="shot">
-  <img src="queue-title-wrap-3.30.1/row1-1160-after.png" alt="Card at 1160px after">
+  <img src="queue-title-wrap-3.30.3/row1-1160-after.png" alt="Card at 1160px after">
   <div class="cap"><b>After, 1160px.</b> The same one line, the head now 15.6px, and the chips still immediately after the label.</div>
 </div>
 
