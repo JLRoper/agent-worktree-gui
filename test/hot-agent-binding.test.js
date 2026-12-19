@@ -3,9 +3,18 @@
 //
 // WHAT IS SCANNED. Every .js, .mjs and .html under public/ and lib/, plus the page's own roots, minus the vendored
 // bundles: public/pipeline-map.html is a single-file cytoscape/mermaid build (a separate page, not the panel), and
-// nothing in it can answer a press on the panel's page. The scan is not a grep for the letter q: it looks at the
-// lines that COMPARE a key to q/Q/KeyQ/81, takes the handler window around each, and asks whether a modifier test is
-// in that window. That is what distinguishes "the app binds Ctrl+Shift+Q" from "the app mentions q in a comment".
+// nothing in it can answer a press on the panel's page. The scan is not a grep for the letter q: it takes the lines
+// that NAME the letter as its cheap entry, then asks whether the line is a comparison with a KEYBOARD EVENT - the
+// event's own .key or .code, the legacy keyCode/which, a `case "q":` arm, or a variable the same file assigns from one
+// of those - and, if it is, whether a modifier test is in that comparison. That is what distinguishes "the app binds
+// Ctrl+Shift+Q" from "the app mentions q in a comment" and from "the app names something else q".
+//
+// WHY THE NAME IS NOT A BINDING (09b3c147, row 1276). The bugs page added a text FILTER whose state is called q:
+// public/board/bugs-page.js writes data-bugs-page-filter="q" on the chip, compares the filter axis as `key === "q"`,
+// and passes "q" to setBugPageFilter. That q is the query text the page trims, lowercases and splits on whitespace,
+// requiring every word (bugPageMatches); it never reads a key. Read as a bare literal, that markup looked like a
+// binding and this file went red on landed main. The scan now resolves what the literal is compared WITH, which is the
+// question this file was always asking: a bare `if (e.key === "q")` still fails, and the canary below proves it does.
 //
 // THE ANSWER the brief asks for:
 //   * exactly ONE chording handler mentions q: public/assistant.js's window keydown, which owns BOTH chords;
@@ -44,8 +53,46 @@ function walk(dir, out = []) {
   return out;
 }
 
-// A key comparison: `"q"`, `'Q'`, `KeyQ`, or the legacy keyCode.
+// The letter NAMED: `"q"`, `'Q'`, `KeyQ`, or the legacy keyCode. This is only the cheap entry - a line that names the
+// letter at all - and isKeyComparison() below is what decides whether the line compares it with a keyboard event.
 const KEY_Q = /(?:["']q["']|["']Q["']|["']KeyQ["']|keyCode\s*===?\s*81|which\s*===?\s*81)/;
+// A keyboard event's own fields, read on the line itself: `e.key === "q"`, `"q" === e.key`, `e.key.toLowerCase()`,
+// `e.code === "KeyQ"`, `["q","Q"].includes(e.key)`, `keyCode`/`which`. A filter axis compared under the name `key`
+// (public/board/bugs-page.js reads `page.q`, not `e.key`) reads none of them, which is the difference between the bugs
+// page's filter and a handler. The fields are named exactly: a dot followed by ANY property would match `page.q`.
+const KEY_FIELD = /(?:\.key\b|\.code\b|\bkeyCode\b|\bwhich\b)/;
+// A switch arm: `switch (e.key) { case "q": ... }` binds the letter without naming a field on that line.
+const KEY_CASE = /\bcase\s*["'](?:q|Q|KeyQ)["']\s*:/;
+// One step of indirection: a handler may read `const k = e.key` and compare `k` afterwards. Collect the identifiers the
+// file assigns from a key field - and note that public/board/bugs-page.js's `const key = String(kind || "")` is not one
+// of them, because it assigns from a dataset axis, not from an event.
+function keyVariables(text) {
+  const names = new Set();
+  for (const line of String(text).split(/\r?\n/)) {
+    const assigned = line.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;]*?(?:\.key\b|\.code\b|\bkeyCode\b|\bwhich\b)/);
+    if (assigned) names.add(assigned[1]);
+    const destructured = line.match(/\b(?:const|let|var)\s*\{([^}]*)\}\s*=/);
+    if (destructured) for (const field of destructured[1].matchAll(/\b(?:key|code)\b/g)) names.add(field[0]);
+  }
+  return names;
+}
+
+/** Whether one line compares the letter with a keyboard event, rather than naming it for something else. */
+function isKeyComparison(line, keyVars) {
+  if (!KEY_Q.test(line)) return false;
+  if (KEY_FIELD.test(line)) return true;
+  if (KEY_CASE.test(line)) return true;
+  for (const name of keyVars) {
+    const id = name.replace(/\$/g, "\\$");
+    const compared = new RegExp(
+      `\\b${id}\\b\\s*(?:===?|!==?)\\s*["'](?:q|Q|KeyQ)["']` +
+        `|["'](?:q|Q|KeyQ)["']\\s*(?:===?|!==?)\\s*\\b${id}\\b` +
+        `|\\.includes\\(\\s*${id}\\b`,
+    );
+    if (compared.test(line)) return true;
+  }
+  return false;
+}
 // How many parentheses a snippet has open, so a condition that spans lines can be read as one string.
 function depth(text) {
   let n = 0;
@@ -59,12 +106,16 @@ function depth(text) {
 function qSites() {
   const sites = [];
   for (const rel of walk("public")) {
-    const lines = readFileSync(join(ROOT, rel), "utf8").split(/\r?\n/);
+    const text = readFileSync(join(ROOT, rel), "utf8");
+    const lines = text.split(/\r?\n/);
+    const keyVars = keyVariables(text);
     for (let i = 0; i < lines.length; i += 1) {
       if (!KEY_Q.test(lines[i])) continue;
       // A comment is not a handler. A line whose first non-space is // or * is prose about a key.
       const trimmed = lines[i].trim();
       if (trimmed.startsWith("//") || trimmed.startsWith("*")) continue;
+      // A NAME is not a binding: the line has to compare the letter with a keyboard event before it is a site.
+      if (!isKeyComparison(lines[i], keyVars)) continue;
       // The CONDITION this comparison belongs to: start at its line and keep reading until the parentheses balance,
       // which is the `if (...)` a multi-line chord test spans. Asking the window instead would let the plain chord see
       // the shifted one two lines above it and call itself shifted - a false pass for exactly the collision this file
@@ -110,6 +161,24 @@ test("no key handler in public/ binds a bare q or a shifted-only q", () => {
       `${where} compares q but is neither a chord nor the body of one: ${site.text}`,
     );
   }
+});
+
+test("the scan reads a keyboard comparison, so a name is not a binding and a bare binding still is", () => {
+  // The canary half: the bugs page's own lines (09b3c147) name the filter axis q and read no key, so none of them is a
+  // site. Without this, "the scan found one chord" could mean "the scan cannot see a binding any more".
+  assert.equal(isKeyComparison('data-bugs-page-filter="q" value="${esc(page.q)}"', new Set()), false, "the filter chip's attribute");
+  assert.equal(isKeyComparison('if (key === "q") page.q = String(value ?? "");', new Set()), false, "the filter axis under the name key");
+  assert.equal(isKeyComparison('setBugPageFilter("q", control.value);', new Set()), false, "the filter axis passed as a value");
+  assert.equal(isKeyComparison('document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; });', new Set()), false, "a keydown listener that never names q");
+  // The defect half: every shape a handler writes a bare binding in is still read as one, so the assertion above can
+  // still bite. An empty set of key variables is the no-indirection case.
+  assert.equal(isKeyComparison('if (e.key === "q") openHotSearch();', new Set()), true, "the plain comparison");
+  assert.equal(isKeyComparison("if (e.code === 'KeyQ') openHotSearch();", new Set()), true, "the physical code");
+  assert.equal(isKeyComparison('if (e.keyCode === 81) openHotSearch();', new Set()), true, "the legacy key code");
+  assert.equal(isKeyComparison('if (["q", "Q"].includes(e.key)) openHotSearch();', new Set()), true, "the membership test");
+  assert.equal(isKeyComparison('switch (e.key) { case "q": openHotSearch(); }', new Set()), true, "the switch arm");
+  assert.equal(isKeyComparison('if (k === "q") openHotSearch();', keyVariables("const k = e.key;")), true, "one step of indirection");
+  assert.equal(isKeyComparison('if (k === "q") openHotSearch();', keyVariables('const key = String(kind || "");')), false, "an axis named key is not one");
 });
 
 test("exactly two chords mention q: Ctrl+Q and Ctrl+Shift+Q, in one handler", () => {
