@@ -286,7 +286,17 @@ function hitLine(hit) {
   return `  ${`${hit.file}:${hit.line}`.padEnd(46)} [${hit.form}] ${hit.token}`;
 }
 
-function report(result, allow) {
+// The line a reader pastes into the allowlist. It carries the file's NEW total (not just the fresh hits) because
+// the allowlist's count is the whole file's: a file recorded with two that now holds five needs `5`, and a landing
+// that copies the fresh count would be refused again on the next run for a reason nobody can act on.
+function allowEntry(file, count) {
+  return `${file} | ${count} | <say why this path is there - the reader cannot open it, so the reason is the record>`;
+}
+
+// The refusal, as lines: the file and line of every path, the count it changes, and the exact allow entry to add.
+// Exported because `npm run test:changed` prints this same block (tools/landing-gates.mjs): a landing has to meet the
+// gate the pre-push hook runs, and two renderings of one refusal would drift.
+export function refusalLines(result, allow) {
   const { fresh, grown } = result;
   const out = [];
   if (!fresh.length && !grown.length) return out;
@@ -300,11 +310,15 @@ function report(result, allow) {
   for (const { file, hits } of fresh) {
     out.push(file);
     for (const hit of hits) out.push(hitLine(hit));
+    out.push(`  add to ${ALLOW_FILE}:`);
+    out.push(`    ${allowEntry(file, hits.length)}`);
     out.push("");
   }
   for (const { file, hits, max } of grown) {
     out.push(`${file}   (${hits.length} paths, ${max} recorded in ${ALLOW_FILE})`);
     for (const hit of hits) out.push(hitLine(hit));
+    out.push(`  raise its count in ${ALLOW_FILE}:`);
+    out.push(`    ${allowEntry(file, hits.length)}`);
     out.push("");
   }
 
@@ -316,7 +330,7 @@ function report(result, allow) {
     "Two ways out:",
     "  - take the path out of the line (the fix, for anything this change added), or",
     `  - if the line records something that already happened and must not be rewritten, record it in ${ALLOW_FILE}:`,
-    "        <path> | <count> | <one line saying why that path is there>",
+    `        ${allowEntry("<path>", "<count>")}`,
     "    node tools/absolute-paths.mjs --draft prints those lines for whatever is not allowed yet.",
     "",
   );
@@ -394,7 +408,7 @@ function main(argv) {
     return { code: 0, out };
   }
 
-  const refused = report(result, allow);
+  const refused = refusalLines(result, allow);
   if (refused.length) return { code: 1, out: refused };
 
   if (allow.missing) {

@@ -54,6 +54,7 @@
     "verify:legend": "node tools/verify-legend.mjs",
     "verify:board-header": "node tools/verify-board-header.mjs",
     "verify:css-split": "node tools/verify-css-split.mjs",
+    "verify:landing-gates": "node tools/landing-gates.mjs",
     "verify:pipeline-window-surface": "node tools/verify-pipeline-window-surface.mjs --control",
     "verify:worktrees-surface": "node tools/verify-worktrees-surface.mjs --control",
     "verify:late-dissolve": "node tools/verify-late-dissolve.mjs",

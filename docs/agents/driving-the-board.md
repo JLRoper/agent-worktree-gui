@@ -90,6 +90,11 @@ the gate is `npm run test:changed` plus the row's `verify:<surface>`, and `npm r
 only when the row asks for it or a turnover branch is landing. A report says what was run and
 what it answered, never a suite it meant to run.
 
+`test:changed` carries two checks of its own, before it selects a test file: the absolute-paths
+gate the pre-push hook runs, and the css split's origin half (a rule edit needs a receipt). Both
+are about the whole tree, so the selection rule could never reach them, and both were right but
+unconsulted until row 1280 wired them there. `npm run verify:landing-gates` runs the same two.
+
 ## Where the truth lives
 
 The job store and the pull request. Not the digest, not a card's status word, not a worker's own

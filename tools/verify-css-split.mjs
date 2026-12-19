@@ -53,6 +53,12 @@
 //                                                        # changed a sheet) and print every sheet's count
 //   node tools/verify-css-split.mjs --old <rev>          # half A against another pre-split revision
 //
+// WHERE HALF A RUNS WITHOUT THIS SCRIPT. The pin is test/css-split-pin.test.js and the origin half is
+// test/css-split-origin.test.js, so `npm run test:full` reads both. `npm run test:changed` runs the origin half
+// through tools/landing-gates.mjs BEFORE it selects a test file, because a sheet no test names would otherwise never
+// reach it - which is how row 1218's three .deliver-pop edits stayed red from 88d26985 until row 1276 recorded them.
+// This run stays the full report (every sheet's count, every accepted edit) and is the only writer of --pin.
+//
 // Exit: 0 pass; 1 a check failed; 2 Playwright is not installed and the browser half could not run.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -119,12 +125,15 @@ function norm(text) {
     .trim();
 }
 
-// A rule = { ctx, sel, decls }. `ctx` is the stack of at-rule preludes the rule sits inside (@media/@supports/
-// @keyframes/@container), so a rule that moved into a different media block cannot pass as equal.
+// A rule = { ctx, sel, decls, at }. `ctx` is the stack of at-rule preludes the rule sits inside (@media/@supports/
+// @keyframes/@container), so a rule that moved into a different media block cannot pass as equal. `at` is the
+// character offset of the rule's first code character, kept so a refusal can name the LINE a reader has to edit
+// (lineOf below) rather than a selector they have to grep for.
 export function parseRules(text) {
   const rules = [];
   const stack = [];
   let buf = "";
+  let preStart = 0;
   let i = 0;
   const n = text.length;
   while (i < n) {
@@ -136,25 +145,33 @@ export function parseRules(text) {
       continue;
     }
     if (ch === "{") {
-      stack.push(norm(buf));
+      stack.push({ prelude: norm(buf), at: firstCodeAt(text, preStart) });
       buf = "";
+      preStart = i + 1;
       i += 1;
       continue;
     }
     if (ch === "}") {
-      const prelude = stack.pop();
-      if (prelude !== undefined && !prelude.startsWith("@")) {
-        const ctx = stack.filter(Boolean).join(" >> ");
-        rules.push({ ctx, sel: prelude, decls: norm(buf) });
+      const frame = stack.pop();
+      if (frame !== undefined && !frame.prelude.startsWith("@")) {
+        const ctx = stack.filter(Boolean).map((f) => f.prelude).filter(Boolean).join(" >> ");
+        rules.push({ ctx, sel: frame.prelude, decls: norm(buf), at: frame.at });
       }
       buf = "";
+      preStart = i + 1;
       i += 1;
       continue;
     }
-    if (ch === ";" && stack.length && stack[stack.length - 1].startsWith("@")) {
+    if (ch === ";" && stack.length && stack[stack.length - 1].prelude.startsWith("@")) {
       // a statement at-rule (@import, @charset) inside an at-rule body
-      rules.push({ ctx: stack.filter(Boolean).join(" >> "), sel: norm(buf), decls: "" });
+      rules.push({
+        ctx: stack.filter(Boolean).map((f) => f.prelude).filter(Boolean).join(" >> "),
+        sel: norm(buf),
+        decls: "",
+        at: preStart,
+      });
       buf = "";
+      preStart = i + 1;
       i += 1;
       continue;
     }
@@ -162,6 +179,34 @@ export function parseRules(text) {
     i += 1;
   }
   return rules;
+}
+
+// The first character a reader would call code at or after `from`: whitespace and comments are skipped, so a rule
+// whose selector sits two lines below the previous block still reports the line the selector is ON.
+function firstCodeAt(text, from) {
+  let i = from;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+    return i;
+  }
+  return from;
+}
+
+// A character offset as the 1-based line an editor shows.
+export function lineOf(text, at) {
+  if (!Number.isInteger(at) || at < 0) return null;
+  let line = 1;
+  for (let i = 0; i < at && i < text.length; i += 1) if (text[i] === "\n") line += 1;
+  return line;
 }
 
 export const ruleKey = (r) => `${r.ctx}|${r.sel}|${r.decls}`;
@@ -313,12 +358,13 @@ export function parsePin(text) {
   return { meta, bySheet };
 }
 
-// Every sheet the page links, minus the two core/ cards, with its text, its rule keys and its bytes.
+// Every sheet the page links, minus the two core/ cards, with its text, its rule keys and its bytes. The parsed
+// rules travel beside the keys so a refusal can say which LINE a rule sits on.
 export function measureSheetSet(root = ROOT) {
   return pinnedSheetFiles(root).map((sheet) => {
     const text = readFileSync(path.join(root, "public", sheet), "utf8");
-    const keys = parseRules(text).map(ruleKey);
-    return { sheet, text, keys, bytes: Buffer.byteLength(text) };
+    const rules = parseRules(text);
+    return { sheet, text, rules, keys: rules.map(ruleKey), bytes: Buffer.byteLength(text) };
   });
 }
 
@@ -373,12 +419,11 @@ function writePin() {
 }
 
 
-function preSplitRevision() {
-  const fromOpt = opt("--old");
+function preSplitRevision(root = ROOT, fromOpt = null) {
   if (fromOpt) return fromOpt;
   // The last commit in which LEGACY_SHEET still exists. `git log -- <path>` also lists the commit that DELETED
   // it, so the blob is probed rather than assumed.
-  const log = execFileSync("git", ["-C", ROOT, "log", "--format=%H", "--", LEGACY_SHEET], { encoding: "utf8" })
+  const log = execFileSync("git", ["-C", root, "log", "--format=%H", "--", LEGACY_SHEET], { encoding: "utf8" })
     .split("\n")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -419,8 +464,9 @@ function multisetDelta(oldKeys, newKeys) {
 // Edits that landed AFTER the split and are accepted by name, with the landing that made them. The gate exists to
 // catch the split or a move changing a rule by accident; a deliberate, reviewed change is recorded here so the gate
 // keeps passing on the rules nobody touched, and an allowance that stops matching is printed as unused rather than
-// silently hiding a revert.
-const ACCEPTED_EDITS = [
+// silently hiding a revert. Exported so a suite can run the same arithmetic with one receipt withheld: that run is
+// what proves a missing receipt is refused (test/css-split-origin.test.js).
+export const ACCEPTED_EDITS = [
   {
     sel: ".as-qpane .as-task-agent .as-task-agent-thread",
     was: "max-width:210px;font-size:10px;",
@@ -756,8 +802,8 @@ const ACCEPTED_EDITS = [
 // row deliberately deletes is the one-sided counterpart of an ACCEPTED_EDIT: without a record here the origin half
 // can only call it "lost", which is the same word it uses for an accident. The pin already holds the tree as it is;
 // this list is the origin half's receipt for dropping a rule the one sheet used to carry. An allowance is spent
-// once and an unused one is printed, exactly like the edit allowances above.
-const ACCEPTED_REMOVALS = [
+// once and an unused one is printed, exactly like the edit allowances above. Exported for the same reason.
+export const ACCEPTED_REMOVALS = [
   {
     // ROW 978 moved the hold badge from the head line to the meta line: the head is identity only now, so the rule
     // that kept the badge neutral on the head (and cleared the pill's `margin-left:auto`) moved to
@@ -1029,8 +1075,233 @@ const ACCEPTED_REMOVALS = [
   },
 ];
 
+// ---------------------------------------------------------------------------------------------
+// THE ORIGIN, as functions a suite can run
+// ---------------------------------------------------------------------------------------------
+// The verdict was 90 lines inside halfStream(), reachable only by running the whole gate by hand. That is how a
+// receipt-less rule edit reached main: `npm run test:full` runs test/*.test.js, and nothing there read this half,
+// so the only run that could see it was the next row that happened to run `verify:css-split`. Row 1280 moved the
+// arithmetic here, as a function with its receipts as arguments, so a suite can run it against the tree AND run it
+// again with one receipt withheld - the second run is what proves a missing receipt is refused rather than assumed.
+//
+// The pair matching is the part that must not drift: a lost key and an added key with the same selector and at-rule
+// context are one EDITED rule, not two unrelated ones, and that is what makes the failure name both values.
+const pairKeyOf = (k) => {
+  const parts = String(k).split("|");
+  return `${parts[0]}|${parts[1]}`;
+};
+export const declsOf = (k) => String(k).split("|").slice(2).join("|");
+export const selOf = (k) => String(k).split("|")[1];
+
+export function originVerdict({
+  oldRules = [],
+  chartRules = [],
+  chartToday = [],
+  newRules = [],
+  acceptedEdits = ACCEPTED_EDITS,
+  acceptedRemovals = ACCEPTED_REMOVALS,
+} = {}) {
+  const oldKeys = originKeys(oldRules);
+  const newKeys = originKeys(newRules);
+  const delta = multisetDelta(oldKeys, newKeys);
+
+  const lostByPair = new Map();
+  for (const k of delta.lost) {
+    const p = pairKeyOf(k);
+    if (!lostByPair.has(p)) lostByPair.set(p, []);
+    lostByPair.get(p).push(k);
+  }
+  const edits = [];
+  const addedLeft = [];
+  for (const k of delta.added) {
+    const pool = lostByPair.get(pairKeyOf(k));
+    if (pool && pool.length === 1) edits.push({ before: pool.pop(), after: k });
+    else addedLeft.push(k);
+  }
+  const lostLeft = [...lostByPair.values()].flat();
+
+  // An edit whose both values match a recorded allowance is accepted; the allowance is spent once so a second edit
+  // of the same rule is still a finding.
+  const unspent = new Set(acceptedEdits.map((a) => a.sel));
+  const unspentRemovals = new Set(acceptedRemovals.map((a) => a.sel));
+  const accepted = [];
+  const unexplained = [];
+  for (const e of edits) {
+    const hit = acceptedEdits.find(
+      (a) => a.sel === selOf(e.after) && a.now === declsOf(e.after) && a.was === declsOf(e.before) && unspent.has(a.sel),
+    );
+    if (hit) {
+      unspent.delete(hit.sel);
+      accepted.push({ ...e, by: hit.by });
+    } else {
+      unexplained.push(e);
+    }
+  }
+
+  // Rules the sheets took from chart.css are the cross-sheet move, and they pass: each copy of a borrowed rule in the
+  // sheets spends one copy of it in chart.css at the split's commit, so a duplicated borrow still fails.
+  const borrowable = new Map();
+  for (const k of originKeys(chartRules)) borrowable.set(k, (borrowable.get(k) || 0) + 1);
+  const unattributed = [];
+  for (const k of addedLeft) {
+    const n = borrowable.get(k) || 0;
+    if (n > 0) borrowable.set(k, n - 1);
+    else unattributed.push(k);
+  }
+  const borrowed = addedLeft.length - unattributed.length;
+
+  // A rule that left a sheet for chart.css is a MOVE, not a loss: the board-table cut took the legend's twenty-one
+  // rules into chart.css, and while this half pinned the deleted file it read every one of them as lost. Spend one
+  // copy of each lost rule against chart.css as it is TODAY, and name the move in the count.
+  const chartNow = new Map();
+  for (const k of originKeys(chartToday)) chartNow.set(k, (chartNow.get(k) || 0) + 1);
+  const movedOut = [];
+  const gone = [];
+  const removed = [];
+  for (const k of lostLeft) {
+    // A deliberately deleted rule spends its recorded removal before it can read as an accident.
+    const drop = acceptedRemovals.find((a) => a.sel === selOf(k) && a.decls === declsOf(k) && unspentRemovals.has(a.sel));
+    if (drop) {
+      unspentRemovals.delete(drop.sel);
+      removed.push({ key: k, by: drop.by });
+      continue;
+    }
+    const n = chartNow.get(k) || 0;
+    if (n > 0) {
+      chartNow.set(k, n - 1);
+      movedOut.push(k);
+    } else {
+      gone.push(k);
+    }
+  }
+
+  // The rest of the extras are rules a later row WROTE into a sheet. They are reported, not refused: this half is a
+  // claim about the rules the one sheet held, and a rule a later row writes is the pin's business - the pin holds it
+  // from the day its row lands, and the pin is what refuses its loss afterwards.
+  const addedSince = unattributed.length;
+
+  return {
+    ok: gone.length === 0 && unexplained.length === 0,
+    oldEntries: oldKeys.length,
+    newEntries: newKeys.length,
+    gone,
+    movedOut,
+    removed,
+    accepted,
+    unexplained,
+    borrowed,
+    addedSince,
+    unattributed,
+    unspent,
+    unspentRemovals,
+  };
+}
+
+// Where a rule is written, as `public/<sheet>:<line>`. A verdict names selectors; a landing needs the place to
+// edit, so this turns a key back into the line the selector's block opens on. A selector list's key names one
+// selector of the list, so the rule's own list is split before comparing.
+export function locateRule(measured, key) {
+  const sel = selOf(key);
+  for (const sheet of measured) {
+    for (const rule of sheet.rules || []) {
+      if (rule.sel === sel || splitSelectorList(rule.sel).includes(sel)) {
+        const line = lineOf(sheet.text, rule.at);
+        return { file: `public/${sheet.sheet}`, line, text: sheet.text };
+      }
+    }
+  }
+  return null;
+}
+
+// The refusal, as lines a landing can act on: the file and line of the rule, both declaration values, and the exact
+// receipt to add or the line to put back. `oldText` is the pre-split file's own text, so a LOST rule is named where
+// it used to be rather than only by its selector.
+export function originFailureLines(verdict, { measured = [], oldText = "", rev = "" } = {}) {
+  const out = [];
+  if (verdict.ok) return out;
+  const bits = [];
+  if (verdict.unexplained.length) {
+    bits.push(`${verdict.unexplained.length} edited rule${verdict.unexplained.length === 1 ? "" : "s"} with no receipt`);
+  }
+  if (verdict.gone.length) bits.push(`${verdict.gone.length} rule${verdict.gone.length === 1 ? "" : "s"} lost`);
+  out.push(`css-split origin: refused - ${bits.join(", ")}`);
+  out.push("");
+  for (const e of verdict.unexplained) {
+    const where = locateRule(measured, e.after);
+    const at = where ? `${where.file}:${where.line}` : selOf(e.after);
+    out.push(`  ${at}   ${selOf(e.after)}`);
+    out.push(`    was  ${declsOf(e.before)}`);
+    out.push(`    now  ${declsOf(e.after)}`);
+    out.push("    add this receipt to ACCEPTED_EDITS in tools/verify-css-split.mjs, beside the rule it records:");
+    out.push(
+      `      { sel: ${JSON.stringify(selOf(e.after))}, was: ${JSON.stringify(declsOf(e.before))}, ` +
+        `now: ${JSON.stringify(declsOf(e.after))}, by: "<version>, row <id> - what the edit does" },`,
+    );
+    out.push("");
+  }
+  for (const k of verdict.gone) {
+    const where = oldText ? locateRule([{ sheet: LEGACY_SHEET.replace(/^public\//, ""), text: oldText, rules: parseRules(oldText) }], k) : null;
+    const at = where ? `${where.file}@${rev.slice(0, 8)}:${where.line}` : selOf(k);
+    out.push(`  ${at}   ${selOf(k)}   (the pre-split file held it; no sheet and no chart.css holds it today)`);
+    out.push(`    decls  ${declsOf(k)}`);
+    out.push("    fix  put the rule back, or record the deletion in ACCEPTED_REMOVALS in tools/verify-css-split.mjs:");
+    out.push(`      { sel: ${JSON.stringify(selOf(k))}, decls: ${JSON.stringify(declsOf(k))}, by: "<version>, row <id> - why it went" },`);
+    out.push("");
+  }
+  out.push(
+    `The rules are as the pin measures them, so the sheets are not wrong: what is missing is the origin half's record`,
+    `of a deliberate change. Re-pinning without a receipt is what let row 1218's .deliver-pop edits read red from`,
+    `88d26985 until row 1276 recorded them by name.`,
+    "",
+  );
+  return out;
+}
+
+// The origin half against a tree: the pre-split file and that commit's chart.css out of git, the sheets from disk.
+// A tree with no such history (a shallow clone, an export) answers `skipped` with the reason instead of throwing:
+// the gate that cannot see its base must say so, and must not report a pass it did not run.
+export function originHalf({ root = ROOT, rev = null } = {}) {
+  let revision = rev;
+  try {
+    if (!revision) revision = preSplitRevision(root);
+  } catch (err) {
+    return { skipped: `${String(err && err.message ? err.message : err)}`, ok: true, rev: null, verdict: null, measured: [] };
+  }
+  const oldText = execFileSync("git", ["-C", root, "show", `${revision}:${LEGACY_SHEET}`], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const oldChart = execFileSync("git", ["-C", root, "show", `${revision}:public/chart.css`], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const measured = measureSheetSet(root);
+  const oldRules = parseRules(oldText);
+  const chartRules = parseRules(oldChart);
+  const newRules = parseRules(measured.map((m) => m.text).join("\n"));
+  const chartToday = parseRules(readFileSync(path.join(root, "public", "chart.css"), "utf8"));
+  const verdict = originVerdict({ oldRules, chartRules, chartToday, newRules });
+  return {
+    skipped: null,
+    ok: verdict.ok,
+    rev: revision,
+    verdict,
+    measured,
+    oldText,
+    // The four streams travel with the verdict so a suite can re-run the SAME arithmetic with one receipt withheld.
+    // That second run is the whole point: it proves a missing receipt is refused rather than assumed, against this
+    // tree rather than against a fixture that has to keep a copy of three thousand rules in step with the sheets.
+    rules: { old: oldRules, chart: chartRules, chartToday, now: newRules },
+    oldRules: oldRules.length,
+    newRules: newRules.length,
+    chartRules: chartRules.length,
+    chartToday: chartToday.length,
+    lines: originFailureLines(verdict, { measured, oldText, rev: revision }),
+  };
+}
+
 function halfStream() {
-  const rev = preSplitRevision();
+  const rev = preSplitRevision(ROOT, opt("--old"));
   const oldText = execFileSync("git", ["-C", ROOT, "show", `${rev}:${LEGACY_SHEET}`], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -1118,101 +1389,14 @@ function halfStream() {
   // a rule that leaves BOTH the sheets and chart.css.
   line("  THE ORIGIN");
   line(`  the deleted file    ${oldRules.length} rules (${originKeys(oldRules).length} selector entries); the ${sheets.length} sheets it compares hold ${newRules.length} rules (${originKeys(newRules).length} selector entries)`);
-  const oldKeys = originKeys(oldRules);
-  const newKeys = originKeys(newRules);
-  const delta = multisetDelta(oldKeys, newKeys);
-
-  // A lost rule and an added rule with the same selector and at-rule context is one EDITED rule, not two unrelated
-  // ones: the landing that changes a declaration must read as "edited", with both values, or the gate is the same
-  // rumour as before with better arithmetic.
-  const pairKey = (k) => {
-    const parts = String(k).split("|");
-    return `${parts[0]}|${parts[1]}`;
-  };
-  const lostByPair = new Map();
-  for (const k of delta.lost) {
-    const p = pairKey(k);
-    if (!lostByPair.has(p)) lostByPair.set(p, []);
-    lostByPair.get(p).push(k);
-  }
-  const edits = [];
-  const addedLeft = [];
-  for (const k of delta.added) {
-    const pool = lostByPair.get(pairKey(k));
-    if (pool && pool.length === 1) {
-      edits.push({ before: pool.pop(), after: k });
-    } else {
-      addedLeft.push(k);
-    }
-  }
-  const lostLeft = [...lostByPair.values()].flat();
-
-  // An edit whose both values match a recorded allowance is accepted; the allowance is spent once so a second edit
-  // of the same rule is still a finding.
-  const declsOf = (k) => String(k).split("|").slice(2).join("|");
-  const selOf = (k) => String(k).split("|")[1];
-  const unspent = new Set(ACCEPTED_EDITS.map((a) => a.sel));
-  const unspentRemovals = new Set(ACCEPTED_REMOVALS.map((a) => a.sel));
-  const accepted = [];
-  const unexplained = [];
-  for (const e of edits) {
-    const hit = ACCEPTED_EDITS.find(
-      (a) => a.sel === selOf(e.after) && a.now === declsOf(e.after) && a.was === declsOf(e.before) && unspent.has(a.sel),
-    );
-    if (hit) {
-      unspent.delete(hit.sel);
-      accepted.push({ ...e, by: hit.by });
-    } else {
-      unexplained.push(e);
-    }
-  }
-
-  // Rules the sheets took from chart.css are the cross-sheet move, and they pass: each copy of a borrowed rule in the
-  // sheets spends one copy of it in chart.css at the split's commit, so a duplicated borrow still fails.
-  const borrowable = new Map();
-  for (const k of originKeys(chartRules)) borrowable.set(k, (borrowable.get(k) || 0) + 1);
-  const unattributed = [];
-  for (const k of addedLeft) {
-    const n = borrowable.get(k) || 0;
-    if (n > 0) borrowable.set(k, n - 1);
-    else unattributed.push(k);
-  }
-  const borrowed = addedLeft.length - unattributed.length;
-
-  // A rule that left a sheet for chart.css is a MOVE, not a loss: the board-table cut took the legend's twenty-one
-  // rules into chart.css, and while this half pinned the deleted file it read every one of them as lost. Spend one
-  // copy of each lost rule against chart.css as it is TODAY, and name the move in the count.
-  const chartNow = new Map();
-  for (const k of originKeys(chartToday)) chartNow.set(k, (chartNow.get(k) || 0) + 1);
-  const movedOut = [];
-  const gone = [];
-  const removed = [];
-  for (const k of lostLeft) {
-    // A deliberately deleted rule spends its recorded removal before it can read as an accident.
-    const drop = ACCEPTED_REMOVALS.find(
-      (a) => a.sel === selOf(k) && a.decls === declsOf(k) && unspentRemovals.has(a.sel),
-    );
-    if (drop) {
-      unspentRemovals.delete(drop.sel);
-      removed.push({ key: k, by: drop.by });
-      continue;
-    }
-    const n = chartNow.get(k) || 0;
-    if (n > 0) {
-      chartNow.set(k, n - 1);
-      movedOut.push(k);
-    } else {
-      gone.push(k);
-    }
-  }
-
-  // The rest of the extras are rules a later row WROTE into a sheet. They are reported, not refused: this half is a
-  // claim about the rules the one sheet held, and a rule a later row writes is the pin's business - the pin holds it
-  // from the day its row lands, and the pin is what refuses its loss afterwards.
-  const addedSince = unattributed.length;
+  // The arithmetic is originVerdict's, which the suite runs too (test/css-split-origin.test.js): this half prints it,
+  // and printing is the only thing that lives here now. A gate whose one caller is this file is the defect the row
+  // was opened for.
+  const verdict = originVerdict({ oldRules, chartRules, chartToday, newRules });
+  const { accepted, unexplained, removed, movedOut, gone, unattributed, unspent, unspentRemovals, borrowed, addedSince } = verdict;
 
   ok("origin: every rule of the pre-split file is still on the page or in chart.css today, exactly once and unedited but for the recorded edits and removals",
-    gone.length === 0 && unexplained.length === 0,
+    verdict.ok,
     `${gone.length} lost, ${movedOut.length} moved to chart.css, ${removed.length} removed (${removed.length} accepted), ${unexplained.length} edited (${accepted.length} accepted), ${borrowed} borrowed from chart.css at the split, ${addedSince} added since`);
   for (const e of accepted) {
     line(`    accepted edit ${selOf(e.after)}: ${declsOf(e.before)} -> ${declsOf(e.after)} (${e.by})`);
@@ -1230,17 +1414,20 @@ function halfStream() {
   for (const sel of unspent) line(`    allowance not used: ${sel} - the rule no longer reads as recorded`);
   for (const sel of unspentRemovals) line(`    removal allowance not used: ${sel} - the rule is still present or no longer reads as recorded`);
   if (addedSince > 5) line(`    ... ${addedSince - 5} more added since the split`);
+  // The actionable half of a red: the file, the line, both values, and the receipt to add. Printed only on a red, so
+  // a green run's output is what it always was.
+  if (!verdict.ok) for (const l of originFailureLines(verdict, { measured, oldText, rev })) line(l);
   line("  rule order          not a claim here: a cross-sheet move reorders rules, and both claims above are multisets");
   const bytes = perSheet.reduce((a, s) => a + s.bytes, 0);
   line(`  sheet bytes         ${bytes} (old file ${Buffer.byteLength(oldText)})`);
-  line(`  accounted           ${oldKeys.length} - ${movedOut.length} moved to chart.css - ${removed.length} removed + ${borrowed} borrowed at the split + ${addedSince} added since = ${oldKeys.length - movedOut.length - removed.length + borrowed + addedSince} selector entries, the ${newKeys.length} the sheets hold`);
+  line(`  accounted           ${verdict.oldEntries} - ${movedOut.length} moved to chart.css - ${removed.length} removed + ${borrowed} borrowed at the split + ${addedSince} added since = ${verdict.oldEntries - movedOut.length - removed.length + borrowed + addedSince} selector entries, the ${verdict.newEntries} the sheets hold`);
   line();
   return {
     rev,
     oldRules: oldRules.length,
-    oldEntries: oldKeys.length,
+    oldEntries: verdict.oldEntries,
     newRules: newRules.length,
-    newEntries: newKeys.length,
+    newEntries: verdict.newEntries,
     sheets: perSheet,
     pin: { meta: pin.meta, ok: pinDelta.ok, lost: pinDelta.lost.length, added: pinDelta.added.length },
     borrowed,
