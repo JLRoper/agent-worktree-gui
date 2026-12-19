@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src 'unsafe-inline'">
+<title>Row 1275 - the reload chip was held by the bug it could have fixed</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#f0c674; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  figure{ margin:16px 0 22px; }
+  figure img{ width:100%; border:1px solid var(--rule); border-radius:8px; display:block; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1275 - the reload chip was held by the bug it could have fixed, and a held chip was a line nobody read</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261218_2238_ASSISTANT-3_reloadYourTabChipAlreadyExistsNobodySaw</code> at <code>da354387</code> ("docs: render the changelog - 1199 releases"), which was the same commit as <code>origin/main</code> when this row started, version <b>3.26.0</b>, on 2026-12-19 between 03:40Z and 04:10Z. Every number and pixel below was measured against this version, and a later main is a new report. Nothing outside the page half was touched: <code>public/core/update-check.js</code>, <code>public/chrome.css</code>, one settings tooltip in <code>public/index.html</code>, <code>test/update-check.test.js</code>, plus the split-rule pin the CSS gate asks a row to re-measure.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1</b><span>defect that stranded the reader twice in one evening</span></div>
+  <div class="card"><b>42</b><span>browser checks of the chip on a served build that moved under the page</span></div>
+  <div class="card"><b>23</b><span>node tests in test/update-check.test.js (16 that were already there, 7 new)</span></div>
+  <div class="card"><b>31</b><span>the existing verify:update-chip-force gate, still green, unchanged</span></div>
+  <div class="card"><b>2</b><span>new page states a real browser proves: held by a named draft, and no meta at all</span></div>
+</div>
+
+<h2>What happened, in the order it happened</h2>
+<p>The composer kept the text it had already sent. That fix landed, the panel was bounced, and the panel came up on 3.26.0 at 03:26:41Z. An open tab kept running 3.25.0's JavaScript until a Ctrl+F5, so the bug still looked present.</p>
+<p>The mechanism that tells a tab its build is stale has existed since the chip was added. <code>public/index.html:2030</code> loads <code>public/core/update-check.js</code>; that module creates its own <code>#update-chip</code>, polls <code>GET /api/build</code> every 30 seconds, compares the tab's own <code>meta[name=panel-build]</code> and <code>meta[name=panel-version]</code> (stamped at serve time, <code>lib/build-version.js:136</code>) with the build now served, and offers a Reload that names the releases a reload would install.</p>
+<p>So why did he never see it? Because the chip HOLDS itself while the page has text the server does not have (<code>public/core/update-check.js:67</code>, the <code>drafting</code> and <code>streaming</code> guards). His stale composer was holding the sent text. The chip was therefore up, and held, and it was drawn as one dim line in the bottom-left corner of a 1440 pixel page with a disabled Reload beside it. The state that had the answer was the state the bug produced, and the state was designed to be quiet.</p>
+<div class="note"><b>The compounding trap, in one sentence:</b> the only thing that could have told him the tab was running old bytes was held, by name, because the tab was running old bytes.</div>
+
+<h2>What a real browser shows when the served build changes under a page</h2>
+<p>The proof ran the real <code>server.js</code> from a scratch copy of this tree on a spare port (<code>tools/panel-testkit.mjs</code>), opened the page with Playwright at 1440 by 900 (device scale 2), and then MOVED THE SERVED BUILD UNDER THE OPEN TAB by appending a comment to <code>public/base.css</code> in the copy. The panel's bundle watcher re-reads the file, the version hash changes, and <code>GET /api/build</code> answers a new build. No panel restarted, and nothing in the checkout was written. The tab was then told by its own "Check now" control, which is the same check the 30 second poll runs (<code>public/core/update-check.js:673</code>).</p>
+<p>The run measured <b>42 checks, 0 failed</b>; its ledger is <code>docs/assets/update-chip-held/ledger.json</code>. The builds it moved between were <code>3.26.0 58565967</code> and <code>3.26.0 517653fe</code>: the release number is the same on both sides because the moved build was an edit under <code>public/</code>, not a release.</p>
+
+<table>
+  <tr><th>State</th><th>What the page showed (measured text)</th><th>What was drawn</th></tr>
+  <tr>
+    <td>Build moved, nothing drafted</td>
+    <td><code>a newer panel build is ready (3.26.0 58565967 -&gt; 3.26.0 517653fe)</code></td>
+    <td>corner chip at x 16, <code>role=status</code>, <code>aria-live=polite</code>, Reload enabled, no force control</td>
+  </tr>
+  <tr>
+    <td>Build moved, 41 characters typed in the New agent prompt</td>
+    <td><code>a newer panel build is ready (3.26.0 58565967 -&gt; 3.26.0 517653fe). Reload held by the unsent draft in the New agent prompt (41 characters). Send or clear it, then press Reload.</code></td>
+    <td>amber badge <b>RELOAD HELD</b>, chip class <code>held pinned</code> at x 31 y 77 (bottom 147), the composer's top edge at 159 and its left edge at 31, so the chip sits 12 pixels above the box and aligned to it; the composer carries a 2px amber ring (<code>rgb(210, 153, 34)</code>); <code>role=alert</code>, <code>aria-live=assertive</code>; Reload disabled; Force reload drawn</td>
+  </tr>
+  <tr>
+    <td>Reload pressed while held</td>
+    <td>(nothing happens)</td>
+    <td>navigation type stays <code>navigate</code>; the chip stays held</td>
+  </tr>
+  <tr>
+    <td>Force reload pressed, confirm dismissed</td>
+    <td><code>Force reload and lose the unsent draft? The unsent draft text in this page is lost.</code></td>
+    <td>navigation type stays <code>navigate</code>; the chip keeps the draft and the force control</td>
+  </tr>
+  <tr>
+    <td>Draft cleared, Reload pressed</td>
+    <td>(the page reloads)</td>
+    <td>navigation type <code>reload</code>, the tab's <code>sessionStorage</code> carried across, the draft gone, the tab now on <code>517653fe</code>, and no chip: the tab is on the served build</td>
+  </tr>
+  <tr>
+    <td>Page loaded with NO build meta at all</td>
+    <td><code>this tab did not name the build it loaded; the panel serves 3.26.0 517653fe. Press Reload to start from a build this page can see.</code></td>
+    <td>Reload offered and enabled; with Update check set to <code>auto</code> the page still did NOT reload itself after 4 seconds</td>
+  </tr>
+</table>
+
+<figure>
+  <img src="../assets/update-chip-held/1-chip-offered-corner.png" alt="The unheld chip: a small line at the bottom left of the board reading a newer panel build is ready, with a Reload button.">
+  <figcaption>The unheld chip, which this row leaves exactly as it was: bottom-left, one quiet line. That shape is right for an idle page. Tonight's page was not idle, and the held state used to be drawn by the same quiet chip.</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/update-chip-held/2-chip-held-pinned-to-composer.png" alt="The held chip pinned directly above the New agent composer, which is ringed in amber, with the sentence naming the draft and a Force reload button.">
+  <figcaption>The held chip now. It leaves the corner for the box that holds the draft, the box wears the amber ring, and the sentence names the box and counts the text. This is the state the reader was in tonight, and it is now the loudest thing on the page.</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/update-chip-held/3-held-chip-and-composer.png" alt="Close crop: the RELOAD HELD badge, the sentence, a disabled Reload, an amber Force reload, and the ringed composer holding the draft.">
+  <figcaption>Close crop of the same moment, at device scale 2: badge, sentence, disabled Reload, amber Force reload, ringed composer with the draft still in it.</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/update-chip-held/4-after-reload.png" alt="The board after the reload: no update chip, the tab on the served build.">
+  <figcaption>After the press that lands once the hold is gone: the tab is on the build the panel serves, so the chip is not up at all.</figcaption>
+</figure>
+
+<figure>
+  <img src="../assets/update-chip-held/5-no-meta-offer.png" alt="A page with no build meta, showing the chip that says this tab did not name the build it loaded.">
+  <figcaption>A page that was served no build meta at all. It can no longer be told it is current, which is how a tab used to sit on old bytes forever.</figcaption>
+</figure>
+
+<h2>The fix</h2>
+<h3>1. The held state names the draft, in the reader's words</h3>
+<p>The sentence is now built by a pure function (<code>public/core/update-check.js:121</code>, <code>chipSentence</code>) from the box that holds the draft. The page half finds the box (<code>draftInfo</code>, <code>:351</code>) and gives it a reader's name (<code>replyLabel</code> at <code>:298</code>, <code>labelOf</code> at <code>:311</code>): <code>the New agent prompt</code>, <code>the reply to &lt;card name&gt;</code>, <code>the Other answer</code>, <code>the assistant draft</code>, <code>the assistant's first message</code>. A draft the page holds only in state, with no box drawn yet, is named by role (<code>stateDraft</code>, <code>:324</code>) so the chip never says <code>a draft</code> when it could say which one.</p>
+
+<h3>2. The held chip is pinned to that box</h3>
+<p><code>pinPlan</code> (<code>public/core/update-check.js:153</code>) is the geometry as data: directly above the box, left-aligned to it, clamped into the window, below the box when there is no room above, and back at the home corner when the box is off screen. <code>pinTo</code> (<code>:466</code>) applies it and rings the box with <code>uc-holds-draft</code>; <code>follow</code> (<code>:494</code>) re-pins on scroll and resize, one frame at a time, so the chip tracks the box the reader is in instead of lagging two seconds behind it. The pinned class goes on BEFORE the chip is measured, because the pinned face is narrower and the sentence wraps to a different height: measured the other way round, the chip's bottom edge sat 5 pixels over the reader's own text, which is how the first browser run caught it.</p>
+
+<h3>3. The held chip is announced, and it looks like a state, not a note</h3>
+<p>While the hold is on, the status region becomes <code>role=alert</code> with <code>aria-live=assertive</code> (<code>:541</code>), the chip takes the <code>held</code> class (solid amber face, full-contrast sentence, <code>public/chrome.css:289</code>) and draws the badge <b>RELOAD HELD</b> (<code>public/chrome.css:296</code>). The badge's DOM text is the reader's own lowercase words and the stylesheet draws the capitals, so the accessible sentence still reads properly. The badge exists only while the hold is on, in the DOM as well as on screen: an unheld chip must not carry those words anywhere, or a text search for them cannot answer "is it held".</p>
+
+<h3>4. A page with no meta is never told it is current</h3>
+<p><code>reloadDecision</code> (<code>:67</code>) gained <code>loadedKnown</code>, defaulting to true so every existing caller gets exactly the decision it got before. A shell that named no build (no meta and no <code>?v=</code> on an asset) cannot prove it is behind, so it is offered the reload with reason <code>unknown</code> and never auto reloads: an auto reload onto a baseline the page cannot prove is a loop with no end. The page half no longer adopts the served build as its own baseline (the old <code>loaded = metaVersion() || d.version</code> line is gone), which is what used to keep such a tab silently current forever.</p>
+
+<h2>The pin geometry, decided without a browser</h2>
+<p>Pinning is the part of this fix a node test can honestly decide, so it does, and the browser run proves the page applies it. Seven cases from <code>test/update-check.test.js</code>:</p>
+<table>
+  <tr><th>Host box (top, left, size)</th><th>Plan</th><th>Why it matters</th></tr>
+  <tr><td>600, 200, 600 by 80</td><td><code>{pinned:true, left:200, top:544, panelDown:false}</code></td><td>12 pixels above the box, left-aligned</td></tr>
+  <tr><td>600, 1200, 400 by 80, chip 452 wide</td><td><code>left:976</code></td><td>a box at the right edge pulls the chip back inside the window</td></tr>
+  <tr><td>600, 60, 400 by 80, chip 2000 wide</td><td><code>left:12</code></td><td>a chip wider than the window still starts at the margin</td></tr>
+  <tr><td>30, 100, 600 by 80</td><td><code>{pinned:true, left:100, top:122, panelDown:true}</code></td><td>no room above: the chip goes below, and the release list opens downward</td></tr>
+  <tr><td>20, 100, 600 by 850, viewport 900 high</td><td><code>top:12, panelDown:true</code></td><td>room neither above nor below: the top margin, not off screen</td></tr>
+  <tr><td>any edge outside the window</td><td><code>{pinned:false, left:null, top:null}</code></td><td>a chip pinned to something the reader cannot see is a chip nobody reads</td></tr>
+  <tr><td>no box at all</td><td><code>{pinned:false}</code></td><td>the home corner is the honest place</td></tr>
+</table>
+
+<h2>What could still miss, said plainly</h2>
+<ul>
+  <li><b>A draft whose box is off screen.</b> The chip goes home rather than pinning to something invisible, and the box keeps the amber ring, so scrolling back finds it. What the reader gets at that moment is the alert and the badge in the corner, which is more than a dim line but is not a pin. Making that case loud would need a second surface (a bar), and the page half has one precedent for that shape: the stale-build bar the four header buttons raise when a button was never wired (<code>public/index.html:1742</code>).</li>
+  <li><b>A draft held only in state</b> (<code>state.replyQueue</code>, a question answer, the reply being edited). There is no box to pin to, so the chip names the draft by role and stays in the corner. That is deliberate: a chip pinned to a box that does not exist would be a lie about where the text is.</li>
+  <li><b>A shell so old it does not load this module at all.</b> No page-side change can reach it; the server would have to inject the module, and <code>server.js</code> is another row's file. That is the one case this row cannot close, and it is the case where the reader's own browser cache and a hard reload are the only way through.</li>
+  <li><b>Mode off.</b> A reader who set Update check to off is not shown a chip, by design. The manual Check now control still works and still offers.</li>
+</ul>
+<div class="note"><b>If the pin had not been reliable</b>, the smallest alternative that would have told this reader tonight is the one already on the page: the amber <code>waiting on you</code> chip family in a card's head. Naming the blocking draft there (<code>public/board/conversation.js:623</code>) would put the words in the card the reader is reading, at the cost of touching the reply module, which rows 1271 and 1274 own. The pin was reliable, so that was not needed.</div>
+
+<h2>Tests, gates and counts</h2>
+<table>
+  <tr><th>What ran</th><th>Answer</th><th>Where</th></tr>
+  <tr><td><code>node --test test/update-check.test.js</code></td><td class="ok">23 tests, 0 failed (16 existing, 7 new)</td><td>the row's suite</td></tr>
+  <tr><td><code>node tools/verify-update-chip-force.mjs</code></td><td class="ok">31 checks, 0 failed, 0 not measured</td><td>the committed browser gate for this module, unchanged and still green</td></tr>
+  <tr><td>the scratch browser harness (below)</td><td class="ok">42 checks, 0 failed</td><td>ledger committed at <code>docs/assets/update-chip-held/ledger.json</code></td></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="ok">95 files, 976 tests, 0 failed, 140.3 s</td><td>the project's fast gate</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td><td>the row's verify surface</td></tr>
+  <tr><td><code>node tools/verify-css-split.mjs --stream</code></td><td class="bad">exit 1 on the origin half: 3 unaccepted edits to <code>.deliver-pop</code> rules</td><td>inherited: the same 3 are unaccepted at <code>da354387</code>, before this row's CSS</td></tr>
+</table>
+<p>The new node tests cover the held-by-draft state (the sentence names the box, counts the text, singular and plural, no box to name, streaming, unheld), the no-meta page (never current, never auto, guards still win, off still off, and an explicit <code>loadedKnown: true</code> matrix proving every old combination answers exactly as it did), and the pin geometry. Every sentence the chip can say is asserted free of em dashes and en dashes.</p>
+<p>The split-rule pin was re-measured (<code>node tools/verify-css-split.mjs --pin</code>) because this row changed a sheet and the pin test in <code>test:changed</code> was already red on <code>da354387</code>: the tree held 64 rules the pin never saw (the bugs slice) and 3 renamed board-table rules. The re-measure also carries this row's 7 new chip rules. The origin half of that gate stays red on 3 <code>.deliver-pop</code> edits another row made without recording them; nothing this row touched is in those three.</p>
+<p>The scratch browser harness lives outside the tree and is not committed (the row scoped the change to the page half). It drives: the build change without a restart, the chip text in both builds, the corner state, the held state with its pin geometry and ring, the disabled Reload press, the Force confirm dismissed and accepted, the tab on the served build after the reload, and a meta-stripped page in auto mode. Its full method is the paragraph above the first figure.</p>
+
+<h2>Files this row wrote</h2>
+<table>
+  <tr><th>File</th><th>What changed</th></tr>
+  <tr><td><code>public/core/update-check.js</code></td><td><code>reloadDecision</code> gains <code>loadedKnown</code> (<code>:67</code>); <code>HELD_TAG</code> (<code>:83</code>), <code>buildName</code> (<code>:116</code>), <code>chipSentence</code> (<code>:121</code>), <code>pinPlan</code> (<code>:153</code>) are new pure exports; <code>draftInfo</code> (<code>:351</code>) replaces the boolean <code>drafting</code> scan and keeps the same answers; <code>pinTo</code> (<code>:466</code>), <code>follow</code> (<code>:494</code>), <code>paint</code> (<code>:541</code>), <code>decide</code> (<code>:625</code>) and <code>evaluate</code> (<code>:635</code>) apply them; <code>check</code> (<code>:673</code>) no longer adopts the served build as the tab's baseline</td></tr>
+  <tr><td><code>public/chrome.css</code></td><td><code>.update-chip.held</code> (<code>:289</code>), <code>.uc-tag</code> (<code>:296</code>), <code>.update-chip.pinned</code> and <code>.panel-down</code> (<code>:304</code>), <code>.uc-holds-draft</code> (<code>:308</code>)</td></tr>
+  <tr><td><code>public/index.html</code></td><td>the Update check tooltip (<code>:1134</code>) now describes the held face, the pin and the no-meta offer</td></tr>
+  <tr><td><code>test/update-check.test.js</code></td><td>7 new tests (<code>:246</code> onward); the import line names the new pure exports</td></tr>
+  <tr><td><code>tools/css-split-pin.txt</code></td><td>re-measured by the gate's own <code>--pin</code>, as the gate asks the row that changed a sheet to do</td></tr>
+</table>
+
+<footer>
+Row 1275, read in full at 2026-12-19T03:38Z. Branch <code>20261218_2238_ASSISTANT-3_reloadYourTabChipAlreadyExistsNobodySaw</code>, base <code>da354387</code>, version 3.26.0. Frozen at the version it measured: a later main is a new report, never an edit to this one. The screenshots are this run's own output; the ledger beside them is the raw check list.
+</footer>
+
+</main>
+</body>
+</html>
