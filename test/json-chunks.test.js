@@ -67,3 +67,40 @@ test("a small value needs no slice at all", async () => {
   assert.equal(out, '{"a":1}');
   assert.equal(yields, 0);
 });
+
+// Row 1273: the write path now serializes its full frame through this writer at the 8ms budget the caches use, so
+// the case that matters is a BOARD-SIZED body - 3 to 4 MB on the live panel - written in more than one turn and as
+// exactly the built-in's bytes.
+test("a board-sized body is written in slices, not in one turn", async () => {
+  const rows = Array.from({ length: 4000 }, (_, i) => ({
+    path: `C:/repos/p${i % 40}/.worktrees/tree-${i}`,
+    branch: `branch-${i}`,
+    sync: { ahead: i % 3, behind: i % 2 },
+    todo: {
+      total: 3,
+      done: 1,
+      items: Array.from({ length: 3 }, (_, j) => ({ id: j, text: `a todo line for row ${i} item ${j} `.repeat(6), status: "todo" })),
+    },
+  }));
+  const doc = { generatedAt: "2026-12-19T00:00:00.000Z", projects: [{ name: "p", worktrees: rows }] };
+  const bytes = JSON.stringify(doc).length;
+  assert.ok(bytes > 3_000_000, `the fixture has to be board-sized, saw ${bytes} bytes`);
+
+  let yields = 0;
+  let maxGap = 0;
+  let last = Date.now();
+  const text = await stringifyInChunks(doc, {
+    budgetMs: 8,
+    yieldTo: (resolve) =>
+      setImmediate(() => {
+        yields += 1;
+        const now = Date.now();
+        maxGap = Math.max(maxGap, now - last);
+        last = now;
+        resolve();
+      }),
+  });
+  assert.equal(text, JSON.stringify(doc), "the bytes are still the built-in's");
+  assert.ok(yields > 5, `a ${(bytes / 1048576).toFixed(1)}MB body must yield repeatedly, saw ${yields}`);
+  assert.ok(maxGap < 250, `a slice held the loop for ${maxGap}ms`);
+});

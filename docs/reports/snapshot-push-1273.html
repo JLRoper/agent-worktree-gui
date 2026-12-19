@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1273 - the snapshot write path, measured</title>
+<style>
+  body { margin: 0; background: #0f1218; color: #d7dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: #f2f6fb; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #cfe0f5; border-bottom: 1px solid #232b38; padding-bottom: 6px; }
+  p { margin: 10px 0; }
+  .sub { color: #8b97a8; margin: 0 0 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 6px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #222a36; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #b9d3f0; }
+  .ok { color: #6fdc9b; }
+  .bad { color: #f08b8b; }
+  .note { background: #151b24; border-left: 3px solid #3a5573; padding: 10px 14px; margin: 14px 0; color: #b8c4d4; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .frozen { color: #8b97a8; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1273: the snapshot write path, before and after</h1>
+<p class="sub">What one store write used to cost the panel's event loop, and what it costs now. Every number below is from a real panel run on this host, not from a synthetic loop.</p>
+<p class="frozen">Frozen at branch <code>20261218_2221_ASSISTANT-3_snapshotWritePathStillParsesStringifies</code> over base commit <code>71f5d6c</code> (main at the cut; main carried <code>3.26.0</code> when this ran). A later main is a new report.</p>
+
+<h2>How it was measured</h2>
+<ul>
+  <li>A sandbox panel per variant (<code>tools/panel-testkit.mjs</code>): its own config, its own state directory, the real scan root <code>C:/ProjectDevelopment</code>, the reader's own job store copied in so the job pane is the live one.</li>
+  <li>Board measured: <b>131 projects, 658 rows, 80 job cards, 3.2 MB full frame</b>.</li>
+  <li>One lean stream reader attached (<code>/api/stream?shape=delta</code>), then <b>six real writes</b> through the panel's own route (<code>POST /api/todos</code>, one todo added per write), 1.5 s apart.</li>
+  <li>The three phases are logged by the panel itself on every push (<code>logger.debug("push: build ... baseline ... stringify ... parse ... delta ...")</code>). The <i>before</i> checkout is a <code>git archive</code> export of main with the same line patched in, so all three variants report the same phases.</li>
+</ul>
+
+<h2>The numbers</h2>
+<table>
+  <tr><th>Phase (per write, 3.2 MB board)</th><th>Before (main)</th><th>After, chunked stringify</th><th>After, shipped</th></tr>
+  <tr><td>build the snapshot object</td><td class="num">632 - 769 ms</td><td class="num">642 - 850 ms</td><td class="num">592 - 646 ms</td></tr>
+  <tr><td>parse the previous frame</td><td class="num">6 - 8 ms</td><td class="num ok">0</td><td class="num ok">0</td></tr>
+  <tr><td>baseline (row prints + panes + jobs)</td><td class="num">- (see note)</td><td class="num">14 - 19 ms</td><td class="num">13 - 18 ms</td></tr>
+  <tr><td>stringify the full frame</td><td class="num">11 - 18 ms</td><td class="num bad">316 - 665 ms</td><td class="num">10 - 17 ms</td></tr>
+  <tr><td>delta comparison</td><td class="num">22 - 33 ms</td><td class="num">16 - 32 ms</td><td class="num">14 - 23 ms</td></tr>
+  <tr><td>ledger rebase (unlogged in the before build)</td><td class="num">~17 ms</td><td class="num ok">folded into baseline</td><td class="num ok">folded into baseline</td></tr>
+  <tr><td>rows sent</td><td class="num">delta to 1 tab</td><td class="num">delta to 1 tab</td><td class="num">delta to 1 tab</td></tr>
+</table>
+
+<div class="note">
+  <b>The parse is gone.</b> <code>JSON.parse(lastPushedText)</code> is replaced by a baseline taken once, when the frame is sent (<code>lib/snapshot-delta.js</code>: <code>snapshotBaseline</code>). The baseline pass is not new work: it is the row-print pass <code>rebaseRowPrints()</code> already ran at the end of every push (about 17 ms, never logged), now computed once and used for both the baseline and the ledger.
+</div>
+
+<div class="note bad">
+  <b>The chunked stringify was measured and rejected.</b> <code>stringifyInChunks(value, {budgetMs: 8})</code> writes the same bytes but stringifies every leaf through <code>JSON.stringify</code> and awaits between them: 316 - 665 ms of loop time for a body the built-in writes in 10 - 17 ms. Chunking a 15 ms turn that way would have spent about forty times the CPU per write, to shave a turn that was never the stall. The chunked writer is still the right tool for the cache rebuilds behind <code>/api/state</code> (server.js:1121, :1128), where wall time is free and the loop is not.
+</div>
+
+<h2>What the write path does now</h2>
+<table>
+  <tr><th>Where</th><th>Change</th></tr>
+  <tr><td><code>server.js</code> <code>broadcastSnapshot</code></td><td>Holds <code>lastPushed = { text, baseline }</code>. The equality short-circuit still compares the same bytes; the delta is measured against the baseline object, never against a parse of the previous frame. One log line names build / baseline / stringify / parse / delta milliseconds every push.</td></tr>
+  <tr><td><code>lib/snapshot-delta.js</code></td><td><code>snapshotBaseline(snapshot, { rowPrints })</code> and a baseline input to <code>snapshotDelta</code>. The delta's bytes are unchanged: the tests hold a baseline-derived delta and a parsed-frame delta to the same JSON, case by case.</td></tr>
+  <tr><td><code>lib/snapshot-cache.js</code></td><td><code>parsedText(text)</code>: the parsed twin of a built text, kept beside it and dropped with it. A lean attach hands it through instead of parsing a megabyte of its own frame.</td></tr>
+  <tr><td><code>lib/http/transport.js</code></td><td>Optional <code>boardBaseline</code>: <code>snapshotFrame({ boardBody, board })</code>. A caller with only the bytes keeps the old parse as the fallback, so no caller breaks.</td></tr>
+</table>
+
+<h2>The wire format</h2>
+<p>Unchanged, and pinned by tests: same event names, same full frame (<code>event: snapshot\ndata: &lt;text&gt;\n\n</code>), same delta shape (<code>{"type":"snapshot","delta":true,"data":{...}}</code>), same "a delta larger than the text falls back to the text" rule, same equality short-circuit. <code>test/snapshot-push.test.js</code> asserts the frame bytes a classic tab and a lean tab receive against the same functions the old path used.</p>
+
+<h2>What is still one turn, and what was not proven</h2>
+<ul>
+  <li><b>Still one turn:</b> the snapshot BUILD, 592 - 646 ms measured at CPU well below one core. That is the push's real stall now; the parse and the stringify are not. Slicing or moving the build is the next row's work, and this report is the number it should start from.</li>
+  <li><b>Not proven:</b> the brief's second acceptance, "build+stringify spread over more than one turn". The stringify is 10 - 17 ms and is deliberately left as one built-in call, because the only available slicer costs ~40x the CPU for it. The build (98% of the turn) is not sliced here.</li>
+  <li><b>Not proven at scale:</b> a board much larger than 3.2 MB. The parse cost grows with the frame; the baseline pass grows with rows + jobs, not with transcript bytes.</li>
+</ul>
+
+<h2>The three cadence values (local edit, no PR)</h2>
+<p><code>C:/ProjectDevelopment/agent-worktree-gui/config.json</code> is untracked. Written there: <code>liveSeconds 20</code> (was 5), <code>slowSeconds 1200</code> (was 600), <code>registrySeconds 1800</code> (was unset; <code>lib/scheduler.js:188</code> defaulted it to 900). <code>fetchSeconds</code> (1800) and <code>bootMode</code> (cached) untouched. They apply at the panel's next boot; the panel was not restarted.</p>
+</main>
+</body>
+</html>

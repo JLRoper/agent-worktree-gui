@@ -204,3 +204,41 @@ test("dropText makes the next read build, and a build already in flight cannot b
   assert.equal(cache.text(), JSON.stringify({ n: 2 }));
   assert.equal(cache.stats().textDrops, 1);
 });
+
+// Row 1273, the attach half. A lean reader is answered with a delta measured against the board text it received
+// (server.js streamSnapshotFrameFor), so the board's bytes were parsed again for every attach. The text does not
+// change until the board does: the parse is kept beside it and handed out again.
+test("parsedText parses one text once and hands the same object to every attach", () => {
+  let builds = 0;
+  const cache = createSnapshotCache({ build: () => ({ n: ++builds }) });
+  const text = cache.text();
+  const first = cache.parsedText(text);
+  assert.deepEqual(first, { n: 1 });
+  assert.strictEqual(cache.parsedText(text), first, "a second reader of the same bytes gets the same object");
+  assert.equal(cache.stats().parsedMisses, 1);
+  assert.equal(cache.stats().parsedHits, 1);
+  // With no argument it answers for the cache's own newest text, which is the same bytes here.
+  assert.strictEqual(cache.parsedText(), first);
+
+  // A rebuilt board is different bytes, so it is parsed for itself - never answered from the older object.
+  cache.invalidate();
+  const next = cache.text();
+  assert.notEqual(next, text);
+  const second = cache.parsedText(next);
+  assert.deepEqual(second, { n: 2 });
+  assert.notStrictEqual(second, first);
+});
+
+test("dropText drops the parsed twin with the text it came from", () => {
+  const cache = createSnapshotCache({ build: () => ({ n: 1 }) });
+  const text = cache.text();
+  const before = cache.parsedText(text);
+  cache.dropText();
+  assert.equal(cache.parsedText(), null, "the dropped frame must not stay answerable as an object either");
+  // A caller that still holds those exact bytes (a client that received them) is answered with a parse of THEM -
+  // never with the object the drop let go of, which is the pre-change board's.
+  const again = cache.parsedText(text);
+  assert.deepEqual(again, { n: 1 });
+  assert.notStrictEqual(again, before);
+  assert.equal(cache.stats().parsedMisses, 2);
+});
