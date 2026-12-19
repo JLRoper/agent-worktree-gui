@@ -1,6 +1,6 @@
 {
   "name": "agent-worktree-gui",
-  "version": "3.29.1",
+  "version": "3.30.1",
   "private": true,
   "type": "module",
   "description": "Local GUI panel that monitors git worktrees across one or more projects (branches, merge status vs remote main, PR state, dirty work, live activity).",
@@ -39,6 +39,7 @@
     "verify:reviewed-chip": "node tools/verify-reviewed-chip.mjs",
     "verify:reviewed-extra": "node tools/verify-reviewed-extra.mjs",
     "verify:row-chips": "node tools/verify-row-chips.mjs",
+    "verify:read-cache": "node tools/verify-read-cache.mjs",
     "verify:bugs-slice": "node tools/verify-bugs-slice.mjs",
     "verify:update-chip-force": "node tools/verify-update-chip-force.mjs",
     "verify:fixture-clock": "node tools/verify-fixture-clock.mjs",
@@ -178,6 +179,7 @@
     "verify:assistant-queue-window": "node tools/verify-assistant-queue-window.mjs",
     "verify:queue-read-cheap": "node tools/verify-queue-read-cheap.mjs",
     "measure:queue-read": "node tools/measure-queue-read.mjs",
+    "measure:panel-reads": "node tools/measure-panel-reads.mjs",
     "verify:assistant-queue-open-cards": "node tools/verify-assistant-queue-open-cards.mjs",
     "verify:approvals-dock": "node tools/verify-approvals-dock.mjs",
     "verify:rw-review-compact": "node tools/verify-rw-review-compact.mjs",
