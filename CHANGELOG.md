@@ -17,11 +17,11 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v3.29.3 — 2026-12-19 · 3 commits
 
-[`130a1da`](https://github.com/JLRoper/agent-worktree-gui/commit/130a1da16d74f78356e1d85314a49b95c9c4a1dc) · [compare v3.29.2...v3.29.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.2...v3.29.3)
+[`68fe87b`](https://github.com/JLRoper/agent-worktree-gui/commit/68fe87b54acf9e85553dfdb4e86f1a6bf20e8f4f) · [compare v3.29.2...v3.29.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.2...v3.29.3)
 
 ### Fixed
 
-- fix(spawn): the lane is keyed by (project, path), and one exception covers a holder run (row 1306) ([`c449e67`](https://github.com/JLRoper/agent-worktree-gui/commit/c449e671006e2db13c879f8d48377aff11fffda9))
+- fix(spawn): the lane is keyed by (project, path), and one exception covers a holder run (row 1306) ([`23cfbf1`](https://github.com/JLRoper/agent-worktree-gui/commit/23cfbf1e54aa37e651b5cc06d6a9db425a7b5d26))
 
 ### Docs & tests
 
@@ -29,7 +29,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ### Other
 
-- chore: 3.29.3 - the version this landing carries ([`130a1da`](https://github.com/JLRoper/agent-worktree-gui/commit/130a1da16d74f78356e1d85314a49b95c9c4a1dc))
+- chore: 3.29.3 - the version this landing carries ([`68fe87b`](https://github.com/JLRoper/agent-worktree-gui/commit/68fe87b54acf9e85553dfdb4e86f1a6bf20e8f4f))
 
 ## v3.29.2 — 2026-12-19 · 3 commits
 
