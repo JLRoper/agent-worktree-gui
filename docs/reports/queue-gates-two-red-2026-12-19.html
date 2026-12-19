@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1292 - two queue gates read red on main - 2026-12-19</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1292 - two gates read red on an untouched main, and now both are green and proved by a broken layout</h1>
+<p class="sub">agent-worktree-gui, measured at origin/main <code>5b0a8400</code> (package.json 3.30.0) on 2026-12-19, in the turnover tree <code>20261219_1304_ASSISTANT-3_twoGatesRedMainNobodyConsultsThemVerify</code>. The repair touches two harnesses and two npm scripts. No product file changed: no stylesheet rule and no renderer, so no ACCEPTED_EDITS receipt is owed.</p>
+
+<div class="cards">
+  <div class="card"><b>53</b><span>checks in verify-queue-title.mjs: 41 kept, 12 rewritten, 0 dropped</span></div>
+  <div class="card"><b>71</b><span>checks in verify-queue-agents.mjs: 69 kept, the red ones fixed at the fixture</span></div>
+  <div class="card"><b>13</b><span>checks that read red on untouched main, now 0</span></div>
+  <div class="card"><b>2</b><span>gates that exit 0 on a git archive of origin/main</span></div>
+  <div class="card"><b>11</b><span>named checks that a deliberately broken layout makes fail</span></div>
+</div>
+
+<h2>1. What was red, and why the product was not</h2>
+<p>Both tools measure the queue card's own geometry. Neither had rotted from a product defect: two later rows moved the shape under them and the fixtures kept pinning the older one.</p>
+<ul>
+  <li><b>Row 1284</b> put the card's title back on the head's first row, immediately after the status chip, wrapping before the five presses. <code>verify-queue-title.mjs</code> still asserted the row 978 shape: the title on its own 13px line, clamped to two lines, its own 240px column, and row heights of 106px and 90px.</li>
+  <li><b>Row 1243</b> put the <code>no wave</code> chip on the meta line ahead of the initiative chip. The chip carries the same <code>.as-task-init</code> class, so a bare selector pressed it instead of the initiative chip, and the meta line's text gained a chip between the budget and <code>no initiative</code>.</li>
+  <li><b>The agents gate</b> handed <code>decorateTasks</code> no run store (<code>jobs: null</code>). A row that names a run it cannot place is marked <code>guessed</code> by <code>lib/assistant/queue-hold.js</code>, and <code>public/board/queue-row.js</code> draws <code>guessing</code> in the run chip's slot, correctly. The card was right; the fixture was describing a card with no run store.</li>
+</ul>
+
+<table>
+  <tr><th>gate</th><th>before, untouched origin/main 5b0a8400</th><th>after, same untouched tree</th><th>what it pins</th></tr>
+  <tr>
+    <td><code>tools/verify-queue-title.mjs</code></td>
+    <td class="bad">exit 1, 42 PASS / 11 FAIL</td>
+    <td class="ok">exit 0, 53 PASS / 0 FAIL</td>
+    <td>the title's place on the head, the meta line's chips and order, the fold and its reason, the presses, the drag, the opener</td>
+  </tr>
+  <tr>
+    <td><code>tools/verify-queue-agents.mjs</code></td>
+    <td class="bad">exit 1, 69 / 71</td>
+    <td class="ok">exit 0, 71 / 71</td>
+    <td>one agent per line inside the facts block, the per-agent project and landing, the run chip after the status chip</td>
+  </tr>
+</table>
+
+<h2>2. verify-queue-title.mjs, check by check</h2>
+<p>53 checks before and 53 after: 41 kept with their claim untouched, 12 rewritten against the shape main carries now, 0 dropped. Eleven of the twelve were the red ones; the twelfth was green but pinned a 110px cap that the re-measured shape no longer has, so its ceiling is now the audit row's own measured height.</p>
+
+<table>
+  <tr><th>the check that pinned row 978</th><th>the check that pins row 1284</th><th>why</th></tr>
+  <tr><td>the title is NOT on the head line any more</td><td>the title is on the head's first row, immediately after the status chip</td><td>the head's children are read in order: <code>mark</code>, <code>mono</code>, <code>state</code>, <code>title</code></td></tr>
+  <tr><td>the head carries nothing but the mark, the number and that chip</td><td>the head carries nothing else: the five presses are the card's actions column, not the head</td><td>the head carries the state chip and the title; <code>actions</code> is 5 outside the head and 0 inside it</td></tr>
+  <tr><td>the title is clamped to two lines</td><td>the title is not clamped any more: no line clamp, no box ellipsis</td><td>row 1284 dropped the clamp; the title is drawn whole</td></tr>
+  <tr><td>the title wraps rather than ellipsizing on one line (<code>overflow === hidden</code>)</td><td>the title wraps rather than ellipsizing on one line (label kept, condition rewritten)</td><td>the old test wanted the clamp's hidden overflow; the new one refuses an ellipsis and a clip</td></tr>
+  <tr><td>two lines are visible</td><td>the title wraps past one line at the 480px float, and its box holds every line</td><td>the count is no longer 2: at 206px the title is 4 lines of 15.6px</td></tr>
+  <tr><td>the text really overflows the clamp, so the two lines are doing work</td><td>the title's text is not clipped: its scroll height fits its client height</td><td>with no clamp the meaningful claim inverts: nothing is cut off (63 &lt;= 62)</td></tr>
+  <tr><td>at the 480px float the title gets at least 240px</td><td>at the 480px float the title keeps a column of at least 180px, ending left of the presses</td><td>the title now shares the first row: 206px client, title right 1225 vs actions left 1231</td></tr>
+  <tr><td>the audit-shaped row is 106px, at or under the 110px cap</td><td>the audit-shaped row is its head plus the 58px under it, and each of its four bands is drawn once</td><td>the head is as tall as the title's own wrap; row 1284 gave it 4 lines (62px, a 120px row) and row 1290 gave it 3 (47px, a 105px row), while the meta line, facts row, fold, gaps and card padding below it stayed 58px. The check is relative so a legitimate wrap change cannot rot it</td></tr>
+  <tr><td>...and its meta row reads budget, initiative, pipeline</td><td>...and its meta row reads budget, the wave chip, initiative, pipeline, in that order</td><td>the concatenated string gained <code>no wave</code>; the claim is now read by position</td></tr>
+  <tr><td>the plain row reads 90px</td><td>the plain row reads 89px</td><td>re-measured at this shape: the head's own title row plus the meta line, no fold</td></tr>
+  <tr><td>...and the finished row stays within the cap too (110px)</td><td>...and the finished row is no taller than the audit-shaped row</td><td>the stale cap is replaced by the row this shape actually measures</td></tr>
+  <tr><td>the initiative chip still opens its tab (bare <code>.as-task-init</code>)</td><td>the initiative chip still opens its tab (label kept, selector narrowed)</td><td>the selector now names <code>.as-task-inits .as-task-init</code>, so it cannot press the <code>no wave</code> chip first</td></tr>
+</table>
+
+<div class="note">
+  <p><b>Kept as they were, because the claim never depended on the title's place:</b> the state chip and the row number; the title's 13px and its whole text and hover; the budget below the title and on the meta line's chip group; the order and the one-line pills of budget, initiative and pipeline; the old pipeline-only row being gone; the project word being off the meta line and named in the fold; the fold's reason, its summary as the card's last row and its two presses; the parked row's hold chip and note; the pipeline chip's window and Escape; the drag; the opener; the owner attribution; every glyph; the real press on Done; the press on the title; no page errors.</p>
+  <p><b>One kept check was hardened, not reworded.</b> The press on the title used to click a coordinate saved from the title's box; a repaint once moved the rows under the pointer and the press landed on row 5's agent line, reporting a thread the check never meant to press. It is now a Locator press, re-resolved and scrolled at press time, retried up to three times when the listener says the press reached something else. Two clean runs at <code>160a82ae</code> and <code>90c3f133</code> each read 53 / 53 and reached <code>panel-assistant-2</code> from the title.</p>
+</div>
+
+<h2>3. verify-queue-agents.mjs: the fixture was wrong, not the gate</h2>
+<p>The claim in <code>#410: the chip carries the run id</code> is right and the card was right: the chip read <code>guessing</code> because the fixture gave the read no run store. With <code>jobs: null</code>, <code>runLiveness</code> cannot resolve the row's <code>runId</code> and marks the row <code>guessed</code>; the renderer then draws the guess chip, which is the honest word for a guess. The fixture now carries the run store a live board would hold:</p>
+<pre>const LIVE_RUN = { id: "f38c67e93fa4433d8c3", runId: "f38c67e93fa4433d8c3", thread: LIVE_B, status: "running" };
+...
+decorateTasks([f.task], { rowFor, isLive: () => true, jobs: f.store || null })[0]</pre>
+<p>With the run placed, the read presents the live attempt first (<code>lib/assistant/queue-read.js</code>), so the three checks in the <code>#410</code> block find their agent line by thread instead of by index. The other red check compared the meta line's left edge to the title's (20 vs 128.95); the title is no longer the card's content edge, so it now compares to the head's left edge (20 vs head 20). Of 71 checks, 69 keep their claim; the two red ones are fixed at the fixture and the comparison, and none were dropped.</p>
+
+<h2>4. Proof that each is a gate and not decoration</h2>
+<p>Every run below uses a <code>git archive</code> of origin/main <code>5b0a8400</code> as its product tree. The before runs are the tools exactly as main ships them; the after runs are the rewritten tools against that same export through <code>--root</code>; the broken runs are a copy of the export with one stylesheet rule appended.</p>
+
+<table>
+  <tr><th>run</th><th>product tree</th><th>exit</th><th>checks</th></tr>
+  <tr><td><code>node tools/verify-queue-title.mjs</code> (main's own copy)</td><td>main export</td><td class="bad">1</td><td>42 PASS / 11 FAIL</td></tr>
+  <tr><td><code>node tools/verify-queue-title.mjs --root &lt;main export&gt;</code></td><td>main export</td><td class="ok">0</td><td>53 PASS / 0 FAIL</td></tr>
+  <tr><td>the same, against a title clamped to two lines</td><td>main export + one CSS rule</td><td class="bad">1</td><td>48 PASS / 5 FAIL, by name</td></tr>
+  <tr><td><code>node tools/verify-queue-agents.mjs</code> (main's own copy)</td><td>main export</td><td class="bad">1</td><td>69 / 71</td></tr>
+  <tr><td><code>node tools/verify-queue-agents.mjs --root &lt;main export&gt;</code></td><td>main export</td><td class="ok">0</td><td>71 / 71</td></tr>
+  <tr><td>the same, against an agent stack set to <code>flex-direction: row</code></td><td>main export + one CSS rule</td><td class="bad">1</td><td>65 / 71, by name</td></tr>
+</table>
+
+<h3>The title gate, on a title clamped back to two lines</h3>
+<pre>/* appended to public/queue.css of the export */
+.as-qpane .as-task-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+FAIL  the title is not clamped any more: no line clamp, no box ellipsis - 2 / flow-root
+FAIL  the title wraps rather than ellipsizing on one line - normal / overflow hidden / text-overflow clip
+FAIL  the title's text is not clipped: its scroll height fits its client height - 63 &lt;= 31
+FAIL  the audit-shaped row is 120px, and each of its four bands is drawn once - 89px, bands {"heads":1,"metas":1,"facts":1,"folds":1}
+FAIL  the plain row reads 89px: the head's own title row, then the meta line, with no fold - 73px</pre>
+
+<h3>The agents gate, on an agent stack set to a wrapping row</h3>
+<pre>/* appended to public/queue.css of the export */
+.as-qpane .as-task-agent-stack { flex-direction: row; flex-wrap: wrap; }
+
+FAIL  two agents share one left edge  38 vs 409.88
+FAIL  two agents are a whole line apart  tops 49.94 / 49.94, row 15.77 px
+FAIL  each agent div is the full width of the facts block  369.88 / 447.41 vs facts 976
+FAIL  that block is a column  {"shell":false,"parentIsFacts":true,"isFacts":false,"display":"flex","direction":"row",...}
+FAIL  three agents share one left edge  38 / 409.88 / 38
+FAIL  the third agent stacks under the second  tops 132.41 / 132.41 / 149.91</pre>
+
+<h3>Wiring: a gate nothing runs is a rumour</h3>
+<ul>
+  <li><code>verify-queue-title.mjs</code> declared itself <code>// HARNESS: FROZEN EVIDENCE</code>, which the runner names and skips, and no package script ran it. It now declares <code>// HARNESS: LIVE GATE</code> and <code>package.json</code> carries <code>"verify:queue-title": "node tools/verify-queue-title.mjs"</code>, which <code>test/harness.test.js</code> requires of every live gate.</li>
+  <li><code>--root</code> is new on the title gate (its sibling <code>verify-queue-title-row.mjs</code> already had it), so the before and after of a layout claim are read the same way, against a <code>git archive</code> of any commit.</li>
+  <li>The agents gate already had <code>verify:queue-agents</code>; its red was the fixture described above.</li>
+  <li><b>A third gate was unwired on the tree this report measures, and main has since wired it itself.</b> On <code>5b0a8400</code>, <code>tools/verify-session-cost.mjs</code> (row 1285) declared <code>// HARNESS: LIVE GATE</code> and no package script ran it, so <code>test/harness.test.js</code> read <span class="bad">red on an untouched export of main</span> for it. <code>443abcff</code> on main wired it as <code>"verify:session-cost"</code> before this row landed, so this branch keeps main's line rather than adding a second one; the contract test reads 5/5 on the rebased tree.</li>
+</ul>
+
+<h2>5. The shape main carries now, as the checks measure it</h2>
+<table>
+  <tr><th>measurement</th><th>at 5b0a8400 (row 1284's head)</th><th>at 160a82ae, unchanged at 90c3f133 (row 1290's head, the base this lands on)</th></tr>
+  <tr><td>the head's children</td><td><code>as-task-mark</code>, <code>mono</code> (#id), <code>as-task-state</code>, <code>as-task-title</code></td><td>the same four, in the same order</td></tr>
+  <tr><td>the title's box at the 480px float</td><td>206px client, 62px tall, 4 lines at 15.6px; right edge 1225 against the actions column's left 1231</td><td>296px client, 47px tall, 3 lines at 15.6px; right edge 1225 against the same left 1231</td></tr>
+  <tr><td>the meta line</td><td>one 14px line at left 20, the head's own left edge; budget, <code>no wave</code>, initiative, pipeline</td><td>unchanged</td></tr>
+  <tr><td>the audit-shaped row (row 1)</td><td>120px: head 62, meta 14, facts 16, fold 14, each drawn once</td><td>105px: head 47, the 58px under it unchanged, each band drawn once</td></tr>
+  <tr><td>the plain row (row 5) and the finished row (row 4)</td><td>89px and 73px</td><td>89px and 73px</td></tr>
+</table>
+
+<div class="note warnbox">
+  <p><b>What would still make these red, by name:</b> a clamp or ellipsis put back on the title, the title moved off the head, the presses moved onto the head, a fifth band drawn under the head, a chip inserted ahead of the budget, a selector that presses <code>no wave</code> in place of the initiative chip, the agent stack set back to a row, an agent row that stops being full width, or the read handed no run store again. Each of those is one of the named checks above, not a general failure.</p>
+</div>
+
+<footer>
+  <p>Commands, in the order they were run: <code>node tools/verify-queue-title.mjs</code> and <code>node tools/verify-queue-agents.mjs</code> in the main export (before); the same two tools with <code>--root</code> pointing at that export and at two one-rule copies of it (after and broken); <code>node tools/verify-session-cost.mjs</code> and <code>node --test test/harness.test.js</code> on the repaired tree; <code>npm run test:changed</code> and <code>npm run verify:row-chips</code> on the repaired tree. Full logs: <code>title-before.log</code>, <code>title-after-main.log</code>, <code>title-broken.log</code>, <code>agents-before.log</code>, <code>agents-after-main.log</code>, <code>agents-broken.log</code>, <code>session-cost.log</code> under the run's scratch directory.</p>
+  <p>origin/main moved three times while this row was open, and each move was re-read against a <code>git archive</code> of it. <code>45ec1767</code> (3.30.1, row 1286's header pace) touched no queue card file: the two gates read 53 PASS / 0 FAIL and 71 / 71 there, unchanged. <code>160a82ae</code> (3.30.3, row 1290's head) did touch them: it made the head a block whose identity pieces float left, so the title's later lines use the column under the chips, and the one check that read red was the audit row's frozen 120px (the row is 105px now, head 47). It was re-anchored to the row's own structure, head plus the 58px under it, which holds at both shapes; the gates then read <span class="ok">53 PASS / 0 FAIL</span> and <span class="ok">71 / 71</span> on <code>160a82ae</code>, and again on <code>90c3f133</code>, which changes no queue card file. The two deliberate breaks were also re-run on those bases: 49 PASS / 4 FAIL for the clamped title and 65 / 71 for the agent row, the same check names as above. The project's own <code>npm run verify:row-chips</code> read 167 / 167 on the rebased tree; a first run had timed out at 10s on its SPACE press while two other browser gates were finishing, and the clean re-run passed.</p>
+  <p>Frozen at origin/main <code>5b0a8400</code> (3.30.0), 2026-12-19. A later main is a new report, not an edit to this one.</p>
+</footer>
+
+</main>
+</body>
+</html>
