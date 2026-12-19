@@ -1,38 +1,41 @@
-// HARNESS: FROZEN EVIDENCE - the tree this records is 7fd2d32a (2.11.14), and it is NEVER run as a gate.
-// SUPERSEDED BY QUEUE ROW 1284. This file measured T1.1 (queue row 978): the queue row's title on its own 13px line
-// under the head, clamped to two lines, so the title stopped competing with the chips for width. Row 1284 moved the
-// title BACK onto the head's first row, immediately after the status chip, wrapping before the five action presses -
-// the arrangement asserted below no longer exists on any tree, and the live gate for the arrangement in force is
-// tools/verify-queue-title-row.mjs (npm run verify:queue-title-row). What is kept here is what this measured at
-// 7fd2d32a: the audit-shaped row at 106px and the plain row at 90px on that tree. Running it now fails by design, on
-// the title's own placement.
+// HARNESS: LIVE GATE - `npm run verify:queue-title` runs it by name. Its sibling tools/verify-queue-title-row.mjs
+// pins the head's own geometry at several frames; this one pins the card's rows, its chips, its fold and its presses.
 //
-// T1.1 (queue row 978): the queue row's title on its own 13px line, clamped to two lines, and a meta line that
-// carries the state detail, the tree status and the budget - so the title stops competing with the chips for width.
+// QUEUE ROW 1292: WHAT CHANGED HERE, AND WHY. This file measured T1.1 (queue row 978), when the title sat on its own
+// 13px line under the head. Queue row 1284 moved the title BACK onto the head's first row, immediately after the
+// status chip, wrapping before the five presses - so the arrangement this file asserted stopped existing on every
+// tree, and the checks that pinned it read red on an untouched main. They are rewritten against the shape main has
+// now (the title IS the head's own child, unclamped, drawn whole, in its own column between the chip and the
+// presses), and every check that never depended on the title's place is kept exactly as it was: the meta line's
+// chips and their order, the budget below the title, the fold's reason and summary, the presses, the drag, the
+// opener and the title's own press.
+//
+// T1.1 (queue row 978) and what still reads here of it: the title is 13px and carries its whole text and its hover,
+// a meta line carries the state detail, the tree status and the budget, and the row's other rows do not compete with
+// the title for width.
 //
 //   node tools/verify-queue-title.mjs
+//   node tools/verify-queue-title.mjs --root <export dir>   # measure a `git archive` of another build
 //   node tools/verify-queue-title.mjs --shots <dir>
 //
-// WHY A BROWSER GATE. Every claim in this row is geometry or computed style - a clientWidth, a clamp, a row height,
+// WHY A BROWSER GATE. Every claim in this row is geometry or computed style - a clientWidth, a wrap, a row height,
 // which element sits on which line - so it is measured in Chromium over the real page, never sliced out of the
 // renderer's string:
 //
-//   1. the title is its own line: `.as-task-title` is NOT a child of `.as-task-head`, the head carries the row number
-//      and exactly ONE primary state chip, and nothing else;
-//   2. the title is 13px with a two-line clamp: computed font-size 13px, line-clamp 2, and its box is two lines tall
-//      with the text overflowing it (a short title that happens to fit is not the claim);
-//   3. at a 480px float the title's clientWidth is at least 240px, and the budget chip does not overlap it - the
-//      budget sits on the meta line, below the title's last line;
+//   1. the title is the head's own child, immediately AFTER the status chip, and the head carries nothing else: the
+//      mark, the number, one state chip and the title, with the five presses in the card's own actions column;
+//   2. the title is 13px and unclamped: no line clamp, no ellipsis, the whole text drawn in a box as many lines tall
+//      as the text needs, and nothing clipped;
+//   3. at a 480px float the title keeps a column of at least 180px between the chip and the presses, and the budget
+//      chip does not overlap it - the budget sits on the meta line, below the title's last line;
 //   4. the meta line carries what left the head: this row's ready chip, waiting-on chip and budget, plus the tree's
 //      landing (its PR) as one labelled fact, and the task's initiative and pipeline chips after the budget in that
 //      order (queue row 1009). The PROJECT WORD is NOT on it any more (queue row 1016): the fold's tree sub-row names
-//      the project, and budget, initiative and pipeline share ONE line;
-//   5. the row stays within the new measured floor at 480px, on the AUDIT'S OWN SHAPE - the same 106-character title
-//      the 2.6.3 audit measured, with the run-ended note and the tree, the files and the detail folded. The project
-//      word was the whole second meta line, so the audit shape lands at 106px (19px below the 125px it read at 2.11.8)
-//      and the plain row at 90px: the audit shape is the plain row plus the disclosure's one line. The three chips are
-//      the same 14px pill, on one 14px line. The plain row and the finished row are asserted too, so the move cannot
-//      drift;
+//      the project, and budget, the wave chip, initiative and pipeline share ONE line;
+//   5. the audit shape's row height is guarded band by band, not by one frozen total: the head is as tall as the
+//      title's own wrapped lines at the 480px float, and under it sit the 14px meta line, the 16px facts row and the
+//      14px fold, their gaps and the card's padding, which come to 58px and do not move when the title does. The
+//      plain row reads 89px and the finished row is no taller than the audit row;
 //   6. the queued row's own reason is not a line of its own: it is the fold's first line, the fold summary is the
 //      card's LAST row and says `reason`, and a real press on that summary opens the fold instead of the console - the
 //      press the disclosure's move inside the opener had to keep;
@@ -42,7 +45,8 @@
 //   8. screenshots at 480px: the measured row, and the pane.
 //
 // The panel is a sandbox of its own (tools/panel-testkit.mjs: throwaway data directory, its own port); the live board
-// on 7331 is never opened, restarted or written to.
+// on 7331 is never opened, restarted or written to. `--root` boots a `git archive` of another tree through the same
+// kit, which is how the "green on an untouched main" half of this repair is proved.
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -55,6 +59,9 @@ const opt = (name, dflt = null) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : dflt;
 };
 const SHOT_DIR = path.resolve(opt("--shots", process.env.QUEUE_TITLE_OUT || path.join(os.tmpdir(), "wtgui-queue-title")));
+// `--root <dir>` boots another build (a `git archive` of the base commit, say) through the same kit, which is how the
+// before and the after of a layout claim are read the same way.
+const ROOT = opt("--root", null);
 mkdirSync(SHOT_DIR, { recursive: true });
 
 let checks = 0;
@@ -145,6 +152,7 @@ const SEED = [
 let panel = null;
 try {
   panel = await startPanel({
+    ...(ROOT ? { root: path.resolve(ROOT) } : {}),
     config: {
       apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
       assistant: { enabled: false, autonomy: "draft", seconds: 3600, maxWakesPerHour: 0 },
@@ -228,6 +236,9 @@ try {
           const hold = el.querySelector(".as-task-hold");
           const body = el.querySelector(".as-task-body");
           const fold = el.querySelector("details.as-task-more");
+          // ROW 1284: the presses live in the card's own actions column beside the body, and the title is the head's
+          // own child. Both are read here so the checks can say where the title sits and where the presses do not.
+          const actions = el.querySelector(".as-task-actions");
           const cs = (n) => (n ? getComputedStyle(n) : null);
           const box = (n) => (n ? n.getBoundingClientRect() : null);
           const r = (n) => (n === null || n === undefined ? null : Math.round(n * 10) / 10);
@@ -245,6 +256,8 @@ try {
               ? [...head.children].filter((n) => n !== head.querySelector(".as-task-mark") && n.tagName !== "B").map((n) => n.className || n.tagName)
               : [],
             titleInHead: Boolean(head && head.querySelector(".as-task-title")),
+            // The head's children IN ORDER: the mark, the number, the state chip, then the title (row 1284).
+            headOrder: head ? [...head.children].map((n) => String(n.className || n.tagName)) : [],
             titleText: (title?.textContent || "").trim(),
             titleAttr: title?.getAttribute("title") || "",
             titleSize: titleCs?.fontSize || "",
@@ -303,6 +316,20 @@ try {
               .filter(Boolean)
               .map((n) => [n.className, Math.round(n.getBoundingClientRect().height)]),
             bodyGap: body ? getComputedStyle(body).gap : "",
+            // ROW 1284: where the title's box ends, where the presses begin, and how many bands the card draws. The
+            // title may not reach into the actions column, and a band drawn twice is a second row nobody asked for.
+            titleRight: r(titleBox?.right),
+            titleTextOverflow: titleCs?.textOverflow || "",
+            titleDisplay: titleCs?.display || "",
+            actionsCount: actions ? [...actions.children].filter((n) => n.tagName === "BUTTON" || n.querySelector("button")).length : 0,
+            actionsInHead: head ? head.querySelectorAll(".as-task-actions").length : 0,
+            actionsLeft: r(actions ? actions.getBoundingClientRect().left : null),
+            bands: {
+              heads: el.querySelectorAll(".as-task-head").length,
+              metas: el.querySelectorAll(".as-task-meta-line").length,
+              facts: el.querySelectorAll(".as-task-facts").length,
+              folds: el.querySelectorAll("details.as-task-more").length,
+            },
           };
         });
 
@@ -312,16 +339,61 @@ try {
       if (!wide) return failures;
       eq("the head carries exactly one primary state chip", wide.headStates, ["queued"]);
       ok("the head keeps the row number", wide.headId === "#1", wide.headId);
-      ok("the title is NOT on the head line any more", wide.titleInHead === false);
-      ok("the head carries nothing but the mark, the number and that chip", wide.headChips.length === 1 && /as-task-state/.test(wide.headChips[0]), JSON.stringify(wide.headChips));
+      // ROW 1284's SHAPE, in place of the checks that pinned row 978's title-own-line: the title is the head's own
+      // child, it comes immediately after the status chip, and the head carries nothing else - the presses are the
+      // card's own actions column. The order is read off the head's children, not off a selector.
+      ok(
+        "the title is on the head's first row, immediately after the status chip",
+        wide.titleInHead === true &&
+          wide.headOrder.length === 4 &&
+          /as-task-state/.test(wide.headOrder[2] || "") &&
+          /as-task-title/.test(wide.headOrder[3] || ""),
+        JSON.stringify(wide.headOrder),
+      );
+      ok(
+        "the head carries nothing else: the five presses are the card's actions column, not the head",
+        wide.headChips.length === 2 &&
+          /as-task-state/.test(wide.headChips[0]) &&
+          /as-task-title/.test(wide.headChips[1]) &&
+          wide.actionsInHead === 0 &&
+          wide.actionsCount === 5,
+        JSON.stringify({ headChips: wide.headChips, actionsInHead: wide.actionsInHead, actions: wide.actionsCount }),
+      );
       eq("the title is 13px", wide.titleSize, "13px");
-      eq("the title is clamped to two lines", String(wide.titleLineClamp), "2");
-      ok("the title wraps rather than ellipsizing on one line", wide.titleWhiteSpace !== "nowrap" && wide.titleOverflow === "hidden", `${wide.titleWhiteSpace} / ${wide.titleOverflow}`);
+      // ROW 1284 dropped the clamp: the title is drawn whole, in as many lines as its box needs.
+      ok(
+        "the title is not clamped any more: no line clamp, no box ellipsis",
+        (wide.titleLineClamp === "none" || wide.titleLineClamp === "") && wide.titleDisplay !== "-webkit-box",
+        `${wide.titleLineClamp} / ${wide.titleDisplay}`,
+      );
+      ok(
+        "the title wraps rather than ellipsizing on one line",
+        wide.titleWhiteSpace !== "nowrap" && wide.titleTextOverflow !== "ellipsis" && wide.titleOverflow !== "hidden",
+        `${wide.titleWhiteSpace} / overflow ${wide.titleOverflow} / text-overflow ${wide.titleTextOverflow}`,
+      );
       eq("the rendered title is the whole title, not a truncated string", wide.titleText, LONG_TITLE);
       eq("the hover text is the whole title", wide.titleAttr, LONG_TITLE);
-      ok("two lines are visible", wide.titleLines === 2, `box ${wide.titleClientH}px / line ${wide.titleLineH}px = ${wide.titleLines}`);
-      ok("the text really overflows the clamp, so the two lines are doing work", wide.titleScrollH > wide.titleClientH + 1, `${wide.titleScrollH} > ${wide.titleClientH}`);
-      ok("at the 480px float the title gets at least 240px", wide.titleClient >= 240, `${wide.titleClient}px`);
+      ok(
+        "the title wraps past one line at the 480px float, and its box holds every line",
+        wide.titleLines >= 2 && wide.titleLines === Math.round(wide.titleClientH / wide.titleLineH),
+        `box ${wide.titleClientH}px / line ${wide.titleLineH}px = ${wide.titleLines}`,
+      );
+      ok(
+        "the title's text is not clipped: its scroll height fits its client height",
+        wide.titleScrollH <= wide.titleClientH + 1,
+        `${wide.titleScrollH} <= ${wide.titleClientH}`,
+      );
+      // ROW 1284: the title shares the first row with the chip and the presses instead of owning a line, so the 240px
+      // reading was a different shape. What still has to hold is that the title keeps a readable column and never
+      // reaches into the actions column.
+      ok(
+        "at the 480px float the title keeps a column of at least 180px, ending left of the presses",
+        wide.titleClient >= 180 &&
+          wide.titleRight !== null &&
+          wide.actionsLeft !== null &&
+          wide.titleRight <= wide.actionsLeft + 0.5,
+        `${wide.titleClient}px client, title right ${wide.titleRight} vs actions left ${wide.actionsLeft}`,
+      );
       ok("the budget does not compete with the title: it sits below the title's last line", wide.budgetTop !== null && wide.titleBottom !== null && wide.budgetTop >= wide.titleBottom - 0.5, `budget top ${wide.budgetTop} vs title bottom ${wide.titleBottom}`);
       ok("the budget has left the head and rides the meta line's chip group", wide.budgetInHead === false && wide.metaHasBudget === true && wide.budgetInChips === true, `parent ${wide.budgetParent}`);
       // QUEUE ROW 1016: the project word is off the meta row. The tree sub-row in the fold names the project, and the
@@ -354,12 +426,21 @@ try {
       );
       ok("…and the meta row itself is that one 14px line", wide.metaH === 14, `${wide.metaH}px`);
       ok("…and the old pipeline-only row is not drawn any more", wide.oldPipelineRow === 0, `${wide.oldPipelineRow} row(s)`);
-      // THE AUDIT'S SHAPE (queue rows 1002 and 1016), RE-MEASURED. The project word used to take the meta line's second
-      // row on its own; with it gone the three chips hold one 14px line, so the audit shape lands well under the
-      // 110px cap: 106px, 19px below the 125px it read at 2.11.8. The plain row below reads 90px - the same row
-      // without the disclosure's line - and the difference between the two is the fold's own line, which is what the
-      // shape is made of.
-      ok("the audit-shaped row is 106px, at or under the 110px cap", wide.rowH === 106 && wide.rowH <= 110, `${wide.rowH}px`);
+      // THE AUDIT'S SHAPE (queue rows 1002, 1016 and 1284), RE-MEASURED. Row 1290 then made the head a block whose
+      // identity pieces float left, so the title's later lines use the column under them: at the 480px float the
+      // audit title is 3 lines of 15.6px and the head is 47px, where row 1284's shape gave it 4 lines and 62px. What
+      // does NOT move with the title is everything under the head: the 14px meta line, the 16px facts row, the 14px
+      // fold, their 1px gaps and the card's padding come to 58px. So the row is its head plus 58, and each of the
+      // four bands is drawn exactly once.
+      ok(
+        "the audit-shaped row is its head plus the 58px under it, and each of the four bands is drawn once",
+        wide.rowH === Math.round(wide.headH + 58) &&
+          wide.bands.heads === 1 &&
+          wide.bands.metas === 1 &&
+          wide.bands.facts === 1 &&
+          wide.bands.folds === 1,
+        `${wide.rowH}px = head ${wide.headH} + 58, bands ${JSON.stringify(wide.bands)}`,
+      );
       eq("the queued reason is not a line of its own", wide.note, "");
       ok(
         "…it is the fold's first line, word for word",
@@ -395,14 +476,36 @@ try {
       note(JSON.stringify(chips));
       ok("a second queued row keeps its budget on the meta line and says no project word", chips.two?.budget === "budget 3600s" && !/\bproject\s/i.test(chips.two?.meta || ""), JSON.stringify(chips.two));
       ok(
-        "…and its meta row reads budget, initiative, pipeline",
-        /budget 3600sno initiativeassistant decides/.test((chips.two?.meta || "").replace(/\s+/g, " ")),
+        "…and its meta row reads budget, the wave chip, initiative, pipeline, in that order",
+        (() => {
+          // ROW 1243 put `no wave` between the budget and the initiative chip on this line, so the concatenation this
+          // check used to match no longer exists. The claim is the ORDER, read by position, so the next chip to join
+          // the line does not rewrite it.
+          const text = (chips.two?.meta || "").replace(/\s+/g, " ");
+          const at = (needle) => text.indexOf(needle);
+          return (
+            at("budget 3600s") >= 0 &&
+            at("no wave") > at("budget 3600s") &&
+            at("no initiative") > at("no wave") &&
+            at("assistant decides") > at("no initiative")
+          );
+        })(),
         chips.two?.meta,
       );
       ok("a parked row keeps its hold chip on the meta line", chips.three?.hold === "held by #1" && !/\bproject\s/i.test(chips.three?.meta || ""), JSON.stringify(chips.three));
       ok("a parked row keeps its explanatory note on the row: only the plain queued reason moved", /^parked /.test(chips.three?.note || "") && /waiting on the DBA's verify/.test(chips.three?.note || ""), chips.three?.note);
-      ok("the plain row reads 90px: the project word's line is gone, so it is the audit shape without the disclosure's line", chips.five?.rowH === 90, `${chips.five?.rowH}px`);
-      ok("…and the finished row stays within the cap too", chips.four?.rowH <= 110, `${chips.four?.rowH}px`);
+      // ROW 1284 RE-MEASURED THE PLAIN ROW TOO. It was 90px when this shape carried a project word line; the head now
+      // holds the title on one row, so the plain row is that head plus the meta line, with no fold: 89px.
+      ok(
+        "the plain row reads 89px: the head's own title row, then the meta line, with no fold",
+        chips.five?.rowH === 89,
+        `${chips.five?.rowH}px`,
+      );
+      ok(
+        "…and the finished row is no taller than the audit-shaped row",
+        Number.isFinite(chips.four?.rowH) && chips.four.rowH <= wide.rowH,
+        `${chips.four?.rowH}px vs the audit row's ${wide.rowH}px`,
+      );
 
       // THE FOLD'S OWN PRESS (queue row 1002). The disclosure now lives inside `.as-task-body`, which is the console
       // opener, so the opener has to let a summary press through: a real click opens the fold, the queue stays on
@@ -439,7 +542,10 @@ try {
       });
       ok("…and its own Escape press shuts it again", pipeShut === true);
 
-      await page.click('#as-queue .as-task[data-as-qrow="1"] .as-task-init');
+      // ROW 1243 put the `no wave` chip on this line ahead of the initiative chip, and that chip carries
+      // `.as-task-init` too: a bare `.as-task-init` selector now presses `no wave` and the tab never opens. The press
+      // is the same press - it just has to name the initiative GROUP.
+      await page.click('#as-queue .as-task[data-as-qrow="1"] .as-task-inits .as-task-init');
       const initOpen = await waitFor(async () => (await page.locator("#as-initiatives").isVisible()), {
         timeoutMs: 8_000,
         stepMs: 100,
@@ -531,24 +637,29 @@ try {
           true,
         );
       });
-      // The pane repainted when Done wrote, so the box is read from a FRESH query on every attempt: a locator handle
-      // taken before the repaint is detached and Playwright refuses to scroll it into view.
-      const titlePoint = () =>
-        page.evaluate(() => {
-          const el = document.querySelector('#as-queue .as-task[data-as-qrow="2"] .as-task-title');
-          if (!el) return null;
-          el.scrollIntoView({ block: "center" });
-          const b = el.getBoundingClientRect();
-          return b.width > 0 && b.height > 0 ? { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) } : null;
+      // THE PRESS IS THE LOCATOR'S, NOT A SAVED COORDINATE. The pane repaints on its own poll and again on the Done
+      // write, and a repaint can move a row between the moment its box was read and the moment the mouse lands: this
+      // check once pressed row 5's agent line where row 2's title had been, and reported a thread that is not the one
+      // it meant to press. A Locator re-resolves by selector and scrolls at press time, the listener below says what
+      // the press actually reached, and a press that reached something else is tried again on the fresh page.
+      const titleSel = '#as-queue .as-task[data-as-qrow="2"] .as-task-title';
+      await page.waitForSelector(titleSel);
+      let pressed = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await page.evaluate(() => {
+          window.__titlePress = null;
         });
-      const titleBox = await waitFor(titlePoint, { timeoutMs: 10_000, stepMs: 150, what: "row 2's title to paint after the repaint" });
-      if (titleBox) await page.mouse.click(titleBox.x, titleBox.y);
+        await page.locator(titleSel).click({ timeout: 10_000 }).catch(() => null);
+        await page.waitForTimeout(300);
+        pressed = await page.evaluate(() => window.__titlePress);
+        if (pressed?.fromTitle === true && pressed?.thread === clickThread) break;
+        if (!(await page.locator("#as-queue").isVisible())) break;
+      }
       const left = await waitFor(async () => !(await page.locator("#as-queue").isVisible()), {
         timeoutMs: 8_000,
         stepMs: 150,
         what: "the title press to leave the queue pane",
       });
-      const pressed = await page.evaluate(() => window.__titlePress);
       note(`the title press reached: ${JSON.stringify(pressed)}`);
       ok("a press on the title still opens the agent: the title is the pressed element and the row's opener runs", left === true && pressed?.fromTitle === true && pressed?.thread === clickThread, JSON.stringify({ left, pressed }));
 

@@ -119,9 +119,13 @@ const TREE_A = `${PROJECT}/.worktrees/queue-card-agents-371`;
 const TREE_B = `poc-guidelines/.worktrees/poc-guidelines-cut-4f11aa`;
 // #410's photographed card: a failed first agent, a live second one that names its run, and a landing sentence. The
 // run chip only draws on a row that NAMES a run, so this fixture carries `runId`/`runBy` the way the live board does.
+// THE RUN STORE IS PART OF THE FIXTURE. The chip's id is read from the store the row's run id resolves against, and
+// `decorateTasks` marks a row whose run it cannot place as `guessed` - which is the honest word for a guess, and not
+// the state this card is photographed in. The store below is the one a board would hold while that run is going.
 const LIVE_A = THREAD("live-a");
 const LIVE_B = THREAD("live-b");
 const LIVE_TREE = `${PROJECT}/.worktrees/queue-card-agents-376`;
+const LIVE_RUN = { id: "f38c67e93fa4433d8c3", runId: "f38c67e93fa4433d8c3", thread: LIVE_B, status: "running" };
 
 const task = (id, threads, extra = {}) => ({
   id,
@@ -174,6 +178,8 @@ const FIXTURES = {
       threadTrees: { [LIVE_B]: { path: LIVE_TREE, project: PROJECT } },
     }),
     jobs: jobsFor([LIVE_A, LIVE_B], ["failed", "running"]),
+    // The store the READ decorates against, so the row's named run is evidence and its chip carries the id.
+    store: [LIVE_RUN],
   },
 };
 
@@ -275,6 +281,10 @@ function measureInPage() {
     // LINE is measured separately: a card whose threads carry no PR draws the chips and no span at all.
     const meta = card.querySelector(".as-task-meta");
     const metaLine = card.querySelector(".as-task-meta-line");
+    // QUEUE ROW 1284 moved the title onto the head's first row, after the status chip, so the title's left edge is no
+    // longer the card's content edge. The head is: it starts the card's first row, and the meta line still has to line
+    // up with it.
+    const head = card.querySelector(".as-task-head");
     const title = card.querySelector(".as-task-title");
     // The pipeline chip: it rides the meta line's chip group now (queue row 1009), above the facts line.
     const pipeline = card.querySelector(".as-task-pipeline");
@@ -288,6 +298,7 @@ function measureInPage() {
       agents: agents.map(agentBox),
       meta: meta ? rect(meta) : null,
       metaLine: metaLine ? rect(metaLine) : null,
+      head: head ? rect(head) : null,
       title: title ? rect(title) : null,
       pipeline: pipeline ? { ...rect(pipeline), parentIsChips: Boolean(pipeline.parentElement?.classList.contains("as-task-chips")), inMeta: Boolean(pipeline.closest(".as-task-meta-line")), aboveFacts: pipeline.getBoundingClientRect().top <= facts.getBoundingClientRect().top + 0.5, kids: [...pipeline.children].map((ch) => ({ cls: String(ch.className), h: ch.getBoundingClientRect().height, w: ch.getBoundingClientRect().width })) } : null,
       pipelineInFacts: Boolean(pipelineInFacts),
@@ -332,13 +343,18 @@ if (!playwright) {
 const renderer = cardsFromSource();
 // THE READ'S OWN DECORATION, not a hand-built `row`: the queue pane renders whatever `decorateTasks` attached to
 // the task (lib/assistant/queue.js), so the fixtures go through it too. `isLive` is true here because this gate is
-// about layout - a fixture that reads STALE would be making the liveness gate's claim, not this one.
+// about layout - a fixture that reads STALE would be making the liveness gate's claim, not this one. `jobs` is the
+// fixture's own run store, handed over exactly as the board hands the live one: with no store a row that names a run
+// cannot place it, and the card says `guessing` where this gate expects the id.
 const { decorateTasks } = await import(pathToFileURL(path.join(ROOT, "lib", "assistant", "queue.js")).href);
 const normPath = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 const rowsByPath = new Map(ROWS.map((r) => [normPath(r.path), r]));
 const rowFor = (t) => rowsByPath.get(normPath(t?.worktree)) || null;
 const decorated = Object.fromEntries(
-  Object.entries(FIXTURES).map(([mode, f]) => [mode, decorateTasks([f.task], { rowFor, isLive: () => true, jobs: null })[0]]),
+  Object.entries(FIXTURES).map(([mode, f]) => [
+    mode,
+    decorateTasks([f.task], { rowFor, isLive: () => true, jobs: f.store || null })[0],
+  ]),
 );
 const html = pageHtml(renderer, decorated);
 
@@ -398,7 +414,14 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
     if (two.metaLine) {
       check(two.metaLine.bottom <= two.facts.top + 0.5, "the meta line draws above the agents", `meta bottom ${round(two.metaLine.bottom)}, facts top ${round(two.facts.top)}`);
       check(two.metaLine.bottom <= b.top + 0.5, "the meta line is not on the agents' line", `${round(two.metaLine.bottom)} <= ${round(b.top)}`);
-      check(Boolean(two.title) && Math.abs(two.metaLine.left - two.title.left) <= 0.5, "the meta keeps the title's own left edge", `${round(two.metaLine.left)} vs title ${two.title ? round(two.title.left) : "none"}`);
+      // ROW 1284: the title left this line for the head's first row, so the TITLE is no longer the card's content edge
+      // and this pair measured 20 vs 128.95. The invariant the old check was reaching for still holds, one element up:
+      // the meta line starts on the card's own left edge, the one the head starts on.
+      check(
+        Boolean(two.head) && Math.abs(two.metaLine.left - two.head.left) <= 0.5,
+        "the meta keeps the card's own left edge, the one the head starts on",
+        `${round(two.metaLine.left)} vs head ${two.head ? round(two.head.left) : "none"}`,
+      );
     }
     check(
       Boolean(two.block) && two.block.parentIsFacts && !two.block.isFacts,
@@ -475,17 +498,27 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
   //   2. the blue run chip is the row's LAST element, its left edge strictly right of the session status chip's right
   //      edge, on a card that names a live run (the chip only draws where a run does).
   const live = measured.live;
+  // THE LIVE ATTEMPT DRAWS FIRST: with the fixture's run store in hand, the read presents the thread the row's run is
+  // on at the head of the list (lib/assistant/queue-read.js), which is the shipped order. So the two lines are found
+  // by the thread each one names, never by index.
+  const liveLine = (c) => (c ? c.agents.find((x) => x.thread === `${PROJECT}:${LIVE_B}`) || null : null);
+  const deadLine = (c) => (c ? c.agents.find((x) => x.thread === `${PROJECT}:${LIVE_A}`) || null : null);
   check(live.agents.length === 2, "#410 card: two agents, the second on a live run", `${live.agents.length}`);
   if (live.agents.length === 2) {
-    const [a, b] = live.agents;
-    check(a.thread === `${PROJECT}:${LIVE_A}` && b.thread === `${PROJECT}:${LIVE_B}`, "#410: each agent line's first text is project:branch", JSON.stringify([a.thread, b.thread]));
-    check(/^agent-worktree-gui:/.test(a.thread || "") && /^agent-worktree-gui:/.test(b.thread || ""), "#410: both lines match ^agent-worktree-gui:", JSON.stringify([a.thread, b.thread]));
-    check(!/\bproject\s/i.test(a.rowText || "") && !/\bproject\s/i.test(b.rowText || ""), "#410: no `project ` fragment is left on an agent row", JSON.stringify([a.rowText, b.rowText]));
-    check(b.where === "UNMERGED (4 commits)", "#410: the landing sentence keeps the verdict and loses the project", JSON.stringify(b.where));
-    check(Boolean(b.pillRight), "#410: the live row carries a session status chip", JSON.stringify(b.pillText));
-    check(Boolean(b.run), "#410: the live row draws its run chip");
-    if (b.run && b.pillRight != null) {
-      check(b.run.text === "f38c67e93fa4433d8c3", "#410: the chip carries the run id", JSON.stringify(b.run.text));
+    const a = deadLine(live);
+    const b = liveLine(live);
+    check(
+      Boolean(a && b) && new Set(live.agents.map((x) => x.thread)).size === 2,
+      "#410: each agent line's first text is project:branch, one line per thread",
+      JSON.stringify(live.agents.map((x) => x.thread)),
+    );
+    check(/^agent-worktree-gui:/.test(a?.thread || "") && /^agent-worktree-gui:/.test(b?.thread || ""), "#410: both lines match ^agent-worktree-gui:", JSON.stringify([a?.thread, b?.thread]));
+    check(!/\bproject\s/i.test(`${a?.rowText || ""} ${b?.rowText || ""}`), "#410: no `project ` fragment is left on an agent row", JSON.stringify([a?.rowText, b?.rowText]));
+    check(b?.where === "UNMERGED (4 commits)", "#410: the landing sentence keeps the verdict and loses the project", JSON.stringify(b?.where));
+    check(Boolean(b?.pillRight), "#410: the live row carries a session status chip", JSON.stringify(b?.pillText));
+    check(Boolean(b?.run), "#410: the live row draws its run chip");
+    if (b?.run && b.pillRight != null) {
+      check(b.run.text === LIVE_RUN.id, "#410: the chip carries the run id", JSON.stringify(b.run.text));
       check(b.run.left > b.pillRight, "#410: the run chip's left edge is past the session chip's right edge", `run left ${round(b.run.left)} > chip right ${round(b.pillRight)}`);
       check(b.run.isLastChild, "#410: the run chip is the row's last element", b.run.isLastChild ? "last" : "not last");
       check(b.run.top >= b.top - 0.5 && b.run.bottom <= b.bottom + 0.5, "#410: the chip stays on the agent's line", `chip ${round(b.run.top)}-${round(b.run.bottom)} in row ${round(b.top)}-${round(b.bottom)}`);
@@ -494,10 +527,9 @@ await withBrowser(async ({ page, pageErrors, consoleErrors }) => {
           `gap ${round(b.run.gapAfterPill)} px, both on top ${round(b.top)}; row text ${JSON.stringify(b.rowText)}`,
       );
     }
-    check(a.run === null, "#410: an agent on another thread draws no run chip", a.run ? "a chip drew" : "none");
-    const narrowLive = measured.narrowLive;
-    if (narrowLive?.agents.length === 2 && narrowLive.agents[1].run) {
-      const nb = narrowLive.agents[1];
+    check(a?.run == null || a?.run === undefined, "#410: an agent on another thread draws no run chip", a?.run ? "a chip drew" : "none");
+    const nb = liveLine(measured.narrowLive);
+    if (nb?.run && nb.pillRight != null) {
       check(
         nb.run.left > nb.pillRight && nb.run.isLastChild,
         "#410: the order holds in the narrow pane too",
