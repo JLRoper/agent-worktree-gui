@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1293: the panel claims NORMAL priority at boot, measured</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1120px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .warn { border-left: 3px solid #b98a3c; background: #1a1710; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Row 1293: the panel claims NORMAL priority at boot, measured against today's stalls</h1>
+<p class="sub">Measured on branch <code>20261219_1602_ASSISTANT-3_panelLosesFairFightBelowNormalClaim</code>, cut from
+<code>main</code> at <code>c7894926</code>, version 3.31.7 at the time of measurement; this landing carries 3.31.8,
+2026-12-19. One file changed: <code>server.js</code>. Nothing about how the panel scans, batches or caches was
+touched.</p>
+
+<div class="verdict">
+<p><strong>Verdict, in one paragraph.</strong> The claim works and the OS confirms it: a panel started from a
+BelowNormal launcher logs <code>os reports 0, was 10</code> and an outside read of its pid agrees. Under a reproduced
+contest (NORMAL CPU bound processes holding the cores) the difference is not subtle: in a 101 second window the
+BelowNormal panel answered <span class="red">none</span> of five requests inside the 20 second timeout, and the NORMAL
+panel answered <span class="green">all five</span>; on a boot with the same four projects the NORMAL panel finished its
+boot pass in <strong>21.3 s</strong> while the BelowNormal one had not reached its boot timing line after
+<strong>300 s</strong>. What I will not claim is a cleaner headline than that: stall <em>counts</em> alone are noisy
+on this host (both classes log stalls, and the classifier separates them only partly), the load was synthetic, and the
+hour scale before/after on the reader's own panel is still owed after its next bounce. Details, quoted lines and the
+noise verdict are below.</p>
+</div>
+
+<h2>1. What changed, by line</h2>
+<table>
+<tr><th>Site</th><th>What it does</th></tr>
+<tr><td><code>server.js:10</code></td><td><code>node:os</code> now brings in <code>constants as osConstants, getPriority, setPriority</code> beside <code>cpus</code>.</td></tr>
+<tr><td><code>server.js:589</code></td><td>The block that explains the defect, the knob and the refusal rule. Nothing else in the file was rewritten.</td></tr>
+<tr><td><code>server.js:626</code></td><td><code>processPriorityChoice</code> normalises the setting: <code>"normal"</code> (default), <code>"below-normal"</code>, <code>"keep"</code>. An unknown value falls back to <code>"normal"</code> and carries a warning sentence.</td></tr>
+<tr><td><code>server.js:650</code></td><td><code>claimProcessPriority</code> reads the class the OS reports, calls <code>os.setPriority</code>, reads it again, and logs one line. Every failure path is a <code>warn</code> and a returned record: it cannot throw during boot.</td></tr>
+<tr><td><code>server.js:695</code></td><td><code>processPriorityReport</code> adds a live <code>now</code> read, so an HTTP answer is the OS's answer for that request.</td></tr>
+<tr><td><code>server.js:756</code></td><td><code>loadConfig</code> normalises <code>processPriority</code> with the other boot settings, so the file, the boot log and the routes cannot disagree.</td></tr>
+<tr><td><code>server.js:1000</code></td><td>The claim itself, placed before the loop lag sampler starts, so the first stall line of a boot is measured at the class the panel runs at.</td></tr>
+<tr><td><code>server.js:6747</code>, <code>server.js:6802</code></td><td><code>GET /api/diagnostics</code> and <code>GET /api/build</code> carry <code>priority</code>: <code>setting</code>, <code>before</code>, <code>after</code>, <code>claimed</code>, <code>refused</code>, <code>now</code>, and the config file it was read from.</td></tr>
+</table>
+
+<h2>2. The knob, where a reader looks</h2>
+<p><code>config.json</code> at the panel root (the same file that already carries <code>logging.level</code>,
+<code>autoCleanup</code>, <code>scanQueueMax</code> and the tree caps):</p>
+<pre>"processPriority": "normal"        claim NORMAL at boot (the default; an absent key means this)
+"processPriority": "below-normal"  claim BELOW_NORMAL instead, the class the panel used to inherit
+"processPriority": "keep"          make no call at all, keep the inherited class, and log what it is</pre>
+<p>Only those three values are accepted, and deliberately so: nothing above NORMAL. The finding this row acts on is a
+panel losing a fair contest, not one that should win an unfair one, and a higher class on a host whose run queue has
+reached 61 would take cores from the workers that make the load. A value the build does not know falls back to
+<code>"normal"</code> with one warning line, so a typo cannot silently leave the panel at a class nobody asked for.
+The same description is in the comment block at <code>server.js:589</code>, and the running panel reports the class
+it holds at <code>/api/build</code> (<code>priority.now</code>).</p>
+
+<h2>3. Proof that the claim lands: the boot line and an outside read</h2>
+<pre>21:31:05 process priority: claimed normal (os reports 0, was 10) - config.json processPriority,
+         <scratch>\B_normal\config.json</pre>
+<pre>node -e "const os=require('os');const p=Number(require('fs').readFileSync('.../B_normal/logs/child.pid','utf8'));
+console.log('pid',p,'priority now',os.getPriority(p))"
+pid 53520 priority now 0</pre>
+<p>The second number is read from a different process than the panel, against the panel's pid, so it is the OS's
+answer and not the panel's memory of one. <code>/api/build</code afterwards:</p>
+<pre>"priority": { "setting": "normal", "before": 10, "after": 0, "claimed": true, "refused": null, "now": 0 }</pre>
+<p>For contrast, the reader's live panel at the time of writing, which is the build before this change:
+pid 39144, <code>os.getPriority(39144) === 10</code>, with its supervisor at 10 as well. That is what
+<code>processPriority</code> at its default now replaces.</p>
+
+<h2>4. Before: the panel's own lines for today, at BelowNormal</h2>
+<p>Every stall line the live panel wrote today is classified <code>descheduled</code>, and 1066 of the 1844 sit at
+<code>cpu 15%</code> or below with a median of 14%: the shape of a process that was not running, not of code that was
+slow. Per hour, from the panel's own rotated log (<code>server.out.log*</code> in its log folder):</p>
+<table>
+<tr><th>Hour (Z)</th><th>Descheduled stalls</th><th>Longest (s)</th></tr>
+<tr><td>06</td><td>266</td><td>36.9</td></tr>
+<tr><td>18</td><td>199</td><td>72.2</td></tr>
+<tr><td>19</td><td>168</td><td>74.7</td></tr>
+<tr><td>20</td><td>180</td><td>64.6</td></tr>
+<tr><td>03</td><td>171</td><td>65.6</td></tr>
+<tr><td>04</td><td>164</td><td>42.7</td></tr>
+</table>
+<p>The 06 hour is the row's baseline: 266 descheduled stalls, within reading distance of the 290/h row 1289 recorded.
+The lines themselves, quoted:</p>
+<pre>18:54:42 warn slow request: GET /api/assistant/queue took 854154ms
+18:50:16 warn slow request: GET /api/jobs took 604999ms
+06:21:09 warn slow request: GET /api/assistant/queue took 290340ms
+19:43:23 warn event loop stalled 74667ms (descheduled, cpu 3%, at 19:43:23Z, activity: tier check)
+18:46:13 warn event loop stalled 72151ms (descheduled, cpu 4%, at 18:46:13Z, activity: full scan: agent-worktree-gui)
+19:56:55 warn event loop stalled 70916ms (descheduled, cpu 4%, at 19:56:55Z, activity: full scan: ai-development-factory)</pre>
+
+<h2>5. The A/B: same code, same worktree, one class apart, same load</h2>
+<p>Two sandbox panels from this worktree, each with its own config and data directory, both launched at the same
+moment from a launcher that had put <em>itself</em> at BelowNormal (what the board's supervisor holds today), so both
+processes <em>inherit</em> 10. A carries <code>"keep"</code> and stays at 10; B carries <code>"normal"</code> and claims
+0. The load is 12 NORMAL CPU bound node processes, i.e. the class the panel's competitors held, on 16 cores.</p>
+<table>
+<tr><th>Window</th><th>Class A (BelowNormal)</th><th>Class B (NORMAL)</th></tr>
+<tr>
+  <td>21:21:47 to 21:23:35, 108 s, 12 spinners</td>
+  <td><strong>5</strong> descheduled stalls, longest 11.2 s, all at cpu 0 to 3%; <strong>4</strong> requests failed
+      on timeout, <strong>7</strong> completed; p50 1301 ms, p95 11373 ms</td>
+  <td><strong>0</strong> stalls; <strong>0</strong> failures, 11 completed; p50 20 ms, p95 637 ms</td>
+</tr>
+<tr>
+  <td>21:26:21 to 21:28:02, 101 s, 12 spinners</td>
+  <td><strong>0</strong> of 5 requests answered (5 timeouts at 20 s); one 4.9 s descheduled stall at cpu 0%</td>
+  <td><strong>5</strong> of 5 answered; p95 2189 ms; its own 4 stalls read <code>loop-pause</code> at cpu 42 to 81%
+      (its scanning pass, not the OS)</td>
+</tr>
+<tr>
+  <td>21:23:59 to 21:25:00, 61 s, 16 spinners</td>
+  <td><strong>0</strong> of 3 requests answered; one 5.2 s descheduled stall at cpu 0%</td>
+  <td><strong>3</strong> of 3 answered; p95 74 ms</td>
+</tr>
+</table>
+<p>The two lines that carry the difference, quoted from each panel's own log:</p>
+<pre>A (BelowNormal): 21:21:56 warn event loop stalled 8796ms  (descheduled, cpu 0%, at 21:21:56Z, activity: idle)
+A (BelowNormal): 21:22:13 warn event loop stalled 11162ms (descheduled, cpu 2%, at 21:22:13Z, activity: idle)
+B (NORMAL):      no stall line in the window; 21:21:52 GET /api/state answered in 20 ms</pre>
+<p>Note the activity on A: <code>idle</code>. The panel had nothing to do and still lost eleven seconds, which is the
+whole point of the row: the host took the time, the code did not spend it.</p>
+
+<h2>6. The boot's own work time</h2>
+<p>Both panels carried the same four projects (<code>agent-worktree-gui</code>, <code>heroes-js</code>,
+<code>ruleset-multi</code>, <code>optym-integration-multi</code>), were launched at the same instant under the same 12
+spinner load, and both logged their priority line at <code>21:31:05</code>, about 110 s after the launcher was asked,
+because the launcher itself was still BelowNormal. From that moment:</p>
+<pre>B (NORMAL) 21:31:27 boot timing: mapped 3 project(s), read 3 recent, 99 row scan(s), 99 tree(s),
+  2 remote-answer set(s) in 21.3s - meta 12512ms / reconcile 1332ms / board 0ms / remote 8ms / rows 24444ms;
+  82 slice(s); slowest: agent-worktree-gui 21326ms [...]</pre>
+<pre>A (BelowNormal) no boot timing line within the 300 s bound. At 21:33:37, 2.5 minutes after reaching the
+  claim, it was still seeding its assistant store, and it had logged:
+  21:31:18 warn event loop stalled 12949ms (descheduled, cpu 0%, at 21:31:18Z, activity: idle)</pre>
+<p>So the NORMAL panel completed the boot pass in 21.3 s of its own measured work; the BelowNormal one had not
+finished booting when the bound expired. The 21.3 s is B's own <code>boot timing:</code> line, produced by the
+scheduler's existing report, not a number this page computed.</p>
+
+<h2>7. Is it noise? What is solid and what is not</h2>
+<div class="warn">
+<p><strong>Solid.</strong> The class change is real and reported by the OS (section 3). Across three separate loaded
+windows, the BelowNormal panel completed <strong>7 of 19</strong> requests, all seven of them in the first window and
+at p95 11.4 s, and failed the other twelve on the 20 second timeout; the NORMAL panel completed
+<strong>19 of 19</strong> with p95 between 74 ms and 2189 ms. Under the same load and the same projects, the NORMAL boot
+pass finished in 21.3 s and the BelowNormal one did not finish in 300 s. Those are not marginal.</p>
+<p><strong>Not solid, and said plainly.</strong> The stall <em>count</em> is not a clean discriminator by itself:
+on a quiet minute both panels log stalls (A once recorded six short descheduled stalls with no spinner running at
+all, from whatever else this host does), and B's stalls during its scanning pass are labelled <code>loop-pause</code>
+at 31 to 110% cpu, which is its own synchronous work and not the scheduler. A comparison of raw stall counts without
+the classifier and the cpu column would have shown "both stall" and concluded nothing.</p>
+<p><strong>Also not solid.</strong> The load was reproduced with 12 to 16 NORMAL node processes, not with the Cortex
+XDR process mix row 1289 measured, and the boot comparison is one pair (n = 1). The hour-scale after number on the
+reader's own panel does not exist yet: it needs a bounce onto this build and an hour of its own log. The leakproof
+reading for that hour is <code>event loop stalled</code> lines classified <code>descheduled</code> at low cpu,
+counted per hour against the 266 recorded for 06Z above, with <code>/api/build</code> <code>priority.now</code> at 0
+beside them.</p>
+</div>
+
+<h2>8. How to reproduce</h2>
+<p>The harness is not part of the repository; it lived in
+<code>&lt;scratch&gt;</code> for this run: <code>launch.cjs</code> (sets itself to
+BelowNormal, then starts a panel with <code>PANEL_CONFIG</code> in a scratch folder), <code>m1.cjs</code> (the load plus
+the fixed rate poll, reading each panel's own log back) and <code>boot-ab.cjs</code> (the two boots under load). Two
+sandbox configs differ only in <code>port</code> and <code>processPriority</code>.</p>
+<pre>node launch.cjs &lt;configDir&gt; 10 &lt;path to server.js&gt;
+node -e "const os=require('os');console.log(os.getPriority(&lt;pid from logs/child.pid&gt;))"
+curl -s http://127.0.0.1:&lt;port&gt;/api/build   # .priority.now is the live class</pre>
+
+<h2>9. What this row did not touch</h2>
+<p>How the panel scans, batches, caches or serialises: untouched. <code>server.js</code> is the only file changed, and
+the diff is one import line, one function block, one normalisation in <code>loadConfig</code>, one call at boot, and
+one field on each of two JSON answers. <code>lib/restart.js</code> and <code>lib/eps-ring.js</code>, the other two
+files this row was allowed to touch, were not needed and were not changed.</p>
+
+<p class="sub">Frozen at the branch state above; a later <code>main</code> is a new measurement, not an edit to this
+page.</p>
+
+</body>
+</html>

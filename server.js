@@ -7,7 +7,7 @@ import { mkdir, open, readFile, rename, rm, stat, unlink, writeFile } from "node
 // The push-guard record is a few hundred bytes read at boot and written on an install: sync is the honest shape
 // for it, and it is the same file the Settings row reports from.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
-import { cpus, homedir, tmpdir } from "node:os";
+import { constants as osConstants, cpus, getPriority, homedir, setPriority, tmpdir } from "node:os";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
@@ -586,6 +586,122 @@ function loggingSettingsFrom(value) {
   };
 }
 
+// ---- THE PANEL'S OWN PROCESS PRIORITY (queue row 1293) ---------------------------------------------
+// WHY THIS EXISTS. The panel inherits whatever scheduler class its parent hands it, and under the board's own
+// launcher that class has been BelowNormal: the supervisor, the launcher it starts from and the panel all report
+// os.getPriority() === 10. On a host whose other processes hold most of the cores, the scheduler PARKS a
+// BelowNormal process while they run, and the holds land in this log as
+// `event loop stalled Nms (descheduled, cpu 3%, ...)`: time the OS took away, not time the code spent. Row 1289
+// measured the contest - ten processes the panel does not control holding 9.1 of 16 cores with a run queue of 61,
+// and the panel the only BelowNormal process in it - and its first recommendation is this one.
+//
+// WHAT THIS DOES. Claims NORMAL once, on the way up, and records the number the OS reports BEFORE and AFTER the
+// claim, so the claim is a measurement and not an assumption. NORMAL and nothing above it: the finding is a panel
+// losing a fair fight, not a panel that ought to win an unfair one, and a higher class on a host at run queue 61
+// would take cores from the workers that make the load in the first place.
+//
+// THE KNOB. config.json `processPriority` names the level, exactly like the other boot behaviour in this file
+// (`logging.level`, `autoCleanup`, `scanQueueMax`, `treeCapPerAssistant`):
+//
+//   "normal"         (the default) claim NORMAL at boot. This is what the row asks for and what a panel that has
+//                    never heard of the key gets.
+//   "below-normal"   claim BELOW_NORMAL instead, the class the panel used to inherit, for a reader who wants the
+//                    old behaviour back without the old build.
+//   "keep"           make no call at all: the inherited class stands, and the boot still logs what it is. This is
+//                    the off switch, and it is the value to use on a host where the parent already sets the class.
+//
+// A value this build does not know falls back to "normal" and says so on one warn line, the way an out-of-range
+// `treeCapPerAssistant` does: a typo must never leave the panel at a class nobody asked for in silence.
+//
+// A REFUSED CLAIM IS A WARNING, NEVER A CRASH. A host that will not let this process raise its own class (a policy,
+// a container, a platform whose os.setPriority is absent) gets one warn line naming the error and the class the
+// process actually runs at, and the boot carries on: a panel at the wrong class is slow, a panel that will not boot
+// is a board nobody can use. The record is served on /api/build (`priority`) and /api/diagnostics (`priority`), so
+// the running panel answers "what class am I at" without anyone reading a log or trusting this comment.
+const PROCESS_PRIORITY_DEFAULT = "normal";
+// The levels this build will claim. Deliberately short: nothing above NORMAL, for the reason in the block above.
+const PROCESS_PRIORITY_CHOICES = ["normal", "below-normal", "keep"];
+const PROCESS_PRIORITY_LEVELS = { normal: "PRIORITY_NORMAL", "below-normal": "PRIORITY_BELOW_NORMAL" };
+
+function processPriorityChoice(value) {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw) return { setting: PROCESS_PRIORITY_DEFAULT, note: null };
+  if (PROCESS_PRIORITY_CHOICES.includes(raw)) return { setting: raw, note: null };
+  return {
+    setting: PROCESS_PRIORITY_DEFAULT,
+    note: `processPriority "${String(value).trim()}" is not a level this build knows (${PROCESS_PRIORITY_CHOICES.map((c) => `"${c}"`).join(", ")}) - claiming "${PROCESS_PRIORITY_DEFAULT}" instead`,
+  };
+}
+
+// The number os.setPriority takes for a setting, or null when there is nothing to claim ("keep") or this runtime
+// does not publish the level. os.constants.priority is read through a guard because a platform without it is a
+// refusal to report, not a boot failure.
+function processPriorityTarget(setting) {
+  const name = PROCESS_PRIORITY_LEVELS[setting];
+  const value = name && osConstants && osConstants.priority ? osConstants.priority[name] : null;
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Claim the class `processPriority` names, once, on the way up. Never throws: a refused claim is a warn line and the
+ * record says what the OS answered instead. Returns the record /api/build and /api/diagnostics serve (with a live
+ * read added by processPriorityReport below).
+ */
+function claimProcessPriority(setting) {
+  const held = {
+    setting,
+    file: CONFIG_PATH,
+    before: null,
+    after: null,
+    claimed: false,
+    refused: null,
+    at: new Date().toISOString(),
+  };
+  try {
+    held.before = getPriority();
+  } catch {
+    held.before = null;
+  }
+  if (setting === "keep") {
+    held.after = held.before;
+    log(`process priority: kept as inherited (os reports ${held.before}, setting "${setting}") - config.json processPriority makes no call`);
+    return held;
+  }
+  const target = processPriorityTarget(setting);
+  if (target === null) {
+    held.refused = `this runtime publishes no priority level for "${setting}"`;
+    logger.warn(`process priority: ${held.refused} - staying at ${held.before}, boot continues`);
+    return held;
+  }
+  try {
+    setPriority(target);
+    held.after = getPriority();
+    held.claimed = held.after === target;
+    log(`process priority: claimed ${setting} (os reports ${held.after}, was ${held.before}) - config.json processPriority, ${CONFIG_PATH}`);
+  } catch (e) {
+    held.refused = String((e && e.message) || e);
+    try {
+      held.after = getPriority();
+    } catch {
+      held.after = held.before;
+    }
+    logger.warn(`process priority: the OS refused ${setting} (${held.refused}) - staying at ${held.after}, boot continues`);
+  }
+  return held;
+}
+
+// The record plus a LIVE read, so a caller answering "what class is this process at" is answered by the OS now
+// rather than by the boot's memory of it.
+function processPriorityReport() {
+  let now = null;
+  try {
+    now = getPriority();
+  } catch {
+    now = null;
+  }
+  return { ...processPriority, now };
+}
+
 async function loadConfig() {
   // A fresh clone may have no config.json yet: start on defaults and say so, rather than dying.
   let cfg;
@@ -632,6 +748,13 @@ async function loadConfig() {
   // set. Server-side like the age threshold below, so it survives a restart and applies to every browser.
   cfg.collapseAfterSeconds = collapseAfterSecondsFrom(cfg.collapseAfterSeconds);
   cfg.logging = loggingSettingsFrom(cfg.logging);
+  // THE CLASS THE PANEL RUNS AT (queue row 1293). Normalised here with every other boot setting, so the claim below
+  // reads one value and the Settings surface, the boot log and /api/build cannot disagree about it. The note a typo
+  // produces is kept on the config so the boot can print it once, by name, instead of silently claiming something
+  // the reader did not ask for.
+  const processPriorityPick = processPriorityChoice(cfg.processPriority);
+  cfg.processPriority = processPriorityPick.setting;
+  cfg.processPriorityNote = processPriorityPick.note;
   // HOW THE ASSISTANT'S PANE IS DRAWN: one `docked` rail or one `floating` window for the WHOLE panel, out of this
   // file because it is the panel's own frame and not any assistant's. ABSENT is not `docked` here: it means the
   // panel has never made this choice, which is what lets a per-assistant value written by the older build be
@@ -869,6 +992,12 @@ async function patchPanelConfig(patch) {
 let config = await loadConfig();
 // The fully normalised level, now that the file has been read through loadConfig's own rules.
 logger.setLevel(config.logging.level);
+// ---- the class this process runs at, claimed before the loop-lag sampler takes its first sample ---------------
+// Order matters: the sampler below stamps every stall line it writes with the process's CPU use, and a line written
+// before the claim would describe a class the panel is not going to run at. A typo in the setting was already
+// reported by loadConfig; this warns once more only when the value could not be used at all.
+if (config.processPriorityNote) logger.warn(`process priority: ${config.processPriorityNote}`);
+const processPriority = claimProcessPriority(config.processPriority);
 // The loop-lag sampler: one timer, and the only thing that turns "the page stopped answering" into
 // evidence — the panel serves every request from one event loop, so a stall here delays every
 // handler behind it. Stall lines carry the activity breadcrumb the scan passes set
@@ -6632,6 +6761,10 @@ const server = createServer(async (req, res) => {
         uptimeSeconds: Math.round(process.uptime()),
         logLevel: logger.level,
         activity: currentActivity(),
+        // The scheduler class this process holds right now (queue row 1293), beside the loop-lag stats measured under
+        // it: a stall line and a priority read from the same process in the same request are the two halves of the
+        // evidence that a stall was the host's choice rather than the code's.
+        priority: processPriorityReport(),
         loopLag: loopLag.stats(),
         syncPhases: syncTiming.stats(),
         scanQueue: pool.stats(),
@@ -6682,6 +6815,11 @@ const server = createServer(async (req, res) => {
         // remote resets the handshake says so here, with its failure count, instead of in a log line.
         boot: bootTimingOf(scheduler),
         remotes: remoteStatus.snapshot(),
+        // THE CLASS THIS PROCESS RUNS AT (queue row 1293). `before` is what the boot inherited, `after` what the OS
+        // reported right after the claim, and `now` a live read taken for THIS request - so "is the panel at NORMAL"
+        // is answered by the OS rather than by a boot line somebody has to find. `refused` names the error when the
+        // host would not let the process raise its own class.
+        priority: processPriorityReport(),
       });
     }
 
