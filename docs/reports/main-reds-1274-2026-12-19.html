@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-19, queue row 1274">
+<title>Main's red test and the verifier that could not type - row 1274</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 30px 60px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 30px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  h3 { font-size: 14.5px; margin: 20px 0 6px; color: #cfd8e6; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+  .small { font-size: 13px; color: #9aa4b2; }
+</style>
+</head>
+<body>
+<main>
+<h1>Main carried a red test and a verifier that could not type</h1>
+<p class="prov">Queue row 1274. Frozen against the turnover tree <code>20261218_2227_ASSISTANT-3_mainCarriesRedTestVerifierCannotRun</code>, cut from origin/main at <code>da354387</code> (version 3.26.0) and landing as 3.26.1. Measured 2026-12-19 in this tree. Two reds from the row: <code>test/project-turnover.test.js</code> failing at line 788, and <code>tools/verify-reply-draft-send.mjs</code> stopping in section (1) with 3 of 5 checks.</p>
+
+<h2 id="red-one">Red one: the turnover test pinned a row shape from before the check existed</h2>
+<p>Reproduced first, unchanged, on this tree's base: <code>node --test test/project-turnover.test.js</code> fails 1 of 16 with <code>ERR_ASSERTION</code> at <code>test/project-turnover.test.js:788</code>.</p>
+<pre>actual:   [ { branch: 'feature/roll-up', key: null, state: 'unchecked', sha: null } ]
+expected: [ { branch: 'feature/roll-up', key: null } ]</pre>
+
+<h3>The history, read rather than guessed</h3>
+<p>The commit that put <code>sha</code> and <code>state</code> on a turnover row is <code>3965ed22</code> (2026-12-17, "fix(turnover): a deleted turnover reads absent with its last sha, and a renamed one is followed", queue row 1217). It added <code>lib/turnover-ref.js</code>, whose <code>turnoverView</code> (<code>lib/turnover-ref.js:180</code>) builds the offered entries, and line 201 is the shape the test sees:</p>
+<pre>state: record ? (record.state === "renamed" ? "renamed" : "live") : "unchecked",
+sha: cleanSha(record?.sha) || null,</pre>
+<p><code>server.js:5839</code> composes that view onto every project of <code>/api/state</code>: <code>for (const project of snap.projects || []) Object.assign(project, turnoverView(project));</code>. The commit did not touch <code>test/project-turnover.test.js</code>, so the test kept asserting the pre-check shape and went red on main.</p>
+<p>What the two fields are FOR: <code>state</code> is the answer of the branch CHECK (live, renamed, unchecked), never a fact about the row's key; <code>sha</code> is the tip the panel recorded for that branch, which is what lets a deleted branch be reported absent with the commit it used to carry. An entry the scan has not reached has no <code>turnoverRef</code> stamp yet, and the module's own contract is that such an entry is UNCHECKED and still offered, because a name the reader typed a second ago is not evidence of death (<code>lib/turnover-ref.js:170-179</code>). So the fields on a <code>key: null</code> row are correct, and the stale artifact is the expectation.</p>
+
+<h3>Decision and change</h3>
+<p>Production is right; the test is updated, with a comment naming <code>3965ed22</code> and saying why a <code>key: null</code>, never-checked row carries <code>state: "unchecked"</code> and <code>sha: null</code>. The assertion is kept, the case is kept, nothing is skipped. No production file was touched for this red; in particular <code>lib/snapshot-delta.js</code> and <code>server.js</code>, held live by row 1273, are untouched.</p>
+<p class="ok"><code>node --test test/project-turnover.test.js</code>: 16 tests, 16 pass, 0 fail (<code>a save lands in config.json, reads back out of the route, and rides the next snapshot</code> now passes in 4.5s).</p>
+
+<h2 id="red-two">Red two: the verifier typed into a box that was not on screen</h2>
+<p>Reproduced unchanged: three PASS lines for the page and its two globals, then</p>
+<pre>FAIL  (1) the box holds the draft before the press: got  want plain typed draft, please run the thing
+THREW  page.click: Timeout 30000ms exceeded.
+  - waiting for locator('.btn-reply[data-thread="wtgui-probe-draft-a-4110aa"]')
+  - attempting click action ... element is not visible
+3/5 checks passed</pre>
+<p>The row's own words were "the sandbox box takes no typing". Measured in the same headless Chromium: the box WAS in the document, had <code>display: block</code>, and measured <code>0 x 0</code> with <code>offsetParent: null</code>. <code>focus()</code> returned true and left <code>document.activeElement</code> on the page body (<code>BODY.addbar-top</code>), so <code>keyboard.type</code> typed into nothing. The ancestors said why:</p>
+<pre>DIV.reply-box.chipbox        0 x 0
+DIV.reply-wrap               0 x 0
+DIV.reply                    0 x 0
+DIV.job-body                 0 x 0
+DIV.job                      0 x 0
+DIV#jobs                     display: none
+SECTION#agents.project.fixed-collapsed   1368 x 48</pre>
+<p>The probe threads are unattached (<code>cwd: null</code>, <code>worktree: false</code>), so the page files their cards inside the Unattached agents card. That card starts minimized (<code>FIXED_DEFAULT_COLLAPSED = ["agents"]</code>, <code>public/app.js:1118</code>) and, since <code>033a0231</code> (2026-12-05, row 993), opens ONLY on the reader's own click on its head (<code>FIXED_CLICK_ONLY = ["agents"]</code>, <code>public/app.js:1124</code>); <code>public/board-table.css:107</code> hides everything but the head. Nothing the harness did could open it, and <code>defaultFixedCollapse</code> SAVES the folded default into <code>wm.collapsedFixed</code>, so each <code>page.reload()</code> folded it again. This is page behaviour being faithful, not a broken composer: a reader opens the card too.</p>
+
+<h3>The fix, measured after</h3>
+<table>
+<tr><th>Where</th><th>What changed</th></tr>
+<tr><td><code>tools/verify-reply-draft-send.mjs:386</code></td><td><code>ensureAgentsOpen</code>: presses <code>[data-toggle-fixed="agents"]</code>, the card's own head, when the section is folded. Every card draw goes through it, so the two reloads in sections (1) and (2) re-open the card the same way.</td></tr>
+<tr><td><code>tools/verify-reply-draft-send.mjs:447</code></td><td>The one stop that used to be silent: if the composer still has no layout, the run prints <code>SKIP sections (1) to (8): ...</code> with the measured size and the section/jobs style, counts it apart from a pass, and exits 2. Never a pass, never a stop with no verdict.</td></tr>
+<tr><td><code>tools/verify-reply-draft-send.mjs:82</code>, closing line</td><td><code>reportSkip</code> and a summary that reads <code>N/M checks passed, K SKIPPED - not proven</code>; exit 1 on a failure, 2 on a skip, the same code the missing-Playwright path already used.</td></tr>
+<tr><td><code>tools/verify-reply-draft-send.mjs:621</code></td><td>New section (8): a REFUSED press in the same real box. The probe's POST stub answers <code>500 {"error":"the gateway is unreachable"}</code> for <code>/api/agents/reply</code>; the press clears, the refusal gives the words back, and one more press resends them.</td></tr>
+</table>
+<p>After the press on the card's head the same box measured <code>1320 x 79</code>, <code>document.activeElement</code> read <code>reply-box chipbox</code>, and typed text read back exactly.</p>
+
+<h2 id="rendered">What the box does in a real browser after row 1271's split</h2>
+<p>Row 1271 landed the clear-on-the-press and the restore-on-a-refusal with unit and jsdom evidence but no rendered pass, because this verifier never got past section (1). These are its lines now, from the run recorded in this tree, against a sandbox panel booted from this checkout (<code>server.js</code>, temp config, every POST stubbed and recorded; no gateway is reached).</p>
+
+<h3>The press clears it, and nothing is left in any of the three stores</h3>
+<pre>== (1) a plain typed draft, real Send reply press ==
+PASS  the card renders with its reply box
+PASS  (1) the box holds the draft before the press
+PASS  (1) what was POSTed is the draft
+PASS  (1) the box is EMPTY after the send
+PASS  (1) and EMPTY after a forced repaint
+PASS  (1) no draft in the map
+PASS  (1) nothing in the paste-chip mirror
+PASS  (1) nothing in sessionStorage
+PASS  (1) and EMPTY after the page reloads</pre>
+
+<h3>A refusal puts the text back, with the warning, and one press resends</h3>
+<pre>== (8) a refused press gives the draft back, with the warning ==
+PASS  thread A's card is back
+PASS  (8) the box holds it before the press
+PASS  (8) the refused press reached the route with those words
+PASS  (8) the box CLEARED on the press and was given the words back
+PASS  (8) the warning beside it names the refusal: reply failed: the gateway is unreachable
+PASS  (8) the draft map holds the words again, so a repaint cannot lose them
+PASS  (8) a repaint keeps them in the box
+PASS  (8) the second press posts the same words
+PASS  (8) and the box is empty because it was accepted this time
+PASS  (8) the map is empty too</pre>
+<p>The warning goes on the card's own <code>[data-reply-warn]</code> line (<code>public/board/conversation.js:706</code>), written by the catch in <code>public/board/replies/send.js:155-157</code>, and the restore is <code>restoreSentDraft(bound, typed, target)</code> at <code>public/board/replies/send.js:154</code>, the same operation the source contract in section (7) pins.</p>
+
+<h2 id="counts">Counts and commands</h2>
+<table>
+<tr><th>Command</th><th>Answer</th></tr>
+<tr><td><code>node --test test/project-turnover.test.js</code></td><td class="ok">16 tests, 16 pass, 0 fail</td></tr>
+<tr><td><code>node tools/verify-reply-draft-send.mjs</code></td><td class="ok">87 of 87 checks passed, exit 0</td></tr>
+<tr><td><code>node --test</code> on the seven reply suites (draft-send, sent-box-race, actions-container, history-order, reply-tree, queue-single-press, queued-reply-attachments)</td><td class="ok">53 tests, 53 pass, 0 fail</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="ok">4 files, 33 tests, 33 pass, exit 0</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+<tr><td><code>npm run test:full</code></td><td class="warn">cut at the 20 minute cap the row sets (exit 124) after 4964 passing checks. 3 reds, all pre-existing on main (below). The cut aborted <code>test/task-pipeline-drive.test.js</code> and <code>test/task-pipeline-fanout.test.js</code> mid-file and the files after them never started, so this is NOT a full-suite pass and is not reported as one.</td></tr>
+</table>
+<h3>The full suite's reds, judged rather than assumed</h3>
+<table>
+<tr><th>Test</th><th>Verdict</th></tr>
+<tr><td><code>test/css-split-pin.test.js</code>: "the committed pin is the rule multiset the sheets hold today" (3626 rules against 3687) and "the pin header's split subtotal is the page's own, with blocks.css counted once"</td><td class="bad">Pre-existing on main. Both fail identically on a pristine <code>git archive origin/main</code> export at <code>da354387</code> in this run.</td></tr>
+<tr><td><code>test/hot-agent-binding.test.js</code>: "no key handler in public/ binds a bare q or a shifted-only q"</td><td class="bad">Pre-existing on main. Fails identically on the same export: <code>public/board/bugs-page.js:173</code> compares <code>page.q</code>.</td></tr>
+<tr><td><code>test/stale-store-scrub.test.js</code>, <code>test/steward.test.js</code>, <code>test/stream-gone-settle.test.js</code> ("events 404 + a run the gateway has ENDED")</td><td class="warn">Failed only inside the 4-way concurrent full run and pass standalone in this tree (37 of 37 across the three files) and on the export. Read as concurrency flakes, not this row's reds.</td></tr>
+<tr><td><code>test/reports-are-tracked.test.js</code>: "every page under docs/reports on this tree is in the index"</td><td class="ok">Caused by this row: the new report was written and not in the index. <code>git add -f docs/reports/main-reds-1274-2026-12-19.html</code> fixes it, and the file now passes 4 of 4. This is the check that exists because <code>docs/reports/*.html</code> is excluded in this clone.</td></tr>
+</table>
+<p class="small">Files touched by this row: <code>test/project-turnover.test.js</code>, <code>tools/verify-reply-draft-send.mjs</code>, this report, and the version bump. <code>lib/snapshot-delta.js</code> and <code>server.js</code> are held live by row 1273 and were not edited here.</p>
+
+<h2 id="open">What is not claimed</h2>
+<p>The browser pass proves the two send paths in the page a reader gets, with the POST stubbed. It does not prove a real gateway round trip: no turn was started and no gateway was reached, by design (a verifier that starts runs is not a gate). Nothing here changes the composer's production code; the split's behaviour is measured, not re-implemented.</p>
+</main>
+</body>
+</html>
