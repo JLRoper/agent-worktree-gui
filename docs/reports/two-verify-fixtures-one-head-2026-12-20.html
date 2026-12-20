@@ -177,6 +177,10 @@ FAILED  19/27 checks passed      (exit 1)</pre>
 <p>The full suite was not run: the row names the two tools plus <code>test:changed</code>, and the project's recorded
 gate is the fast one. <code>test:changed</code> selected one file, <code>test/row-chips-settled.test.js</code>, which
 names <code>tools/verify-row-chips.mjs</code>.</p>
+<p><strong>Re-read on the landing tree.</strong> The tree that opened this request carries <code>origin/main</code>
+<code>ad2d34e4</code> (3.35.0) merged in and its bump 3.35.5, and both gates were run again there: 167 checks, 0
+failed and 27 of 27 checks passed. The before numbers above are the ones taken at <code>8a4b7211</code>, the main this
+branch was cut from; the mutation was taken there too.</p>
 <p>One run of <code>verify:row-chips</code> on the restored fixture read 2 of 167 red, both of them the pending-share
 pixel probe in section 16 (<code>the pixel inside the pending share is the card's own pixel</code> and its ink
 companion), and the next run of the same unmodified file read 167 of 167 green. That probe reads the bar's geometry in
