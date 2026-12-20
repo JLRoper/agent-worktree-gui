@@ -20,6 +20,11 @@
 //       while the page measures its cut, and not when a card rebuild draws the row again mid-stream. It never gains
 //       is-open on its own; only the reader's press opens it. Sampled every animation frame (window.__lid), because
 //       a row that is over the lid for one frame is exactly the flash the reader reported, and no poll can see it.
+//   (7) the brain control's THREE POSITIONS (queue row 1306), on ONE card: one press walks off, folded, auto; folded
+//       is what the two-state switch always did; the third position opens a thought that ARRIVES after the press and
+//       leaves the thoughts already on the card folded in the SAME capture; a press on the newest thought still closes
+//       it by hand and it stays shut while the NEXT thought opens; off draws no row at all; and the button carries no
+//       words in any of the three, with the position said in its title on hover.
 //
 // WHAT IS DRIVEN. A sandbox panel of its own on a spare port (tools/panel-testkit.mjs: own PANEL_CONFIG / HERMES_HOME
 // / jobs.json, no reader's store touched), with a stub Runs API playing a scripted turn over REAL SSE:
@@ -55,7 +60,15 @@ const THOUGHT_A = [
   "Line seven ends the thought.",
 ].join("\n");
 const THOUGHT_B = "The read came back; the heading is what the answer needs.";
+const THOUGHT_C = "The first call answered; the second question is what the answer needs.";
+const THOUGHT_D = "Nothing else in the folder, so the heading is the whole answer.";
 const ANSWER = "The fixture's heading is Title and the body is one line.";
+
+// The three sentences the button carries in its title, one per position (public/board/conversation.js). They are
+// copied here on purpose: the gate pins the WORDS the reader reads on hover, so a rewrite has to come past this file.
+const TITLE_OFF = "reasoning is hidden; a press shows this session's reasoning as rows of the console, read from the session store";
+const TITLE_FOLDED = "this session's reasoning is shown folded to a few lines; a press opens new thoughts as they arrive";
+const TITLE_AUTO = "new thoughts open as they arrive; a press turns this session's reasoning off";
 
 // ---- a scripted turn over the real Runs SSE -----------------------------------------------------------
 // One event per 320 ms. The reasoning is SEVEN deltas - one console line each, so the row is over its four-line lid
@@ -63,6 +76,12 @@ const ANSWER = "The fixture's heading is Title and the body is one line.";
 // terminal event. That is the shape a reasoning model produces: a thought, the call it led to, the next thought after
 // the result. Splitting the thought finer than four deltas is what gives the lid case in the middle of the live
 // window its own frames to judge: a row that only reached the lid on the last delta would be judged after it stopped.
+//
+// TWO HOLDS hold the turn still, and they are what makes the three-position proof a measurement rather than a race:
+// the presses and their captures happen while the run stands at a point the GATE chose, so "a thought that arrives
+// after the press" is a thought the gate then let in (POST /v1/hold/release), not one that happened to land between
+// two polls. After the second hold a third call and a fourth thought give the hand collapse something to be followed
+// by: the collapsed row has to stay shut while the next thought opens.
 const THOUGHT_LINES = THOUGHT_A.split("\n");
 function nextEvent(rec) {
   const script = [
@@ -71,6 +90,17 @@ function nextEvent(rec) {
     { event: "tool.completed", tool: "read_file", duration: 0.21, preview: "# Title\n\nbody line\n" },
     { event: "reasoning.delta", delta: "The read came back; " },
     { event: "reasoning.delta", delta: "the heading is what the answer needs." },
+    { event: "hold", label: "after-b" },
+    { event: "tool.started", tool: "search_files", preview: "docs/b.md" },
+    { event: "tool.completed", tool: "search_files", duration: 0.18, preview: "b.md: one line\n" },
+    { event: "reasoning.delta", delta: "The first call answered; " },
+    { event: "reasoning.delta", delta: "the second question is what the answer needs." },
+    { event: "hold", label: "after-c" },
+    { event: "tool.started", tool: "search_files", preview: "docs" },
+    { event: "tool.completed", tool: "search_files", duration: 0.12, preview: "1 file\n" },
+    { event: "reasoning.delta", delta: "Nothing else in the folder, so " },
+    { event: "reasoning.delta", delta: "the heading is the whole answer." },
+    { event: "hold", label: "after-d" },
     { event: "message.delta", delta: `\n\n${ANSWER}` },
     { event: "run.completed", output: ANSWER, usage: { total_tokens: 4200, input_tokens: 3800, output_tokens: 400 } },
   ].filter((e) => e.delta !== "");
@@ -121,22 +151,47 @@ function makeGateway() {
       res.write(": open\n\n");
       if (!rec) return res.end();
       let seq = 0;
-      const timer = setInterval(() => {
+      // ONE event per 320 ms, and a scripted `hold` is not sent at all: it stops the chain where it stands and records
+      // its label, and POST /v1/hold/release resumes it. That is how the gate chooses the moment a thought arrives.
+      const pump = () => {
+        if (rec.closed) return;
         const evt = nextEvent(rec);
+        if (evt.event === "hold") {
+          rec.held = String(evt.label || "hold");
+          return;
+        }
         res.write(`id: ${seq}\ndata: ${JSON.stringify({ ...evt, run_id: rec.id, seq: seq++, timestamp: Date.now() / 1000 })}\n\n`);
         if (rec.done) {
-          clearInterval(timer);
-          timers.delete(timer);
           setTimeout(() => res.end(), 400);
+          return;
         }
-      }, 320);
-      rec.timer = timer;
-      timers.add(timer);
+        rec.timer = setTimeout(pump, 320);
+        timers.add(rec.timer);
+      };
+      rec.resume = () => {
+        rec.held = null;
+        pump();
+      };
+      pump();
       req.on("close", () => {
-        clearInterval(timer);
-        timers.delete(timer);
+        rec.closed = true;
+        clearTimeout(rec.timer);
+        timers.delete(rec.timer);
       });
       return;
+    }
+    // The gate's own hand on the script: which hold the run is standing at, and the release that lets it go on.
+    if (url.pathname === "/v1/hold" && req.method === "GET") {
+      const held = [...runs.values()].find((r) => r.held) || null;
+      return json(200, { held: held ? held.held : null, runs: runs.size });
+    }
+    if (url.pathname === "/v1/hold/release" && req.method === "POST") {
+      req.resume();
+      const held = [...runs.values()].find((r) => r.held);
+      if (!held) return json(404, { error: { message: "no run is held", code: "hold_not_found" } });
+      const label = held.held;
+      held.resume();
+      return json(200, { released: label });
     }
     json(404, {});
   });
@@ -209,6 +264,74 @@ const why = (s) =>
   s.found
     ? `rows ${s.rows.length} (${s.rows.map((r) => (r.think ? "think" : r.kind)).join(" | ")}), marks ${s.liveMarks}, pane ${s.pane}`
     : "no console";
+
+// ---- the brain control, read as the page draws it ---------------------------------------------------------
+// The position it is in, what it says on its face, and the look it carries. The face is the claim that no position
+// says a word: `text` must be the one glyph, with no child nodes and no text either side of it.
+const readThinkButton = (page, thread) =>
+  page.evaluate((t) => {
+    const card = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
+    const btn = card ? card.querySelector("button.btn-think") : null;
+    if (!btn) return { found: false };
+    const cs = getComputedStyle(btn);
+    return {
+      found: true,
+      text: btn.textContent,
+      glyph: btn.textContent.trim(),
+      children: btn.children.length,
+      nodes: btn.childNodes.length,
+      classes: [...btn.classList],
+      title: btn.getAttribute("title"),
+      mode: btn.classList.contains("is-auto") ? "auto" : btn.classList.contains("is-on") ? "folded" : "off",
+      colour: cs.color,
+      border: cs.borderColor,
+      background: cs.backgroundColor,
+      font: cs.fontFamily,
+      box: { w: Math.round(btn.getBoundingClientRect().width), h: Math.round(btn.getBoundingClientRect().height) },
+    };
+  }, thread);
+
+// Every reasoning row of that card, in the console's order: its lid, whether it is drawn open, and what is clipped.
+const readThinkRows = (page, thread) =>
+  page.evaluate((t) => {
+    const card = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
+    const out = card ? card.querySelector("pre.job-out") : null;
+    if (!out) return [];
+    return [...out.querySelectorAll(".jl-think[data-think-row]")].map((n) => {
+      const box = n.querySelector(":scope > .think-text");
+      return {
+        lid: n.dataset.lid || "",
+        open: n.classList.contains("is-open"),
+        aria: n.getAttribute("aria-expanded"),
+        text: (n.innerText || "").replace(/\s+/g, " ").trim().slice(0, 44),
+        drawn: box ? box.textContent.length : 0,
+        clipped: Boolean(box) && box.scrollHeight > box.clientHeight + 1,
+      };
+    });
+  }, thread);
+
+// The page's own waits, not fixed sleeps: a row count, a hold, a settled run.
+const waitRows = async (page, thread, n, ms = 25_000) => {
+  const at = Date.now();
+  while (Date.now() - at < ms) {
+    const rows = await readThinkRows(page, thread);
+    if (rows.length >= n) return rows;
+    await sleep(100);
+  }
+  return readThinkRows(page, thread);
+};
+const gwHold = async (gwBase) => fetch(`${gwBase}/v1/hold`).then((r) => r.json());
+const waitHold = async (gwBase, label, ms = 60_000) => {
+  const at = Date.now();
+  while (Date.now() - at < ms) {
+    const h = await gwHold(gwBase);
+    if (h && h.held === label) return true;
+    await sleep(100);
+  }
+  return false;
+};
+const releaseHold = async (gwBase) =>
+  fetch(`${gwBase}/v1/hold/release`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.json());
 
 // ---- the run --------------------------------------------------------------------------------------------
 const main = async () => {
@@ -548,6 +671,169 @@ const main = async () => {
     out.phases.opened = opened;
     check("a press on the row opens the whole thought in place", opened.open === true && opened.clip && opened.clip.drawn === opened.clip.source && !opened.clip.drawn.endsWith("...."), `open ${opened.open}, same ${opened.clip ? opened.clip.drawn === opened.clip.source : false}`);
 
+    // ---- the brain control: ONE press, three positions, on THIS card --------------------------------------------
+    // The reader's four answers (queue row 1306), measured on the card that is streaming. The turn is HELD at the
+    // point the script reached, so a thought that arrives "after the press" arrives because this gate let it in.
+    const gwBase = `http://127.0.0.1:${gwPort}`;
+    const captures = [];
+    // The board's card is WIDER than the 1400 px window the rest of this gate measures at (its console reports 1440 px
+    // at any viewport), and the brain control sits at the head's right edge: at 1400 the head's controls fall outside
+    // the frame and the capture would be missing the very control this phase is about. The phase takes a wider window
+    // so the card fits whole, and puts the measuring viewport back when it is done.
+    await page.setViewportSize({ width: 1660, height: 1100 });
+    await sleep(400);
+    // A picture of the card the presses are on, cut to its head and console: the button and the rows in ONE frame,
+    // which is what every claim here is about.
+    const shootCard = async (name) => {
+      const box = await page.evaluate((t) => {
+        const card = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
+        if (!card) return null;
+        const head = card.querySelector(".job-head") || card;
+        // Both axes: `nearest` on the inline axis scrolls the column to reveal the head's RIGHT edge and takes the
+        // card's left edge (and the start of every row) off the frame, which is what the first draft of this capture
+        // did. `start` aligns the card's own left edge with its scroller and the whole card then fits the wider window.
+        head.scrollIntoView({ block: "start", inline: "start" });
+        const c = card.getBoundingClientRect();
+        const a = head.getBoundingClientRect();
+        const out = card.querySelector("pre.job-out");
+        const b = out ? out.getBoundingClientRect() : a;
+        const top = Math.max(0, Math.min(a.top, b.top) - 8);
+        const bottom = Math.min(window.innerHeight - 6, Math.max(a.bottom, b.bottom) + 8);
+        const left = Math.max(0, Math.min(c.left, a.left, b.left) - 8);
+        const right = Math.min(window.innerWidth, Math.max(c.right, a.right, b.right) + 8);
+        return {
+          clip: { x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top) },
+          card: { left: Math.round(c.left), right: Math.round(c.right), width: Math.round(c.width), height: Math.round(c.height) },
+          window: { w: window.innerWidth, h: window.innerHeight },
+          actions: (() => {
+            const act = card.querySelector(".job-actions");
+            if (!act) return null;
+            const r = act.getBoundingClientRect();
+            return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+          })(),
+        };
+      }, thread);
+      if (!box) return null;
+      await sleep(160);
+      const file = path.join(OUT, `${name}.png`);
+      await page.screenshot({ path: file, clip: box.clip }).catch((e) => out.errors.push(`capture ${name}: ${e.message}`));
+      const shot = { name, file, ...box };
+      captures.push(shot);
+      return shot;
+    };
+    // The control at native scale: the face of the button is the whole question in the fourth answer, and a card-wide
+    // picture is too small to answer it by eye.
+    const shootActions = async (name) => {
+      const box = await page.evaluate((t) => {
+        const card = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
+        const act = card ? card.querySelector(".job-actions") : null;
+        if (!act) return null;
+        act.scrollIntoView({ block: "nearest" });
+        const r = act.getBoundingClientRect();
+        return { x: Math.max(0, Math.round(r.left - 12)), y: Math.max(0, Math.round(r.top - 10)), width: Math.round(r.width + 24), height: Math.round(r.height + 20) };
+      }, thread);
+      if (!box) return null;
+      await sleep(80);
+      const file = path.join(OUT, `${name}.png`);
+      await page.screenshot({ path: file, clip: box }).catch((e) => out.errors.push(`capture ${name}: ${e.message}`));
+      const shot = { name, file, box };
+      captures.push(shot);
+      return shot;
+    };
+    const pressButton = async () => {
+      await page.click(`.job[data-thread="${thread}"] button.btn-think`);
+      await sleep(300); // one repaint per press, the same task as the write
+      return readThinkButton(page, thread);
+    };
+    const faceOnly = (b) => b.found && b.text === b.glyph && b.children === 0 && b.nodes === 1;
+
+    // The row the gate opened in the phase above is folded again, so the card is back to the state a reader meets it in.
+    await page.click(`.job[data-thread="${thread}"] .jl-think .think-text`);
+    await sleep(200);
+    const heldB = await waitHold(gwBase, "after-b");
+    check("the scripted turn is standing at its first hold, so the press has a moment the gate chose", heldB, JSON.stringify(await gwHold(gwBase)));
+    const before = await readThinkRows(page, thread);
+    check("two thoughts are on the card before the press, both folded", before.length === 2 && before.every((r) => !r.open), JSON.stringify(before.map((r) => ({ lid: r.lid, open: r.open }))));
+
+    // POSITION 1 of 3: folded. What the two-state switch has always drawn, and the position the reader starts in.
+    const bFolded = await readThinkButton(page, thread);
+    out.phases.buttonFolded = bFolded;
+    check("the button stands on the folded position with no words on its face", bFolded.found && bFolded.mode === "folded" && faceOnly(bFolded), JSON.stringify({ mode: bFolded.mode, text: bFolded.text, nodes: bFolded.nodes }));
+    check("folded says it shows the reasoning folded and a press opens new ones as they arrive", bFolded.title === TITLE_FOLDED, bFolded.title || "no title");
+    await shootCard("1-folded-card");
+    await shootActions("1-folded-button");
+
+    // POSITION 2 of 3: the press. The thoughts already on the card must not move.
+    const bAuto = await pressButton();
+    out.phases.buttonAuto = bAuto;
+    check("one press takes folded to the third position, and it is drawn differently", bAuto.mode === "auto" && bAuto.classes.includes("is-auto") && bAuto.colour !== bFolded.colour, JSON.stringify({ mode: bAuto.mode, colour: bAuto.colour, folded: bFolded.colour }));
+    check("auto says new thoughts open as they arrive and a press turns it off", bAuto.title === TITLE_AUTO, bAuto.title || "no title");
+    check("the third position carries no words on its face either", faceOnly(bAuto), JSON.stringify({ text: bAuto.text, nodes: bAuto.nodes }));
+    const afterPress = await readThinkRows(page, thread);
+    check("the press opens none of the thoughts already on the card", afterPress.length === 2 && afterPress.every((r) => !r.open), JSON.stringify(afterPress.map((r) => ({ lid: r.lid, open: r.open }))));
+    await shootCard("2-auto-nothing-new");
+    await shootActions("2-auto-button");
+
+    // The thought that arrives AFTER the press: the gate lets the turn go on, and the next reasoning row must open on
+    // its own while the older rows stay folded in the SAME capture.
+    const rel1 = await releaseHold(gwBase);
+    check("the turn was released from its first hold", rel1 && rel1.released === "after-b", JSON.stringify(rel1));
+    const three = await waitRows(page, thread, 3);
+    out.phases.autoArrival = three;
+    check("a thought that arrives after the press opens by itself", three.length === 3 && three[2].open === true && three[2].aria === "true", JSON.stringify(three.map((r) => ({ lid: r.lid, open: r.open, aria: r.aria }))));
+    check("and the thoughts that were already on the card stay folded beside it", three.length === 3 && !three[0].open && !three[1].open, JSON.stringify(three.map((r) => ({ lid: r.lid, open: r.open }))));
+    await shootCard("3-auto-new-thought-open-older-folded");
+
+    // The reader's own press on a row, in the third position: it closes by hand, and the position does not drop.
+    const heldC = await waitHold(gwBase, "after-c");
+    check("the turn is standing at its second hold with the new thought still open", heldC && (await readThinkRows(page, thread))[2].open === true, JSON.stringify(await gwHold(gwBase)));
+    const lidC = three[2].lid;
+    await page.click(`.job[data-thread="${thread}"] .jl-think[data-lid="${lidC}"] .think-text`);
+    await sleep(250);
+    const collapsed = await readThinkRows(page, thread);
+    const bStillAuto = await readThinkButton(page, thread);
+    out.phases.handCollapsed = { rows: collapsed, button: bStillAuto };
+    check("a press on the newest thought still closes it by hand", collapsed.length === 3 && collapsed[2].open === false, JSON.stringify(collapsed.map((r) => ({ lid: r.lid, open: r.open }))));
+    check("and the position does not drop: only that row is shut", bStillAuto.mode === "auto", bStillAuto.mode);
+    await shootCard("4-hand-collapsed-newest");
+
+    // ...and it stays shut while the NEXT thought opens, which is the fourth answer's whole sentence.
+    const rel2 = await releaseHold(gwBase);
+    check("the turn was released from its second hold", rel2 && rel2.released === "after-c", JSON.stringify(rel2));
+    const four = await waitRows(page, thread, 4);
+    out.phases.afterCollapse = four;
+    check(
+      "the next thought opens, and the row the reader closed stays shut",
+      four.length === 4 && four[3].open === true && four[2].open === false && !four[0].open && !four[1].open,
+      JSON.stringify(four.map((r) => ({ lid: r.lid, open: r.open }))),
+    );
+    await shootCard("5-next-thought-open-collapsed-stays-shut");
+
+    // POSITION 3 of 3: off. One press from the third position, and no reasoning row is drawn at all.
+    const bOff = await pressButton();
+    const none = await readThinkRows(page, thread);
+    out.phases.buttonOff = bOff;
+    check("the third press turns it off, and no reasoning row is drawn", bOff.mode === "off" && none.length === 0, JSON.stringify({ mode: bOff.mode, rows: none.length }));
+    check("off says what showing the reasoning would do", bOff.title === TITLE_OFF, bOff.title || "no title");
+    check("off carries no words on its face", faceOnly(bOff), JSON.stringify({ text: bOff.text, nodes: bOff.nodes, box: bOff.box }));
+    await shootCard("6-off-card");
+    await shootActions("6-off-button");
+
+    // ...and the walk wraps: a fourth press is folded again, with every row drawn shut once more, which is where the
+    // settled read below expects the card to be.
+    const bBack = await pressButton();
+    const back = await waitRows(page, thread, 4);
+    check("a fourth press comes back round to folded, every row drawn shut again", bBack.mode === "folded" && back.length === 4 && back.every((r) => !r.open), JSON.stringify({ mode: bBack.mode, rows: back.length, open: back.filter((r) => r.open).length }));
+    await shootCard("7-folded-again");
+    out.phases.captures = captures;
+    // Back to the window the rest of this gate measures at (the narrow phase below sets its own).
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await sleep(250);
+
+    // The turn is let go of its last hold: the settled read below needs it finished.
+    const rel3 = await releaseHold(gwBase);
+    check("the turn was released from its last hold", rel3 && rel3.released === "after-d", JSON.stringify(rel3));
+
     // ---- the settled read: store blocks replace the previews, once each -------------------------------------
     // Wait for the run to settle in the page.
     const settleAt = Date.now();
@@ -563,19 +849,26 @@ const main = async () => {
     check("the run settled in the page", Boolean(stateOf) && ["done", "completed", "failed", "cancelled", "interrupted"].includes(stateOf.status), JSON.stringify(stateOf));
 
     // The store's own stamps: an assistant message is written 10-110 ms BEFORE the call it made, so each block is
-    // placed by the line it led to. The page recorded those line stamps; answer the settled read with them.
+    // placed by the line it led to. The page recorded those line stamps; answer the settled read with them. There are
+    // FOUR thoughts now, one before each of the three calls and the last one before the answer, which is the order the
+    // stream drew them in.
     const stamps = await page.evaluate((id) => {
       const lines = jobLines(id).filter((l) => l && !l.preview);
       return lines.map((l) => ({ kind: l.kind, at: Number(l.at) || 0, text: String(l.text || "").slice(0, 40) }));
     }, jobId);
-    const toolLine = stamps.find((l) => l.kind === "tool");
+    const toolLines = stamps.filter((l) => l.kind === "tool");
     const textLine = stamps.find((l) => l.kind === "text");
+    const answerAt = Math.max(2, (textLine?.at || Date.now()) - 40);
+    const beforeCall = (i) => Math.max(1, ((toolLines[i] || {}).at || answerAt + 3 * i) - 40);
     storeBlocks = [
-      { at: Math.max(1, (toolLine?.at || Date.now()) - 40), text: THOUGHT_A },
-      { at: Math.max(1, (textLine?.at || Date.now()) - 40), text: THOUGHT_B },
+      { at: beforeCall(0), text: THOUGHT_A },
+      { at: beforeCall(1), text: THOUGHT_B },
+      { at: beforeCall(2), text: THOUGHT_C },
+      { at: Math.max(1, answerAt - 1), text: THOUGHT_D },
     ];
     out.phases.storeBlocks = storeBlocks;
     out.phases.lineStamps = stamps;
+    out.phases.toolLines = toolLines.length;
     // Drive the shipped settled read directly (the sweep would do it within 500 ms; this makes the moment exact).
     await page.evaluate(async (id) => {
       const turn = state.jobs.get(id);
@@ -584,15 +877,25 @@ const main = async () => {
     await sleep(500);
     const settled = await readConsole(page, thread);
     out.phases.settled = settled;
-    check("the settled console keeps exactly two thinking rows", settled.thinkRows === 2, why(settled));
-    check("the live previews are gone, so no thought is drawn twice", settled.liveMarks === 0 && occurrences(settled.text, "First, read the fixture") === 1 && occurrences(settled.text, THOUGHT_B) === 1, `marks ${settled.liveMarks}, A ${occurrences(settled.text, "First, read the fixture")}, B ${occurrences(settled.text, THOUGHT_B)}`);
+    check("the settled console keeps exactly four thinking rows", settled.thinkRows === 4, why(settled));
+    check(
+      "the live previews are gone, so no thought is drawn twice",
+      settled.liveMarks === 0 &&
+        occurrences(settled.text, "First, read the fixture") === 1 &&
+        occurrences(settled.text, THOUGHT_B) === 1 &&
+        occurrences(settled.text, THOUGHT_C) === 1 &&
+        occurrences(settled.text, THOUGHT_D) === 1,
+      `marks ${settled.liveMarks}, A ${occurrences(settled.text, "First, read the fixture")}, B ${occurrences(settled.text, THOUGHT_B)}, C ${occurrences(settled.text, THOUGHT_C)}, D ${occurrences(settled.text, THOUGHT_D)}`,
+    );
     const settledThink = order(settled.rows, (r) => r.think);
     const settledGroup = order(settled.rows, (r) => !r.think && /tgrp/.test(r.kind))[0];
     const settledText = settled.rows.findIndex((r) => r.text.includes(ANSWER));
     check(
-      "settled order is block, then that message's tools, then the next block",
-      settledThink.length === 2 && settledGroup != null && settledText >= 0 && settledThink[0] < settledGroup && settledGroup < settledThink[1] && settledThink[1] < settledText,
-      `think ${settledThink.join(",")}, group ${settledGroup}, answer at ${settledText}`,
+      "settled order is block, that message's tools, the next block, and the answer last",
+      settledThink.length === 4 &&
+        settledThink[0] < settledThink[1] && settledThink[1] < settledThink[2] && settledThink[2] < settledThink[3] &&
+        settledGroup != null && settledThink[0] < settledGroup && settledGroup < settledThink[3] && settledThink[3] < settledText,
+      `think ${settledThink.join(",")}, groups ${order(settled.rows, (r) => !r.think && /tgrp/.test(r.kind)).join(",")}, answer at ${settledText}`,
     );
 
     // ---- a reload of the settled turn reproduces it ----------------------------------------------------------
@@ -624,18 +927,25 @@ const main = async () => {
     let reloaded = null;
     while (Date.now() - reloadAt < 25_000) {
       const s = await readConsole(page, thread);
-      if (s.thinkRows === 2) {
+      if (s.thinkRows === 4) {
         reloaded = s;
         break;
       }
       await sleep(200);
     }
     out.phases.reloaded = reloaded;
-    check("a settled reload reproduces both thoughts", Boolean(reloaded) && reloaded.thinkRows === 2, reloaded ? why(reloaded) : "none drawn");
+    check("a settled reload reproduces all four thoughts", Boolean(reloaded) && reloaded.thinkRows === 4, reloaded ? why(reloaded) : "none drawn");
     check(
       "…with one copy of each and no mark",
-      Boolean(reloaded) && reloaded.liveMarks === 0 && occurrences(reloaded.text, "First, read the fixture") === 1 && occurrences(reloaded.text, THOUGHT_B) === 1,
-      reloaded ? `marks ${reloaded.liveMarks}, A ${occurrences(reloaded.text, "First, read the fixture")}, B ${occurrences(reloaded.text, THOUGHT_B)}` : "none drawn",
+      Boolean(reloaded) &&
+        reloaded.liveMarks === 0 &&
+        occurrences(reloaded.text, "First, read the fixture") === 1 &&
+        occurrences(reloaded.text, THOUGHT_B) === 1 &&
+        occurrences(reloaded.text, THOUGHT_C) === 1 &&
+        occurrences(reloaded.text, THOUGHT_D) === 1,
+      reloaded
+        ? `marks ${reloaded.liveMarks}, A ${occurrences(reloaded.text, "First, read the fixture")}, B ${occurrences(reloaded.text, THOUGHT_B)}, C ${occurrences(reloaded.text, THOUGHT_C)}, D ${occurrences(reloaded.text, THOUGHT_D)}`
+        : "none drawn",
     );
 
     // ---- the narrow dock: the console is still readable ------------------------------------------------------

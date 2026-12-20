@@ -1,0 +1,1247 @@
+{
+  "tree": "C:\\ProjectDevelopment\\agent-worktree-gui\\.worktrees\\20261220_0041_ASSISTANT-3_brainButtonBecomesThreeWayCycleOffFolded",
+  "checks": [
+    {
+      "name": "the still-thinking mark appears in the console while reasoning arrives",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the mark is inside the thinking row, not a separate pane",
+      "ok": true,
+      "detail": "rows 3 (dim | dim | think), marks 1, pane false"
+    },
+    {
+      "name": "a press opens the live row, and it stays open while the thought grows through a card rebuild",
+      "ok": true,
+      "detail": "{\"frames\":74,\"closed\":0,\"first\":48,\"last\":330,\"peak\":330,\"peakBox\":86}"
+    },
+    {
+      "name": "a tool call is drawn in the same stream",
+      "ok": true,
+      "detail": "rows 4 (dim | dim | think | tgrp tgrp-flat jl-sep), marks 0, pane false"
+    },
+    {
+      "name": "the mark stops at the first tool",
+      "ok": true,
+      "detail": "marks 0"
+    },
+    {
+      "name": "the thought is above the call it led to",
+      "ok": true,
+      "detail": "think 2, group 3"
+    },
+    {
+      "name": "reasoning that resumes after a call starts a NEW row",
+      "ok": true,
+      "detail": "rows 5 (dim | dim | think | tgrp tgrp-flat jl-sep | think), marks 1, pane false"
+    },
+    {
+      "name": "the first row keeps the first thought and the second row carries the second",
+      "ok": true,
+      "detail": "[\"First, read the fixture: one file, one heading. \",\"The read came back; thinking · running 0s\"]"
+    },
+    {
+      "name": "the new thought is drawn below the call it followed",
+      "ok": true,
+      "detail": "group 3, think 4"
+    },
+    {
+      "name": "no separate brain pane on the card",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "each thought is drawn exactly once",
+      "ok": true,
+      "detail": "first 1, second 1"
+    },
+    {
+      "name": "the thinking row draws its first section inside the four-line lid, marked with the four dots",
+      "ok": true,
+      "detail": "{\"ends\":true,\"source\":true,\"clientHeight\":69,\"maxHeight\":\"69px\"}"
+    },
+    {
+      "name": "the row's clip is finite at the console's leading",
+      "ok": true,
+      "detail": "69px"
+    },
+    {
+      "name": "the live row reaches its four-line lid while the thought is still arriving",
+      "ok": true,
+      "detail": "{\"rowH\":69,\"boxH\":69,\"boxSH\":69,\"maxH\":69,\"open\":false,\"aria\":\"false\",\"drawn\":271,\"dots\":true}"
+    },
+    {
+      "name": "no frame painted the folded row past its lid, across the stream and the card rebuild in it",
+      "ok": true,
+      "detail": "{\"lid\":69,\"frames\":140,\"overLid\":0,\"tall\":0,\"opened\":0,\"peakContent\":69,\"peakRow\":69,\"peakDrawn\":271,\"firstOver\":null}"
+    },
+    {
+      "name": "a press on the row opens the whole thought in place",
+      "ok": true,
+      "detail": "open true, same true"
+    },
+    {
+      "name": "the scripted turn is standing at its first hold, so the press has a moment the gate chose",
+      "ok": true,
+      "detail": "{\"held\":\"after-b\",\"runs\":1}"
+    },
+    {
+      "name": "two thoughts are on the card before the press, both folded",
+      "ok": true,
+      "detail": "[{\"lid\":\"think:1797748239024\",\"open\":false},{\"lid\":\"think:1797748241965\",\"open\":false}]"
+    },
+    {
+      "name": "the button stands on the folded position with no words on its face",
+      "ok": true,
+      "detail": "{\"mode\":\"folded\",\"text\":\"🧠\",\"nodes\":1}"
+    },
+    {
+      "name": "folded says it shows the reasoning folded and a press opens new ones as they arrive",
+      "ok": true,
+      "detail": "this session's reasoning is shown folded to a few lines; a press opens new thoughts as they arrive"
+    },
+    {
+      "name": "one press takes folded to the third position, and it is drawn differently",
+      "ok": true,
+      "detail": "{\"mode\":\"auto\",\"colour\":\"rgb(127, 224, 200)\",\"folded\":\"rgb(200, 166, 255)\"}"
+    },
+    {
+      "name": "auto says new thoughts open as they arrive and a press turns it off",
+      "ok": true,
+      "detail": "new thoughts open as they arrive; a press turns this session's reasoning off"
+    },
+    {
+      "name": "the third position carries no words on its face either",
+      "ok": true,
+      "detail": "{\"text\":\"🧠\",\"nodes\":1}"
+    },
+    {
+      "name": "the press opens none of the thoughts already on the card",
+      "ok": true,
+      "detail": "[{\"lid\":\"think:1797748239024\",\"open\":false},{\"lid\":\"think:1797748241965\",\"open\":false}]"
+    },
+    {
+      "name": "the turn was released from its first hold",
+      "ok": true,
+      "detail": "{\"released\":\"after-b\"}"
+    },
+    {
+      "name": "a thought that arrives after the press opens by itself",
+      "ok": true,
+      "detail": "[{\"lid\":\"think:1797748239024\",\"open\":false,\"aria\":\"false\"},{\"lid\":\"think:1797748241965\",\"open\":false,\"aria\":\"false\"},{\"lid\":\"think:1797748245399\",\"open\":true,\"aria\":\"true\"}]"
+    },
+    {
+      "name": "and the thoughts that were already on the card stay folded beside it",
+      "ok": true,
+      "detail": "[{\"lid\":\"think:1797748239024\",\"open\":false},{\"lid\":\"think:1797748241965\",\"open\":false},{\"lid\":\"think:1797748245399\",\"open\":true}]"
+    },
+    {
+      "name": "the turn is standing at its second hold with the new thought still open",
+      "ok": true,
+      "detail": "{\"held\":\"after-c\",\"runs\":1}"
+    },
+    {
+      "name": "a press on the newest thought still closes it by hand",
+      "ok": true,
+      "detail": "[{\"lid\":\"think:1797748239024\",\"open\":false},{\"lid\":\"think:1797748241965\",\"open\":false},{\"lid\":\"think:1797748245399\",\"open\":false}]"
+    },
+    {
+      "name": "and the position does not drop: only that row is shut",
+      "ok": true,
+      "detail": "auto"
+    },
+    {
+      "name": "the turn was released from its second hold",
+      "ok": true,
+      "detail": "{\"released\":\"after-c\"}"
+    },
+    {
+      "name": "the next thought opens, and the row the reader closed stays shut",
+      "ok": true,
+      "detail": "[{\"lid\":\"think:1797748239024\",\"open\":false},{\"lid\":\"think:1797748241965\",\"open\":false},{\"lid\":\"think:1797748245399\",\"open\":false},{\"lid\":\"think:1797748247311\",\"open\":true}]"
+    },
+    {
+      "name": "the third press turns it off, and no reasoning row is drawn",
+      "ok": true,
+      "detail": "{\"mode\":\"off\",\"rows\":0}"
+    },
+    {
+      "name": "off says what showing the reasoning would do",
+      "ok": true,
+      "detail": "reasoning is hidden; a press shows this session's reasoning as rows of the console, read from the session store"
+    },
+    {
+      "name": "off carries no words on its face",
+      "ok": true,
+      "detail": "{\"text\":\"🧠\",\"nodes\":1,\"box\":{\"w\":26,\"h\":18}}"
+    },
+    {
+      "name": "a fourth press comes back round to folded, every row drawn shut again",
+      "ok": true,
+      "detail": "{\"mode\":\"folded\",\"rows\":4,\"open\":0}"
+    },
+    {
+      "name": "the turn was released from its last hold",
+      "ok": true,
+      "detail": "{\"released\":\"after-d\"}"
+    },
+    {
+      "name": "the run settled in the page",
+      "ok": true,
+      "detail": "{\"status\":\"done\",\"endedAt\":\"2026-12-20T06:30:49.717Z\"}"
+    },
+    {
+      "name": "the settled console keeps exactly four thinking rows",
+      "ok": true,
+      "detail": "rows 11 (dim | dim | think | tgrp tgrp-flat jl-sep | think | tgrp tgrp-flat jl-sep | think | tgrp tgrp-flat jl-sep | think | md-sep jl-sep | md-block md-para), marks 0, pane false"
+    },
+    {
+      "name": "the live previews are gone, so no thought is drawn twice",
+      "ok": true,
+      "detail": "marks 0, A 1, B 1, C 1, D 1"
+    },
+    {
+      "name": "settled order is block, that message's tools, the next block, and the answer last",
+      "ok": true,
+      "detail": "think 2,4,6,8, groups 3,5,7, answer at 10"
+    },
+    {
+      "name": "the settled turn is on the page after a reload",
+      "ok": true,
+      "detail": "card drawn"
+    },
+    {
+      "name": "a settled reload reproduces all four thoughts",
+      "ok": true,
+      "detail": "rows 12 (dim | dim | think | tgrp tgrp-flat jl-sep | think | tgrp tgrp-flat jl-sep | think | tgrp tgrp-flat jl-sep | think | md-sep jl-sep | md-block md-para | dim), marks 0, pane false"
+    },
+    {
+      "name": "…with one copy of each and no mark",
+      "ok": true,
+      "detail": "marks 0, A 1, B 1, C 1, D 1"
+    },
+    {
+      "name": "the console is readable at a 460 px viewport",
+      "ok": true,
+      "detail": "{\"client\":1440,\"scroll\":1440}"
+    },
+    {
+      "name": "the page threw nothing",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "phases": {
+    "live": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748239024",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. thinking · running 0s"
+        }
+      ],
+      "thinkRows": 1,
+      "liveMarks": 1,
+      "pane": false,
+      "clip": {
+        "maxHeight": "69px",
+        "clientHeight": 17,
+        "scrollHeight": 17,
+        "overflowY": "hidden",
+        "ends": false,
+        "source": "First, read the fixture: one file, one heading.\n",
+        "drawn": "First, read the fixture: one file, one heading."
+      },
+      "open": false,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading.thinking · running 0s"
+    },
+    "openGrowth": {
+      "frames": 74,
+      "closed": 0,
+      "first": 48,
+      "last": 330,
+      "peak": 330,
+      "peakBox": 86
+    },
+    "atTool": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748239024",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on...."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "📖 read_file docs/a.md · running 0s"
+        }
+      ],
+      "thinkRows": 1,
+      "liveMarks": 0,
+      "pane": false,
+      "clip": {
+        "maxHeight": "69px",
+        "clientHeight": 69,
+        "scrollHeight": 69,
+        "overflowY": "hidden",
+        "ends": true,
+        "source": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+        "drawn": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on...."
+      },
+      "open": false,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md · running 0s"
+    },
+    "twoThoughts": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748239024",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on...."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "📖 read_file docs/a.md 0.21s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748241965",
+          "think": true,
+          "text": "The read came back; thinking · running 0s"
+        }
+      ],
+      "thinkRows": 2,
+      "liveMarks": 1,
+      "pane": false,
+      "clip": {
+        "maxHeight": "69px",
+        "clientHeight": 69,
+        "scrollHeight": 69,
+        "overflowY": "hidden",
+        "ends": true,
+        "source": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+        "drawn": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on...."
+      },
+      "open": false,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back;thinking · running 0s"
+    },
+    "lidReached": {
+      "rowH": 69,
+      "boxH": 69,
+      "boxSH": 69,
+      "maxH": 69,
+      "open": false,
+      "aria": "false",
+      "drawn": 271,
+      "dots": true
+    },
+    "liveLid": {
+      "lid": 69,
+      "frames": 140,
+      "overLid": 0,
+      "tall": 0,
+      "opened": 0,
+      "peakContent": 69,
+      "peakRow": 69,
+      "peakDrawn": 271,
+      "firstOver": null
+    },
+    "opened": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748239024",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on screen. Line five is hidden until the reader presses the row. Line six is hidden too. Line seven ends the thought."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "📖 read_file docs/a.md 0.21s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748241965",
+          "think": true,
+          "text": "The read came back; the heading is what the answer needs. thinking · running 0s"
+        }
+      ],
+      "thinkRows": 2,
+      "liveMarks": 1,
+      "pane": false,
+      "clip": {
+        "maxHeight": "none",
+        "clientHeight": 121,
+        "scrollHeight": 121,
+        "overflowY": "hidden",
+        "ends": false,
+        "source": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+        "drawn": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought."
+      },
+      "open": true,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on screen. Line five is hidden until the reader presses the row. Line six is hidden too. Line seven ends the thought.📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.thinking · running 0s"
+    },
+    "buttonFolded": {
+      "found": true,
+      "text": "🧠",
+      "glyph": "🧠",
+      "children": 0,
+      "nodes": 1,
+      "classes": [
+        "btn-think",
+        "is-on"
+      ],
+      "title": "this session's reasoning is shown folded to a few lines; a press opens new thoughts as they arrive",
+      "mode": "folded",
+      "colour": "rgb(200, 166, 255)",
+      "border": "rgb(61, 51, 80)",
+      "background": "rgb(36, 29, 51)",
+      "font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif",
+      "box": {
+        "w": 26,
+        "h": 18
+      }
+    },
+    "buttonAuto": {
+      "found": true,
+      "text": "🧠",
+      "glyph": "🧠",
+      "children": 0,
+      "nodes": 1,
+      "classes": [
+        "btn-think",
+        "is-on",
+        "is-auto"
+      ],
+      "title": "new thoughts open as they arrive; a press turns this session's reasoning off",
+      "mode": "auto",
+      "colour": "rgb(127, 224, 200)",
+      "border": "rgb(45, 107, 93)",
+      "background": "rgb(20, 42, 38)",
+      "font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif",
+      "box": {
+        "w": 26,
+        "h": 18
+      }
+    },
+    "autoArrival": [
+      {
+        "lid": "think:1797748239024",
+        "open": false,
+        "aria": "false",
+        "text": "First, read the fixture: one file, one headi",
+        "drawn": 271,
+        "clipped": false
+      },
+      {
+        "lid": "think:1797748241965",
+        "open": false,
+        "aria": "false",
+        "text": "The read came back; the heading is what the ",
+        "drawn": 57,
+        "clipped": false
+      },
+      {
+        "lid": "think:1797748245399",
+        "open": true,
+        "aria": "true",
+        "text": "The first call answered; thinking · running ",
+        "drawn": 25,
+        "clipped": false
+      }
+    ],
+    "handCollapsed": {
+      "rows": [
+        {
+          "lid": "think:1797748239024",
+          "open": false,
+          "aria": "false",
+          "text": "First, read the fixture: one file, one headi",
+          "drawn": 271,
+          "clipped": false
+        },
+        {
+          "lid": "think:1797748241965",
+          "open": false,
+          "aria": "false",
+          "text": "The read came back; the heading is what the ",
+          "drawn": 57,
+          "clipped": false
+        },
+        {
+          "lid": "think:1797748245399",
+          "open": false,
+          "aria": "false",
+          "text": "The first call answered; the second question",
+          "drawn": 70,
+          "clipped": false
+        }
+      ],
+      "button": {
+        "found": true,
+        "text": "🧠",
+        "glyph": "🧠",
+        "children": 0,
+        "nodes": 1,
+        "classes": [
+          "btn-think",
+          "is-on",
+          "is-auto"
+        ],
+        "title": "new thoughts open as they arrive; a press turns this session's reasoning off",
+        "mode": "auto",
+        "colour": "rgb(127, 224, 200)",
+        "border": "rgb(45, 107, 93)",
+        "background": "rgb(20, 42, 38)",
+        "font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif",
+        "box": {
+          "w": 26,
+          "h": 18
+        }
+      }
+    },
+    "afterCollapse": [
+      {
+        "lid": "think:1797748239024",
+        "open": false,
+        "aria": "false",
+        "text": "First, read the fixture: one file, one headi",
+        "drawn": 271,
+        "clipped": false
+      },
+      {
+        "lid": "think:1797748241965",
+        "open": false,
+        "aria": "false",
+        "text": "The read came back; the heading is what the ",
+        "drawn": 57,
+        "clipped": false
+      },
+      {
+        "lid": "think:1797748245399",
+        "open": false,
+        "aria": "false",
+        "text": "The first call answered; the second question",
+        "drawn": 70,
+        "clipped": false
+      },
+      {
+        "lid": "think:1797748247311",
+        "open": true,
+        "aria": "true",
+        "text": "Nothing else in the folder, so thinking · ru",
+        "drawn": 31,
+        "clipped": false
+      }
+    ],
+    "buttonOff": {
+      "found": true,
+      "text": "🧠",
+      "glyph": "🧠",
+      "children": 0,
+      "nodes": 1,
+      "classes": [
+        "btn-think"
+      ],
+      "title": "reasoning is hidden; a press shows this session's reasoning as rows of the console, read from the session store",
+      "mode": "off",
+      "colour": "rgb(138, 148, 166)",
+      "border": "rgba(0, 0, 0, 0)",
+      "background": "rgba(0, 0, 0, 0)",
+      "font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Segoe UI Emoji\", \"Apple Color Emoji\", \"Noto Color Emoji\", sans-serif",
+      "box": {
+        "w": 26,
+        "h": 18
+      }
+    },
+    "captures": [
+      {
+        "name": "1-folded-card",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\1-folded-card.png",
+        "clip": {
+          "x": 65,
+          "y": 313,
+          "width": 1532,
+          "height": 329
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 465
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 322,
+          "bottom": 340
+        }
+      },
+      {
+        "name": "1-folded-button",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\1-folded-button.png",
+        "box": {
+          "x": 1440,
+          "y": 312,
+          "width": 146,
+          "height": 38
+        }
+      },
+      {
+        "name": "2-auto-nothing-new",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\2-auto-nothing-new.png",
+        "clip": {
+          "x": 65,
+          "y": 313,
+          "width": 1532,
+          "height": 329
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 465
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 322,
+          "bottom": 340
+        }
+      },
+      {
+        "name": "2-auto-button",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\2-auto-button.png",
+        "box": {
+          "x": 1440,
+          "y": 312,
+          "width": 146,
+          "height": 38
+        }
+      },
+      {
+        "name": "3-auto-new-thought-open-older-folded",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\3-auto-new-thought-open-older-folded.png",
+        "clip": {
+          "x": 65,
+          "y": 234,
+          "width": 1532,
+          "height": 408
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 544
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 243,
+          "bottom": 261
+        }
+      },
+      {
+        "name": "4-hand-collapsed-newest",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\4-hand-collapsed-newest.png",
+        "clip": {
+          "x": 65,
+          "y": 234,
+          "width": 1532,
+          "height": 408
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 544
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 243,
+          "bottom": 261
+        }
+      },
+      {
+        "name": "5-next-thought-open-collapsed-stays-shut",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\5-next-thought-open-collapsed-stays-shut.png",
+        "clip": {
+          "x": 65,
+          "y": 228,
+          "width": 1532,
+          "height": 414
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 550
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 237,
+          "bottom": 255
+        }
+      },
+      {
+        "name": "6-off-card",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\6-off-card.png",
+        "clip": {
+          "x": 65,
+          "y": 398,
+          "width": 1532,
+          "height": 245
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 380
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 407,
+          "bottom": 425
+        }
+      },
+      {
+        "name": "6-off-button",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\6-off-button.png",
+        "box": {
+          "x": 1440,
+          "y": 397,
+          "width": 146,
+          "height": 38
+        }
+      },
+      {
+        "name": "7-folded-again",
+        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\7-folded-again.png",
+        "clip": {
+          "x": 65,
+          "y": 228,
+          "width": 1532,
+          "height": 414
+        },
+        "card": {
+          "left": 73,
+          "right": 1589,
+          "width": 1516,
+          "height": 550
+        },
+        "window": {
+          "w": 1660,
+          "h": 1100
+        },
+        "actions": {
+          "left": 1452,
+          "right": 1574,
+          "top": 237,
+          "bottom": 255
+        }
+      }
+    ],
+    "storeBlocks": [
+      {
+        "at": 1797748241275,
+        "text": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought."
+      },
+      {
+        "at": 1797748244680,
+        "text": "The read came back; the heading is what the answer needs."
+      },
+      {
+        "at": 1797748246611,
+        "text": "The first call answered; the second question is what the answer needs."
+      },
+      {
+        "at": 1797748249284,
+        "text": "Nothing else in the folder, so the heading is the whole answer."
+      }
+    ],
+    "lineStamps": [
+      {
+        "kind": "cmd",
+        "at": 1797748239000,
+        "text": "POST http://127.0.0.1:65390/v1/runs · se"
+      },
+      {
+        "kind": "dim",
+        "at": 1797748239000,
+        "text": "⇢ workspace C:/Users/roper/AppData/Local"
+      },
+      {
+        "kind": "init",
+        "at": 1797748239015,
+        "text": "run run_think_1 · session think-stream ·"
+      },
+      {
+        "kind": "dim",
+        "at": 1797748239017,
+        "text": "an event from the gateway arrived after "
+      },
+      {
+        "kind": "tool",
+        "at": 1797748241315,
+        "text": "📖 read_file · docs/a.md"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748241641,
+        "text": "  ↳ read_file · 0.21s"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748241641,
+        "text": "# Title"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748241641,
+        "text": ""
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748241641,
+        "text": "body line"
+      },
+      {
+        "kind": "tool",
+        "at": 1797748244720,
+        "text": "🔎 search_files · docs/b.md"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748245072,
+        "text": "  ↳ search_files · 0.18s"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748245072,
+        "text": "b.md: one line"
+      },
+      {
+        "kind": "tool",
+        "at": 1797748246651,
+        "text": "🔎 search_files · docs"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748246985,
+        "text": "  ↳ search_files · 0.12s"
+      },
+      {
+        "kind": "tool-out",
+        "at": 1797748246985,
+        "text": "1 file"
+      },
+      {
+        "kind": "text",
+        "at": 1797748249325,
+        "text": "The fixture's heading is Title and the b"
+      },
+      {
+        "kind": "result",
+        "at": 1797748249602,
+        "text": "run completed · tokens 4200 (in 3800 / o"
+      }
+    ],
+    "toolLines": 3,
+    "settled": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748241275",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on...."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "📖 read_file docs/a.md 0.21s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748244680",
+          "think": true,
+          "text": "The read came back; the heading is what the answer needs."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "🔎 search_files docs/b.md 0.18s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748246611",
+          "think": true,
+          "text": "The first call answered; the second question is what the answer needs."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "🔎 search_files docs 0.12s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748249284",
+          "think": true,
+          "text": "Nothing else in the folder, so the heading is the whole answer."
+        },
+        {
+          "kind": "md-sep jl-sep",
+          "lid": "",
+          "think": false,
+          "text": ""
+        },
+        {
+          "kind": "md-block md-para",
+          "lid": "",
+          "think": false,
+          "text": "The fixture's heading is Title and the body is one line."
+        }
+      ],
+      "thinkRows": 4,
+      "liveMarks": 0,
+      "pane": false,
+      "clip": {
+        "maxHeight": "69px",
+        "clientHeight": 69,
+        "scrollHeight": 69,
+        "overflowY": "hidden",
+        "ends": true,
+        "source": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+        "drawn": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on...."
+      },
+      "open": false,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line."
+    },
+    "reloaded": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748241275",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on...."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "📖 read_file docs/a.md 0.21s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748244680",
+          "think": true,
+          "text": "The read came back; the heading is what the answer needs."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "🔎 search_files docs/b.md 0.18s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748246611",
+          "think": true,
+          "text": "The first call answered; the second question is what the answer needs."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "🔎 search_files docs 0.12s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748249284",
+          "think": true,
+          "text": "Nothing else in the folder, so the heading is the whole answer."
+        },
+        {
+          "kind": "md-sep jl-sep",
+          "lid": "",
+          "think": false,
+          "text": ""
+        },
+        {
+          "kind": "md-block md-para",
+          "lid": "",
+          "think": false,
+          "text": "The fixture's heading is Title and the body is one line."
+        },
+        {
+          "kind": "dim",
+          "lid": "18",
+          "think": false,
+          "text": "⇢ result ready for review: The fixture's heading is Title and the body is one line."
+        }
+      ],
+      "thinkRows": 4,
+      "liveMarks": 0,
+      "pane": false,
+      "clip": {
+        "maxHeight": "69px",
+        "clientHeight": 69,
+        "scrollHeight": 69,
+        "overflowY": "hidden",
+        "ends": true,
+        "source": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+        "drawn": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on...."
+      },
+      "open": false,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line.⇢ result ready for review: The fixture's heading is Title and the body is one line."
+    },
+    "narrow": {
+      "found": true,
+      "rows": [
+        {
+          "kind": "dim",
+          "lid": "2",
+          "think": false,
+          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+        },
+        {
+          "kind": "dim",
+          "lid": "4",
+          "think": false,
+          "text": "an event from the gateway arrived after 0.0s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748241275",
+          "think": true,
+          "text": "First, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on...."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "📖 read_file docs/a.md 0.21s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748244680",
+          "think": true,
+          "text": "The read came back; the heading is what the answer needs."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "🔎 search_files docs/b.md 0.18s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748246611",
+          "think": true,
+          "text": "The first call answered; the second question is what the answer needs."
+        },
+        {
+          "kind": "tgrp tgrp-flat jl-sep",
+          "lid": "",
+          "think": false,
+          "text": "🔎 search_files docs 0.12s"
+        },
+        {
+          "kind": "think",
+          "lid": "think:1797748249284",
+          "think": true,
+          "text": "Nothing else in the folder, so the heading is the whole answer."
+        },
+        {
+          "kind": "md-sep jl-sep",
+          "lid": "",
+          "think": false,
+          "text": ""
+        },
+        {
+          "kind": "md-block md-para",
+          "lid": "",
+          "think": false,
+          "text": "The fixture's heading is Title and the body is one line."
+        },
+        {
+          "kind": "dim",
+          "lid": "18",
+          "think": false,
+          "text": "⇢ result ready for review: The fixture's heading is Title and the body is one line."
+        }
+      ],
+      "thinkRows": 4,
+      "liveMarks": 0,
+      "pane": false,
+      "clip": {
+        "maxHeight": "69px",
+        "clientHeight": 69,
+        "scrollHeight": 69,
+        "overflowY": "hidden",
+        "ends": true,
+        "source": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+        "drawn": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on...."
+      },
+      "open": false,
+      "width": {
+        "client": 1440,
+        "scroll": 1440
+      },
+      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line.⇢ result ready for review: The fixture's heading is Title and the body is one line."
+    }
+  },
+  "errors": [],
+  "thoughtA": "First, read the fixture: one file, one heading.\nThe row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose.\nLine three says the same thing again, so the scrollHeight is measurably past the clip.\nLine four is still on screen.\nLine five is hidden until the reader presses the row.\nLine six is hidden too.\nLine seven ends the thought.",
+  "thoughtB": "The read came back; the heading is what the answer needs.",
+  "answer": "The fixture's heading is Title and the body is one line.",
+  "folded": {
+    "lid": 69,
+    "frames": 140,
+    "overLid": 0,
+    "tall": 0,
+    "opened": 0,
+    "peakContent": 69,
+    "peakRow": 69,
+    "peakDrawn": 271,
+    "firstOver": null
+  }
+}

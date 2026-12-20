@@ -23,9 +23,10 @@
 //   shut form                 attachment paragraph it strips), turnAttachmentsHtml, and the ONE way a turn is
 //                             drawn shut: the peek (turnPeekLine, firstSentence, peekHtml, refreshTurnPeek) -
 //                             head plus one clamped line, whether or not the turn was ever opened.
-//   the display               the thinking switch (THINK_KEY, thinkDefault, thinkingOn, setThinking): a per-session
-//   switch                    answer over a global default, read while a card renders, and it does nothing but
-//                             write localStorage and ask the one thread it changed to repaint.
+//   the display               the thinking switch (THINK_KEY, thinkDefault, thinkMode, thinkingOn, thinkingAuto,
+//   switch                    THINK_AUTO, setThinkMode, setThinking, cycleThinking): one press walks off, folded and
+//                             auto, a per-session answer over a global default, read while a card renders, and it
+//                             does nothing but write localStorage and ask the one thread it changed to repaint.
 //
 // WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move)
 //
@@ -509,7 +510,24 @@ function refreshTurnPeek(turn) {
 // What the agent thought before it acted. The runs stream only carries a 500-char preview (and not at all on the
 // durable path), so this is read from the store per turn. It is a per-session preference with a global default:
 // thinking is 1-2 KB per block, which is the whole point on one agent and noise across forty cards.
+//
+// THREE POSITIONS, ONE PRESS. The brain control on a card is a cycle, and this is the model behind it:
+//
+//   off      reasoning is hidden: no row of the console is drawn for this card
+//   folded   the rows are drawn shut - a thought's first section with the four dots, which is what the old two-state
+//            switch did whenever it was on
+//   auto     the rows are drawn shut, AND a thought that arrives after the press opens itself. Only the ones that
+//            arrive after it: the thoughts already on the card stay folded exactly as they are, which the press
+//            records through markThinkRowsSeen (public/board/console-stream.js)
+//
+// The answer is stored per session card under the key the two-state switch already used, so nothing on this box has
+// to be migrated: "0" is off, "1" is folded (every answer stored today) and "auto" is the third position.
+// thinkingOn answers TRUE for both on-states, so every caller that only asks "is reasoning shown" keeps its answer.
 const THINK_KEY = "wtgui.think"; // global default, "1" when a card without its own answer should show thinking
+const THINK_AUTO = "auto"; // the third position's token in the per-session key
+const THINK_CYCLE = ["off", "folded", "auto"]; // the order ONE press walks, wrapping at the end
+const THINK_PRESS_MS = 25; // how long a press is remembered for the second handler on the same click (cycleThinking)
+
 function thinkDefault() {
   try {
     return localStorage.getItem(THINK_KEY) === "1";
@@ -518,27 +536,87 @@ function thinkDefault() {
   }
 }
 
-function thinkingOn(thread) {
+// The card's position: its own stored answer first, the global default only where it has none.
+function thinkMode(thread) {
   try {
     const own = localStorage.getItem(`wtgui.think.${thread}`);
-    if (own === "1") return true;
-    if (own === "0") return false;
+    if (own === "0") return "off";
+    if (own === "1") return "folded";
+    if (own === THINK_AUTO) return "auto";
   } catch {
     /* private mode: fall through to the default */
   }
-  return thinkDefault();
+  return thinkDefault() ? "folded" : "off";
 }
 
-function setThinking(thread, on, card = null) {
+function thinkingOn(thread) {
+  // BOTH on-states answer true: a row drawn, a thought opened on arrival, and the switch that hides it are one
+  // question to every caller that only asks whether reasoning is shown.
+  return thinkMode(thread) !== "off";
+}
+
+function thinkingAuto(thread) {
+  return thinkMode(thread) === THINK_AUTO;
+}
+
+// Where one press takes the card, from wherever it is now: off, folded, auto, off.
+function thinkNextMode(thread) {
+  const now = thinkMode(thread);
+  return THINK_CYCLE[(THINK_CYCLE.indexOf(now) + 1) % THINK_CYCLE.length];
+}
+
+function writeThinkMode(thread, mode) {
+  const token = mode === "off" ? "0" : mode === "folded" ? "1" : THINK_AUTO;
   try {
-    localStorage.setItem(`wtgui.think.${thread}`, on ? "1" : "0");
+    localStorage.setItem(`wtgui.think.${thread}`, token);
   } catch {
     /* the choice just will not persist */
   }
+}
+
+function setThinkMode(thread, mode, card = null) {
+  writeThinkMode(thread, mode);
+  // Entering the third position records what the card already holds: those thoughts are history and stay folded.
+  // From here on only a thought that arrives opens itself (public/board/console-stream.js noteThinkArrival).
+  if (mode === THINK_AUTO && card && typeof markThinkRowsSeen === "function") markThinkRowsSeen(card);
+  // Leaving it closes what the position opened, so folded still means every row folded.
+  if (mode !== THINK_AUTO && typeof leaveThinkAuto === "function") leaveThinkAuto();
   // Repaint the card the press came from, not whatever card a lookup by thread finds first: a thread can be drawn
   // in more than one host (the float owns its assistants, the board owns the rest), and the reader's press must
   // change the card under the pointer.
   renderConversation(thread, { card });
+}
+
+// ONE press of the card's brain control: off, then folded, then auto, then off again.
+function cycleThinking(thread, card = null) {
+  const next = thinkNextMode(thread);
+  // public/app.js carries a SECOND handler for this same button (its `[data-think-thread]` branch, line 8008) and it
+  // runs on this click right after this file's listener, writing the position back to a boolean
+  // (`setThinking(thread, !thinkingOn(thread))`). That file is held by another row, so the press is stamped here for
+  // the length of the task and setThinking answers that one call by doing nothing. The click still reaches every
+  // other listener on the page, and setThinking stays the plain setter it has always been for every other caller.
+  thinkPressThread = String(thread);
+  thinkPressAt = Date.now();
+  setThinkMode(thread, next, card);
+  return next;
+}
+
+let thinkPressThread = "";
+let thinkPressAt = 0;
+
+// The two-state setter, kept working for every caller that speaks on/off. It never downgrades the third position:
+// a card already showing its reasoning is left where it is when asked for "on".
+function setThinking(thread, on, card = null) {
+  if (thinkPressThread === String(thread) && Math.abs(Date.now() - thinkPressAt) <= THINK_PRESS_MS) {
+    thinkPressThread = ""; // this click's press was answered by cycleThinking
+    return;
+  }
+  if (!on) {
+    setThinkMode(thread, "off", card);
+    return;
+  }
+  if (thinkMode(thread) === "off") setThinkMode(thread, "folded", card);
+  else renderConversation(thread, { card });
 }
 
 // ---- one stream ------------------------------------------------------------------------------
