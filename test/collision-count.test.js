@@ -22,7 +22,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { CollisionBook, detectCollisions, pairKey, stateOf, touchedOf } from "../lib/collisions.js";
+import { CollisionBook, detectCollisions, pairKey, stateOf, suppressionOf, touchedOf, waitingOf } from "../lib/collisions.js";
 import { sweepCollisions } from "../lib/collision-flow.js";
 
 await import("../public/core/review-lane.js");
@@ -288,7 +288,20 @@ test("a record whose every side is gone leaves the reader count with no ruling",
     liveAgents: null,
     at: "2026-11-22T10:01:00.000Z",
   });
-  assert.equal(book.state().count, 3, "two pairs and a note are waiting on the reader");
+  // THE BADGE COUNTS COMPARISONS, NOT RECORDS (queue row 1307, rule note-not-detection). The two pairs are real -
+  // both sides live, two different heads, one shared file each. The note is a worker's sentence whose target named no
+  // row: that is a report, never a pair, so it keeps its place in the history and takes no place in the count.
+  const noteRec = book.all().find((rec) => String(rec.key).startsWith("note:"));
+  assert.ok(noteRec, "the note is still a record in the book, which is where notes belong");
+  assert.equal(suppressionOf(noteRec)?.rule, "note-not-detection", "the rule is named, not a bare exclusion");
+  const counted = book.state();
+  assert.equal(counted.count, 2, "two pairs are waiting on the reader; a note is not a comparison");
+  assert.equal(counted.waiting, 2, "and neither of the two is the note");
+  assert.equal(counted.total, 3, "the note is kept for reading even though it is not counted");
+  const noteWaitingView = book.forTree(goneNoteTree).find((v) => v.key === noteRec.key);
+  assert.equal(noteWaitingView?.waiting, false, "the row's own view does not put the note on the waiting list");
+  assert.equal(noteWaitingView?.canAsk, false, "and there is no pair there to bring to him");
+  assert.equal(waitingOf(noteRec), false, "…and the store's own predicate does not call it waiting");
 
   // Every tree those records name is gone from disk. pairTwo's second side is the one tree still standing, so its
   // record stays: only a record whose EVERY side is absent is settled without a person.
