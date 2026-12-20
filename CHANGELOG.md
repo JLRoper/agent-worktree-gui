@@ -4,16 +4,28 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.35.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.35.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1245 releases from v0.1.0 (2026-10-20) to v3.35.6 (2026-12-20), 4309 commits between the tags. Every release is anchored by an
+1246 releases from v0.1.0 (2026-10-20) to v3.35.7 (2026-12-20), 4311 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.35.7 — 2026-12-20 · 2 commits
+
+[`3f9e1df`](https://github.com/JLRoper/agent-worktree-gui/commit/3f9e1dfac0d9edc3af393a35f33d631e8ca10fa0) · [compare v3.35.6...v3.35.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.6...v3.35.7)
+
+### Fixed
+
+- fix(queue-card): the task's price limit is a setting, and a cleared limit draws a neutral chip (row 1322) (#1428) ([`3f9e1df`](https://github.com/JLRoper/agent-worktree-gui/commit/3f9e1dfac0d9edc3af393a35f33d631e8ca10fa0))
+
+### Docs & tests
+
+- docs: render the changelog - 1245 releases ([`6979cb1`](https://github.com/JLRoper/agent-worktree-gui/commit/6979cb15763a0023883fcae148deebba59e28c54))
 
 ## v3.35.6 — 2026-12-20 · 4 commits
 
