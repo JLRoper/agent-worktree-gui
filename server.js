@@ -10352,8 +10352,11 @@ const server = createServer(async (req, res) => {
         });
       }
       log(`cloned ${target.url} from ${target.host} -> ${dest} (${Date.now() - t0}ms)`);
+      // `{ after: true }`: the clone happened AFTER any pass already walking the roots began, so joining that pass
+      // would answer the board the clone just changed. This is the same wait the reload and scan-roots routes take,
+      // and it is what makes a project added while the panel is up appear without a restart even during boot.
       void registry
-        .refresh()
+        .refresh({ after: true })
         .then(() => broadcastSnapshot())
         .catch(() => {});
       return sendJson(res, 200, { ok: true, host: target.host, hostName: target.hostName, url: target.url, dest, tookMs: Date.now() - t0 });
@@ -10412,8 +10415,10 @@ const server = createServer(async (req, res) => {
       }
       const sha = String((await gitIn(dest, ["rev-parse", "--short", "HEAD"], 10000)).out || "").trim();
       log(`new project ${dest} on main (${sha}) — local only, nothing pushed`);
+      // `{ after: true }`, for the same reason the clone takes it: this project did not exist when any in-flight
+      // pass began, so that pass cannot be the one that answers it.
       void registry
-        .refresh()
+        .refresh({ after: true })
         .then(() => broadcastSnapshot())
         .catch(() => {});
       return sendJson(res, 201, { ok: true, dest, branch: "main", sha, tookMs: Date.now() - t0 });
@@ -10838,14 +10843,16 @@ server.listen(config.port, config.host, () => {
   });
 });
 
-// Seed the store from the last known project list BEFORE anything slow.
-// `/api/state` with zero projects for the ~25s its first sweep takes, which the page renders as
-// "No git repos found under scanRoots" — the board vanished and came back a minute later.
-// When no project list is cached yet (first boot or a sandbox pointed at a throwaway scanRoot),
-// discover first so the boot pass scans the repos under scanRoots instead of running an empty pass.
-const hadSeededProjects = registry.projects.length > 0;
+// Seed the store from the panel's own project list BEFORE anything slow: `/api/state` with zero projects for the
+// ~25s its first sweep takes, which the page renders as "No git repos found under scanRoots" - the board vanished
+// and came back a minute later.
+// WHICH list that is belongs to the registry (lib/projects.js `answer()`): during the boot window it answers the
+// STORE, which is the panel's own record and never the projects.json a previous process wrote. The cache is only
+// the answer when the store is empty, and that is this block's other branch: with nothing to start from it WAITS
+// for discovery so the boot pass scans the repos under scanRoots instead of a file.
+const bootHadProjects = registry.projects.length > 0;
 try {
-  if (!hadSeededProjects && (config.scanRoots || []).length) {
+  if (!bootHadProjects && (config.scanRoots || []).length) {
     await registry.refresh().catch((e) => log(`project discovery failed: ${String((e && e.message) || e)}`));
   }
   for (const p of registry.projects) store.ensureProject(p);
@@ -10895,7 +10902,7 @@ try {
   void sweepOrphanWorktreesAtBoot().catch((e) => log(`worktree orphan sweep at boot: ${String((e && e.message) || e)}`));
   // The sweep that finds repos created since the last run is not a boot dependency when a cached project
   // list was already seeded: it runs behind the first scan pass, and new projects appear when it lands.
-  if (hadSeededProjects) {
+  if (bootHadProjects) {
     void registry.refresh().catch((e) => log(`project discovery failed: ${String((e && e.message) || e)}`));
   }
 } finally {

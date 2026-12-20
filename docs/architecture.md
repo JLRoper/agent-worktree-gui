@@ -749,6 +749,14 @@ Two elements of the config shape are architectural rather than incidental:
   `pushNewBranches` / `pushExistingBranches` pair, a `releaseWorktrees` grant). Adding a repo to
   the disk is the whole onboarding step; non-git directories are reported in `skipped` rather
   than vanishing.
+- **A projects read during the boot window answers the store, not the cached file.** `lib/projects.js` answers
+  from three places and says which: the STORE (the panel's own record, one entry per project its rows are keyed
+  under), the last discovery pass THIS process ran, or the `projects.json` a previous process wrote. Until the first
+  pass of this process returns, a read gets the store, because the cache can name a project the store has dropped
+  and miss one it carries - the store is also fed by the tree cache, and the two files are written on different
+  cadences. The cache answers only when the store is empty, and there the boot path waits for discovery instead of
+  scanning from the file (`server.js` `bootHadProjects`). `registry.projectsSource` names the answer, and the
+  discovery log line counts the reads the window answered from the store.
 - **A setting that is not `config.json` is not assumed to be writable.** The gateway's
   `approvals.timeout` and the CLI's `sessions.list_limit` live in `<HERMES_HOME>/config.yaml`, so
   the routes that change them rewrite exactly one line, re-read the file, and refuse if it does
