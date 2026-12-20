@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.34.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.35.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1242 releases from v0.1.0 (2026-10-20) to v3.34.7 (2026-12-20), 4299 commits between the tags. Every release is anchored by an
+1243 releases from v0.1.0 (2026-10-20) to v3.35.0 (2026-12-20), 4302 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.35.0 — 2026-12-20 · 3 commits
+
+[`8ed646a`](https://github.com/JLRoper/agent-worktree-gui/commit/8ed646a4a1c2a100b15f26a0b7a4e88e3f6272f9) · [compare v3.34.7...v3.35.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.7...v3.35.0)
+
+### Added
+
+- feat(state): the turn pool has a file, and the orphaned atomic-write temps have a sweep (row 1315) ([`83a86db`](https://github.com/JLRoper/agent-worktree-gui/commit/83a86db3ea20a0ef8e339f0a20fe40ba56c5c207))
+
+### Docs & tests
+
+- docs: render the changelog - 1242 releases ([`32c43f1`](https://github.com/JLRoper/agent-worktree-gui/commit/32c43f1adc59841261a102332efd8e10265c888f))
+
+### Other
+
+- chore: 3.35.0 - the version this landing carries ([`8ed646a`](https://github.com/JLRoper/agent-worktree-gui/commit/8ed646a4a1c2a100b15f26a0b7a4e88e3f6272f9))
 
 ## v3.34.7 — 2026-12-20 · 6 commits
 
