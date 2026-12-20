@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>test:changed - why one diff selected 318 files, and where that goes</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d8dde6;
+         font: 15px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; color: #f2f5fa; }
+  h2 { font-size: 16px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #2a2f38; color: #f2f5fa; }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: #b9c2d0; }
+  p, li { margin: 8px 0; }
+  .sub { color: #8b95a5; margin: 0 0 4px; }
+  code, pre { background: #1b1f25; border: 1px solid #262c34; border-radius: 4px; }
+  code { padding: 1px 5px; font-size: 13px; color: #cfe3ff; }
+  pre { padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; color: #c9d3e0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 4px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #262c34; vertical-align: top; }
+  th { color: #8b95a5; font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bad { color: #ff8f8f; } .good { color: #86d99a; } .warn { color: #f0c674; }
+  .note { border-left: 3px solid #3d6ea8; padding: 2px 0 2px 12px; color: #a9b4c4; margin: 12px 0; }
+  footer { margin-top: 40px; color: #6f7887; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1>test:changed selected 318 files for one diff. Here is why, and what it selects now.</h1>
+<p class="sub">Row 1349 - measured 2026-12-20 on this host (16 logical cores, Windows 11) - version 3.35.4</p>
+<p class="sub">Trees: agent-worktree-gui, branch 20261220_0437_ASSISTANT-2_selectorScope. Replay of the row 1339 landing
+(commit ec438815) in a scratch clone, so the "before" and "after" columns are the same seven files against the same base.</p>
+
+<h2>1. The measurement that opened the row</h2>
+<p><code>npm run test:changed</code> for the landing of row 1339 selected 318 files. It was stopped at the 45 minute
+budget inside batch 1, having produced 1,921 results; batch 2 never started. The row's calibration: row 1343's diff
+selected 46 files and finished in 532 s, and its 108-file batch took 735 s at exit 0, so the tool can finish - 318 was
+the outlier.</p>
+
+<h2>2. What the diff actually was</h2>
+<p>The diff was not one file. The landing carried seven: the three tools files, a new test, one documentation page, a
+<code>lib/jobs.js</code> line and the <code>package.json</code> version bump. Replayed in a scratch clone with the
+selector as it stood, that diff selects exactly the 318 the row reported.</p>
+<table>
+<tr><th>changed file</th><th class="n">picks it contributes on its own</th><th>what the edit was</th></tr>
+<tr><td>lib/jobs.js</td><td class="n bad">287</td><td>one line: a string in the exported TESTING_BRIEF array</td></tr>
+<tr><td>package.json</td><td class="n warn">46</td><td>the version number</td></tr>
+<tr><td>tools/test-select.mjs, tools/test-changed.mjs, tools/test-module.mjs</td><td class="n good">2</td><td>the actual work</td></tr>
+<tr><td>test/test-select.test.js, docs/reports/...html</td><td class="n">1 (self)</td><td>the test and its page</td></tr>
+</table>
+<p>So the tools change was never the problem: it contributed 2 of 318. The set was carried by one hub module whose whole
+edit was a prompt string, and by a version bump. Two rules then made each of those larger than what the diff can break.</p>
+
+<h2>3. Rule A: a name matched inside a longer name</h2>
+<p>The text rule matched a bare file name as a raw substring. A change to <code>lib/jobs.js</code> therefore matched
+every test that writes <code>"jobs.json"</code> - a data file path, in a config literal - and every test that writes
+<code>render-jobs.js</code>.</p>
+<table>
+<tr><th>measurement, change to lib/jobs.js</th><th class="n">tests</th></tr>
+<tr><td>picked by name before the fix</td><td class="n">268</td></tr>
+<tr><td>of those, tests that import lib/jobs.js directly (honest)</td><td class="n">127</td></tr>
+<tr><td>tests that only write <code>jobs.json</code> or another longer name</td><td class="n bad">104</td></tr>
+<tr><td>picked by name after the fix</td><td class="n good">164</td></tr>
+</table>
+<p>The fix is <code>namesFile</code> in <code>tools/test-select.mjs</code> (tools/test-select.mjs:193): a match counts
+only when the character on each side of it is outside a file name (no letter, digit, <code>_</code>, <code>$</code>,
+<code>.</code> or <code>-</code>). A quoted path, a bare name in a quote, and a name ending a sentence still match;
+<code>jobs.json</code>, <code>render-jobs.js</code> and <code>pre-alpha.js</code> no longer do.</p>
+
+<h2>4. Rule B: the import walk climbed shared hubs</h2>
+<p>The import rule followed importers with no bound, so a change to a leaf module reached every test that imports any
+module above it. On this tree (731 test files, 1,672 modules) that makes almost any lib change a whole-suite run:</p>
+<table>
+<tr><th>changed module</th><th class="n">test files importing it directly</th><th class="n">tests reached before</th><th class="n">after</th></tr>
+<tr><td>lib/child-tree.js</td><td class="n">4</td><td class="n bad">332</td><td class="n good">55</td></tr>
+<tr><td>lib/scan.js</td><td class="n">11</td><td class="n bad">322</td><td class="n good">75</td></tr>
+<tr><td>lib/jobs.js</td><td class="n">127</td><td class="n bad">287</td><td class="n good">184</td></tr>
+<tr><td>tools/panel-testkit.mjs (the suite's harness)</td><td class="n">288</td><td class="n bad">300</td><td class="n good">the harness is not climbed</td></tr>
+</table>
+<p>lib/child-tree.js is four test files' business, and it selected 332 of 731: the walk climbed into
+<code>lib/assistant.js</code> (130 test files import it) and <code>lib/jobs.js</code> (127) and took every consumer of
+those. The guard is <code>HUB_FANOUT = 10</code> (tools/test-select.mjs:210): a module that ten or more test files
+import directly is a shared hub, the walk stops there, and the hub is reported by name with its fan-out, so the cut is
+printed rather than silent (tools/test-select.mjs:295).</p>
+<p>The cap is not arbitrary: the bridges the import rule was built on are small. <code>tools/bench-pipeline.mjs</code>
+is imported by 1 test file and <code>lib/worktrees.js</code> by 6, and both still propagate, which is why the four
+second-order tests of the replay page (test/pipeline-bench.test.js for lib/assistant.js; test/agent-cleanup.test.js,
+test/verify-landed.test.js, test/worktree-release.test.js for lib/jobs.js) are still selected. The hubs the walk used
+to climb carry 25, 28, 40, 54, 60, 127, 130 and 288 direct test importers.</p>
+
+<h2>5. The same seven files, before and after</h2>
+<table>
+<tr><th>gate</th><th class="n">selected</th><th>parts it prints</th><th>plan it prints</th></tr>
+<tr><td>before this row (the 318)</td><td class="n bad">318</td><td>nothing but the set</td><td>none - "the set is 26947 argv chars; 1 run within 30000"</td></tr>
+<tr><td>after, default</td><td class="n warn">218</td><td>1 self, 200 by name, 17 by import; 2 hubs cut</td><td>1 batch, about 25 to 42 min, fits the 45 min budget</td></tr>
+<tr><td>after, <code>--deep</code> (the old unbounded walk)</td><td class="n">293</td><td>1 self, 200 by name, 92 by import; no hub cut</td><td>1 batch, about 33 to 57 min, close to the 45 min budget</td></tr>
+<tr><td>after, <code>--without lib/jobs.js</code> (the prompt-string edit, judged inert)</td><td class="n good">47</td><td>1 self, 46 by name, 0 by import</td><td>1 batch, about 5 to 9 min, fits</td></tr>
+</table>
+<p>218 is still a wide set, and it is honest: 127 of those test files import the module the diff changes. What changed
+is that the gate now says so, in minutes, before the first process starts - and a worker who knows the lib/jobs.js edit
+is a prompt string can leave it out and get 47 files in 5 to 9 minutes.</p>
+
+<h2>6. The wide selections that are right, explained</h2>
+<table>
+<tr><th>changed file</th><th class="n">selected</th><th>why it is wide, and not accidental</th></tr>
+<tr><td>lib/jobs.js</td><td class="n">184</td><td>127 test files import it directly; 37 more name the path as the file they read. A change to it can move all of them.</td></tr>
+<tr><td>test/style-sheets.js</td><td class="n">54</td><td>a shared test helper 54 test files import directly.</td></tr>
+<tr><td>tools/panel-testkit.mjs</td><td class="n">288</td><td>the suite's own harness: a change to it is a change to every test that uses it, by construction.</td></tr>
+<tr><td>package.json</td><td class="n">46</td><td>the version-pinning tests read it. A version bump belongs in their set.</td></tr>
+</table>
+<p>These are the cases where the answer is genuinely wide. They now arrive with the reason beside them, and the run's
+cost printed in minutes, which is the difference between a wide set and a surprise.</p>
+
+<h2>7. The plan, as the gate prints it now</h2>
+<pre>test:changed - 7 changed files against origin/main:
+  docs/reports/test-changed-self-3.32.11-2026-12-20.html
+  lib/jobs.js
+  package.json
+  tools/test-changed.mjs
+  tools/test-runs.mjs
+  tools/test-select.mjs
+  test/test-select.test.js
+test:changed - 218 test files selected (1 is the diff's own test, 200 by name, 17 by import):
+  test/answer-reaches-console.test.js  (names lib/jobs.js)
+  ...
+test:changed - the import walk stopped at 2 shared hubs (10 or more test files import one directly; --deep climbs them):
+  lib/assistant.js  (130 test files import it directly)
+  lib/features/spawn.js  (25 test files import it directly)
+test:changed - the set is 18459 argv chars; 1 run within 30000: 218 files
+test:changed - the plan: 218 files in 1 batch (218), about 25 min to 42 min at 6.8 to 11.6 s/file: fits the 45 min budget
+test:changed - even the fast end is past the 20 min ceiling a cancelled suite run answers nothing at; the set is honest, the run is not affordable. Narrow it or run the full suite deliberately.
+test:changed - 8 file(s) at a time on 16 core(s); --test-force-exit on every file that can take it</pre>
+<p>The two knobs the plan names are real: <code>--only self,text,import</code> keeps the rules a worker names, and
+<code>--without &lt;changed path&gt;</code> drops one they judge inert; both print what they left out. <code>--budget
+&lt;seconds&gt;</code> states a different ceiling, and <code>--deep</code> is the only way back to the unbounded walk.</p>
+
+<h2>8. What was run, and what it answered</h2>
+<table>
+<tr><th>command</th><th>what it answered</th></tr>
+<tr><td><code>node tools/test-changed.mjs --list</code> in the replay clone, old tools</td><td>318 files, no plan printed</td></tr>
+<tr><td><code>node tools/test-changed.mjs --list</code> in the replay clone, new tools</td><td>218 files, 2 hubs, 1 batch, 25 to 42 min</td></tr>
+<tr><td><code>node tools/test-changed.mjs --list --deep</code></td><td>293 files, 33 to 57 min, close to budget</td></tr>
+<tr><td><code>node tools/test-changed.mjs --list --without lib/jobs.js</code></td><td>47 files, 5 to 9 min, fits</td></tr>
+<tr><td><code>node tools/test-module.mjs lib/jobs.js --list</code></td><td>185 test files (was 261), 5,824 argv chars in 1 run</td></tr>
+<tr><td><code>node --test test/test-select.test.js test/test-changed.test.js</code></td><td>27 tests, 27 pass, 0 fail</td></tr>
+<tr><td><code>node --test test/test-module.test.js test/test-select.test.js test/test-changed.test.js test/landing-gates.test.js</code></td><td>44 tests, 44 pass, 0 fail</td></tr>
+<tr><td><code>node --test test/test-batches.test.js test/project-gate.test.js test/test-guard.test.js test/test-runs.test.js</code></td><td>29 tests, 29 pass, 0 fail</td></tr>
+<tr><td><code>npm run test:changed</code> (this tree's own gate)</td><td>10 files, 1 batch, 485.0 s, exit 0</td></tr>
+</table>
+<p>The first pass of the gate was red on one assertion that pinned lib/jobs.js's module set at more than 200 files
+(measured 261 before this row). That set is 185 now, because the hub guard is doing its job; the assertion and its
+comment were corrected to say so, and the second run is the green one above.</p>
+
+<h2>9. Limits, stated rather than hidden</h2>
+<ul>
+<li>The hub guard is a policy, not a proof. It says: below a module ten or more test files import, the tests that name
+the changed file are the set, and the hub's other consumers are not. <code>--deep</code> reverses it for a reader who
+wants the old answer, and the four second-order cases the import rule was built for are still selected.</li>
+<li>The estimate is a range from measured sets on a quiet host (row 1343: 108 files in 735 s, 46 files in 532 s). The
+same 10-file tools set measured 266.6 s and then 485.0 s on this host while other workers ran, so a small set's
+estimate is a floor, and the plan says so.</li>
+<li>The text rule still selects a test that merely writes the changed path in a comment. That is deliberate: on this
+tree no test named lib/jobs.js only in a comment (0 of 141 non-importer mentions), so comment stripping would have cut
+nothing and is not worth the risk of mis-parsing a URL or a template string.</li>
+<li>Nothing here changes what the full suite is for. A change to a hub is still honestly wide, and
+<code>npm run test:full</code> remains the last sweep before a landing.</li>
+</ul>
+
+<h2>10. Where the code is</h2>
+<table>
+<tr><th>file:line</th><th>what it holds</th></tr>
+<tr><td>tools/test-select.mjs:189</td><td>NAME_EDGE - the characters that can be part of a file name</td></tr>
+<tr><td>tools/test-select.mjs:193</td><td>namesFile - a match must end where the file name ends (rule A)</td></tr>
+<tr><td>tools/test-select.mjs:210</td><td>HUB_FANOUT = 10, with the fan-out of every bridge and hub it was set from</td></tr>
+<tr><td>tools/test-select.mjs:295</td><td>the hub guard in the walk, and the cut it records (rule B)</td></tr>
+<tr><td>tools/test-changed.mjs:268</td><td>the hubs the walk did not climb, printed by name and fan-out</td></tr>
+<tr><td>tools/test-changed.mjs:289</td><td>the plan, in minutes, printed before any test process starts</td></tr>
+<tr><td>tools/test-runs.mjs:57</td><td>SECONDS_PER_FILE - the two measured rates the estimate is a range over</td></tr>
+<tr><td>tools/test-runs.mjs:61</td><td>CEILING_20_MIN - the ceiling a cancelled suite run answers nothing at</td></tr>
+<tr><td>tools/test-runs.mjs:83</td><td>budgetVerdict - fits, close or over, judged on the pessimistic end</td></tr>
+<tr><td>test/test-select.test.js</td><td>the boundary rule on strings and through a fixture tree; the hub cut, and that --deep reverses it</td></tr>
+<tr><td>test/test-changed.test.js</td><td>the estimate, the verdict, and that the plan is printed before the run</td></tr>
+</table>
+
+<footer>Measured on agent-worktree-gui 3.35.4, 2026-12-20, row 1349. Frozen at this version: a later main is a new report.</footer>
+</main>
+</body>
+</html>

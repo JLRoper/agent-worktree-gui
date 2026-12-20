@@ -29,10 +29,31 @@
 //      `test/worktree-release.test.js` reach lib/jobs.js through lib/worktrees.js. Those are tests of the changed
 //      module's dependents, and a change to the module can move them.
 //
-//      The cost is bounded by the import graph, not by the rule: on this tree the widest-reaching module
-//      (lib/tree-names.js, tools/panel-testkit.mjs) reaches 114 of the 264 test files, and following imports added
-//      0 to 52 files to the ten replayed sets. A change to a hub is genuinely broad, and the full suite is the honest
-//      answer for one; a change to a leaf stays small.
+//      The cost is bounded by the import graph AND by two rules added for row 1349, because the graph alone is not
+//      a bound: on this tree (731 test files) a leaf module four test files import reached 332 of them, because
+//      the walk climbed through the modules above it and those are shared hubs. See THE TWO CUTS below.
+//
+// THE TWO CUTS (row 1349). A tools change was reported as selecting 318 files. Replayed against that landing's own
+// diff (7 files), the set was 321 and only 2 of those picks came from the tools files themselves: 287 came from
+// lib/jobs.js alone, whose whole edit was one prompt string, and 46 from the package.json version bump. Two rules
+// were making the set larger than what the diff can break, and both are now bounded here:
+//
+//   A. A NAME ENDS WHERE THE FILE NAME ENDS. The text rule matched a bare name as a raw substring, so a change to
+//      `lib/jobs.js` matched every test that writes `"jobs.json"` - 104 of that diff's picks, and none of them can
+//      be broken by the module. `namesFile` requires the character on each side of a match to be outside a file
+//      name (no letter, digit, `_`, `$`, `.` or `-`), so `jobs.js` no longer matches inside `jobs.json` or
+//      `render-jobs.js`, while `"lib/jobs.js"` in a quote or `path.join(dir, "jobs.js")` still matches.
+//
+//   B. THE WALK DOES NOT CLIMB A SHARED HUB. The import rule followed importers with no bound, so a change to
+//      lib/child-tree.js (4 test files import it directly) reached 332 test files: it climbed into lib/assistant.js
+//      (130 test files import it) and lib/jobs.js (127) and took every consumer of those. A module that
+//      `test-select.mjs`'s HUB_FANOUT or more test files import directly is a shared hub: the walk stops there and
+//      `selectTests` reports the hub, by name and by fan-out, so a cut is a printed fact rather than a silence. The
+//      bridges the import rule was built on are small and still followed: tools/bench-pipeline.mjs (1 test file
+//      imports it) and lib/worktrees.js (6), which is why the second-order tests of
+//      docs/reports/focused-testing-replay-2026-11-09.md are still selected. Measured on this tree: 332 -> 55 for
+//      lib/child-tree.js, 325 -> 75 for lib/scan.js, 287 -> 184 for lib/jobs.js (its 127 direct importers are the
+//      honest part of that set and stay in it). `deep: true` restores the unbounded walk.
 //
 // NOT A GATE. Neither rule decides whether a change is safe. The full suite is still the last sweep before a pull
 // request (lib/jobs.js's TESTING paragraph says so to every worker), and this module's job is to make the set a
@@ -162,11 +183,39 @@ export function nameSet(changed) {
   return names;
 }
 
+// A character that can be part of a file name. A match whose neighbours are these is a match INSIDE a longer name,
+// which is the whole difference between `jobs.js` and `jobs.json` (and `render-jobs.js`). The boundary is on both
+// sides; a quote, a space, a slash, a colon or the end of the file all end a name.
+const NAME_EDGE = /[A-Za-z0-9_.$-]/;
+
+// Does this text name this file? Every occurrence is checked, because the same page can write `jobs.json` first and
+// `lib/jobs.js` later. Exported so the rule is asserted on a string, not only through a fixture tree.
+export function namesFile(text, name) {
+  if (!name) return false;
+  let at = 0;
+  while ((at = text.indexOf(name, at)) !== -1) {
+    const before = at === 0 ? "" : text[at - 1];
+    const after = text[at + name.length] || "";
+    if (!NAME_EDGE.test(before) && !NAME_EDGE.test(after)) return true;
+    at += 1;
+  }
+  return false;
+}
+
+// How many TEST files import this module directly. A module at or above `HUB_FANOUT` is a shared hub: a change
+// beneath it cannot be answered by running every consumer of the hub, so the import walk stops there (row 1349).
+// The number is measured on the bridges the import rule was built for: tools/bench-pipeline.mjs is imported by 1
+// test file and lib/worktrees.js by 6, so a cap of 10 keeps every case that justified the rule, while the hubs the
+// walk used to climb carry 24, 28, 40, 54, 60, 127, 130 and 288.
+export const HUB_FANOUT = 10;
+
 // The set itself. `changed` is the diff's file list (committed, staged or dirty - the caller decides). Answers
-// `{ picked, bySelf, byText, byImport }`: each pick is `{ file, how, because }`, where `how` is "self", "text" or
-// "import" and `because` is the file the diff changes, the name the text matched, or the changed module the import
-// chain reaches. The three counts add up to `picked.length`, so a caller can say what the set is made of.
-export function selectTests({ root, changed = [], graph = null }) {
+// `{ picked, bySelf, byText, byImport, cut }`: each pick is `{ file, how, because }`, where `how` is "self", "text"
+// or "import" and `because` is the file the diff changes, the name the text matched, or the changed module the
+// import chain reaches. The three counts add up to `picked.length`, so a caller can say what the set is made of.
+// `cut` is the shared hubs the import walk refused to climb, each `{ module, tests }`, in the order the walk met
+// them: a cut that is not reported is indistinguishable from a diff that did not reach them.
+export function selectTests({ root, changed = [], graph = null, hubLimit = HUB_FANOUT }) {
   const files = testFiles(root);
   const present = new Set(files);
   const names = nameSet(changed);
@@ -183,7 +232,8 @@ export function selectTests({ root, changed = [], graph = null }) {
     bySelf += 1;
   }
 
-  // 2. TEXT.
+  // 2. TEXT. A name must END where the file name ends: `jobs.js` inside `jobs.json` is a different file, and 104 of
+  // one landing's picks were that mistake (row 1349).
   let byText = 0;
   for (const file of files) {
     if (seen.has(file)) continue;
@@ -195,7 +245,7 @@ export function selectTests({ root, changed = [], graph = null }) {
     }
     for (const name of names) {
       if (name.length < 6) continue;
-      if (text.includes(name)) {
+      if (namesFile(text, name)) {
         picked.push({ file, how: "text", because: name });
         seen.add(file);
         byText += 1;
@@ -208,9 +258,21 @@ export function selectTests({ root, changed = [], graph = null }) {
   // is followed here too, which costs one lookup and cannot change the answer, because nothing imports a test.
   const changedModules = changed.map(posix).filter((p) => MODULE_FILE.test(p) && !p.startsWith(".."));
   let byImport = 0;
+  const cut = [];
+  const cutSeen = new Set();
   if (changedModules.length) {
     const g = graph || importGraph(root);
     const known = new Set(g.modules);
+    // How many test files import this module directly, counted once per module for the whole walk.
+    const fanout = new Map();
+    const fan = (module) => {
+      if (!fanout.has(module)) {
+        let n = 0;
+        for (const up of g.importers.get(module) || []) if (present.has(up)) n += 1;
+        fanout.set(module, n);
+      }
+      return fanout.get(module);
+    };
     for (const module of changedModules) {
       if (!known.has(module)) continue;
       const parent = new Map([[module, null]]);
@@ -230,12 +292,22 @@ export function selectTests({ root, changed = [], graph = null }) {
             }
             continue; // a test is a leaf: nothing imports a test, so there is nothing above it to walk
           }
+          // THE HUB GUARD (row 1349). This module imports the changed file, and many test files import THIS module:
+          // climbing it would take every one of its consumers for a change none of them names. Stop here and record
+          // it, so the tool can print the hub it did not climb.
+          if (fan(up) >= hubLimit) {
+            if (!cutSeen.has(up)) {
+              cutSeen.add(up);
+              cut.push({ module: up, tests: fan(up) });
+            }
+            continue;
+          }
           queue.push(up);
         }
       }
     }
   }
-  return { picked, bySelf, byText, byImport };
+  return { picked, bySelf, byText, byImport, cut };
 }
 
 // One path a reader named, resolved to the file in this tree. An exact repo-relative path wins; failing that, a unique

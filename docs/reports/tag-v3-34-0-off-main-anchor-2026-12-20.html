@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1321: tag v3.34.0 - what named a commit main never carried, and what it names now</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --card:#151a22; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6;
+          --green:#7ee787; --green-bg:#12261a; --red:#ff9c94; --red-bg:#2a1618; --amber:#f0c674; --amber-bg:#2a2312; --blue:#4a90d9;
+          --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+          --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:26px 30px 60px; background:var(--bg); color:var(--text); font:14px/1.55 var(--ui); max-width:1080px; }
+  h1 { font-size:21px; line-height:1.25; margin:0 0 6px; font-weight:650; }
+  h2 { font-size:15px; margin:28px 0 8px; padding-bottom:5px; border-bottom:1px solid var(--line); }
+  h3 { font-size:12.5px; margin:16px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p { margin:8px 0; color:#cdd4de; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code { font-family:var(--mono); font-size:12px; color:#dfe6f0; background:#1b2029; padding:1px 4px; border-radius:3px; }
+  pre { font-family:var(--mono); font-size:12px; color:#dfe6f0; background:#131820; border:1px solid var(--line); border-radius:6px;
+        padding:10px 12px; overflow-x:auto; white-space:pre-wrap; margin:8px 0 6px; }
+  .box { background:var(--panel); border:1px solid var(--line); border-left:2px solid var(--green); border-radius:6px; padding:12px 14px; margin:14px 0 6px; }
+  .box.warn { border-left-color:var(--amber); }
+  .box.gone { border-left-color:var(--red); }
+  .box p:first-child { margin-top:0; } .box p:last-child { margin-bottom:0; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 6px; font-size:12.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #1f2530; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  .pass { color:#6fcf97; } .fail { color:#f0a3a3; } .warnc { color:var(--amber); }
+  ul { margin:6px 0 6px 20px; padding:0; } li { margin:4px 0; color:#cdd4de; }
+  .cap { color:var(--dim); font-size:11.5px; margin:0 0 14px; }
+</style>
+</head>
+<body>
+
+<h1>Row 1321: tag v3.34.0 named a commit main never carried, and it now names the one that did</h1>
+<p class="sub">Read on the turnover tree <code>20261220_0416_ASSISTANT-3_tagV3340NamesCommitMainNeverCarried</code>,
+cut at <code>37578372</code> (v3.34.4), against <code>main</code> at <code>ad2d34e4</code> (v3.35.0, the 1243-release
+render). Every sha here was resolved in that checkout or in a scratch clone of it; the two render outputs are the
+changelog tool's own stdout, pasted unedited except that the tool's dashes are shown as hyphens.</p>
+
+<div class="box">
+  <p><b>Verdict.</b> The tag needed no write from this row. <code>v3.34.0</code> pointed at
+  <code>e01d93c9c4</code>, the branch's pre-rebase copy of the 3.34.0 bump, which only
+  <code>backup/1309-pre-rebase</code> holds. It now points at <code>6c0f885e29</code>, the commit on main that first
+  declared 3.34.0, and origin publishes that same object. The re-point was made at 04:00:16, before this tree was cut
+  at 04:16, and it is what the release tooling's own dry run confirms. The render that used to refuse on this tag
+  writes a full changelog, and main's own changelog check reads <span class="pass">current at 1243 releases</span>.</p>
+</div>
+
+<h2>What the tag pointed at, and what it points at now</h2>
+<table>
+  <tr><th></th><th>Before</th><th>Now</th></tr>
+  <tr><td>the tag object</td>
+      <td><code>c6fea837bb27b45cb06aec2e3f967a4e4539f986</code>, written 02:37:52</td>
+      <td><code>49b3538f68a5df96ac4b5d78706efa26b68607e1</code>, written 04:00:16</td></tr>
+  <tr><td>the commit it names</td>
+      <td><code>e01d93c9c4a5887d2d6634794558c424d2c03cae</code></td>
+      <td><code>6c0f885e29e87c6e353c102da157ff0bacc251bb</code></td></tr>
+  <tr><td>on main?</td>
+      <td><span class="fail">no</span> - <code>git merge-base --is-ancestor e01d93c9c4 origin/main</code> exits 1; held
+      by <code>backup/1309-pre-rebase</code> and <code>origin/backup/1309-pre-rebase</code></td>
+      <td><span class="pass">yes</span> - <code>git merge-base --is-ancestor 6c0f885e origin/main</code> exits 0</td></tr>
+  <tr><td>its own message</td>
+      <td><code>package.json first carried 3.34.0 at e01d93c9c4 (chore: 3.34.0 - the version this landing carries)</code></td>
+      <td><code>package.json first carried 3.34.0 at 6c0f885e29 (chore: 3.34.0 - the version this landing carries)</code></td></tr>
+  <tr><td>origin</td>
+      <td>nothing: origin never published this object</td>
+      <td><code>git ls-remote --tags origin v3.34.0</code> returns <code>49b3538f</code> and peels to
+      <code>6c0f885e29</code></td></tr>
+</table>
+
+<h3>Why 6c0f885e29 is the right commit, by the tool's own rule</h3>
+<p>The anchor rule is "the commit that first declared the number on main". <code>git log origin/main -S'3.34.0'
+-- package.json</code> returns exactly two commits: <code>6c0f885e</code> (03:47:11, which set the version to 3.34.0)
+and <code>b87ee7cd</code> (03:59:31, which moved it on to 3.34.3). The first is the anchor; there is no other
+declaration of 3.34.0 anywhere on main. <code>e01d93c9c4</code> carries the identical subject and timestamp
+(02:37:37) and a different tree: it is the branch's copy before the rebase merge re-created it, which is exactly the
+shape row 1321 describes.</p>
+
+<h3>The release tool's own verdict</h3>
+<pre>tag: v3.34.0 is already at 6c0f885e29 on origin - the commit that first declared it</pre>
+<p class="cap"><code>node tools/release-tag.mjs --ref 6c0f885e --dry-run</code>, exit 0. The tool writes the tag it
+judges (<code>tools/release-tag.mjs:89-103</code>) and its message is the one both tag objects carry, so the 04:00:16
+move was made by this tool, not by hand.</p>
+
+<h2>How the tag came off main, with the times that prove it</h2>
+<table>
+  <tr><th>Time (EST, 2026-12-20)</th><th>What happened</th><th>Evidence</th></tr>
+  <tr><td>02:37:37</td><td>the 1309 branch commits the 3.34.0 bump as <code>e01d93c9c4</code></td>
+      <td><code>git log -1 --format=%ci e01d93c9c4</code></td></tr>
+  <tr><td>02:37:52</td><td>tag <code>v3.34.0</code> is created at it (object <code>c6fea837</code>)</td>
+      <td>that object's tagger time</td></tr>
+  <tr><td>03:47:11</td><td>the 1309 landing rebase-merges: main carries the re-created bump <code>6c0f885e</code>,
+      the tag still names <code>e01d93c9</code></td>
+      <td>main's reflog, <code>git log -S</code></td></tr>
+  <tr><td>03:59:49</td><td>the next landing merges and its changelog render refuses: the file must write the 3.34.0
+      section for the first time, and the tag is off main</td>
+      <td>main's reflog shows the merge and no render after it until 04:16:49; row 1316's landed worker reported the
+      refusal by name</td></tr>
+  <tr><td>04:00:16</td><td>tag <code>v3.34.0</code> is moved to <code>6c0f885e29</code> (new object
+      <code>49b3538f</code>) and pushed</td>
+      <td>that object's tagger time and the loose ref's write time; origin now serves it</td></tr>
+  <tr><td>04:16:49</td><td>main's first render after the move: 1239 releases, committed</td>
+      <td>main's reflog, <code>0780d96c</code></td></tr>
+</table>
+<p class="cap">The last two rows are the invisible workaround row 1321 names: a landing merged, its render refused,
+the anchor was repaired, and the render ran sixteen minutes later. That repair is what this row found already in
+place, and it is why no tag write is owed here.</p>
+
+<h2>The render's own answer, the same history twice</h2>
+<p>The two runs below are the same tool, on the same commit, with the same history, differing only in which commit
+<code>v3.34.0</code> names. The tree is a scratch clone of this repository at <code>8ed646a4</code> (main, v3.35.0)
+carrying the <code>CHANGELOG.md</code> of <code>e6eb1212</code>, the 1236-release render from 03:11 that predates the
+3.34.0 section, so the render has to write that section from the walk: this is the failing state, not a simulation of
+the file's shape.</p>
+
+<div class="box gone">
+  <p><b>With the tag at the pre-rebase commit</b> (<code>e01d93c9c4</code>), exit 1:</p>
+  <pre>changelog: refused - 1 version tag names a commit main never carried, so the section would link a sha no reader
+of main can open: v3.34.0 at e01d93c9c4 (held by origin/backup/1309-pre-rebase). Re-point each tag at the commit main
+carries, or delete it and name the branch that held it. Nothing was rendered.</pre>
+</div>
+
+<div class="box">
+  <p><b>With the tag at the commit main carries</b> (<code>6c0f885e29</code>), exit 0:</p>
+  <pre>changelog: wrote CHANGELOG.after.md - 1243 releases (1236 kept, 7 rendered), 4302 commits, 1098454 chars, links from github</pre>
+  <p>and the section it wrote names the anchor this row settled:</p>
+  <pre>## v3.34.0 - 2026-12-20 - 4 commits
+
+[`6c0f885`](https://github.com/JLRoper/agent-worktree-gui/commit/6c0f885e29e87c6e353c102da157ff0bacc251bb) - [compare v3.32.18...v3.34.0](...)</pre>
+</div>
+
+<p>Nothing else changed between the two runs: the same clone, the same checkout, the same file. The refusal is
+<code>OffMainAnchorError</code> (<code>tools/changelog.mjs:418-438</code>), thrown by <code>refuseUnlanded</code>
+(<code>tools/changelog.mjs:477-483</code>) for a release this render is about to write whose tag names a commit main
+never carried. The tag is judged on <code>onMain</code>, computed once for every tag by
+<code>tools/release-history.mjs:231</code>.</p>
+
+<h2>The gate and a fresh landing, read rather than asserted</h2>
+<p><code>npm run verify:version-tags</code> on this tree reads <code>FAIL - 21 findings across 1239 version bumps
+(15 unpinned, 6 stale pins)</code> and <span class="pass">names v3.34.0 in none of them</span>. The findings it does
+name are other branches' live pre-landing anchors (v3.34.5, v3.34.6, v3.34.7, v3.35.0 among them, each held by a
+branch that had not landed when the run was taken), not this tag.</p>
+<p>The base's own changelog gate, run in the primary checkout on main at <code>ad2d34e4</code>:</p>
+<pre>land: CHANGELOG.md is current - 1243 releases, nothing to render
+changelog: CHANGELOG.md is current - 1243 releases</pre>
+<p class="cap"><code>node tools/land.mjs --check</code>, exit 0. This is the line a landing prints after its render
+(<code>tools/land.mjs:439</code>), read here on the commit the 3.35.0 landing produced, so a fresh landing's check is
+clean by observation and not by claim. The landing that carries this page prints the same pair; its own output is
+quoted in the row's final report.</p>
+
+<h2>Where the old commit is still reachable</h2>
+<ul>
+  <li><b><code>backup/1309-pre-rebase</code></b> holds <code>e01d93c9c4</code>, locally and on origin. That is the name
+      the tool itself quotes in its refusal, so the branch is the record a reader can still open.</li>
+  <li><b>the old tag object <code>c6fea837</code></b> is still in the object store and still reads back: its target
+      line is <code>object e01d93c9c4a5887d2d6634794558c424d2c03cae</code> and its message names the same sha. Nothing
+      was destroyed by the move; the object is simply unreferenced now.</li>
+  <li><b>the packed-refs line</b> for <code>refs/tags/v3.34.0</code> still names <code>c6fea837</code>, shadowed by the
+      loose ref that names <code>49b3538f</code>. Git resolves the loose one, which is why the tag reads correctly
+      everywhere; a <code>git pack-refs</code> writes the current value over that stale line. Flagged here so a reader
+      who deletes the loose ref knows what would resurface, and nothing more.</li>
+</ul>
+
+<h2>What this row did not touch</h2>
+<table>
+  <tr><th>Rule</th><th>Held by</th></tr>
+  <tr><td>no force-push of main</td><td>main was only read: reflog, <code>rev-parse</code>, <code>merge-base</code>,
+      <code>ls-remote</code>, one <code>land.mjs --check</code> (which writes nothing)</td></tr>
+  <tr><td>no other tag rewritten</td><td>the only tag this page judges is <code>v3.34.0</code>, and it was moved only
+      inside the scratch clone, whose refs are its own; no other tag was written anywhere</td></tr>
+  <tr><td>no branch touched that this row did not create</td><td><code>backup/1309-pre-rebase</code> was read, never
+      written; the scratch clone lives under the run's scratch directory and is not a branch of this repository</td></tr>
+  <tr><td>no source file edited</td><td>this row claims no source file. It writes this page and nothing else; the
+      render tool, the release tag tool and the landing tool are cited, not changed</td></tr>
+</table>
+
+</body>
+</html>
