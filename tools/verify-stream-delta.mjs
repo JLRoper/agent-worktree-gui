@@ -12,9 +12,15 @@
 //   2. proves the page asked for the lean shape (state.es.url carries ?shape=delta);
 //   3. counts the board's own full re-renders (renderAll), counts delta applications, and remembers the section node;
 //   4. makes ONE real write through the panel's own route (a todo ADD on a row the board draws) and waits;
-//   5. asserts the row's todo arrived, the delta path applied it, no re-render happened, the section on screen is the
+//   5. asserts the row's todo arrives, the delta path applies it, no re-render happened, the section on screen is the
 //      same node, and every project and row the board held is still there - a delta must never be read as
 //      authoritative about what exists.
+//
+// THE ROW'S TODO LIST IS NOT IN THE SNAPSHOT (queue row 1300): the row carries its SUMMARY - `total`, the counts and
+// `itemsOmitted` - and the items themselves arrive from GET /api/todos when a strip is unfolded. This harness used to
+// count `todo.items`, which after that cut is `undefined`, so a write that had landed measured zero and read like a
+// delta that never applied. Every number below is taken from the field the snapshot sends, and a field that is not a
+// NUMBER is a named failure: a rename must not be able to read as a zero.
 //
 // Exit 0 when every check passes, 1 when one fails, 2 when Playwright is not installed on this machine.
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -36,6 +42,14 @@ const TEST_EMAIL = ["delta-check", "example.invalid"].join(String.fromCharCode(6
 
 const post = (base, route, body) =>
   fetch(`${base}${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+
+// A count taken from a payload that no longer sends it reads `undefined`, and `undefined > 0` is false in a way that
+// looks like a reading of zero. Every number this harness uses goes through here, so a renamed field fails BY NAME.
+function numberAt(value, label) {
+  if (typeof value === "number" && Number.isFinite(value)) return { ok: true, value, why: null };
+  const seen = value === undefined ? "absent" : JSON.stringify(value);
+  return { ok: false, value: null, why: `${label} is ${seen}, not a number: the snapshot's shape moved, and a harness that reads it blind measures zero` };
+}
 
 const main = async () => {
   const playwright = loadPlaywright();
@@ -127,7 +141,15 @@ const main = async () => {
           window.__section = document.querySelector("section.project[data-project]");
           // `state` is a top-level `let` in a classic script: a global binding, not a window property. Read bare, the
           // way the page's own code reads it.
-          const rows = [...state.rows.values()].map((r) => ({ project: r.project, path: r.path, todo: r.todo && (r.todo.items || []).length }));
+          // The row carries the list's SUMMARY, not the list (server.js todoRow): `total` and `itemsOmitted`. A row
+          // with no list at all carries no `todo` field, which is why an absent todo reads null here and the numbers
+          // themselves are validated in Node, where a non-number fails by name.
+          const rows = [...state.rows.values()].map((r) => ({
+            project: r.project,
+            path: r.path,
+            todo: r.todo ? r.todo.total : null,
+            itemsOmitted: r.todo ? r.todo.itemsOmitted : null,
+          }));
           return {
             streamUrl: state.es && state.es.url,
             projects: state.projects.size,
@@ -146,7 +168,12 @@ const main = async () => {
         await sleep(1800);
 
         const after = await page.evaluate(() => {
-          const rows = [...state.rows.values()].map((r) => ({ project: r.project, path: r.path, todo: r.todo && (r.todo.items || []).length }));
+          const rows = [...state.rows.values()].map((r) => ({
+            project: r.project,
+            path: r.path,
+            todo: r.todo ? r.todo.total : null,
+            itemsOmitted: r.todo ? r.todo.itemsOmitted : null,
+          }));
           return {
             rebuilds: window.__rebuilds,
             deltas: window.__deltas,
@@ -159,7 +186,16 @@ const main = async () => {
         });
         const moved = after.rowsState.find((r) => r.project === target.project && r.path === target.path);
         check("a delta frame applied it (applySnapshotDelta ran)", after.deltas >= 1, { deltas: after.deltas });
-        check("the row's todo arrived on the page", Boolean(moved && moved.todo > (target.todo || 0)), { before: target.todo, after: moved && moved.todo });
+        // THE TWO FIELDS THE SUMMARY SENDS, each asserted to be a number before it is used: `total` is the count the
+        // old `todo.items.length` used to be, and `itemsOmitted` is the length of the list the unfolded read brings.
+        const total = numberAt(moved && moved.todo, `row ${target.path} todo.total`);
+        const omitted = numberAt(moved && moved.itemsOmitted, `row ${target.path} todo.itemsOmitted`);
+        check("the row's todo.total is a number", total.ok, total.ok ? total.value : total.why);
+        check("the row's todo.itemsOmitted is a number", omitted.ok, omitted.ok ? omitted.value : omitted.why);
+        check("the write raised the row's todo total by one", total.ok && total.value === Number(target.todo ?? 0) + 1, {
+          before: target.todo,
+          after: total.ok ? total.value : total.why,
+        });
         check("the push did not rebuild the board (no renderAll)", after.rebuilds === 0, { rebuilds: after.rebuilds });
         check("the project section on screen is the same node", after.sameSection === true, { sameSection: after.sameSection });
         check("every project is still on the board", JSON.stringify(after.projectNames) === JSON.stringify(before.projectNames), { before: before.projectNames, after: after.projectNames });
