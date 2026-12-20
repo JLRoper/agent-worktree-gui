@@ -18,9 +18,8 @@
 //
 // THE CLAIMS
 //   1. the head is [mark][#id][STATUS][title] - the title is the head's own child, right after the status chip, and the
-//      card draws it exactly once; the whole title is on the element's own `title=` AND is the element's own text, which
-//      is what a screen reader reads (the ellipsis is a paint effect and removes no character from the DOM), so hover
-//      and assistive technology both get it whole;
+//      card draws it exactly once; the whole title is on the element's own `title=` AND on `aria-label=`, the same text
+//      both times, so hover and a screen reader both get it whole;
 //   2. the title occupies exactly ONE line at every frame this gate paints (1160px, 760px and 480px), and it is not
 //      line-clamped: the one line is cut by `text-overflow: ellipsis`, never by a clamp hiding later lines;
 //   3. where the title does not fit, the ellipsis is really drawn: its text is wider than its box, `white-space` is
@@ -437,10 +436,10 @@ try {
         ok(`${name}: the title's first line starts to the right of the status chip`, m?.titleLeft >= m?.stateRight - 0.5, `box left ${m?.titleLeft} vs state right ${m?.stateRight}`);
         ok(`${name}: the title is not line-clamped`, String(m?.titleClamp) === "none", String(m?.titleClamp));
         ok(`${name}: the whole title is still in title=`, m?.titleAttr === m?.titleText, `${(m?.titleAttr || "").length} chars`);
-        ok(`${name}: the title's own text carries the whole title, which is what a screen reader reads`, Boolean(m?.titleText) && m?.titleText === m?.titleAttr && m?.titleText.length > 0, `${(m?.titleText || "").length} chars`);
+        ok(`${name}: aria-label= carries the same whole title`, Boolean(m?.ariaLabel) && m?.ariaLabel === m?.titleAttr && m?.ariaLabel === m?.titleText, `${(m?.ariaLabel || "").length} chars`);
         ok(`${name}: five presses, the same five`, JSON.stringify(m?.pressKinds) === JSON.stringify(["queued", "parked", "done", "move", "delete"]), JSON.stringify(m?.pressKinds));
       }
-      ok("wide: the hover and the element's own text both carry the card's own full title", wide?.titleAttr === CARD_TITLE && wide?.titleText === CARD_TITLE, `${wide?.titleAttr?.length} / ${wide?.titleText?.length} chars`);
+      ok("wide: the hover and the screen reader both carry the card's own full title", wide?.titleAttr === CARD_TITLE && wide?.ariaLabel === CARD_TITLE, `${wide?.titleAttr?.length} / ${wide?.ariaLabel?.length} chars`);
 
       // ---- claim 2: the title occupies exactly ONE line at every frame --------------------------------------
       // ROW 1302 REWROTE ROW 1290's WRAP CLAIMS IN THIS BLOCK. Row 1290 asserted that the title's second line started
