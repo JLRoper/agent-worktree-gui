@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1315 stop report: the turn pool has no file, and the state directory carries 88 orphaned temporaries</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel2: #1c222b;
+    --ink: #e8ecf2;
+    --muted: #93a0b4;
+    --line: #2a323e;
+    --green: #5ddb9a;
+    --amber: #f0c04a;
+    --red: #f2777a;
+    --blue: #6cb6ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 28px 80px;
+    background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.02em; }
+  h2 { font-size: 20px; margin: 44px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 26px 0 8px; color: var(--blue); }
+  p { margin: 10px 0; }
+  code, .mono { font-family: var(--mono); font-size: 13.5px; }
+  code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; color: #cfe4ff; }
+  a { color: var(--blue); }
+  .lede { color: var(--muted); font-size: 17px; margin: 0 0 22px; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 22px 0 8px; }
+  .meta div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 13px; }
+  .meta dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 4px; }
+  .meta dd { margin: 0; font-family: var(--mono); font-size: 13.5px; }
+  .verdict {
+    background: linear-gradient(180deg, rgba(242,119,122,0.10), rgba(242,119,122,0.03));
+    border: 1px solid rgba(242,119,122,0.45); border-left: 4px solid var(--red);
+    border-radius: 8px; padding: 16px 18px; margin: 24px 0;
+  }
+  .verdict strong { color: var(--red); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 18px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card .n { font-size: 30px; font-weight: 700; font-family: var(--mono); line-height: 1.1; }
+  .card .k { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 6px; }
+  .card.red .n { color: var(--red); }
+  .card.amber .n { color: var(--amber); }
+  .card.green .n { color: var(--green); }
+  .card.blue .n { color: var(--blue); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+  tbody tr:hover { background: var(--panel); }
+  td.num { font-family: var(--mono); white-space: nowrap; }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.55;
+  }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .warn { color: var(--amber); }
+  .muted { color: var(--muted); }
+  .note { border-left: 3px solid var(--blue); background: var(--panel); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; color: #d6e2f2; }
+  ol.choices li { margin: 8px 0; }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Row 1315: the turn latency pool has no file, and the state directory carries 88 orphaned temporaries</h1>
+<p class="lede">Both defects are real and both are measured. Neither can be fixed inside the row's claim: every line of the boot wiring lives in <code>server.js</code>, which row 1312's open pull request #1414 is rewriting right now. This page is the stop report, with the exact file and line for each of the four wiring points.</p>
+
+<dl class="meta">
+  <div><dt>Row</dt><dd>1315 (turnover)</dd></div>
+  <div><dt>Tree</dt><dd>20261220_0313_ASSISTANT-3_twoThingsRestartStillLosesTurnLatency</dd></div>
+  <div><dt>Version measured</dt><dd>3.32.18 at e6eb1212</dd></div>
+  <div><dt>Measured at</dt><dd>2026-12-20T08:54Z to 08:57Z</dd></div>
+  <div><dt>Claim (row files)</dt><dd>lib/turn-latency.js, lib/state-write.js</dd></div>
+  <div><dt>Committed</dt><dd>nothing; stopped before widening</dd></div>
+</dl>
+
+<div class="verdict">
+  <strong>STOP.</strong> The boot wiring needs four lines, and all four are outside this row's claim. Three are in <code>server.js</code> (<code>:1332</code>, <code>:1740</code>, <code>:10892</code>) and one is the state-path block in <code>lib/paths.js</code> (<code>:275</code>). <code>server.js</code> is claimed by rows 1308 and 1312, and row 1312's pull request #1414 is <b>OPEN</b> with hunks at <code>server.js:10868</code> and <code>server.js:10904</code> - the very boot block the sweep would join - and at <code>lib/paths.js:265</code>, the state-path block the pool's file path would join. Widening into those files would collide head-on with an open landing. The row's own text says not to start until 1312 lands; it has not landed.
+</div>
+
+<h2>What the two defects actually are</h2>
+
+<div class="cards">
+  <div class="card red"><div class="n">0</div><div class="k">pool samples after a restart</div></div>
+  <div class="card blue"><div class="n">249</div><div class="k">pool samples before it</div></div>
+  <div class="card amber"><div class="n">88</div><div class="k">orphaned temps, all over 1 h</div></div>
+  <div class="card amber"><div class="n">69.58 MB</div><div class="k">held by those temps</div></div>
+  <div class="card green"><div class="n">0.2 s</div><div class="k">oldest a live writer's temp was seen</div></div>
+  <div class="card green"><div class="n">0</div><div class="k">pool or latency files in the state dir</div></div>
+</div>
+
+<h3>Defect 1: the pool is memory only, and the restart empties it</h3>
+
+<p>The pool is computed by <code>poolTurnLatency</code> at <code>lib/turn-latency.js:332</code>, and it is fed from exactly one place, <code>server.js:1740</code>:</p>
+
+<pre>return poolTurnLatency(jobs.runningJobs());</pre>
+
+<p>That input is the store's set of <b>live</b> runs. The live set is <code>running</code>, <code>starting</code>, <code>waiting</code> (<code>lib/live-status.js:26</code>). On a restart, restored cards do not come back as any of those: <code>lib/jobs/restore.js</code> stamps them <code>unknown</code>, deliberately, so the board never claims a run is going when it cannot prove it. So at the first paint after a bounce there are zero live runs, the pool is empty, and the header draws the sentence "no completed turns in the window yet" even though the turns are still on disk.</p>
+
+<p>Measured by loading the real module against the real <code>jobs.json</code> and running the pool twice: once over the live records, once over the same records stamped <code>unknown</code> the way restore stamps them.</p>
+
+<table>
+  <thead><tr><th>moment</th><th>live jobs</th><th>samples</th><th>median</th><th>p95</th><th>max</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>before a restart</td>
+      <td class="num">9</td><td class="num">249</td><td class="num">3,311 ms</td><td class="num">46,416 ms</td><td class="num">86,733 ms</td>
+      <td class="ok">enough: true</td>
+    </tr>
+    <tr>
+      <td>after (cards restored as <code>unknown</code>)</td>
+      <td class="num">0</td><td class="num">0</td><td class="num">null</td><td class="num">null</td><td class="num">null</td>
+      <td class="bad">"no completed turns in the window yet"</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The data that would fill it is present and unread: <code>jobs.json</code> is 1,849,955 bytes holding 80 records, 56 of which carry think gaps, 791 gaps in total. Only 9 of those records are live, which is why the pool cannot see the other 47 turns. A persisted pool is the only way the first paint can answer.</p>
+
+<p>There is no pool file and never has been: a listing of <code>~/.wag/state</code> names no file containing <code>pool</code> or <code>latency</code>; <code>eps-history.json</code> exists beside it at 7,851 bytes. The eps ring is the pattern the row points at, and it is fully wired: built at <code>server.js:1323</code>, loaded at <code>:1332</code>, and reported at <code>:1337</code> in the sentence shape the row asks this work to copy:</p>
+
+<pre>eps history: ${epsHistory.loaded} sample(s) kept from before the last restart, ${epsHistory.dropped} dropped as stale</pre>
+
+<h3>Defect 2: 88 orphaned atomic-write temporaries, nothing sweeps them</h3>
+
+<p>The job store writes atomically: it opens <code>jobs.json.&lt;pid&gt;-&lt;seq&gt;.tmp</code>, writes, and renames (<code>lib/jobs/persist.js:67</code>). A writer that dies between the open and the rename leaves its temp behind forever. A listing of <code>~/.wag/state</code> on this machine, at 08:54:32Z:</p>
+
+<table>
+  <thead><tr><th>measure</th><th>value</th></tr></thead>
+  <tbody>
+    <tr><td>entries in the state directory</td><td class="num">152</td></tr>
+    <tr><td><code>jobs.json.&lt;pid&gt;-&lt;n&gt;.tmp</code> files</td><td class="num">89</td></tr>
+    <tr><td>of those, older than 1 hour</td><td class="num">88 (69.58 MB)</td></tr>
+    <tr><td>of those, younger than 1 hour</td><td class="num">1 (<code>jobs.json.7444-1488.tmp</code>, 0 bytes, 0.4 s old)</td></tr>
+    <tr><td>distinct pids among the 88</td><td class="num">88 - one dead writer each, not repeated leakage from one</td></tr>
+    <tr><td>oldest / median age</td><td class="num">40.7 days / 11.0 days</td></tr>
+    <tr><td>highest sequence number seen</td><td class="num">6553</td></tr>
+  </tbody>
+</table>
+
+<p>Nothing sweeps them. The Settings maintenance surface has a <code>state-temp</code> target that would remove them (<code>lib/maintenance.js:352</code>, <code>:204</code>), but it is manual: a reader has to open Settings and press it. There is no boot sweep for them, and no boot-hook registry in this codebase that a library module could register itself into - the only boot extension point is <code>scheduler.onBootSlice</code> at <code>server.js:10874</code>, which is assigned inline by <code>server.js</code> itself.</p>
+
+<h2>The age rule, and the proof it cannot race a live writer</h2>
+
+<p><b>Rule: one hour, by the file's mtime, and only for names matching <code>jobs.json.&lt;digits&gt;-&lt;digits&gt;.tmp</code>.</b> A file is removed only when <code>now - mtime &gt;= 3600000</code>.</p>
+
+<p>This is not a new number. <code>lib/maintenance.js:66</code> already declares <code>STATE_TEMP_MIN_AGE_MS = 60 * 60 * 1000</code> and applies it to exactly these files, with the comment that only files older than an hour are removable. Reusing it means the boot sweep and the Settings clean can never disagree about what is removable.</p>
+
+<h3>Why one hour cannot race a live writer</h3>
+
+<p><b>By age, measured.</b> A live writer's temp is short-lived by construction, and it was watched: seven samples of the state directory over 54 seconds while the panel's own writer was active. Two live temps were caught in the act, <code>jobs.json.7444-1693.tmp</code> (1,572,864 bytes) and <code>jobs.json.7444-1698.tmp</code> (1,866,024 bytes), and each was gone by the next sample. The oldest a live temp was ever observed is <b>0.2 seconds</b>. The rule's hour is 18,000 times that figure.</p>
+
+<p><b>By holding one open, measured.</b> The second guard is the operating system, and it was tested rather than assumed. With a handle held open on a temp, an unlink was refused:</p>
+
+<pre>unlink of HELD-OPEN file refused: 13  The process cannot access the file because it is being used by another process
+unlink of ORPHAN: succeeded</pre>
+
+<p>So even a zero-age rule would not delete a file a writer still holds. It is not relied on as the primary guard - a writer may close before it renames, and the closed-but-not-renamed window is what the age covers - but it means the two guards fail in the same direction: the sweep lets go, it does not race.</p>
+
+<h3>The sweep, run against a copy of the real directory</h3>
+
+<p>The rule was executed against a scratch copy of the live state directory, carrying all 89 temps plus <code>jobs.json</code> and <code>eps-history.json</code>:</p>
+
+<pre>{ "removed": 88, "kept": 0, "mb": 69.58, "oldestDays": 40.7 }
+state temps: 88 removed, 0 kept (older than 1 hour only)</pre>
+
+<p>The copy went from 90 entries to 2: <code>jobs.json</code> and <code>eps-history.json</code> survived untouched. The one young temp in the live directory had aged past the hour or been renamed by the time of this run, which is why it reads 0 kept here; on a boot with a writer mid-flight it is kept, and the boot line reports it.</p>
+
+<h2>The four wiring points, exactly</h2>
+
+<p>Each of these is outside the row's claim of <code>lib/turn-latency.js</code> and <code>lib/state-write.js</code>. <code>lib/state-write.js</code> does not exist and never has: <code>git log --all</code> against it is empty and no file imports it, so the row's claim was written against a module that was never created.</p>
+
+<table>
+  <thead><tr><th>what it needs</th><th>file:line</th><th>the line there now</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>A state path for the pool file, beside the eps ring's</td>
+      <td class="num">lib/paths.js:275</td>
+      <td><code>epsHistoryFile: config.epsHistoryFile || file("eps-history.json"),</code></td>
+    </tr>
+    <tr>
+      <td>The pool loaded at boot, and the kept/dropped sentence logged</td>
+      <td class="num">server.js:1332, :1336-1338</td>
+      <td><code>const epsHistory = epsRing.load();</code> then the <code>if (epsHistory.loaded || epsHistory.dropped)</code> log</td>
+    </tr>
+    <tr>
+      <td>The read the first paint uses, to serve the persisted pool while no run is live</td>
+      <td class="num">server.js:1740</td>
+      <td><code>return poolTurnLatency(jobs.runningJobs());</code></td>
+    </tr>
+    <tr>
+      <td>The boot sweep call itself, beside the other two boot sweeps</td>
+      <td class="num">server.js:10892-10895</td>
+      <td><code>void sweepStandingRemovalsAtBoot()</code>, <code>void sweepOrphanWorktreesAtBoot()</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Two of these already have an inline precedent that avoids <code>lib/paths.js</code> altogether, so the state path could be <code>path.join(config.stateDir, "turn-pool.json")</code> at <code>server.js:1973</code>'s pattern (<code>held-replies.json</code>) and <code>:2906</code>'s (<code>worktree-removals.json</code>). That removes one of the four, not the three in <code>server.js</code>.</p>
+
+<h2>Why this cannot be finished here</h2>
+
+<p>Pull request #1414 is <b>OPEN</b>, not merged: <code>state=OPEN merge=null</code>, branch <code>20261220_0137_ASSISTANT-3_snapshotPersistBoot</code>. Its diff rewrites the exact regions this work needs:</p>
+
+<pre>lib/paths.js   @@ -265,6 +265,11 @@   adds snapshotCacheFile at the state-path block
+server.js      @@ -10868,8 +10959,9 @@  rewrites the boot slice construction
+server.js      @@ -10904,7 +10996,9 @@  rewrites the boot's final broadcastSnapshot()</pre>
+
+<p>Row 1308 also claims <code>server.js</code>. So <code>server.js</code> has two live claimants and one open landing that is editing the boot block, and row 1315's own text says not to start until row 1312 lands. It has not landed.</p>
+
+<p>Landing a <code>lib/state-write.js</code> that nothing imports would put unwired code on main and satisfy none of the row's acceptance: the acceptance is a real boot that prints kept and dropped, and a listing after a boot that shows the temps gone. Neither can be produced without the four lines above.</p>
+
+<div class="note">
+  <b>Nothing was widened and nothing was committed.</b> The tree is clean at <code>e6eb1212</code>. The two measurements that are independent of the wiring - the pool emptying on restart, and the 88 orphaned temporaries with the age rule proven against them - are done and are on this page, so whoever takes the wiring does not have to re-derive them.
+</div>
+
+<h2>What the next direction buys</h2>
+
+<ol class="choices">
+  <li><b>Widen row 1315 to <code>server.js</code> and <code>lib/paths.js</code>, and land after #1414 merges.</b> One landing closes the row and its acceptance is met by a real boot. It needs the claim widened and it has to wait for the open pull request.</li>
+  <li><b>Hand the modules, the age rule and these four lines to row 1312</b>, which already owns <code>server.js</code> and is in that boot block today. The boot wiring happens once, by the tree that is already there.</li>
+  <li><b>Land only <code>lib/state-write.js</code> and the pool persistence now, unwired,</b> and file the boot wiring as its own row gated on #1414. The row stays open either way; nothing lands that a boot exercises.</li>
+  <li><b>Drop 1315 and re-file it against main once #1414 lands,</b> with the claim written to include <code>server.js</code> from the start.</li>
+</ol>
+
+<footer>
+  Row 1315 stop report. Measured against version 3.32.18 at commit e6eb1212, on the turnover tree
+  <code>20261220_0313_ASSISTANT-3_twoThingsRestartStillLosesTurnLatency</code>.
+  State directory figures taken 2026-12-20T08:54:32Z; the live-writer sample ran 08:56:30Z to 08:57:24Z.
+  A later main is a new report, not an edit to this one.
+</footer>
+
+</div>
+</body>
+</html>
