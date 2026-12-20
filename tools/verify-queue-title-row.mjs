@@ -44,6 +44,17 @@
 //      it, read off the computed style of a chip the renderer drew for a task whose sessions really are priced (a stubbed
 //      GET /api/jobs, because the sandbox's own store holds no runs). A card with nothing priced still draws NO chip.
 //
+//   11. (ROW 1322, ADDED) the price limit is a SETTING: the sandbox serves the default ten dollars and the Cards tab has the
+//      control; SAVING five dollars turns the $4.20 chip AMBER and the $7.50 chip RED (a renderer reading a constant cannot
+//      do that, so this claim fails BY NAME on it); ZERO and an EMPTY value are NO limit, and every priced card is then
+//      drawn NEUTRAL - neither the red of a breach nor the green of a safe one - with a hover that says nothing is
+//      limited, while a card with nothing priced still draws nothing at all; and ten restored gives row 1301's four bands
+//      back. The default half is measured BEFORE anything is saved, so "behaviour is unchanged until someone sets it" is a
+//      reading of the same cards, not a promise.
+//   12. (ROW 1322, ADDED) the setting moves a COLOUR, never a box: the card's height at 1160px and at 480px is the height
+//      row 1301 measured (92.1 and 156.3 priced; 92.4 and 156.6 with nothing priced), and the neutral chip is the same
+//      pill as the graded ones.
+//
 // ROW 1301 ADDED CLAIM 10 AND CHANGED NOTHING ELSE. Every check above it is kept as row 1302 left it, measured on the
 // same three cards, which carry no priced session - so the chip row they describe is the row they described before.
 //
@@ -111,6 +122,19 @@ const BAND_INK = {
   close: { color: "rgb(240, 198, 116)", background: "rgb(42, 35, 18)", border: "rgb(77, 61, 18)" },
   over: { color: "rgb(255, 156, 148)", background: "rgb(42, 22, 24)", border: "rgb(87, 38, 42)" },
 };
+// THE FOURTH FACE (queue row 1322): NO limit is a STATE, not a missing colour. A limit of 0 or empty means nothing is
+// limited, and the chip is drawn in the panel's own neutral tokens - `--dim` ink on `--panel-2`, a `--line` border - so
+// it can be neither the red of a breach nor the green (or amber) of a graded one. The computed values are the palette's,
+// read through the browser rather than restated from the sheet.
+// The three values below are `--dim`, `--panel-2` and `--line` AS THIS PAGE RESOLVES THEM: the contrast control rewrites
+// `--panel-2` and `--line` at boot (public/app.js CONTRAST_*), so the tokens are read through the browser here rather
+// than restated from public/base.css, and the sandbox's default contrast is the one these were measured at.
+const UNLIMITED_INK = { color: "rgb(154, 164, 178)", background: "rgb(29, 35, 43)", border: "rgb(33, 39, 48)" };
+// THE CARD'S HEIGHT, AS ROW 1301 MEASURED IT (docs/reports/queue-price-total-first-chip.html): the same seed, the same
+// two frames, before and after the tally moved onto the meta line. A SETTING THAT CHANGES A COLOUR MUST NOT MOVE A BOX,
+// so these are pinned here: a card that changes size is then a red check rather than a drift nobody sees.
+const ROW_1301_HEIGHTS = { pricedWide: 92.1, pricedNarrow: 156.3, plainWide: 92.4, plainNarrow: 156.6 };
+const HEIGHT_TOL = 0.6;
 // THE RECORDS THE STUB SERVES: GET /api/jobs' own shape, one done turn per priced thread.
 const PRICED_JOBS = Object.entries(PRICED_USD).map(([id, usd]) => ({
   id: `priced-${id}`,
@@ -768,6 +792,163 @@ try {
       for (const [name, m] of [["wide row 1", wide], ["narrow row 1", narrow], ["wide very long", wideLong], ["narrow very long", long], ["wide short", wideShort]]) {
         ok(`${name}: a card with nothing priced draws no price total`, m?.tallyCount === 0, String(m?.tallyCount));
       }
+
+      // ---- claim 11 (QUEUE ROW 1322): the limit is a SETTING, and zero or empty is NO limit --------------------
+      // Everything above this line was measured against the DEFAULT, on a sandbox that has never saved the setting: that is
+      // what proves the default keeps today's behaviour. From here the setting is driven through its own route, and the
+      // colours are read off the cards again after a reload, so what is quoted is PAINTED, never computed here.
+      //
+      // THE FAILURE THIS CLAIM EXISTS FOR: a renderer that reads a constant again goes on painting $4.20 green at a $5.00
+      // limit and can never paint a neutral chip at all, so the two claims below fail BY NAME on it.
+
+      // The published default and the control. `state.settings` is the page's own copy of what /api/state served, which is
+      // the value the renderer reads; the input is the control the reader moves.
+      const servedDefault = await page.evaluate(() => state.settings?.taskPriceLimitUsd);
+      ok("a panel that has never saved the setting serves the default ten dollars", Number(servedDefault) === 10, JSON.stringify(servedDefault));
+      const control = await page.evaluate(() => {
+        const input = document.querySelector("#task-price-limit");
+        const panel = document.querySelector("#settings-panel-cards");
+        const preview = document.querySelector("#task-price-limit-preview");
+        return {
+          there: Boolean(input),
+          onCards: Boolean(input && panel && panel.contains(input)),
+          value: input ? input.value : null,
+          step: input ? input.getAttribute("step") : null,
+          preview: preview ? (preview.textContent || "").trim() : "",
+        };
+      });
+      ok("the price limit is a control on the Cards tab, showing the served ten dollars", control.there && control.onCards && control.value === "10", JSON.stringify(control));
+      ok("it is a money box: a hundredth of a dollar is the smallest step it takes", control.step === "0.01", String(control.step));
+      ok(
+        "the sentence under it names the three bands at the served limit",
+        /green under \$5\.00, amber from there to \$10\.00, red at or over it/.test(control.preview),
+        control.preview,
+      );
+
+      // (a) A SAVED LIMIT MOVES THE COLOURS. Five dollars puts $4.20 over half of it (amber) and $7.50 over it (red), and
+      // the $10.00 card stays red. Under a hard-coded ten the first two are the wrong colours by construction.
+      const savedFive = await POST("/api/settings/task-price-limit", { usd: 5 });
+      ok("the limit saves through its own route and answers the number it stored", savedFive.status === 200 && Number(savedFive.body?.usd) === 5, `HTTP ${savedFive.status} ${JSON.stringify(savedFive.body?.error ?? savedFive.body?.usd)}`);
+      await setFrame(1160);
+      const atFiveShot = await shot(4, `${LABEL}-price-limit-five-wide.png`);
+      const atFive = { 4: await readCard(4), 5: await readCard(5), 6: await readCard(6) };
+      ok(
+        "the chip's band follows the SAVED limit, never a constant: at $5.00 the $4.20 card is AMBER, not the green a hard-coded ten gives it",
+        atFive[4]?.tallyState === "close" && atFive[4]?.tallyColor === BAND_INK.close.color && atFive[4]?.tallyColor !== BAND_INK.under.color,
+        JSON.stringify({ state: atFive[4]?.tallyState, ink: atFive[4]?.tallyColor }),
+      );
+      ok(
+        "at $5.00 the $7.50 card is over the limit and red",
+        atFive[5]?.tallyState === "over" && atFive[5]?.tallyColor === BAND_INK.over.color,
+        JSON.stringify({ state: atFive[5]?.tallyState, ink: atFive[5]?.tallyColor }),
+      );
+      ok("at $5.00 the $10.00 card is still red", atFive[6]?.tallyState === "over" && atFive[6]?.tallyColor === BAND_INK.over.color, JSON.stringify({ state: atFive[6]?.tallyState }));
+      ok(
+        "the hover names the SAVED limit, and no longer says ten",
+        /price limit/.test(atFive[4]?.tallyTitle || "") && String(atFive[4]?.tallyTitle || "").includes("$5.00") && !String(atFive[4]?.tallyTitle || "").includes("$10.00"),
+        JSON.stringify((atFive[4]?.tallyTitle || "").slice(-110)),
+      );
+
+      // (b) NO LIMIT. Zero and an empty value are the same answer and both are stored as 0; every priced card is then
+      // drawn NEUTRAL, its hover says plainly that nothing is limited, and a card with nothing priced still draws nothing.
+      let neutralSeen = null;
+      for (const cleared of [0, ""]) {
+        const noLimit = await POST("/api/settings/task-price-limit", { usd: cleared });
+        ok(`a limit of ${JSON.stringify(cleared)} saves as no limit`, noLimit.status === 200 && Number(noLimit.body?.usd) === 0, `HTTP ${noLimit.status} ${JSON.stringify(noLimit.body?.error ?? noLimit.body?.usd)}`);
+        await setFrame(1160);
+        const none = { 4: await readCard(4), 5: await readCard(5), 6: await readCard(6), 7: await readCard(7), 1: await readCard(1) };
+        const m = none[4];
+        neutralSeen = m;
+        if (cleared === 0) await shot(4, `${LABEL}-price-no-limit-wide.png`);
+        ok(
+          `no limit (${JSON.stringify(cleared)}): the chip is drawn NEUTRAL, not red and not green`,
+          m?.tallyState === "unlimited" && String(m?.tallyClass || "").includes("is-unlimited") && m?.tallyColor !== BAND_INK.over.color && m?.tallyColor !== BAND_INK.under.color && m?.tallyColor !== BAND_INK.close.color,
+          JSON.stringify({ state: m?.tallyState, cls: m?.tallyClass, ink: m?.tallyColor }),
+        );
+        ok(
+          `no limit (${JSON.stringify(cleared)}): the neutral face is ${UNLIMITED_INK.color} on ${UNLIMITED_INK.background}, the panel's own grey`,
+          m?.tallyColor === UNLIMITED_INK.color && m?.tallyBg === UNLIMITED_INK.background && m?.tallyBorder === UNLIMITED_INK.border,
+          JSON.stringify({ ink: m?.tallyColor, fill: m?.tallyBg, border: m?.tallyBorder }),
+        );
+        ok(
+          `no limit (${JSON.stringify(cleared)}): the hover says plainly that nothing is limited`,
+          /no price limit is set/.test(m?.tallyTitle || "") && /nothing is limited/.test(m?.tallyTitle || "") && !/price limit of|under half|over half/.test(m?.tallyTitle || ""),
+          JSON.stringify((m?.tallyTitle || "").slice(-130)),
+        );
+        ok(
+          `no limit (${JSON.stringify(cleared)}): every priced card is neutral, and the total is still drawn`,
+          [5, 6, 7].every((id) => none[id]?.tallyState === "unlimited" && /^\$/.test(none[id]?.tallyText || "")),
+          JSON.stringify([5, 6, 7].map((id) => `${id}:${none[id]?.tallyState}/${none[id]?.tallyText}`)),
+        );
+        ok(`no limit (${JSON.stringify(cleared)}): a card with nothing priced still draws nothing at all`, none[1]?.tallyCount === 0, String(none[1]?.tallyCount));
+        const saidPreview = await page.evaluate(() => (document.querySelector("#task-price-limit-preview")?.textContent || "").trim());
+        ok(
+          `no limit (${JSON.stringify(cleared)}): the Settings sentence says the total is drawn NEUTRAL`,
+          /no limit/.test(saidPreview) && /NEUTRAL/.test(saidPreview),
+          saidPreview,
+        );
+      }
+
+      // (c) BACK TO THE DEFAULT. The four cards are the four bands row 1301 proved, on the same seed, at the same frame.
+      note(`the four states' screenshots are in ${SHOT_DIR}`);
+      const restored = await POST("/api/settings/task-price-limit", { usd: 10 });
+      ok("the limit goes back to ten dollars through the same route", restored.status === 200 && Number(restored.body?.usd) === 10, `HTTP ${restored.status}`);
+      await setFrame(1160);
+      // The landing label is a DOM fixture this gate inserts (the sandbox has no authenticated `gh` for a real PR), and a
+      // reload removes it. It is put back before any HEIGHT is measured, because row 1301's numbers were measured with it
+      // on the card: at 480px the label is what makes the meta line the second row.
+      await labelBoth("restored");
+      const back = { 4: await readCard(4), 5: await readCard(5), 6: await readCard(6), 7: await readCard(7) };
+      // The four states the reader asked to see, each photographed on its own card: 4.20 and 7.50 were taken at the top of
+      // the run, the no-limit card below, and this is the card AT the limit - its own file name, rather than the one two
+      // over-limit cards write to.
+      const atLimitShot = await shot(6, `${LABEL}-price-at-limit-wide.png`);
+      note(JSON.stringify({ atLimitShot }));
+      ok(
+        "$4.20 is GREEN, $7.50 AMBER, $10.00 and $12.50 RED at the default ten: row 1301's four bands, unchanged",
+        back[4]?.tallyState === "under" && back[5]?.tallyState === "close" && back[6]?.tallyState === "over" && back[7]?.tallyState === "over" &&
+          back[4]?.tallyColor === BAND_INK.under.color && back[5]?.tallyColor === BAND_INK.close.color && back[6]?.tallyColor === BAND_INK.over.color,
+        JSON.stringify([4, 5, 6, 7].map((id) => `${id}:${back[id]?.tallyState}/${back[id]?.tallyColor}`)),
+      );
+      console.log(
+        `PRICE-SETTING label=${LABEL} default=${JSON.stringify(servedDefault)} at5=${JSON.stringify([4, 5, 6].map((id) => `${id}:${atFive[id]?.tallyState}`))} ` +
+          `neutral=${UNLIMITED_INK.color}/$${UNLIMITED_INK.background} restored=${JSON.stringify([4, 5, 6, 7].map((id) => `${id}:${back[id]?.tallyState}`))} ` +
+          `neutralTitle=${JSON.stringify((neutralSeen?.tallyTitle || "").slice(-120))} control=${JSON.stringify(control.value)}`,
+      );
+
+      // ---- claim 12 (QUEUE ROW 1322): the setting moves a COLOUR, never a box -----------------------------------
+      // Row 1301 measured this card at these two frames and these heights. The neutral chip is the same pill as the three
+      // graded ones, so a card is the same size with a limit, without one, and with the limit back: the setting cannot
+      // quietly change the roster's geometry.
+      ok(
+        `the priced card is still ${ROW_1301_HEIGHTS.pricedWide}px tall at 1160px, as row 1301 measured it`,
+        Math.abs(Number(back[4]?.cardH) - ROW_1301_HEIGHTS.pricedWide) <= HEIGHT_TOL,
+        `${back[4]?.cardH}px`,
+      );
+      ok(
+        `a card with nothing priced is still ${ROW_1301_HEIGHTS.plainWide}px tall at 1160px`,
+        Math.abs(Number(wide?.cardH) - ROW_1301_HEIGHTS.plainWide) <= HEIGHT_TOL,
+        `${wide?.cardH}px`,
+      );
+      await setFrame(480);
+      await labelBoth("restored narrow");
+      const narrowBack = { 1: await readCard(1), 4: await readCard(4), 6: await readCard(6) };
+      ok(
+        `the priced card is still ${ROW_1301_HEIGHTS.pricedNarrow}px tall at 480px`,
+        Math.abs(Number(narrowBack[4]?.cardH) - ROW_1301_HEIGHTS.pricedNarrow) <= HEIGHT_TOL,
+        `${narrowBack[4]?.cardH}px`,
+      );
+      ok(
+        `a card with nothing priced is still ${ROW_1301_HEIGHTS.plainNarrow}px tall at 480px`,
+        Math.abs(Number(narrowBack[1]?.cardH) - ROW_1301_HEIGHTS.plainNarrow) <= HEIGHT_TOL,
+        `${narrowBack[1]?.cardH}px`,
+      );
+      ok(
+        "the neutral chip is the same pill as the graded ones: no state is a different size",
+        Math.abs(Number(narrowBack[6]?.tallyH) - Number(narrowBack[6]?.budgetH)) <= 0.5 && Number(narrowBack[6]?.tallyH) > 0,
+        `total ${narrowBack[6]?.tallyH}px vs budget ${narrowBack[6]?.budgetH}px`,
+      );
+      console.log(`CARD-HEIGHT-SETTING label=${LABEL} served=${JSON.stringify(servedDefault)} priced1160=${back[4]?.cardH} plain1160=${wide?.cardH} priced480=${narrowBack[4]?.cardH} plain480=${narrowBack[1]?.cardH} (row 1301: ${JSON.stringify(ROW_1301_HEIGHTS)})`);
 
       // ---- claim 5: each of the five presses still fires on a real click ----------------------------------
       // Row 3 is the spare, so the measured cards keep their state for the screenshots above.

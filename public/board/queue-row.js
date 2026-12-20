@@ -646,14 +646,33 @@ window.WMApp.queueRow = function queueRow(deps) {
   // with nothing priced draws NOTHING rather than $0.00 - no session of it has a record yet, and a zero would
   // claim it cost nothing.
   //
-  // THE PRICE LIMIT AND THE COLOUR (queue row 1301). The reader's ask is that the total is the FIRST chip on the meta
-  // line and that its COLOUR carries the warning, so a card's cost is read at a glance without opening anything:
-  // green below half the limit, amber from half up to the limit, red at or over it. The limit is the one number below.
-  // The tree holds no money limit anywhere else - the panel's settings carry none and the task record's `budget` is
-  // seconds, not dollars - so the limit lives here, in the card's own file, rather than as a setting: row 1301 was
-  // asked to move the total and colour it, not to open a configuration surface for it. The figure and the colour are
-  // computed from the same sum, so they cannot disagree, and the hover says which band the total is in.
-  const TASK_PRICE_LIMIT_USD = 10;
+  // THE PRICE LIMIT AND THE COLOUR (queue row 1301, made a SETTING by row 1322). The reader's ask is that the total is
+  // the FIRST chip on the meta line and that its COLOUR carries the warning, so a card's cost is read at a glance
+  // without opening anything: green below half the limit, amber from half up to the limit, red at or over it.
+  //
+  // THE LIMIT IS READ, NOT COPIED (row 1322). It is the panel setting `state.settings.taskPriceLimitUsd`, published by
+  // server.js settingsOut and saved by POST /api/settings/task-price-limit, and it is read HERE, where the chip's band
+  // is decided - never kept as a second copy of the number in this file. Ten dollars is the panel's default
+  // (TASK_PRICE_LIMIT_USD_DEFAULT, server.js), which is what this card coloured against before the setting existed, so
+  // the colours do not move until someone sets it.
+  //
+  // ZERO OR EMPTY IS NO LIMIT, and that is a STATE rather than a missing value: the total is still drawn, in the
+  // NEUTRAL colour, and its hover says plainly that nothing is limited - never the red of a breach and never the green
+  // of a safe one. A card with nothing priced still draws no chip at all, limit or no limit.
+  //
+  // The figure and the colour are computed from the same sum, so they cannot disagree, and the hover says which band
+  // the total is in. The fallback below is reached only by a page that has not received the settings payload yet (the
+  // key absent); it is the panel's own default restated for that window, and the gate proves the painted colour
+  // follows the SAVED number rather than it.
+  const TASK_PRICE_LIMIT_USD_FALLBACK = 10;
+  function taskPriceLimitUsd() {
+    const raw = state && state.settings ? state.settings.taskPriceLimitUsd : undefined;
+    if (raw === undefined) return TASK_PRICE_LIMIT_USD_FALLBACK;
+    if (raw === null || raw === "") return 0;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return TASK_PRICE_LIMIT_USD_FALLBACK;
+    return n;
+  }
   function queueTaskTally(t, id, jobs, threads) {
     const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
     const seen = new Set();
@@ -673,20 +692,25 @@ window.WMApp.queueRow = function queueRow(deps) {
     if (!priced) return "";
     const money = `${estimated ? "~" : ""}${fmtUsd(usd)}`;
     const done = String(t && t.state) === "done";
-    // THE BAND THE TOTAL IS IN, from the sum the chip prints. `at` the limit is RED, never amber: the limit is the
-    // number the colour is a warning about, so reaching it is already the warning.
-    const band = usd >= TASK_PRICE_LIMIT_USD ? "over" : usd >= TASK_PRICE_LIMIT_USD / 2 ? "close" : "under";
+    // THE BAND THE TOTAL IS IN, from the sum the chip prints and the limit the panel holds. `at` the limit is RED, never
+    // amber: the limit is the number the colour is a warning about, so reaching it is already the warning. A limit of
+    // zero is NO limit, so the total is NEUTRAL: nothing is being measured against it, and drawing it green would claim
+    // a safety nobody set.
+    const limit = taskPriceLimitUsd();
+    const band = limit > 0 ? (usd >= limit ? "over" : usd >= limit / 2 ? "close" : "under") : "unlimited";
     const bandWord =
-      band === "over"
-        ? `at or over the card's ${fmtUsd(TASK_PRICE_LIMIT_USD)} price limit`
-        : band === "close"
-          ? `over half of the card's ${fmtUsd(TASK_PRICE_LIMIT_USD)} price limit`
-          : `under half of the card's ${fmtUsd(TASK_PRICE_LIMIT_USD)} price limit`;
+      band === "unlimited"
+        ? "no price limit is set, so this total is drawn neutral: nothing is limited and nothing is marked"
+        : band === "over"
+          ? `at or over the card's ${fmtUsd(limit)} price limit`
+          : band === "close"
+            ? `over half of the card's ${fmtUsd(limit)} price limit`
+            : `under half of the card's ${fmtUsd(limit)} price limit`;
     const why =
       `${priced} session${priced === 1 ? "" : "s"} on this task, summed from their own records: ${money}` +
       (estimated ? ", a gateway estimate, the gateway's own recorded estimate (provider_models_api)" : "") +
       (done ? " - the task is done, so this is the final total" : " so far - the task is not done, and the total grows with every run") +
-      `; it is ${bandWord}, which is what its colour says`;
+      (band === "unlimited" ? `; ${bandWord} (the limit is a setting: Settings, Cards)` : `; it is ${bandWord}, which is what its colour says`);
     return `<span class="as-task-tally is-${band}" data-as-qtally="${esc(money)}" data-as-qtally-sessions="${priced}" data-as-qtally-state="${band}"${
       done ? " data-as-qtally-fixed" : ""
     } title="${esc(why)}">${esc(done ? money : `${money} so far`)}</span>`;

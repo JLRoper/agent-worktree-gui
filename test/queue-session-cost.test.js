@@ -37,19 +37,25 @@ const esc = (s) =>
 // against "$9.2", and a figure under a cent keeps reading "<$0.01" rather than "free".
 const fmtUsd = new Function(`${sliceBetween(app, "function fmtUsd(usd) {", "// What this session has spent", "public/app.js")}; return fmtUsd;`)();
 
-const build = () => {
+const build = (settings = { taskPriceLimitUsd: 10 }) => {
+  // THE PRICE LIMIT IS A SETTING NOW (queue row 1322), so the renderer reads `state.settings.taskPriceLimitUsd` where it
+  // decides the chip's band. The sliced region is built inside a `new Function`, so the page's `state` has to be handed
+  // in there the way `esc` and `fmtUsd` already are; the object is returned so a case can clear the limit without
+  // rebuilding. 10 is the default a panel that has never saved the setting serves, which is what these cases pin.
+  const state = { settings: { ...settings } };
   const api = new Function(
     "esc",
     "fmtUsd",
     "assistantIds",
     "sessionById",
     "assistantThreadName",
+    "state",
     `${region}
 return { taskCardHtml, queueTaskTally, queueSessionCostHtml, queueSessionTokens, queueSessionTook };`,
-  )(esc, fmtUsd, () => ["assistant-3"], (id) => ({ id, name: `Assistant ${id}` }), (t) => t);
+  )(esc, fmtUsd, () => ["assistant-3"], (id) => ({ id, name: `Assistant ${id}` }), (t) => t, state);
   const full = (row, jobs = new Map(), own = "assistant-3") => api.taskCardHtml(row, "full", { own, jobs });
   const compact = (row, jobs = new Map(), own = "assistant-3") => api.taskCardHtml(row, "compact", { own, jobs });
-  return { ...api, full, compact };
+  return { ...api, state, full, compact };
 };
 
 // ONE SESSION'S RECORD, exactly as GET /api/jobs serves it: job 45bf7e2b, measured 2026-12-19 off the live store
@@ -224,6 +230,43 @@ test("one session counted once, however many times the thread list names it", ()
   assert.match(twice, /data-as-qtally-sessions="1"/);
 });
 
+test("the price limit is the panel SETTING, so the same sum changes band when the reader moves it", () => {
+  // Queue row 1322. One task, one priced session ($9.18), four limits: 20 puts the sum under half, 10 (the default) in
+  // the amber band, 5 over it, and 0 or an empty value means NO limit. The chip's own figure never moves, so the band is
+  // the only thing under test, and it is read from `state.settings.taskPriceLimitUsd` rather than from a constant in the
+  // renderer: a hard-coded 10 would answer "close" to all four.
+  const jobs = new Map([["panel-assistant-3", measuredDone()]]);
+  const one = task({ threads: ["panel-assistant-3"], thread: "panel-assistant-3" });
+  const bandAt = (limit) => {
+    const b = build(limit === undefined ? {} : { taskPriceLimitUsd: limit });
+    const div = b.queueTaskTally(one, "assistant-3", jobs, one.threads);
+    return { div, state: (div.match(/data-as-qtally-state="([a-z]+)"/) || [])[1] || "" };
+  };
+  assert.equal(bandAt(20).state, "under", "$9.18 is under half of a $20 limit");
+  assert.equal(bandAt(10).state, "close", "$9.18 is over half of the default $10, and under it");
+  assert.equal(bandAt(5).state, "over", "$9.18 is over a $5 limit");
+  assert.equal(bandAt(9.175828).state, "over", "exactly the limit is red, never amber (the record sums to 9.175828, printed $9.18)");
+  for (const cleared of [0, "", null]) {
+    const m = bandAt(cleared);
+    assert.equal(m.state, "unlimited", `${JSON.stringify(cleared)} means NO limit`);
+    assert.match(m.div, /class="as-task-tally is-unlimited"/);
+    assert.match(titleOf(m.div), /no price limit is set/, "the hover says plainly that nothing is limited");
+    assert.doesNotMatch(titleOf(m.div), /price limit of|under half|over half/, "and does not claim a band it is not in");
+  }
+  // A page that has not received the settings payload yet falls back to the panel's own default rather than to a colour
+  // nobody set: the band is the same as the served 10.
+  assert.equal(bandAt(undefined).state, "close", "an absent key is the panel's default of 10");
+});
+
+test("a card with nothing priced draws nothing at all, with a limit or with none", () => {
+  const withLimit = build();
+  const none = build({ taskPriceLimitUsd: 0 });
+  for (const b of [withLimit, none]) {
+    assert.equal(b.queueTaskTally(task({ threads: ["wtgui-none"] }), "assistant-3", new Map(), ["wtgui-none"]), "");
+    assert.doesNotMatch(b.full(task({ threads: ["wtgui-none"], thread: "wtgui-none" }), new Map()), /as-task-tally/);
+  }
+});
+
 test("a task with no priced session yet shows no tally at all, not $0.00", () => {
   const { queueTaskTally, full } = build();
   assert.equal(queueTaskTally(task({ threads: ["wtgui-none"] }), "assistant-3", new Map(), ["wtgui-none"]), "");
@@ -257,6 +300,10 @@ test("the two new classes are styled by the queue sheet, and the sheet is the on
   for (const [state, ink] of [["is-under", "#7ee787"], ["is-close", "#f0c674"], ["is-over", "#ff9c94"]]) {
     assert.match(css, new RegExp(`\\.as-qpane \\.as-task-tally\\.${state} \\{[^}]*color: ${ink};`), `the ${state} chip carries ${ink}`);
   }
+  // NO LIMIT IS A FOURTH STATE, AND IT IS NOT ONE OF THE THREE (queue row 1322): its own rule, in the panel's neutral
+  // tokens, and neither of the warning colours.
+  assert.match(css, /\.as-qpane \.as-task-tally\.is-unlimited \{[^}]*color: var\(--dim\);[^}]*background: var\(--panel-2\);[^}]*border-color: var\(--line\);/);
+  assert.doesNotMatch(css, /\.as-qpane \.as-task-tally\.is-unlimited \{[^}]*(#7ee787|#f0c674|#ff9c94)/, "neither green, amber nor red");
   const index = read("../public/index.html");
   assert.match(index, /\/queue\.css/, "public/queue.css is linked by the page the card is drawn in");
 });

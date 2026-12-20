@@ -433,6 +433,11 @@ function applySnapshotPanes(data) {
   // without waiting for a full board render.
   paintPushPermissions();
   syncPushControls();
+  // The task card's price limit (queue row 1322) rides every snapshot for the same reason the push controls do: the box
+  // and the sentence under it are drawn from `state.settings`, and a tab that opened before the reader moved the limit
+  // has to show the number the cards are coloured against. It is not painted from app.js's boot block because
+  // public/app.js is a LANE this row shares, and this hook reaches the same first paint (`applySnapshotPanes`).
+  paintTaskPriceLimitSetting();
   // The folders list is drawn from `settings`, which every snapshot carries: repaint only when the list actually
   // moved (a settings write in another tab, a hand-edited config), so a board ticking every few seconds does not
   // rebuild the rows — or stat the folders — for nothing.
@@ -957,6 +962,9 @@ function applySettings(settings) {
   paintChartColumns();
   paintScanRoots();
   paintCollapseAfterSetting();
+  // The task card's price limit (queue row 1322) rides the same snapshot and the same event: a save in another tab, or a
+  // hand-edited config the panel re-broadcasts, has to move this box and recolour every open card without a reload.
+  paintTaskPriceLimitSetting();
   // The two live-tree caps ride the same snapshot: a save in another tab, or a hand-edited config the panel
   // re-broadcasts, must move the boxes on this one without a reload.
   paintTreeCapSettings();
@@ -967,3 +975,101 @@ function applySettings(settings) {
   if ((state.settings.hiddenColumns || []).join(",") !== colsBefore) renderAll();
 }
 
+// ---- the task card's price limit (queue row 1322) --------------------------------------------------------------
+//
+// The number a task card's total is coloured against. It is a PANEL setting, not a browser one: it lives in this
+// panel's config.json (POST /api/settings/task-price-limit), so it survives a restart and applies to every browser, and
+// the card reads it where the chip's band is decided (public/board/queue-row.js) rather than keeping a second copy of
+// the figure. Ten dollars is the server's default (TASK_PRICE_LIMIT_USD_DEFAULT), which is what the card coloured
+// against before this setting existed, so a panel nobody has touched draws exactly what it drew before.
+//
+// ZERO OR EMPTY IS NO LIMIT, and the row says so in words rather than only by an empty box: the preview under it names
+// the neutral colour the chip will draw and says nothing is marked. That sentence is the reader's, so it is on the
+// page; the box's title carries the rest.
+const TASK_PRICE_LIMIT_MAX_UI = 100000;
+
+function taskPriceLimitStored() {
+  const raw = state.settings?.taskPriceLimitUsd;
+  if (raw === null || raw === "") return 0;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.min(TASK_PRICE_LIMIT_MAX_UI, n) : 10;
+}
+
+function taskPriceLimitSentence(usd) {
+  const n = Number(usd);
+  if (!Number.isFinite(n) || n <= 0) {
+    return "no limit: every task's total is drawn NEUTRAL, and nothing is marked over or safe";
+  }
+  return `a task's total is green under ${fmtUsd(n / 2)}, amber from there to ${fmtUsd(n)}, red at or over it`;
+}
+
+function paintTaskPriceLimitSetting(note = "", bad = false) {
+  const stored = taskPriceLimitStored();
+  const input = $("task-price-limit");
+  // A rejected save leaves what was typed in the box: snapping back to the stored number reads as "it saved that", when
+  // the save is exactly what failed.
+  if (input && !bad && document.activeElement !== input) input.value = stored > 0 ? String(stored) : "";
+  const preview = $("task-price-limit-preview");
+  if (!preview) return;
+  // The box is only read while the reader is IN it: an unfocused box shows what is saved, and its own (possibly
+  // half-typed) text is what the preview describes while they type. Reading it always would describe an empty box as
+  // "no limit" on every snapshot, which is the state the reader cleared, not the one the panel is in.
+  const focused = Boolean(input && document.activeElement === input);
+  const typed = focused ? String(input.value).trim() : "";
+  const live = Number(typed);
+  const usd = !focused ? stored : typed === "" ? 0 : Number.isFinite(live) && live >= 0 ? Math.min(TASK_PRICE_LIMIT_MAX_UI, live) : stored;
+  const bits = [
+    taskPriceLimitSentence(usd),
+    "set in config.json, so it applies to every browser and survives a restart",
+  ];
+  preview.textContent = bad
+    ? `NOT SAVED - ${note}. config.json still says: ${taskPriceLimitSentence(stored)}.`
+    : note
+      ? `${note} - ${bits.join(" · ")}`
+      : bits.join(" · ");
+  preview.classList.toggle("bad", bad);
+}
+
+async function saveTaskPriceLimitSetting(value) {
+  const raw = String(value ?? "").trim();
+  // An EMPTY box is the reader clearing the limit, so it is sent as 0 rather than as nothing: the route stores the
+  // decision, and the next boot reads no limit rather than the default.
+  const want = raw === "" ? 0 : Number(raw);
+  if (raw !== "" && (!Number.isFinite(want) || want < 0)) {
+    paintTaskPriceLimitSetting(`${JSON.stringify(raw)} is not a number of dollars`, true);
+    return;
+  }
+  const n = Math.min(TASK_PRICE_LIMIT_MAX_UI, want);
+  const preview = $("task-price-limit-preview");
+  if (preview) {
+    preview.textContent = "saving…";
+    preview.classList.remove("bad");
+  }
+  try {
+    const r = await apiFetch(
+      "/api/settings/task-price-limit",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usd: n }),
+      },
+      { timeoutMs: 10000 },
+    );
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    state.settings.taskPriceLimitUsd = Number.isFinite(Number(d.usd)) ? Number(d.usd) : n;
+    paintTaskPriceLimitSetting(taskPriceLimitSentence(state.settings.taskPriceLimitUsd));
+    // THE CARD'S COLOUR IS DECIDED ON THE PAGE, so the pane is redrawn from the new number at once: a save that only
+    // moved state would leave every open card wearing the band the old limit gave it until the next poll.
+    if (typeof renderAssistantQueue === "function") renderAssistantQueue();
+    showBanner(
+      Number(state.settings.taskPriceLimitUsd) > 0
+        ? `task price limit: ${fmtUsd(Number(state.settings.taskPriceLimitUsd))}`
+        : "task price limit: none - a task card's total is drawn neutral",
+    );
+  } catch (err) {
+    paintTaskPriceLimitSetting(String((err && err.message) || err), true);
+  }
+}
+
+$("task-price-limit")?.addEventListener("change", (e) => void saveTaskPriceLimitSetting(e.target.value));

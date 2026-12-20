@@ -555,6 +555,27 @@ function chartTopCountFrom(value) {
   return Math.min(CHART_TOP_MAX, Math.round(n));
 }
 
+// THE TASK CARD'S PRICE LIMIT (queue row 1322). It is a SETTING now, not a constant: the total on a queue card is
+// coloured against this number, and a warning that fires at a figure the reader cannot move is a warning they cannot
+// calibrate - ten dollars is right for a quick row and wrong for a landing, so the colour stopped meaning anything on
+// exactly the expensive cards it was built for. This module OWNS the number and its stated default; the chip reads it
+// from the settings payload where its colour is decided (public/board/queue-row.js) and keeps no copy of it.
+//
+// ZERO OR EMPTY MEANS NO LIMIT, and that is a real answer rather than a missing one: the card still draws its total, in
+// the neutral colour, and its hover says nothing is limited - never the red of a breach and never the green of a safe
+// one. The key being ABSENT is the default, which is what keeps a panel that has never touched this row behaving
+// exactly as it did before the row existed. A value that is present but unreadable (and not empty) falls back to the
+// DEFAULT rather than to 0, for the same reason the age threshold does: a typo must never silently remove the warning.
+const TASK_PRICE_LIMIT_USD_DEFAULT = 10;
+const TASK_PRICE_LIMIT_USD_MAX = 100000;
+function taskPriceLimitUsdFrom(value) {
+  if (value === undefined) return TASK_PRICE_LIMIT_USD_DEFAULT;
+  if (value === null || value === "") return 0;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return TASK_PRICE_LIMIT_USD_DEFAULT;
+  return Math.min(TASK_PRICE_LIMIT_USD_MAX, Math.round(n * 100) / 100);
+}
+
 // How long a parent the reader collapsed stays a decision about everything under it before the page writes every
 // card inside into its remembered fold set (Settings → Board → Collapse cascade). 0 disables the cascade. An
 // unreadable value falls back to the DEFAULT rather than to 0, for the same reason the age threshold does: a typo
@@ -782,6 +803,10 @@ async function loadConfig() {
   // `hideOlderThanDays` is NOT read: a file that still carries it keeps to the default (or its own chartTopCount),
   // never to "0", and the settings sentence names the ignored key so the reader can delete it.
   cfg.chartTopCount = chartTopCountFrom(cfg.chartTopCount);
+  // The task card's price limit, in dollars (Settings > Cards). An absent key keeps today's ten; 0 or empty means NO
+  // limit at all, which the card draws neutral. The same normaliser the save route uses, so the number in force after a
+  // restart is the number the route stored.
+  cfg.taskPriceLimitUsd = taskPriceLimitUsdFrom(cfg.taskPriceLimitUsd);
   // THE TWO LIVE-TREE CAPS (Settings > Board). The compiled numbers are the defaults; a stored value in config.json is
   // the reader's own. A hand-edited value that is not a whole number in range falls back to the default rather than to
   // 0, for the same reason the age threshold does: a typo must never stop every cut, and it must never remove the cap.
@@ -4087,6 +4112,12 @@ const settingsOut = () => ({
   // opened before the number moved has to agree with the file. `hideOlderDaysIgnored` is the retired age key's
   // presence, so the settings sentence can name it instead of ignoring the reader's file in silence.
   chartTopCount: config.chartTopCount,
+  // THE TASK CARD'S PRICE LIMIT (queue row 1322), in dollars: the figure the card's total is coloured against, READ by
+  // the renderer where the chip's band is decided (public/board/queue-row.js) rather than copied into it. It travels
+  // with every snapshot because a tab opened before the reader moved it has to colour the same total the file does.
+  // 0 means NO limit: the chip then draws NEUTRAL and its hover says nothing is limited. The default is 10
+  // (TASK_PRICE_LIMIT_USD_DEFAULT), which is what every card coloured against before this setting existed.
+  taskPriceLimitUsd: config.taskPriceLimitUsd,
   hideOlderDaysIgnored: config.hideOlderDaysIgnored === true,
   // The two live-tree caps a SPAWN is refused on (Settings > Board). They travel with every snapshot for the same
   // reason the collapse cascade does: the page paints the numbers and says which cap would refuse a cut, and a tab
@@ -4253,7 +4284,7 @@ PREFIX_MOUNTS.push({
     dropBoardText,
     pushKindOf, setProjectPushSetting, setRepoPushSetting,
     readScanRootsBody, scanRootsOut, applyScanRoots,
-    chartTopCountFrom, collapseAfterSecondsFrom, rebuildPool,
+    chartTopCountFrom, collapseAfterSecondsFrom, taskPriceLimitUsdFrom, rebuildPool,
     CONFIG_PATH, HERE, DEFAULT_SCAN_ROOT,
     sendJson, readBody, authorised,
   }),
