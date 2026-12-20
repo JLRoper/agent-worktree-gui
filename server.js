@@ -1302,6 +1302,13 @@ const READ_CACHE_ROUTES = {
   "/api/thinking": 500,
   // An open result burst, read on demand from the same store (public/board/console-stream.js).
   "/api/tool-results": 500,
+  // ONE WORKTREE'S TODO LIST (queue row 1300). The board's snapshot used to carry all 4,960 items and their journals -
+  // 1.7 MB of a 7.4 MB payload - and the row draws one line of it: the oldest open item and a count. The strip's
+  // unfold is the only reader of the rest, so it asks here, once per expand, and a repeat expand inside the window
+  // costs a stringify rather than a walk of the store. Safe to answer twice because every write to the store - the
+  // reader's POST, the assistant's line, a worker's harvest - is a write on this process, and a non-GET clears every
+  // entry above (`readCache.noteWrite()`), so a press can never be answered with the list from before it.
+  "/api/todos": 1000,
 };
 const readCache = createReadCache({ routes: READ_CACHE_ROUTES, log: (line) => log(line) });
 
@@ -5472,9 +5479,12 @@ function withRefreshJournal(snap) {
   return snap;
 }
 
-// The list travels with the snapshot the way a description does: the row carries the counts, the OLDEST incomplete
-// item (the one thing the collapsed strip reads) and the items themselves. A tree with no list carries no `todo`
-// field at all, so the section is simply absent rather than an empty box.
+// The list travels with the snapshot the way a description does, but only its CHEAP HALF (queue row 1300). The row
+// draws the counts and the OLDEST open item - one line, folded - and it is the unfolded strip that reads the items and
+// the journal. Sending both copies put 1,059,832 bytes of items and 516,633 bytes of journal on every poll of a 7.4 MB
+// payload (measured on the live panel before this cut, 497 lists over 699 worktrees), so the snapshot carries the
+// summary and the two lengths, and GET /api/todos?project=&path= answers the list itself when a strip is unfolded.
+// A tree with no list carries no `todo` field at all, so the section is simply absent rather than an empty box.
 function withTodos(snap) {
   for (const project of snap.projects || []) {
     for (const row of project.worktrees || []) {
@@ -5483,10 +5493,26 @@ function withTodos(snap) {
         delete row.todo;
         continue;
       }
-      row.todo = rec;
+      row.todo = todoRow(rec);
     }
   }
   return snap;
+}
+
+// What a row keeps of its list: everything but the items and the journal, with their lengths said out loud so a page
+// that has not unfolded the strip can still say how much it is not drawing. `itemsOmitted` is what the unfolded read
+// will bring; `journalOmitted` is the same for the journal lines.
+//
+// `sig` is the strip's freshness key: the counts and the oldest open item's own stamp, which every save moves (an add
+// raises the total, a DONE/DOING/DROP moves a count or the oldest id, an edit moves the item's `at`). A page that has
+// unfolded the strip compares the sig it read the list at against this one, so a list that moved under an open strip is
+// read again instead of being drawn as if nothing had.
+function todoRow(rec) {
+  if (!rec || typeof rec !== "object") return rec;
+  const { items = [], journal = [], ...rest } = rec;
+  const oldest = rec.oldest || null;
+  const sig = [rec.total, rec.done, rec.dropped, rec.doing, oldest ? `${oldest.id}:${oldest.status}:${oldest.at || ""}` : "-"].join("|");
+  return { ...rest, itemsOmitted: items.length, journalOmitted: journal.length, sig };
 }
 
 // The review lane travels with the snapshot the same way: the row carries its delivery - summary, report path,
