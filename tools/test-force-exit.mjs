@@ -1,4 +1,4 @@
-// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE FIVE THAT MAY NOT.
+// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE SIX THAT MAY NOT.
 //
 // WHY IT IS A SEPARATE MODULE. Two runners ask this question - `tools/test-batches.mjs` (the landing gate) and
 // `tools/test-changed.mjs` (the focused gate a worker runs while it works) - and a second copy of the exception list
@@ -12,7 +12,7 @@
 // the same shape (docs/reports/npm-test-stall-2026-11-28.html). `--test-force-exit` makes the runner stop when the
 // tests are done rather than when the handles are.
 //
-// WHY THESE FIVE ARE REFUSED IT. On Node 26 on Windows the flag races the async close of a file that closes a raw
+// WHY THESE SIX ARE REFUSED IT. On Node 26 on Windows the flag races the async close of a file that closes a raw
 // HTTP server or the panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is
 // reported failed (2026-11-30). Those files close their own handles and exit normally, so they run in the same gate
 // WITHOUT the flag; every other file takes it. The set is by path because that is what the flag is decided on, before
@@ -35,12 +35,25 @@
 // which neither test stopped; the file stops it now, in both tests that build a store. That is not the same as naming
 // the cause of a libuv assertion nobody has reproduced, so the file stays OUT of this set until a crash is
 // measured, and a run of it that crashes is evidence to reopen row 1255 rather than to edit this list.
+//
+// `test/assistant-role-restart.test.js` was MEASURED into the list (row 1325): its last case boots a real sandbox panel
+// (`startPanel({})`, tools/panel-testkit.mjs spawns server.js on three pipes) and the forced exit races those pipes
+// exactly as it did for maintenance. The measurement is the shape row 1249 used - the subject FIRST in an argv longer
+// than the concurrency, seven panel-booting neighbours around it, `--test-concurrency=8 --test-force-exit`, 20 runs:
+// run 3 aborted with `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94`, exit 1,
+// 76 pass and 2 file-level fails with every case green, and run 18 answered 75 pass 1 fail with no abort at all (the
+// fixture's teardown, repaired in the same landing: its `rm` was registered BEFORE the hook that clears the timers,
+// and the pick arms a 400 ms debounced write). The other 18 runs were clean, and the file ALONE with the flag was
+// clean too - the abort needs the load. Without the flag the same file exits on its own in about 2 s (4 of 4), so
+// nothing is held; the bank of runs without the flag, and its counts, are in
+// docs/reports/flake-diagnosis-3.31.12-2026-12-20.html.
 export const NO_FORCE_EXIT = new Set([
   "test/prompt-budget.test.js",
   "test/skills.test.js",
   "test/todo-tail.test.js",
   "test/interactive-traffic.test.js",
   "test/maintenance.test.js",
+  "test/assistant-role-restart.test.js",
 ]);
 
 // The split, in the selector's order so a run's files stay where the plan put them. A path outside `test/` cannot be

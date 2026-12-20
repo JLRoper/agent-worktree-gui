@@ -324,6 +324,13 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
 
   // The scanner's own rows, before any sweep: the detector reads THESE, so a sweep asked for before they exist is the
   // race tools/verify-collisions.mjs documents rather than a finding about the chips.
+  //
+  // THE BOUND IS THE BOOT SCAN'S, AND IT WAS 60 s (row 1325). Measured on a loaded box - an 8-way test batch
+  // beside this gate - the panel was up at 01:20:52 and the third tree was on the board 20 to 25 s later, and one
+  // sweep after that cost 40 s of its own; a wait of 60 s is a 2.5x margin on a boot scan whose cost is the
+  // host's, and it THROWS rather than failing a check, so a slow box read as a broken gate with no tally. 180 s
+  // is the bound settleRows already gives the same scan; the wait is unchanged and still on the page's state.
+  const openedAt = Date.now();
   await page.waitForFunction(
     () => {
       try {
@@ -333,19 +340,45 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
       }
     },
     null,
-    { timeout: 60_000 },
+    { timeout: 180_000 },
   );
   const swept = async () => {
     const r = await fetch(`${panel.base}/api/collisions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "sweep" }) });
     return { status: r.status, body: await r.json().catch(() => null) };
   };
+  // THE WAIT IS ON THE SCAN, NOT ON A COUNT OF SWEEPS (row 1325). A sweep is a pure read over the rows the boot scan
+  // wrote, so a sweep that runs before that scan has landed sees nothing - and the loop here gave the scan a budget
+  // of THIRTY TRIES, a clock rather than a state. Measured on a loaded box (2026-12-20, an 8-way test batch and this
+  // page's own load together): the block from the panel's boot to the first detected pair took 62 s, already twice
+  // that loop's whole bound, so a scan a little slower than this one reds the check below on a panel that is doing
+  // nothing wrong. The bound is now the one settleRows gives the same scan (180 s), the wait is on the page holding
+  // the three fixture trees, and the message says how many sweeps it took - so a slow box reads as a slow box.
+  const treesOnBoard = () =>
+    page.evaluate((paths) => {
+      const got = new Set([...state.rows.values()].map((r) => String(r.path || "").toLowerCase()));
+      return paths.filter((p) => got.has(String(p).toLowerCase())).length;
+    }, [ONE, TWO, THREE]);
+  const scanDeadline = Date.now() + 180_000;
+  for (let seen = await treesOnBoard(); seen < 3 && Date.now() < scanDeadline; seen = await treesOnBoard()) {
+    await page.waitForTimeout(500);
+  }
+  const boards = await treesOnBoard();
+  console.log(`      scan    ${boards} of 3 trees on the board ${Math.round((Date.now() - openedAt) / 1000)}s after the page opened`);
+  const sweepsAt = Date.now();
   let detected = null;
-  for (let i = 0; i < 30; i += 1) {
+  let sweeps = 0;
+  while (Date.now() < scanDeadline) {
+    sweeps += 1;
     detected = await swept();
     if ((detected.body?.report?.pairs || 0) >= 1) break;
     await page.waitForTimeout(1000);
   }
-  ok("the sweep found the two dirty trees' pair, beside the worker's reported one", (detected.body?.report?.pairs || 0) >= 1, `pairs ${detected.body?.report?.pairs}`);
+  const sweptMs = Date.now() - sweepsAt;
+  ok(
+    "the sweep found the two dirty trees' pair, beside the worker's reported one",
+    (detected.body?.report?.pairs || 0) >= 1,
+    `pairs ${detected.body?.report?.pairs} after ${sweeps} sweep(s) in ${Math.round(sweptMs / 1000)}s, ${boards} of 3 trees on the board`,
+  );
   // The panel's own pass hands a detected pair over on a LATER sweep, at least COLLISION_PASS_MS after the first -
   // the same two-tick rule tools/verify-collisions.mjs drives, so the pair is the reader's and not auto-settled.
   await page.waitForTimeout(COLLISION_PASS_MS + 600);

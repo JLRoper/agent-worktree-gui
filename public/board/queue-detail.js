@@ -415,17 +415,19 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const list = Array.isArray(t.threads) && t.threads.length ? t.threads.filter(Boolean) : t.thread ? [t.thread] : [];
     const current = cardRunThread(t, list);
     // THE HEAD, one piece of markup for both modes: the marker, the id, the state in a word, and the TITLE.
-    // Queue row 1284 moved the title up here, immediately after the status chip. Queue row 1290 made the head a BLOCK
-    // whose identity pieces float left (public/queue.css), so the title's first line starts beside them and every later
-    // line starts at the card body's content-left edge: the column under the mark, the #id and the state chip is used by
-    // the wrap instead of staying dead. THE PRESSES DO NOT MOVE - they are the card's own actions column
+    // Queue row 1284 moved the title up here, immediately after the status chip. Queue row 1302 makes it ONE LINE: the
+    // head is a flex row (public/queue.css) whose three identity pieces are `flex: none`, and the title is the row's one
+    // flexible item with `min-width: 0`, no wrap, hidden overflow and an ellipsis, so the ellipsis lands where the width
+    // runs out and moves out as the card widens. THE PRESSES DO NOT MOVE - they are the card's own actions column
     // (.as-task-actions, a sibling of the body), which never shrinks, so the title takes the squeeze and never the
-    // buttons. The two modes differ only in CSS: the compact card (the Initiatives tab's fold) cuts the title to one
-    // line, where the full card's wraps as many lines as it needs.
+    // buttons. The two modes differ only in their own rules: the compact card cuts the title the same single line.
     // Every chip stays on the meta line under the head (queue row 978), so the head is identity, state and title.
-    // The whole title is in title= either way; nothing here truncates the text, so a copy takes the title the queue
-    // holds.
-    const titleHtml = `<span class="as-task-title" title="${esc(t.title)}">${esc(t.title)}</span>`;
+    // The whole title is on the element's own native title= (hover) AND on aria-label= with the same text, so hover and
+    // assistive technology both get it whole; nothing here truncates the text, so a copy takes the title the queue holds.
+    // ROW 1302 NEEDED A SIXTH FILE FOR THE aria-label=: test/assistant-queue-ui.test.js:571 anchored the span's exact
+    // attribute sequence (`class`, then `title`, then `>`) and refused a second attribute. The reader widened the row by
+    // that one assertion line rather than lose the attribute, and the markup pin now carries both.
+    const titleHtml = `<span class="as-task-title" title="${esc(t.title)}" aria-label="${esc(t.title)}">${esc(t.title)}</span>`;
     const headHtml = (chips) => `<div class="as-task-head">
               <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>

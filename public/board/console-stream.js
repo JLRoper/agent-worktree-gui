@@ -89,7 +89,64 @@ function endWaitRows(lines, { block = null, now = Date.now() } = {}) {
 // what is DRAWN is the section, not the whole block. While thought is still arriving the row carries its own
 // "thinking" mark INSIDE the console output, with the age the card's clock ticks from the block's `at` - a reader
 // looking at the stream can tell a thought still being written from one that has finished.
-const thinkOpenRows = new Set(); // lid -> the reader opened this thought
+const thinkOpenRows = new Set(); // lid -> the reader opened this thought (or the third position opened it as it arrived)
+const thinkSeen = new Set(); // lid -> this row has been drawn once already; a lid absent from here has just ARRIVED
+const thinkAutoOpened = new Set(); // lid -> the THIRD POSITION opened this row, so leaving it closes the row again
+
+// ---- the third position: a thought that arrives opens itself ----------------------------------------------------
+// The card's brain control cycles off, folded and auto (public/turns.js). In the third position a thought that
+// arrives AFTER the press opens by itself and stays open; the thoughts that were already on the card stay exactly as
+// they are, which is what the press writes in here (markThinkRowsSeen).
+//
+// ARRIVAL IS THE FIRST FIT OF A ROW, and the two exclusions are the whole rule:
+//   - a row built OFF-PAGE is a batch paint - a card drawn from markup, a store read, the first paint after a reload
+//     - so it is the card's history and is never opened by this state, however new its `at` looks;
+//   - a lid already seen is not new: a repaint, a delta, the 1200 ms sweep and a card rebuild all re-fit rows that
+//     were there before, and none of them may move a row.
+// What it opens lands in thinkOpenRows, THE same record a press writes, so the rest of the file needs no new case:
+// a hand collapse of that row deletes its lid from the set and the row stays shut, and every repaint draws it shut.
+function thinkThreadOf(node) {
+  const card = node && node.closest ? node.closest(".job[data-thread]") : null;
+  return card ? String(card.dataset.thread || "") : "";
+}
+
+function noteThinkArrival(row) {
+  const lid = String(row?.dataset?.lid || "");
+  if (!lid || thinkSeen.has(lid)) return false;
+  thinkSeen.add(lid);
+  // Not on the page yet: a card (or a console) being built. History, not an arrival.
+  if (!row.isConnected) return false;
+  const thread = thinkThreadOf(row);
+  if (!thread || typeof thinkingAuto !== "function" || !thinkingAuto(thread)) return false;
+  thinkOpenRows.add(lid);
+  thinkAutoOpened.add(lid);
+  return true;
+}
+
+// Leaving the third position closes what IT opened, and nothing else: folded means every row folded, so a thought the
+// position opened as it arrived cannot still stand open under it. A row the READER opened is a different lid in the
+// same record and is left where it is, which is the behaviour the two-state switch always had.
+function leaveThinkAuto() {
+  let n = 0;
+  for (const lid of thinkAutoOpened) if (thinkOpenRows.delete(lid)) n += 1;
+  thinkAutoOpened.clear();
+  return n;
+}
+
+// Every thought this card already draws, recorded as seen: the press into the third position takes this snapshot so
+// the press never opens the back catalogue, and nothing already on the card moves when it lands.
+function markThinkRowsSeen(root) {
+  const rows = root && root.querySelectorAll ? root.querySelectorAll(".jl-think[data-think-row]") : [];
+  let n = 0;
+  for (const row of rows) {
+    const lid = String(row.dataset?.lid || "");
+    if (lid && !thinkSeen.has(lid)) {
+      thinkSeen.add(lid);
+      n += 1;
+    }
+  }
+  return n;
+}
 
 function thinkLid(at) {
   return `think:${Number(at) || 0}`;
@@ -287,6 +344,12 @@ function fitThinkRow(row) {
   if (!row || !row.dataset || !row.dataset.thinkRow) return false;
   const box = row.querySelector(":scope > .think-text");
   if (!box) return false;
+  // A row fitted for the first time on the page is a thought that has just ARRIVED: in the card's third position it
+  // opens itself here, before the open state is read, so the row that lands is the row that is drawn open.
+  if (noteThinkArrival(row)) {
+    row.classList.add("is-open");
+    row.setAttribute("aria-expanded", "true");
+  }
   watchThinkOpen(row);
   const full = String(row.dataset.ltext ?? "");
   const open = row.classList.contains("is-open");
@@ -371,10 +434,11 @@ function patchThinkRow(el, l) {
   // The row's high-water mark is the SOURCE, not the summary: `_drawn` is what drawRowText compares and appends from,
   // and a patch and a paint are two writers of one row that must agree about what has already been drawn.
   el._drawn = text;
-  // A streamed delta NEVER decides whether the row is open. The reader's press owns `is-open` (app.js) and
-  // thinkOpenRows is its record, so a row the reader opened stays open with no class write per token, and a row they
-  // left folded cannot be opened by words arriving. The compare is a repair for a row a paint left out of step, and
-  // it writes nothing in the steady state.
+  // A streamed delta NEVER decides whether the row is open, and neither does a repaint. `is-open` belongs to the
+  // record in thinkOpenRows: the reader's press writes it (app.js), the card's third position writes it when a
+  // thought arrives (noteThinkArrival), and a press that closed a row deletes the lid again, so a row the reader left
+  // shut stays shut through every delta. The compare is a repair for a row a paint left out of step, and it writes
+  // nothing in the steady state.
   const open = thinkOpenRows.has(lid);
   if (el.classList.contains("is-open") !== open) {
     el.classList.toggle("is-open", open);
