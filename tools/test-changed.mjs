@@ -12,6 +12,12 @@
 // the same mapping the suite already encodes, read out of the tests themselves instead of a hand-kept table that
 // would drift. The text match tries the repo-relative path and the bare file name, at least six characters.
 //
+// THE CHANGED TEST ITSELF IS IN THE SET. A test rarely writes its own path, so the text rule cannot see it, and
+// nothing imports a test, so the import rule has nothing to walk: a diff touching only `test/settle-wake.test.js`
+// selected an empty set, printed "no test names or imports any of them" and exited 0 - a green gate that never ran
+// the test the diff changed (row 1339). The selector's SELF rule puts a changed test file in the set first, and its
+// count is printed beside the other two, so a test-only diff is deliberately one file rather than accidentally none.
+//
 // ...and every test whose import chain REACHES a changed module, because a test of a module that imports the changed
 // one never spells the changed path out. That rule was added on evidence: replayed against the last ten merged
 // landings on origin/main, the text rule caught every DIRECT importer (0 missed in all ten - a direct import names
@@ -61,7 +67,7 @@ import path from "node:path";
 import { testConcurrency } from "./test-concurrency.mjs";
 import { splitForceExit } from "./test-force-exit.mjs";
 import { isAlive, killTree, reapOrphans } from "./test-processes.mjs";
-import { selectTests } from "./test-select.mjs";
+import { changedPaths, selectTests } from "./test-select.mjs";
 import { ARGV_LIMIT, argvChars, planRuns } from "./test-runs.mjs";
 import { landingGates } from "./landing-gates.mjs";
 
@@ -160,15 +166,12 @@ if (all) {
 }
 
 // The diff a push would carry: committed since the merge base, plus whatever is staged or dirty in the tree. The
-// second half matters because a turn usually asks this question BEFORE it commits.
+// second half matters because a turn usually asks this question BEFORE it commits. The parsing rule (status column,
+// `old -> new` for a rename) lives in the selector beside the rules that read its answer, so both commands see one
+// list of paths.
 const mergeBase = git("merge-base", base, "HEAD") || base;
 const changed = new Set(
-  [git("diff", "--name-only", mergeBase), git("diff", "--name-only", "--cached"), git("status", "--porcelain")]
-    .join("\n")
-    .split("\n")
-    .map((line) => line.replace(/^\s*[AMD?]{1,2}\s+/, "").trim())
-    .filter(Boolean)
-    .map((p) => p.replace(/\\/g, "/")),
+  changedPaths([git("diff", "--name-only", mergeBase), git("diff", "--name-only", "--cached"), git("status", "--porcelain")]),
 );
 
 if (!changed.size) {
@@ -176,9 +179,9 @@ if (!changed.size) {
   process.exit(0);
 }
 
-// The mapping itself lives in tools/test-select.mjs: the text mention, then the import chain. One call, so this
-// command and `test:module` cannot disagree about what "the set" means.
-const { picked, byText, byImport } = selectTests({ root, changed: [...changed] });
+// The mapping itself lives in tools/test-select.mjs: the changed test itself, then the text mention, then the import
+// chain. One call, so this command and `test:module` cannot disagree about what "the set" means.
+const { picked, bySelf, byText, byImport } = selectTests({ root, changed: [...changed] });
 
 const shown = new Set(changed);
 console.log(`test:changed - ${shown.size} changed file${shown.size === 1 ? "" : "s"} against ${base}:`);
@@ -189,12 +192,13 @@ if (!picked.length) {
   process.exit(0);
 }
 const byImportOnly = byImport;
+const parts = [`${byText} by name`, `${byImportOnly} by import`];
+if (bySelf) parts.unshift(`${bySelf} is the diff's own test${bySelf === 1 ? "" : "s"}`);
 console.log(
-  `test:changed - ${picked.length} test file${picked.length === 1 ? "" : "s"} name or import the diff ` +
-    `(${byText} by name, ${byImportOnly} by import):`,
+  `test:changed - ${picked.length} test file${picked.length === 1 ? "" : "s"} selected (${parts.join(", ")}):`,
 );
 for (const { file, how, because } of picked) {
-  console.log(`  ${file}  (${how === "import" ? "imports" : "names"} ${because})`);
+  console.log(`  ${file}  (${how === "self" ? "is" : how === "import" ? "imports" : "names"} ${because})`);
 }
 
 // The runs the set needs, printed for `--list` and used by run(): one place decides what "the set" costs and how it
