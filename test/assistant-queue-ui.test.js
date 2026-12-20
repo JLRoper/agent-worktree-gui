@@ -567,8 +567,9 @@ test("the full card's head carries the title on its first row, and the chips a m
   assert.equal(head.includes("as-task-budget"), false, "the budget is not on the head line");
   assert.equal((head.match(/as-task-state\b/g) || []).length, 1, "exactly ONE primary state chip");
   assert.ok(head.includes('<b class="mono">#7</b>'), "the row number stays on the head");
-  // The title is the head's LAST item and starts immediately after the state chip, with the whole title in title=.
-  assert.match(head, /class="as-task-state is-queued"[^>]*>queued<\/span>[\s\S]*<span class="as-task-title" title="a title long enough[^"]*">a title long enough/, "the title follows the status chip");
+  // The title is the head's LAST item and starts immediately after the state chip, with the whole title in title= and
+  // the same text on aria-label= (queue row 1302: the hover and the screen reader both get it whole).
+  assert.match(head, /class="as-task-state is-queued"[^>]*>queued<\/span>[\s\S]*<span class="as-task-title" title="a title long enough[^"]*" aria-label="a title long enough[^"]*">a title long enough/, "the title follows the status chip");
   assert.equal((head.match(/as-task-title/g) || []).length, 1, "the head draws the title once");
   // The body's next block is the meta line: the title has no second copy on a line of its own.
   assert.match(html, /<\/div>\s*<div class="as-task-meta-line">/, "the meta line follows the head");

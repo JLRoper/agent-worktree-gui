@@ -88,8 +88,8 @@
    remaining width, `min-width: 0` lets it go under its own content width instead of pushing the row sideways,
    `white-space: nowrap` keeps it on one line, and `overflow: hidden` with `text-overflow: ellipsis` puts the ellipsis
    exactly where the width runs out: it moves out as the card widens, and a title that fits draws none. The whole
-   string stays in title= and in the element's own text (the renderer never truncates it), and the text is what a
-   screen reader reads because the ellipsis is a paint effect. 13px and 1.2 line-height are row 978's own type. */
+   string stays in title= and on aria-label= with the same text (the renderer never truncates it), so hover and a
+   screen reader both get it whole. 13px and 1.2 line-height are row 978's own type. */
 .as-qpane .as-task-title { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* THE META LINE (queue row 978). Everything the state word alone cannot say, on one line under the title: the ready
    wait and its distance behind main, the row it waits on, a hold, a question, the tree's own landing (its PR) and the

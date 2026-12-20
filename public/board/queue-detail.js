@@ -422,14 +422,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // (.as-task-actions, a sibling of the body), which never shrinks, so the title takes the squeeze and never the
     // buttons. The two modes differ only in their own rules: the compact card cuts the title the same single line.
     // Every chip stays on the meta line under the head (queue row 978), so the head is identity, state and title.
-    // The whole title is on the element's own native title= (hover) and in its own TEXT, which is what a screen reader
-    // reads: the ellipsis is a paint effect and never removes a character from the DOM, so nothing here truncates the
-    // text and a copy takes the title the queue holds. ROW 1302 ALSO ASKED FOR aria-label= ON THIS SPAN, and the row
-    // stopped at the sixth file that would cost: test/assistant-queue-ui.test.js:571 anchors the span's exact attribute
-    // sequence (`class` then `title` then `>`) and refuses a second attribute, and the row's own lane rule says a sixth
-    // file is reported rather than taken. It is no loss for the reader: a bare span has no role, so an aria-label on it
-    // is not exposed by assistive technology - its TEXT is - and the text is whole here.
-    const titleHtml = `<span class="as-task-title" title="${esc(t.title)}">${esc(t.title)}</span>`;
+    // The whole title is on the element's own native title= (hover) AND on aria-label= with the same text, so hover and
+    // assistive technology both get it whole; nothing here truncates the text, so a copy takes the title the queue holds.
+    // ROW 1302 NEEDED A SIXTH FILE FOR THE aria-label=: test/assistant-queue-ui.test.js:571 anchored the span's exact
+    // attribute sequence (`class`, then `title`, then `>`) and refused a second attribute. The reader widened the row by
+    // that one assertion line rather than lose the attribute, and the markup pin now carries both.
+    const titleHtml = `<span class="as-task-title" title="${esc(t.title)}" aria-label="${esc(t.title)}">${esc(t.title)}</span>`;
     const headHtml = (chips) => `<div class="as-task-head">
               <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>
