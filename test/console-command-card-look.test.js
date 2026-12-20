@@ -31,8 +31,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 import { readStyleSheets } from "./style-sheets.js";
-import { consoleSource } from "../tools/panel-testkit.mjs";
+import { consoleSource, post, startPanel } from "../tools/panel-testkit.mjs";
 
 // The page's module: a classic script over `window`. Loaded the way public/index.html loads it (after the frame).
 globalThis.window = globalThis;
@@ -303,4 +304,160 @@ test("the browser proof is wired the way the repo reads a harness, and its commi
   assert.match(harness, /writeFileSync\(HTML_OUT, scrubString\(reportHtml\(out\)\)\);/);
   // The ledger carries the verdict, not only the pictures.
   assert.match(harness, /out\.verdict = \{ checks, failures, held: checks - failures/);
+});
+
+// A page small enough to drive the applier: `:root`'s style, the store, the one box, and a recorder for the route. The
+// applier block is sliced out of public/settings.js rather than stubbed, so the case runs the code that ships.
+function thoughtPage() {
+  const vars = new Map();
+  const posts = [];
+  let reset = null;
+  const els = {
+    "con-thought-side": { value: "", addEventListener: () => {} },
+    "cmd-look-reset": { addEventListener: (type, fn) => { if (type === "click") reset = fn; } },
+  };
+  const src = read("../public/settings.js");
+  const start = src.indexOf("// ---- the reasoning rows' own side margin (queue row 1308)");
+  assert.ok(start > 0, "the applier block is in public/settings.js");
+  const ctx = vm.createContext({
+    state: { settings: {} },
+    document: {
+      documentElement: {
+        style: {
+          setProperty: (k, v) => vars.set(String(k), String(v)),
+          removeProperty: (k) => vars.delete(String(k)),
+        },
+      },
+      activeElement: null,
+    },
+    $: (id) => els[id],
+    showBanner: () => {},
+    apiFetch: async (route, opts) => {
+      const body = String((opts && opts.body) || "{}");
+      posts.push({ route, body });
+      return { ok: true, json: async () => ({ px: JSON.parse(body).px }) };
+    },
+  });
+  vm.runInContext(src.slice(start), ctx);
+  ctx.vars = vars;
+  ctx.posts = posts;
+  ctx.clickReset = () => reset && reset();
+  return ctx;
+}
+
+// ---- the reasoning rows' own side margin (queue row 1308) -------------------------------------------------------
+//
+// The reader asked for the breathing room around a thinking block to be a SAVED preference like the other margins
+// rather than a number baked into the stylesheet, and for the default to be today's look so nothing changes for anyone
+// who never touches it. Four halves, and this file is the contract for all four:
+//
+//   1. the ROW - a labelled number box in the same group as the card's margins, between Console text side margin and
+//      the card's own use-defaults press, 0 to 60 with no value attribute (the box draws the store);
+//   2. the STYLESHEET - one variable read by the thought row's rule, with the console's margin as the fallback, and the
+//      row's margin written as the DIFFERENCE between the two because the console's box already spends --con-side as
+//      its padding;
+//   3. the SERVER - the default (10), the ceiling (60), the boot normaliser, the published key, and the route that
+//      refuses a value outside the range by name;
+//   4. the APPLIER - no property at all for the default, which is what leaves the row on the console's text margin.
+test("the thought margin is a setting of its own: 10 follows the console's text margin, and the card's press puts it back", async () => {
+  // 1. THE ROW, in the family it joins.
+  const at = html.indexOf('id="con-thought-side"');
+  assert.ok(at > 0, "the thought margin row is in the markup");
+  const row = html.slice(html.lastIndexOf("<label", at), html.indexOf("</label>", at) + "</label>".length);
+  assert.match(row, /<span>Thought side margin /);
+  assert.match(row, /<input id="con-thought-side" type="number" inputmode="numeric" step="1" min="0" max="60">/);
+  assert.doesNotMatch(row, /<input id="con-thought-side"[^>]* value=/, "the box draws the store, not a shipped value");
+  assert.match(row, /10px is the default and is exactly what the thoughts take today/);
+  const display = html.slice(html.indexOf('id="settings-panel-display"'), html.indexOf('id="settings-panel-cards"'));
+  assert.ok(display.includes('id="con-thought-side"'), "it is on the Display tab");
+  assert.ok(display.indexOf('id="cmd-con"') < display.indexOf('id="con-thought-side"'), "it follows the console text margin");
+  assert.ok(display.indexOf('id="con-thought-side"') < display.indexOf('id="cmd-look-reset"'), "it stands inside the card's group, above the press that resets it");
+
+  // 2. THE STYLESHEET reads one variable and keeps no pixel of its own: the fallback IS the console's margin, so an
+  // unset property draws the 0px difference this row has always had.
+  assert.match(
+    css,
+    /\.jl-think\.think-row \{ margin-left: calc\(var\(--con-thought-side, var\(--con-side, 10px\)\) - var\(--con-side, 10px\)\); margin-right: calc\(var\(--con-thought-side, var\(--con-side, 10px\)\) - var\(--con-side, 10px\)\); \}/,
+  );
+  assert.doesNotMatch(css, /\.jl-think\.think-row \{[^}]*margin-(left|right): -?\d+px/);
+  assert.match(css, /\n  padding: 8px var\(--con-side, 10px\);/, "the console's own margin is still the 10px the default names");
+
+  // 3. THE SERVER owns the number, its default and its ceiling, normalises the file at boot, and publishes the key on
+  // every snapshot.
+  const server = read("../server.js");
+  assert.match(server, /const CON_THOUGHT_SIDE_DEFAULT = 10;/);
+  assert.match(server, /const CON_THOUGHT_SIDE_MAX = 60;/);
+  assert.match(server, /cfg\.conThoughtSide = conThoughtSideFrom\(cfg\.conThoughtSide\);/);
+  assert.match(server, /  conThoughtSide: config\.conThoughtSide,/);
+  // ONE RANGE, THREE PLACES: the box's max, the route's refusal and the boot clamp. Widening one alone is a red test
+  // rather than a value the box offers and the route refuses.
+  const routeSrc = read("../routes/settings.js");
+  assert.match(routeSrc, /if \(route === "\/api\/settings\/con-thought-side" && req\.method === "POST"\)/);
+  assert.match(routeSrc, /asked > 60/);
+  assert.match(routeSrc, /from 0 to 60/);
+  assert.match(routeSrc, /conThoughtSideFrom,/);
+
+  // 4. THE APPLIER: a chosen value is written as the variable, the default writes nothing, and the card's own press
+  // resets this row through the route (from public/settings.js, so app.js's seven resets are untouched).
+  const settingsSrc = read("../public/settings.js");
+  assert.match(settingsSrc, /const CON_THOUGHT_SIDE_DEFAULT = 10;/);
+  assert.match(settingsSrc, /root\.style\.removeProperty\(CON_THOUGHT_SIDE_VAR\)/);
+  assert.match(settingsSrc, /root\.style\.setProperty\(CON_THOUGHT_SIDE_VAR, `\$\{v\}px`\)/);
+  assert.match(settingsSrc, /applyConThoughtSide\(\);\r?\n  paintConThoughtSideSetting\(\);/, "the snapshot hook paints it");
+  assert.match(settingsSrc, /\$\("cmd-look-reset"\)\?\.addEventListener\("click", \(\) => void resetConThoughtSide\(\)\);/);
+});
+
+test("the applier writes no property at the default, writes 24px at 24, and the card's press saves the default back", async () => {
+  const page = thoughtPage();
+  assert.equal(page.applyConThoughtSide(), 10, "the store's absent key is the default");
+  assert.equal(page.vars.has("--con-thought-side"), false, "the default writes nothing: the row keeps the console's text margin");
+  page.state.settings.conThoughtSide = 24;
+  assert.equal(page.applyConThoughtSide(), 24);
+  assert.equal(page.vars.get("--con-thought-side"), "24px", "a chosen value is the one property written");
+  page.state.settings.conThoughtSide = 0;
+  page.applyConThoughtSide();
+  assert.equal(page.vars.get("--con-thought-side"), "0px", "0 is a real value: the thought runs to the console's edge");
+  // A hand-edited file outside the range is pulled into it rather than drawn as typed.
+  page.state.settings.conThoughtSide = 999;
+  assert.equal(page.applyConThoughtSide(), 60);
+  // THE CARD'S PRESS. The button the card already carries resets this row too, and it saves the default through the
+  // route rather than only looking like it did.
+  page.state.settings.conThoughtSide = 24;
+  page.applyConThoughtSide();
+  page.clickReset();
+  await new Promise((r) => setTimeout(r, 20));
+  const saved = page.posts.find((c) => c.route === "/api/settings/con-thought-side");
+  assert.ok(saved, "the press posts to the row's own route");
+  assert.equal(JSON.parse(saved.body).px, 10, "the press saves the default, not a second guess at it");
+  assert.equal(page.state.settings.conThoughtSide, 10);
+  assert.equal(page.vars.has("--con-thought-side"), false, "and the drawing is back to today's look");
+});
+
+test("the thought margin route stores the number and refuses anything outside 0 to 60 by name", async () => {
+  // A stored value is read back at boot, which is the half a page reload needs: the applier paints from the payload.
+  const panel = await startPanel({ config: { conThoughtSide: 33 } });
+  try {
+    const boot = await (await fetch(`${panel.base}/api/config`)).json();
+    assert.equal(boot.conThoughtSide, 33, "config.json's number is what the boot publishes");
+    const saved = await post(panel.base, "/api/settings/con-thought-side", { body: { px: 24 } });
+    assert.equal(saved.status, 200, saved.text);
+    assert.equal(saved.json.px, 24);
+    assert.equal(saved.json.settings.conThoughtSide, 24, "the snapshot's own key carries it");
+    assert.equal(JSON.parse(readFileSync(panel.configPath, "utf8")).conThoughtSide, 24, "the file is the durable half");
+    for (const bad of [61, -1, 12.5, "wide", ""]) {
+      const refused = await post(panel.base, "/api/settings/con-thought-side", { body: { px: bad } });
+      assert.equal(refused.status, 400, `px ${JSON.stringify(bad)} is refused: ${refused.text}`);
+      assert.match(refused.json.error, /0 to 60/);
+    }
+    const missing = await post(panel.base, "/api/settings/con-thought-side", { body: {} });
+    assert.equal(missing.status, 400);
+    assert.match(missing.json.error, /pass px/);
+    assert.equal(
+      JSON.parse(readFileSync(panel.configPath, "utf8")).conThoughtSide,
+      24,
+      "a refused write leaves the last good value in the file",
+    );
+  } finally {
+    await panel.stop();
+  }
 });

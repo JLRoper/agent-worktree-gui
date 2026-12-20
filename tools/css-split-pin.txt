@@ -2,7 +2,8 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3799, split sheets 19, split rules 3708
+# sheets 21, rules 3800, split sheets 19, split rules 3709
+# re-pin: row 1308 - the reasoning rows' own side margin, a setting beside the console's: ONE rule added in console.css, `.jl-think.think-row` with margin-left and margin-right written as the DIFFERENCE between the row's own --con-thought-side and the console's --con-side, so an unset property draws the 0px the row has always had and the number is counted from the console's edge like every other console margin. The pin moves 3799 to 3800 and the 19 split sheets hold 3708 to 3709. Nothing was edited or removed, and the rule is one of the added-since rules, so ACCEPTED_EDITS needs no receipt for it
 # re-pin: row 1322 - the task card's price limit became a SETTING, and NO limit is a state: ONE rule added in queue.css, `.as-qpane .as-task-tally.is-unlimited`, the neutral face (the panel's `--dim` ink on `--panel-2` with a `--line` border) a total is drawn in when the limit is zero or empty. Nothing was edited or removed, so the pin moves 3798 to 3799 and the 19 split sheets hold 3708. The rule arrived after the split, so the ORIGIN half reads it as added since and ACCEPTED_EDITS needs no receipt for it
 # re-pin: row 1301 - the task's price total became the meta line's FIRST chip: one rule rewritten in queue.css (`.as-task-tally` trades `flex: 1 0 100%` and its quiet 9.5px face for the run budget's own pill, so it no longer takes a row of its own) and THREE rules added beside it, the green, amber and red bands the chip's colour is judged into. Pin 3795 to 3798, 19 split sheets hold 3707. All four rules arrived after the split (row 1285 drew the first), so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt for them - the rule edit is visible in the pin, which was re-measured by this row
 # re-pin: row 1302 - the queue card's title ends on ONE line: the head reads as a flex row again (one rule, three selectors, its identity pieces `flex: none` instead of floated) and the title takes the remaining width with `min-width: 0`, `nowrap`, hidden overflow and an ellipsis. No rule was added or removed, so the pin's count is unchanged by this row (3795 today, 19 split sheets hold 3704); three rule lines changed and the two edited blocks are recorded in ACCEPTED_EDITS
@@ -1527,6 +1528,7 @@
 |.jl-think.think-row:focus-visible|outline:1px solid #55407a;outline-offset:1px;
 |.jl-think.think-row:hover|background:rgba(157,180,208,.05);
 |.jl-think.think-row:not(:has(>.think-text))|max-height:calc(1em * var(--con-row-space,1.5) * 4);overflow:hidden;
+|.jl-think.think-row|margin-left:calc(var(--con-thought-side,var(--con-side,10px)) - var(--con-side,10px));margin-right:calc(var(--con-thought-side,var(--con-side,10px)) - var(--con-side,10px));
 |.jl-think.think-row|position:relative;display:block;cursor:pointer;padding-right:92px;border-radius:2px;
 |.jl-think|color:var(--think-color,#b3a8cc);font-style:italic;font-size:var(--term-size);
 |.jl-tool-out|color:var(--con-color,var(--dim));padding-left:14px;white-space:pre-wrap;font-size:var(--term-size);

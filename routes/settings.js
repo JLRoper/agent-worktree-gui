@@ -1,4 +1,4 @@
-// The settings prefix: the Settings panel's twenty-six answers, lifted out of server.js's if-chain.
+// The settings prefix: the Settings panel's twenty-seven answers, lifted out of server.js's if-chain.
 //
 // Step 8 of docs/reports/module-map-2026-11-08.html moves one route prefix at a time into routes/, mounted from the
 // PREFIX_MOUNTS table. routes/assistant-queue.js and routes/assistant-delete.js were the two rows cut out of lib/
@@ -36,6 +36,7 @@
 //   POST /api/settings/tree-caps          {perAssistant?, perBranch?} - the live-tree caps a SPAWN is refused on.
 //   POST /api/settings/collapse-after     {seconds} - how long a collapsed parent keeps its children's folds.
 //   POST /api/settings/task-price-limit  {usd} - the price a task card's total is warned against; 0 or empty is NO limit.
+//   POST /api/settings/con-thought-side  {px} - the reasoning rows' own side margin beside the console's text margin.
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
 //   POST /api/settings/columns            {hidden} - which of the chart's columns are not drawn.
@@ -122,6 +123,7 @@ export function createSettingsRoutes({
   chartTopCountFrom,
   collapseAfterSecondsFrom,
   taskPriceLimitUsdFrom,
+  conThoughtSideFrom,
   rebuildPool,
   CONFIG_PATH,
   HERE,
@@ -135,7 +137,7 @@ export function createSettingsRoutes({
   const functions = {
     getConfig, broadcast, snapshot, settingsOut, log, patchPanelConfig, pushKindOf, setProjectPushSetting,
     setRepoPushSetting, readScanRootsBody, scanRootsOut, applyScanRoots, chartTopCountFrom,
-    collapseAfterSecondsFrom, taskPriceLimitUsdFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
+    collapseAfterSecondsFrom, taskPriceLimitUsdFrom, conThoughtSideFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
   };
   for (const [name, fn] of Object.entries(functions)) {
     if (typeof fn !== "function") throw new Error(`createSettingsRoutes needs ${name} from the composition root`);
@@ -842,6 +844,47 @@ export function createSettingsRoutes({
       );
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, usd, settings: settingsOut() });
+      return true;
+    }
+
+    // THE REASONING ROWS' OWN SIDE MARGIN (queue row 1308). A thinking row's inset was the console text side margin
+    // (--con-side, 10px) and nothing else, so the reader could not set the reasoning apart from the output under it:
+    // moving the console's text moved every line with it. Ten px is the DEFAULT (CON_THOUGHT_SIDE_DEFAULT, server.js),
+    // which is exactly the inset the rows take today, so a panel that never saves this route draws what it drew before
+    // the row existed.
+    //
+    // A value that is not a whole number of px inside 0..60 is REFUSED BY NAME before anything is written, the rule the
+    // caps and the price limit follow: a save that quietly stored something else would leave the box showing one number
+    // while the reasoning is drawn at another. The boot normaliser (server.js conThoughtSideFrom) is the forgiving half,
+    // for a file edited by hand.
+    if (route === "/api/settings/con-thought-side" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      if (body.px === undefined) {
+        sendJson(res, 400, { error: "pass px (the reasoning rows' side margin in pixels, 0 to 60)" });
+        return true;
+      }
+      const asked = Number(body.px);
+      if (body.px === "" || body.px === null || !Number.isFinite(asked) || asked !== Math.round(asked) || asked < 0 || asked > 60) {
+        sendJson(res, 400, {
+          error: `the thought side margin must be a whole number of px from 0 to 60 - got ${JSON.stringify(body.px)}`,
+        });
+        return true;
+      }
+      const px = conThoughtSideFrom(asked);
+      try {
+        await patchPanelConfig({ conThoughtSide: px });
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}` });
+        return true;
+      }
+      config.conThoughtSide = px;
+      log(`thought side margin: ${px}px - the reasoning rows keep their own inset (10px is the console text margin)`);
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, { ok: true, px, settings: settingsOut() });
       return true;
     }
 
