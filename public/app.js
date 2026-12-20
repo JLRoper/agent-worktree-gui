@@ -224,6 +224,7 @@ window.WMApp.scaffold = {
   ruleRowHtml, rulesLine, rulesBarHtml, toggleRulesBar, closeRulesBar, setRules, saveProjectRules,
   addRule, editRule, moveRule, deleteRule,
   gitSubHtml, DESC_SENTENCE_BREAK, descLines, TODO_GLYPH, todoAge, todoOldest, todoLine, todoPeekFor,
+  todoItemsOf, todoJournalOf,
   repaintTodoBlock, todoBlockHtml, refreshClock, detailHtml,
   refreshOfferHtml, paintRefreshOffer, paintRefreshOffers, clearRefreshOffer,
 };
@@ -716,6 +717,12 @@ const state = {
   // `wm.openTodoFacts`). An item nobody has opened is collapsed — see loadOpenTodoFacts.
   todoFactsOpen: loadOpenTodoFacts(),
   todoDraft: null,
+  // THE LISTS THE SNAPSHOT DOES NOT CARRY (queue row 1300). The board's payload used to hold every TODO item and journal
+  // - 1.7 MB of 7.4 MB - for a row that draws one line of it. The snapshot now carries the counts and the oldest open
+  // item, and a strip's unfold reads the list from GET /api/todos; what that read brings is kept here, per row key, so a
+  // repaint (a snapshot replacing the row object) does not throw away what the reader is looking at. `count` is how many
+  // items the read returned, which is how a list that moved under an open strip is spotted.
+  todoFull: new Map(),
   // Rows whose ⟳ offered the double-check agent, by row key: `{ key, project, path, evidence }`. Outside the DOM so a
   // board repaint rebuilds the card instead of dropping the question the reader was about to answer.
   refreshOffers: new Map(),
@@ -5516,6 +5523,73 @@ function fillAgentSlots(root, reuse) {
 // the proposal that writes one) were cut into public/board-scaffold.js. What stays here is the write: todoPost() is
 // a POST that resyncs the board, not an element builder. The table's own column fit follows it, which is layout.
 //
+// ONE STRIP'S LIST, READ WHEN THE STRIP IS OPENED (queue row 1300). The snapshot carries the counts and the oldest open
+// item; the items and the journal come from here, once per unfold, through the panel's own read cache (GET /api/todos in
+// READ_CACHE_ROUTES). The answer is kept on state.todoFull and the strip is repainted from it, so nothing else in the row
+// is rebuilt, a repaint does not throw it away, and a second unfold inside the window costs a stringify at the panel.
+const todoReads = new Map(); // key -> the read in flight, so a double press is one request
+
+async function loadTodoList(key) {
+  if (todoReads.has(key)) return todoReads.get(key);
+  const cut = String(key).indexOf("::");
+  const project = cut < 0 ? String(key) : String(key).slice(0, cut);
+  const path = cut < 0 ? "" : String(key).slice(cut + 2);
+  const run = (async () => {
+    try {
+      const r = await apiFetch(`/api/todos?project=${encodeURIComponent(project)}&path=${encodeURIComponent(path)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        showBanner(`TODO: ${d.error || `HTTP ${r.status}`}`);
+        return null;
+      }
+      const list = d.list || null;
+      const items = Array.isArray(list?.items) ? list.items : [];
+      state.todoFull.set(key, {
+        items,
+        journal: Array.isArray(list?.journal) ? list.journal : [],
+        count: items.length,
+        // The row's freshness key at the moment this read was made (server.js todoRow): a later snapshot that moves it
+        // means the list on screen describes an older store, and sweepTodoLists reads it again.
+        sig: state.rows.get(key)?.todo?.sig || null,
+        at: Date.now(),
+      });
+      repaintTodoBlock(key);
+      return d;
+    } catch (err) {
+      showBanner(`TODO: ${String((err && err.message) || err)}`);
+      return null;
+    } finally {
+      todoReads.delete(key);
+    }
+  })();
+  todoReads.set(key, run);
+  return run;
+}
+
+// Whether this strip's list is already on the page: the row's own copy (a payload from before this cut, or a frame that
+// carried one) or a read this tab has made. A strip that is ahead of its read says "reading this worktree's list" in the
+// list's own place rather than drawing an empty block that reads as "this tree has no items".
+function todoListLoaded(key) {
+  const own = state.rows.get(key)?.todo?.items;
+  if (Array.isArray(own) && own.length) return true;
+  return state.todoFull.has(key);
+}
+
+// A LIST THAT MOVED UNDER AN OPEN STRIP IS RE-READ. The row carries a `sig` over its counts and its oldest open item
+// (server.js todoRow), and every save moves one of those; a read made at a different sig is a read of an older store, so
+// the strip is read again. This runs after a board repaint, over the strips the reader has open (a handful at most) -
+// never over a folded strip, which draws nothing from the list but the server's oldest item.
+function sweepTodoLists() {
+  for (const key of state.todoOpen) {
+    const todo = state.rows.get(key)?.todo;
+    if (!todo) continue;
+    const read = state.todoFull.get(key);
+    if (!read || !read.sig || !todo.sig) continue;
+    if (read.sig === todo.sig) continue;
+    void loadTodoList(key);
+  }
+}
+
 // The reader's own write to a worktree's list. Every op goes through here: it is stamped `by: "reader"` by the route,
 // a refusal comes back WITH its reason (shown as a banner, so a press that did nothing is never silent), and a write
 // that landed re-reads the board so the strip and its counts are the server's own numbers.
@@ -5528,7 +5602,12 @@ async function todoPost(body) {
       return null;
     }
     if (d.message) showNote(d.message);
+    // The press moved this list, and the items on screen were read before it: the copy is dropped here so the repaint
+    // inside resync() cannot draw a list the press has already changed, and an open strip reads the new one straight
+    // after. `d.key` is the list's own canonical key, which is the key the strip is drawn under.
+    if (d.key) state.todoFull.delete(d.key);
     await resync();
+    if (d.key && state.todoOpen.has(d.key)) void loadTodoList(d.key);
     return d;
   } catch (err) {
     showBanner(`TODO: ${err.message}`);
@@ -5757,6 +5836,9 @@ function renderAll() {
     const now = [...g.querySelectorAll(".root-body section.project")];
     if (was && was.length === now.length) flashMovedByKey(was, now, g);
   }
+  // An unfolded TODO strip whose list moved under it is re-read here: the rows were just rebuilt from the newest
+  // snapshot, and the items it is drawing came from a read made before that (queue row 1300).
+  sweepTodoLists();
 }
 
 // The banner FLOATS under the sticky topbar, so a message that appears moves nothing on the board. The layer is
@@ -7468,6 +7550,9 @@ document.addEventListener("click", async (e) => {
       if (open) state.todoOpen.delete(key);
       else state.todoOpen.add(key);
       saveOpenTodos();
+      // UNFOLDING IS WHAT ASKS FOR THE LIST (queue row 1300). The snapshot carries the counts and the oldest open item;
+      // the items and the journal arrive from GET /api/todos on this press, and the strip repaints when they land.
+      if (!open && !todoListLoaded(key)) void loadTodoList(key);
       block.classList.toggle("collapsed", open);
       const chev = todoToggle.querySelector(".chev");
       if (chev) chev.textContent = open ? "\u25b8" : "\u25be";
@@ -7529,8 +7614,7 @@ document.addEventListener("click", async (e) => {
     const block = document.querySelector(`[data-todo-block="${CSS.escape(key)}"]`);
     const draftText = () => String(block?.querySelector(".todo-edit, .todo-add-input")?.value ?? "").trim();
     if (op === "add-start" || op === "edit-start") {
-      const row = state.rows.get(key);
-      const item = op === "edit-start" ? (row?.todo?.items || []).find((i) => Number(i.id) === id) : null;
+      const item = op === "edit-start" ? todoItemsOf(key).find((i) => Number(i.id) === id) : null;
       state.todoDraft = { key, id: op === "edit-start" ? id : null, text: item?.text || "" };
       if (!state.todoOpen.has(key)) {
         state.todoOpen.add(key);

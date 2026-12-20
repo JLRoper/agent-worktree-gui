@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1300 - the board snapshot drops 2.5 MB of TODO lists and console detail - 2026-12-20</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1300 - the board snapshot drops 2.5 MB of TODO lists and console detail, and the build time does not move</h1>
+<p class="sub">agent-worktree-gui, turnover tree <code>20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code> cut from <code>898f7ab7</code>, PR <b>#1406</b>, branch commits <code>e0048117</code> (the TODO summary) and <code>2288b7d7</code> (the job record), rebased onto <code>eae9ae45</code>. Everything below was measured on 2026-12-20 between 04:22Z and 05:15Z: the live panel on port 7331 for the real payload, and two panels booted from ONE copy of the live store for the before and after, so the comparison is not a stopwatch between two boards.</p>
+
+<div class="cards">
+  <div class="card"><b>7,435,229</b><span>bytes of <code>/api/state</code> on the live panel before (04:22Z)</span></div>
+  <div class="card"><b>4,930,778</b><span>the same payload with the two cuts applied: <b>-2,504,451</b> (-33.7%)</span></div>
+  <div class="card"><b>-36.4%</b><span>two panels, one store, same config: 4,992,068 to 3,173,482 bytes</span></div>
+  <div class="card"><b>471-519 ms</b><span>snapshot construction before, <b>454-498 ms</b> after: no move</span></div>
+  <div class="card"><b>12/12</b><span>browser checks on the board, the strip and the console</span></div>
+</div>
+
+<div class="note">
+  <p><b>The honest headline is the byte count.</b> The snapshots already have their caches (generation invalidation, chunked stringify, the read windows row 1287 added), so a build still walks the same store and assembles the same number of rows; the payloads it serializes are smaller. The construction time did <b>not</b> move in either direction on the two-arm pair, and the report says so rather than quoting a number that the next run would contradict.</p>
+</div>
+
+<h2>1. What the row asked for, and what was there</h2>
+<p>The row measured <code>/api/state</code> at <b>7,264,265 bytes</b> with a build at <b>723-879 ms</b> at 04:10Z, over 132 projects, 697 worktrees, 4,960 TODO items and 88 job records. My own read twelve minutes later was <b>7,435,229 bytes</b> over the same 132 projects, <b>699</b> worktrees, <b>3,107</b> TODO items in <b>497</b> lists and <b>96</b> job records, and the live panel's own sync-timing log carried the same construction range:</p>
+<pre>04:05:17 warn slow synchronous phase: snapshot construction took 723ms
+04:05:43 warn slow synchronous phase: snapshot construction took 743ms
+04:05:48 warn slow synchronous phase: snapshot construction took 856ms
+04:21:14 warn slow synchronous phase: snapshot construction took 831ms
+04:21:25 warn slow synchronous phase: snapshot construction took 677ms</pre>
+<p>The two fields, measured on the payload I actually held (bytes of <code>JSON.stringify</code> per field):</p>
+<table>
+  <tr><th>field</th><th class="n">bytes</th><th class="n">carried by</th><th>what the page does with it</th></tr>
+  <tr><td><code>worktrees[].todo.items</code></td><td class="n">1,059,832</td><td class="n">497 lists / 3,107 items</td><td>only the expanded strip (<code>public/board-scaffold.js</code> <code>todoBlockHtml</code>); the folded line reads the oldest open item and a count</td></tr>
+  <tr><td><code>worktrees[].todo.journal</code></td><td class="n">516,633</td><td class="n">497 lists</td><td>only the expanded strip</td></tr>
+  <tr><td><code>worktrees[].todo.oldest</code> + counts</td><td class="n">~116,000</td><td class="n">497 lists</td><td>the folded line and the count: kept</td></tr>
+  <tr><td><code>jobs[].toolTimings</code></td><td class="n">654,776</td><td class="n">96 of 96 records</td><td>read only as <code>.length</code> in <code>public/app.js:2186</code>, the fallback when <code>toolCallCount</code> is absent</td></tr>
+  <tr><td><code>jobs[].lines</code></td><td class="n">459,322</td><td class="n">96 of 96 records</td><td>a settled card's console tail (<code>public/app.js</code> <code>jobLines</code>)</td></tr>
+  <tr><td><code>jobs[].completion</code></td><td class="n">233,295</td><td class="n">94 of 96 records</td><td>the console's message board, which builds its entries from the store itself</td></tr>
+</table>
+
+<h2>2. Commit 1 - the row carries the summary, the list is read on unfold</h2>
+<p><code>withTodos()</code> (<code>server.js:5488</code>) still decorates every row, and <code>todoRow()</code> (<code>server.js:5510</code>) now sends the counts, the proposal, the <b>oldest open item</b> and two lengths - <code>itemsOmitted</code> and <code>journalOmitted</code> - plus a <code>sig</code> over the counts and the oldest item's stamp. The items and the journal are gone from every poll.</p>
+<p>The full list was <b>already served</b> by <code>GET /api/todos?project=&amp;path=</code> (<code>server.js:8669</code>), the route the expanded strip's writes had always used; what was missing was the door. It is now in <code>READ_CACHE_ROUTES</code> (<code>server.js:1311</code>) with a 1,000 ms window, so an unfold is answered through the same read cache the polled routes use, and any non-GET clears every entry (<code>readCache.noteWrite()</code>), so a press can never be answered with the list from before it.</p>
+<p>On the page, <code>public/app.js</code> reads the list on the press that unfolds a strip (<code>loadTodoList</code>, <code>:5532</code>; the press at <code>:7555</code>), keeps it per row key in <code>state.todoFull</code> (<code>:725</code>) so a snapshot replacing the row does not drop what the reader is looking at, and re-reads it when the row's <code>sig</code> moves under an open strip (<code>sweepTodoLists</code>, <code>:5582</code>, called at the end of <code>renderAll</code>, <code>:5841</code>). The reader's own write drops the copy before the resync and re-reads it after (<code>todoPost</code>, <code>:5596</code>). <code>public/board-scaffold.js</code> draws the folded line from the row's own <code>oldest</code> (<code>todoOldest</code>, <code>:2686</code>) and the unfolded body from the read (<code>todoItemsOf</code>, <code>:2699</code>; <code>todoJournalOf</code>, <code>:2708</code>; <code>todoBlockHtml</code>, <code>:2762</code>), with a placeholder line while the read is in flight rather than an empty block that would read as "this tree has no items".</p>
+
+<h2>3. Commit 2 - the job record sends the count and a 40-line tail</h2>
+<p><code>boardJob()</code> (<code>server.js:6494</code>, applied at <code>:6516</code>) sends <b>every field the record already had except three</b>:</p>
+<ul>
+  <li><code>toolTimings</code> is gone. The count is <code>toolCallCount</code>, which is already on the record and never recomputed; it is what the turn head draws (<code>public/app.js</code> <code>turnCallTally</code>).</li>
+  <li><code>completion</code> is gone from the snapshot. The console's message board (<code>public/assistant.js:3195</code>) and the job detail both build from the job store, not from the board's copy.</li>
+  <li><code>lines</code> is the last <b>40</b> (<code>BOARD_JOB_LINES</code>, <code>server.js:6492</code>) with <code>linesOmitted</code> saying how many were dropped. The store keeps 60 per job; the board sent all 60.</li>
+</ul>
+<p><code>/api/jobs</code>, the SSE job frames and <code>/api/assistant/messages</code> still answer the whole record: they are read on demand by the pane that shows the timings, not on every board poll.</p>
+
+<h2>4. Before and after, quoted</h2>
+<h3>4.1 The live payload, with the two cuts applied to the same bytes</h3>
+<p>The projection is exact arithmetic on the JSON the live panel served: same 132 projects, 699 worktrees, 497 lists, 96 records.</p>
+<table>
+  <tr><th>payload</th><th class="n">bytes</th><th class="n">change</th></tr>
+  <tr><td><code>/api/state</code> as served at 04:22Z</td><td class="n">7,435,229</td><td class="n">-</td></tr>
+  <tr><td>with <code>todo.items</code> + <code>todo.journal</code> projected to counts, <code>oldest</code>, lengths and <code>sig</code></td><td class="n">4,930,778</td><td class="n bad">-2,504,451 (-33.7%)</td></tr>
+</table>
+<p>What comes out, counted: 3,107 items across 497 lists, 2,289 journal entries, 654,776 bytes of tool timings, 233,295 of completion and 460 console lines (the tail cut). Every worktree still carries <code>total</code>, <code>done</code>, <code>dropped</code>, <code>doing</code>, <code>open</code>, <code>nextId</code>, <code>oldest</code> and its proposal.</p>
+
+<h3>4.2 Two panels, one copy of the store, same config</h3>
+<p>Before is <code>git archive 898f7ab7</code>; after is this tree. Both were booted on their own port against <b>the same copied state</b> (jobs, todos, tree-cache, descriptions, reviews, queues), with the same scan roots, every background clock parked an hour away, the assistant off and fetching off (<code>scanMode: "visible"</code>, so the boot pass maps the fleet instead of reading every row). Three reads each; the second and third are fresh builds made by moving the store one todo item at a time.</p>
+<table>
+  <tr><th>arm</th><th class="n">read 1</th><th class="n">read 2</th><th class="n">read 3</th><th class="n">build ms (1/2/3)</th></tr>
+  <tr><td>before (<code>898f7ab7</code>)</td><td class="n">4,876,457</td><td class="n">4,991,967</td><td class="n">4,992,068</td><td class="n">487 / 471 / 519</td></tr>
+  <tr><td>after (this tree)</td><td class="n">3,169,206</td><td class="n">3,169,206</td><td class="n">3,173,482</td><td class="n">498 / 493 / 454</td></tr>
+  <tr><td><b>change on the last read</b></td><td class="n"></td><td class="n"></td><td class="n bad">-1,818,586 (-36.4%)</td><td class="n">no move</td></tr>
+</table>
+<p>The panel's own sync-timing lines from those two runs, as written to each arm's log:</p>
+<pre>before: 392ms, 398ms, 487ms, 471ms, 457ms, 519ms
+after:  418ms, 991ms, 498ms, 418ms, 493ms, 454ms   (the 991 is one descheduled build)</pre>
+<p>Field by field on that pair:</p>
+<table>
+  <tr><th>field</th><th class="n">before</th><th class="n">after</th></tr>
+  <tr><td><code>worktrees[].todo</code></td><td class="n">1,148,835</td><td class="n">109,112</td></tr>
+  <tr><td>of which items</td><td class="n">745,376</td><td class="n">0 (the lists carry <code>itemsOmitted</code>)</td></tr>
+  <tr><td>of which journal</td><td class="n">315,168</td><td class="n">0 (the lists carry <code>journalOmitted</code>)</td></tr>
+  <tr><td><code>jobs</code></td><td class="n">1,437,058</td><td class="n">683,572</td></tr>
+  <tr><td>of which <code>toolTimings</code></td><td class="n">509,249</td><td class="n">0</td></tr>
+  <tr><td>of which <code>completion</code></td><td class="n">191,506</td><td class="n">0</td></tr>
+  <tr><td>of which <code>lines</code></td><td class="n">384,234 (1,732 lines)</td><td class="n">332,444 (1,352 lines, 380 elided)</td></tr>
+</table>
+<div class="note warnbox">
+  <p><b>The lines cut is the smallest of the three, on purpose and by measurement.</b> The store already keeps 60 lines per job, and many settled records carry fewer than 40, so cutting to 40 removes only the 380 lines that were over the bound - about 52 KB of the 384 KB. The row's estimate treated the whole 0.42 MB as removable; the honest number for a 40-line tail is a fifth of it. Sending <b>no</b> lines would remove the rest and would also remove the settled card's console, which is the one place a reload shows a turn's last words.</p>
+</div>
+
+<h2>5. What the page still draws, driven in a real browser</h2>
+<p>A panel booted from this tree over a copy of the live store, a headless Chromium at 1440x900, and twelve checks read out of the DOM and the page's own state (<code>row1300-proof.json</code>, all 12 pass):</p>
+<table>
+  <tr><th>check</th><th>evidence read</th></tr>
+  <tr><td>the panel served a board</td><td>521 rows in <code>state.rows</code>, 132 projects, <code>treeList.completedAt</code> set</td></tr>
+  <tr><td>a worktree with a TODO list is on the board</td><td>this project's own checkout row (<code>agent-worktree-gui</code>), 203 items</td></tr>
+  <tr><td>every row of the opened project is drawn or said hidden</td><td>48 drawn + 47 "more hidden" = 95 = the state's rows for that project</td></tr>
+  <tr><td>a folded strip has a count and a peek</td><td><code>110/203</code> and the oldest item's line</td></tr>
+  <tr><td>the peek names the oldest open item</td><td><code>#7 &#9744; Land as one PR with gh pr merge --rebase --admin ...</code></td></tr>
+  <tr><td>the row carries no item list or journal</td><td><code>itemsOmitted: 203 = total: 203</code>, no <code>items</code>, no <code>journal</code></td></tr>
+  <tr><td>the unfolded strip shows every item</td><td>203 items drawn, ids 1..203, against the row's <code>total: 203</code></td></tr>
+  <tr><td>the unfolded strip quotes the journal</td><td>6 journal lines</td></tr>
+  <tr><td>the list came from <code>GET /api/todos</code></td><td>200, 81,786 bytes for that worktree's list</td></tr>
+  <tr><td>the snapshot carries the tool count, not the timings</td><td>80 jobs, 69 with <code>toolCallCount</code>, 0 with <code>toolTimings</code>, max 40 lines, 380 elided</td></tr>
+  <tr><td>a finished turn's completion is on the job-detail read</td><td>80 jobs, 77 with <code>completion</code> (sample word <code>normal</code>), 69 still with timings</td></tr>
+  <tr><td>the message board still answers with completions</td><td>164 entries, 77 with a completion, built from all 80 jobs</td></tr>
+</table>
+<p>Two screenshots were captured with the proof: the folded strip (<code>shots/1-folded.png</code>) and the same strip unfolded with all 203 items (<code>shots/2-unfolded.png</code>).</p>
+
+<h3>5.1 A deliberately broken field fails by name</h3>
+<p>The gates were proved not to be vacuous by breaking each cut in turn and reading what said so:</p>
+<table>
+  <tr><th>break</th><th>what failed, by name</th></tr>
+  <tr><td><code>todoRow</code> stops sending <code>oldest</code></td><td><b>a worktree with a TODO list is on the board</b> FAILED - no row could supply the oldest item, so the strip's peek had nothing to name</td></tr>
+  <tr><td><code>boardJob</code> keeps <code>toolTimings</code></td><td><b>the snapshot carries the turn's tool count, not the timings</b> FAILED with <code>withToolTimings: 71, withCompletion: 80</code> in the detail</td></tr>
+</table>
+<div class="note badbox">
+  <p><b>No gate in the repository covers these two shapes.</b> The 221-file changed set names neither <code>itemsOmitted</code> nor <code>boardJob</code>; the browser proof above is my own harness, kept beside this report rather than in <code>test/</code>, because the row's file list stopped at <code>server.js</code>, <code>routes/state.js</code>, <code>lib/read-cache.js</code>, <code>public/app.js</code>, <code>public/board-scaffold.js</code> and <code>public/assistant.js</code>. A test that pins the two projections belongs in the next row.</p>
+</div>
+
+<h2>6. Gates and what they answered</h2>
+<table>
+  <tr><th>gate</th><th>answer</th></tr>
+  <tr><td><code>npm run test:changed</code></td><td>221 files, 2 batches, 1 failed file - and the same file fails on the base: see below</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">green</span> - 167 checks, 0 failed, exit 0 (a real panel and headless Chromium at 1440x900)</td></tr>
+  <tr><td><code>npm run verify:queue-title</code></td><td><span class="ok">green</span> - 53 checks, no failure, exit 0</td></tr>
+</table>
+<p><b>The red file is pre-existing.</b> <code>test/build-http.test.js</code> (3 tests) and <code>test/build-version-deadline.test.js</code> (1) fail with the build version empty (<code>''</code> against <code>/^[0-9a-f]{12}$/</code>). I stashed this tree's three files, ran those two files plus <code>test/assistant-profile.test.js</code> on the untouched base <code>898f7ab7</code>, and got the same failures: 19 tests, 16 pass, 3 fail, with the identical assertion. <code>test/assistant-profile.test.js</code> failed once in the full run with <code>ENOTEMPTY: directory not empty, rmdir ...\wtgui-profile-ysFinJ</code> - a Windows temp-directory teardown flake; it passed on the base and on the re-run.</p>
+
+<h2>7. Two tools read the shape this row moved</h2>
+<div class="note warnbox">
+  <p>They are not in the row's file list, so they are reported rather than edited, and both are a one-line change:</p>
+  <ul>
+    <li><code>tools/verify-stream-delta.mjs:130</code>, <code>:149</code>, <code>:162</code> count a row's TODO as <code>(r.todo.items || []).length</code> and assert <code>moved.todo &gt; target.todo</code>. The list is no longer on the row, so both sides read 0 and <code>target</code> is <code>undefined</code>: the check crashes rather than failing honestly. The same question is now answered by <code>r.todo.total</code> (or <code>itemsOmitted</code>).</li>
+    <li><code>tools/measure-stream-bytes.mjs:357</code> and <code>:396-401</code> do the same two things to pick a row for its write probe.</li>
+  </ul>
+  <p>Both are measurement/verify harnesses, not gates this row was asked to run, and neither was touched.</p>
+</div>
+
+<h2>8. What did not change</h2>
+<ul>
+  <li><b>No poll cadence.</b> Every timer in <code>public/</code> is where it was; nothing here adds or removes a clock.</li>
+  <li><b>Row 1287's read windows.</b> <code>READ_CACHE_ROUTES</code> gained one row (<code>/api/todos</code>, 1,000 ms) and lost none; <code>lib/read-cache.js</code> is not changed at all.</li>
+  <li><b>What a row draws.</b> The name, the chips, the merge state, the description, the liveness, the agents, the tool count and the console are untouched; the only drawn thing that changed is that the strip's body arrives on the press that opens it.</li>
+  <li><b>The console's completion.</b> Still served, from the job store, on the two reads the console already made.</li>
+</ul>
+
+<footer>
+  Row 1300, agent-worktree-gui. Measured 2026-12-20 04:22Z-05:15Z on the live panel (port 7331) and on two sandbox panels booted from one copy of <code>~/.wag/state</code>. PR #1406, branch commits <code>e0048117</code> and <code>2288b7d7</code> on <code>20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code>, cut from <code>898f7ab7</code> and rebased onto <code>eae9ae45</code>. Evidence beside this page in the run's scratch folder: <code>row1300-measure.json</code>, <code>row1300-proof.json</code>, <code>testchanged.log</code>.
+</footer>
+
+</main>
+</body>
+</html>

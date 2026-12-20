@@ -39,7 +39,9 @@ const dir = mkdtempSync(path.join(tmpdir(), "wtgui-run-ledger-"));
 const slash = (p) => String(p ?? "").replace(/\\/g, "/");
 const treeA = path.join(dir, "tree-a");
 const treeB = path.join(dir, "tree-b");
-for (const d of [treeA, treeB]) mkdirSync(d, { recursive: true });
+// The four trees queue row 1329 measured, by their own names, so the restart test reads as the report does.
+const deadTrees = ["tree-dead-1", "tree-dead-2", "tree-dead-3", "tree-dead-4"].map((name) => path.join(dir, name));
+for (const d of [treeA, treeB, ...deadTrees]) mkdirSync(d, { recursive: true });
 
 // ---- the stub Runs API --------------------------------------------------------------------------------
 // `runs` is the gateway's own memory: a run id in it answers with its status, an id that is not is a 404. The POST
@@ -154,6 +156,48 @@ async function boot(t) {
   return { jobs, assistant, stub, store, url, logs, made };
 }
 
+// A SECOND PANEL OVER THE SAME FILES: a fresh process's memory, the same job store and the same run ledger. That is
+// exactly what a restart is to the checks that read those two files, and it is how the four blocked trees are proved.
+function reopen(t, { store, url, logs = [] }) {
+  const home = path.dirname(store);
+  const jobs = new Jobs({
+    config: { jobsFile: store, defaultCwd: dir, assistantCwd: path.join(home, "reopened-assistant"), apiServer: { url, key: "test-key" } },
+    onEvent: () => {},
+    onLog: (m) => logs.push(String(m)),
+  });
+  const assistant = new Assistant({
+    config: { jobsFile: store, assistantFile: path.join(home, "assistant.json"), defaultCwd: dir, apiServer: { url, key: "test-key" } },
+    jobs,
+    getProjects: () => [],
+    getRows: () => [],
+    onEvent: () => {},
+    onLog: (m) => logs.push(String(m)),
+  });
+  const made = [];
+  t.after(async () => {
+    for (const j of [...jobs.jobs.values(), ...made]) {
+      clearTimeout(j.timer);
+      clearInterval(j.poller);
+      clearInterval(j.statsTimer);
+      try {
+        j.ctrl?.abort();
+      } catch {
+        /* already closed */
+      }
+    }
+    clearInterval(jobs.titleSweep);
+    clearInterval(jobs.approvalSweep);
+    clearInterval(jobs.ownerSweep);
+    clearTimeout(jobs.persistTimer);
+    try {
+      jobs.close("test teardown");
+    } catch {
+      /* already closed */
+    }
+  });
+  return { jobs, assistant, made, logs };
+}
+
 // Create one live run in a named tree, and hand back the record. `existing` is the SPAWN IN shape, which is the one
 // whose tree the cut refuses a second worker on.
 async function startInTree(jobs, tree, { prompt = "work in this tree" } = {}) {
@@ -193,8 +237,9 @@ test("a job whose record is removed while its gateway run is alive still refuses
       assert.equal(err.code, "tree_busy", "the cut refuses a held tree with the same code it always has");
       assert.equal(err.reasonCode, "tree_held_by_run", "and names the ledger as the reason");
       assert.equal(err.statusCode || err.status, 409, "as a 409");
-      assert.match(err.reason, /JOB STORE HAS NO RECORD OF IT/, `the sentence says the store had nothing (${err.reason})`);
+      assert.match(err.reason, /the store names no card for it/, `the sentence says the store had nothing (${err.reason})`);
       assert.match(err.reason, /runs API says .* is running/, "and quotes the runs API's own finding");
+      assert.match(err.reason, /judged live by the runs API status field: running/, "and names the field that judged it live");
       assert.equal(err.holder.runId, runId, "the holder is the run the store forgot");
       assert.equal(err.holder.source, "runs API", "and the answer says which source it came from");
       assert.match(err.remedy, new RegExp(`/v1/runs/${runId}/stop`), "the remedy names the run's own stop route");
@@ -375,4 +420,123 @@ test("a clear cannot drop the card a live run is held by, and refuses the thread
   assert.deepEqual(jobs.heldRunsInTree(treeA), [], "and its entry is gone");
   jobs.clearFinished();
   assert.equal(jobs.jobs.size, 0, "with the entry released, the clear drops the card");
+});
+
+// ---- 6. a TERMINAL card frees its tree, whatever the gateway says (queue row 1329) --------------------------
+// MEASURED ON 2026-12-20. After the gateway died, jobs 818812d3, 939df28b, 91d3d571 and e810242f all read
+// `interrupted` with `endedAt` set, and the gateway answered `unknown` for every one of them. The hold asked only the
+// gateway, so all four trees stayed refused: a SPAWN inTree was refused by name at 04:12 and again at 04:16, a turn
+// on the thread started nothing, and a requeue changed nothing. The store is the liveness the BOARD draws, so the
+// hold reads it first: a terminal record means nothing is executing the run, and the tree is free.
+test("a terminal job record frees its tree even when the gateway answers unknown, and the note names the field", async (t) => {
+  const { jobs, assistant, stub, made } = await boot(t);
+  const job = await startInTree(jobs, treeA);
+  made.push({ ...job });
+  const runId = String(job.runId || "");
+
+  // THE ENDING THE PANEL ITSELF WROTE when the gateway could not be answered for: `interrupted`, with endedAt, and
+  // the ledger entry KEPT (this is `markInterruptedByRestart` with `gone: false`, the exact write of the four cards).
+  jobs.markInterruptedByRestart(job, {
+    by: "gateway",
+    detail: `the gateway answered unknown for run ${runId} and has not described it since`,
+    reason: `the gateway answered unknown for run ${runId} - it is neither running nor finished there, so nothing here can watch or steer this turn`,
+  });
+  assert.equal(job.status, "interrupted", "the card reads interrupted");
+  assert.ok(job.endedAt, "with its ending stamped");
+  stub.set(runId, { status: "unknown" });
+  assert.equal(jobs.heldRunsInTree(treeA).length, 1, "and the ledger still names the tree - the shape that held it");
+
+  // THE PRE-FLIGHT: free, with the field that judged it ended on the answer.
+  const pre = await assistant.spawnCheck({ tree: treeA });
+  assert.equal(pre.ok, true, `the tree is free (${pre.reason})`);
+  const note = (pre.checks || []).find((c) => c.code === "tree_run_ended");
+  assert.ok(note, "the answer carries the ended-run note");
+  assert.equal(note.allowed, true, "as a note, not a refusal");
+  assert.equal(note.judgedBy, "job store status", "and names the field that judged the run ended");
+  assert.match(note.reason, /reads interrupted in the job store/, `the sentence quotes the store's own words (${note.reason})`);
+  assert.match(note.reason, /judged ended by the job store status field/, "and says which field judged it");
+  assert.equal(pre.liveness.source, "runs API", "the gateway was still asked");
+  assert.equal(pre.liveness.found.jobStore, "interrupted", "and the answer carries what the store said");
+  assert.ok(pre.liveness.found.jobStoreEndedAt, "with its endedAt");
+  assert.equal(jobs.heldRunsInTree(treeA).length, 1, "the read-only pre-flight released nothing");
+
+  // THE CUT: the same tree takes the next worker, and the stale entry is released on its own read.
+  await jobs.create({ prompt: "the next worker in the same tree", existing: true, cwd: treeA, ownerPath: treeA, worktreePath: treeA });
+  const now = [...jobs.jobs.values()].find((j) => String(j.id) !== String(job.id)) || null;
+  assert.ok(now, "the cut created a card");
+  made.push({ ...now });
+  assert.notEqual(String(now.runId || ""), runId, "on a new run, not the interrupted one");
+  assert.deepEqual(jobs.heldRunsInTree(treeA).map((e) => e.runId), [String(now.runId)], "the interrupted run's entry is gone, and the new run holds the tree");
+});
+
+// ---- 7. a RUNNING card still refuses, and the refusal names the field that judged it live ------------------
+// The other half of row 1329: the fix must not free a tree a genuinely live run stands in.
+test("a running job record still refuses its tree, and the refusal names the field that judged it live", async (t) => {
+  const { jobs, assistant, made } = await boot(t);
+  const job = await startInTree(jobs, treeB);
+  made.push({ ...job });
+  assert.equal(job.status, "running", "the card is live");
+
+  const pre = await assistant.spawnCheck({ tree: treeB });
+  assert.equal(pre.ok, false, "a live card refuses the tree");
+  const refusal = (pre.checks || []).find((c) => c.code === "tree_live_run");
+  assert.ok(refusal, `the refusal is the store's own (${(pre.checks || []).map((c) => c.code).join(",")})`);
+  assert.match(refusal.reason, /already has a live run/, "it says the tree is held");
+  assert.match(refusal.reason, /judged live by the job store status field: running/, `and names the field that judged it live (${refusal.reason})`);
+  assert.equal(refusal.judgedBy, "job store status", "the answer carries the field, not only a sentence");
+
+  await assert.rejects(
+    () => jobs.create({ prompt: "a second worker in a live tree", existing: true, cwd: treeB, ownerPath: treeB, worktreePath: treeB }),
+    (err) => {
+      assert.equal(err.code, "tree_busy", "the cut refuses a held tree");
+      assert.match(err.reason, /judged live by the job store status field: running/, "with the same field named");
+      return true;
+    },
+  );
+});
+
+// ---- 8. the four trees a dead gateway left behind take a SPAWN inTree after a restart of the panel --------
+// The row's prove clause, in the shape it happened: four cards read `interrupted`, four ledger entries still name
+// their trees, the gateway answers `unknown` for each - and then the panel RESTARTS (a second Jobs and Assistant over
+// the same store and the same ledger file, a fresh process's memory). All four trees must take a worker.
+test("the four trees a dead gateway left behind take a SPAWN inTree after a restart of the panel", async (t) => {
+  const first = await boot(t);
+  const interrupted = [];
+  for (const tree of deadTrees) {
+    const job = await startInTree(first.jobs, tree, { prompt: `work in ${path.basename(tree)}` });
+    first.made.push({ ...job });
+    const runId = String(job.runId || "");
+    first.jobs.markInterruptedByRestart(job, {
+      by: "gateway",
+      detail: `the gateway answered unknown for run ${runId} and has not described it since`,
+      reason: `the gateway answered unknown for run ${runId} - it is neither running nor finished there, so nothing here can watch or steer this turn`,
+    });
+    first.stub.set(runId, { status: "unknown" });
+    interrupted.push({ job: { ...job }, tree, runId });
+  }
+  assert.equal(first.jobs.heldRunsInTree(deadTrees[0]).length, 1, "each tree is still held by its run's entry");
+
+  // THE RESTART: the store carries the four interrupted cards, the ledger carries the four entries, and a second
+  // panel reads both files with nothing in memory.
+  first.jobs.flushPersistSync("test - before the restart");
+  const second = reopen(t, { store: first.store, url: first.url });
+
+  for (const { tree, runId } of interrupted) {
+    const pre = await second.assistant.spawnCheck({ tree });
+    assert.equal(pre.ok, true, `after the restart ${path.basename(tree)} is free (${pre.reason})`);
+    const note = (pre.checks || []).find((c) => c.code === "tree_run_ended");
+    assert.ok(note, "and says why");
+    assert.match(note.reason, /reads interrupted in the job store/, "naming the store's own word for the run");
+    assert.equal(note.judgedBy, "job store status", "and the field that judged it ended");
+
+    // THE SPAWN IN ITSELF: the cut takes the tree.
+    const beforeIds = new Set(second.jobs.jobs.keys());
+    await second.jobs.create({ prompt: `a worker for ${path.basename(tree)} after the restart`, existing: true, cwd: tree, ownerPath: tree, worktreePath: tree });
+    const now = [...second.jobs.jobs.values()].find((j) => j && !beforeIds.has(j.id)) || null;
+    assert.ok(now, "the cut created a card in the tree");
+    assert.equal(slash(now.worktreePath || now.cwd || ""), slash(tree), "in the tree the line named");
+    second.made.push({ ...now });
+    assert.notEqual(String(now.runId || ""), runId, "on a new run, not the interrupted one");
+    assert.deepEqual(second.jobs.heldRunsInTree(tree).map((e) => e.runId), [String(now.runId)], "the interrupted entry is released, and the new run holds the tree");
+  }
 });

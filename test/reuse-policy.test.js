@@ -245,7 +245,10 @@ test("a second agent into a tree held by a LIVE run is still refused, by the pre
   assert.equal(pre.body.ok, false, "a live run is not re-issuable");
   const check = pre.body.checks[0];
   assert.equal(check.code, "tree_live_run");
-  assert.match(pre.body.reason, /already has a live run \(job job-live on thread t-live, running\)/);
+  assert.match(pre.body.reason, /already has a live run \(job job-live on thread t-live\)/);
+  // WHICH FIELD SAID LIVE (queue row 1329): the card, so the store's status, said beside the value it read.
+  assert.match(pre.body.reason, /judged live by the job store status field: running/);
+  assert.equal(check.judgedBy, "job store status", "and the answer carries the field, not only the sentence");
   assert.match(pre.body.reason, /the runs API says run run_live is running/);
   assert.match(pre.body.remedy, /wait for job job-live on thread t-live to end/);
 
