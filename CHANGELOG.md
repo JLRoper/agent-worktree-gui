@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.35.11 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.35.13 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1248 releases from v0.1.0 (2026-10-20) to v3.35.11 (2026-12-20), 4318 commits between the tags. Every release is anchored by an
+1249 releases from v0.1.0 (2026-10-20) to v3.35.13 (2026-12-20), 4322 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.35.13 — 2026-12-20 · 4 commits
+
+[`6955745`](https://github.com/JLRoper/agent-worktree-gui/commit/695574599d423a0b338710adf533dc05c01393f4) · [compare v3.35.11...v3.35.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.11...v3.35.13)
+
+### Docs & tests
+
+- docs: render the changelog - 1248 releases ([`a826fea`](https://github.com/JLRoper/agent-worktree-gui/commit/a826fea998a27bfaf9272b9ff7cf1483b53e4edd))
+- test(harness): each side of both verify fixtures stands on its own commit (row 1320) ([`d1c7678`](https://github.com/JLRoper/agent-worktree-gui/commit/d1c76785cd9cf7c364766cbfd43981c7e45467d1))
+- docs(report): the landing tree re-read both gates green at 3.35.5 (row 1320) ([`e9370a0`](https://github.com/JLRoper/agent-worktree-gui/commit/e9370a01e2260e562019ab639339bf5b09e6f532))
+
+### Other
+
+- chore: 3.35.13 - the version this landing carries ([`6955745`](https://github.com/JLRoper/agent-worktree-gui/commit/695574599d423a0b338710adf533dc05c01393f4))
 
 ## v3.35.11 — 2026-12-20 · 4 commits
 
