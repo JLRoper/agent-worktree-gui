@@ -230,7 +230,7 @@ for (const [treePath, committed, message] of [
   git(["commit", "-am", message], treePath);
 }
 // THE FIXTURE'S OWN PRECONDITION, PRINTED AND ASSERTED (queue row 1363). Three trees cut from one commit stand on ONE
-// head, and rule `same-head` (lib/collision-detect.js:813) drops that pair before any relation is built - the sweep then
+// head, and rule `same-head` (lib/collision-detect.js:815) drops that pair before any relation is built - the sweep then
 // reports 0 pairs and every check downstream of it counts nothing while the gate still prints a number. The commits
 // above are the fix; this block is what makes the fix DURABLE, because a fixture that goes back to one head recreates
 // the silent shape. The three heads are printed for the record, and the shape the checks below rely on is asserted

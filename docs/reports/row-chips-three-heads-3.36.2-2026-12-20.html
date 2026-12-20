@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queue row 1363: the 14 row-chips failures are already gone, and the fixture's three heads are an assertion now</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .note { border-left: 3px solid #c9a227; background: #1a1813; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Queue row 1363: the 14 row-chips failures are already gone, and the fixture's three heads are an assertion now</h1>
+<p class="sub">Frozen at version <strong>3.36.2</strong>. The before reading was taken on a clean tree at
+<code>origin/main ba835808</code> (version 3.36.0) on 2026-12-20; the after readings were taken on this landing's
+branch, first at <code>b03c0a50</code> and then at the bump tip <code>6a52d97b</code>. One file changed:
+<code>tools/verify-row-chips.mjs</code>. The detector is untouched.</p>
+
+<div class="verdict">
+<p><strong>Verdict.</strong> The 14 failures did <strong>not</strong> survive, and they were not still there to be
+explained: they were removed before this row started. Row 1320 cut the three fixture trees at different heads in
+commit <code>d1c76785</code>, which is on <code>origin/main</code> ahead of 3.36.0. This row's own before run, on a
+clean tree at 3.36.0, reads <span class="green">167 checks, 0 failed, exit 0</span> - the same 167 checks that used
+to fail. So the row's premise is stale, and no widening of the gate was needed or done. What was still missing is
+what this row landed: the fixture never <em>printed</em> its three heads and never <em>asserted</em> that they differ,
+so the exact silent shape that produced the 14 names could come back without a single check objecting; and the check
+named "the sweep found the two dirty trees' pair" only counted pairs, never named them. Both are assertions now, and
+the gate reads <span class="green">170 checks, 0 failed, exit 0</span>.</p>
+</div>
+
+<h2>The before numbers, three independent readings</h2>
+<table>
+<tr><th>Reading</th><th>Base</th><th>Answer</th></tr>
+<tr>
+  <td>Row 1341, from a <code>git archive</code> of main, while landing an unrelated test-infrastructure change</td>
+  <td><code>8adbbc25</code></td>
+  <td class="red">167 checks, 14 failed, exit 1; the sweep line read <code>pairs 0 after 44 sweep(s) in 183s</code></td>
+</tr>
+<tr>
+  <td>Row 1320, which made the fixture change</td>
+  <td><code>8a4b7211</code> (3.34.5)</td>
+  <td class="red">167 checks, 14 failed</td>
+</tr>
+<tr>
+  <td>Row 1320, after its two fixture edits</td>
+  <td>its own branch</td>
+  <td class="green">167 checks, 0 failed</td>
+</tr>
+<tr>
+  <td>This row, clean tree, nothing changed (budget run 1 of 3)</td>
+  <td><code>ba835808</code> (3.36.0)</td>
+  <td class="green">167 checks, 0 failed, exit 0</td>
+</tr>
+</table>
+<p>The first two are not this run's measurement and are cited rather than re-run:
+<code>docs/reports/row-1341-forced-exit-class-2026-12-20.html</code> and
+<code>docs/reports/two-verify-fixtures-one-head-2026-12-20.html</code>. The fourth is, and its own log line names the
+two pairs the fixture builds:</p>
+<pre>-- 167 checks, 0 failed
+      pairs after the sweeps: chip-two-bbbb:reader | chip-three-cccc:ruled(ruled)</pre>
+
+<h2>The 14 names, and why they are one cascade</h2>
+<p>All 14 sit downstream of a sweep that found no pair, which is why they read as a broken board rather than as a
+fixture fault. In order, as row 1320 listed them:</p>
+<ul>
+<li>the sweep found the two dirty trees' pair, beside the worker's reported one</li>
+<li>the second sweep handed the detected pair over</li>
+<li>the two dirty trees are one OPEN pair, and the ruled pair is still the ruled one</li>
+<li>…and every other row with a collision paints one too</li>
+<li>…and it draws no number: its text is the glyph alone</li>
+<li>the two-pair row's diamond says '2 collisions: 1 open, 1 resolved'</li>
+<li>the open row's diamond says '1 collision, open'</li>
+<li>an open pair paints the FILLED diamond</li>
+<li>…and the resolved row's diamond wears the resolved state class</li>
+<li>the diamond's box is at least 24x24</li>
+<li>the card lists BOTH of the row's pairs, not the first</li>
+<li>…two DIFFERENT pair keys, so both are really there</li>
+<li>a row with a pair still open keeps the FILLED diamond</li>
+<li>…in a red ink, not the muted resolved one</li>
+</ul>
+<p>The cause they share is one predicate: <code>lib/collision-detect.js:815</code> answers rule
+<code>same-head</code> (<code>:817</code>) when both tips are one commit, and the rule's doc states the reason
+(<code>:769</code>) - <code>merge-tree</code> compared nothing. A second rule, <code>nothing-ahead</code>
+(<code>:840</code>), suppresses the same pair from the other side when neither tree carries a commit of its own. With
+three trees cut from one commit and the same file dirtied in two, both rules fire, the sweep reports zero pairs, and
+14 checks that read the detected pair count nothing while still printing a tally.</p>
+
+<h2>The three heads, printed by the gate itself</h2>
+<p>The fixture makes its own commits on every run, so the shas differ run to run; these are the 8-character prefixes
+each run printed, and they are three different commits in every run:</p>
+<table>
+<tr><th>Run</th><th>chip-one</th><th>chip-two</th><th>chip-three</th></tr>
+<tr><td>budget run 2 of 3, at <code>b03c0a50</code></td><td><code>017087a9</code></td><td><code>af8fe985</code></td><td><code>310ec6ee</code></td></tr>
+<tr><td>budget run 3 of 3, at the bump tip <code>6a52d97b</code></td><td><code>0a159a7a</code></td><td><code>2876d4c6</code></td><td><code>31a15459</code></td></tr>
+</table>
+<pre>      heads: chip-one 0a159a7a | chip-two 2876d4c6 | chip-three 31a15459
+PASS  the three fixture trees stand on three DIFFERENT heads, so `same-head` cannot drop the pair under test
+PASS  …and each carries exactly ONE commit of its own ahead of main, so `nothing-ahead` cannot drop it either:
+      [{"name":"chip-one","ahead":1,"behind":0},{"name":"chip-two","ahead":1,"behind":0},{"name":"chip-three","ahead":1,"behind":0}]</pre>
+
+<h2>What this landing changed</h2>
+<table>
+<tr><th>Site</th><th>Change</th></tr>
+<tr>
+  <td><code>tools/verify-row-chips.mjs:232</code> to <code>:260</code></td>
+  <td>A fixture precondition, printed and asserted: the three tips are read with <code>git rev-parse HEAD</code> plus
+  <code>rev-list --count main..HEAD</code> and <code>HEAD..main</code>, the three prefixes are logged, and two checks
+  require three distinct tips and one commit of its own ahead of main on each. A fixture re-cut at one head now fails
+  HERE, by name, instead of being silently suppressed under the sweep.</td>
+</tr>
+<tr>
+  <td><code>tools/verify-row-chips.mjs:446</code> to <code>:458</code></td>
+  <td>The open pair is NAMED, not only counted: its two sides are read off the record and held against the two trees
+  the fixture dirtied. The existing check above it counted pairs and would have passed on a sweep that found some
+  other comparison.</td>
+</tr>
+<tr>
+  <td><code>tools/verify-row-chips.mjs:50</code> to <code>:56</code></td>
+  <td>The header now says what the fixture guarantees and why, beside the 16 sections it drives.</td>
+</tr>
+</table>
+
+<h2>After</h2>
+<table>
+<tr><th>Reading</th><th>Commit</th><th>Answer</th></tr>
+<tr><td>Budget run 2 of 3, change committed, base ba835808 + row 1364</td><td><code>b03c0a50</code></td><td class="green">170 checks, 0 failed, exit 0</td></tr>
+<tr><td>Budget run 3 of 3, the bump tip / landing tree</td><td><code>6a52d97b</code> (3.36.2)</td><td class="green">170 checks, 0 failed, exit 0</td></tr>
+</table>
+<p>Both runs also read the same board as before on the sections that were never red, so the two new precondition
+checks and the named-pair check are additive: <code>170 = 167 + 3</code>, and the three are the only new names in the
+tally. The only difference between the file the runs executed and the file this landing carries is one comment's line
+citation (<code>:813</code> corrected to <code>:815</code> after the runs), which changes no code path.</p>
+
+<h2>What this does not prove</h2>
+<div class="note">
+<p>The gate is load-sensitive by construction: it boots a throwaway panel and waits on the boot scan's own state, and
+its bounds were raised for that reason in rows 1325 and 1264. A green run here is a green run on an idle box; on a
+loaded one the same reds can appear as timeouts, and their messages name the wait that ran out. The fixture heads are
+fresh commits on every run, so the shas in this page cannot be matched against a later run - the assertion is about
+their shape, and the shape is what is checked.</p>
+</div>
+
+<p class="dim">The three run logs and their screenshots were this run's scratch output and are not tracked: the gate was run
+once on the clean base and twice on this landing's own commits, and the numbers above are the record.</p>
+
+</body>
+</html>
