@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1341 - the forced-exit class's last three files - 2026-12-20</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--accent); border-color:#4b3a75; }
+  .v-keep{ color:var(--warn); border-color:#6a5520; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1341 - the forced-exit class's last three files, measured and taken out of the flag</h1>
+<p class="sub">agent-worktree-gui <strong>3.35.15</strong>, on the turnover branch <code>20261220_0629_KEY-741984_forcedExitClass3</code>, cut at <code>origin/main</code> = <code>24f3138a</code>. Measured 2026-12-20 on Node v26.3.0, Windows 11, on the machine the panel runs on. Every count and duration below is a real run on this host; nothing is estimated. The page is frozen at this version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>panel-booting test files taken out of <code>--test-force-exit</code></span></div>
+  <div class="card"><b>3</b><span>runs per file in the reddening shape (the row's budget)</span></div>
+  <div class="card"><b>1</b><span>libuv abort captured inside the batch</span></div>
+  <div class="card"><b>12 of 12</b><span>the three files' tests in the safe half of the same shape</span></div>
+</div>
+
+<h2>1. What the row owns</h2>
+<p>Row 1325 measured this class and named three more files in it, then left them alone: <code>test/assistant-hard-restart.test.js</code>, <code>test/panel-liveness-reattach.test.js</code> and the panel case of <code>test/assistant-rename.test.js</code>. Each of the three boots the real sandbox panel: <code>tools/panel-testkit.mjs</code> spawns <code>server.js</code> on three pipes, and <code>--test-force-exit</code> calls the worker's exit while that child's pipe close is still in flight. On Node 26 on Windows, libuv asserts on the closing async handle and a file whose tests all passed is reported failed at file level. The same mechanism put <code>test/maintenance.test.js</code> (row 1249) and <code>test/assistant-role-restart.test.js</code> (row 1325) into <code>NO_FORCE_EXIT</code> already.</p>
+<p><span class="verdict v-fix">measured, fixed</span> The fix is the repository's documented one: the three paths join <code>NO_FORCE_EXIT</code> in <code>tools/test-force-exit.mjs</code> and run in the gate's safe half (no flag), and the one fixture whose removal ran before its timer clear is reordered.</p>
+
+<h2>2. The reddening shape, and the abort captured once</h2>
+<p>The shape is the one rows 1249 and 1325 used: panel-booting subjects beside panel-booting batch neighbours, <code>--test-concurrency=8 --test-force-exit</code>, repeated. Three runs, which is the row's budget of three runs per file; the order rotates so each subject leads once. Runs 1 and 2 are the three subjects plus seven panel-booting neighbours; run 3 adds the two files already in the list (<code>maintenance</code>, <code>assistant-role-restart</code>) to widen the batch.</p>
+<pre>node --test --test-force-exit --test-concurrency=8 \
+  test/panel-liveness-reattach.test.js test/assistant-hard-restart.test.js test/assistant-rename.test.js \
+  test/maintenance.test.js test/assistant-role-restart.test.js \
+  test/auth.test.js test/auth-hold.test.js test/assistant-delete.test.js test/assistant-journal-ids.test.js \
+  test/assistant-notes-cap.test.js test/assistant-queue-reattach.test.js test/panel-testkit-boot.test.js</pre>
+<table>
+  <tr><th>run</th><th>files</th><th>the runner's own tally</th><th>wall</th><th>exit</th><th>subjects (hard-restart / reattach / rename)</th></tr>
+  <tr><td>1</td><td>10</td><td>71 tests, 71 pass, 0 fail</td><td>63 s</td><td class="ok">0</td><td>6 / 1 / 5 green</td></tr>
+  <tr><td>2</td><td>10</td><td>71 tests, 71 pass, 0 fail</td><td>72 s</td><td class="ok">0</td><td>6 / 1 / 5 green</td></tr>
+  <tr><td>3</td><td>12</td><td>103 tests, 102 pass, 1 fail (file level)</td><td>83 s</td><td class="bad">1</td><td>6 / 1 / 5 green</td></tr>
+</table>
+<p>The abort, quoted once, from run 3's own log. The line above it is that file's last case, green:</p>
+<pre>✔ a running panel restarts one assistant's turn context and answers with the whole state (1922.1801ms)
+Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94
+✖ test\assistant-role-restart.test.js (7430.5602ms)
+  'test failed'</pre>
+<p>It landed in a neighbour that is already excluded, not in one of the three: the batch is the unit that carries the class, and run 3 is the batch's abort. The three subjects answered 6, 1 and 5 tests in every run, green, including the run that aborted.</p>
+
+<h3>Each file's own count</h3>
+<table>
+  <tr><th>file</th><th>runs in the shape</th><th>its own tests, per run</th><th>aborts in the file</th><th>the class, measured where</th></tr>
+  <tr><td><code>test/assistant-hard-restart.test.js</code></td><td>3</td><td>6 of 6</td><td>0</td><td>abort measured on row 1325 (run 10 of its 12); this row's batch aborted once, in a neighbour</td></tr>
+  <tr><td><code>test/panel-liveness-reattach.test.js</code></td><td>3</td><td>1 of 1</td><td>0</td><td>abort measured on row 1325 (its settle-wake group's run 6); this row's batch likewise</td></tr>
+  <tr><td><code>test/assistant-rename.test.js</code></td><td>3</td><td>5 of 5</td><td>0</td><td>its own teardown red measured on row 1325 (<code>ENOTEMPTY</code>); its panel case is the same <code>startPanel</code> boot</td></tr>
+</table>
+<p class="muted">The row's budget was three runs per file, so this bank is three runs per file and stops there. The abort was captured ONCE, inside the batch, as the row asked. A future run of the shape that aborts in one of the three is not a surprise: it is the class this entry exists for.</p>
+
+<h2>3. The fixture whose removal ran before its timer clear</h2>
+<p><code>test/assistant-hard-restart.test.js</code>'s fixture registered <code>t.after(() =&gt; rm(dir))</code> first and the timer clears after it, and <code>node:test</code> runs <code>after</code> hooks in REGISTRATION order. So the folder was walked while the store's 400 ms debounced write was armed - the <code>ENOTEMPTY: directory not empty</code> class row 1249 measured, and the shape row 1325 repaired in two other fixtures.</p>
+<pre>const stores = [assistant];
+t.after(async () =&gt; {
+  for (const store of stores) {
+    if (store.wakeTimer) clearTimeout(store.wakeTimer);
+    if (store.timer) clearInterval(store.timer);
+    if (store.persistTimer) clearTimeout(store.persistTimer);
+    if (store.settleTimer) clearTimeout(store.settleTimer);
+  }
+  await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+});</pre>
+<p>One hook, writers stopped first, the folder taken last with three retries. The reload case's second <code>Assistant</code> over the same folder joins <code>stores</code>, so its clocks stop ahead of the removal; the same fold is made in <code>test/assistant-rename.test.js</code>, whose fixture row 1325 had already reordered, so its reload store no longer clears its timers after the folder is gone.</p>
+
+<h2>4. Proof: three greens in that shape</h2>
+<p>The proof is the project's own split over the same neighbours, in the gate's order: the forced half keeps the panel-booting neighbours under the flag, the safe half runs the three subjects WITHOUT it, which is what the gate does now that the three are in the list.</p>
+<pre>forced half  node --test --test-force-exit --test-concurrency=8 (7 panel-booting neighbours)
+safe half    node --test --test-concurrency=8 test/assistant-hard-restart.test.js \
+                                               test/assistant-rename.test.js \
+                                               test/panel-liveness-reattach.test.js</pre>
+<table>
+  <tr><th>half</th><th>tally</th><th>wall</th><th>exit</th></tr>
+  <tr><td>forced (7 neighbours, flag)</td><td>59 tests, 59 pass, 0 fail</td><td>70 s</td><td class="ok">0</td></tr>
+  <tr><td>safe (the three subjects, no flag)</td><td>12 tests, 12 pass, 0 fail - hard-restart 6, rename 5, reattach 1</td><td>4 s</td><td class="ok">0</td></tr>
+</table>
+<p>Three greens, in that shape, with the neighbours still carrying the load. The files end on their own without the flag, which is the reason they belong in the safe half rather than being excused from the gate.</p>
+
+<h2>5. What was NOT measured</h2>
+<ul>
+  <li><strong>An abort inside one of the three, in this row's bank.</strong> The budget is three runs per file and all three were used with no abort in these files; the batch's one abort is quoted above. Two of the three already have their abort measured on row 1325, and the third is the same <code>startPanel</code> boot.</li>
+  <li><strong>A fresh <code>ENOTEMPTY</code> bank for the reordered fixture.</strong> The ordering is pinned by the code (one hook, writers first, folder last) and by row 1325's measurement of the same class; re-measuring a 1-in-20 teardown red is not reachable in this row's budget.</li>
+  <li><strong>The full suite.</strong> Not run for this landing: the project's gate is <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>, and the row does not ask for the full suite.</li>
+</ul>
+
+<h2>6. The gate's inherited red</h2>
+<p><code>npm run verify:row-chips</code> answers <strong>167 checks, 14 failed</strong> on this tree, twice in a row (209 s and 213 s), and all 14 cascade from the first: <code>the sweep found the two dirty trees' pair ... pairs 0 after 64 sweep(s) in 181s</code>. It is not this row's red. The tool's own fixture cuts three worktrees from one commit and writes the shared file uncommitted in two of them (<code>tools/verify-row-chips.mjs:205-216</code>), so the <code>same-head</code> rule row 1307 added suppresses the pair before any relation is built. Row 1316 measured and documented the same reply at 3.32.18 (<code>docs/reports/collision-lane-reads-the-verdict-2026-12-20.html</code>), which names the fixture fix as a different row's file. The fast gate, <code>npm run test:changed</code>, is green: 48 files, 414 passing tests, exit 0.</p>
+
+<footer>Row 1341. Frozen at agent-worktree-gui 3.35.15, branch <code>20261220_0629_KEY-741984_forcedExitClass3</code>. The tallies are the runner's own lines, copied from its logs; the shape's argv is the one quoted above.</footer>
+</main>
+</body>
+</html>

@@ -33,7 +33,6 @@ const iso = (at = Date.now()) => new Date(at).toISOString();
 
 async function panel(t, { jobs = [] } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-hard-restart-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const listed = jobs.slice();
@@ -53,14 +52,23 @@ async function panel(t, { jobs = [] } = {}) {
     getRows: () => [],
     onLog: () => {},
   });
-  t.after(() => {
-    if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
-    if (assistant.timer) clearInterval(assistant.timer);
-    if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
-    if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+  // ONE TEARDOWN HOOK: STOP EVERY WRITER THIS FIXTURE OWNS, THEN TAKE THE FOLDER LAST (row 1341).
+  // `node:test` runs `after` hooks in REGISTRATION order, and this file used to register `rm(dir)` BEFORE the hook
+  // that clears the timers - so the folder was walked while the store's 400 ms debounced write was still armed, the
+  // `ENOTEMPTY: directory not empty` class row 1249 measured. A second Assistant built over the same folder (the
+  // reload case) joins `stores`, so its clocks are stopped here too, ahead of the removal.
+  const stores = [assistant];
+  t.after(async () => {
+    for (const store of stores) {
+      if (store.wakeTimer) clearTimeout(store.wakeTimer);
+      if (store.timer) clearInterval(store.timer);
+      if (store.persistTimer) clearTimeout(store.persistTimer);
+      if (store.settleTimer) clearTimeout(store.settleTimer);
+    }
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const second = assistant.createAssistant({ roleId: "assistant-agent-manager" }).created;
-  return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, second, listed, created };
+  return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, second, listed, created, stores };
 }
 
 // A finished turn on a thread, the shape `say()` counts (`turn > 0`) and `assistantLive()` ignores.
@@ -106,7 +114,7 @@ test("a hard restart moves ONE assistant to a fresh thread, and keeps every othe
 });
 
 test("Assistant #1 can be hard restarted, and its new thread survives a reload", async (t) => {
-  const { assistant, dir, assistantsFile } = await panel(t);
+  const { assistant, dir, assistantsFile, stores } = await panel(t);
   const out = assistant.hardRestart(PRIMARY_ASSISTANT);
   assert.equal(out.target.threadId, `${PRIMARY_THREAD}-r2`);
   assert.notEqual(out.target.threadId, assistant.threadOf("assistant-2"), "never collides with another assistant's thread");
@@ -123,10 +131,7 @@ test("Assistant #1 can be hard restarted, and its new thread survives a reload",
     getRows: () => [],
     onLog: () => {},
   });
-  t.after(() => {
-    if (reloaded.timer) clearInterval(reloaded.timer);
-    if (reloaded.persistTimer) clearTimeout(reloaded.persistTimer);
-  });
+  stores.push(reloaded);
   assert.equal(reloaded.threadOf(PRIMARY_ASSISTANT), `${PRIMARY_THREAD}-r2`, "the restarted thread is still #1's after a reload");
   assert.deepEqual(reloaded.assistants.find((a) => a.id === PRIMARY_ASSISTANT)?.previousThreads, [PRIMARY_THREAD]);
 

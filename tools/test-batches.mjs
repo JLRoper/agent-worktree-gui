@@ -52,7 +52,7 @@ import { testConcurrency } from "./test-concurrency.mjs";
 import { NO_FORCE_EXIT } from "./test-force-exit.mjs";
 import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
-// The three files that cannot take the flag, and the rule that decides which files take it, live in
+// The files that cannot take the flag, and the rule that decides which files take it, live in
 // tools/test-force-exit.mjs: `test:changed` asks the same question of the same files, and a second copy of the
 // answer would drift. Re-exported here because this module's own test and its callers read it from here.
 export { NO_FORCE_EXIT };
@@ -98,8 +98,8 @@ export function planBatches(root = ROOT, { files = null, boundaries = BOUNDARIES
   return plan;
 }
 
-// --test-force-exit on Node 26/Windows races the async close of the three files that close a raw HTTP server or the
-// panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is reported failed
+// --test-force-exit on Node 26/Windows races the async close of every file that closes a raw HTTP server or boots
+// the panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is reported failed
 // (2026-11-30). Those files close their own handles and exit normally, so they run in the same batch WITHOUT the
 // flag; every other file keeps it for the teardown-leak half. The set itself is in tools/test-force-exit.mjs.
 

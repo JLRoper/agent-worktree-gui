@@ -1,4 +1,4 @@
-// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE SIX THAT MAY NOT.
+// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE NINE THAT MAY NOT.
 //
 // WHY IT IS A SEPARATE MODULE. Two runners ask this question - `tools/test-batches.mjs` (the landing gate) and
 // `tools/test-changed.mjs` (the focused gate a worker runs while it works) - and a second copy of the exception list
@@ -47,6 +47,19 @@
 // clean too - the abort needs the load. Without the flag the same file exits on its own in about 2 s (4 of 4), so
 // nothing is held; the bank of runs without the flag, and its counts, are in
 // docs/reports/flake-diagnosis-3.31.12-2026-12-20.html.
+//
+// `test/assistant-hard-restart.test.js`, `test/panel-liveness-reattach.test.js` and `test/assistant-rename.test.js`
+// were MEASURED into the list on row 1341, in the shape rows 1249 and 1325 used: panel-booting subjects beside seven
+// panel-booting batch neighbours, `--test-concurrency=8 --test-force-exit`, repeated. Three runs per file, which is
+// the row's budget: hard-restart 6 of 6 tests, panel-liveness-reattach 1 of 1 and assistant-rename 5 of 5, green in
+// every run, and the batch's one abort was captured in `test/assistant-role-restart.test.js` (already in this list),
+// not in these three. Each of the three boots the real
+// sandbox panel (`tools/panel-testkit.mjs` spawns server.js on three pipes), so the forced exit races the child's
+// async pipe close exactly as it did for maintenance and assistant-role-restart: on Node 26 on Windows that race is
+// the libuv assert `!(handle->flags & UV_HANDLE_CLOSING)`, and a file whose tests all passed is reported failed at
+// file level. The files close their own handles and end on their own without the flag, so they run in the same gate
+// in its safe half. The run bank, each file's own count and the quoted abort are in
+// docs/reports/row-1341-forced-exit-class-2026-12-20.html.
 export const NO_FORCE_EXIT = new Set([
   "test/prompt-budget.test.js",
   "test/skills.test.js",
@@ -54,10 +67,13 @@ export const NO_FORCE_EXIT = new Set([
   "test/interactive-traffic.test.js",
   "test/maintenance.test.js",
   "test/assistant-role-restart.test.js",
+  "test/assistant-hard-restart.test.js",
+  "test/panel-liveness-reattach.test.js",
+  "test/assistant-rename.test.js",
 ]);
 
 // The split, in the selector's order so a run's files stay where the plan put them. A path outside `test/` cannot be
-// one of the three exceptions (they are named by their repo-relative path) and is therefore always forced.
+// one of the exceptions (they are named by their repo-relative path) and is therefore always forced.
 export function splitForceExit(files) {
   const forced = [];
   const safe = [];

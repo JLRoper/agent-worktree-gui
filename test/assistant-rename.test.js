@@ -22,11 +22,12 @@ import { post, startPanel } from "../tools/panel-testkit.mjs";
 
 async function panel(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-rename-"));
-  // THE REMOVAL IS REGISTERED LAST, IN THE HOOK THAT STOPS THE WRITERS (row 1325). This worked until a loaded
-  // run caught it: `t.after(() => rm(dir))` was registered here, BEFORE the hook that clears the assistant's
+  // THE REMOVAL IS REGISTERED LAST, IN THE HOOK THAT STOPS THE WRITERS (rows 1325 and 1341). This worked until a
+  // loaded run caught it: `t.after(() => rm(dir))` was registered here, BEFORE the hook that clears the assistant's
   // timers, and `node:test` runs `after` hooks in REGISTRATION order - while a rename has armed the store's
   // 400 ms debounced write. Measured, in the 8-way shape this file runs in: `Error: ENOTEMPTY: directory not
-  // empty, rmdir '...\\wtgui-rename-JkNsVT'` on the case at :104 with every assertion in it passed.
+  // empty, rmdir '...\\wtgui-rename-JkNsVT'` on the case at :104 with every assertion in it passed. A second
+  // Assistant built over the same folder (the reload case) joins `stores`, so its clocks stop in the same hook.
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const assistant = new Assistant({
@@ -36,19 +37,22 @@ async function panel(t) {
     getRows: () => [],
     onLog: () => {},
   });
+  const stores = [assistant];
   t.after(async () => {
-    if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
-    if (assistant.timer) clearInterval(assistant.timer);
-    if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
-    if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    for (const store of stores) {
+      if (store.wakeTimer) clearTimeout(store.wakeTimer);
+      if (store.timer) clearInterval(store.timer);
+      if (store.persistTimer) clearTimeout(store.persistTimer);
+      if (store.settleTimer) clearTimeout(store.settleTimer);
+    }
     await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const created = assistant.createAssistant({ roleId: "assistant-agent-manager" });
-  return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, id: created.created.id };
+  return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, id: created.created.id, stores };
 }
 
 test("a rename is written to the assistant's record and survives a reload", async (t) => {
-  const { assistant, dir, assistantsFile, id } = await panel(t);
+  const { assistant, dir, assistantsFile, id, stores } = await panel(t);
   const rec = assistant.assistantRecord(id);
   const before = {
     name: rec.name,
@@ -84,10 +88,7 @@ test("a rename is written to the assistant's record and survives a reload", asyn
     getRows: () => [],
     onLog: () => {},
   });
-  t.after(() => {
-    if (reloaded.timer) clearInterval(reloaded.timer);
-    if (reloaded.persistTimer) clearTimeout(reloaded.persistTimer);
-  });
+  stores.push(reloaded);
   assert.equal(reloaded.assistantRecord(id).name, "Docs Reviewer", "a panel reload reads the new name");
   assert.equal(reloaded.roster().find((a) => a.id === id)?.name, "Docs Reviewer", "the roster — what the page paints — agrees");
 });
