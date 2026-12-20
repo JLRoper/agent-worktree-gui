@@ -33,7 +33,12 @@ const iso = (at = Date.now()) => new Date(at).toISOString();
 
 async function panel(t, { jobs = [] } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-hard-restart-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  // THE REMOVAL IS REGISTERED LAST, IN THE HOOK THAT STOPS THE WRITERS (row 1341). It used to be a
+  // `t.after(() => rm(dir))` registered HERE, before the hook below that clears the assistant's timers, and node:test
+  // runs `after` hooks in REGISTRATION order: the folder was walked while the store's 400 ms debounced write was still
+  // armed, and the walk answered `ENOTEMPTY` - the class row 1325 captured at test/assistant-rename.test.js:104 with
+  // every assertion in that case passed. One hook now, writers first, the folder last, and the removal retries the
+  // three codes Windows answers while a handle is closing.
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const listed = jobs.slice();
@@ -53,11 +58,12 @@ async function panel(t, { jobs = [] } = {}) {
     getRows: () => [],
     onLog: () => {},
   });
-  t.after(() => {
+  t.after(async () => {
     if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
     if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const second = assistant.createAssistant({ roleId: "assistant-agent-manager" }).created;
   return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, second, listed, created };
