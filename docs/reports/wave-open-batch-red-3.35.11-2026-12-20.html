@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1344 - wave-open-route reds inside batch 4 - 3.35.11</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--accent); border-color:#4b3a75; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1344 - <code>test/wave-open-route.test.js</code> reds inside batch 4, and why</h1>
+<p class="sub">agent-worktree-gui <strong>3.35.11</strong> (the number this landing carries), on the turnover branch <code>20261220_0424_ASSISTANT-2_waveOpenBatchRed</code>. The branch measured at 3.35.1 on base <code>ad2d34e4</code> (3.35.0); main took 3.35.1 through 3.35.9 while the row was held, so the content commit was replayed onto <code>origin/main</code> = <code>627d759e</code> (3.35.9) and the bump re-applied above it - the bump tool then re-picked from 3.35.10 to 3.35.11 because another lane anchored 3.35.10 while this page was being written, which is its normal outcome on a busy main. Measured 2026-12-20 on Node v26.3.0, Windows 11, on the machine the panel runs on. Every count and duration below is a real run on this host; nothing is estimated. The page is frozen at this version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b>3 of 3</b><span>pass alone, every time, before and after the fix</span></div>
+  <div class="card"><b>10 of 40</b><span>loaded runs red before the fix, all with one assertion</span></div>
+  <div class="card"><b>0 of 40</b><span>loaded runs red after it</span></div>
+  <div class="card"><b>1 s</b><span>the window between <code>server.close</code>'s callback and the loop going quiet</span></div>
+  <div class="card"><b>0</b><span>assertions moved, tests skipped or timeouts widened</span></div>
+</div>
+
+<p>The row came from the panel-boot gate worker (row 1337): the file passes 3 of 3 alone both on this tree and on an archive of main, and reds inside a 108-file batch at batch 4. The recorded sentence from that run is the important part, because it is not an assertion failure:</p>
+
+<pre>test/wave-open-route.test.js  the file reads test failed after 2137 ms inside the batch
+(docs/reports/panel-boot-gate-1337-2026-12-20.html, batch 4, 108 files)</pre>
+
+<p>A <code>'test failed'</code> with no failing case is the shape a Node test file leaves when its worker dies with no result for the file. The three cases in it were green in that run, and they are green alone. So the question was never "which assertion is load-sensitive": it was "what does the file's process do at exit that a loaded box can catch mid-flight".</p>
+
+<h2>1. The failing run, captured with its own words</h2>
+
+<p><span class="verdict v-fix">measured, reproduced</span> A batch takes 590 s a run and reds this file rarely, so the mechanism was reproduced in the shape that keeps the load and drops the wait: eight copies of this file as the whole argv, <code>--test-force-exit --test-concurrency=8</code>. The first bank in this tree, run before the fix, was forty runs and ten red - every one of them with the same sentence, and every one with all of its cases green. This landing's final run reproduced it first-hand on pre-fix code (the file as <code>3e0e04e1^</code> carries it, eight copies): the first red came at run 05 of the five it took, and this is that run's own words, nothing removed:</p>
+
+<pre>✔ a tree a live run holds is refused before anything is spawned, and a refused start answers with its sentence (17.9751ms)
+Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94
+✖ test\probe-open-copy-5.test.js (2204.7185ms)
+✔ a press starts the wave's first queued card through the driver's own spec, and the answer's lane reads running (163.7028ms)
+✔ a wave with no members, a wave behind a shut gate and an unknown wave are refused with their own sentences (24.0124ms)
+✔ a tree a live run holds is refused before anything is spawned, and a refused start answers with its sentence (29.4764ms)
+...
+✖ failing tests:
+
+test at test\probe-open-copy-5.test.js:1:1
+✖ test\probe-open-copy-5.test.js (2204.7185ms)
+  'test failed'</pre>
+
+<p>The cases in that file were green - 24 green of 24 across the eight copies, and the failure is the file, not a test in it. The four runs before it were green.</p>
+
+<p>That assertion is the one row 1325 measured in <code>test/assistant-role-restart.test.js</code>: libuv's async close racing a forced exit. The bank before the fix, by run number:</p>
+
+<table>
+  <tr><th>runs</th><th>red</th><th>what each red said</th><th>cases in the red file</th></tr>
+  <tr><td>40</td><td class="bad">10: runs 02, 03, 06, 07, 09, 16, 19, 24, 35, 40</td><td><code>Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94</code> in 10 of 10; file-level <code>'test failed'</code> in 10 of 10</td><td>3 of 3 green in every red file (run 40 red two files, 11 file-level failures in 10 runs)</td></tr>
+</table>
+
+<p>Two things were ruled out by measurement rather than by argument. A stand-in with the same outline (one raw server, one fetch, <code>server.close(resolve)</code>) was run 25 times at the same 8-way force-exit shape and never crashed, so the class is not "any file with a server" and the count above is not a small sample of a crude shape. And the file alone without the flag exits on its own in 1.1 to 1.7 s (3 of 3), so nothing is <em>held</em> past the tests: the window is at the exit only.</p>
+
+<h2>2. What the window is</h2>
+
+<p><span class="verdict v-fix">measured</span> <code>server.close(resolve)</code> calls back when the last connection has ENDED, not when the server's handle has left the loop. A probe over the same fixture (the real <code>Waves</code> store, the real route, a real server, a real fetch) reads the loop at three moments:</p>
+
+<pre>right after close: {"Socket":3,"Server":1} ["PipeWrap","TCPServerWrap","TCPSocketWrap","PipeWrap"]
+next macrotask:    {"Socket":3,"Server":1} ["PipeWrap","TCPServerWrap","TCPSocketWrap","PipeWrap"]
+one second later:  {"Socket":2}            ["PipeWrap","PipeWrap"]</pre>
+
+<p>So for about a second after the fixture believes it is finished, the process still holds the server's own handle and the client socket, both on their way out. <code>--test-force-exit</code> stops the worker the moment the last test returns; on an idle box the loop has usually drained by then, and on a loaded one it has not. That is the whole of the load sensitivity, and it is why no assertion in the file ever failed.</p>
+
+<h2>3. The repair: a bounded condition, not a wider wait</h2>
+
+<p><span class="verdict v-fix">measured, fixed</span> The close is now the settle: the server's callback first, then <code>quiet()</code>, which polls the loop until the handles THIS fixture opened (<code>TCPServerWrap</code>, <code>TCPSocketWrap</code>, and the response compressor's <code>ZLIB</code>) are gone, and gives up at <code>QUIET_MS</code> (10 s). At the bound it throws with the names it still sees, so a handle that never leaves fails the run by name instead of hanging the batch or being silently tolerated. Nothing else in the file moved: same three cases, same assertions, same stub spawner, and the file still runs WITH <code>--test-force-exit</code>, so a future leak in it still cannot hold the batch.</p>
+
+<p>This is the shape row 1325 used in <code>test/settle-wake.test.js</code> (a condition wait for a notice that must arrive, a fixed wait only for what must stay away), applied to what has to be absent before a forced exit: the fixture's own handles.</p>
+
+<h2>4. Proof, in the shape that made it red</h2>
+
+<p>Loaded shape, 8 copies of the final file, <code>--test-force-exit --test-concurrency=8</code>, 40 runs: <span class="ok">0 red</span>. Re-measured by this landing's final run: 15 runs, <span class="ok">0 red</span>, 360 green cases. The pre-fix control on the same shape, run by the same hands minutes before it, redded at run 05 of the five it took.</p>
+
+<p>Alone, with the flag, final code: <span class="ok">10 of 10 runs green</span> (3 of 3 cases each). Re-measured by this landing's final run before the batch: <span class="ok">5 of 5 runs green</span>, exit 0, 3 of 3 cases each.</p>
+
+<p>Inside the batch that made it red, <code>node tools/test-batches.mjs 4</code> (108 files, batch 4's own file list, 8 files at a time), ONE run by this landing's final run - a batch costs 573.9 s here, so the row's own rule is to stop at a green rather than repeat it:</p>
+
+<table>
+  <tr><th>run</th><th>this file's cases</th><th>the batch's own exit</th><th>what else the batch reported</th></tr>
+  <tr><td>1</td><td class="ok">3 of 3 green, inside the batch</td><td class="ok">exit 0</td><td>108 files, 1008 tests, 0 fail, 0 cancelled, 573.9 s; no <code>'test failed'</code> for this file and no red anywhere in the batch</td></tr>
+</table>
+
+<p class="muted">The batch's exit code was its own 0 in this run, with no red in it at all, so nothing here is excused by another file. The earlier draft of this page noted that <code>test/turnover-base.test.js</code> carried an inherited red of the same class on the previous base (<code>ad2d34e4</code>); that is not true of <code>origin/main</code> = <code>627d759e</code>, where that file ran green inside the same batch.</p>
+
+<h2>What this does not claim</h2>
+
+<ul>
+  <li>It does not claim the assertion can never appear again in this file: it claims the measured window is closed and 40 loaded runs plus the batch runs were green. If it reds again, the handle list in <code>quiet()</code> is where to look first, and the bound's own message names what it saw.</li>
+  <li>It does not touch <code>test/turnover-base.test.js</code>, <code>test/assistant-role-restart.test.js</code> or <code>tools/test-force-exit.mjs</code>. The first is row 1255's, the second is on the list already, and the third is the gate's own rule, which this landing leaves as it found it.</li>
+  <li>It does not widen a timeout or add a retry: the only clock added is a failure bound on a condition that is met in about a second on an idle box.</li>
+</ul>
+
+<footer>
+  Row 1344. Earlier bank in this tree: 8-copy loaded shape, 40 runs, ten reds. This landing's final run, first-hand: pre-fix control red at run 05 of 5, quoted above; post-fix 15 of 15 green on the same shape; alone 5 of 5 green with the flag; batch 4 one run, 108 files, 1008 tests, exit 0 in 573.9 s with this file's three cases green inside it. Node v26.3.0, Windows 11, 2026-12-20.
+</footer>
+
+</main>
+</body>
+</html>
