@@ -1,4 +1,4 @@
-// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE SIX THAT MAY NOT.
+// WHICH TEST FILES MAY RUN UNDER `--test-force-exit`, AND THE NINE THAT MAY NOT.
 //
 // WHY IT IS A SEPARATE MODULE. Two runners ask this question - `tools/test-batches.mjs` (the landing gate) and
 // `tools/test-changed.mjs` (the focused gate a worker runs while it works) - and a second copy of the exception list
@@ -12,7 +12,7 @@
 // the same shape (docs/reports/npm-test-stall-2026-11-28.html). `--test-force-exit` makes the runner stop when the
 // tests are done rather than when the handles are.
 //
-// WHY THESE SIX ARE REFUSED IT. On Node 26 on Windows the flag races the async close of a file that closes a raw
+// WHY THESE NINE ARE REFUSED IT. On Node 26 on Windows the flag races the async close of a file that closes a raw
 // HTTP server or the panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is
 // reported failed (2026-11-30). Those files close their own handles and exit normally, so they run in the same gate
 // WITHOUT the flag; every other file takes it. The set is by path because that is what the flag is decided on, before
@@ -47,6 +47,31 @@
 // clean too - the abort needs the load. Without the flag the same file exits on its own in about 2 s (4 of 4), so
 // nothing is held; the bank of runs without the flag, and its counts, are in
 // docs/reports/flake-diagnosis-3.31.12-2026-12-20.html.
+//
+// THE THREE PANEL-BOOTING FILES ROW 1341 MEASURED are the last three entries, and they are the same handle as
+// role-restart's: each boots a real sandbox panel (`startPanel({})` - tools/panel-testkit.mjs spawns server.js on
+// three pipes) - so the forced exit arrives while libuv is still closing those pipes. Two of them were already NAMED
+// by the abort in row 1325's own capture: `test/assistant-hard-restart.test.js` was the neighbour that aborted in
+// run 10 of that row's 12 (a file-level `test failed` at 4272 ms with the libuv assertion and every case green), and
+// `test/panel-liveness-reattach.test.js` was the neighbour that aborted in its group run. THIS ROW'S OWN CAPTURE DID
+// NOT REPRODUCE IT and that is recorded rather than smoothed over: three runs of that shape with the three subjects
+// FIRST in an argv longer than the concurrency and seven panel-booting neighbours around them
+// (`--test-concurrency=8 --test-force-exit`) answered 76 of 76, exit 0, and zero `UV_HANDLE_CLOSING` lines in any log,
+// at 78 to 90 s a run - 3 runs, 0 aborts. The entries below therefore rest on the row-1325 captures plus the
+// mechanism, not on a fresh abort, and a later reader is not being told a count this row did not measure.
+//
+// EACH ONE'S OWN COUNT, which is the count written beside its entry: `assistant-hard-restart` 1 file-level abort
+// with all cases green (row 1325, the 4272 ms entry) and 0 in this row's 3 runs; `panel-liveness-reattach` 1 abort in
+// a forced group run (row 1325) and 0 in this row's 3; `assistant-rename` 1 ENOTEMPTY at its :104 case in the batch
+// (row 1325 - every assertion passed; its fixture's removal order was repaired in that landing, and this row repaired
+// the same order in assistant-hard-restart) and 0 libuv aborts in this row's 3 runs. Without the flag each of the
+// three exits on its own: the safe half of this row's proof answered every case three times per file.
+//
+// WHAT IS LEFT OUT, and why. `test/turnover-base.test.js` stays out (reported at row 1255, never reproduced, 12 runs
+// clean - above). The seven panel-booting neighbours this row ran in the forced half, and every other file that
+// imports `startPanel`, stay out because no abort has ever named them: an entry is made by a measured crash, never by
+// membership of a category, so a future abort naming one of them is the evidence that adds it - which is exactly how
+// maintenance, interactive-traffic and role-restart joined.
 export const NO_FORCE_EXIT = new Set([
   "test/prompt-budget.test.js",
   "test/skills.test.js",
@@ -54,6 +79,9 @@ export const NO_FORCE_EXIT = new Set([
   "test/interactive-traffic.test.js",
   "test/maintenance.test.js",
   "test/assistant-role-restart.test.js",
+  "test/assistant-hard-restart.test.js", // 1 file-level abort with every case green (row 1325, 4272 ms); 0 in this row's 3 forced runs
+  "test/panel-liveness-reattach.test.js", // 1 abort in a forced group run (row 1325); 0 in this row's 3 forced runs
+  "test/assistant-rename.test.js", // 1 ENOTEMPTY at its :104 case (row 1325, removal order fixed there); 0 libuv aborts in this row's 3
 ]);
 
 // The split, in the selector's order so a run's files stay where the plan put them. A path outside `test/` cannot be
