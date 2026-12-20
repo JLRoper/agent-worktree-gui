@@ -118,6 +118,17 @@ test("a note records the resolution: same-tree and no-match notes carry no count
   assert.equal(ownView.canRule, false, "no press between one tree and itself");
   assert.equal(ownView.state, "reader", "the reader still sees it, as a sentence");
   assert.match(own.line, /not a collision/);
+  // THE LANE READS THE SAME ANSWER (queue row 1316). The store already says this note is not waiting on anybody, so
+  // the row must not stripe and the marker must not claim a decision is owed - a lane that read only `state` did both,
+  // and the stripe is the surface the reader looks at.
+  assert.equal(ownView.waiting, false, "the store's own verdict: nothing is waiting on the reader");
+  assert.deepEqual(
+    lane.awaitingCollisions({ path: rows[0].path, collisions: [ownView] }),
+    [],
+    "the lane striped a note the store answers waiting false - it is filtering on state alone (queue row 1316)",
+  );
+  assert.doesNotMatch(lane.collisionTitle(ownView), /yours to rule on/, "and its marker does not claim a decision is owed");
+  assert.match(lane.collisionTitle(ownView), /note-not-detection/, "it names the rule that cleared it");
 
   const nowhere = book.recordNote({ project: PROJECT, treePath: rows[0].path, branch: rows[0].branch, target: "card-nope", text: "something is in my way", rows, queues });
   assert.equal(nowhere.record.resolve.kind, "none");

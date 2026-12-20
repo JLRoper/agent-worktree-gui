@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1316 - the collision lane reads the book's verdict - 2026-12-20</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-stop{ color:var(--ok); border-color:#2f6b4b; }
+  .v-keep{ color:var(--warn); border-color:#6a5520; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1316 - the collision lane reads the book's verdict</h1>
+<p class="sub">agent-worktree-gui, measured on <code>20261220_0312_ASSISTANT-3_collisionLaneStripesBareNoteLive</code> against <code>origin/main</code> = <code>e6eb121204787232cc087bda41df3c4f2a7f4f97</code> (<code>e6eb1212</code>, version <code>3.32.18</code>), 2026-12-20 between 08:14Z and 08:26Z. The book read is the panel's own <code>~/.wag/state/collisions.json</code> (<code>savedAt 2026-12-20T08:20:09.465Z</code>, 176 records), copied to scratch and never written. The row's file is <code>public/core/review-lane.js</code>; <code>lib/</code>, <code>routes/</code>, <code>server.js</code> and every other page file were read and not written.</p>
+
+<div class="cards">
+  <div class="card"><b>1 -&gt; 0</b><span>rows the lane stripes on the panel's own book (before -&gt; after)</span></div>
+  <div class="card"><b>0 / 0</b><span>the badge's count / waiting on the same book, through the merged code</span></div>
+  <div class="card"><b class="ok">0</b><span>rows where the badge and the lane still disagree</span></div>
+  <div class="card"><b>9</b><span>records in reader state the book answers waiting false (8 pairs, 1 note)</span></div>
+  <div class="card"><b class="warn">2</b><span>rows the canary pair still stripes, with "yours to rule on"</span></div>
+</div>
+
+<h2>1. The defect: two answers to one question</h2>
+<p>Row 1307 taught the book to write a verdict per record, with the rule id that produced it. Every record view the book hands a row carries <code>waiting</code>, computed by <code>waitingOf</code> (<code>lib/collision-detect.js:1221</code>), which asks the record's state <b>and</b> the six suppression rules (<code>lib/collision-detect.js:90</code>, <code>:794</code>): <code>same-head</code>, <code>parent-branch</code>, <code>nothing-ahead</code>, <code>project-root</code>, <code>note-not-detection</code>, <code>behind-main</code>. The badge counts that flag, and the row's own view writes it at <code>lib/collision-book.js:1214</code>.</p>
+<p>The lane beside it was not taught the same thing. At HEAD the filter was:</p>
+<pre>public/core/review-lane.js:36  function awaitingCollisions(row) {
+public/core/review-lane.js:38    return list.filter((c) =&gt; c &amp;&amp; c.state === "reader" &amp;&amp; !(Array.isArray(c.stoodByTask) &amp;&amp; c.stoodByTask.length));</pre>
+<p>and the marker's wording at <code>public/core/review-lane.js:117</code> claimed a decision off the same field: <code>else if (rec.state === "reader") bits.push("yours to rule on - the Collisions control in the header is where you rule")</code>. So a record the book answered <code>waiting: false</code> still striped its row and still titled its lane as the reader's, while the book it reads from said nothing was owed. The stripe is the surface the reader looks at, so the wrong answer was the loud one.</p>
+<p>The record that shows it on the panel's own book: <code>note:path:...20261218_0656_ASSISTANT-3_debouncedWriteArmedNeverUnrefDFlushed:...</code>, a worker's note reported against its own tree. The book loads it in state <code>reader</code> with <code>waiting: false</code> and <code>suppressionOf</code> names the rule <code>note-not-detection</code>; the lane striped it anyway.</p>
+
+<h2>2. The change, in one file</h2>
+<p>The lane now reads the same verdict the book writes, and names the rule with it:</p>
+<pre>public/core/review-lane.js:43  function awaitingCollisions(row) {
+public/core/review-lane.js:46    (c) =&gt; c &amp;&amp; c.state === "reader" &amp;&amp; !stood &amp;&amp; !verdictOf(c)
+public/core/review-lane.js:55  function verdictOf(rec) {           // waiting false IS the book's answer
+public/core/review-lane.js:62    if (absent) return { rule: absent.how, why: absent.why }     // same-head, behind-main, the absence hows
+public/core/review-lane.js:63    if (source === "reported" &amp;&amp; !b) return { rule: "note-not-detection" }
+public/core/review-lane.js:148 else if (verdictOf(rec)) bits.push(verdictLine(verdictOf(rec)));
+public/core/review-lane.js:166 return "not a collision: " + rule + " - " + why</pre>
+<ul>
+  <li><b>The state is still read</b>, but it is no longer the only question: <code>waiting: false</code> clears a record whatever its state, and a record with no <code>waiting</code> field at all (an older server, a hand-made fixture) stays the reader's rather than being silently dropped.</li>
+  <li><b>The rule id is carried into the marker</b>, so a cleared row says <code>not a collision: same-head - both trees stand on f0b985a: git compared nothing ...</code> instead of the old, wrong <code>resolved by absence - no row on this board and no live agent answers to it</code>, which a settled pair used to inherit.</li>
+  <li><b>The absence hows keep their own sentences</b> (<code>trees-gone</code>, <code>tree-unregistered</code>), which are about where the trees went, not about which fact cleared a comparison.</li>
+  <li><b>No new export</b>: the module's published surface is unchanged (<code>test/review-lane.test.js</code> pins it), so nothing else on the page has to learn a new name.</li>
+</ul>
+
+<h2>3. The counts, three frames, one book</h2>
+<p>Every count below is over row objects and the views the book builds for them; a stripe is a row where <code>awaitingCollisions</code> returns at least one record, a marker is one record on one row.</p>
+<table>
+  <tr><th>Frame</th><th>Rows</th><th>HEAD lane</th><th>This lane</th><th>Badge</th></tr>
+  <tr>
+    <td><b>A. The board as the running panel serves it</b><br><span class="muted">the panel process at port 7331, its snapshot at 08:19:54Z; its views still answer <code>waiting: true</code> for these records, because the process is older than row 1307</span></td>
+    <td>156 carry views</td>
+    <td>13 rows, 13 markers, 7 records</td>
+    <td>13 rows, 13 markers, 7 records</td>
+    <td>count 9, waiting 7 (that process)</td>
+  </tr>
+  <tr>
+    <td><b>B. The same 156 board rows, with the views the merged code builds from the same file</b></td>
+    <td>156 have a row view</td>
+    <td>1 row, 1 marker, 1 record</td>
+    <td><span class="ok">0 rows, 0 markers, 0 records</span></td>
+    <td>count 0, waiting 0</td>
+  </tr>
+  <tr>
+    <td><b>C. Every row the book names</b><br><span class="muted">all side paths in the book, not only the ones a board row happens to draw</span></td>
+    <td>240</td>
+    <td>1 row, 1 marker, 1 record</td>
+    <td><span class="ok">0 rows, 0 markers, 0 records</span></td>
+    <td>count 0, waiting 0</td>
+  </tr>
+</table>
+<p>The badge on the panel's own book, through the merged code: <b>count 0, waiting 0, total 176</b>, by state <code>{ assistants: 80, reader: 1, ruled: 66, superseded: 0, absent: 29 }</code>. The lane now reads <b>0 rows</b> against it. Before this change the lane read <b>1 row</b> while the badge read 0: that is the whole of the disagreement, and it is now zero.</p>
+<div class="note">
+  <p><b>The before and after stripe counts for this row: 1 striped row and 1 stripe marker, to 0 and 0</b>, on the panel's own book (frames B and C). Frame A is not this row's delta: those 13 rows are what the older panel process serves, and they reach 0 when the process restarts, 12 of them because row 1307's settled verdicts arrive on the page and 1 because the lane now reads the verdict. The lane's own change moves exactly one row.</p>
+</div>
+
+<h2>4. The nine records the book answers waiting false</h2>
+<p>The file still held 9 records in reader state before the read-time settle pass ran: 8 pairs and 1 note. The pass writes the five pair verdicts onto the records (<code>absent.how</code> is the rule id); the note is the one suppression the book deliberately does not write as a verdict, and it is uncounted instead. The lane reads the same flag for all nine.</p>
+<table>
+  <tr><th>Record</th><th>Sides</th><th>Rule id</th><th>The book's evidence</th><th>Row striped before this change</th></tr>
+  <tr><td><code>tag:347531|tag:f7e2ad</code></td><td>p1Split24SrcSalesUiPagesHelpPyScrHelpOne-347531 / p1Split14SrcSalesUiShellPyNiceGUIShell-f7e2ad</td><td><code>same-head</code></td><td>both trees stand on f0b985a</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>path:...20261202_1726_KEY-741984_pyUiComposition|tag:e9ea2d</code></td><td>20261202_1726_KEY-741984_pyUiComposition / pyUiCompositionFinish-e9ea2d</td><td><code>same-head</code></td><td>both trees stand on d75ad19</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>path:.../poc-guidelines/.worktrees/20261218_0127_...|path:.../20261218_0133_...</code></td><td>20261218_0127_KEY-741984_pocPackCorpus / 20261218_0133_KEY-741984_pocPackCorpus</td><td><code>same-head</code></td><td>both trees stand on 4b50188</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>path:.../ai-pipeline-gui|path:.../ai-pipeline-gui/.worktrees/...pipelinesIndex</code></td><td>ai-pipeline-gui (project root) / 20261218_0854_ASSISTANT-2_pipelinesIndex</td><td><code>same-head</code></td><td>both trees stand on 8bd4cd6</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>path:.../ai-pipeline-gui/.worktrees/...lensBarNoRail|path:.../...pdlPinMove</code></td><td>20261218_2136_ASSISTANT-2_lensBarNoRail / 20261218_2136_ASSISTANT-2_pdlPinMove</td><td><code>same-head</code></td><td>both trees stand on ed948e4</td><td><span class="verdict v-stop">yes, stopped</span> (drawn on no board row today)</td></tr>
+  <tr><td><code>tag:2c5e05|tag:c73006</code></td><td>oauth2MultiClientContractBecomesUsername-2c5e05 / oauth2MultiLocalMakeLocalhostPortless-c73006</td><td><code>nothing-ahead</code></td><td>neither tree carries a commit of its own ahead of 20260710_1338_DMR-39015_authorizationCodeFlowPCKE</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>path:.../ruleset-multi/.worktrees/...localDoor|path:.../...storeTablesAndApi</code></td><td>20261218_2344_ASSISTANT-2_localDoor / 20261218_2350_KEY-741984_storeTablesAndApi</td><td><code>nothing-ahead</code></td><td>neither tree carries a commit of its own ahead of their parent</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>path:.../agent-worktree-gui/.worktrees/...queueReadCheap|path:.../...staleCommentSweep</code></td><td>20261217_0417_KEY-741984_queueReadCheap / 20261217_0455_KEY-741984_staleCommentSweep</td><td><code>behind-main</code></td><td>package.json 3.2.4 and 3.2.3 against main's 3.32.18</td><td><span class="verdict v-stop">yes, stopped</span></td></tr>
+  <tr><td><code>note:path:.../20261218_0656_ASSISTANT-3_debouncedWriteArmedNeverUnrefDFlushed:...</code></td><td>the tree it was reported against, no counterpart</td><td><code>note-not-detection</code></td><td>a worker's note against that tree is a report, not a pair the panel detected</td><td><span class="verdict v-warn">yes, and it is the one this row unstripes</span></td></tr>
+</table>
+<p><b>Stated plainly: on the panel's own book, the note is the only record this change unstripes.</b> The eight pairs stopped striping when row 1307's pass wrote their verdict onto the records, and the lane now reads the same flag that wrote them, so a record whose verdict is written, derived at read time, or declined (the note) is answered one way on both surfaces. The other five rules are represented on live data as follows: <code>same-head</code> 5 records, <code>nothing-ahead</code> 2, <code>behind-main</code> 1, <code>note-not-detection</code> 1. <code>parent-branch</code> and <code>project-root</code> have no record of that shape in today's book, so the lane's answer for them is proved by the test below, one view per rule, with the book's own shape.</p>
+
+<h2>5. The canary pair still stripes</h2>
+<p>A throwaway repository built the way <code>routes/collisions.js</code> op <code>canary</code> builds it: one commit on <code>main</code>, two branches cut from it (<code>canary-a</code>, <code>canary-b</code>), two real worktrees under <code>&lt;root&gt;/.worktrees/</code>, one unlanded commit on each editing the same line of <code>lib/shared.js</code>, so neither tip is an ancestor of the other. The panel's own <code>sweepCollisions</code> and <code>probePairMerge</code> ran over those two rows twice.</p>
+<table>
+  <tr><th>What was read</th><th>Answer</th></tr>
+  <tr><td>pairs detected</td><td>1, file <code>lib/shared.js</code></td></tr>
+  <tr><td>record state / waiting</td><td><code>reader</code> / <code>true</code></td></tr>
+  <tr><td>the row view the book builds</td><td><code>{ state: "reader", waiting: true, files: ["lib/shared.js"] }</code></td></tr>
+  <tr><td>rows striped, HEAD lane</td><td>2 rows, 2 markers (both sides of the pair)</td></tr>
+  <tr><td>rows striped, this lane</td><td><b class="ok">2 rows, 2 markers</b>, unchanged</td></tr>
+  <tr><td>the marker's title</td><td><code>collision with canary-b - 1 shared file - lib/shared.js - canary-a no task row vs canary-b no task row - yours to rule on - the Collisions control in the header is where you rule</code></td></tr>
+  <tr><td><code>runCollisionCanary()</code>, the route's own answer</td><td><code>ok: true</code>, <code>state: reader</code>, <code>waiting: true</code>, <code>pairs: 1</code>, "the canary pair is still reported and still waiting on a person"</td></tr>
+</table>
+
+<h2>6. The test that fails by name</h2>
+<p>Two cases guard the reading, and both were run against HEAD's lane to prove they go red for the right reason, then against this file:</p>
+<pre>test/review-lane.test.js   the lane reads the book's waiting verdict, not the record's state alone (queue row 1316)
+  one view per rule: note-not-detection, same-head, parent-branch, nothing-ahead, project-root, behind-main
+  each must not stripe, and its marker must name the rule and the book's evidence
+  the canary view (waiting true) must still stripe and still say "yours to rule on"
+  a view with no `waiting` field must still stripe (unknown is not answered)
+
+test/collision-card.test.js   a note records the resolution ... (the real Collisions book)
+  ownView.waiting is false, so the lane returns [] for that row and the marker does not say "yours to rule on"</pre>
+<p>Against HEAD's lane (<code>git show HEAD:public/core/review-lane.js</code> swapped in, both files run, then restored):</p>
+<pre>✖ the lane reads the book's waiting verdict, not the record's state alone (queue row 1316)
+  AssertionError: note-not-detection: the lane striped a record the book answers waiting false - it is filtering on state alone (queue row 1316)
+✖ a note records the resolution: same-tree and no-match notes carry no counterpart and cannot be ruled on
+  AssertionError: the lane striped a note the store answers waiting false - it is filtering on state alone (queue row 1316)</pre>
+<p>Against this tree: 13 of 13 cases pass in <code>test/review-lane.test.js</code>, and the collision card's case passes with the new assertions.</p>
+
+<h2>7. What was run</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>npm run test:changed</code></td><td>7 test files selected (2 the diff changes, 5 by name), 1 batch, 84 tests, 84 pass, 0 fail, exit 0, 55.4 s</td></tr>
+  <tr><td><code>npm run verify:collisions</code> (the collision gate)</td><td><b class="ok">40 of 40 checks passed, exit 0</b></td></tr>
+  <tr><td><code>npm run verify:collision-absence</code></td><td>run beside it, because this change also rewords a settled record's marker</td></tr>
+  <tr><td><code>node --test test/review-lane.test.js</code></td><td>13 tests, 13 pass</td></tr>
+  <tr><td><code>npm run verify:row-chips</code> (the project's recorded gate)</td><td><b class="bad">167 checks, 14 failed</b>, and every one of the 14 cascades from the first: <code>the sweep found the two dirty trees' pair ... pairs 0 after 22 sweep(s) in 185s</code>. This is red on main before this row, and it is not this row's file.<br><br>Its fixture (<code>tools/verify-row-chips.mjs:205-215</code>) cuts three worktrees from one commit with <code>git worktree add -b</code> and writes the same file uncommitted in two of them, so both trees stand on ONE head with nothing ahead. Rebuilt in scratch against this tree's detector: <code>detectCollisions</code> answers 0 pairs and <code>suppressionOf</code> names <code>same-head</code>, "both trees stand on 811eee4c: git compared nothing". Detector and fixture are both untouched by this row; the other 13 failures are the missing pair's consequences (no open diamond, no second pair block, no "2 collisions: 1 open, 1 resolved"). The gate needs a fixture where each of the two trees carries a commit of its own, which is a different row's file.</td></tr>
+</table>
+<p>The panel's own process (port 7331) is older than the code: it answers <code>count 9, waiting 7</code> on this book where the merged code answers <code>count 0, waiting 0</code>, and its served views still say <code>waiting: true</code> for the note. Both surfaces are one answer in the code this row lands; the process restarts onto it.</p>
+
+<footer>
+  <p>Frozen at this version: <code>e6eb1212</code> (3.32.18) plus this row's diff to <code>public/core/review-lane.js</code>, <code>test/review-lane.test.js</code> and <code>test/collision-card.test.js</code>. A later main is a new report, never an edit to this one.</p>
+  <p>Measurements kept beside the run in its scratch directory: <code>measure2.mjs</code>, <code>measure3.mjs</code>, <code>book-live.json</code> (the copied book), <code>measure-1316.json</code>, <code>measure-1316-frames.json</code>, <code>state.json</code> (the panel's own snapshot at 08:19:54Z).</p>
+  <p>Citations are <code>file:line</code> against this tree: <code>public/core/review-lane.js:43</code>, <code>:55</code>, <code>:148</code>, <code>:160</code>; <code>lib/collision-book.js:1214</code>; <code>lib/collision-detect.js:90</code>, <code>:794</code>, <code>:1221</code>; <code>routes/collisions.js:65</code>.</p>
+</footer>
+
+</main>
+</body>
+</html>

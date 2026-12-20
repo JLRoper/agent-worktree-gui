@@ -33,9 +33,37 @@
   // ruled, which is the whole point of storing the ruling against the pair. A pair with a side whose OWN task is done
   // or parked is not awaiting anything either: the collision is with finished work (lib/collisions.js
   // `finishedSides`), and a badge that counted it would send the reader to arbitrate work nobody is doing.
+  //
+  // THE BOOK'S VERDICT IS THE ANSWER, NOT THE STATE (queue row 1316). The record's `state` is where the pair was left;
+  // `waiting` is whether a person is still owed a decision, and lib/collision-book.js writes it on every view from
+  // `waitingOf`: the state AND the six suppression rules (same-head, parent-branch, nothing-ahead, project-root,
+  // note-not-detection, behind-main). A lane that filtered on `state` alone read the letter and not the answer, so a
+  // bare note - state `reader`, waiting false - striped its row as a live collision and titled its lane "yours to rule
+  // on" while the book it reads from said nothing was owed. One question, one answer: `verdictOf` below.
   function awaitingCollisions(row) {
     const list = row && Array.isArray(row.collisions) ? row.collisions : [];
-    return list.filter((c) => c && c.state === "reader" && !(Array.isArray(c.stoodByTask) && c.stoodByTask.length));
+    return list.filter(
+      (c) => c && c.state === "reader" && !(Array.isArray(c.stoodByTask) && c.stoodByTask.length) && !verdictOf(c),
+    );
+  }
+
+  // A NOTE IS NOT A DETECTION, and it is the one suppression the book deliberately does not write onto the record as a
+  // verdict (`lib/collision-book.js` `verdictOf`: a note keeps its place in the history, so it is uncounted and left
+  // alone). Its only mark on the view is `waiting: false` on a state `reader` record with no second tree, so the lane
+  // names the rule from that shape instead of inventing a verdict the book did not write.
+  const NOTE_WHY = "a note is not a detection";
+  function verdictOf(rec) {
+    if (!rec || typeof rec !== "object") return null;
+    if (Array.isArray(rec.stoodByTask) && rec.stoodByTask.length) return null;
+    // Anything but the book's own false is "not answered": a view from an older server, or a hand-made fixture, has no
+    // `waiting` field at all, and an unknown record stays the reader's rather than being quietly dropped.
+    if (rec.waiting !== false) return null;
+    const absent = rec.absent && typeof rec.absent === "object" ? rec.absent : null;
+    if (absent) return { rule: String(absent.how || "").trim() || null, why: absent.why || "", settled: true };
+    if (String(rec.source || "") === "reported" && !rec.b) return { rule: "note-not-detection", why: NOTE_WHY, settled: true };
+    // A record the book answers waiting false for a reason it did not name: say so, and name no rule rather than a
+    // wrong one.
+    return { rule: null, why: "the collision book answers waiting false for it", settled: true };
   }
 
   // How old a delivery is, in ms, for the oldest-first order. An entry with no readable stamp sorts last within its
@@ -89,6 +117,8 @@
       side?.task ? `#${side.task.id}${side.task.name ? ` ${side.task.name}` : ""}${side.task.state ? ` (${side.task.state})` : ""}` : "no task row";
     const mine = rec.role === "b" ? rec.b : rec.a;
     if (mine || rec.other) bits.push(`${mine?.name || "this tree"} ${taskOf(mine)} vs ${other} ${taskOf(rec.other)}`);
+    // The book's answer for this record, read once: null when the record is still the reader's.
+    const verdict = verdictOf(rec);
     if (rec.state === "ruled") {
       const ruling = rec.ruling || {};
       if (order) {
@@ -114,21 +144,28 @@
         );
       }
     } else if (Array.isArray(rec.stoodByTask) && rec.stoodByTask.length) bits.push(`already stood down: ${rec.stoodByTask.map((f) => `${f.tree} is ${f.state}`).join(", ")}`);
+    // THE BOOK'S VERDICT IS READ HERE TOO (queue row 1316): a record it answers without the reader names the rule that
+    // cleared it, and the marker never says a decision is owed for a record nobody has to decide. Checked before the
+    // "yours to rule on" line below, which used to be the only reading of a state `reader` record.
+    else if (verdict) bits.push(verdictLine(verdict));
+    // A pair/note the book settled by absence (the target named nothing, or the trees are gone): the marker says so
+    // instead of reading like an alarm, and it is checked before the "with both assistants" fallback, which would claim
+    // a live pair.
+    else if (rec.state === "absent") bits.push("resolved by absence - no row on this board and no live agent answers to it");
     else if (rec.state === "reader") bits.push("yours to rule on - the Collisions control in the header is where you rule");
-    // A VERDICT: the note named nothing alive, so the panel settled it and the marker says so instead of reading like
-    // an alarm. It is checked before the "with both assistants" fallback, which would claim a live pair. Three kinds of
-    // verdict share the state: a note whose target answered to nothing, a pair (or note) whose trees have all been
-    // removed, and a pair with a side git no longer registers - a leftover directory that cannot stand down or land.
-    else if (rec.state === "absent") {
-      bits.push(
-        rec.absent?.how === "trees-gone"
-          ? "resolved by absence - every tree it names is gone from disk"
-          : rec.absent?.how === "tree-unregistered"
-            ? "resolved by absence - a tree it names is no longer a registered worktree, a leftover directory with no worker behind it"
-            : "resolved by absence - no row on this board and no live agent answers to it",
-      );
-    } else bits.push("with both assistants");
+    else bits.push("with both assistants");
     return bits.join(" - ");
+  }
+
+  // WHAT A CLEARED RECORD SAYS, in one line: the rule id, then the book's own evidence sentence. An absence keeps its
+  // three answers, which are about WHERE the trees went rather than which fact cleared a comparison.
+  function verdictLine(verdict) {
+    const rule = verdict?.rule || "";
+    if (rule === "trees-gone") return "resolved by absence - every tree it names is gone from disk";
+    if (rule === "tree-unregistered")
+      return "resolved by absence - a tree it names is no longer a registered worktree, a leftover directory with no worker behind it";
+    if (!rule) return `resolved by absence - ${verdict?.why || "no row on this board and no live agent answers to it"}`;
+    return `not a collision: ${rule}${verdict.why ? ` - ${verdict.why}` : ""}`;
   }
 
   root.wtReviewLane = {
