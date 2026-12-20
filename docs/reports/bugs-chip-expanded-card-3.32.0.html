@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1309 - the bugs chip rides only the open project card - agent-worktree-gui 3.32.0</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1040px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:500; }
+  code{ font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
+  code{ color:#cfe6ff; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  ul{ margin:8px 0 4px; padding-left:20px; } li{ margin:4px 0; }
+  figure{ margin:16px 0; } figure img{ width:100%; border:1px solid var(--rule); border-radius:8px; display:block; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  .tag{ display:inline-block; border:1px solid var(--rule); border-radius:999px; padding:1px 8px; font-size:11.5px; color:var(--muted); margin-left:6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1309 - the bugs chip rides only the open project card</h1>
+<p class="sub">agent-worktree-gui 3.32.0, commit <code>de090c49</code> on <code>20261220_0143_ASSISTANT-3_bugsChipDrawsOnlyExpandedProjectCard</code>, measured 2026-12-20. The page is frozen at the tree it measured: a later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b>0</b><span>chips on a folded card</span></div>
+  <div class="card"><b>1</b><span>chip on the same card opened</span></div>
+  <div class="card"><b>0 / 1</b><span>after a second fold and open</span></div>
+  <div class="card"><b>0 / 1</b><span>Collapse all / Expand all</span></div>
+</div>
+
+<h2>The ask</h2>
+<p>The reader asked for the per-project bug count to be drawn on the card they have OPENED, beside the rules and board chips, and
+for a folded card to draw none of it. Before this change the chip sat in the first head line, so it was drawn on a folded card too,
+and the refresh path that keeps its count could find it anywhere in the document.</p>
+
+<h2>What changed, in three files</h2>
+<table>
+  <tr><th>Place</th><th>What it does now</th></tr>
+  <tr><td><code>public/board/project-order.js:609</code><br><code>projectChipLineHtml(name, open)</code></td><td>The card's chip line is ONE builder: host, rules, the bugs chip's slot, turnover, gate, landing, board, then the cleanup pair. The chip is the one member behind the fold: <code>${open ? bugChipHtml(name) : ""}</code> inside a span the builder always emits (<code>data-bugs-slot</code>). Rules and board have been emitted from this line all along; putting the bugs chip here is what makes one path place all three, and the slot is what makes its position one fact for both paint paths.</td></tr>
+  <tr><td><code>project-order.js:648</code> and <code>:657</code></td><td>The first head line (the fold gesture's own) no longer emits the chip. The second head line emits <code>${projectChipLineHtml(name, open)}</code> instead of a hand-written run of chips.</td></tr>
+  <tr><td><code>public/board/bugs.js:139</code> and <code>:147</code><br><code>bugsChipDrawn(name)</code> / <code>bugsChipSlot(name)</code></td><td>The chip's existence follows the page's own fold, <code>projectDrawsOpen</code> - the same answer the section's <code>collapsed</code> class, its chevron and its rows are drawn from.</td></tr>
+  <tr><td><code>bugs.js:159</code><br><code>refreshBugsChip(name)</code></td><td>Folded: answers false, looks for nothing, repaints nothing. Open: rebuilds the node only when its count signature or its bar state moved (the same rule the rules and board chips use), and writes it into the slot when a paint left it missing. The slot sits right after the rules chip, so the count is in the same place whichever path drew it.</td></tr>
+  <tr><td><code>bugs.js:186</code><br><code>watchBugFolds()</code> / <code>paintBugsChipFold(sec)</code></td><td>One observer over the board's sections. Every fold path writes <code>section.project</code>'s <code>collapsed</code> class, and two of them (the folder's Expand all / Collapse all, and the collapse tier) never repaint a row, so the chip follows them here: a closed card loses the node, an opened one has it drawn.</td></tr>
+</table>
+
+<h2>The DOM proof</h2>
+<p>Measured against a real panel booted from this worktree, with two fixture repositories and two filed bugs on <code>alpha-repo</code>.
+The selector is the whole claim; the counts are <code>querySelectorAll</code> answers from the live document.</p>
+<pre>section.project[data-project="alpha-repo"] [data-bugs-project]</pre>
+<table>
+  <tr><th>Step (the act)</th><th>collapsed</th><th>chips</th><th>text</th><th>has-bugs</th><th>aria-expanded</th><th>in the chip line</th><th>box</th></tr>
+  <tr><td>as the board opens (folded)</td><td>true</td><td class="ok">0</td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td><td>no</td><td class="muted">-</td></tr>
+  <tr><td>head pressed (opened once)</td><td>false</td><td class="ok">1</td><td><code>bugs: 2</code></td><td>true</td><td><code>false</code></td><td>yes, beside the rules chip</td><td>56x21</td></tr>
+  <tr><td>head pressed (folded again)</td><td>true</td><td class="ok">0</td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td><td>no</td><td class="muted">-</td></tr>
+  <tr><td>head pressed (opened twice)</td><td>false</td><td class="ok">1</td><td><code>bugs: 2</code></td><td>true</td><td><code>false</code></td><td>yes</td><td>56x21</td></tr>
+  <tr><td>the folder's All / 7d view toggled twice (a rebuild of the sections, unrelated to the bug store)</td><td>false</td><td class="ok">1</td><td><code>bugs: 2</code></td><td>true</td><td><code>false</code></td><td>yes</td><td>56x21</td></tr>
+  <tr><td>Collapse all (no row paint at all)</td><td>true</td><td class="ok">0</td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td><td>no</td><td class="muted">-</td></tr>
+  <tr><td>Expand all (no row paint at all)</td><td>false</td><td class="ok">1</td><td><code>bugs: 2</code></td><td>true</td><td><code>false</code></td><td>yes</td><td>56x21</td></tr>
+  <tr><td>the chip pressed (its bar opens)</td><td>false</td><td class="ok">1</td><td><code>bugs: 2</code></td><td>true</td><td><code>true</code></td><td>yes</td><td>56x21</td></tr>
+  <tr><td>the bar's close pressed</td><td>false</td><td class="ok">1</td><td><code>bugs: 2</code></td><td>true</td><td><code>false</code></td><td>yes</td><td>56x21</td></tr>
+</table>
+<p class="muted">The board opens with every project folded, which is why the first row is the folded one. Every check in that run passed, including
+"no page error was raised". The script is <code>prove.mjs</code> beside this page: it boots a panel from the repo and prints the same table.</p>
+
+<h3>The chip's own module, driven in a document</h3>
+<p><code>test/bugs-fold-chip.test.js</code> runs the shipped functions in Chromium against a section built the way the template builds it
+(a real <code>querySelectorAll</code>, not a fake), and asserts the same four counts plus the states:</p>
+<ul>
+  <li>folded: 0 chips, and <code>refreshBugsChip</code> answers <code>false</code>;</li>
+  <li>opened: 1 chip, <code>bugs: 2</code>, <code>has-bugs</code>, <code>aria-expanded="false"</code>;</li>
+  <li>two more refreshes: still 1 (no duplicate node);</li>
+  <li>the count moved to five: 1 chip, <code>bugs: 5</code>;</li>
+  <li>its bar opened: <code>aria-expanded="true"</code>, <code>is-open</code>;</li>
+  <li>the chip line rewritten under the open card: 0, then the next repaint draws exactly 1, carrying the count;</li>
+  <li>the section's <code>collapsed</code> class added and removed with no refresh call: 0, then 1, with <code>aria-expanded</code> intact.</li>
+</ul>
+
+<h2>How the chip follows a fold</h2>
+<table>
+  <tr><th>Fold path</th><th>Repaints a row?</th><th>What moves the chip</th></tr>
+  <tr><td>the project head press (<code>toggleProject</code>)</td><td>yes</td><td>the row paint's <code>refreshChips</code> call, and the observer as a belt</td></tr>
+  <tr><td>the folder's Expand all / Collapse all (<code>toggleAllInRoot</code>)</td><td>no</td><td>the observer</td></tr>
+  <tr><td>focus mode / review and unfiled filters</td><td>yes, per project</td><td>the row paint, and the observer</td></tr>
+  <tr><td>the collapse tier (<code>Ctrl</code> tier fold)</td><td>yes</td><td>the row paint, and the observer</td></tr>
+  <tr><td>a section rebuilt from scratch (<code>renderAll</code>, a project event)</td><td>rebuilds the markup</td><td>the template itself, which emits the chip only for an open card</td></tr>
+</table>
+
+<h2>The edge cases the row named</h2>
+<ul>
+  <li><b>A project with no bug file yet.</b> The shipped chip has always drawn <code>bugs: ?</code> with <code>.no-count</code> until the first counts read lands, then the number. That behaviour is untouched; the row's phrase "draws NO chip until its first count arrives" does not describe the chip that ships, so the chip was kept as it was rather than changed into a second rule.</li>
+  <li><b>Zero open.</b> The chip is still drawn, reading <code>bugs: 0</code>, with no <code>has-bugs</code> class. A count of zero is information, and the rules and board chips do not disappear at zero either.</li>
+  <li><b>Does a header total sum the chips?</b> No. <code>bugOpenTotal()</code> (<code>public/board/bugs-page.js:57</code>) sums <code>bugState().counts</code>, the store's own answer, so the header's badge is the same number whether a card is folded or open. Folding a card now removes a chip, not a count.</li>
+</ul>
+
+<h2>Gates run</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="ok">15 files, 179 tests, 0 failed, 18.1 s (exit 0)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+  <tr><td><code>node --test test/bugs-fold-chip.test.js</code></td><td class="ok">5 tests, 5 pass, 0 fail (one of them the Chromium case)</td></tr>
+  <tr><td><code>npm run verify:bugs-slice</code></td><td class="bad">fails, and it is expected to: see below</td></tr>
+</table>
+<p class="muted">The full suite was not run: the row's brief says never the full suite, and the project's own gate for this surface is
+<code>test:changed</code> plus <code>verify:row-chips</code>. The 390 width was not measured for the new placement.</p>
+
+<h2 class="bad">One gate now contradicts this row, and it was not touched</h2>
+<p><code>tools/verify-bugs-slice.mjs</code> is a harness tool, and the row's brief puts the harness tools in other live rows' hands, so this
+change did not edit it. It pins row 1285's rule, which row 1309 reverses, in four places:</p>
+<ul>
+  <li><code>tools/verify-bugs-slice.mjs:139</code> to <code>:142</code>: the run's own step 1 waits for <code>.btn-bugs[data-bugs-project='alpha-repo']</code> to exist while the board is folded. There is no such node now, so the wait times out and the whole file stops there.</li>
+  <li><code>:154</code> to <code>:181</code>: "a FOLDED project draws its bug count on the fold header, with a real box", the folded count, the tab order, and the keyboard press of a folded card's chip.</li>
+  <li><code>:190</code> to <code>:197</code>: it unfolds every project before the mouse press, on the assumption that the chip was drawn folded.</li>
+  <li><code>:390</code> to <code>:408</code>: the same three claims at 390.</li>
+</ul>
+<p>The run's own words, on this tree:</p>
+<pre>ok    five entries filed, two projects  [ids 1,2,3,1,2]
+FAIL  the harness itself ran to the end  [page.waitForFunction: Timeout 30000ms exceeded.
+-- 2 checks, 1 failed</pre>
+<p><b>Next action for that file's owner:</b> rewrite step 1 to open <code>alpha-repo</code> before waiting for the chip, replace the folded
+assertions with the folded-shows-no-chip claim, and drop the 390 folded block (or measure the chip on the open card there). Nothing in
+the shipped page needs a second change for that: the chip is on the open card, with a real box, as the table above measures.</p>
+
+<h2>Screenshots, 1440x900</h2>
+<figure><img src="folded-1440.png" alt="the board with alpha-repo folded, no bugs chip"><figcaption>Folded: the card's second head line is hidden with it, and no bugs chip exists in the document.</figcaption></figure>
+<figure><img src="expanded-1440.png" alt="the same card opened, the bugs chip beside rules and board"><figcaption>Opened: the second head line reads <code>no host, rules: 0, bugs: 2, turnover, gate, landing, nothing to drop, cleanup</code>. The amber <code>bugs: 2</code> sits immediately after the rules chip, in the same line as the board chip when the record carries one.</figcaption></figure>
+<figure><img src="bar-open-1440.png" alt="the bugs bar open under the card, the chip reading aria-expanded true"><figcaption>Pressed from its new place: the bar opens under the card and the chip reads <code>aria-expanded="true"</code>.</figcaption></figure>
+</main>
+</body>
+</html>
