@@ -38,6 +38,14 @@
 //      and whenever the label is clipped it keeps at least 12 characters rather than four;
 //   9. each of the five presses still FIRES on a real click: the move press opens its popover, and queued, parked, done
 //      and delete each land on the queue file, read back through the route.
+//   10. (ROW 1301, ADDED) the task's PRICE TOTAL is the meta line's FIRST chip, at 1160px and at 480px, on the same row
+//      as the run budget and left of it, and it is NOT drawn in the facts block under the session rows any more. Its
+//      COLOUR carries the price warning: green under half the card's limit, amber from half up to it, red at or over
+//      it, read off the computed style of a chip the renderer drew for a task whose sessions really are priced (a stubbed
+//      GET /api/jobs, because the sandbox's own store holds no runs). A card with nothing priced still draws NO chip.
+//
+// ROW 1301 ADDED CLAIM 10 AND CHANGED NOTHING ELSE. Every check above it is kept as row 1302 left it, measured on the
+// same three cards, which carry no priced session - so the chip row they describe is the row they described before.
 //
 // WHICH CHECKS ROW 1302 REWROTE, and which it kept. REWRITTEN: claim 3 ("narrow: the same title wraps to a second
 // line" and "the head grew by the wrap it took"), claim 4 ("a very long title wraps three lines or more") and claim 7
@@ -89,6 +97,30 @@ const HUGE_TITLE =
 // A title that fits at both widths: it must draw no ellipsis and no clipping.
 const SHORT_TITLE = "a short title that never wraps";
 const at = (min) => new Date(Date.now() - min * 60_000).toISOString();
+// THE PRICE CARDS' NUMBERS (queue row 1301). The limit the gate measures against is the card's own
+// TASK_PRICE_LIMIT_USD (public/board/queue-row.js, $10), and the four sums below sit in the four places the chip's
+// colour is decided: under half (green), over half and under the limit (amber), EXACTLY the limit (red, never amber),
+// and over it (red). Each sum is one priced session on the row's own thread, so the card computes nothing.
+const PRICED_LIMIT_USD = 10;
+const PRICED_USD = { 4: 4.2, 5: 7.5, 6: 10, 7: 12.5 };
+const PRICED_BAND = { 4: "under", 5: "close", 6: "over", 7: "over" };
+const PRICED_THREAD = (id) => `wtgui-read-queue-row-1301-priced-${id}`;
+// The three faces, read off public/queue.css and the palette it borrows (public/blocks.css): ink, fill, border.
+const BAND_INK = {
+  under: { color: "rgb(126, 231, 135)", background: "rgb(18, 38, 26)", border: "rgb(31, 74, 42)" },
+  close: { color: "rgb(240, 198, 116)", background: "rgb(42, 35, 18)", border: "rgb(77, 61, 18)" },
+  over: { color: "rgb(255, 156, 148)", background: "rgb(42, 22, 24)", border: "rgb(87, 38, 42)" },
+};
+// THE RECORDS THE STUB SERVES: GET /api/jobs' own shape, one done turn per priced thread.
+const PRICED_JOBS = Object.entries(PRICED_USD).map(([id, usd]) => ({
+  id: `priced-${id}`,
+  thread: PRICED_THREAD(id),
+  status: "done",
+  startedAt: at(40),
+  endedAt: at(12),
+  durationMs: 28 * 60_000,
+  stats: { cost_usd: usd, cost_estimated: false, cost_note: "priced from the record", input_tokens: 1200, output_tokens: 140, cache_read_tokens: 0 },
+}));
 const row = (id, title, extra = {}) => ({
   id,
   title,
@@ -110,6 +142,14 @@ const SEED = [
   // same card can be read at three widths for the ellipsis and the characters it leaves.
   row(2, HUGE_TITLE, { row: { pr: { number: 412, state: "MERGED_AFTER_REVIEW_AND_TWO_REBASE_CYCLES" } } }),
   row(3, SHORT_TITLE),
+  // THE PRICE CARDS (queue row 1301). Four tasks whose ONE session is priced, one per band the chip's colour is judged
+  // into, so the position and the colour are read off a card the renderer really drew rather than off a string. Their
+  // threads are the keys of the /api/jobs stub below: the total is the SUM OF THE RECORDS, never a rate computed here.
+  // `budget: 4500` rides on every row, so the total has the run budget beside it to be FIRST of.
+  row(4, "the sales territory plan drag is wired", { threads: [PRICED_THREAD(4)], thread: PRICED_THREAD(4) }),
+  row(5, "the territory planner reads its lanes", { threads: [PRICED_THREAD(5)], thread: PRICED_THREAD(5) }),
+  row(6, "the lane strip stripes a bare note", { threads: [PRICED_THREAD(6)], thread: PRICED_THREAD(6) }),
+  row(7, "the panel boot names its build", { threads: [PRICED_THREAD(7)], thread: PRICED_THREAD(7) }),
 ];
 
 const overlap = (a, b) => {
@@ -146,7 +186,7 @@ try {
   ok("a second assistant exists, so the move press is drawn", made.status === 201, `HTTP ${made.status}`);
   writeFileSync(file, `${JSON.stringify({ version: 1, nextId: 4, tasks: SEED }, null, 1)}\n`, "utf8");
   const seeded = await GET("/api/assistant/queue?assistantId=assistant-1");
-  ok("the seed is read back with three running rows", seeded.body?.queue?.counts?.total === 3 && seeded.body?.queue?.counts?.running === 3, JSON.stringify(seeded.body?.queue?.counts));
+  ok("the seed is read back with its seven running rows", seeded.body?.queue?.counts?.total === 7 && seeded.body?.queue?.counts?.running === 7, JSON.stringify(seeded.body?.queue?.counts));
 
   const dock = await POST("/api/settings/general", { dockMode: "floating" });
   ok("the float is the frame this gate drives", dock.status === 200 && dock.body?.settings?.dockMode === "floating", String(dock.body?.settings?.dockMode || dock.body?.error));
@@ -156,6 +196,12 @@ try {
       const pageErrors = [];
       page.setDefaultTimeout(20_000);
       page.on("pageerror", (e) => pageErrors.push(`pageerror: ${String((e && e.message) || e)}`));
+      // THE PRICED RECORDS (queue row 1301). The sandbox's own job store holds no runs, so a tally - which is the sum
+      // of its sessions' own records and never a price computed on the page - would draw NOTHING on every card and the
+      // position and colour claims would have nothing to measure. The stub answers GET /api/jobs with the four records
+      // above, shaped exactly as the route serves them; every other request falls through to the panel. A card whose
+      // thread is not in the stub (rows 1 to 3) still draws no total, which is the "nothing priced draws nothing" case.
+      await page.route("**/api/jobs", (route) => route.fulfill({ json: { jobs: PRICED_JOBS } }));
       // NO addInitScript for the frame: an init script runs on EVERY navigation, so a frame written for the narrow
       // reading would be overwritten by the first width's own script on the reload. Each frame is stored and then
       // reloaded instead, which is exactly what the reader's own drag writes.
@@ -206,6 +252,15 @@ try {
           const facts = card.querySelector(".as-task-facts");
           const agent = facts ? facts.querySelector(".as-task-agent") : null;
           const pills = meta ? [...meta.querySelectorAll(".as-task-budget, .as-task-init, .as-task-pipe, .as-task-wait, .as-task-ready")] : [];
+          // THE TASK'S PRICE TOTAL (queue row 1301), and the run budget it is read before: the two chips the position claim
+          // is about, plus the whole chip row in painted order, which is what the ledger quotes before and after.
+          const tally = card.querySelector(".as-task-tally");
+          const budget = meta ? meta.querySelector(".as-task-budget") : null;
+          const chipOrder = meta
+            ? [...meta.querySelectorAll(".as-task-tally, .as-task-budget, .as-task-wait, .as-task-ready, .as-task-init, .as-task-pipe")]
+                .sort((a, b) => box(a).left - box(b).left || box(a).top - box(b).top)
+                .map((n) => ({ t: (n.textContent || "").trim(), l: r(box(n).left), top: r(box(n).top) }))
+            : [];
           const cb = box(card);
           const hb = box(head);
           const tb = box(title);
@@ -318,6 +373,30 @@ try {
             metaBottom: r(mb.bottom),
             metaLines: mb ? Math.round(mb.height / 14) : null,
             pillHeights: pills.map((p) => r(box(p).height)),
+            chipOrder,
+            tallyText: (tally?.textContent || "").trim(),
+            tallyClass: tally ? String(tally.className || "") : "",
+            tallyState: tally ? tally.getAttribute("data-as-qtally-state") || "" : "",
+            tallyMoney: tally ? tally.getAttribute("data-as-qtally") || "" : "",
+            tallyTitle: tally ? tally.getAttribute("title") || "" : "",
+            tallyColor: tally ? cs(tally).color : "",
+            tallyBg: tally ? cs(tally).backgroundColor : "",
+            tallyBorder: tally ? cs(tally).borderTopColor : "",
+            tallyRadius: tally ? cs(tally).borderTopLeftRadius : "",
+            tallyH: tally ? r(box(tally).height) : null,
+            tallyW: tally ? r(box(tally).width) : null,
+            tallyLeft: tally ? r(box(tally).left) : null,
+            tallyTop: tally ? r(box(tally).top) : null,
+            tallyBottom: tally ? r(box(tally).bottom) : null,
+            tallyOnMeta: Boolean(tally && meta && meta.contains(tally)),
+            tallyInFacts: Boolean(tally && facts && facts.contains(tally)),
+            tallyFirst: Boolean(tally && meta && [...meta.querySelectorAll(".as-task-tally, .as-task-budget, .as-task-wait, .as-task-ready, .as-task-init, .as-task-pipe")][0] === tally),
+            metaContentLeft: meta ? r(box(meta).left + parseFloat(cs(meta).paddingLeft || 0)) : null,
+            tallyCount: card.querySelectorAll(".as-task-tally").length,
+            budgetText: budget ? (budget.textContent || "").trim() : "",
+            budgetLeft: budget ? r(box(budget).left) : null,
+            budgetTop: budget ? r(box(budget).top) : null,
+            budgetH: budget ? r(box(budget).height) : null,
             factsH: r(fb.height),
             factsTop: r(fb.top),
             factsBottom: r(fb.bottom),
@@ -394,6 +473,11 @@ try {
       const wideShot = await shot(1, `${LABEL}-row1-wide.png`);
       const wideLongShot = await shot(2, `${LABEL}-long-wide.png`);
       const wideShortShot = await shot(3, `${LABEL}-short-wide.png`);
+      // THE PRICE CARDS AT 1160px (queue row 1301): one per band, read off the painted chip.
+      const priceWide = { 4: await readCard(4), 5: await readCard(5), 6: await readCard(6), 7: await readCard(7) };
+      const priceShots = {};
+      for (const id of [4, 5, 6, 7]) priceShots[id] = await shot(id, `${LABEL}-price-${PRICED_BAND[id]}-wide.png`);
+      note(JSON.stringify({ priceShots }));
       note(JSON.stringify({ wideShot, wideLongShot, wideShortShot }));
 
       // ---- the MIDDLE frame: the same card, more characters than at 480px and fewer than at 1160px ----------
@@ -410,6 +494,10 @@ try {
       const narrowShot = await shot(1, `${LABEL}-row1-narrow.png`);
       const longShot = await shot(2, `${LABEL}-long-narrow.png`);
       const narrowShortShot = await shot(3, `${LABEL}-short-narrow.png`);
+      // THE SAME PRICE CARD AT 480px: the total is still the line's first chip, and the chip row is not clipped.
+      const priceNarrow = await readCard(4);
+      const priceNarrowOver = await readCard(7);
+      const priceNarrowShot = await shot(4, `${LABEL}-price-first-chip-narrow.png`);
       note(JSON.stringify({ midLongShot, narrowShot, longShot, narrowShortShot }));
       const long = await readCard(2);
       const narrowShort = await readCard(3);
@@ -420,12 +508,26 @@ try {
       // `narrow` are ROW 1 (the card the acceptance photographs at the two widths the row names); `long*` is ROW 2, the
       // same card at all three widths, whose visible run is quoted below.
       console.log(
-        `CARD-HEIGHT label=${LABEL} row1Wide1160=${wide?.cardH} row1Narrow480=${narrow?.cardH} longWide1160=${wideLong?.cardH} longMid760=${midLong?.cardH} longNarrow480=${long?.cardH} headWide=${wide?.headH} headNarrow=${narrow?.headH}`,
+        `CARD-HEIGHT label=${LABEL} row1Wide1160=${wide?.cardH} row1Narrow480=${narrow?.cardH} longWide1160=${wideLong?.cardH} longMid760=${midLong?.cardH} longNarrow480=${long?.cardH} pricedWide1160=${priceWide[4]?.cardH} pricedNarrow480=${priceNarrow?.cardH} headWide=${wide?.headH} headNarrow=${narrow?.headH}`,
       );
       // THE SAME CARD'S VISIBLE RUN AT THREE WIDTHS (queue row 1302): characters drawn before the ellipsis, and the
       // whole string where it fits. Printed before any assertion so the number is on the record either way.
       console.log(
         `VISIBLE-CHARS label=${LABEL} title=${long?.titleLen} chars narrow480=${long?.titleVisibleChars} middle760=${midLong?.titleVisibleChars} wide1160=${wideLong?.titleVisibleChars}`,
+      );
+      // THE META LINE'S CHIPS, LEFT TO RIGHT, on the card whose sessions are priced (queue row 1301): the line the reader
+      // asked to lead with the total, quoted at both widths so the before and after runs read side by side.
+      console.log(`META-CHIPS label=${LABEL} wide=[${(priceWide[4]?.chipOrder || []).map((c) => c.t).join(" | ")}] narrow=[${(priceNarrow?.chipOrder || []).map((c) => c.t).join(" | ")}]`);
+      // THE TOTAL'S OWN FIGURES, ONE PER BAND: the money the chip prints, the class the band gave it, and the colour the
+      // browser painted it. Printed before any assertion so a run against the base records its numbers too.
+      console.log(
+        `PRICE-CHIPS label=${LABEL} limit=$${PRICED_LIMIT_USD} ` +
+          [4, 5, 6, 7]
+            .map((id) => {
+              const c = priceWide[id];
+              return `${id}="${c?.tallyText || "none"}" class=${JSON.stringify(c?.tallyClass || "")} ink=${c?.tallyColor || "none"}/fill=${c?.tallyBg || "none"}`;
+            })
+            .join(" "),
       );
 
       // ---- claim 1: the head carries the title, right after the status chip ---------------------------------
@@ -601,6 +703,72 @@ try {
       ok("the body's own gap to the chips row and to the session row is unchanged", wide?.bodyGap === narrow?.bodyGap && wide?.gapHeadToMeta === narrow?.gapHeadToMeta && wide?.gapMetaToFacts === narrow?.gapMetaToFacts, JSON.stringify({ gap: wide?.bodyGap, wide: [wide?.gapHeadToMeta, wide?.gapMetaToFacts], narrow: [narrow?.gapHeadToMeta, narrow?.gapMetaToFacts] }));
       ok("the session row keeps its own left inset", wide?.factsLeft === narrow?.factsLeft, `${wide?.factsLeft} vs ${narrow?.factsLeft}px`);
 
+      // ---- claim 10 (row 1301): the price total is the meta line's FIRST chip, and its colour carries the warning ------
+      // FIRST IN READING ORDER. The total is drawn ONCE, it is a child of the meta line, it is NOT a child of the facts
+      // block any more (the three that say it MOVED rather than being copied), and it is the FIRST chip the line holds in
+      // document order - which is what "first" means at a width where the line has to wrap. That reading holds at every
+      // width; WHERE it lands on the line is measured separately, below.
+      for (const [name, m] of [["wide", priceWide[4]], ["narrow", priceNarrow], ["over the limit", priceWide[7]], ["at the limit", priceWide[6]]]) {
+        const order = (m?.chipOrder || []).map((c) => c.t);
+        ok(`${name}: the card draws the price total once, on the meta line`, m?.tallyCount === 1 && m?.tallyOnMeta === true, JSON.stringify({ count: m?.tallyCount, onMeta: m?.tallyOnMeta }));
+        ok(`${name}: the price total is NOT drawn in the facts block under the agents`, m?.tallyInFacts === false, String(m?.tallyInFacts));
+        ok(`${name}: the price total is the meta line's FIRST chip`, m?.tallyFirst === true, JSON.stringify(order));
+        ok(`${name}: the total sits ABOVE the session row it sums`, Number(m?.tallyBottom) <= Number(m?.factsTop) + 0.5, `${m?.tallyBottom} vs facts top ${m?.factsTop}`);
+        ok(`${name}: the total wears the budget chip's own pill`, Math.abs(Number(m?.tallyH) - Number(m?.budgetH)) <= 0.5 && parseFloat(String(m?.tallyRadius)) >= 6, `total ${m?.tallyH}px r${m?.tallyRadius} vs budget ${m?.budgetH}px`);
+      }
+      // AT 1160px it is also the LEFTMOST chip, on the run budget's own row: the chips are shifted right and none of them
+      // wrapped, which is the wide half of the acceptance.
+      for (const [name, m] of [["wide", priceWide[4]], ["over the limit", priceWide[7]], ["at the limit", priceWide[6]]]) {
+        const order = (m?.chipOrder || []).map((c) => c.t);
+        ok(`${name}: the price total is the leftmost chip, left of the run budget`, Boolean(m?.tallyLeft) && Boolean(m?.budgetLeft) && Number(m.tallyLeft) < Number(m.budgetLeft), `total at ${m?.tallyLeft}, budget at ${m?.budgetLeft}`);
+        ok(`${name}: the chips read total, then budget, left to right`, order.length >= 2 && /^\$/.test(order[0]) && /^budget /.test(order[1]), JSON.stringify(order));
+        ok(`${name}: the total and the budget share the meta line's first row`, Math.abs(Number(m?.tallyTop) - Number(m?.budgetTop)) <= 2, `total top ${m?.tallyTop}, budget top ${m?.budgetTop}`);
+      }
+      // AT 480px the chips CANNOT share the line with it - the chip group is 292px of a 296px line before the total is
+      // added - so the total opens the line and the chip group takes the next row, the row it already needed. The claim is
+      // that measured reason plus the reading order: the total depends on nothing else fit, not on the chips moving.
+      {
+        const m = priceNarrow;
+        const chipGroup = Number(m?.chipsW);
+        const room = Number(m?.metaLineW);
+        const totalW = Number(m?.tallyW);
+        ok(
+          "narrow: the price total opens the meta line, and the chip group could not have shared the row",
+          Number(m?.tallyTop) < Number(m?.budgetTop) && Math.abs(Number(m?.tallyLeft) - Number(m?.metaContentLeft)) <= 1 && chipGroup + totalW > room,
+          JSON.stringify({ totalTop: m?.tallyTop, budgetTop: m?.budgetTop, tallyLeft: m?.tallyLeft, lineLeft: m?.metaContentLeft, chipGroup, totalW, room }),
+        );
+        ok("narrow: the total is still the line's first chip, above the budget and the chips", m?.tallyFirst === true, JSON.stringify((m?.chipOrder || []).map((c) => c.t)));
+      }
+      ok("narrow: the priced card's chip row is whole, nothing clipped off it", Number(priceNarrow?.chipsScrollW) <= Number(priceNarrow?.chipsW) + 1, JSON.stringify({ chipsW: priceNarrow?.chipsW, scroll: priceNarrow?.chipsScrollW }));
+      ok("narrow: the over-limit total is still the line's first chip", priceNarrowOver?.tallyFirst === true && Number(priceNarrowOver?.tallyTop) < Number(priceNarrowOver?.budgetTop), `total top ${priceNarrowOver?.tallyTop}, budget top ${priceNarrowOver?.budgetTop}`);
+
+      // THE FIGURE IS THE RECORDS', AND SO IS THE BAND. Each card's chip prints the sum of its own record's `cost_usd`,
+      // and the class and the painted colour are the band that sum falls into: under half the limit, over half, at the
+      // limit (RED, never amber) and over it. The colours are the panel's own palette, not a new one.
+      for (const id of [4, 5, 6, 7]) {
+        const m = priceWide[id];
+        const band = PRICED_BAND[id];
+        const ink = BAND_INK[band];
+        const money = `$${PRICED_USD[id].toFixed(2)}`;
+        ok(`${money}: the chip prints the sum of the record, marked so far`, m?.tallyMoney === money && m?.tallyText === `${money} so far`, JSON.stringify(m?.tallyText));
+        ok(`${money}: the total wears the ${band} band`, m?.tallyState === band && String(m?.tallyClass || "").includes(`is-${band}`), JSON.stringify({ state: m?.tallyState, cls: m?.tallyClass }));
+        ok(`${money}: the ${band} chip is painted ${ink.color} on ${ink.background}`, m?.tallyColor === ink.color && m?.tallyBg === ink.background && m?.tallyBorder === ink.border, JSON.stringify({ ink: m?.tallyColor, fill: m?.tallyBg, border: m?.tallyBorder }));
+      }
+      ok("exactly the limit is RED, never amber", priceWide[6]?.tallyState === "over" && priceWide[6]?.tallyColor === BAND_INK.over.color, JSON.stringify({ state: priceWide[6]?.tallyState, ink: priceWide[6]?.tallyColor }));
+      ok("under half is GREEN, over half is AMBER: the two bands differ on the same card set", priceWide[4]?.tallyColor === BAND_INK.under.color && priceWide[5]?.tallyColor === BAND_INK.close.color && priceWide[4]?.tallyColor !== priceWide[5]?.tallyColor, JSON.stringify({ under: priceWide[4]?.tallyColor, close: priceWide[5]?.tallyColor }));
+
+      // THE HOVER SAYS WHY THE COLOUR IS WHAT IT IS, without losing the sentence row 1285 wrote.
+      for (const id of [4, 5, 6, 7]) {
+        const m = priceWide[id];
+        ok(`$${PRICED_USD[id].toFixed(2)}: the hover keeps its own sentence and names the limit`, /summed from their own records/.test(m?.tallyTitle || "") && /price limit/.test(m?.tallyTitle || "") && m?.tallyTitle?.includes(`$${PRICED_LIMIT_USD.toFixed(2)}`), JSON.stringify((m?.tallyTitle || "").slice(-120)));
+      }
+
+      // NOTHING PRICED DRAWS NOTHING: the three cards with no priced session (rows 1 to 3) carry no total at all - a zero
+      // would claim the task cost nothing.
+      for (const [name, m] of [["wide row 1", wide], ["narrow row 1", narrow], ["wide very long", wideLong], ["narrow very long", long], ["wide short", wideShort]]) {
+        ok(`${name}: a card with nothing priced draws no price total`, m?.tallyCount === 0, String(m?.tallyCount));
+      }
+
       // ---- claim 5: each of the five presses still fires on a real click ----------------------------------
       // Row 3 is the spare, so the measured cards keep their state for the screenshots above.
       const stateOf = async (id) => {
@@ -664,7 +832,7 @@ try {
       ok("a real press on delete removes the row", gone === "gone", String(gone));
 
       ok("no page errors", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
-      return { wideShot, wideLongShot, wideShortShot, midLongShot, narrowShot, longShot, narrowShortShot, counts };
+      return { wideShot, wideLongShot, wideShortShot, midLongShot, narrowShot, longShot, narrowShortShot, priceShots, priceNarrowShot, counts };
     },
     { viewport: { width: 1440, height: 950 } },
   );

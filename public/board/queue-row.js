@@ -635,7 +635,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-agent-cost" data-as-qcost="${estimated ? "estimate" : "billed"}" title="${esc(why)}">${esc(text)}</span>`;
   }
 
-  // ---- the task's own tally (queue row 1285) -------------------------------------------------------
+  // ---- the task's own tally (queue row 1285; the meta line's first chip since row 1301) --------------
   //
   // THE SUM OF THE SESSIONS THE TASK CARRIES, each read from its own record, never priced here. One thread is one
   // session, so a `threads` list that names one twice is counted once, and a session the job store holds no
@@ -645,6 +645,15 @@ window.WMApp.queueRow = function queueRow(deps) {
   // running sum it is; the marker goes when the row is marked done, and the total freezes. That is also why a task
   // with nothing priced draws NOTHING rather than $0.00 - no session of it has a record yet, and a zero would
   // claim it cost nothing.
+  //
+  // THE PRICE LIMIT AND THE COLOUR (queue row 1301). The reader's ask is that the total is the FIRST chip on the meta
+  // line and that its COLOUR carries the warning, so a card's cost is read at a glance without opening anything:
+  // green below half the limit, amber from half up to the limit, red at or over it. The limit is the one number below.
+  // The tree holds no money limit anywhere else - the panel's settings carry none and the task record's `budget` is
+  // seconds, not dollars - so the limit lives here, in the card's own file, rather than as a setting: row 1301 was
+  // asked to move the total and colour it, not to open a configuration surface for it. The figure and the colour are
+  // computed from the same sum, so they cannot disagree, and the hover says which band the total is in.
+  const TASK_PRICE_LIMIT_USD = 10;
   function queueTaskTally(t, id, jobs, threads) {
     const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
     const seen = new Set();
@@ -664,13 +673,23 @@ window.WMApp.queueRow = function queueRow(deps) {
     if (!priced) return "";
     const money = `${estimated ? "~" : ""}${fmtUsd(usd)}`;
     const done = String(t && t.state) === "done";
+    // THE BAND THE TOTAL IS IN, from the sum the chip prints. `at` the limit is RED, never amber: the limit is the
+    // number the colour is a warning about, so reaching it is already the warning.
+    const band = usd >= TASK_PRICE_LIMIT_USD ? "over" : usd >= TASK_PRICE_LIMIT_USD / 2 ? "close" : "under";
+    const bandWord =
+      band === "over"
+        ? `at or over the card's ${fmtUsd(TASK_PRICE_LIMIT_USD)} price limit`
+        : band === "close"
+          ? `over half of the card's ${fmtUsd(TASK_PRICE_LIMIT_USD)} price limit`
+          : `under half of the card's ${fmtUsd(TASK_PRICE_LIMIT_USD)} price limit`;
     const why =
       `${priced} session${priced === 1 ? "" : "s"} on this task, summed from their own records: ${money}` +
       (estimated ? ", a gateway estimate, the gateway's own recorded estimate (provider_models_api)" : "") +
-      (done ? " - the task is done, so this is the final total" : " so far - the task is not done, and the total grows with every run");
-    return `<div class="as-task-tally" data-as-qtally="${esc(money)}" data-as-qtally-sessions="${priced}"${
+      (done ? " - the task is done, so this is the final total" : " so far - the task is not done, and the total grows with every run") +
+      `; it is ${bandWord}, which is what its colour says`;
+    return `<span class="as-task-tally is-${band}" data-as-qtally="${esc(money)}" data-as-qtally-sessions="${priced}" data-as-qtally-state="${band}"${
       done ? " data-as-qtally-fixed" : ""
-    } title="${esc(why)}">${esc(done ? money : `${money} so far`)}</div>`;
+    } title="${esc(why)}">${esc(done ? money : `${money} so far`)}</span>`;
   }
 
   function queueAgentHtml(id, t, thread, jobs, where = null) {
