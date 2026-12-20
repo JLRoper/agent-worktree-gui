@@ -4544,7 +4544,16 @@ const REPLY_HISTORY_MAX = 60;
 // A BOARD CARD belongs to no assistant: its thread is a task's, only one card carries it, so its scope is the bare
 // thread and every list it had before this change is still its own.
 function assistantHistoryScope(rec) {
-  return String((rec && rec.id) || "");
+  const id = String((rec && rec.id) || "");
+  if (!id) return "";
+  // AND THE RECORD'S BIRTH, when the roster serves it (`createdAt`, lib/assistant.js `assistantList`). The id and the
+  // thread are both derived from the assistant's NUMBER, so an assistant deleted and created again under that number
+  // re-takes both and would re-take this record's whole walk: the stamp moves with the record, and a re-created
+  // assistant is a different box. Anything that is not a letter or a digit is dropped, so a hand-edited file cannot
+  // smuggle the key's `::` separator into it. A record with NO stamp keeps the landed key, `assistant-<id>::<thread>`,
+  // character for character, which is every walk that works today.
+  const stamp = String((rec && rec.createdAt) || "").replace(/[^0-9A-Za-z]/g, "");
+  return stamp ? `${id}::${stamp}` : id;
 }
 
 // The one key a box's walk is stored and read under. `assistant` is a RECORD, never the id a caller happens to hold.
