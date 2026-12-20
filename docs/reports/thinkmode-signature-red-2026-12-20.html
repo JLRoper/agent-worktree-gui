@@ -121,6 +121,33 @@ ok 4 - the card head draws the chip, and its minutes move without a new request
 <p>Run twice: once on the tree this branch was cut from, and again after the branch was moved onto
 <code>origin/main</code> at <code>e6eb1212</code>, which is the tree the proof below was taken on.</p>
 
+<h3>Inside its batch, on the final tree</h3>
+<p>Batch 4 is the batch that holds this file: the four batches tile <code>test/*.test.js</code> in filename order, so
+everything from <code>test/task-pipeline-pins.test.js</code> to <code>test/worktree-remove-retry.test.js</code> runs
+together, and a new test file is counted by the batch its name falls in without anybody editing the table.</p>
+<pre>npm run test:batch4
+  test:batch4 - 108 file(s), 3247 argv chars, 735.0s, exit 0
+  tests 1008, pass 1008, fail 0   (the 107 files that take --test-force-exit)
+  tests 5, pass 5, fail 0         (the one file that closes its own handles)</pre>
+<p>The same batch was also run before the branch was moved onto <code>e6eb1212</code>, on the tree as it was cut:
+108 files, <code>exit 0</code>, 640.9 s. Both runs carried the file green; the first batch run is why the throw could
+not be blamed on the base moving under it.</p>
+
+<h3>The project's fast gate</h3>
+<pre>npm run test:changed
+  test:changed - 46 file(s), 1 batch, 532.3s, exit 0</pre>
+<p>Forty-six files, not one, because the landing's own version bump is in the diff and the selector takes every test
+that names <code>package.json</code>: the version, tag, claim and landing tools. All green, none of them touched here.
+Its two tree-wide landing gates (the absolute-path allowlist and the css-split origin half) ran before selection and
+passed.</p>
+
+<h3>What was not run</h3>
+<p><code>npm run verify:row-chips</code>, this project's recorded verify surface, was NOT run for this landing: the
+run's budget was spent on the two suite runs above, and the row's change is a test harness in
+<code>test/turn-latency-chip.test.js</code> with no production file touched, so the surface it exercises (the row's
+chips) is unchanged by the diff. It is stated here rather than claimed. The full suite
+(<code>npm run test:full</code>) was not run either; batch 4 and <code>test:changed</code> were the gates.</p>
+
 <h2>What this row does not change</h2>
 <ul>
 <li>The measurement (<code>lib/turn-latency.js</code>) and the chip's drawing were already green and are untouched.</li>
