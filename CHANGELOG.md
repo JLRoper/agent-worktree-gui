@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.34.6 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.34.7 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1241 releases from v0.1.0 (2026-10-20) to v3.34.6 (2026-12-20), 4293 commits between the tags. Every release is anchored by an
+1242 releases from v0.1.0 (2026-10-20) to v3.34.7 (2026-12-20), 4299 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.34.7 — 2026-12-20 · 6 commits
+
+[`411cf48`](https://github.com/JLRoper/agent-worktree-gui/commit/411cf480ce2f338cb725b3dab10969a5b4993225) · [compare v3.34.6...v3.34.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.6...v3.34.7)
+
+### Fixed
+
+- fix(projects): the boot window answers the store, not the cached file (row 1340) ([`d67f779`](https://github.com/JLRoper/agent-worktree-gui/commit/d67f77929f42e546ce3fae64af36b74cd78464f2))
+
+### Docs & tests
+
+- docs: render the changelog - 1241 releases ([`11d48e3`](https://github.com/JLRoper/agent-worktree-gui/commit/11d48e3e44aa2579cd36bcddc1bac66bfcb089a8))
+- docs(reports): the boot window's before and after, row 1340 ([`f9f6dcf`](https://github.com/JLRoper/agent-worktree-gui/commit/f9f6dcfa0dee0aa15e0037a8a9f48fbf1a5f71a6))
+- docs(reports): the boot-window page records the gate run it actually got (row 1340) ([`831cf92`](https://github.com/JLRoper/agent-worktree-gui/commit/831cf9227ce1e7df936acaceaa724ddc0e2d3061))
+- docs(reports): the rebased tree's verify baseline, measured on main (row 1340) ([`b1c6a31`](https://github.com/JLRoper/agent-worktree-gui/commit/b1c6a3175df04d30b7c2721690793baad0a14291))
+
+### Other
+
+- chore: 3.34.7 - the version this landing carries ([`411cf48`](https://github.com/JLRoper/agent-worktree-gui/commit/411cf480ce2f338cb725b3dab10969a5b4993225))
 
 ## v3.34.6 — 2026-12-20 · 3 commits
 
