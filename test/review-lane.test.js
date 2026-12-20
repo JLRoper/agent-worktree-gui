@@ -89,6 +89,60 @@ test("the marker's tooltip names the summary, the report and the step count", ()
   assert.equal(lane.markerTitle({ path: "x" }), "");
 });
 
+// ---- 1b. the collision lane reads the book's verdict -------------------------------------------------------------
+//
+// THE STRIPE IS THE ONE THE READER LOOKS AT (queue row 1316). lib/collision-book.js answers "is a person owed a
+// decision" per record and puts it on every view as `waiting`, computed by `waitingOf`: the state AND the six
+// suppression rules. The lane read the state alone, so a bare note - state `reader`, waiting false - striped its row
+// as a live collision and titled its lane "yours to rule on" while the book it reads from said nothing was owed.
+// This case names the defect in its own name and in every message, so a lane that goes back to filtering on `state`
+// fails here rather than on the board.
+const VIEW = (over = {}) => ({ key: "k", state: "reader", waiting: false, a: { name: "coll-a" }, b: null, files: [], ...over });
+
+test("the lane reads the book's waiting verdict, not the record's state alone (queue row 1316)", () => {
+  // One view per rule the book suppresses with, each exactly as the book writes it: `waiting: false` plus, for the
+  // five that become verdicts, the rule id and the evidence sentence in `absent`.
+  const cleared = [
+    ["note-not-detection", VIEW({ source: "reported", b: null, absent: null }), /a note is not a detection/],
+    ["same-head", VIEW({ absent: { how: "same-head", why: "both trees stand on abc1234: git compared nothing" } }), /both trees stand on abc1234/],
+    ["parent-branch", VIEW({ absent: { how: "parent-branch", why: "coll-a is on feature/roll-up, which coll-b's parent branch" } }), /parent branch/],
+    ["nothing-ahead", VIEW({ absent: { how: "nothing-ahead", why: "neither tree carries a commit of its own ahead of main" } }), /nothing-ahead/],
+    ["project-root", VIEW({ absent: { how: "project-root", why: "the project root is a checkout, not a second worker" } }), /project-root/],
+    ["behind-main", VIEW({ absent: { how: "behind-main", why: "package.json 3.2.3 and 3.2.4 against main's 3.32.18" } }), /behind-main/],
+  ];
+  for (const [rule, view, why] of cleared) {
+    assert.deepEqual(
+      lane.awaitingCollisions({ path: "p/tree", collisions: [view] }),
+      [],
+      `${rule}: the lane striped a record the book answers waiting false - it is filtering on state alone (queue row 1316)`,
+    );
+    const title = lane.collisionTitle(view);
+    assert.doesNotMatch(title, /yours to rule on/, `${rule}: the marker still claims a decision is owed`);
+    assert.match(title, new RegExp(rule), `${rule}: the marker names the rule that cleared it`);
+    assert.match(title, why, `${rule}: and the book's own evidence sentence`);
+  }
+
+  // THE CANARY: a pair the book still calls the reader's - two heads, a commit of its own on each side - stripes, and
+  // its marker still says the decision is his. Nothing about reading the verdict may swallow a real pair.
+  const canary = VIEW({
+    key: "canary",
+    waiting: true,
+    absent: null,
+    b: { name: "coll-b" },
+    other: { name: "coll-b" },
+    files: ["lib/shared.js"],
+  });
+  const striped = lane.awaitingCollisions({ path: "p/tree", collisions: [canary] });
+  assert.equal(striped.length, 1, "the canary pair must still stripe: reading the verdict must not eat a live pair");
+  assert.match(lane.collisionTitle(canary), /yours to rule on/, "and its marker still says the ruling is the reader's");
+
+  // AN UNANSWERED RECORD STAYS THE READER'S. A view that carries no `waiting` field at all (an older server, a fixture)
+  // is not the book saying false, so the lane keeps the conservative reading rather than silently dropping it.
+  assert.equal(lane.awaitingCollisions({ collisions: [{ state: "reader", a: { name: "coll-a" } }] }).length, 1);
+  // A side whose own work finished is not waiting, whatever the state says - unchanged by this row.
+  assert.deepEqual(lane.awaitingCollisions({ collisions: [VIEW({ waiting: true, stoodByTask: [{ tree: "coll-a", state: "done" }] })] }), []);
+});
+
 // ---- 2. the surfaces are wired --------------------------------------------------------------------------------
 
 const app = read("public/app.js");
