@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1324: the release-sweep red was a neighbour's config on a shared board</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Row 1324: the release-sweep red was a neighbour's config on a shared board</h1>
+<p class="sub">Measured on branch <code>20261219_1835_ASSISTANT-2_releaseSweepBoard</code>, cut at <code>898f7ab7</code> and
+rebased onto <code>d82d3246</code> before landing. This landing carries the next patch above main's <b>3.32.2</b>
+(the landing moves the number itself if another branch takes it first), measured 2026-12-19
+and re-proved 2026-12-20. One source file changed: <code>test/release-sweep.test.js</code>.
+The red reads <code>test/release-sweep.test.js:125</code> at that commit.</p>
+
+<div class="verdict">
+<p><strong>Verdict.</strong> Nothing was wrong with the executor and nothing was flaky in the release gates. The three
+tests in <code>test/release-sweep.test.js</code> shared ONE board, and a board's directory is the panel's whole store:
+<code>logs/projects.json</code> - the discovery cache - sits under it. A panel booting on a cache answers its project
+list from that file (<code>lib/projects.js:207</code> reads it as it stands, <code>lib/projects.js:230</code> answers
+<code>this.list</code> whenever it is not empty), and a cache record carries the switches only when the config that
+wrote it carried them. The first test's config has <code>releaseWorktrees</code> absent, so the cache its panel wrote
+had none; the second test's config says <code>true</code>, its panel read the first test's cache at boot, and the sweep
+refused with <span class="red">refused: releaseWorktrees is off for project proj</span> where the second test expects
+<span class="green">refused: the tree is not clean (1 changed path)</span>. The check was reading the previous test's
+config sentence, exactly as filed. The board is now per test, so nothing a test's panel writes is on the next test's
+path; the assertion is untouched, and the row additionally proves the sentence belongs to its own request by its
+<code>runId</code>.</p>
+</div>
+
+<h2>Why this only answers red in a batch</h2>
+<p>A panel booted with a configured project list does not run discovery before it answers HTTP: the registry is
+seeded from the config, and discovery is fired behind the boot pass
+(<code>server.js:10849-10851</code> <code>if (hadSeededProjects) void registry.refresh()</code>), where it writes the
+cache (<code>lib/projects.js:526</code> <code>this.saveCache()</code> inside <code>discover()</code>). The first test's
+panel therefore writes <code>logs/projects.json</code> somewhere between three and seven seconds after it boots, and
+that panel is stopped when the test ends. Alone, the first test finished before the write landed and the second test's
+panel found an empty store root. In a batch the same test is slower, the write lands, and the next panel reads it.
+Measured: the write landed 4.95 s and 6.07 s into the first panel's life in the two runs below, while the first test
+alone is 6.1 s of test time including a git sandbox.</p>
+
+<h2>The red, reproduced on demand</h2>
+<p>Two panels, one board directory, the two configs the first two tests carry. The first panel writes the cache; the
+second is stopped only after the file is on disk, so this cannot pass by timing. <code>runId</code> is on the row the
+whole time, which is what makes the sentence's origin readable:</p>
+<pre>board:            the run's scratch root, wtgui-repro-panel-GyErqy
+discovery cache:  that board's logs/projects.json
+panel A outcome:  refused: releaseWorktrees is off for project proj
+cache on disk:    true (after 6.069s)
+cache written:    1 project(s), keys: name,path,head,empty,remote,remoteUrl,mainBranch,prRepo,activityAt,
+                  lastCommit,root,rules,turnoverBranches,turnoverBranch,turnoverPolicy,baseBranches,baseRefKind,
+                  gate,landing,landingMode,landingSource,landingRepo,landingRepoDefault,tier
+cache releaseWorktrees: undefined
+panel B config:   releaseWorktrees=true releasesFile=.../logs/releases-on.json
+panel B outcome:  refused: releaseWorktrees is off for project proj
+panel B runId:    run-dirty</pre>
+<p>Panel B's own request asked (its <code>runId</code> is on the row), and the gate that answered it came from the
+record panel A's config produced: <code>releaseWorktrees</code> is not in the cache record's key list at all.</p>
+
+<h2>Where the sentence came from</h2>
+<table>
+<tr><th>Site</th><th>What it does</th></tr>
+<tr><td><code>test/release-sweep.test.js:34-40</code> <span class="dim">(before)</span></td>
+    <td><code>let sharedBoard</code> plus a file-level <code>before</code>/<code>after</code> pair: one board, one store
+        root, three panels booted on it one after another.</td></tr>
+<tr><td><code>test/release-sweep.test.js:125</code> <span class="dim">(before)</span></td>
+    <td>The assertion that went red: expects the dirty-tree sentence from the second test's own board.</td></tr>
+<tr><td><code>lib/projects.js:207-216</code></td>
+    <td><code>loadCache()</code> returns <code>saved.projects</code> exactly as the file holds it - no merge with
+        <code>config.projects</code>, so a switch the writing config did not carry is simply absent.</td></tr>
+<tr><td><code>lib/projects.js:228-231</code></td>
+    <td><code>get projects()</code> answers <code>this.list</code> whenever it is not empty, which is the cache after
+        a boot; <code>cfg.projects</code> is only the fallback.</td></tr>
+<tr><td><code>lib/projects.js:396</code></td>
+    <td>A discovery PASS merges the live config row into each record
+        (<code>{ ...p, ...(explicit.get(name) || {}) }</code>), which is why the wrong record heals seconds later and
+        why the sweep only meets it in the window between boot and the first pass.</td></tr>
+<tr><td><code>lib/worktrees.js:198</code></td>
+    <td><code>releasesEnabled(project) = project.releaseWorktrees === true</code> - strictly <code>true</code>, so an
+        absent key reads as OFF.</td></tr>
+<tr><td><code>lib/worktrees.js:665-667</code></td>
+    <td>The refusal the row then carries: <code>releaseWorktrees is off for project ${project.name}</code>.</td></tr>
+<tr><td><code>server.js:5408</code></td>
+    <td><code>sweepReleases</code> resolves the request's project through <code>scheduler.getProjects()</code>, which
+        is <code>projectsOf(registry)</code>: the cache list at boot.</td></tr>
+<tr><td><code>lib/projects.js:129-165</code></td>
+    <td>The probed record's own shape - name, path, head, remote, branches, rules, tier - carries no release, spawn
+        or landing switch. The switches reach a record only through the config merge above.</td></tr>
+</table>
+
+<h2>The fix</h2>
+<p><code>test/release-sweep.test.js</code> now makes a board per test (<code>boardFor()</code>), seeds
+<code>logs/releases.json</code> inside it (<code>seedRequest</code> no longer takes a file name: the path is the
+board's own), and boots the panel through one helper (<code>panelOn</code>) that registers ONE teardown hook: the
+panel stops, then the board is removed. Two hooks could run in either order, and a directory removed under a live
+panel fails on Windows and leaves the panel running.</p>
+<p>The third test lost its <code>rm scratch.txt</code>, which only existed to undo the second test's file on the shared
+board. The second test gained one assertion, and it is the one that would have made this red say what it meant:</p>
+<pre>// The sentence is THIS test's request: the run that asked is the field a neighbour's row cannot carry, so a
+// sentence that arrived from another test's fixture fails here by name instead of at the gate it names.
+assert.equal(row.release.runId, "run-dirty", "the sentence on the row belongs to this test's request");</pre>
+
+<h2>The capture: the config line it reads is its own</h2>
+<p>Same fixture as the second test, on a board of its own. Everything the panel read is printed beside everything the
+row said:</p>
+<pre>board (store root):      the run's own scratch root, wtgui-capture-panel-8mg75u
+inherited cache at boot: absent - this board has written nothing yet
+config.json project:     name=proj releaseWorktrees=true
+config.json releases:    .../logs/releases.json
+the seeded request is in: .../logs/releases.json (key proj::.../repos/proj/.worktrees/tree-1a2b3c)
+row.release.path:        .../repos/proj/.worktrees/tree-1a2b3c
+row.release.runId:       run-dirty
+row.release.state:       refused
+row.release.outcome:     refused: the tree is not clean (1 changed path)
+this board wrote it to:  .../logs/releases.json -> state=refused outcome=refused: the tree is not clean (1 changed path)
+this board's own cache:  releaseWorktrees=true (written by THIS panel)</pre>
+<p>The store the panel read, the sentence it wrote and the cache it left behind are all under one directory, and the
+gate that answered is the one that directory's <code>config.json</code> declares. A second boot of this board would
+read its own switch, because the record it writes carries it.</p>
+
+<h2>The gates, as run</h2>
+<table>
+<tr><th>Run</th><th>Answer</th></tr>
+<tr><td><code>node --test --test-force-exit test/release-sweep.test.js</code></td>
+    <td><span class="green">3 pass, 0 fail</span> (30.8 s) - green alone, and green again on the tree rebased onto <code>c5c6306c</code>.</td></tr>
+<tr><td><code>node --test --test-force-exit --test-concurrency=2 test/release-request.test.js test/release-sweep.test.js</code></td>
+    <td><span class="green">15 pass, 0 fail</span> (27.4 s) - green with the file that precedes it today, and green again on the
+        rebased tree.</td></tr>
+<tr><td>batch 3's own window: the 15 files from <code>test/rebase.test.js</code> to
+        <code>test/repair-turn-session.test.js</code>, which is where <code>release-sweep.test.js</code> sits (index 78
+        of 212), at <code>--test-concurrency=8 --test-force-exit</code></td>
+    <td><span class="green">98 pass, 0 fail</span>, exit 0 (85.2 s) - the batch's process shape and load, measured on the
+        tree this page was written from.</td></tr>
+<tr><td><code>npm run test:changed</code></td>
+    <td class="dim">45 test files, one batch, 892.9 s, <span class="red">exit 1</span> - two reds in files this change does not touch:
+        <code>test/land-pr-repo.test.js:545</code> (the second-run idempotency assertion, actual 1 expected 0) and
+        <code>test/project-gate.test.js:601</code> (EPERM removing its temp board under load), both green alone. Neither
+        names the release sweep. The selector does not run the changed test file at all - it selects tests that NAME the
+        diff, and this diff's own test is the diff - so the rows above are that file's gate.</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td>
+    <td><span class="green">167 checks, 0 failed</span> - the row's verify surface, on this tree.</td></tr>
+</table>
+
+<h2>What this does not fix</h2>
+<p>The same stale-cache read is reachable by a reader, once, in a narrow window: turn
+<code>releaseWorktrees</code> on (or any switch a cache record predates), restart the panel with a release request
+still in the store, and the boot sweep answers with the OLD record before the first discovery pass merges the live
+config. The request is written back as refused, and the reader has to ask again. The executor is right; the project
+record it was handed was an older reading of the config. Filed as its own item rather than changed here: the merge
+belongs in <code>lib/projects.js</code> <code>get projects()</code>, and every route that reads a project switch
+(release, spawn, cleanup, landing) would be affected, which is a landing of its own. Measured, not guessed:
+<code>lib/projects.js:230</code> and <code>lib/projects.js:396</code> are the two lines that disagree about whether a
+cached record is the config.</p>
+<p>And one the fast gate itself owes: <code>npm run test:changed</code> selects the tests that NAME the diff, so a diff
+that IS a test file is not run by it. On this landing the selector chose 45 files that name <code>package.json</code>
+and skipped <code>test/release-sweep.test.js</code>, the one file the change is about: the red it was filed for would
+have gone unnoticed by that gate. It was green here only because the rows above hand it to <code>node --test</code>
+directly. <code>tools/test-select.mjs</code> is where a changed test file would be added to its own set.</p>
+
+<h2>Files changed</h2>
+<ul>
+<li><code>test/release-sweep.test.js</code> - a board and a store root per test, one teardown hook, the
+    <code>runId</code> assertion on the second test's row.</li>
+<li><code>package.json</code> - the landing's patch above main's 3.32.2.</li>
+<li><code>docs/reports/release-sweep-shared-board-2026-12-19.html</code> - this page.</li>
+</ul>
+
+</body>
+</html>
