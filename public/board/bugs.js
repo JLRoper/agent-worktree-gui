@@ -131,12 +131,102 @@ function bugChipHtml(name) {
   return `<button type="button" class="btn-bugs${n ? " has-bugs" : ""}${open ? " is-open" : ""}${known ? "" : " no-count"}" data-bugs-project="${esc(name)}" data-bugs-sig="${esc(bugChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(`bugs: ${known ? n : "?"} open in ${name}`)}" title="${esc(bugChipTitle(name))}">bugs: ${known ? n : "?"}</button>`;
 }
 
-function refreshBugsChip(name) {
-  const el = projectNode("data-bugs-project", name);
-  if (!el) return;
-  if (el.dataset.bugsSig === bugChipSig(name) && el.getAttribute("aria-expanded") === String(bugsBarOpen(name))) return;
-  el.outerHTML = bugChipHtml(name);
+// WHICH CARDS CARRY THE CHIP (queue row 1309). One decision, and it is the page's own fold: `projectDrawsOpen` is what
+// the section's `collapsed` class, its chevron and its rows are drawn from, so the chip cannot outlive the card it
+// belongs to. A folded card draws NO chip at all - not a hidden one - which is why this is read before any node is
+// looked for or repainted. A page that has no such function (a slice driven by a test) answers "not drawn", the
+// fail-closed half of the same question.
+function bugsChipDrawn(name) {
+  return typeof projectDrawsOpen === "function" && Boolean(projectDrawsOpen(name));
 }
+
+// The chip's SLOT in the card's chip line: an empty span the template always emits, right after the board chip (which
+// is itself drawn only for a record that carries a board summary). One position, written by the template when the card
+// is painted open and by this module when a card is opened without a row paint, so the chip cannot land beside a
+// different neighbour depending on which path drew it.
+function bugsChipSlot(name) {
+  if (typeof projectNode !== "function") return null;
+  return projectNode("data-bugs-slot", name);
+}
+
+/**
+ * The chip, on the OPEN card it belongs to. Three answers, and the fold decides which: folded, nothing is drawn and
+ * nothing is repainted (there is no node to find and no count to show); open with the chip already there, the node is
+ * rebuilt only when its signature or its bar's state moved, exactly as the rules and board chips are; open without
+ * one, it is written into the slot - the case an Expand all, a focus mode change or a section rebuilt between two
+ * paints leaves behind.
+ */
+function refreshBugsChip(name) {
+  watchBugFolds();
+  if (!bugsChipDrawn(name)) return false;
+  const el = typeof projectNode === "function" ? projectNode("data-bugs-project", name) : null;
+  if (el) {
+    if (el.dataset.bugsSig === bugChipSig(name) && el.getAttribute("aria-expanded") === String(bugsBarOpen(name))) return true;
+    el.outerHTML = bugChipHtml(name);
+    return true;
+  }
+  const slot = bugsChipSlot(name);
+  if (!slot || typeof slot.innerHTML !== "string") return false;
+  slot.innerHTML = bugChipHtml(name);
+  return true;
+}
+
+// ---- the fold the chip follows ----------------------------------------------------------------------------------
+// EVERY fold path writes the section's `collapsed` class: the header press (public/app.js toggleProject), the folder's
+// Expand all / Collapse all (toggleAllInRoot), focus mode and the collapse tier. Two of those never repaint a row, so a
+// chip that only followed the row paint would be left standing on a closed card after Collapse all and missing from
+// an open one after Expand all. One observer over the board's own sections is where the chip follows all of them, and
+// an idle board pays it nothing: only `section.project`'s class is acted on, and the rows, cards and chips that change
+// class on every snapshot are dropped in the callback before any work is done.
+let bugsFoldObserver = null;
+let bugsFoldFrame = 0;
+let bugsFoldQueue = new Set();
+
+/** Start the fold watch, once. Beside the chip's own read path, so a page that never draws a chip never pays for it. */
+function watchBugFolds() {
+  if (bugsFoldObserver || typeof MutationObserver !== "function" || typeof document === "undefined") return;
+  const host = document.getElementById ? document.getElementById("projects") : null;
+  if (!host) return;
+  bugsFoldObserver = new MutationObserver((records) => {
+    for (const rec of records) {
+      const el = rec.target;
+      if (!el || el.nodeType !== 1 || el.tagName !== "SECTION" || !el.classList?.contains("project")) continue;
+      const name = el.dataset?.project;
+      if (name) bugsFoldQueue.add(name);
+    }
+    if (!bugsFoldQueue.size) return;
+    // One frame for the whole gesture: Collapse all rewrites every section of a folder in one press.
+    const flush = () => {
+      bugsFoldFrame = 0;
+      const names = bugsFoldQueue;
+      bugsFoldQueue = new Set();
+      for (const name of names) {
+        const sec = document.querySelector(`section.project[data-project="${CSS.escape(name)}"]`);
+        paintBugsChipFold(sec);
+      }
+    };
+    if (typeof requestAnimationFrame !== "function") return flush();
+    if (!bugsFoldFrame) bugsFoldFrame = requestAnimationFrame(flush);
+  });
+  bugsFoldObserver.observe(host, { subtree: true, attributes: true, attributeFilter: ["class"] });
+}
+
+/**
+ * Draw or take away one project's chip after its fold moved. The open direction goes through `refreshBugsChip`, so a
+ * card that is opened gets the count the store already holds (or a fresh read, throttled); the folded direction takes
+ * the node out of the document, because a folded card carries no bug chip (queue row 1309).
+ */
+function paintBugsChipFold(sec) {
+  const name = String(sec?.dataset?.project || "");
+  if (!name) return;
+  if (bugsChipDrawn(name)) {
+    refreshBugsChip(name);
+    return;
+  }
+  const chip = sec.querySelector ? sec.querySelector("[data-bugs-project]") : null;
+  if (chip && typeof chip.remove === "function") chip.remove();
+}
+// ---- end the fold the chip follows ------------------------------------------------------------------------------
 
 function refreshAllBugChips() {
   for (const name of state.projects.keys()) refreshBugsChip(name);

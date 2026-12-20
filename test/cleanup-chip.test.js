@@ -106,18 +106,27 @@ test("the chip is drawn beside host, rules, turnover, gate and board, and is in 
   // (test/e2e/cleanup-chip.spec.mjs asserts that), and a control that drops everything belongs beside the control
   // that reads the plan rather than at a screen's remove from it. The gate chip arrived in row 769 between turnover
   // and board, and the landing chip (the project's self-merge privilege) arrived between gate and board, so the pill
-  // order is now host, rules, turnover, gate, landing, board, drop-all, cleanup. The bugs chip LEFT this line in queue
-  // row 1285: it rides the fold header now, so a collapsed project still draws its open count (the meta line is what
-  // `section.project.collapsed` hides).
+  // order is host, rules, turnover, gate, landing, board, bugs, drop-all, cleanup. The bugs chip came BACK to this
+  // line in queue row 1309, drawn only while the card is open: the one builder below places it, so the reader's three
+  // chips (rules, board, bugs) cannot arrive by different paths, and a folded card carries no bug chip at all.
+  const at = (needle) => projects.indexOf(needle);
+  const lineAt = at("function projectChipLineHtml(");
+  assert.ok(lineAt > 0, "the card's chip line is one builder");
+  const line = projects.slice(lineAt, at("function projectSection("));
+  assert.ok(line.length > 0, "and projectSection follows it");
   assert.match(
-    projects,
-    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{landingChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
+    line,
+    /\$\{hostChipHtml\(name\)\}\$\{rulesChipHtml\(name\)\}<span class="chip-slot" data-bugs-slot="\$\{esc\(name\)\}">\$\{open \? bugChipHtml\(name\) : ""\}<\/span>\$\{turnoverChipHtml\(name\)\}\$\{gateChipHtml\(name\)\}\$\{landingChipHtml\(name\)\}\$\{boardChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml\(name\)\}\$\{cleanupChipHtml\(name\)\}/,
+    "the pill order, with the drop-all button immediately before the cleanup chip and the bugs chip in its slot behind the fold",
   );
-  assert.ok(!/\$\{bugChipHtml\(name\)\}\$\{cleanupDropAllButtonHtml/.test(projects), "the bugs chip is not back on the meta line");
+  const metaAt = at(`<div class="project-head meta-line">`);
+  assert.ok(metaAt > 0, "the project's second head line is in the template");
+  const metaLine = projects.slice(metaAt, at("${projectBarsHtml(name)}"));
+  assert.ok(metaLine.includes("${projectChipLineHtml(name, open)}"), "and it draws the one builder, not a hand-written run of chips");
+  assert.ok(!metaLine.includes("bugChipHtml(name)"), "so the bugs chip is not hand-written into the line: the builder decides it");
   // ...and refreshChips (the strip's repaint) is where the chip's own phase is redrawn, the way the other four are;
   // the drop-all button beside it is redrawn from the same call, so the two can never show two different plans. The
   // gate chip's refresh sits between turnover's and cleanup's, and the order is asserted rather than the spacing.
-  const at = (needle) => projects.indexOf(needle);
   assert.ok(at("refreshTurnoverChip(name);") > 0, "the turnover chip is refreshed here");
   assert.ok(at("refreshTurnoverChip(name);") < at("refreshGateChip(name);"), "the gate chip follows turnover");
   assert.ok(at("refreshGateChip(name);") < at("refreshCleanupUi(name);"), "and the cleanup chip follows the gate");

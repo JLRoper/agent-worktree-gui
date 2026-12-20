@@ -591,6 +591,25 @@ document.addEventListener("keydown", (e) => {
 });
 // ---- end the header's ? -------------------------------------------------------------------------
 
+// THE CHIP LINE OF A CARD, in one place: host (where the links come from), rules (what a worker here is told), the
+// bugs chip's SLOT (a finding waiting), turnover (where its work goes), gate (what has to pass), landing (how it
+// lands), board (who claims the repo now) and the cleanup pair (what a sweep would do). `open` is the fold the
+// section is DRAWN with, and it is the one thing the bugs chip asks: a folded card has no second head line on screen,
+// so it carries no bug chip in the document either (queue row 1309). The other chips stay in the markup while folded,
+// as they always have, because each one is refreshed in place by the module that owns it and none of them is a count
+// the reader has asked to lose. One builder for all of them is what keeps the three the reader named together: the
+// rules, board and bugs chips cannot arrive on different paths.
+//
+// The slot is an empty span until the chip is drawn into it, and it is what makes the chip's POSITION one fact rather
+// than two: the template writes the chip into it when the card is painted open, and bugs.js writes into the same slot
+// when a card is opened without a row paint, so the chip can never land beside a different neighbour depending on
+// which path drew it. It sits right after the rules chip, the one chip of the group that is emitted for every
+// project (the board chip is drawn only for a record that carries a board summary), so the count a reader opens a
+// card for is always in the same place.
+function projectChipLineHtml(name, open) {
+  return `${hostChipHtml(name)}${rulesChipHtml(name)}<span class="chip-slot" data-bugs-slot="${esc(name)}">${open ? bugChipHtml(name) : ""}</span>${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}`;
+}
+
 function projectSection(name) {
   const p = state.projects.get(name) || { name };
   // Focus mode force-expands a project that holds a live row (public/app.js projectDrawsOpen), so the class, the
@@ -615,24 +634,27 @@ function projectSection(name) {
     ? `<span class="mono dim">${esc(p.remoteRef || "")} <code>${esc(p.remoteTip)}</code> ${esc(String(p.remoteTipSubject || "").slice(0, 60))} · ${relTime(p.remoteTipDate)} ago</span>`
     : "";
   const hue = state.projectHues.get(name);
-  // THE BUG CHIP IS ON THE FOLD HEADER, NOT THE META LINE (queue row 1285). It used to sit with the host, rules,
-  // turnover, gate and landing chips in `.project-head.meta-line`, and `section.project.collapsed` hides that line -
-  // so a folded project silently stopped saying how many open bugs it held, and the chip had no box to press until the
-  // project was unfolded (the gate used to unfold before pressing it). A native button in the first head line is
-  // reachable by Tab, keeps its focus-visible ring, and sits in the same flex row as the tally chips at every width.
-  // It is drawn OUTSIDE `.chips` on purpose: `refreshChips` rewrites that strip's innerHTML, and a chip inside it would
-  // be replaced by a copy that does not carry the bug count. `refreshBugsChip` finds it by its own attribute.
+  // THE BUG CHIP RIDES THE CARD THE READER HAS OPENED (queue row 1309). It is drawn in the second head line, beside the
+  // rules and board chips, and only while the card is open: `section.project.collapsed` hides that line, so a chip
+  // emitted into a folded card would be a control the reader can neither read nor press. One builder
+  // (`projectChipLineHtml`) places the host, rules, turnover, gate, landing, board and bugs chips, so one decision -
+  // `projectDrawsOpen`, the same one the fold class, the chevron and the rows are drawn from - decides whether a card
+  // carries a bug count at all. public/board/bugs.js `paintBugsChipFold` draws or takes the chip away when a fold
+  // moves, because two of the fold paths (the folder's Expand all / Collapse all, and the collapse tier) never
+  // repaint a row. It is not in the `.chips` strip: `refreshChips` rewrites that strip's innerHTML, and a chip inside
+  // it would come back without the count. It is not in the first head line either: that line is the fold gesture's own
+  // handle. `refreshBugsChip` finds it by its own attribute, wherever the line holds it.
   return `<section class="project${open ? "" : " collapsed"}${hue == null ? "" : " has-hue"}" data-project="${esc(name)}"${hue == null ? "" : ` style="--proj-hue:${Number(hue)}"`}>
     <div class="project-head" data-toggle-project="${esc(name)}" title="${esc(headTitle(name))}">
       <span class="chev">${open ? "\u25be" : "\u25b8"}</span>
       <h2>${esc(name)}</h2>
       <button class="btn-plus" data-spawn-project="${esc(name)}" title="start a Hermes agent, worktree and branch in ${esc(name)}">+</button>
       <span class="path">${esc(p.path || "")}</span>
-      <span class="spacer"></span><div class="chips" data-chips="${esc(name)}">${chipsHtml(name)}</div>${bugChipHtml(name)}
+      <span class="spacer"></span><div class="chips" data-chips="${esc(name)}">${chipsHtml(name)}</div>
     </div>
     <div class="project-head meta-line">
       <span class="mono dim">${mainLine}</span><span class="spacer"></span>${tip}
-      <span class="dimmer mono">${p.remoteNote ? `${esc(p.remoteNote)} · ` : ""}${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${hostChipHtml(name)}${rulesChipHtml(name)}${turnoverChipHtml(name)}${gateChipHtml(name)}${landingChipHtml(name)}${boardChipHtml(name)}${cleanupDropAllButtonHtml(name)}${cleanupChipHtml(name)}
+      <span class="dimmer mono">${p.remoteNote ? `${esc(p.remoteNote)} · ` : ""}${p.fetchNote ? esc(p.fetchNote) + " · " : ""}fetched ${relTime(p.fetchedAt)} ago</span>${projectChipLineHtml(name, open)}
     </div>
     ${projectBarsHtml(name)}
     <div class="wt-scroll">
@@ -681,6 +703,9 @@ function refreshChips(name) {
   refreshCleanupUi(name);
   // The bugs chip is in that same line, and its count is a store another tab (or an agent, through the route) can
   // write at any moment, so the strip's repaint asks the cheap counts read for it. loadBugCounts throttles itself.
+  // The chip exists only on an OPEN card (queue row 1309): `refreshBugsChip` answers false and touches nothing while
+  // the card is folded, and the counts read runs either way, because the number a card shows the moment it opens has
+  // to be there already.
   if (typeof refreshBugsChip === "function") refreshBugsChip(name);
   if (typeof loadBugCounts === "function") void loadBugCounts();
   // The chart's arrow (top-N collapse) depends on the same rows, so it is refreshed from the same place.
