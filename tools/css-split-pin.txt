@@ -2,7 +2,8 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3794, split sheets 19, split rules 3703
+# sheets 21, rules 3795, split sheets 19, split rules 3704
+# re-pin: (row 1306) - the brain control's third position: ONE rule added, button.btn-think.is-on.is-auto, and nothing edited or removed. It rides console.css because the card's head sheet is not this row's to change
 # re-pin: 2f04a939 (row 1290) - the queue card's head as a block with its identity pieces floated (one rule, three selectors) and the landing label's rule rewritten without the ellipsis: the pin moves 3791 to 3792, with the head and the title recorded as edited rules in ACCEPTED_EDITS
 # re-pin: 09b3c147 (row 1276) - the bug page's second slice: 64 rules added, .bug-age renamed to .bug-checked
 # re-pin: 02dd00aa (row 1275) - the reload chip's held face: 7 rules added, nothing removed
@@ -1747,6 +1748,7 @@
 |button.btn-reply|position:absolute;left:7px;bottom:8px;z-index:1;padding:1px 9px;font-size:11px;line-height:1.5;background:#1d3a57;border-color:#2b5480;color:#cfe6ff;
 |button.btn-retry:hover|background:#16202c;border-color:#3d78a3;
 |button.btn-retry|margin-left:6px;padding:0 8px;border:1px solid #2f5a7a;border-radius:999px;background:var(--blue-bg);color:#9ecbff;font-size:10.5px;line-height:1.7;cursor:pointer;
+|button.btn-think.is-on.is-auto|color:#7fe0c8;border-color:#2d6b5d;background:#142a26;
 |button.pill-complete:disabled|cursor:progress;
 |button.pill-complete:focus-visible|outline:2px solid #6b7b8f;outline-offset:1px;
 |button.pill-complete:hover|border-color:#2f6b3d;background:#16301f;
