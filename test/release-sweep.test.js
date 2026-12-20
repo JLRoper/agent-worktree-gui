@@ -31,13 +31,37 @@ async function makeBoard() {
   return { dir, repos, proj, tree };
 }
 
-let sharedBoard = null;
-test.before(async () => {
-  sharedBoard = await makeBoard();
-});
-test.after(async () => {
-  if (sharedBoard) await rm(sharedBoard.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-});
+// ONE BOARD PER TEST, WHICH IS ALSO ONE STORE ROOT PER TEST.
+//
+// `board.dir` is the panel's whole store: `logs/projects.json` (the discovery cache), `logs/jobs.json`, the tree
+// cache and the releases file all live under it. Three tests shared one board, and the panel's first act on a boot is
+// to read `logs/projects.json` as its project list (`lib/projects.js` `loadCache`, then `get projects`, which answers
+// `this.list` whenever it is not empty) - a record that carries the repo's branches, remote and rules but NOT
+// `releaseWorktrees`, because a discovery pass never writes the switches. The first test's panel wrote that cache
+// behind its own boot pass; the second test's panel read it, `releasesEnabled(project)` was false while its own
+// config.json said true, and its row carried the FIRST test's sentence ("releaseWorktrees is off for project proj"),
+// so line 125 asserted against a neighbour's fixture. A board of its own is the one shape where that cannot happen:
+// nothing a test's panel writes is on the next test's path.
+async function boardFor() {
+  return makeBoard();
+}
+
+// This board's own releases file, a panel on it, and ONE teardown hook for both: the panel stops (it holds the port
+// and writes the store) and THEN the board goes, because a directory removed under a live panel fails on Windows and
+// leaves the panel running. Two hooks could run in either order, so there is one.
+async function panelOn(t, board, { releaseWorktrees, agentCleanup, runId }) {
+  const { file } = await seedRequest(board, { runId });
+  const panel = await startPanel({
+    dir: board.dir,
+    keep: true,
+    config: configFor(board, { releaseWorktrees, agentCleanup, releasesFile: file }),
+  });
+  t.after(async () => {
+    await panel.stop();
+    await rm(board.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  });
+  return { panel, file };
+}
 
 const configFor = (board, { releaseWorktrees, agentCleanup, releasesFile }) => ({
   scanRoots: [slash(board.repos)],
@@ -59,9 +83,10 @@ const configFor = (board, { releaseWorktrees, agentCleanup, releasesFile }) => (
   assistant: { enabled: false },
 });
 
-// A request already in the store, as lib/jobs.js would have written it as a turn ended.
-async function seedRequest(board, { runId = "run-seeded", why = "the PR is merged and the tree is clean", fileName = "releases.json" } = {}) {
-  const file = path.join(board.dir, "logs", fileName);
+// A request already in the store, as lib/jobs.js would have written it as a turn ended. One file per board: the path
+// is this board's own `logs/releases.json`, so a request can never arrive from a board another test made.
+async function seedRequest(board, { runId = "run-seeded", why = "the PR is merged and the tree is clean" } = {}) {
+  const file = path.join(board.dir, "logs", "releases.json");
   const key = `proj::${slash(board.tree)}`;
   const rec = {
     key,
@@ -86,12 +111,8 @@ async function seedRequest(board, { runId = "run-seeded", why = "the PR is merge
 const hasRef = (cwd, ref) => ran(cwd, ["rev-parse", "--verify", "--quiet", ref]);
 
 test("a request on a project with the switch off is refused, and nothing on disk is touched", { timeout: 120_000 }, async (t) => {
-  const board = sharedBoard;
-  const { file } = await seedRequest(board, { fileName: "releases-off.json" });
-  const panel = await startPanel({ dir: board.dir, keep: true, config: configFor(board, { releaseWorktrees: undefined, releasesFile: file }) });
-  t.after(async () => {
-    await panel.stop();
-  });
+  const board = await boardFor();
+  const { panel, file } = await panelOn(t, board, { releaseWorktrees: undefined, runId: "run-seeded" });
   const r = await post(panel.base, "/api/reload", { body: {} });
   assert.equal(r.status, 200, `reload must succeed: ${r.text.slice(0, 200)}`);
 
@@ -111,17 +132,16 @@ test("a request on a project with the switch off is refused, and nothing on disk
 });
 
 test("with the switch on, one uncommitted file refuses the release and the row says which gate", { timeout: 120_000 }, async (t) => {
-  const board = sharedBoard;
+  const board = await boardFor();
   await writeFile(path.join(board.tree, "scratch.txt"), "not committed\n", "utf8");
-  const { file } = await seedRequest(board, { runId: "run-dirty", fileName: "releases-on.json" });
-  const panel = await startPanel({ dir: board.dir, keep: true, config: configFor(board, { releaseWorktrees: true, releasesFile: file }) });
-  t.after(async () => {
-    await panel.stop();
-  });
+  const { panel } = await panelOn(t, board, { releaseWorktrees: true, runId: "run-dirty" });
   const r = await post(panel.base, "/api/reload", { body: {} });
   assert.equal(r.status, 200, `reload must succeed: ${r.text.slice(0, 200)}`);
 
   const row = await waitForRow(panel.base, "proj", board.tree, { predicate: (w) => Boolean(w.release?.outcome), what: "the row's release outcome", timeout: 60_000 });
+  // The sentence is THIS test's request: the run that asked is the field a neighbour's row cannot carry, so a
+  // sentence that arrived from another test's fixture fails here by name instead of at the gate it names.
+  assert.equal(row.release.runId, "run-dirty", "the sentence on the row belongs to this test's request");
   assert.match(row.release.outcome, /^refused: the tree is not clean \(1 changed path\)/);
   assert.equal(row.release.state, "refused");
   // Nothing was removed: the tree, its untracked file and its branch are all still there.
@@ -132,13 +152,8 @@ test("with the switch on, one uncommitted file refuses the release and the row s
 });
 
 test("a project with the grant is still refused while the board's switch is off, and nothing on disk is touched", { timeout: 120_000 }, async (t) => {
-  const board = sharedBoard;
-  await rm(path.join(board.tree, "scratch.txt"), { force: true });
-  const { file } = await seedRequest(board, { runId: "run-veto", fileName: "releases-veto.json" });
-  const panel = await startPanel({ dir: board.dir, keep: true, config: configFor(board, { releaseWorktrees: true, agentCleanup: false, releasesFile: file }) });
-  t.after(async () => {
-    await panel.stop();
-  });
+  const board = await boardFor();
+  const { panel, file } = await panelOn(t, board, { releaseWorktrees: true, agentCleanup: false, runId: "run-veto" });
   const r = await post(panel.base, "/api/reload", { body: {} });
   assert.equal(r.status, 200, `reload must succeed: ${r.text.slice(0, 200)}`);
 
