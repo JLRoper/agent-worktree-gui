@@ -19,6 +19,38 @@ import { Jobs } from "../lib/jobs.js";
 import { completionPayload } from "../lib/completion.js";
 
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
+
+// A CONDITION WAIT for a notice that must ARRIVE, bounded so a notice that never comes still fails.
+//
+// The settle notice is two 150 ms coalescing windows away from the settle - `armSettleFlush` collects the batch,
+// then `wake()` collects its own - and the `say` that follows is awaited, so the floor is about 300 ms. A fixed
+// `wait(400)` measures the box's TIMER LATENCY on top of that floor, and that is what a loaded run pays: the full
+// suite of 3.31.9 read `0 !== 1` on the case below at a 521 ms wall time (row 1325,
+// docs/reports/full-suite-on-main-3.31.9-2026-12-19.html). Polling is the fixture catching up to a bound the code
+// never promised, and the assertions after each wait are unchanged: a notice that NEVER arrives still fails, with
+// the same message, at the bound instead of at 400 ms.
+//
+// The fixed `wait()` stays for the other half of the contract - what must STAY AWAY. Absence cannot be polled for:
+// a self-loop, a duplicate notice or a second wake for one finish is proven by waiting a whole collection window
+// and asserting nothing arrived.
+const arrived = (fn, ms = 10_000, step = 20) =>
+  new Promise((done) => {
+    const end = Date.now() + ms;
+    const look = () => {
+      let ok = false;
+      try {
+        ok = Boolean(fn());
+      } catch {
+        ok = false;
+      }
+      if (ok || Date.now() >= end) {
+        done(ok);
+        return;
+      }
+      setTimeout(look, step);
+    };
+    look();
+  });
 const TREE = (n = 1) => ({
   exists: true,
   path: "C:/repo/.worktrees/wake-the-panel-aaa111",
@@ -54,9 +86,17 @@ async function board(t, rows = []) {
   };
   assistant.settleRetryMs = 80; // the retry clock is a second in the panel; a test cannot wait one
   t.after(async () => {
+    // EVERY WRITER STOPS BEFORE THE REMOVAL (the teardown class row 1249 measured). A settle journals its notice,
+    // and `journalAdd` arms a 400 ms debounced `persist()`; the condition wait above ends this case as soon as the
+    // notice lands, so the removal starts INSIDE that window and the write lands in the middle of its walk. Measured
+    // on this file before the fix below: `ENOTEMPTY: directory not empty, rmdir ...\\wtgui-settle-kXUuCP`. Flush what
+    // is owed, stop every clock the fixture owns, and only then take the folder.
+    assistant.writeNow();
+    if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   return { assistant, said, rows };
 }
@@ -109,7 +149,7 @@ test("a run that ends done with no watch wakes the assistant with its final mess
   const { assistant, said } = await board(t);
   const job = settled();
   assistant.observe({ type: "job", job });
-  await wait();
+  await arrived(() => said.length >= 1);
 
   assert.equal(said.length, 1, "one settle is one wake");
   const text = said[0].text;
@@ -141,7 +181,7 @@ test("a card that is emitted again as its measurement lands wakes nobody twice",
   const { assistant, said } = await board(t);
   const job = settled();
   assistant.observe({ type: "job", job });
-  await wait();
+  await arrived(() => said.length >= 1);
   // The same settle seen again: the tree measurement's own emit, a title landing, a reload.
   const same = { ...job, completion: completionPayload({ ...job, tree: TREE() }) };
   assistant.observe({ type: "job", job: same });
@@ -171,7 +211,7 @@ test("several runs settling together are one wake, not one each", async (t) => {
   ];
   rows.push(...jobs);
   for (const job of jobs) assistant.observe({ type: "job", job });
-  await wait();
+  await arrived(() => said.length >= 1);
 
   assert.equal(said.length, 1, "three runs ending in one pass is one thought for the reader");
   const text = said[0].text;
@@ -200,7 +240,7 @@ test("a thread with an open watch gets the watch's notice and not a second one",
 
   // The watch's own pass is the one that speaks, with the same finish and the same payload.
   assistant.checkWatches(rows);
-  await wait();
+  await arrived(() => said.length >= 1);
   assert.equal(said.length, 1, "one run, one notice");
   assert.match(said[0].text, /\[watch\] watch finished: the wake lands/);
   assert.match(said[0].text, /the worker's final message:/);
@@ -226,7 +266,9 @@ test("a finish whose tree is still being measured is held back until the measure
   // The measurement lands: the store's card now carries it, and the retry reads the store, not the event.
   job.tree = TREE(2);
   job.completion = completionPayload(job);
-  await wait(300);
+  // The retry is 80 ms here and the two collection windows follow it, so a fixed 300 ms was already inside the
+  // floor: poll for the notice the measurement release must produce.
+  await arrived(() => said.length >= 1);
   assert.equal(said.length, 1, "the notice goes out once the facts are in");
   assert.match(said[0].text, /left 2 commits not on aa11bb22/);
   assert.doesNotMatch(said[0].text, /commits not measured/);
@@ -277,7 +319,7 @@ test("a spent wake budget still refuses a quiet wake, but a settle goes out", as
   const job = settled({ id: "job-budget", thread: "wtgui-finished-worker-666666", finalMessage: "done: the suite is 41 of 41" });
   rows.push(job);
   assistant.observe({ type: "job", job });
-  await wait();
+  await arrived(() => said.length >= 1);
 
   assert.equal(assistant.pendingWake.length, 0, "the settle's wake was taken off the queue and sent");
   assert.equal(said.length, 1, "one wake left the panel: the settle's");
@@ -314,7 +356,7 @@ test("a completion still wakes with the hour's budget spent, and the budget stay
 
   // A completion, `done` and not `failed`, is the case the brief's own default path produces all day.
   assistant.observe({ type: "job", job: settled({ id: "job-budget-done" }) });
-  await wait();
+  await arrived(() => said.length >= 1);
 
   assert.equal(assistant.pendingWake.length, 0, "the settle's wake was taken off the queue and sent");
   assert.equal(said.length, 1, "one wake left the panel: the completion's");
@@ -356,11 +398,17 @@ test("the real settle path reaches the assistant: a job store settling a run", a
     return {};
   };
   t.after(async () => {
+    // The same order as `board()` above, plus the STORE this case owns: `jobs.settle` arms its own debounced write
+    // (lib/jobs/persist.js), and a flush is the one call that lands it before the walk instead of inside it.
+    assistant.writeNow();
+    jobs.flushPersistSync("test teardown", { createDirectory: false });
     clearInterval(jobs.titleSweep);
     for (const id of [...assistant.spawnTimers.keys()]) assistant.disarmSpawnWatch(id);
+    if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
 
   // A worker's card, mid-run, exactly as `create` leaves it: no tree of its own in this sandbox (its `cwd` is not
@@ -385,7 +433,9 @@ test("the real settle path reaches the assistant: a job store settling a run", a
   };
   jobs.jobs.set(job.id, job);
   jobs.settle(job, "completed", { output: "Done — the wake is wired; nothing was left uncommitted." });
-  await wait();
+  // The notice this case is about arrives two collection windows after the settle, and the store's own measurement
+  // is awaited inside that path: poll for it, bounded, instead of measuring the box's timer latency (row 1325).
+  await arrived(() => said.length >= 1);
 
   assert.equal(job.status, "done", "the run settled");
   assert.equal(said.length, 1, "and the panel woke the assistant about it with no watch and no hand-written WATCH");
