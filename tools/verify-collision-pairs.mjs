@@ -149,6 +149,24 @@ writeFileSync(path.join(STOOD1, "lib", "other.js"), "export const other = 'c';\n
 writeFileSync(path.join(STOOD2, "lib", "other.js"), "export const other = 'd';\n");
 writeFileSync(path.join(LOOSE1, "lib", "loose.js"), "export const loose = 'one';\n");
 writeFileSync(path.join(LOOSE2, "lib", "loose.js"), "export const loose = 'two';\n");
+// …and EACH SIDE CARRIES ONE REAL UNLANDED COMMIT of that same file (queue row 1307). Three of these pairs are worktrees
+// cut from one commit, so both sides stand on the SAME head and rule `same-head` drops such a pair before a relation is
+// built - the sweep would report the sibling pair alone and this tool would be proving its own fixture instead of the
+// detector. Each side commits its own copy with different content, so the two heads differ, neither tip is an ancestor
+// of the other and both merge directions conflict: the canary shape, the one that must still reach a person. The
+// working copy is put back afterwards, so the same file is dirty in both trees again - the pair this card is drawn for.
+for (const [treePath, file, committed, working, message] of [
+  [ONE, "lib/shared.js", "export const shared = 'one committed';\n", "export const shared = 'one';\n", "pair-a: the export is one"],
+  [TWO, "lib/shared.js", "export const shared = 'two committed';\n", "export const shared = 'two';\n", "pair-b: the export is two"],
+  [STOOD1, "lib/other.js", "export const other = 'c committed';\n", "export const other = 'c';\n", "stood-c: the other module is c"],
+  [STOOD2, "lib/other.js", "export const other = 'd committed';\n", "export const other = 'd';\n", "stood-d: the other module is d"],
+  [LOOSE1, "lib/loose.js", "export const loose = 'one committed';\n", "export const loose = 'one';\n", "loose-a: the loose end is one"],
+  [LOOSE2, "lib/loose.js", "export const loose = 'two committed';\n", "export const loose = 'two';\n", "loose-b: the loose end is two"],
+]) {
+  writeFileSync(path.join(treePath, file), committed);
+  git(["commit", "-am", message], treePath);
+  writeFileSync(path.join(treePath, file), working);
+}
 // The sibling pair: two branches from ONE parent, each with its OWN commit on the same file.
 writeFileSync(path.join(SIB1, "src", "sibling.js"), "export const sibling = 'one';\n");
 git(["add", "-A"], SIB1);
@@ -227,10 +245,10 @@ const seedDeps = {
   },
 };
 const seedAt = Date.now() - 30_000;
-const filedSeed = sweepCollisions({ rows: seedRows([STOOD1, STOOD2]), book, now: seedAt, ...seedDeps });
+const filedSeed = await sweepCollisions({ rows: seedRows([STOOD1, STOOD2]), book, now: seedAt, ...seedDeps });
 ok("the stood-down pair was filed into both queues by its own sweep", filedSeed.filed.length === 2, JSON.stringify(filedSeed.filed));
 seedTasks["assistant-1"][0].state = "done";
-const stoodSeed = sweepCollisions({ rows: seedRows([STOOD1, STOOD2]), book, now: seedAt + 3000, ...seedDeps });
+const stoodSeed = await sweepCollisions({ rows: seedRows([STOOD1, STOOD2]), book, now: seedAt + 3000, ...seedDeps });
 ok("one side closing its notice stood the pair down, with the reason", stoodSeed.stoodDown.length === 1 && stoodSeed.stoodDown[0].taskId === 51 && stoodSeed.stoodDown[0].state === "done", JSON.stringify(stoodSeed.stoodDown));
 const seedRec = [...book.all()].find((r) => r.a?.path === STOOD1 || r.b?.path === STOOD1);
 ok("the seed record is one pair naming both trees and the shared file", Boolean(seedRec) && seedRec.a?.path === STOOD1 && seedRec.b?.path === STOOD2 && seedRec.files?.join() === "lib/other.js", seedRec ? `${seedRec.a?.name}/${seedRec.b?.name}/${seedRec.files}` : "no record");

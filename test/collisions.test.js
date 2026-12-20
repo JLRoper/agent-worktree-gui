@@ -4,8 +4,8 @@
 // reason rather than by accident:
 //
 //   * two live rows dirtying the SAME file - the ordinary two-workers-one-file case, with the path as evidence;
-//   * two live rows dirtying DIFFERENT files, with one tree's branch being the other's parent - the merge-target
-//     relation, which is a collision with NO shared file, so a detector that only compares file sets cannot pass it;
+//   * a CHILD sharing that file with the branch it lands into - the parent-branch suppression (queue row 1307):
+//     the pair is not a collision at all, and with no parent relation between the two branches it is one again;
 //   * two children of one TURNOVER branch whose own commits change the same file - the sibling relation, which needs
 //     the COMMIT set and the turnover predicate, so a detector comparing only dirty files cannot pass it;
 //   * a dormant row, a row of another project, and a pair with nothing in common - the three ways a pair must NOT be
@@ -33,6 +33,7 @@ import {
   sideOf,
   sideTaskOf,
   stateOf,
+  suppressionOf,
   touchedOf,
 } from "../lib/collisions.js";
 import { queueRowsFor, rulingRowsFor, sweepCollisions } from "../lib/collision-flow.js";
@@ -83,18 +84,47 @@ test("one tree's branch is the other's merge target: that alone files NOTHING", 
     tree("child-tree", { branch: "wtgui/child-tree", parent: "main", dirtyFiles: [{ code: "M", path: "b.js" }] }),
   ];
   assert.deepEqual(detectCollisions(only), [], "a branch relation with no shared file is not a collision");
+});
 
-  // With a shared file it is still said, after the evidence, so the sentence can name which way the work flows.
-  const both = [
-    tree("parent-branch", { branch: "feature/roll-up", parent: "main", dirtyFiles: [{ code: "M", path: "a.js" }] }),
-    tree("child-tree", { branch: "wtgui/child-tree", parent: "feature/roll-up", dirtyFiles: [{ code: "M", path: "a.js" }] }),
+test("a child sharing a file with the branch it lands into is not a collision: rule parent-branch", async () => {
+  // NEGATIVE. The shape row 1307 removed: a child and the branch it lands into, both dirty on one file. The child's
+  // work is GOING there, so there is no order a person could give. The heads differ and each side carries a commit of
+  // its own, so neither same-head nor nothing-ahead can be the rule that dropped it.
+  const parentAndChild = [
+    tree("feature-roll-up", { branch: "feature/roll-up", parent: "main", head: "1".repeat(40), ahead: 1, dirtyFiles: [{ code: "M", path: "a.js" }] }),
+    tree("child-tree", { branch: "wtgui/child-tree", parent: "feature/roll-up", head: "2".repeat(40), ahead: 1, dirtyFiles: [{ code: "M", path: "a.js" }] }),
   ];
-  const pairs = detectCollisions(both);
-  assert.equal(pairs.length, 1);
+  assert.deepEqual(detectCollisions(parentAndChild), [], "a child sharing a file with its own parent branch is not a collision");
+  // …and the book says WHICH rule, with the evidence, rather than dropping the pair in silence.
+  const dropped = suppressionOf(
+    { a: sideOf(parentAndChild[0]), b: sideOf(parentAndChild[1]), source: "detected" },
+    { ahead: { a: 1, b: 1 } },
+  );
+  assert.equal(dropped?.rule, "parent-branch");
+  assert.match(dropped.why, /which is child-tree's parent branch/);
+  assert.match(dropped.why, /feature\/roll-up/);
+  // The merge-target relation is now unreachable from a scan: every pair it described is this one, and this one is
+  // not a collision. Stated as an assertion so a detector that started reporting it again would be caught here.
+  assert.equal(
+    detectCollisions([
+      ...parentAndChild,
+      tree("another-child", { branch: "wtgui/another-child", parent: "feature/roll-up", head: "3".repeat(40), dirtyFiles: [{ code: "M", path: "a.js" }] }),
+    ]).flatMap((pair) => pair.relations.map((r) => r.kind)).includes("merge-target"),
+    false,
+  );
+
+  // POSITIVE. The SAME two trees with no parent relation between them: one branch lands nowhere the other is on, so
+  // this is the ordinary pair again - reported, with the shared path as its evidence and the sentence reading as it
+  // always did.
+  const unrelated = [
+    tree("worker-one", { branch: "wtgui/worker-one", parent: "main", head: "1".repeat(40), ahead: 1, dirtyFiles: [{ code: "M", path: "a.js" }] }),
+    tree("worker-two", { branch: "wtgui/worker-two", parent: "main", head: "2".repeat(40), ahead: 1, dirtyFiles: [{ code: "M", path: "a.js" }] }),
+  ];
+  const pairs = detectCollisions(unrelated);
+  assert.equal(pairs.length, 1, "two branches, neither one the other's parent, are still one collision");
   assert.deepEqual(pairs[0].files, ["a.js"]);
-  assert.deepEqual(pairs[0].relations.map((r) => r.kind), ["shared-file", "merge-target"]);
-  assert.deepEqual(pairs[0].relations[1], { kind: "merge-target", lander: "a", branch: "wtgui/child-tree", target: "feature/roll-up" });
-  assert.match(relationSentence(pairs[0].relations, "child-tree"), /1 shared file with child-tree; wtgui\/child-tree lands into feature\/roll-up/);
+  assert.deepEqual(pairs[0].relations.map((r) => r.kind), ["shared-file"]);
+  assert.match(relationSentence(pairs[0].relations, "worker-two"), /1 shared file with worker-two/);
 });
 
 test("two children of one turnover branch whose own commits change the same file", async () => {
