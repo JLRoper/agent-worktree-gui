@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queue row 1343: the cadence chip test was red on thinkMode, and the signature was right</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Queue row 1343: the cadence chip test was red on thinkMode, and the signature was right</h1>
+<p class="sub">Measured on <code>main</code> at <code>e6eb1212</code> (version 3.32.18) on 2026-12-20, by a clean
+<code>git archive</code> of that commit as well as in this tree. One file changed:
+<code>test/turn-latency-chip.test.js</code>. Lands as version 3.32.19.</p>
+
+<div class="verdict">
+<p><strong>Verdict.</strong> <code>test/turn-latency-chip.test.js</code> was red with
+<span class="red">ReferenceError: thinkMode is not defined</span>, and the SOURCE did not drift: the TEST did.
+<code>public/board/conversation.js:1209</code> began reading <code>thinkMode(conv.thread)</code> when row 1306 gave the
+reasoning switch its third position (commit <code>0c0c0158</code>), and that name is a real page-wide binding declared
+at <code>public/turns.js:540</code>, loaded before conversation.js. The test slices
+<code>conversationSignature</code> out of the shipped file and runs it through <code>new Function</code> with a
+positional list of faked page globals; the list still bound <code>thinkingOn</code>, the name row 1306 replaced. Every
+call of the sliced body therefore threw. The harness now binds <code>thinkMode</code>, and a ReferenceError from that
+slice names the unbound global and the file to fix instead of surfacing as an anonymous throw.</p>
+</div>
+
+<h2>The red as it reproduces</h2>
+<p>From a clean archive of <code>e6eb1212</code> (no worktree, no node_modules, no local state), one command:</p>
+<pre>git archive origin/main | tar -x -C &lt;scratch&gt;
+node --test --test-reporter=tap test/turn-latency-chip.test.js
+
+ok 1 - a card with an approval park draws the park in words and no latency figure
+ok 2 - a card with enough samples draws the median and the p95 with their window and count
+ok 3 - a card under three samples draws the no-median sentence and never a zero
+not ok 4 - the card head draws the chip, and its minutes move without a new request
+  error: 'thinkMode is not defined'
+  name: 'ReferenceError'
+# tests 4
+# pass 3
+# fail 1</pre>
+<p>The three other cases in the file were green throughout. The throw is raised by the first line that CALLS the
+sliced signature, not by a missing export or a load-order problem in the page, which is why the file was red while the
+board drew cards normally.</p>
+
+<h2>Which side drifted, and the facts that decide it</h2>
+<table>
+<tr><th>Site</th><th>What it says</th></tr>
+<tr><td><code>public/board/conversation.js:1209</code></td>
+    <td><code>thinkMode(conv.thread),</code> - the signature's term for the card's position on the reasoning switch,
+        added by row 1306 (commit <code>0c0c0158</code>), which replaced <code>thinkingOn(conv.thread) ? "t" : "-"</code>
+        on the same line. The term has to be the position: folded and auto both answer true to
+        <code>thinkingOn</code>, so an on/off token lets a press from folded to auto conclude that nothing changed.</td></tr>
+<tr><td><code>public/turns.js:540</code></td>
+    <td><code>function thinkMode(thread) {</code> - a top-level declaration of the classic script the board loads, so the
+        name is a page global. It reads the card's own stored answer, then the global default. Nothing is exported,
+        renamed or moved.</td></tr>
+<tr><td><code>public/index.html:1891</code> and <code>:1938</code></td>
+    <td><code>/turns.js</code> is loaded before <code>/board/conversation.js</code>, so the call resolves on the page.
+        The ReferenceError existed only inside the test's <code>new Function</code> scope, which has exactly the
+        parameters the test lists and nothing else.</td></tr>
+<tr><td><code>test/turn-latency-chip.test.js:52</code> (before the fix)</td>
+    <td><code>"thinkingOn",</code> in the parameter list, and <code>() =&gt; false</code> in the matching argument slot.
+        A binding the shipped function no longer reads, standing in for the one it does read.</td></tr>
+</table>
+<p>The source is also the side that is right on its own terms: <code>thinkingOn</code> is defined AT
+<code>public/turns.js:555</code> as <code>thinkMode(thread) !== "off"</code>, so a harness that kept answering with it
+would have hidden the third position from the signature - the exact defect row 1306 was written to fix. Restoring the
+old name to make the test pass would have re-broken the card. So the test changed and the source did not.</p>
+
+<h2>The fix</h2>
+<p>Four changes, all inside <code>test/turn-latency-chip.test.js</code>:</p>
+<ol>
+<li>The parameter list binds <code>thinkMode</code> where it bound <code>thinkingOn</code>, with the fake reading a
+    mutable <code>thinkModeAnswer</code> so a case can move the card's position.</li>
+<li>The call goes through a wrapper that catches a <code>ReferenceError</code> from the slice and rethrows a sentence
+    naming the unbound page global and this file. This class of drift failed here before (the test's own note records
+    a binding that did not exist, <code>latest</code> inside a function whose local is <code>l</code>), and the failure
+    mode is always the same: a name in the shipped slice that the harness does not answer for.</li>
+<li>A new case proves the switch term is REAL and not merely bound: moving the card from folded to auto, and from
+    folded to off, each has to change the signature, and asking twice in the same position must not. That pins row
+    1306's contract from this file as well.</li>
+<li>The comment above the harness says which row did the swap and why the wrapper exists, so the next reader does not
+    re-derive it.</li>
+</ol>
+<p>No production file was touched: no <code>public/</code>, no <code>lib/</code>, no <code>server.js</code>.</p>
+
+<h2>Proof</h2>
+<h3>The file alone, after the fix</h3>
+<pre>node --test --test-reporter=tap test/turn-latency-chip.test.js
+
+ok 1 - a card with an approval park draws the park in words and no latency figure
+ok 2 - a card with enough samples draws the median and the p95 with their window and count
+ok 3 - a card under three samples draws the no-median sentence and never a zero
+ok 4 - the card head draws the chip, and its minutes move without a new request
+# tests 4
+# pass 4
+# fail 0</pre>
+<p>Run twice: once on the tree this branch was cut from, and again after the branch was moved onto
+<code>origin/main</code> at <code>e6eb1212</code>, which is the tree the proof below was taken on.</p>
+
+<h2>What this row does not change</h2>
+<ul>
+<li>The measurement (<code>lib/turn-latency.js</code>) and the chip's drawing were already green and are untouched.</li>
+<li>The page never threw: the global it reads exists and loads first, so a browser session on <code>main</code> was not
+    affected by this red. What was affected is the file's ability to protect the chip: with three cases passing and the
+    fourth throwing, the guard that keeps a park's minutes out of the signature was untested, and so was every other
+    term in that signature.</li>
+<li>The other files that fake <code>thinkingOn</code> (<code>test/think-toggle-one-key.test.js</code>,
+    <code>test/think-toggle-no-replay.test.js</code>, <code>test/reasoning-delta-pane.test.js</code>) slice different
+    functions that still read that name. They are green, and they are not touched here.</li>
+</ul>
+
+</body>
+</html>
