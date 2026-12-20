@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queue row 1322 - the task card's price limit is a setting, and no limit is a state</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6;
+          --green:#7ee787; --amber:#f0c674; --red:#ff9c94; --neutral:#9aa4b2;
+          --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace; --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { margin:0; padding:26px 30px 60px; background:var(--bg); color:var(--text); font:14px/1.5 var(--ui); max-width:1080px; }
+  h1 { font-size:21px; line-height:1.25; margin:0 0 6px; font-weight:650; }
+  h2 { font-size:15px; margin:28px 0 8px; padding-bottom:5px; border-bottom:1px solid var(--line); }
+  h3 { font-size:12.5px; margin:16px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p { margin:8px 0; color:#cdd4de; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code { font-family:var(--mono); font-size:12px; color:#dfe6f0; background:#1b2029; padding:1px 4px; border-radius:3px; }
+  .box { background:var(--panel); border:1px solid var(--line); border-left:2px solid var(--green); border-radius:6px; padding:12px 14px; margin:14px 0 6px; }
+  .box.warn { border-left-color:var(--amber); }
+  table { width:100%; border-collapse:collapse; margin:10px 0 6px; font-size:12.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #1f2530; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  .num { font-family:var(--mono); white-space:nowrap; }
+  .swatch { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px; border:1px solid rgba(255,255,255,.18); }
+  img { display:block; max-width:100%; border:1px solid var(--line); border-radius:6px; margin:8px 0 4px; }
+  .cap { color:var(--dim); font-size:11.5px; margin:0 0 16px; }
+  ul { margin:6px 0 6px 20px; padding:0; } li { margin:4px 0; color:#cdd4de; }
+  .g { color:var(--green); } .a { color:var(--amber); } .r { color:var(--red); } .n { color:var(--neutral); }
+</style>
+</head>
+<body>
+
+<h1>The task card's price limit is a setting now, and no limit is a stated state</h1>
+<p class="sub">Queue row 1322. Measured on this branch at version 3.34.8, cut from main 32c43f1a. Every colour below was
+read from a card the renderer painted in a sandbox panel, never from the markup.</p>
+
+<div class="box">
+  <p><b>The setting.</b> <code>taskPriceLimitUsd</code>, in <code>config.json</code>, saved by
+  <code>POST /api/settings/task-price-limit</code> and read where the chip's band is decided
+  (<code>public/board/queue-row.js</code>). Its stated default is <b>10.00 USD</b>: the number the card coloured against
+  before this row, so nothing moves until someone sets it. A limit of <b>0 or an empty value means NO limit</b>.</p>
+</div>
+
+<h2>What changed</h2>
+<ul>
+  <li>The constant <code>TASK_PRICE_LIMIT_USD = 10</code> in the renderer is gone. The band is computed from
+    <code>state.settings.taskPriceLimitUsd</code>, published by <code>server.js</code>'s <code>settingsOut()</code>
+    (<code>server.js:4066</code> area) and normalised at boot by <code>taskPriceLimitUsdFrom</code>, so the number the
+    card reads is the number the file holds, with no second copy in the card's file.</li>
+  <li>One route, <code>POST /api/settings/task-price-limit {usd}</code>, writes it. A value that is not a number of
+    dollars at or above 0 is refused by name with the value quoted; an empty value or 0 is stored as <code>0</code>, so
+    the next boot reads the reader's decision rather than the default.</li>
+  <li>A fourth band, <code>is-unlimited</code>, and one CSS rule for it in <code>public/queue.css</code>: the panel's
+    neutral grey, neither the red of a breach nor the green (or amber) of a graded one.</li>
+  <li>A control on <b>Settings &gt; Cards</b>, with the sentence under it naming the three bands at the current limit, or
+    saying the total is drawn NEUTRAL when there is none. The panel has no cost setting to sit beside; the Cards tab is
+    where a card's own numbers live, so the row leads it.</li>
+</ul>
+
+<h2>The four states, painted</h2>
+<p>One priced session per card, its <code>cost_usd</code> served by a stubbed <code>GET /api/jobs</code>, at 1160px. The
+chip prints the sum of its records and the band is the colour the browser painted.</p>
+<table>
+  <tr><th>state</th><th>limit</th><th>chip</th><th>class</th><th>ink / fill / border (computed)</th></tr>
+  <tr><td>under</td><td class="num">10.00</td><td class="num">$4.20 so far</td><td><code>is-under</code></td>
+      <td class="num"><span class="swatch" style="background:#12261a;border-color:#1f4a2a"></span><span class="g">rgb(126, 231, 135)</span> on rgb(18, 38, 26), border rgb(31, 74, 42)</td></tr>
+  <tr><td>close</td><td class="num">10.00</td><td class="num">$7.50 so far</td><td><code>is-close</code></td>
+      <td class="num"><span class="swatch" style="background:#2a2312;border-color:#4d3d12"></span><span class="a">rgb(240, 198, 116)</span> on rgb(42, 35, 18), border rgb(77, 61, 18)</td></tr>
+  <tr><td>exactly at the limit</td><td class="num">10.00</td><td class="num">$10.00 so far</td><td><code>is-over</code></td>
+      <td class="num"><span class="swatch" style="background:#2a1618;border-color:#57262a"></span><span class="r">rgb(255, 156, 148)</span> on rgb(42, 22, 24), border rgb(87, 38, 42)</td></tr>
+  <tr><td>limit cleared (0 or empty)</td><td class="num">none</td><td class="num">$4.20 so far</td><td><code>is-unlimited</code></td>
+      <td class="num"><span class="swatch" style="background:#1d232b;border-color:#212730"></span><span class="n">rgb(154, 164, 178)</span> on rgb(29, 35, 43), border rgb(33, 39, 48)</td></tr>
+</table>
+<p>The neutral face is <code>--dim</code> ink on <code>--panel-2</code> with a <code>--line</code> border, and those two
+tokens are read through the page because the contrast control rewrites them at boot: the rgb values above are the tokens
+as this build resolves them, not literals restated from the sheet. The chip also carries
+<code>data-as-qtally-state="unlimited"</code>.</p>
+
+<h3>The hover sentence, with no limit</h3>
+<p><code>1 session on this task, summed from their own records: $4.20 so far - the task is not done, and the total grows
+with every run; no price limit is set, so this total is drawn neutral: nothing is limited and nothing is marked (the
+limit is a setting: Settings, Cards)</code></p>
+<p>With the limit at ten the same total says <code>it is under half of the card's $10.00 price limit, which is what its
+colour says</code>, and the sentence from row 1285 (the sum, the estimate note, the done/so-far state) is kept in both.</p>
+
+<h3>A saved limit moves the colour</h3>
+<p>With <code>usd: 5</code> saved through the route: the $4.20 card is <span class="a">AMBER</span> (rgb(240, 198, 116),
+<code>is-close</code>), the $7.50 card is <span class="r">RED</span> (<code>is-over</code>), the $10.00 card stays red, and
+the hover names <b>$5.00</b> and no longer says ten. That is the claim a renderer reading a hard-coded constant cannot
+pass: it would leave $4.20 green and $7.50 amber.</p>
+
+<h2>The default is unchanged until someone sets it</h2>
+<p>Before anything was saved, on the sandbox that has never held the key, the panel served
+<code>taskPriceLimitUsd: 10</code>, the control showed <code>10</code>, and the four cards were the four bands row 1301
+proved ($4.20 <span class="g">green</span>, $7.50 <span class="a">amber</span>, $10.00 and $12.50 <span class="r">red</span>).
+Zero and an empty value then both came back as <code>0</code> from the route, every priced card drew neutral, a card with
+nothing priced still drew no chip at all, and a save back to ten restored the same four bands.</p>
+
+<h2>The card's height, reproduced from row 1301</h2>
+<p>Row 1301 measured this card at the same two frames on the same seed
+(<code>docs/reports/queue-price-total-first-chip.html</code>). Those numbers are pinned in the gate, so a change that
+resizes the card is a red check rather than a drift.</p>
+<table>
+  <tr><th>card</th><th class="num">1160px, row 1301</th><th class="num">1160px, this run</th>
+      <th class="num">480px, row 1301</th><th class="num">480px, this run</th></tr>
+  <tr><td>the priced card</td><td class="num">92.1</td><td class="num">92.1</td><td class="num">156.3</td><td class="num">156.3</td></tr>
+  <tr><td>a card with nothing priced</td><td class="num">92.4</td><td class="num">92.4</td><td class="num">156.6</td><td class="num">156.6</td></tr>
+</table>
+<p>The neutral chip is the same pill as the graded ones (same height as the run budget beside it), so a card is the same
+size with a limit, without one, and with the limit back.</p>
+
+<h2>The gate</h2>
+<p>The card's existing browser gate, <code>tools/verify-queue-title-row.mjs</code>, grew two claims (11 and 12) rather
+than a second gate being added. It ran <b>201/201</b> on this tree. Against a <code>git archive</code> of main
+(<code>--root</code>) the same gate reads <b>180/201</b> and the failures name the state that is missing, including:</p>
+<p><code>FAIL the chip's band follows the SAVED limit, never a constant: at $5.00 the $4.20 card is AMBER, not the green a
+hard-coded ten gives it - {"state":"under","ink":"rgb(126, 231, 135)"}</code></p>
+<p>Also on main: the default is not served (<code>undefined</code>), the control does not exist, the route answers 404, and
+no card can draw neutral. The sandbox is a throwaway panel on its own port; the live board is never opened.</p>
+
+<h2>The claim this row widened, named</h2>
+<p>The row claimed five files. Four were enough for the renderer and the route; the settings surface needed two the row did
+not hold, and both are named here and on the row rather than widened quietly:</p>
+<ul>
+  <li><code>server.js</code> is the panel's <b>whitelist publisher</b>: <code>settingsOut()</code> is the one list of keys
+    the page receives, and the default and boot normaliser live beside <code>chartTopCountFrom</code>. Without it the
+    renderer would have no setting to read.</li>
+  <li><code>public/index.html</code> holds the Settings rows as markup, so the control could not be added from
+    <code>public/settings.js</code> alone. <code>public/app.js</code> (this row's shared LANE) was NOT touched: the row is
+    painted from <code>applySnapshotPanes</code> and <code>applySettings</code> in <code>public/settings.js</code>
+    instead.</li>
+  <li><code>tools/css-split-pin.txt</code> and <code>tools/verify-css-split.mjs</code>: one rule added to
+    <code>queue.css</code>, so the pin moves 3798 to 3799 with its re-pin line recorded.</li>
+  <li><code>test/queue-session-cost.test.js</code>: the card's own unit harness builds the tally inside
+    <code>new Function</code>, so the page's <code>state</code> had to be handed in there; it also pins the neutral band
+    and the fourth CSS rule.</li>
+</ul>
+
+<h2>Left out on purpose</h2>
+<p><b>A per-task price limit.</b> The row says it is not wanted, and it is not in this change: one limit for the panel,
+no override field on the task record, no control on the card. A per-task limit that nobody asked for is spec, and spec
+without a reader is a second thing to keep true.</p>
+
+<h2>Gates run</h2>
+<ul>
+  <li><code>npm run test:changed</code>: 182 files, <b>exit 0</b> (321.9 s). An earlier run of the same set reported one
+    file failed and its name was not kept; the re-run was green with no failing file.</li>
+  <li><code>node tools/verify-queue-title-row.mjs</code>: <b>201/201</b> on this tree; <b>180/201</b> against main's
+    archive.</li>
+  <li><code>node tools/verify-css-split.mjs</code>: every check passed, 21 sheets / 3799 rules.</li>
+  <li><code>npm run verify:row-chips</code>: 167 checks, 14 failed; the same 14 fail on main's archive (the collision
+    diamond surface), so they are not this row's.</li>
+</ul>
+
+<h2>The pictures</h2>
+<img src="queue-price-limit-setting/price-under-1160.png" alt="the $4.20 total as the first, green chip at 1160px">
+<p class="cap">1160px, $4.20, default limit $10.00: green, the meta line's first chip.</p>
+<img src="queue-price-limit-setting/price-close-1160.png" alt="the $7.50 total as the first, amber chip at 1160px">
+<p class="cap">1160px, $7.50, default limit $10.00: amber, over half.</p>
+<img src="queue-price-limit-setting/price-at-limit-1160.png" alt="the $10.00 total as the first, red chip at 1160px">
+<p class="cap">1160px, $10.00, default limit $10.00: red at exactly the limit, never amber.</p>
+<img src="queue-price-limit-setting/price-no-limit-1160.png" alt="the $4.20 total as the first, neutral grey chip with the limit cleared">
+<p class="cap">1160px, $4.20, limit cleared: neutral grey, and the hover says nothing is limited.</p>
+<img src="queue-price-limit-setting/price-limit-five-1160.png" alt="the $4.20 total as the first, amber chip with a $5.00 limit">
+<p class="cap">1160px, $4.20 with the limit saved at $5.00: amber, because the colour follows the setting.</p>
+<img src="queue-price-limit-setting/settings-cards-control.png" alt="the Task price limit row on Settings, Cards">
+<p class="cap">Settings &gt; Cards: <code>taskPriceLimitUsd</code>, default 10.00 USD, with the sentence naming the bands.</p>
+
+</body>
+</html>
