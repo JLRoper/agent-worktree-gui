@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1301 stops at its claim: the price limit is a setting in four files this row does not hold</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --card:#151a22; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6;
+          --green:#2ea043; --green-bg:#12261a; --red:#e5534b; --red-bg:#2a1618; --amber:#d29922; --blue:#4a90d9;
+          --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+          --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:26px 30px 60px; background:var(--bg); color:var(--text); font:14px/1.5 var(--ui); max-width:1080px; }
+  h1 { font-size:21px; line-height:1.25; margin:0 0 6px; font-weight:650; }
+  h2 { font-size:15px; margin:30px 0 8px; padding-bottom:5px; border-bottom:1px solid var(--line); }
+  h3 { font-size:13px; margin:18px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p { margin:8px 0; color:#cdd4de; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code, .num { font-family:var(--mono); font-size:12px; }
+  code { color:#dfe6f0; background:#1b2029; padding:1px 4px; border-radius:3px; }
+  a { color:var(--blue); }
+  .box { background:var(--panel); border:1px solid var(--line); border-left:2px solid var(--green); border-radius:6px; padding:12px 14px; margin:14px 0 6px; }
+  .box.bad { border-left-color:var(--red); }
+  .box.warn { border-left-color:var(--amber); }
+  .box p:first-child { margin-top:0; }
+  .box p:last-child { margin-bottom:0; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 6px; font-size:12.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #1f2530; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; }
+  td.num, th.num { text-align:right; font-family:var(--mono); }
+  .pass { color:#6fcf97; } .fail { color:#f0a3a3; } .moved { color:#e0b341; }
+  ul { margin:6px 0 6px 20px; padding:0; } li { margin:4px 0; color:#cdd4de; }
+  .kv { font-family:var(--mono); font-size:12px; }
+  .tag { display:inline-block; font:600 10.5px/1.5 var(--ui); letter-spacing:.04em; text-transform:uppercase;
+         padding:0 6px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
+  .tag.held { color:#f0a3a3; border-color:#5a2a2a; background:var(--red-bg); }
+  .tag.mine { color:#6fcf97; border-color:#2a4a33; background:var(--green-bg); }
+  .tag.free { color:#e0b341; border-color:#4a3f22; background:#241f12; }
+</style>
+</head>
+<body>
+
+<h1>Row 1301 stops at its claim: the price limit is a setting in four files this row does not hold</h1>
+<p class="sub">Queue row 1301, the task card's price total as the first chip on the meta line. Read on the branch
+<code>20261219_2331_ASSISTANT-3_taskCardSPriceTotalBecomesFirstChipMeta</code>, version <b>3.31.12</b> at
+<code>898f7ab7</code>. Every citation below is <code>file:line</code> on that commit. No source file was edited:
+the row's claim list is four files, and the change needs seven more, so this page is the report the row asked for
+instead of a widened claim.</p>
+
+<div class="box bad">
+  <p><b>Verdict.</b> The move itself is a small, well bounded change inside the four claimed files. It cannot be
+  <b>landed</b> from them, for two reasons that are both outside the row:</p>
+  <p><b>One.</b> The colour is a warning about a LIMIT, and the limit has to be a panel setting. A new panel key is
+  published to the page by <code>server.js</code> (one whitelist object), saved by <code>routes/settings.js</code>,
+  and drawn by <code>public/index.html</code> plus <code>public/app.js</code>. Two of those four,
+  <code>server.js</code> and <code>public/app.js</code>, are <b>being edited right now by row 1300</b>
+  (<code>.worktrees/20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code>, three files uncommitted,
+  two of them these). The brief's rule for that case is stop and report, not merge into a live lane.</p>
+  <p><b>Two.</b> Any edit to <code>public/queue.css</code> is refused by the repo's own CSS gate until a receipt and
+  a re-pinned sheet travel with it, and the test that pins the tally's OLD place has to move with the tally. Those
+  are three more files: <code>tools/css-split-pin.txt</code>, <code>tools/verify-css-split.mjs</code> and
+  <code>test/queue-session-cost.test.js</code>.</p>
+</div>
+
+<h2>What the four claimed files hold today</h2>
+<table>
+  <tr><th>File</th><th>What it does now, and the line</th><th>Owner</th></tr>
+  <tr>
+    <td><code>public/board/queue-row.js</code></td>
+    <td><code>queueTaskTally</code> at <code>:648</code> sums the priced job records of the task's sessions and emits
+      <code>&lt;div class="as-task-tally" data-as-qtally=... data-as-qtally-sessions=...&gt;</code> at <code>:671</code>.
+      It draws nothing when no session has a priced record. The markup is what has to become a chip.</td>
+    <td><span class="tag mine">in claim</span></td>
+  </tr>
+  <tr>
+    <td><code>public/board/queue-detail.js</code></td>
+    <td>The tally is computed at <code>:536</code> and placed in the facts block at <code>:595</code>
+      (<code>&lt;div class="as-task-facts"&gt;${agents}${tally}&lt;/div&gt;</code>). The chip row is the
+      <code>&lt;span class="as-task-chips"&gt;</code> inside the meta line at <code>:585-587</code>, whose first item
+      today is <code>queueBudgetChip(t)</code>.</td>
+    <td><span class="tag mine">in claim</span></td>
+  </tr>
+  <tr>
+    <td><code>public/queue.css</code></td>
+    <td><code>.as-qpane .as-task-tally</code> at <code>:178</code> carries <code>flex: 1 0 100%</code>. That one
+      declaration is what gives the figure a row of its own; the neighbours on the meta line are 9px/1.3 pills with
+      <code>border-radius: 999px</code> and <code>padding: 0 6px</code> (<code>:123</code> budget,
+      <code>:187</code> initiative, <code>:258</code> pipeline).</td>
+    <td><span class="tag mine">in claim</span></td>
+  </tr>
+  <tr>
+    <td><code>tools/verify-queue-title-row.mjs</code></td>
+    <td>The card gate, 555 lines: a sandbox panel (<code>tools/panel-testkit.mjs</code>), Playwright at 1160px and
+      480px, 89 checks today, <code>--shots</code> and <code>--root</code> for the failing-first run.</td>
+    <td><span class="tag mine">in claim</span></td>
+  </tr>
+</table>
+
+<h2>Group one: the setting needs four files, and row 1300 holds two of them</h2>
+<p>The page learns every panel knob through one whitelist object, <code>const settingsOut = () =&gt; ({ ... })</code>
+at <code>server.js:4059</code>. It does not spread the config: each key is named, so a key nobody adds there reaches
+no page. The neighbouring numeric knobs show the three places one key needs:</p>
+<table>
+  <tr><th>Need</th><th>File:line</th><th>Why</th><th>Owner</th></tr>
+  <tr>
+    <td>normalise at boot</td>
+    <td><code>server.js:797-815</code> (the <code>treeCapPerAssistant</code> pattern)</td>
+    <td>a value with a range and a recorded source, so a typo is refused by name rather than read as a default</td>
+    <td><span class="tag held">row 1300</span></td>
+  </tr>
+  <tr>
+    <td>publish to the page</td>
+    <td><code>server.js:4059</code> (<code>settingsOut</code>), e.g. beside <code>treeCapPerAssistant</code> at <code>:4088</code></td>
+    <td>the card reads <code>state.settings</code>; a key absent here is absent from every snapshot</td>
+    <td><span class="tag held">row 1300</span></td>
+  </tr>
+  <tr>
+    <td>save the value</td>
+    <td><code>routes/settings.js:906</code> (<code>POST /api/settings/general</code>), or a tuned route of its own beside <code>/api/settings/tree-caps</code> at <code>:808</code></td>
+    <td>the Settings pane's save is the only writer of a panel knob</td>
+    <td><span class="tag free">free, outside claim</span></td>
+  </tr>
+  <tr>
+    <td>draw and save the control</td>
+    <td><code>public/index.html:254-285</code> (the general rows) and <code>public/app.js:11243</code>
+      (<code>paintGeneralSettings</code>), <code>:11291-11319</code> (the save keys)</td>
+    <td>the row has to name the setting in the Settings pane, beside the other boot knobs</td>
+    <td><span class="tag held">row 1300</span> for <code>app.js</code>; <span class="tag free">free</span> for <code>index.html</code></td>
+  </tr>
+</table>
+<p>The collision is live, not theoretical. Read in the counterpart tree just now (named by its directory, since a
+report may not carry a machine path):</p>
+<p class="kv">.worktrees/20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend<br>
+&nbsp;&nbsp;M public/app.js<br>&nbsp;&nbsp;M public/board-scaffold.js<br>&nbsp;&nbsp;M server.js</p>
+<p>Row 1300's own claim list is <code>server.js</code>, <code>routes/state.js</code>, <code>lib/read-cache.js</code>,
+<code>public/app.js</code>, <code>public/board-scaffold.js</code>, <code>public/assistant.js</code>. Two of the four
+files this setting needs are its files, with uncommitted work in them at this moment.</p>
+
+<h2>Group two: the CSS gate wants a receipt, and a pin, before a rule may move</h2>
+<p><code>public/queue.css</code> is one of the split sheets, and the split is pinned two ways:</p>
+<ul>
+  <li><b>the pin</b>: <code>tools/css-split-pin.txt:3509</code> is the line for this rule
+    (<code>|.as-qpane .as-task-tally|flex:1 0 100%;margin:1px 0 0 0;...</code>). <code>test/css-split-pin.test.js:26-33</code>
+    compares the file with the sheets and fails on <b>any</b> lost or added rule - an edited rule and a new colour rule
+    both fail it. The one writer is <code>node tools/verify-css-split.mjs --pin</code>.</li>
+  <li><b>the receipt</b>: the origin half (<code>tools/verify-css-split.mjs</code>, <code>ACCEPTED_EDITS</code> at <code>:470</code>)
+    refuses an <b>edited</b> rule unless its <code>(selector, was, now)</code> is recorded there, and
+    <code>npm run test:changed</code> runs that half first, through <code>tools/landing-gates.mjs</code>, before any
+    test file is selected.</li>
+</ul>
+<p>This is the path row 1290 walked on the same card, and it is why the practice is visible in the log: commit
+<code>2f04a939</code> carries the receipt (<code>tools/verify-css-split.mjs</code>, 22 lines, "the pin moves 3791 to
+3792") and a separate commit <code>1599939c</code> re-pinned the sheet ("chore: re-pin the css split for row 1290's
+head, title and label"). Neither file was in row 1290's three-file claim list either. The row before it therefore
+already shows the claim list is narrower than the gate.</p>
+
+<h2>Group three: a test pins the tally's old place, in words</h2>
+<p><code>test/queue-session-cost.test.js:196-197</code> asserts, in its own words, "the tally rides inside the facts
+block, under the agents":</p>
+<p class="kv">const factsAt = markup.indexOf('class="as-task-facts"');<br>
+assert.ok(markup.indexOf('class="as-task-tally"') &gt; factsAt, "the tally rides inside the facts block, under the agents");</p>
+<p>Moving the tally onto the meta line fails that assertion by construction, so the test has to change with the code.
+<code>npm run test:changed</code> selects it: its text names <code>public/board/queue-row.js</code> and
+<code>public/board/queue-detail.js</code>, both in this row's diff.</p>
+
+<h2>The limit's shape, as I would build it</h2>
+<table>
+  <tr><th>Part</th><th>Decision</th></tr>
+  <tr><td>key</td><td><code>taskPriceLimitUsd</code>, panel scoped, written in <code>config.json</code> and drawn in
+    Settings, General, beside the turn budget. <b>Default 0 = OFF</b>: no limit is the default state of the panel.</td></tr>
+  <tr><td>per task</td><td><code>priceLimitUsd</code> on the task record, read first; the panel's key applies only
+    when the task names none. The hover says which one applied ("set for this task" / "the panel's own limit").</td></tr>
+  <tr><td>below 50 percent</td><td><span class="pass">green</span>: <code>is-within</code></td></tr>
+  <tr><td>50 to under 100 percent</td><td><span class="moved">amber</span>: <code>is-near</code></td></tr>
+  <tr><td>at or over 100 percent</td><td><span class="fail">red</span>: <code>is-over</code></td></tr>
+  <tr><td>no limit set</td><td>neutral: no band class, the pill's own quiet ink. A green chip with no limit to be
+    within would be a colour that means nothing.</td></tr>
+  <tr><td>words</td><td>unchanged: <code>~$0.75 so far</code> while open, <code>~$0.75</code> when done, nothing at
+    all when no session has a priced record. The existing hover sentence is kept whole and one clause about the limit
+    is appended, so "keep every word" holds.</td></tr>
+</table>
+
+<h2>What is not proven</h2>
+<ul>
+  <li>Nothing is rendered yet, because rendering it means editing a sheet the gate will refuse without the two
+    files above. No screenshot, no height, no colour state, no gate check is claimed by this page.</li>
+  <li>The live panel has no such key today: <code>/api/state</code>'s <code>settings</code> object (read from the
+    running panel on <code>127.0.0.1:7331</code>) carries 40 keys and none of them is a price limit, so a card drawn
+    from it now would be neutral on every row, which is exactly why landing the move alone would ship half the ask.</li>
+  <li>The per-task field <code>priceLimitUsd</code> is not in the queue's field list
+    (<code>lib/assistant/queue.js:1-12</code> names every field, and <code>EDIT_FIELDS</code> at <code>:943</code> is
+    the edit door), so a per-task limit needs <code>lib/assistant/queue.js</code> as well <b>if</b> it is to be
+    written from the page. A read-only task override costs nothing extra.</li>
+</ul>
+
+<h2>The three directions</h2>
+<ol>
+  <li><b>Wait for row 1300, then widen this row and land the whole feature.</b> Cleanest single PR: the move, the
+    chip, the three colour states and the neutral state, all photographed on the live sandbox with the setting set
+    the way a reader would set it. Cost: this row waits on another row's landing.</li>
+  <li><b>Widen to the three gate files and land the move now.</b> The chip goes first on the meta line, chip shaped,
+    and its colour rule is written and tested, reading <code>state.settings.taskPriceLimitUsd</code> and
+    <code>task.priceLimitUsd</code>; with no key published the chip reads neutral everywhere, which is the designed
+    no-limit state. Cost: the warning colour is not live until a later row publishes the key.</li>
+  <li><b>Stand this row down and file the setting as its own row first.</b> The setting lands with its Settings
+    control and its own gate; the move then follows against a real limit and can prove all four states on the live
+    panel in one pass.</li>
+</ol>
+
+<p class="sub">Row 1301 claims <code>public/board/queue-detail.js</code>, <code>public/board/queue-row.js</code>,
+<code>public/queue.css</code>, <code>tools/verify-queue-title-row.mjs</code>. This page adds nothing to that list and
+changes none of those four files.</p>
+
+</body>
+</html>
