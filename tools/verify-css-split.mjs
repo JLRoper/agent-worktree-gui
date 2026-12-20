@@ -294,6 +294,8 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 //   box that holds the draft. Nothing was removed, so the pin read 3687 against the sheets' 3694 until row
 //   1275 re-measured it.
 const PIN_REPINS = [
+  "row 1302 - the queue card's title ends on ONE line: the head reads as a flex row again (one rule, three selectors, its identity pieces `flex: none` instead of floated) and the title takes the remaining width with `min-width: 0`, `nowrap`, hidden overflow and an ellipsis. No rule was added or removed, so the pin's count is unchanged by this row (3795 today, 19 split sheets hold 3704); three rule lines changed and the two edited blocks are recorded in ACCEPTED_EDITS",
+  "(row 1306) - the brain control's third position: ONE rule added, button.btn-think.is-on.is-auto, and nothing edited or removed. It rides console.css because the card's head sheet is not this row's to change",
   "2f04a939 (row 1290) - the queue card's head as a block with its identity pieces floated (one rule, three selectors) and the landing label's rule rewritten without the ellipsis: the pin moves 3791 to 3792, with the head and the title recorded as edited rules in ACCEPTED_EDITS",
   "09b3c147 (row 1276) - the bug page's second slice: 64 rules added, .bug-age renamed to .bug-checked",
   "02dd00aa (row 1275) - the reload chip's held face: 7 rules added, nothing removed",
@@ -602,14 +604,15 @@ export const ACCEPTED_EDITS = [
   },
   {
     // ROW 1290 turned the queue card's head from a flex row into a BLOCK whose identity pieces float left
-    // (public/queue.css), so the title's wrapped lines can start at the card body's content-left edge instead of
-    // staying in a column under their own start. The split's rule was a flex head's `align-items: baseline` and
-    // `gap: 6px`; a block head has no flex properties to carry, and the 6px gap became each floated piece's own
-    // margin-right. One declaration block changed, and the pin was re-measured with the same row.
+    // (public/queue.css), so the title's wrapped lines could start at the card body's content-left edge instead of
+    // staying in a column under their own start. ROW 1302 TURNED IT BACK: the reader's ask is a title that never wraps,
+    // so the head is a one-line flex row again with the title as its only flexible item, and `align-items` is `center`
+    // (row 1290's block had no alignment, and baseline grew the row by 1.9px on the flex head 3.29.2 shipped). One
+    // declaration block changed, and the pin was re-measured with the same row.
     sel: ".as-qpane .as-task-head",
     was: "align-items:baseline;gap:6px;min-width:0;",
-    now: "display:flow-root;min-width:0;",
-    by: "3.30.3, row 1290 - the queue head as a block whose identity pieces float",
+    now: "display:flex;align-items:center;gap:6px;min-width:0;",
+    by: "3.30.3, row 1290 - the queue head as a block whose identity pieces float; row 1302 - the head back to one flex row",
   },
   {
     // ROW 1284 put the title back on the head's first row, immediately after the status chip, and made it the head's
@@ -617,12 +620,14 @@ export const ACCEPTED_EDITS = [
     // five action presses, which are a sibling column and never shrink. The clamp is GONE - the reader asked for the
     // second line and for as many lines as a very long title needs - and the 13px/1.2 type is row 978's own. ROW 1290
     // then made the title an ordinary BLOCK, because a flex item's every line is confined to its own box and the column
-    // under the identity chips stayed dead: the flex declarations left with it. One declaration block changed, so this
-    // is row 978's receipt carried forward to the rule as row 1290 left it.
+    // under the identity chips stayed dead: the flex declarations left with it. ROW 1302 PUT THE FLEX ITEM BACK and
+    // ended the wrap by name: `white-space: nowrap` with `overflow: hidden` and an ellipsis is the reader's one-line
+    // title, whose visible run grows with the card's width. One declaration block changed, so this is row 978's receipt
+    // carried forward to the rule as row 1302 left it.
     sel: ".as-qpane .as-task-title",
     was: "flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
-    now: "display:block;font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;",
-    by: "3.30.3, row 1290 - the title as a block that wraps into the column under the identity chips",
+    now: "flex:1 1 auto;min-width:0;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+    by: "3.30.3, row 1290 - the title as a block that wraps into the column under the identity chips; row 1302 - the one-line title",
   },
   {
     // ROW 1286 put the provider's pooled turn figure beside the panel's row-write rate, and the two figures got fixed
@@ -825,7 +830,8 @@ export const ACCEPTED_EDITS = [
     was: "color:var(--dimmer);",
     now: "flex:none;color:var(--dimmer);white-space:nowrap;",
     by: "88d26985, row 1218 - the age is a flex-none tail beside the clipped text",
-  },  {
+  },
+  {
     // Row 1286: the queue card's detail span keeps its own lines. A promoted bug carries its repro as one step per line,
     // and an inline span collapses those lines into one sentence; `pre-line` is the one property that keeps them, and it
     // changes nothing for a detail written as one line. The rule already existed, so the split reads this as an edit.
@@ -1110,7 +1116,8 @@ export const ACCEPTED_REMOVALS = [
     sel: "#as-initiatives .init-arrow[disabled]",
     decls: "opacity:.4;cursor:not-allowed;",
     by: "2.27.13, row 1138 (3a777700) - the disabled ends ride .init-acts .init-mini[disabled], with the base .init-mini[disabled] for the cursor",
-  },];
+  },
+];
 
 // ---------------------------------------------------------------------------------------------
 // THE ORIGIN, as functions a suite can run

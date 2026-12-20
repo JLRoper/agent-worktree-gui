@@ -1,44 +1,57 @@
 // HARNESS: LIVE GATE - `npm run verify:queue-title-row` is how the repo runs it by name.
-// Queue row 1284: the CARD'S TITLE ON THE FIRST ROW, immediately after the status chip, wrapping before the five
-// action presses. The presses do not change - same five, same place, same behaviour, never shrunk and never pushed
-// off the first row - so the title is the item that takes the squeeze.
-// Queue row 1290 added two claims to the same gate: the title's WRAP now uses the column under the identity chips
-// (every line after the first starts at the card body's content-left edge), and the meta line's landing label is
-// rendered whole before it is ever cut, keeping at least 12 characters when it must be.
+// Queue row 1284 put the card's TITLE ON THE FIRST ROW, immediately after the status chip: the five action presses do
+// not change - same five, same place, same behaviour, never shrunk and never pushed off the first row - so the title is
+// the item that takes the squeeze.
+// Queue row 1290 made the title WRAP into the column under the identity chips (the head became a block whose identity
+// pieces floated left) and made the meta line's landing label readable. QUEUE ROW 1302 REPLACED THAT WRAP BY NAME: the
+// reader's ask is that the title must NOT run onto a second line. It ends on the FIRST line with an ellipsis, the whole
+// title is on hover, and the amount shown before the ellipsis grows and shrinks with the card's width.
 //
 //   node tools/verify-queue-title-row.mjs
 //   node tools/verify-queue-title-row.mjs --shots <dir> --label before
 //   node tools/verify-queue-title-row.mjs --root <git archive of the base>   (the failing-first run)
 //
 // WHY A BROWSER GATE. Every claim here is geometry that a stylesheet cannot state: which line an element lands on, how
-// many lines a title wraps to, whether a press was pushed down or clipped, whether a text rect reaches into the
-// actions column, and whether the chips row and the session row under the head kept their own height and spacing.
-// Nothing is sliced out of the renderer's string.
+// many lines a title paints, whether a press was pushed down or clipped, whether a text rect reaches into the actions
+// column, how many characters a clipped title actually draws before its ellipsis, and whether the chips row and the
+// session row under the head kept their own height and spacing. Nothing is sliced out of the renderer's string.
 //
 // THE CLAIMS
-//   1. the head is [mark][#id][STATUS][title] - the title is the head's own child, right after the status chip, and
-//      the card draws it exactly once;
-//   2. at a WIDE frame the card's own long title fits on the first row, on ONE line, beside all five presses;
-//   3. at a NARROW frame the same title wraps to a second line, INSIDE its own box: every one of the five presses is
-//      still on the first row (its top within 2px of the head's), full size, and the title's painted text never
-//      reaches the actions column;
-//   4. a VERY LONG title wraps several lines (three or more), still inside its box, never overlapping a press, and
-//      never scrolling the card sideways;
-//   5. each of the five presses still FIRES on a real click: the move press opens its popover, and queued, parked,
-//      done and delete each land on the queue file, read back through the route;
-//   6. the chips row and the session row under the head do not change: the chips are ONE row of pills, whole and
+//   1. the head is [mark][#id][STATUS][title] - the title is the head's own child, right after the status chip, and the
+//      card draws it exactly once; the whole title is on the element's own `title=` AND is the element's own text, which
+//      is what a screen reader reads (the ellipsis is a paint effect and removes no character from the DOM), so hover
+//      and assistive technology both get it whole;
+//   2. the title occupies exactly ONE line at every frame this gate paints (1160px, 760px and 480px), and it is not
+//      line-clamped: the one line is cut by `text-overflow: ellipsis`, never by a clamp hiding later lines;
+//   3. where the title does not fit, the ellipsis is really drawn: its text is wider than its box, `white-space` is
+//      `nowrap`, `overflow` is `hidden` and `text-overflow` is `ellipsis`;
+//   4. the same card shows MORE characters before the ellipsis as the frame widens - the count is measured by fitting
+//      the title's own text into its own box with the element's own font, at three widths, and must strictly grow;
+//   5. a SHORT title that fits draws NO ellipsis and no clipping: its text is no wider than its box;
+//   6. the five action presses never move and never shrink: each sits on the head's own row (0px from its top), keeps
+//      at least its own 21px minimum width at 480px, is never clipped by the card, and no painted title text overlaps
+//      one. The title's box takes the head's remaining width, up to the actions column, at every frame;
+//   7. the chips row and the session row under the head do not change: the chips are ONE row of pills, whole and
 //      unclipped, the facts row is one line at its own 18px inset, and the gap the body gives each of them is the
 //      body's own 1px at BOTH widths (the meta LINE is one row at 1160px and two at 480px when a landing label is on
-//      it: the chips are 292px of a 296px line there, and row 1290 is the row that made the label readable).
-//   7. (row 1290) the title's SECOND line starts within 1px of the card body's content-left edge, at 1160px and at
-//      480px, while its FIRST line starts beside the identity chips - the dead column under the mark, the #id and the
-//      state chip is used by the wrap, and the first line still begins after them;
-//   8. (row 1290) the meta line's landing label is readable: at 1160px the whole `PR #<n> <state>` is rendered with no
-//      ellipsis, and whenever the label is clipped it keeps at least 12 characters rather than four.
+//      it: the chips are 292px of a 296px line there, and row 1290 is the row that made the label readable);
+//   8. the meta line's landing label is readable: at 1160px the whole `PR #<n> <state>` is rendered with no ellipsis,
+//      and whenever the label is clipped it keeps at least 12 characters rather than four;
+//   9. each of the five presses still FIRES on a real click: the move press opens its popover, and queued, parked, done
+//      and delete each land on the queue file, read back through the route.
+//
+// WHICH CHECKS ROW 1302 REWROTE, and which it kept. REWRITTEN: claim 3 ("narrow: the same title wraps to a second
+// line" and "the head grew by the wrap it took"), claim 4 ("a very long title wraps three lines or more") and claim 7
+// (the title's second line starts at the body's content-left, at 1160px and at 480px) - the wrap is gone, so each of
+// those became the one-line, ellipsis and visible-run claims above rather than being left in place or silently
+// dropped. KEPT unchanged in subject: claim 1 (the head's four children, one title, the whole title in title=), claim
+// 2 (the title fits on one line at the wide frame), claim 6 (the presses' place and size), claim 7's chips and session
+// rows (the meta line and the 18px inset), claim 8 (the landing label) and claim 9 (each press fires).
 //
 // The panel is a sandbox of its own (tools/panel-testkit.mjs: throwaway data directory, its own port); the live board
 // is never opened, restarted or written to. `--root` boots a `git archive` of another tree through the same kit, which
-// is how the failing-first proof is made: the same gate must fail on the code before the change.
+// is how the failing-first proof is made: this gate, as row 1302 rewrote it, must FAIL BY NAME on the code that still
+// wraps the title onto a second line.
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -67,19 +80,23 @@ const ok = (name, cond, extra = "") => {
 };
 const note = (text) => console.log(`      ${text}`);
 
-// The card's own title, from the reader's screenshot of #1283: 101 characters, and the one the acceptance names.
+// The card's own title, from the reader's screenshot of #1283: 104 characters, and the one the acceptance names. It
+// FITS on one line at 1160px and is cut at 480px, which is the pair the reader asked to see photographed.
 const CARD_TITLE = "the boot's long pole is now the REMOTE phase: 236 s summed, and four projects each take a uniform 21.5 s";
-// A title that must wrap several lines at any frame this gate measures.
+// A title that cannot fit on one line at ANY frame this gate measures, so the ellipsis and the count of characters it
+// leaves are measurable at all three widths on the same card.
 const HUGE_TITLE =
   "the snapshot write path still parses and stringifies megabytes on the main thread, so the panel stalls in the middle of a repaint, and the reader sees a card that is half drawn for a second and a half before the next frame lands";
+// A title that fits at both widths: it must draw no ellipsis and no clipping.
+const SHORT_TITLE = "a short title that never wraps";
 const at = (min) => new Date(Date.now() - min * 60_000).toISOString();
 const row = (id, title, extra = {}) => ({
   id,
   title,
   state: "running",
   project: "agent-worktree-gui",
-  thread: `wtgui-read-queue-row-1284-${id}`,
-  threads: [`wtgui-read-queue-row-1284-${id}`],
+  thread: `wtgui-read-queue-row-1302-${id}`,
+  threads: [`wtgui-read-queue-row-1302-${id}`],
   files: [`public/queue.css`, `public/board/queue-detail.js`],
   budget: 4500,
   createdAt: at(120),
@@ -90,9 +107,10 @@ const SEED = [
   // and row 1290's second change is about that label being readable.
   row(1, CARD_TITLE, { row: { pr: { number: 1282, state: "MERGED" } } }),
   // Row 2's label is one long unbreakable token, the case where the label genuinely cannot be shown whole and the
-  // gate has to prove it keeps a readable run rather than four characters.
+  // gate has to prove it keeps a readable run rather than four characters. Its TITLE is the very long one, so the
+  // same card can be read at three widths for the ellipsis and the characters it leaves.
   row(2, HUGE_TITLE, { row: { pr: { number: 412, state: "MERGED_AFTER_REVIEW_AND_TWO_REBASE_CYCLES" } } }),
-  row(3, "a short title that has never wrapped"),
+  row(3, SHORT_TITLE),
 ];
 
 const overlap = (a, b) => {
@@ -168,8 +186,7 @@ try {
       };
 
       // One reading of one card. The title's own line rects come from a Range over its text node: those rects are
-      // what PAINTS, so an overlap test against them catches a word that reaches into the actions column even when
-      // the title's border box stops short of it.
+      // what PAINTS, so the one-line claim is read off the paint, not off the box's style.
       const readCard = (id) =>
         page.evaluate((rowId) => {
           const card = document.querySelector(`#as-queue .as-task[data-as-qrow="${rowId}"]`);
@@ -205,14 +222,41 @@ try {
               .filter((x) => x.width > 0 && x.height > 0)
               .map((x) => ({ l: r(x.left), t: r(x.top), r: r(x.right), b: r(x.bottom), w: r(x.width) }));
           }
+          // A LINE IS A DISTINCT TOP EDGE, not a rect. Range rects ignore `text-overflow: ellipsis`, so a clipped title
+          // reports its untruncated geometry as one or two rects on the SAME line (the visible run plus the cut
+          // remainder). Counting distinct tops is what counts painted lines, and the box's own height is the second
+          // reading of the same claim.
+          const tops = [...new Set(lines.map((x) => Math.round(x.t)))];
+          // HOW MANY CHARACTERS THE TITLE ACTUALLY DRAWS before its ellipsis (queue row 1302). A clipped title's
+          // visible run is measured by fitting its OWN text into its OWN box with its OWN font: the longest prefix that
+          // still leaves room for the ellipsis glyph. A title that fits returns the whole string. That is a count of the
+          // characters painted, not a ratio of widths, which is what the acceptance asks for at three widths.
+          const visibleChars = () => {
+            if (!title) return 0;
+            const text = title.textContent || "";
+            if (title.scrollWidth <= title.clientWidth + 1) return text.length;
+            const ctx = document.createElement("canvas").getContext("2d");
+            if (!ctx) return 0;
+            const tcs = cs(title);
+            ctx.font = `${tcs.fontStyle} ${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
+            const avail = title.clientWidth;
+            const ell = "\u2026";
+            let n = 0;
+            for (let i = 1; i <= text.length; i += 1) {
+              if (ctx.measureText(text.slice(0, i) + ell).width <= avail) n = i;
+              else break;
+            }
+            return n;
+          };
           const kind = (b) => b.dataset.asQact || (b.dataset.asQmoveOpen ? "move" : "?");
-          // THE BODY'S CONTENT-LEFT is the edge the title's wrap has to reach (row 1290). It is the body's own border
-          // box plus its padding-left: the card's padding and its state rail are outside it, and the facts row's 18px
-          // inset is that row's own, not the body's.
+          // THE BODY'S CONTENT-LEFT is the edge row 1290's wrap used to reach (row 1302 keeps the reading for the
+          // record). It is the body's own border box plus its padding-left: the card's padding and its state rail are
+          // outside it, and the facts row's 18px inset is that row's own, not the body's.
           const bb = box(body);
           const bodyLeft = r(bb.left + parseFloat(cs(body).paddingLeft || 0));
           const mb2 = metaSpan ? box(metaSpan) : null;
           const mbCs = metaSpan ? cs(metaSpan) : null;
+          const titleCs = title ? cs(title) : null;
           return {
             bodyLeft,
             metaLabel: (metaSpan?.textContent || "").trim(),
@@ -243,9 +287,15 @@ try {
             titleCount: card.querySelectorAll(".as-task-title").length,
             titleText: (title?.textContent || "").trim(),
             titleAttr: title?.getAttribute("title") || "",
+            ariaLabel: title?.getAttribute("aria-label") || "",
             titleFont: title ? cs(title).fontSize : "",
             titleClamp: title ? cs(title).webkitLineClamp || cs(title).lineClamp || "none" : "",
             titleLineH: title ? parseFloat(cs(title).lineHeight) : null,
+            titleWrap: titleCs ? titleCs.whiteSpace : "",
+            titleOverflow: titleCs ? titleCs.overflow : "",
+            titleTextOverflow: titleCs ? titleCs.textOverflow : "",
+            titleFlex: titleCs ? `${titleCs.flexGrow} ${titleCs.flexShrink} ${titleCs.flexBasis}` : "",
+            titleMinW: titleCs ? titleCs.minWidth : "",
             titleTop: r(tb.top),
             titleBottom: r(tb.bottom),
             titleLeft: r(tb.left),
@@ -253,7 +303,10 @@ try {
             titleH: r(tb.height),
             titleScrollW: title ? title.scrollWidth : null,
             titleClientW: title ? title.clientWidth : null,
-            titleLines: lines.length,
+            titleVisibleChars: visibleChars(),
+            titleLen: (title?.textContent || "").trim().length,
+            titleLines: tops.length,
+            titleLineTops: tops,
             lineRects: lines,
             stateRight: r(box(card.querySelector(".as-task-state"))?.right),
             pressCount: presses.length,
@@ -335,85 +388,156 @@ try {
       ok("the wide frame really is a wide pane", wideFrame.float >= 1100 && wideFrame.pane >= 1000, JSON.stringify(wideFrame));
       await labelBoth("wide");
       const wide = await readCard(1);
-      // THE SAME CARD'S NEIGHBOUR, read at the wide frame too: row 1's title fits on one line here (claim 2), so the
-      // second-line claim at 1160px needs a title that wraps at 1160px, and row 2 is that title.
+      // THE SAME CARD'S NEIGHBOUR, read at the wide frame too: its title is the very long one, so the ellipsis and the
+      // characters it leaves are measurable here as well as at the narrower frames.
       const wideLong = await readCard(2);
+      const wideShort = await readCard(3);
       const wideShot = await shot(1, `${LABEL}-row1-wide.png`);
-      note(JSON.stringify({ wideShot }));
+      const wideLongShot = await shot(2, `${LABEL}-long-wide.png`);
+      const wideShortShot = await shot(3, `${LABEL}-short-wide.png`);
+      note(JSON.stringify({ wideShot, wideLongShot, wideShortShot }));
 
-      // ---- the NARROW frame: the same title wraps, the presses stay on row 1 --------------------------------
+      // ---- the MIDDLE frame: the same card, more characters than at 480px and fewer than at 1160px ----------
+      const midFrame = await setFrame(760);
+      await labelBoth("middle");
+      const midLong = await readCard(2);
+      const midLongShot = await shot(2, `${LABEL}-long-mid.png`);
+
+      // ---- the NARROW frame: the same title is cut, the presses stay on row 1 -------------------------------
       const narrowFrame = await setFrame(480);
       ok("the narrow frame is the 480px float", narrowFrame.float === 480, JSON.stringify(narrowFrame));
       await labelBoth("narrow");
       const narrow = await readCard(1);
       const narrowShot = await shot(1, `${LABEL}-row1-narrow.png`);
       const longShot = await shot(2, `${LABEL}-long-narrow.png`);
-      note(JSON.stringify({ narrowShot, longShot }));
+      const narrowShortShot = await shot(3, `${LABEL}-short-narrow.png`);
+      note(JSON.stringify({ midLongShot, narrowShot, longShot, narrowShortShot }));
       const long = await readCard(2);
+      const narrowShort = await readCard(3);
 
       // THE LEDGER is printed BEFORE any assertion, so a run against the base still records its numbers.
-      console.log(`LEDGER ${JSON.stringify({ label: LABEL, wideFrame, narrowFrame, wide, narrow, long, wideLong })}`);
-      // The card's own height at both widths, on one line, so the before and after runs are read side by side.
-      console.log(`CARD-HEIGHT label=${LABEL} wide=${wide?.cardH} narrow=${narrow?.cardH} longWide=${wideLong?.cardH} longNarrow=${long?.cardH} headWide=${wide?.headH} headNarrow=${narrow?.headH}`);
+      console.log(`LEDGER ${JSON.stringify({ label: LABEL, wideFrame, midFrame, narrowFrame, wide, midLong, narrow, long, wideLong, narrowShort, wideShort })}`);
+      // The card's own height at every width, on one line, so the before and after runs are read side by side. `wide` and
+      // `narrow` are ROW 1 (the card the acceptance photographs at the two widths the row names); `long*` is ROW 2, the
+      // same card at all three widths, whose visible run is quoted below.
+      console.log(
+        `CARD-HEIGHT label=${LABEL} row1Wide1160=${wide?.cardH} row1Narrow480=${narrow?.cardH} longWide1160=${wideLong?.cardH} longMid760=${midLong?.cardH} longNarrow480=${long?.cardH} headWide=${wide?.headH} headNarrow=${narrow?.headH}`,
+      );
+      // THE SAME CARD'S VISIBLE RUN AT THREE WIDTHS (queue row 1302): characters drawn before the ellipsis, and the
+      // whole string where it fits. Printed before any assertion so the number is on the record either way.
+      console.log(
+        `VISIBLE-CHARS label=${LABEL} title=${long?.titleLen} chars narrow480=${long?.titleVisibleChars} middle760=${midLong?.titleVisibleChars} wide1160=${wideLong?.titleVisibleChars}`,
+      );
 
       // ---- claim 1: the head carries the title, right after the status chip ---------------------------------
-      for (const [name, m] of [["wide", wide], ["narrow", narrow], ["very long", long]]) {
+      for (const [name, m] of [["wide", wide], ["narrow", narrow], ["very long", long], ["short", narrowShort]]) {
         ok(`${name}: the title is on the head's first row`, m?.titleInHead === true, JSON.stringify(m?.headKids));
         ok(`${name}: the head reads mark, id, status, TITLE`, JSON.stringify(m?.headKids) === JSON.stringify(["as-task-mark", "mono", "as-task-state", "as-task-title"]), JSON.stringify(m?.headKids));
         ok(`${name}: the card draws exactly one title`, m?.titleCount === 1, String(m?.titleCount));
-        ok(`${name}: the title's first line starts to the right of the status chip`, m?.lineRects?.length ? m.lineRects[0].l >= m.stateRight - 0.5 : m?.titleLeft >= m?.stateRight, `line ${m?.lineRects?.[0]?.l} vs state right ${m?.stateRight}`);
-        ok(`${name}: the title is not clamped`, String(m?.titleClamp) === "none", String(m?.titleClamp));
+        ok(`${name}: the title's first line starts to the right of the status chip`, m?.titleLeft >= m?.stateRight - 0.5, `box left ${m?.titleLeft} vs state right ${m?.stateRight}`);
+        ok(`${name}: the title is not line-clamped`, String(m?.titleClamp) === "none", String(m?.titleClamp));
         ok(`${name}: the whole title is still in title=`, m?.titleAttr === m?.titleText, `${(m?.titleAttr || "").length} chars`);
+        ok(`${name}: the title's own text carries the whole title, which is what a screen reader reads`, Boolean(m?.titleText) && m?.titleText === m?.titleAttr && m?.titleText.length > 0, `${(m?.titleText || "").length} chars`);
         ok(`${name}: five presses, the same five`, JSON.stringify(m?.pressKinds) === JSON.stringify(["queued", "parked", "done", "move", "delete"]), JSON.stringify(m?.pressKinds));
       }
+      ok("wide: the hover and the element's own text both carry the card's own full title", wide?.titleAttr === CARD_TITLE && wide?.titleText === CARD_TITLE, `${wide?.titleAttr?.length} / ${wide?.titleText?.length} chars`);
 
-      // ---- claim 2: at the wide frame the title fits on ONE line, beside the presses -------------------------
-      ok("wide: the card's own title fits on one line", wide?.titleLines === 1, `${wide?.titleLines} line(s) of ${wide?.titleLineH}px, box ${wide?.titleH}px`);
+      // ---- claim 2: the title occupies exactly ONE line at every frame --------------------------------------
+      // ROW 1302 REWROTE ROW 1290's WRAP CLAIMS IN THIS BLOCK. Row 1290 asserted that the title's second line started
+      // at the body's content-left edge and that a very long title took three lines or more; the reader's ask removed
+      // the second line, so the claim that replaces both is this one-line claim, read off the painted text rects.
+      for (const [name, m] of [["wide 1160", wideLong], ["middle 760", midLong], ["narrow 480", long], ["wide row 1", wide], ["narrow row 1", narrow], ["short wide", wideShort], ["short narrow", narrowShort]]) {
+        ok(
+          `${name}: the title paints ONE line`,
+          m?.titleLines === 1 && Math.abs(Number(m?.titleH) - Number(m?.titleLineH)) <= 1,
+          `${m?.titleLines} line top(s) ${JSON.stringify(m?.titleLineTops)}, box ${m?.titleH}px of a ${m?.titleLineH}px line`,
+        );
+      }
       ok("wide: the head is that one line tall", wide?.headH !== null && wide?.headH <= wide?.titleLineH + 8, `head ${wide?.headH}px, line ${wide?.titleLineH}px`);
-
-      // ---- claim 3: at the narrow frame the same title wraps, presses untouched ------------------------------
-      ok("narrow: the same title wraps to a second line", narrow?.titleLines >= 2, `${narrow?.titleLines} line(s), box ${narrow?.titleH}px`);
-      ok("narrow: the head grew by the wrap it took", narrow?.headH > wide?.headH + narrow?.titleLineH * 0.5, `head ${wide?.headH} -> ${narrow?.headH}px`);
+      // ROW 1302 REWROTE ROW 1290's "the head grew by the wrap it took": with one line there is no wrap to grow by, so
+      // the head must be the SAME height at 480px and at 1160px.
+      ok("narrow: the head did not grow, because the title did not wrap", Math.abs(Number(narrow?.headH) - Number(wide?.headH)) <= 0.5, `head ${wide?.headH} -> ${narrow?.headH}px`);
       ok("narrow: the title took the squeeze, not the presses", narrow?.presses?.every((p) => Math.abs(p.w - (wide?.presses || []).find((q) => q.k === p.k)?.w) <= 0.5), JSON.stringify(narrow?.presses?.map((p) => [p.k, p.w])));
 
+      // ---- claim 3 (row 1302): where the title does not fit, the ellipsis is really drawn -------------------
+      // Four things read off the element: no wrap, hidden overflow, an ellipsis, and a text wider than its box. A title
+      // that fits fails the last one by design, so that half is asked only of the clipped cards.
+      const clipped = (m) => Boolean(m) && m.titleScrollW > m.titleClientW + 1;
+      for (const [name, m] of [["narrow row 1", narrow], ["wide very long", wideLong], ["middle very long", midLong], ["narrow very long", long]]) {
+        ok(
+          `${name}: the title is cut by an ellipsis where the width runs out`,
+          clipped(m) && String(m?.titleWrap) === "nowrap" && String(m?.titleOverflow) === "hidden" && String(m?.titleTextOverflow) === "ellipsis",
+          `text ${m?.titleScrollW}px in box ${m?.titleClientW}px, white-space ${m?.titleWrap}, overflow ${m?.titleOverflow}, text-overflow ${m?.titleTextOverflow}`,
+        );
+      }
+      const titleBox = (m) => Boolean(m?.titleFlex?.startsWith("1 1")) && String(m?.titleMinW) === "0px";
+      ok("the title is the head's one flexible item, and it may go under its content width", titleBox(wide) && titleBox(narrow), JSON.stringify({ wide: [wide?.titleFlex, wide?.titleMinW], narrow: [narrow?.titleFlex, narrow?.titleMinW] }));
+      // ROW 1302 REPLACED ROW 1290's second-line edge with this: the title's box runs from beside the state chip to the
+      // actions column at every frame, taking the head's remaining width rather than collapsing to a stub.
+      for (const [name, m] of [["wide", wide], ["narrow", narrow], ["wide very long", wideLong], ["narrow very long", long]]) {
+        ok(
+          `${name}: the title's box takes the head's remaining width, up to the actions column`,
+          m?.titleLeft >= m?.stateRight - 0.5 && m?.titleRight <= m?.actionsLeft + 0.5 && m?.actionsLeft - m?.titleRight <= 12,
+          `box ${m?.titleLeft} to ${m?.titleRight}, actions at ${m?.actionsLeft}`,
+        );
+      }
+
+      // ---- claim 4 (row 1302): the same card shows MORE characters as the frame widens ---------------------
+      // The count is the characters the browser actually draws before the ellipsis, measured by fitting the title's
+      // own text into its own box with its own font. The three widths are quoted on the VISIBLE-CHARS line above.
+      const counts = [long?.titleVisibleChars, midLong?.titleVisibleChars, wideLong?.titleVisibleChars].map((n) => Number(n || 0));
+      ok(
+        "the visible run grows with the width: 480px < 760px < 1160px",
+        counts[0] > 0 && counts[0] < counts[1] && counts[1] < counts[2] && counts[2] <= Number(long?.titleLen || 0),
+        `${counts[0]} < ${counts[1]} < ${counts[2]} of ${long?.titleLen} chars`,
+      );
+      ok("the same card is read at all three widths", long?.titleLen > 0 && long?.titleLen === midLong?.titleLen && midLong?.titleLen === wideLong?.titleLen, `${long?.titleLen} / ${midLong?.titleLen} / ${wideLong?.titleLen} chars`);
+
+      // ---- claim 5 (row 1302): a short title that fits draws NO ellipsis and no clipping --------------------
+      for (const [name, m] of [["wide", wideShort], ["narrow", narrowShort]]) {
+        ok(
+          `${name}: a short title that fits is not cut at all`,
+          Boolean(m) && m.titleScrollW <= m.titleClientW + 1 && m.titleVisibleChars === m.titleLen && m.titleLen === SHORT_TITLE.length,
+          `text ${m?.titleScrollW}px in box ${m?.titleClientW}px, ${m?.titleVisibleChars} of ${m?.titleLen} chars`,
+        );
+      }
+
       // ---- the presses never leave row 1, are never clipped, and no title text reaches them -------------------
-      for (const [name, m] of [["wide", wide], ["narrow", narrow], ["very long", long]]) {
+      for (const [name, m] of [["wide", wide], ["narrow", narrow], ["very long", long], ["short", narrowShort]]) {
         const rowOne = m?.presses?.every((p) => p.t - m.headTop <= 2 && p.t - m.headTop >= -2);
         ok(`${name}: every press keeps the first row`, rowOne === true, JSON.stringify((m?.presses || []).map((p) => [p.k, Math.round((p.t - m.headTop) * 10) / 10])));
         const inside = m?.presses?.every((p) => p.r <= m.contentRight + 0.5 && p.l >= 0);
         ok(`${name}: no press is clipped by the card`, inside === true, JSON.stringify({ contentRight: m?.contentRight, right: (m?.presses || []).map((p) => p.r) }));
+        // THE PAINT IS THE BOX HERE, not the text rects: with `text-overflow: ellipsis` the range still reports the
+        // untruncated text, so a rect would "reach" the actions column while the paint is clipped at the box edge. What
+        // must not touch a press is the title's own border box, and the clip is what guarantees the paint stays in it.
+        const titleBoxRect = { l: m?.titleLeft, t: m?.titleTop, r: m?.titleRight, b: m?.titleBottom };
         const hits = [];
-        for (const p of m?.presses || []) for (const line of m?.lineRects || []) if (overlap(line, p)) hits.push([p.k, overlap(line, p)]);
-        ok(`${name}: no line of the title ever overlaps a press`, hits.length === 0, JSON.stringify(hits));
-        const clears = m?.lineRects?.every((line) => line.r <= (m?.actionsLeft ?? 0) + 0.5);
-        ok(`${name}: no line of the title reaches the actions column`, clears === true, JSON.stringify({ actionsLeft: m?.actionsLeft, lineRight: (m?.lineRects || []).map((l) => l.r) }));
+        for (const p of m?.presses || []) if (overlap(titleBoxRect, p)) hits.push([p.k, overlap(titleBoxRect, p)]);
+        ok(`${name}: the title's box never overlaps a press`, hits.length === 0, JSON.stringify(hits));
+        const clears = (m?.titleRight ?? 0) <= (m?.actionsLeft ?? 0) + 0.5;
+        ok(`${name}: the title's box never reaches the actions column`, clears === true, JSON.stringify({ actionsLeft: m?.actionsLeft, titleRight: m?.titleRight }));
         ok(`${name}: the card does not scroll sideways`, m?.scrollW <= m?.clientW + 1, `${m?.scrollW} of ${m?.clientW}`);
       }
 
-      // ---- claim 4: a very long title wraps several lines ------------------------------------------------
-      ok("very long: the title wraps three lines or more", (long?.titleLines || 0) >= 3, `${long?.titleLines} line(s), box ${long?.titleH}px`);
+      // THE PRESSES ARE UNMOVED AND UNSHRUNK AT 480px (row 1302): 0px from the head's top and at least their own 21px
+      // minimum width, which is the pair row 1290's gate proved and this one must keep proving.
+      ok(
+        "narrow: every press sits 0px from the head's top",
+        narrow?.presses?.every((p) => Math.abs(p.t - narrow.headTop) <= 0.5),
+        JSON.stringify((narrow?.presses || []).map((p) => [p.k, Math.round((p.t - narrow.headTop) * 10) / 10])),
+      );
+      ok(
+        "narrow: every press is still at least 21px wide",
+        narrow?.presses?.length === 5 && narrow.presses.every((p) => p.w >= 20.5),
+        JSON.stringify((narrow?.presses || []).map((p) => [p.k, p.w])),
+      );
 
-      // ---- claim 7 (row 1290): the wrap uses the column under the identity chips --------------------------
-      // The FIRST line still starts beside the mark, the #id and the state chip; the SECOND line, and every line after
-      // it, starts at the card body's content-left edge within 1px. On the flex head this replaced, every line sat in
-      // the title's own column at the same x, and the column under the chips was dead.
+      // ROW 1302 DELETED ROW 1290's CLAIM 4 ("a very long title wraps three lines or more") AND CLAIM 7 ("the title's
+      // second line starts at the body's content-left, at 1160px and at 480px"): a one-line title has no second line
+      // and no third, so both are replaced by the ONE-line and ellipsis claims above. The wrapSides list stays because
+      // claim 8 below still reads the four cards it names.
       const wrapSides = [["wide row 1", wide], ["wide very long", wideLong], ["narrow row 1", narrow], ["narrow very long", long]];
-      for (const [name, m] of wrapSides) {
-        const lines = m?.lineRects || [];
-        ok(`${name}: the title's first line starts beside the identity chips`, Boolean(lines[0]) && lines[0].l >= (m?.stateRight ?? 0) - 0.5, `line ${lines[0]?.l} vs state right ${m?.stateRight}`);
-        if (lines.length >= 2) {
-          ok(`${name}: the title's second line starts at the body's content-left`, Math.abs(lines[1].l - m.bodyLeft) <= 1, `line ${lines[1].l} vs body content-left ${m.bodyLeft}`);
-          ok(`${name}: every line after the first keeps that edge`, lines.slice(1).every((l) => Math.abs(l.l - m.bodyLeft) <= 1), JSON.stringify(lines.map((l) => l.l)));
-        } else {
-          // Row 1's own title FITS on one line at 1160px (claim 2), so there is no second line to place here. The
-          // 1160px half of the claim is proved on row 2 below, and the 480px half on row 1 itself.
-          note(`${name}: one line at this width, so the second-line edge is proved on the row that wraps here`);
-        }
-      }
-      ok("wide very long: that title really does wrap at 1160px", (wideLong?.titleLines || 0) >= 2, `${wideLong?.titleLines} line(s)`);
-      // The two widths the row names, each read on a card that WRAPS at that width.
-      ok("1160px: the wrapping title's second line starts at the body's content-left", Math.abs((wideLong?.lineRects?.[1]?.l ?? -99) - (wideLong?.bodyLeft ?? -1)) <= 1, `${wideLong?.lineRects?.[1]?.l} vs ${wideLong?.bodyLeft}`);
-      ok("480px: the wrapping title's second line starts at the body's content-left", Math.abs((narrow?.lineRects?.[1]?.l ?? -99) - (narrow?.bodyLeft ?? -1)) <= 1, `${narrow?.lineRects?.[1]?.l} vs ${narrow?.bodyLeft}`);
 
       // ---- claim 8 (row 1290): the landing label is readable, and it wraps before it cuts -------------------
       // The reader's card said `PR...`: four characters, on a line with room to the right of it. At 1160px the whole
@@ -541,7 +665,7 @@ try {
       ok("a real press on delete removes the row", gone === "gone", String(gone));
 
       ok("no page errors", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
-      return { wideShot, narrowShot, longShot };
+      return { wideShot, wideLongShot, wideShortShot, midLongShot, narrowShot, longShot, narrowShortShot, counts };
     },
     { viewport: { width: 1440, height: 950 } },
   );
