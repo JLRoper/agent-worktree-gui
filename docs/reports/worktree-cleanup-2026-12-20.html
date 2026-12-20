@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worktree cleanup, 7 day rule by real birth stamp, 2026-12-20</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; padding:28px 32px 60px; background:#0f1216; color:#d7dde5;
+         font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  h1 { font-size:23px; margin:0 0 6px; color:#f2f6fa; font-weight:600; }
+  h2 { font-size:17px; margin:34px 0 10px; color:#eaf1f7; font-weight:600;
+        border-bottom:1px solid #232a33; padding-bottom:6px; }
+  .sub { color:#8f9aa8; font-size:13px; margin:0 0 18px; }
+  .cards { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 8px; }
+  .card { background:#161b21; border:1px solid #232a33; border-radius:8px; padding:12px 16px; min-width:150px; }
+  .card .k { font-size:12px; color:#8f9aa8; text-transform:uppercase; letter-spacing:.04em; }
+  .card .v { font-size:22px; color:#f2f6fa; font-variant-numeric:tabular-nums; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #232a33;
+            vertical-align:top; overflow-wrap:anywhere; }
+  th { color:#9fb0c2; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  td.mono { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#b7c3d0; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tbody tr:hover { background:#151a20; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:12px; background:#161b21;
+          padding:1px 4px; border-radius:4px; color:#c9d6e3; }
+  pre { background:#12171c; border:1px solid #232a33; border-radius:8px; padding:12px 14px;
+         overflow-x:auto; font-size:12px; color:#c3cfdb; }
+  .note { background:#151b22; border-left:3px solid #3d6ea8; padding:10px 14px; margin:14px 0;
+           border-radius:0 6px 6px 0; color:#c2ccd8; font-size:13px; }
+  .ok { color:#79c98a; } .warn { color:#e0b256; }
+  footer { margin-top:40px; color:#7b8694; font-size:12px; border-top:1px solid #232a33; padding-top:12px; }
+</style>
+</head>
+<body>
+<h1>Worktree cleanup: every tree truly older than 7 days, by its real birth stamp</h1>
+<p class="sub">Project agent-worktree-gui, queue row 1305, run 2026-12-20 06:01:02Z. Measured against origin/main
+<code>eae9ae45ee15</code>, which equalled <code>git ls-remote origin refs/heads/main</code> when the sweep started.</p>
+
+<div class="cards">
+  <div class="card"><div class="k">Candidates (born &gt; 7 d)</div><div class="v">45</div></div>
+  <div class="card"><div class="k">Deleted</div><div class="v ok">40</div></div>
+  <div class="card"><div class="k">Kept</div><div class="v warn">5</div></div>
+  <div class="card"><div class="k">Trees before</div><div class="v">94</div></div>
+  <div class="card"><div class="k">Trees after</div><div class="v">56</div></div>
+  <div class="card"><div class="k">Chart dirs before / after</div><div class="v">95 / 57</div></div>
+</div>
+
+<div class="note">
+Age is the directory's own creation stamp read as <code>fs.statSync().birthtime</code> (Python's
+<code>st_birthtime</code>, the NTFS creation time), never the name prefix and never the last commit date.
+Two dated trees show this: 20 of 63 dated directories in this repo disagree with their name prefix, and one
+tree born 2026-11-29 still carries commits from 2026-11-30. The 7 day cutoff was
+2026-12-13T05:38Z. Both non-worktree directories under <code>.worktrees</code>
+(<code>.board-header-shots</code>, <code>wag-wave-lane-counts</code>) are excluded: they are not registered
+trees and nobody cuts them.
+</div>
+
+<h2>The rule this sweep applied</h2>
+<p>Delete every tree truly older than 7 days, straight up, unless it holds code we would be losing. A tree was
+deleted with no export when it was empty of its own work, when every changed path was a report page or a doc,
+when its content was already on main in some form (proved by the pull request that carried it, by
+<code>git cherry</code> reading <code>-</code>, by every changed blob being present in main's object set, or by
+the lines it added being present in main's copy of the file), or when its only difference was a
+<code>package.json</code> version line. A tree was kept only for real code that main does not carry, and each
+one is named below with that code so it can be overruled.</p>
+
+<h2>Every deletion, with its real birth date and the proof it held nothing</h2>
+<table>
+<colgroup><col style="width:27%"><col style="width:11%"><col style="width:5%"><col style="width:17%">
+<col style="width:5%"><col style="width:5%"><col style="width:25%"><col style="width:5%"></colgroup>
+<thead><tr><th>Directory</th><th>Real birth (UTC)</th><th>Age d</th><th>Branch</th><th>Own cmts</th>
+<th>Paths</th><th>Proof it held nothing</th><th>--force</th></tr></thead>
+<tbody>
+<tr><td class="mono">20261129_0357_TASK-740_an-assistant-spawned-tre</td><td class="mono">2026-11-29T08:57:22Z</td><td class="num">20.9</td><td class="mono">20261129_0357_TASK-740_an-assistant-spawned-tre</td><td class="num">4</td><td class="num">11</td><td>PR 988 MERGED; git cherry prints - for all 3 commits, every changed blob is in main's object set; the 14 staged paths re-read as 5 index blobs that are all in main's object set</td><td class="num">yes</td></tr>
+<tr><td class="mono">20261129_0611_TASK-741_two-worktrees-still-hold</td><td class="mono">2026-11-29T11:11:21Z</td><td class="num">20.8</td><td class="mono">20261129_0611_TASK-741_two-worktrees-still-hold</td><td class="num">5</td><td class="num">4</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_1249_TASK-764_surface-2-of-15-read-the</td><td class="mono">2026-11-29T17:49:08Z</td><td class="num">20.5</td><td class="mono">20261129_1249_TASK-764_surface-2-of-15-read-the</td><td class="num">4</td><td class="num">8</td><td>416 of 418 added code lines are in main's public/panes.css, public/worktrees.css and tools; the split shipped</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_1426_TASK-768_guard-the-full-suite-and</td><td class="mono">2026-11-29T19:27:08Z</td><td class="num">20.4</td><td class="mono">20261129_1426_TASK-768_guard-the-full-suite-and</td><td class="num">11</td><td class="num">15</td><td>PR 1012 MERGED for the child branch; all 15 changed blobs are in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_1437_TASK-628_sweep-two-finished-trees</td><td class="mono">2026-11-29T19:37:45Z</td><td class="num">20.4</td><td class="mono">20261129_1437_TASK-628_sweep-two-finished-trees</td><td class="num">2</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_2052_TASK-783_row-783-read-its-full-de</td><td class="mono">2026-11-30T01:52:18Z</td><td class="num">20.2</td><td class="mono">20261129_2052_TASK-783_row-783-read-its-full-de</td><td class="num">7</td><td class="num">12</td><td>PR 1017 MERGED; all 12 changed blobs are in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_2108_TASK-787_row-787-read-its-full-de</td><td class="mono">2026-11-30T02:08:54Z</td><td class="num">20.1</td><td class="mono">20261129_2108_TASK-787_row-787-read-its-full-de</td><td class="num">6</td><td class="num">4</td><td>PR 1018 MERGED; all 4 changed blobs are in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_2216_TASK-797_row-797-read-its-full-de</td><td class="mono">2026-11-30T03:16:37Z</td><td class="num">20.1</td><td class="mono">20261129_2216_TASK-797_row-797-read-its-full-de</td><td class="num">4</td><td class="num">13</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_2216_TASK-798_row-798-read-its-full-de</td><td class="mono">2026-11-30T03:16:37Z</td><td class="num">20.1</td><td class="mono">20261129_2216_TASK-798_row-798-read-its-full-de</td><td class="num">6</td><td class="num">5</td><td>PR 1025 MERGED; all 5 changed blobs are in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261129_2315_TASK-811_row-811-read-its-full-de</td><td class="mono">2026-11-30T04:15:03Z</td><td class="num">20.1</td><td class="mono">20261129_2315_TASK-811_row-811-read-its-full-de</td><td class="num">4</td><td class="num">2</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261130_0259_spawnPhraseCut</td><td class="mono">2026-11-30T07:59:03Z</td><td class="num">19.9</td><td class="mono">20261130_0259_spawnPhraseCut</td><td class="num">4</td><td class="num">8</td><td>PR 1041 MERGED; all 8 changed blobs are in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</td><td class="mono">2026-12-01T01:07:23Z</td><td class="num">19.2</td><td class="mono">20261130_2007_rootCauseWhySpawnCutsSpawnCheckRefusals</td><td class="num">4</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261130_2019_charterResolver</td><td class="mono">2026-12-01T01:19:43Z</td><td class="num">19.2</td><td class="mono">20261130_2019_charterResolver</td><td class="num">2</td><td class="num">13</td><td>lib/assistant/charter-file.js and lib/charter.js are on main; the changed test was renamed there</td><td class="num">no</td></tr>
+<tr><td class="mono">20261130_2040_worktreeLayerTests</td><td class="mono">2026-12-01T01:40:10Z</td><td class="num">19.2</td><td class="mono">20261130_2040_worktreeLayerTests</td><td class="num">14</td><td class="num">33</td><td>all 7 added code files and 32 of 33 changed blobs are in main's object set; the working tree carries no diff at all (the CHANGELOG status is a stat artifact)</td><td class="num">yes</td></tr>
+<tr><td class="mono">20261201_1555_codeReviewPlan</td><td class="mono">2026-12-01T20:55:26Z</td><td class="num">18.4</td><td class="mono">20261201_1555_codeReviewPlan</td><td class="num">4</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261201_2001_reviewKindDone</td><td class="mono">2026-12-02T01:01:55Z</td><td class="num">18.2</td><td class="mono">20261201_2001_reviewKindDone</td><td class="num">4</td><td class="num">10</td><td>PR 1059 MERGED; docs/tree-kinds.md and lib/branch-kind.js are both on main</td><td class="num">no</td></tr>
+<tr><td class="mono">20261203_1557_KEY-741984_reasonFoldFlip</td><td class="mono">2026-12-03T20:57:49Z</td><td class="num">16.4</td><td class="mono">20261203_1557_KEY-741984_reasonFoldFlip</td><td class="num">1</td><td class="num">1</td><td>its single added file tools/verify-think-fold-stable.mjs is in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261203_1759_KEY-741984_landPrPostPush</td><td class="mono">2026-12-03T22:59:55Z</td><td class="num">16.3</td><td class="mono">20261203_1759_KEY-741984_landPrPostPush</td><td class="num">1</td><td class="num">2</td><td>git cherry prints - for its one commit; both dirty files hash to blobs main already carries, so the uncommitted post-push test landed later</td><td class="num">yes</td></tr>
+<tr><td class="mono">cssSplitReport-fed6d7</td><td class="mono">2026-12-04T22:55:41Z</td><td class="num">15.3</td><td class="mono">wtgui/cssSplitReport-fed6d7</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">memTierExternal-1f9435</td><td class="mono">2026-12-05T06:55:18Z</td><td class="num">14.9</td><td class="mono">wtgui/memTierExternal-1f9435</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">memTierInternal-0deca7</td><td class="mono">2026-12-05T06:55:18Z</td><td class="num">14.9</td><td class="mono">wtgui/memTierInternal-0deca7</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">uiuxAudit-fb205e</td><td class="mono">2026-12-05T06:57:53Z</td><td class="num">14.9</td><td class="mono">wtgui/uiuxAudit-fb205e</td><td class="num">3</td><td class="num">42</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">memTierSynthesis-09364a</td><td class="mono">2026-12-05T07:33:56Z</td><td class="num">14.9</td><td class="mono">wtgui/memTierSynthesis-09364a</td><td class="num">1</td><td class="num">4</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">initiativeDrive-be3bdb</td><td class="mono">2026-12-05T15:13:38Z</td><td class="num">14.6</td><td class="mono">wtgui/initiativeDrive-be3bdb</td><td class="num">3</td><td class="num">2</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">reviewQueueTitle-9fd215</td><td class="mono">2026-12-06T02:36:23Z</td><td class="num">14.1</td><td class="mono">wtgui/reviewQueueTitle-9fd215</td><td class="num">1</td><td class="num">4</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">recheckQueueHeight-b2fdb4</td><td class="mono">2026-12-06T04:15:05Z</td><td class="num">14.1</td><td class="mono">wtgui/recheckQueueHeight-b2fdb4</td><td class="num">1</td><td class="num">7</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">reviewBoardHeader-17c4da</td><td class="mono">2026-12-06T04:43:58Z</td><td class="num">14.0</td><td class="mono">wtgui/reviewBoardHeader-17c4da</td><td class="num">1</td><td class="num">9</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">reviewContrastB-cdeaa2</td><td class="mono">2026-12-06T20:23:13Z</td><td class="num">13.4</td><td class="mono">wtgui/reviewContrastB-cdeaa2</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">pocGuidelinesSpawnRepair-f89d51</td><td class="mono">2026-12-07T21:11:17Z</td><td class="num">12.3</td><td class="mono">wtgui/pocGuidelinesSpawnRepair-f89d51</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">gatewayProfilePlanReview-ac43c1</td><td class="mono">2026-12-07T21:26:30Z</td><td class="num">12.3</td><td class="mono">wtgui/gatewayProfilePlanReview-ac43c1</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">planRecheck2-a23aa0</td><td class="mono">2026-12-08T01:41:17Z</td><td class="num">12.2</td><td class="mono">wtgui/planRecheck2-a23aa0</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">planRecheck3-c52658</td><td class="mono">2026-12-08T02:10:58Z</td><td class="num">12.1</td><td class="mono">wtgui/planRecheck3-c52658</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">planRecheck4-1f9da9</td><td class="mono">2026-12-08T14:39:37Z</td><td class="num">11.6</td><td class="mono">wtgui/planRecheck4-1f9da9</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">planClauseCheck-df3746</td><td class="mono">2026-12-08T15:03:50Z</td><td class="num">11.6</td><td class="mono">wtgui/planClauseCheck-df3746</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">spawnLiveProof-59e155</td><td class="mono">2026-12-09T05:11:43Z</td><td class="num">11.0</td><td class="mono">wtgui/spawnLiveProof-59e155</td><td class="num">1</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261209_0252_KEY-741984_clarifyParen1612</td><td class="mono">2026-12-09T07:51:59Z</td><td class="num">10.9</td><td class="mono">wtgui/clarifyParen1612-421234</td><td class="num">1</td><td class="num">2</td><td>lib/clarify-numbered-choices.js and its test are both on main</td><td class="num">no</td></tr>
+<tr><td class="mono">repoIdentityGuard-78c1c5</td><td class="mono">2026-12-09T20:04:47Z</td><td class="num">10.4</td><td class="mono">wtgui/repoIdentityGuard-78c1c5</td><td class="num">0</td><td class="num">0</td><td>zero own commits beyond its parent container; its one commit is that container's commit 9dfae7f2</td><td class="num">no</td></tr>
+<tr><td class="mono">inputKeystrokeAudit-feb2dc</td><td class="mono">2026-12-10T07:08:40Z</td><td class="num">9.9</td><td class="mono">wtgui/inputKeystrokeAudit-feb2dc</td><td class="num">2</td><td class="num">1</td><td>docs-only: every changed path is a report page or a doc</td><td class="num">no</td></tr>
+<tr><td class="mono">20261210_0947_ASSISTANT-1_panelFreshPermissionLoop</td><td class="mono">2026-12-10T14:47:20Z</td><td class="num">9.6</td><td class="mono">20261210_0947_DMR-45335_panelFreshPermissionLoop</td><td class="num">2</td><td class="num">4</td><td>PR 1214 MERGED with headRefOid equal to the tip; all changed blobs are in main's object set</td><td class="num">no</td></tr>
+<tr><td class="mono">20261211_0207_KEY-741984_looksPersist</td><td class="mono">2026-12-11T07:07:45Z</td><td class="num">8.9</td><td class="mono">20261211_0207_KEY-741984_looksPersist</td><td class="num">2</td><td class="num">14</td><td>13 of 14 changed blobs are in main's object set; the only difference is package.json's version line</td><td class="num">no</td></tr>
+</tbody>
+</table>
+<p class="sub">Own cmts is <code>git rev-list --count &lt;parent&gt;..HEAD</code>; for a squash landed branch a
+non-zero count is the merge commits a squash never carries, which is why the proof column reads content and
+not ancestry.</p>
+
+<h2>Every kept tree, and the code it holds</h2>
+<table>
+<colgroup><col style="width:26%"><col style="width:11%"><col style="width:5%"><col style="width:18%">
+<col style="width:5%"><col style="width:35%"></colgroup>
+<thead><tr><th>Directory</th><th>Real birth (UTC)</th><th>Age d</th><th>Branch</th><th>Own cmts</th>
+<th>What it holds</th></tr></thead>
+<tbody>
+<tr><td class="mono">20261130_1920_submitBringNewTurnViewNewestPageFivePlus</td><td class="mono">2026-12-01T00:20:35Z</td><td class="num">19.2</td><td class="mono">20261130_1920_submitBringNewTurnViewNewestPageFivePlus</td><td class="num">7</td><td>post-PR work: NO_CHOICES_DEFAULT and NO_CHOICES_LINE in lib/clarify-shape.js plus the zero-choice plumbing in lib/clarify-answer.js and lib/clarify-history.js, with test/clarify-no-choice-card.test.js and tools/verify-clarify-choices.mjs, all absent from main; PR 1047's head 42b85448 is an ancestor of tip 74d5ff1f, not equal to it</td></tr>
+<tr><td class="mono">20261201_0429_integrationAgent</td><td class="mono">2026-12-01T09:29:45Z</td><td class="num">18.8</td><td class="mono">20261201_0429_integrationAgent</td><td class="num">3</td><td>the whole integration-agent feature: lib/integration-agent.js, lib/assistant/integration-lane.js, routes/integration.js and three test files, none of which exists on main (4 percent of its added code lines are on main)</td></tr>
+<tr><td class="mono">20261201_0526_fanoutDrive</td><td class="mono">2026-12-01T10:26:17Z</td><td class="num">18.8</td><td class="mono">20261201_0526_fanoutDrive</td><td class="num">12</td><td>the row 906 increment: blockOf() multi-block declarations in lib/pipeline-fanout.js (125 lines, no blockOf anywhere in main's lib) with the lib/assistant/queue-ops.js, lib/jobs.js and lib/pipeline-bundle.js changes that read it</td></tr>
+<tr><td class="mono">20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td class="mono">2026-12-09T14:52:13Z</td><td class="num">10.6</td><td class="mono">20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</td><td class="num">3</td><td>rollback parent of the live tree repoIdentityGuard-78c1c5 and the worktree of open parked row 859 (assistant-1); it also carries the repo identity guard (lib/jobs.js, lib/features/spawn.js) and test/repo-identity-guard.test.js, which is absent from main</td></tr>
+<tr><td class="mono">20261210_2105_KEY-741984_clarifyQueue</td><td class="mono">2026-12-11T02:05:16Z</td><td class="num">9.2</td><td class="mono">20261210_2105_KEY-741984_clarifyQueue</td><td class="num">1</td><td>a clarify question queue salvage: 12 modified code files plus test/clarify-question-queue.test.js and test/clarify-turn-cards.test.js, both absent from main (10 percent of its added code lines are on main)</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+Two holders outside the age rule were also respected. No locked worktree existed. No live run holds a
+candidate: the six trees a running job stands on (this one, flakeDiagnosis, releaseSweepBoard,
+projectGateTeardown, taskCardSTitle, boardSnapshot) were all born 2026-12-19 or later. Only one candidate is
+named by an open queue row's own worktree field, and it is kept for that reason as well as for its code.
+</div>
+
+<h2>Counts, and the registry agreeing with the directory listing</h2>
+<div class="note">Arrived mid-sweep, not removed by this run:
+<code>.worktrees/20261220_0041_ASSISTANT-3_brainButtonBecomesThreeWayCycleOffFolded</code> and
+<code>.worktrees/20261220_0045_ASSISTANT-3_collisionBadgeCountsPairsCannotCompare</code>, both born 2026-12-20,
+both cut by other rows while this one was deleting.</div>
+<pre>
+before: git worktree list | 94 lines, 93 of them under .worktrees (plus the primary checkout)
+before: entries under .worktrees | 95 = 93 worktrees + 2 non-worktree directories
+registry sha256 (before): 8ae15f3f617009edf2665429f320c6641506bd2f7abf85d021090ba2519bb1c8
+registry sha256 (after):  e372d701f38aa574fa27c14f73f457201b754637648dda4e9a20b75f6ff2ae3f
+after:  git worktree list | 56 lines
+after:  entries under .worktrees | 57
+removed here: 40   failed: 0   kept: 5   arrived mid-sweep: 2
+94 - 40 + 2 = 56
+</pre>
+<p>The two new lines are two trees another row cut while this sweep ran, named above. With them the arithmetic
+closes exactly, and the gap between the two after numbers is unchanged from before the sweep: the primary
+checkout plus the two non-worktree directories, <code>57 - 2 + 1 = 56</code>. Every removed
+tree left the registry, and <code>git branch -D</code> was used for every one of its branches, never
+<code>-d</code>, because a squash landed branch is never an ancestor of main.</p>
+
+<h2>What this run did not touch</h2>
+<ul>
+  <li>No push and no remote delete. <code>git ls-remote --heads origin</code> read the same head count before and after.</li>
+  <li>The primary checkout stayed on <code>main</code> at <code>eae9ae45ee15</code>.</li>
+  <li>The project's <code>turnoverBranch</code> setting names <code>20261208_2102_KEY-741984_stickyTableHead</code>;
+      that ref exists but no tree was ever left checked out on it, so nothing here depended on it. It is recorded,
+      not changed: a settings write is not this row's to make.</li>
+</ul>
+
+<footer>Generated by the cleanup run on queue row 1305. No U+2014 or U+2013 appears in this page.
+Every count here was printed by the command named beside it, at the moment of the write.</footer>
+</body>
+</html>
