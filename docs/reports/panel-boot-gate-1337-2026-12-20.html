@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-20, queue row 1337">
+<title>The panel-boot gate was blind to test/turnover-ref.test.js - row 1337</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 30px 60px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 30px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  h3 { font-size: 14.5px; margin: 20px 0 6px; color: #cfd8e6; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+  .small { font-size: 13px; color: #9aa4b2; }
+</style>
+</head>
+<body>
+<main>
+<h1>A gate that reads call sites called a safe file unsafe</h1>
+<p class="prov">Queue row 1337. Frozen against origin/main at <code>97df9979</code> (version 3.32.7), measured in the turnover tree <code>20261220_0204_ASSISTANT-2_panelBootGate</code>, landing as 3.32.10 (3.32.8 and 3.32.9 were claimed by other lanes while this tree ran, so the bump moved past both before it was claimed). Measured 2026-12-20. One functional change, one file: <code>test/turnover-ref.test.js</code> moves its two panel starts to <code>boot()</code>.</p>
+
+<h2 id="before">What was red, captured on main before the change</h2>
+<p><code>npm run verify:panel-boot</code> exited 1, and its last line named this file and no other. The capture below is the gate run against a <code>git archive</code> of origin/main (<code>97df9979</code>), through the tool's own <code>--root</code>:</p>
+<pre>panel-boot-audit  90 test files boot a panel (147 panel boots, 98 per-test stop hooks)
+  44 are on boot(): the registry nets every one of their panels
+  1 exposed: not on boot(), and they call startPanel more often than they register a per-test stop hook
+  45 more are not on boot(), but each registers at least as many per-test hooks as boots (the tail, ranked after these)
+
+  gap  boots  hooks  kit  file
+    2      2      0   -   test/turnover-ref.test.js
+
+FAIL  1 exposed panel-booting file(s) not on boot(): test/turnover-ref.test.js</pre>
+<p>The row reads: two panel starts, zero per-test stop hooks, no kit - the shape the gate ranks worst, and the only file in the suite carrying it on that base.</p>
+
+<h2 id="why">Why the gate called it exposed</h2>
+<p>The gate counts call sites, not control flow. <code>tools/panel-boot-audit.mjs:144</code> decides exposure as <code>gap &gt; 0 &amp;&amp; !kit</code>, where <code>gap</code> is the number of <code>startPanel(</code> and <code>boot(</code> calls minus the number of <code>t.after(...)</code> hooks whose body calls <code>.stop(</code> (<code>tools/panel-boot-audit.mjs:56</code>, <code>:71</code>), and <code>kit</code> is the file importing <code>boot</code> from the testkit (<code>tools/panel-boot-audit.mjs:96</code>).</p>
+<p>This file stopped both panels in a <code>finally</code> - <code>test/turnover-ref.test.js:304</code> for the first sandbox and <code>:329</code> for the second - which the counter does not read. So <code>hooks</code> was 0 and <code>kit</code> was false, and the file ranked exposed even though no throw could reach a stranded child. That is the red this row calls the kind that gets ignored until it hides a real one: nothing at runtime was wrong, and the gate could not see the difference.</p>
+
+<h2 id="change">The change</h2>
+<p>Three edits, all in <code>test/turnover-ref.test.js</code>, in the shape the other 44 panel-booting test files already carry:</p>
+<table>
+<tr><th>line</th><th>now</th><th>why</th></tr>
+<tr><td><code>:31</code>, <code>:35</code></td><td><code>import test, { after } from "node:test"</code>; <code>import { boot, ... stopBootedPanels, ... } from "../tools/panel-testkit.mjs"</code></td><td>the registry and its sweep come from the kit, beside the helpers this file already imported</td></tr>
+<tr><td><code>:38</code></td><td><code>after(stopBootedPanels);</code></td><td>one file-level hook, registered once: whatever a test does not stop itself is swept after the last test</td></tr>
+<tr><td><code>:297</code>, <code>:319</code></td><td><code>const first = await boot({ dir, config: bootConfig, keep: true })</code>; <code>const second = await boot({ dir, reuseConfig: true, config: bootConfig })</code></td><td><code>boot()</code> is <code>startPanel()</code> plus the registry and <code>unref()</code> (<code>tools/panel-testkit.mjs:473</code>, <code>:477</code>) - the same sandbox, with the child unable to hold the worker open</td></tr>
+</table>
+<p>The <code>finally</code> stops stay exactly where they were: they are the fast path that frees the port and, for the first sandbox, fixes when its folder may be read (<code>keep: true</code> for the second boot) or removed. Nothing about the assertions, the fixture repository or the two reads changed.</p>
+
+<h2 id="after">The gate after the change</h2>
+<p><code>npm run verify:panel-boot</code> exits 0 on this tree, and the same table row now reads <code>yes</code> under <code>kit</code>:</p>
+<pre>panel-boot-audit  90 test files boot a panel (147 panel boots, 98 per-test stop hooks)
+  45 are on boot(): the registry nets every one of their panels
+  0 exposed: not on boot(), and they call startPanel more often than they register a per-test stop hook
+  45 more are not on boot(), but each registers at least as many per-test hooks as boots (the tail, ranked after these)
+
+  gap  boots  hooks  kit  file
+    2      2      0  yes  test/turnover-ref.test.js
+
+PASS  no panel-booting file is exposed (45 of 90 on boot(), 0 with a gap off it)</pre>
+<p>The file was not weakened to make the gate green: no test skipped, no assert relaxed, no audit rule edited. The two panel starts are the same two sandboxes, on the same ports, with the same config.</p>
+
+<h2 id="alone">The file green alone</h2>
+<p><code>node --test test/turnover-ref.test.js</code>: <b>15 tests, 15 pass, 0 fail</b>, 124.5 s. The long one is the state read (116.1 s), which boots the panel twice against a real fixture repository.</p>
+<pre>tests 15
+pass 15
+fail 0
+cancelled 0
+skipped 0
+duration_ms 124527</pre>
+
+<h2 id="batch">The file green in its batch</h2>
+<p>Batch boundaries are names in filename order (<code>tools/test-batches.mjs</code>), so <code>test/turnover-ref.test.js</code> falls in batch 4: <code>test/task-pipeline-pins.test.js</code> through <code>test/worktree-remove-retry.test.js</code>, 108 files.</p>
+<pre>test:batch4 - 1 file(s) without force exit (they close their own handles): 85 argv chars in 1 run(s) (budget 30000)
+test:batch4 - 108 file(s), 3247 argv chars, 475.7s, exit 1
+
+tests 1005
+pass 1003
+fail 2</pre>
+<p>All four of this file's own named tests answered inside the batch:</p>
+<pre>ok  the reflog names the branch git itself recorded the rename onto, and only for a matching old name (12955.0932ms)
+ok  one absence sentence names the branch, the sha it carried and the reason (0.1291ms)
+ok  the tip book remembers, reloads, drops a renamed name and skips a write that says nothing new (4.405ms)
+ok  the state read reports a live turnover, then the deleted one as absent with its sha, and follows a rename (87660.792ms)</pre>
+
+<h3>The batch's two reds are not this change</h3>
+<table>
+<tr><th>file</th><th>what it said</th><th>measured</th></tr>
+<tr><td><code>test/turn-latency-chip.test.js:189</code></td><td class="bad">the card head draws the chip, and its minutes move without a new request - <code>ReferenceError: thinkMode is not defined</code> at <code>test/turn-latency-chip.test.js:48</code></td><td>inherited: the same file on a <code>git archive</code> of origin/main (<code>97df9979</code>) alone reads 3 pass, 1 fail with the same ReferenceError. It does not touch this change, and this change does not touch it.</td></tr>
+<tr><td><code>test/wave-open-route.test.js</code></td><td class="warn">the file reads <code>test failed</code> after 2137 ms inside the batch</td><td class="warn">load-sensitive: the same file alone on this tree passes 3 of 3, and alone on the origin/main archive passes 3 of 3. The class row 1325 measured, not a code defect and not a switch-off to be flipped.</td></tr>
+</table>
+<p>Neither red names a file this change touched, and this page records them rather than folding them into the row: they are someone else's reds on main before this landing.</p>
+
+<h2 id="next">What this does not claim</h2>
+<p>This run did not re-prove the stranded-child path itself - the kit's own proof is <code>tools/panel-boot-proof.mjs</code>, which strips every per-test hook from a converted file and shows the worker still exits. What this page proves is what the row asked for: the specific red that named this file is gone from the gate, the file answers on its own, and it answers inside the batch the landing gate runs.</p>
+
+<p class="small">Every command above was run on 2026-12-20 in this turnover tree, and the before capture was taken against a <code>git archive</code> of origin/main unpacked in the run's scratch folder. Captures are verbatim, trimmed only where a section repeats.</p>
+</main>
+</body>
+</html>
