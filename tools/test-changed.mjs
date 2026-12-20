@@ -37,6 +37,16 @@
 // `node --test`; the exit code and the summary are the whole set's, never the first run's. A red in any run is
 // still a red after the later runs have answered, and a run that cannot start is reported by name.
 //
+// THE PLAN IS PRINTED BEFORE THE RUN, IN MINUTES (row 1349). The set, its three parts (the diff's own tests, by
+// name, by import), the hubs the import walk refused to climb, the batches and an estimated wall clock all print
+// before a single test process starts, and `--list` prints the same lines and runs nothing. The estimate is a
+// range from two measured sets on this host (tools/test-runs.mjs), and the budget is judged on the pessimistic
+// end. That is the difference row 1349 needed: 318 files were started and discovered at the budget, in batch 1,
+// with batch 2 never reached, and a worker had no way to know before the run. Two knobs make a subset a choice
+// rather than a guess: `--only self,text` narrows the set to the rules a worker believes in, and
+// `--without <path>` leaves out a changed path they judge inert (a prompt-text edit in a hub module selects that
+// hub's every consumer, which is honest about the import graph and wrong about that diff). Both are printed.
+//
 // WHAT MAKES A CLEAN RUN SLOW, and the four levers here (measured on this host in
 // docs/reports/changed-suite-time-2.11.15.html):
 //
@@ -55,8 +65,12 @@
 //      this process goes (tools/test-sentinel.mjs). A killed run takes its children with it.
 //
 //   node tools/test-changed.mjs                 # vs origin/main, run what names the diff
-//   node tools/test-changed.mjs --list          # print the set and the runs it would take, run nothing
+//   node tools/test-changed.mjs --list          # print the set and the plan it would take, run nothing
 //   node tools/test-changed.mjs --base HEAD~3   # a different base
+//   node tools/test-changed.mjs --only self,text    # narrow the set to the rules a worker chooses
+//   node tools/test-changed.mjs --without lib/jobs.js  # leave a changed path out (a prompt-text edit)
+//   node tools/test-changed.mjs --deep          # climb the shared hubs too (the unbounded walk)
+//   node tools/test-changed.mjs --budget 600    # judge the plan against a different ceiling, in seconds
 //   node tools/test-changed.mjs --argv-limit 3000   # pack at a smaller command-line budget (proof and tuning)
 //   node tools/test-changed.mjs --concurrency 4     # a different file concurrency (proof and tuning)
 //   node tools/test-changed.mjs --all           # the full suite (the same command as npm run test:full)
@@ -67,8 +81,8 @@ import path from "node:path";
 import { testConcurrency } from "./test-concurrency.mjs";
 import { splitForceExit } from "./test-force-exit.mjs";
 import { isAlive, killTree, reapOrphans } from "./test-processes.mjs";
-import { changedPaths, selectTests } from "./test-select.mjs";
-import { ARGV_LIMIT, argvChars, planRuns } from "./test-runs.mjs";
+import { changedPaths, HUB_FANOUT, selectTests } from "./test-select.mjs";
+import { ARGV_LIMIT, argvChars, budgetVerdict, CEILING_20_MIN, humanDuration, planRuns, SECONDS_PER_FILE } from "./test-runs.mjs";
 import { landingGates } from "./landing-gates.mjs";
 
 const args = process.argv.slice(2);
@@ -88,6 +102,31 @@ const argvLimit = typeof limitArg === "string" && Number(limitArg) > 0 ? Number(
 const concurrencyArg = has("--concurrency");
 const cores = Number(typeof os.availableParallelism === "function" ? os.availableParallelism() : os.cpus().length) || 1;
 const concurrency = typeof concurrencyArg === "string" && Number(concurrencyArg) > 0 ? Number(concurrencyArg) : testConcurrency(cores);
+
+// THE TWO KNOBS THAT MAKE A SUBSET A CHOICE (row 1349). `--only` keeps the picks one of the selector's rules made,
+// and `--without` leaves a changed path out of the diff the selector reads. Both narrow the set and both say so in
+// the printed plan, so the run a worker gets is the run the plan named.
+const KINDS = ["self", "text", "import"];
+const onlyArg = has("--only");
+const only = onlyArg === null ? null : (typeof onlyArg === "string" ? onlyArg.split(",").map((s) => s.trim()).filter(Boolean) : [...KINDS]);
+for (const kind of only || []) {
+  if (!KINDS.includes(kind)) {
+    console.log(`test:changed - --only ${only.join(",")} names an unknown part "${kind}"; the parts are ${KINDS.join(", ")}.`);
+    process.exit(2);
+  }
+}
+const without = [];
+for (let again = has("--without"); again !== null; again = has("--without")) {
+  if (typeof again === "string") without.push(again.trim().replace(/^\.\//, ""));
+}
+const deep = has("--deep") === true;
+const budgetArg = has("--budget");
+const budget = typeof budgetArg === "string" && Number(budgetArg) > 0 ? Number(budgetArg) : 2700;
+
+// The ceiling is the budget a worker's turn runs under, and it is a number rather than a sentence because the
+// plan is judged against it before anything starts. 2,700 s is the forty-five minutes rows 1339 and 1349 were
+// given; a run past the twenty minutes docs/agents/driving-the-board.md names answers nothing at all, so a plan
+// inside 2,700 s can still be past the ceiling that matters. `--budget` is how a worker says which one applies.
 const root = path.resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const SENTINEL = path.join(root, "tools", "test-sentinel.mjs");
 
@@ -180,35 +219,104 @@ if (!changed.size) {
 }
 
 // The mapping itself lives in tools/test-select.mjs: the changed test itself, then the text mention, then the import
-// chain. One call, so this command and `test:module` cannot disagree about what "the set" means.
-const { picked, bySelf, byText, byImport } = selectTests({ root, changed: [...changed] });
+// chain. One call, so this command and `test:module` cannot disagree about what "the set" means. `--deep` restores
+// the unbounded walk for a reader who wants to see what the hub guard took out; `--without` narrows the diff first,
+// so the selector never hears about a changed path the worker judged inert.
+const leftOut = [...changed].filter((p) => without.some((w) => p === w || p.endsWith(`/${w}`)));
+for (const p of leftOut) changed.delete(p);
+if (leftOut.length) {
+  console.log(`test:changed - ${leftOut.length} changed path${leftOut.length === 1 ? "" : "s"} left out by --without: ${leftOut.join(", ")}`);
+}
+
+const { picked, cut } = selectTests({
+  root,
+  changed: [...changed],
+  hubLimit: deep ? Number.POSITIVE_INFINITY : HUB_FANOUT,
+});
+
+// The picks as the plan will run them: `--only` keeps the rules a worker names and reports the rest.
+const chosen = only === null ? picked : picked.filter((p) => only.includes(p.how));
+const counts = { self: 0, text: 0, import: 0 };
+for (const { how } of chosen) counts[how] += 1;
+const bySelf = counts.self;
+const byText = counts.text;
+const byImport = counts.import;
 
 const shown = new Set(changed);
 console.log(`test:changed - ${shown.size} changed file${shown.size === 1 ? "" : "s"} against ${base}:`);
 for (const p of [...shown].sort().slice(0, 20)) console.log(`  ${p}`);
 if (shown.size > 20) console.log(`  ... and ${shown.size - 20} more`);
-if (!picked.length) {
-  console.log(`test:changed - no test names or imports any of them. That is a sentence, not a pass: run npm run test:full if the change is broad.`);
+if (!chosen.length) {
+  const narrowed = only === null ? "" : ` with --only ${only.join(",")}`;
+  console.log(`test:changed - no test names or imports any of them${narrowed}. That is a sentence, not a pass: run npm run test:full if the change is broad.`);
   process.exit(0);
 }
-const byImportOnly = byImport;
-const parts = [`${byText} by name`, `${byImportOnly} by import`];
+const parts = [`${byText} by name`, `${byImport} by import`];
 if (bySelf) parts.unshift(`${bySelf} is the diff's own test${bySelf === 1 ? "" : "s"}`);
 console.log(
-  `test:changed - ${picked.length} test file${picked.length === 1 ? "" : "s"} selected (${parts.join(", ")}):`,
+  `test:changed - ${chosen.length} test file${chosen.length === 1 ? "" : "s"} selected (${parts.join(", ")}):`,
 );
-for (const { file, how, because } of picked) {
+for (const { file, how, because } of chosen) {
   console.log(`  ${file}  (${how === "self" ? "is" : how === "import" ? "imports" : "names"} ${because})`);
+}
+if (only !== null && chosen.length !== picked.length) {
+  const dropped = picked.length - chosen.length;
+  const kept = KINDS.filter((k) => only.includes(k)).join(",");
+  console.log(`test:changed - --only ${kept} left ${dropped} pick${dropped === 1 ? "" : "s"} out of the set`);
+}
+
+// THE HUBS THE WALK DID NOT CLIMB. A module this many test files import directly is shared, and a change beneath it
+// cannot be answered by running all of its consumers (row 1349: one leaf reached 332 test files that way). Printed
+// by name and by fan-out, because a cut nobody can see reads exactly like a diff that reached nothing.
+if (cut.length) {
+  console.log(
+    `test:changed - the import walk stopped at ${cut.length} shared hub${cut.length === 1 ? "" : "s"} ` +
+      `(${HUB_FANOUT} or more test files import one directly; --deep climbs them):`,
+  );
+  for (const hub of [...cut].sort((a, b) => b.tests - a.tests || a.module.localeCompare(b.module))) {
+    console.log(`  ${hub.module}  (${hub.tests} test file${hub.tests === 1 ? "" : "s"} import it directly)`);
+  }
 }
 
 // The runs the set needs, printed for `--list` and used by run(): one place decides what "the set" costs and how it
 // is split, so the printed plan is the run that follows.
-const files = picked.map((p) => path.join(root, p.file));
+const files = chosen.map((p) => path.join(root, p.file));
 const runs = planRuns(files, { limit: argvLimit });
 console.log(
   `test:changed - the set is ${argvChars(files)} argv chars; ${runs.length} run${runs.length === 1 ? "" : "s"} ` +
-    `within ${argvLimit}: ${runs.map((r) => r.length).join(" + ")} file${picked.length === 1 ? "" : "s"}`,
+    `within ${argvLimit}: ${runs.map((r) => r.length).join(" + ")} file${chosen.length === 1 ? "" : "s"}`,
 );
+// THE PLAN, IN MINUTES, BEFORE ANY TEST STARTS. A worker reads this and decides; the alternative, which row 1349
+// measured, is finding out at the budget with the later batches never started.
+const verdict = budgetVerdict({ count: files.length, budget });
+const range = `about ${humanDuration(verdict.low)} to ${humanDuration(verdict.high)} at ${SECONDS_PER_FILE.fast} to ${SECONDS_PER_FILE.slow} s/file`;
+const state =
+  verdict.state === "fits"
+    ? `fits the ${humanDuration(budget)} budget`
+    : verdict.state === "close"
+      ? `is close: the fast end fits the ${humanDuration(budget)} budget and the slow end does not`
+      : `is OVER the ${humanDuration(budget)} budget`;
+console.log(
+  `test:changed - the plan: ${files.length} file${files.length === 1 ? "" : "s"} in ${runs.length} batch${runs.length === 1 ? "" : "es"} ` +
+    `(${runs.map((r) => r.length).join(" + ")}), ${range}: ${state}`,
+);
+if (verdict.state !== "fits") {
+  console.log(
+    "test:changed - narrow it knowingly: --only self,text keeps the rules you believe in, --without <changed path> drops one " +
+      "you judge inert, --budget <seconds> states your own ceiling, or npm run test:module <file> runs one file's set. " +
+      "The rate is a property of the set as much as of the count (this gate's own 10 file set measured 485 s on this host, " +
+      "48.5 s/file, against the 11.6 above), so read the estimate as a floor on a loaded host, not as a promise.",
+  );
+}
+// The second ceiling, and the one a worker is actually cancelled by: a suite run past twenty minutes answers nothing
+// (docs/agents/driving-the-board.md). A plan judged against a 45 minute turn budget can still be past this one, and a
+// worker should hear that now, not at the cancellation.
+if (verdict.low > CEILING_20_MIN) {
+  console.log(
+    `test:changed - even the fast end is past the ${humanDuration(CEILING_20_MIN)} ceiling a cancelled suite run answers nothing at; ` +
+      "the set is honest, the run is not affordable. Narrow it or run the full suite deliberately.",
+  );
+}
 console.log(`test:changed - ${concurrency} file(s) at a time on ${cores} core(s); --test-force-exit on every file that can take it`);
 
 if (listOnly) process.exit(0);
