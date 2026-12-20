@@ -16,16 +16,26 @@
 // The fixture is a real git repository under os.tmpdir(), configured through the panel's own config, and the reads are
 // the panel's own `GET /api/state` from a sandbox booted by tools/panel-testkit.mjs. The pure resolver, the view and
 // the tip book are pinned separately first, so a red says which half moved.
+//
+// BOTH PANELS GO THROUGH boot(). This file starts two sandboxes, and the stop for each is the finally beside it, so a
+// throw between a start and its own stop line is the only way a child could be stranded - but the panel-boot gate
+// reads call sites, not control flow, and a file calling startPanel() directly is exactly what it cannot see. boot()
+// registers every child this file starts in the kit's registry, which after(stopBootedPanels) sweeps, and it unrefs
+// the child so a panel nobody reached cannot hold the worker open. The finally stays as the fast path: it frees the
+// port and, for the first sandbox, decides when the folder may be read (keep: true) or removed (keep: false).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import { reflogRename, resolveTurnoverRefs, turnoverAbsenceLine, turnoverView } from "../lib/turnover-ref.js";
 import { TurnoverTips } from "../lib/turnover-tips.js";
-import { configureRepo, git, slash, startPanel, waitForState } from "../tools/panel-testkit.mjs";
+import { boot, configureRepo, git, slash, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
+
+// One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
+after(stopBootedPanels);
 
 const AT = "2026-12-18T03:00:00.000Z";
 const SHA_A = "a".repeat(40);
@@ -284,7 +294,7 @@ test("the state read reports a live turnover, then the deleted one as absent wit
     const demo = (state) => (state.projects || []).find((p) => p.name === "demo") || null;
 
     // READ 1: every branch resolves, and the first entry is the turnover.
-    const first = await startPanel({ dir, config: bootConfig, keep: true });
+    const first = await boot({ dir, config: bootConfig, keep: true });
     let state;
     try {
       state = await waitForState(first.base, (s) => {
@@ -306,7 +316,7 @@ test("the state read reports a live turnover, then the deleted one as absent wit
     git(repo, "branch", "-D", "gone");
     git(repo, "branch", "-m", "ren", "ren2");
     git(repo, "branch", "-m", "same", "same2");
-    const second = await startPanel({ dir, reuseConfig: true, config: bootConfig });
+    const second = await boot({ dir, reuseConfig: true, config: bootConfig });
     let storedRow = null;
     try {
       state = await waitForState(second.base, (s) => {

@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.32.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.32.10 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1231 releases from v0.1.0 (2026-10-20) to v3.32.7 (2026-12-20), 4257 commits between the tags. Every release is anchored by an
+1232 releases from v0.1.0 (2026-10-20) to v3.32.10 (2026-12-20), 4261 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.32.10 — 2026-12-20 · 4 commits
+
+[`2bd0adb`](https://github.com/JLRoper/agent-worktree-gui/commit/2bd0adba685cb32c529ec84f54fd9afe89226809) · [compare v3.32.7...v3.32.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.7...v3.32.10)
+
+### Docs & tests
+
+- docs: render the changelog - 1231 releases ([`97df997`](https://github.com/JLRoper/agent-worktree-gui/commit/97df9979847b7fcfdfb20b148ab2b14814cd8724))
+- test(turnover-ref): both panels boot through the kit, so the boot gate can see them (row 1337) ([`2e071cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2e071cdc15a165777a77ab5128dc8ad5f19d1092))
+- docs(reports): the before and after capture for the panel-boot gate, row 1337 ([`6a3d18d`](https://github.com/JLRoper/agent-worktree-gui/commit/6a3d18d2621ce05d11f5d5eb46f07d4681b31f91))
+
+### Other
+
+- chore: 3.32.10 - the version this landing carries ([`2bd0adb`](https://github.com/JLRoper/agent-worktree-gui/commit/2bd0adba685cb32c529ec84f54fd9afe89226809))
 
 ## v3.32.7 — 2026-12-20 · 4 commits
 
