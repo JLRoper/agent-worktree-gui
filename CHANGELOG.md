@@ -17,11 +17,11 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v3.37.1 — 2026-12-20 · 2 commits
 
-[`888a0d7`](https://github.com/JLRoper/agent-worktree-gui/commit/888a0d7eac1c188556578c2baaa964b67974f8cf) · [compare v3.37.0...v3.37.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.37.0...v3.37.1)
+[`aa369d5`](https://github.com/JLRoper/agent-worktree-gui/commit/aa369d59d302de2ab8fb7937504d6f6d064837b7) · [compare v3.37.0...v3.37.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.37.0...v3.37.1)
 
 ### Fixed
 
-- fix(reply): an assistant re-created under the same number starts an empty Up history (row 1325) ([`888a0d7`](https://github.com/JLRoper/agent-worktree-gui/commit/888a0d7eac1c188556578c2baaa964b67974f8cf))
+- fix(reply): an assistant re-created under the same number starts an empty Up history (row 1325) ([`aa369d5`](https://github.com/JLRoper/agent-worktree-gui/commit/aa369d59d302de2ab8fb7937504d6f6d064837b7))
 
 ### Docs & tests
 
