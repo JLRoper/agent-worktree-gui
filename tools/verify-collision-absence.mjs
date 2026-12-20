@@ -85,6 +85,18 @@ const ONE = path.join(repo, ".worktrees", "coll-one-aaaa").replace(/\\/g, "/");
 const TWO = path.join(repo, ".worktrees", "coll-two-bbbb").replace(/\\/g, "/");
 git(["worktree", "add", "-b", "wtgui/coll-one", ONE]);
 git(["worktree", "add", "-b", "wtgui/coll-two", TWO]);
+// TWO GENUINELY DIFFERENT HEADS, one real unlanded commit on each side (queue row 1320). Two worktrees cut from one
+// commit stand on ONE head, and rule `same-head` drops such a pair before any relation is built, so the sweep would
+// report no pair at all and every check below would be measuring a fixture instead of the detector. Both sides commit
+// the SAME file with different content, so neither tip is an ancestor of the other and both merge directions conflict:
+// the canary shape, the one that must still reach a person. Each working copy is then put back, so the same file is
+// uncommitted in both trees again - the pair the reader can rule on.
+writeFileSync(path.join(ONE, "lib", "shared.js"), "export const shared = 'one committed';\n");
+git(["add", "lib/shared.js"], ONE);
+git(["commit", "-m", "coll-one: the export is one"], ONE);
+writeFileSync(path.join(TWO, "lib", "shared.js"), "export const shared = 'two committed';\n");
+git(["add", "lib/shared.js"], TWO);
+git(["commit", "-m", "coll-two: the export is two"], TWO);
 // The pair the reader can rule on: the same file dirty in both trees.
 writeFileSync(path.join(ONE, "lib", "shared.js"), "export const shared = 'one';\n");
 writeFileSync(path.join(TWO, "lib", "shared.js"), "export const shared = 'two';\n");
