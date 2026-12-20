@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queue row 1320: two verify gates were red on main by their own fixtures, and each side now carries a head of its own</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Queue row 1320: two verify gates were red on main by their own fixtures, and each side now carries a head of its own</h1>
+<p class="sub">Measured on <code>main</code> at <code>8a4b7211</code> (version 3.34.5) on 2026-12-20, in this turnover
+tree and, for the red half, in a clean <code>git archive</code> of that commit. Two files changed:
+<code>tools/verify-row-chips.mjs</code> and <code>tools/verify-collision-absence.mjs</code>. The detector is
+untouched.</p>
+
+<div class="verdict">
+<p><strong>Verdict.</strong> Both gates were red on main for the same reason and neither red was a regression in the
+code. Since row 1307 the detector answers rule <code>same-head</code> for a pair whose two tips are one commit
+(<code>lib/collision-detect.js:813</code>), and both harness fixtures cut their worktrees from one commit and dirtied
+the same file in each. A pair at one head is suppressed before any relation is built, so the sweep reported
+<code>0 pairs</code> and every check downstream of it counted nothing. Both fixtures now give each side a real
+unlanded commit of its own on the shared file, with different content, so the tips differ, neither is an ancestor of
+the other and both merge directions conflict: the canary shape, the one that must still reach a person. The working
+copies are then put back dirty, so the same file is still uncommitted in two trees.</p>
+<p><strong>Before, on today's main:</strong> <code>verify:row-chips</code> <span class="red">167 checks, 14
+failed</span> and <code>verify:collision-absence</code> <span class="red">19 of 27 checks passed</span> (8 failed).
+<strong>After:</strong> <code>verify:row-chips</code> <span class="green">167 checks, 0 failed</span> and
+<code>verify:collision-absence</code> <span class="green">27 of 27 checks passed</span>.</p>
+</div>
+
+<h2>The red as it reproduces, before any change</h2>
+<p>Both tools run against this tree, which at that point stood at <code>origin/main</code> <code>8a4b7211</code> with
+no local change to either file:</p>
+<pre>node tools/verify-row-chips.mjs
+-- 167 checks, 14 failed
+
+node tools/verify-collision-absence.mjs
+-- one pair, and one name nobody answers to
+FAIL  the sweep found the pair - {"pairs":0}
+FAIL  the pair was handed to the reader by the panel's own pass
+...
+FAILED  19/27 checks passed</pre>
+<p>Two landed rows had already measured the same numbers independently, row 1309 on the chips gate and row 1316 on
+the absence gate, and both reproduced it from a <code>git archive</code> of main rather than from a branch, so the red
+was on main and not in anybody's diff.</p>
+
+<h2>Why: the pair was cut at one head, and the rule says that is no pair</h2>
+<table>
+<tr><th>Site</th><th>What it says</th></tr>
+<tr><td><code>lib/collision-detect.js:813</code></td>
+    <td><code>const one = shortHead(a.head); const two = shortHead(b.head); if (one &amp;&amp; two &amp;&amp; one ===
+        two)</code> answers <code>{ rule: "same-head" }</code>. The doc above it
+        (<code>lib/collision-detect.js:769</code>) states the reasoning: <code>merge-tree</code> compares commits, and
+        two tips that are one commit have nothing between them.</td></tr>
+<tr><td><code>tools/verify-collision-absence.mjs</code>, before</td>
+    <td>Two worktrees added from the same commit, then the same file written in each and never committed. Both tips
+        were the fixture commit, so the sweep dropped the pair and the run had nothing to hand the reader.</td></tr>
+<tr><td><code>tools/verify-row-chips.mjs</code>, before</td>
+    <td>Three worktrees added from the same commit, two of them dirtied on the same file and the third named by a
+        worker's <code>COLLISION</code> note. All three tips were the fixture commit, so the detected pair and the
+        reported pair were both suppressed.</td></tr>
+</table>
+<p>The rule is right and was not touched. What had stopped being true is the fixture's claim to be a collision: a
+harness that measures a thing that no longer exists reports a number instead of failing, which is exactly the defect
+shape row 1311 fixed in two other harness tools.</p>
+
+<h2>What changed</h2>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>tools/verify-collision-absence.mjs:88</code></td>
+    <td>Each side of the pair commits <code>lib/shared.js</code> with different content, then writes its working copy
+        back, so the heads differ and the same file is dirty in both trees again. Two heads, one commit each, neither
+        an ancestor of the other.</td></tr>
+<tr><td><code>tools/verify-row-chips.mjs:211</code></td>
+    <td>All three trees commit <code>lib/shared.js</code> with different content, one commit each, and the two dirty
+        trees write their working copies back. The third tree keeps its committed copy and stays clean, so it is the
+        other side of the reported pair and no second detected pair is manufactured beside it.</td></tr>
+<tr><td><code>tools/verify-row-chips.mjs:1209</code></td>
+    <td>One check had the old fixture baked into its arithmetic. Section 16 flipped two trees to
+        <code>pending</code> and asserted the amber unmerged count was UNCHANGED, which only held while those trees
+        read no commits of their own. It now asks <code>verdictCounts</code> how many of the flipped rows were
+        themselves amber and requires the count to fall by exactly that many, so a pending row is in no verdict count
+        and no row is swept in twice. The check keeps its name.</td></tr>
+</table>
+
+<h2>Which checks were counting nothing, and what they count now</h2>
+<p>The 14 named failures of <code>verify:row-chips</code> on main, all of them downstream of a sweep that found no
+pair:</p>
+<ol>
+<li><code>the sweep found the two dirty trees' pair, beside the worker's reported one</code></li>
+<li><code>the second sweep handed the detected pair over</code></li>
+<li><code>the two dirty trees are one OPEN pair, and the ruled pair is still the ruled one</code></li>
+<li><code>…and every other row with a collision paints one too</code></li>
+<li><code>…and it draws no number: its text is the glyph alone</code></li>
+<li><code>the two-pair row's diamond says '2 collisions: 1 open, 1 resolved'</code></li>
+<li><code>the open row's diamond says '1 collision, open'</code></li>
+<li><code>an open pair paints the FILLED diamond</code></li>
+<li><code>…and the resolved row's diamond wears the resolved state class</code></li>
+<li><code>the diamond's box is at least 24x24</code></li>
+<li><code>the card lists BOTH of the row's pairs, not the first</code></li>
+<li><code>…two DIFFERENT pair keys, so both are really there</code></li>
+<li><code>a row with a pair still open keeps the FILLED diamond</code></li>
+<li><code>…in a red ink, not the muted resolved one</code></li>
+</ol>
+<p>They now count the two pairs the fixture builds: one detected between the two dirty trees, one reported by a worker
+and resolved to the third, ruled through <code>POST /api/collisions</code>, with the diamond's state words and its
+geometry read off the drawn row.</p>
+<p>The 8 named failures of <code>verify:collision-absence</code> on main:</p>
+<ol>
+<li><code>the sweep found the pair</code></li>
+<li><code>the pair was handed to the reader by the panel's own pass</code></li>
+<li><code>…counted apart from the reader's</code></li>
+<li><code>…while the pair's own card still offers both</code></li>
+<li><code>the badge counts the pair only</code></li>
+<li><code>…and the count it is painted from is the store's own waiting number</code></li>
+<li><code>…and its title says one pair, not two</code></li>
+<li><code>…and the badge still counts the pair alone</code></li>
+</ol>
+<p>They now count one pair the reader can rule on beside the absent note: the pair reaches the waiting count, the
+badge says one, and the absent record stays a state of its own and adds nothing to that number.</p>
+
+<h2>The mutation: collapse a fixture back to one head and the gate fails by name</h2>
+<p>Both fixtures were collapsed by deleting the commits and leaving the dirty writes, which restores the pre-change
+shape exactly. Neither gate passed silently.</p>
+<h3><code>verify:row-chips</code>, three trees at one head</h3>
+<pre>node tools/verify-row-chips.mjs
+FAIL  the sweep found the two dirty trees' pair, beside the worker's reported one
+FAIL  the second sweep handed the detected pair over
+FAIL  the two dirty trees are one OPEN pair, and the ruled pair is still the ruled one
+FAIL  the two-pair row's diamond says '2 collisions: 1 open, 1 resolved'
+FAIL  the open row's diamond says '1 collision, open'
+... 9 more
+-- 167 checks, 14 failed        (exit 1)</pre>
+<p>The 14 names are the same 14 that were red on main, which is how this report can say which checks were counting
+nothing rather than guessing.</p>
+<h3><code>verify:collision-absence</code>, the pair at one head</h3>
+<pre>node tools/verify-collision-absence.mjs
+-- one pair, and one name nobody answers to
+FAIL  the sweep found the pair - {"pairs":0}
+FAIL  the pair was handed to the reader by the panel's own pass
+FAIL  the badge counts the pair only
+... 5 more
+FAILED  19/27 checks passed      (exit 1)</pre>
+<p>Restored, both read green again in the same tree: <code>167 checks, 0 failed</code> and
+<code>27 of 27 checks passed</code>.</p>
+
+<h2>Gates run</h2>
+<table>
+<tr><th>Command</th><th>Before</th><th>After</th></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="red">167 checks, 14 failed</td><td class="green">167 checks, 0 failed</td></tr>
+<tr><td><code>npm run verify:collision-absence</code></td><td class="red">19 of 27 passed</td><td class="green">27 of 27 passed</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="dim">not run before</td><td class="green">1 file, 7 tests, 0 failed, exit 0</td></tr>
+</table>
+<p>The full suite was not run: the row names the two tools plus <code>test:changed</code>, and the project's recorded
+gate is the fast one. <code>test:changed</code> selected one file, <code>test/row-chips-settled.test.js</code>, which
+names <code>tools/verify-row-chips.mjs</code>.</p>
+<p>One run of <code>verify:row-chips</code> on the restored fixture read 2 of 167 red, both of them the pending-share
+pixel probe in section 16 (<code>the pixel inside the pending share is the card's own pixel</code> and its ink
+companion), and the next run of the same unmodified file read 167 of 167 green. That probe reads the bar's geometry in
+one page turn and samples a screenshot in another, so a repaint between the two puts an amber pixel under the sample
+point; it is a race in the probe and not in the fixture's heads, and it moves with load rather than with this change.
+Named here rather than hidden: a reader who sees those two red should re-run before believing them.</p>
+
+<h2>What this report does not prove</h2>
+<p>Nothing about the detector's suppression rules, which are unchanged and are covered by their own tests. Nothing
+about the panels' rendering beyond what these two gates drive in a real browser at 1440x900. The counts are frozen at
+<code>8a4b7211</code>: a later main is a new measurement, not an edit to this page.</p>
+
+</body>
+</html>

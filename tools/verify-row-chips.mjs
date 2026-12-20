@@ -174,7 +174,7 @@ if (!playwright) {
   process.exit(2);
 }
 
-// ---- the fixture: one project, three worktrees, one shared file dirty in two of them -----------------------------
+// ---- the fixture: one project, three worktrees at three DIFFERENT heads, one shared file dirty in two of them ------
 const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-rowchips-"));
 const repos = path.join(dir, "repos");
 const repo = path.join(repos, "chip-proj");
@@ -208,7 +208,23 @@ const THREE = path.join(repo, ".worktrees", "chip-three-cccc").replace(/\\/g, "/
 git(["worktree", "add", "-b", "wtgui/chip-one", ONE]);
 git(["worktree", "add", "-b", "wtgui/chip-two", TWO]);
 git(["worktree", "add", "-b", "wtgui/chip-three", THREE]);
+// THREE GENUINELY DIFFERENT HEADS, one real unlanded commit on each tree (queue row 1320). Three worktrees cut from one
+// commit stand on ONE head, and rule `same-head` drops every pair among them before any relation is built, so the sweep
+// would report no pair at all and the reported note would be suppressed the same way - the checks below would then be
+// measuring this fixture instead of the detector. All three commit the SAME file with different content, so no tip is
+// an ancestor of another and each pair conflicts in both merge directions: the canary shape, the one that must still
+// reach a person.
+for (const [treePath, committed, message] of [
+  [ONE, "export const shared = 'one committed';\n", "chip-one: the export is one"],
+  [TWO, "export const shared = 'two committed';\n", "chip-two: the export is two"],
+  [THREE, "export const shared = 'three committed';\n", "chip-three: the export is three"],
+]) {
+  writeFileSync(path.join(treePath, "lib", "shared.js"), committed);
+  git(["commit", "-am", message], treePath);
+}
 // The ordinary shared-file collision: the same file, uncommitted, in two trees. The scan proves this pair by itself.
+// The third tree keeps its own committed copy and stays clean, so it is the other side of the reported pair below and
+// no second detected pair is manufactured beside it.
 writeFileSync(path.join(ONE, "lib", "shared.js"), "export const shared = 'one';\n");
 writeFileSync(path.join(TWO, "lib", "shared.js"), "export const shared = 'two';\n");
 // The report the first delivery names: a real file inside the worktree, so the anchor's route would find it.
@@ -1187,9 +1203,16 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
       r.verdictStale = true;
     }
     repaintProjectChips();
-    return { flipped: picked.length, before };
+    return { flipped: picked.length, before, picked: picked.map((r) => String(r.path || "").toLowerCase()) };
   });
   const verdictCountsBefore = verdictCounts(flip.before);
+  // HOW MUCH AMBER THE FLIP LEGITIMATELY TAKES WITH IT (queue row 1320). The fixture's trees carry their own unlanded
+  // commits, so the two trees this section flips are THEMSELVES in the amber count before the flip - and a pending row
+  // must be in no verdict count, which is what makes the bar's amber fall by exactly those rows and by nothing else.
+  // The amount is read with the same verdictCounts the bar is judged with, over the rows the flip returned, so the
+  // gate has one arithmetic rather than a hard-coded number that only fits one fixture shape.
+  const pickedPaths = new Set(flip.picked || []);
+  const flippedUnmerged = verdictCounts(flip.before.filter((r) => pickedPaths.has(String(r.path || "").toLowerCase()))).unmerged;
   const flipped = flip.flipped;
   eq("two of the project's trees were made pending, the way the store makes one", flipped, 2);
   // THE PRECONDITION THE ARITHMETIC RESTS ON, named (row 1264): a third tree still classifying at this instant moves the
@@ -1211,8 +1234,8 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   );
   ok(
     "…so two trees reading \u2026 add nothing to the amber unmerged count",
-    pendingCounts.unmerged === verdictCountsBefore.unmerged,
-    `unmerged ${verdictCountsBefore.unmerged} -> ${pendingCounts.unmerged} with ${pendingCounts.pending} pending`,
+    pendingCounts.unmerged === verdictCountsBefore.unmerged - flippedUnmerged,
+    `unmerged ${verdictCountsBefore.unmerged} -> ${pendingCounts.unmerged} with ${pendingCounts.pending} pending, want ${verdictCountsBefore.unmerged - flippedUnmerged} (${flippedUnmerged} of the flipped rows read amber before the flip)`,
   );
   ok("the bar's accessible name carries the pending count where the removed chip's count used to be", pendingHeader.bar?.aria.includes(pendingNumbers), `want "${pendingNumbers}" in "${pendingHeader.bar?.aria}"`);
   ok("…and the title repeats it, so a pointer reader gets the count too", pendingHeader.bar?.aria === pendingHeader.bar?.title, pendingHeader.bar?.title);
