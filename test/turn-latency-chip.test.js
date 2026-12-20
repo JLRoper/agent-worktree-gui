@@ -44,12 +44,20 @@ const chip = new Function(
 // that did not exist (`latest` inside a function whose local is `l`), which broke the whole card render with a
 // ReferenceError that no test here could see. So the shipped function is sliced out and CALLED, with the page's own
 // collaborators faked down to what it touches.
+//
+// A COLLABORATOR THIS SLICE GAINS is a name this harness has to answer for, and the list below is positional: when
+// the slice swapped thinkingOn for thinkMode (the three-position switch, row 1306) nothing here was updated, so the
+// sliced body threw `ReferenceError: thinkMode is not defined` inside a cadence test and the failure named neither
+// the missing binding nor this file (queue row 1343). The wrapper below turns any such throw into a sentence that
+// says which page global is unbound and where to add it, so the next one is a diagnosis rather than a hunt.
 const signatureSrc = sliceBetween(conversation, "function conversationSignature(conv) {", "// The two things on a card that move without changing its markup", "public/board/conversation.js");
-const signature = new Function(
+// The card's own position on the reasoning switch, as the page's thinkMode answers it: mutable so a case can move it.
+let thinkModeAnswer = "folded";
+const signatureOf = new Function(
   "state",
   "queuedEditFor",
   "isHomelessConv",
-  "thinkingOn",
+  "thinkMode",
   "toolGroupsOn",
   "subagentFallback",
   "latencySignature",
@@ -66,11 +74,24 @@ const signature = new Function(
   },
   () => null,
   () => true,
-  () => false,
+  () => thinkModeAnswer,
   () => false,
   new Map(),
   chip.latencySignature,
 );
+const signature = (conv) => {
+  try {
+    return signatureOf(conv);
+  } catch (err) {
+    if (err instanceof ReferenceError && /is not defined/.test(err.message)) {
+      throw new Error(
+        `public/board/conversation.js conversationSignature reads a page global this harness does not bind: ${err.message}. ` +
+          "Add it to the new Function's parameter list (and its fake) beside thinkMode in test/turn-latency-chip.test.js.",
+      );
+    }
+    throw err;
+  }
+};
 const convFor = (turn) => ({ thread: "thread-1", turns: [turn], first: turn, latest: turn });
 
 // A turn is the job summary the panel serves: `turnLatency` is the one field these cases need.
@@ -217,6 +238,16 @@ test("the card head draws the chip, and its minutes move without a new request",
     signature(convFor(figures)),
     "the count crossing the minimum does not rebuild the card",
   );
+  // THE THIRD-POSITION SWITCH IS IN THE SIGNATURE (row 1306, and the drift queue row 1343 named): folded and auto both
+  // answer true to thinkingOn, so the signature has to carry the POSITION. Moving it has to rebuild the card, or a
+  // press concludes that nothing changed, takes the in-place path, and leaves the button drawn as it was pressed from.
+  const atFolded = signature(convFor(figures));
+  thinkModeAnswer = "auto";
+  assert.notEqual(signature(convFor(figures)), atFolded, "a move from folded to auto does not rebuild the card");
+  thinkModeAnswer = "off";
+  assert.notEqual(signature(convFor(figures)), atFolded, "a move from folded to off does not rebuild the card");
+  thinkModeAnswer = "folded";
+  assert.equal(signature(convFor(figures)), atFolded, "the same position twice is one signature, so nothing is rebuilt");
   // A card from before the measurement carries no `turnLatency`: the signature must still answer rather than throw,
   // which is exactly the failure the first cut of this change shipped (a name that did not exist in that scope).
   assert.ok(signature(convFor(card({}))), "a turn with no cadence at all broke the whole card signature");
