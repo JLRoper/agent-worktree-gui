@@ -30,8 +30,8 @@
 <body>
 
 <h1>The task card's price limit is a setting now, and no limit is a stated state</h1>
-<p class="sub">Queue row 1322. Measured on this branch at version 3.34.8, cut from main 32c43f1a. Every colour below was
-read from a card the renderer painted in a sandbox panel, never from the markup.</p>
+<p class="sub">Queue row 1322. Measured on this branch at version 3.35.3, with main at 3.35.0 (ad2d34e4) merged in front
+of the change. Every colour below was read from a card the renderer painted in a sandbox panel, never from the markup.</p>
 
 <div class="box">
   <p><b>The setting.</b> <code>taskPriceLimitUsd</code>, in <code>config.json</code>, saved by
@@ -110,8 +110,9 @@ size with a limit, without one, and with the limit back.</p>
 
 <h2>The gate</h2>
 <p>The card's existing browser gate, <code>tools/verify-queue-title-row.mjs</code>, grew two claims (11 and 12) rather
-than a second gate being added. It ran <b>201/201</b> on this tree. Against a <code>git archive</code> of main
-(<code>--root</code>) the same gate reads <b>180/201</b> and the failures name the state that is missing, including:</p>
+than a second gate being added. It ran <b>201/201</b> on this tree, before and after the base merge. Against a
+<code>git archive</code> of main (<code>--root</code>) the same gate reads <b>180/201</b> and the failures name the state
+that is missing, including:</p>
 <p><code>FAIL the chip's band follows the SAVED limit, never a constant: at $5.00 the $4.20 card is AMBER, not the green a
 hard-coded ten gives it - {"state":"under","ink":"rgb(126, 231, 135)"}</code></p>
 <p>Also on main: the default is not served (<code>undefined</code>), the control does not exist, the route answers 404, and
