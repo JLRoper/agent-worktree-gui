@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1310: the panel bound to 127.0.0.1 - one value, and the LAN proof</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --line: #242c38; --ink: #e6edf3; --dim: #9aa7b4;
+    --acc: #58a6ff; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 36px 28px 80px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 17px; margin: 38px 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 14px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  p { margin: 10px 0; }
+  .sub { color: var(--dim); font-size: 13px; margin: 0 0 22px; }
+  .sub code, p code, li code, td code { color: var(--ink); }
+  code, pre { font-family: var(--mono); font-size: 12.5px; }
+  code { background: #1b2230; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0f151d; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; color: #cfe3f7; }
+  pre code { background: none; border: 0; padding: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--dim); font-weight: 600; }
+  .card .v { font-size: 15px; font-weight: 600; }
+  .card .n { color: var(--dim); font-size: 12.5px; margin-top: 4px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .acc { color: var(--acc); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); }
+  .pill.ok { border-color: #1f6f2f; background: #0f2413; }
+  .pill.owed { border-color: #6b4e10; background: #241c07; }
+  .pill.no { border-color: #6e2b26; background: #240f0d; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .note { border-left: 3px solid var(--acc); background: #101b2a; padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  .quote { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; color: #c6d4e2; font-family: var(--mono); font-size: 12.5px; margin: 10px 0; }
+  footer { margin-top: 46px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Row 1310: the panel bound to 127.0.0.1 only</h1>
+<p class="sub">
+  agent-worktree-gui <strong>3.31.15</strong> (the version this measurement was taken on) &middot;
+  branch <code>20261220_0107_ASSISTANT-3_bindPanel127001OnlyBoardAnswersEvery</code> &middot;
+  measured 2026-12-20T06:19Z to 06:27Z &middot; a later main is a new report, never an edit to this one
+</p>
+
+<div class="grid">
+  <div class="card">
+    <h4>The file</h4>
+    <div class="v bad">LOCAL, UNTRACKED</div>
+    <div class="n"><code>config.json</code> at the checkout's root, beside <code>server.js</code><br>ignored by <code>.gitignore:26</code>, so no commit can carry it</div>
+  </div>
+  <div class="card">
+    <h4>The change</h4>
+    <div class="v ok">1 value</div>
+    <div class="n">line 24 <code>"host": "0.0.0.0"</code> to <code>"host": "127.0.0.1"</code>; no token, no port, no other key</div>
+  </div>
+  <div class="card">
+    <h4>This machine's LAN address</h4>
+    <div class="v acc">192.168.248.195</div>
+    <div class="n">also probed <code>192.168.8.150</code> (Wi-Fi). Both are refused by a panel bound to 127.0.0.1</div>
+  </div>
+  <div class="card">
+    <h4>Restart</h4>
+    <div class="v warn">OWED, not run here</div>
+    <div class="n">the live process still holds <code>0.0.0.0:7331</code>; <code>GET /api/restart</code> read <code>queued []</code> at 06:26Z</div>
+  </div>
+</div>
+
+<h2>1. What the row asked for</h2>
+<p>
+  The reader's decision of 2026-12-20T06:06Z: bind the panel to <code>127.0.0.1</code> ONLY. Writes were already
+  guarded, but the reads were not, so any machine on this network could read the whole board: job prompts, paths,
+  costs, queues. Change the bind host and nothing else, then prove that loopback still serves and that the LAN does not.
+</p>
+
+<h2>2. The change, to the byte</h2>
+<pre><code>@@ -21,7 +21,7 @@   config.json, at the checkout's root
+   "discovery": {
+     "worktreeSource": "git"
+   },
+-  "host": "0.0.0.0",
++  "host": "127.0.0.1",
+   ... (the rest of the file is unchanged)</code></pre>
+<table>
+  <tbody>
+    <tr><td>sha256 before</td><td><code>01d7894ae9314f6efd1be919158069b43364480c75ac6dbe2ce7b1971182ea00</code> (39066 bytes)</td></tr>
+    <tr><td>sha256 after</td><td><code>02d63b45a4bee9b7abd229d6f33a1cdbaf0fb165a94d0a2e6c5b41e4e0908d49</code> (39068 bytes)</td></tr>
+    <tr><td>size delta</td><td>+2 bytes, which is exactly <code>"0.0.0.0"</code> (7 chars) to <code>"127.0.0.1"</code> (9 chars)</td></tr>
+    <tr><td>one-value proof</td><td>the after file with that one value put back to <code>0.0.0.0</code> hashes to the before sha256, so nothing else moved</td></tr>
+    <tr><td>still valid</td><td><code>json.load</code> parses; <code>"host": "127.0.0.1",</code> occurs once; <code>"host": "0.0.0.0",</code> occurs zero times</td></tr>
+    <tr><td>no token added</td><td>the file carried none before and carries none now; the port is untouched at 7331</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Tracked or local: the file is local and untracked</h2>
+<pre><code>$ cd &lt;the checkout the panel runs from&gt;
+$ git ls-files --error-unmatch config.json
+error: pathspec 'config.json' did not match any file(s) known to git
+
+$ git status --short --ignored config.json
+!! config.json
+
+$ grep -n '^config.json' .gitignore
+26:config.json</code></pre>
+<p>
+  So there is nothing to land for this change and nothing to invent: the edit stays in place in the reader's live
+  checkout, which is the file the running panel reads (<code>lib/paths.js</code> <code>resolveConfigPath</code> falls
+  back to <code>&lt;checkout&gt;/config.json</code>). Force-adding a 39 KB local config to land a one-line diff would
+  commit the reader's whole private file, which is the opposite of "change that one value and nothing else".
+</p>
+
+<h2>4. Why the value is the whole gate</h2>
+<pre><code>server.js:10757   server.listen(config.port, config.host, () =&gt; {
+server.js:10759     log(`agent-worktree-gui on http://${config.host}:${config.port}`);
+server.js:10769   if (!["127.0.0.1", "localhost", "::1"].includes(String(config.host).toLowerCase())) {
+server.js:10772     ... "WARNING reachable off this machine with NO PANEL_TOKEN in the environment"</code></pre>
+<p>
+  The bind address is <code>config.host</code>, read once at boot, and the warning is printed only when that address is
+  not one of the three loopback spellings. With <code>127.0.0.1</code> the warning branch cannot be entered at all. Both
+  facts are measured below, on a real panel process rather than read off the source.
+</p>
+
+<h2>5. The measurement that matters: same code, two bind values</h2>
+<p>
+  Two sandbox panels were booted from this checkout by <code>tools/panel-testkit.mjs</code>
+  (<code>startPanel</code>), each with its own config, its own state directory and its own free port, and each stopped
+  afterwards. The live panel on 7331 was not touched, restarted or read by this step.
+</p>
+<table>
+  <thead><tr><th>host in the boot config</th><th>listener (netstat)</th><th>127.0.0.1:&lt;port&gt;</th><th>192.168.248.195:&lt;port&gt;</th><th>192.168.8.150:&lt;port&gt;</th><th>boot warning</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>127.0.0.1</code> (the row's value)</td>
+      <td><code>TCP 127.0.0.1:51600 0.0.0.0:0 LISTENING 55960</code></td>
+      <td><span class="pill ok">200</span> /api/health and /api/state</td>
+      <td><span class="pill no">ECONNREFUSED</span> in 2042 ms</td>
+      <td><span class="pill no">ECONNREFUSED</span> in 2054 ms</td>
+      <td><span class="pill ok">absent</span></td>
+    </tr>
+    <tr>
+      <td><code>0.0.0.0</code> (the value replaced)</td>
+      <td><code>TCP 0.0.0.0:51830 0.0.0.0:0 LISTENING 57820</code></td>
+      <td><span class="pill ok">200</span> /api/health and /api/state</td>
+      <td><span class="pill no">connected</span> in 1 ms</td>
+      <td><span class="pill no">connected</span> in 0 ms</td>
+      <td><span class="pill owed">printed</span></td>
+    </tr>
+  </tbody>
+</table>
+<p>Boot lines, quoted as printed:</p>
+<div class="quote">
+06:19:53 agent-worktree-gui on http://127.0.0.1:51600<br>
+06:20:05 agent-worktree-gui on http://0.0.0.0:51830<br>
+06:20:05 WARNING reachable off this machine with NO PANEL_TOKEN in the environment
+</div>
+<p>
+  The first boot printed one line and no warning; the second printed the bind line and the warning. The refusal is the
+  socket layer's own answer, quoted verbatim from the probe:
+  <code>connect ECONNREFUSED 192.168.248.195:51600</code> and <code>connect ECONNREFUSED 192.168.8.150:51600</code>.
+  <code>GET /api/config</code> on the loopback-only panel answered <code>host: "127.0.0.1"</code>; on the control it
+  answered <code>host: "0.0.0.0"</code>. The ports are the sandbox's own free ports, not 7331: 7331 belongs to the live
+  process until the queued restart, and that is the one step this run may not perform.
+</p>
+
+<h2>6. The live panel, measured now (before the restart)</h2>
+<table>
+  <tbody>
+    <tr><td>listener</td><td><code>TCP 0.0.0.0:7331 0.0.0.0:0 LISTENING 11096</code></td></tr>
+    <tr><td>GET /api/config</td><td><code>host: "0.0.0.0"</code>, <code>version: "3.31.15"</code> (the boot-time read, so it is the old value until a bounce)</td></tr>
+    <tr><td>127.0.0.1:7331 /api/health</td><td><span class="pill ok">200</span> in 0.04 s</td></tr>
+    <tr><td>127.0.0.1:7331 /api/state</td><td><span class="pill ok">200</span>, 4,127,389 bytes, 132 projects, 672 worktrees</td></tr>
+    <tr><td>127.0.0.1:7331 /api/assistant/queue?assistantId=assistant-3</td><td><span class="pill ok">200</span>, 1,253,947 bytes, 200 rows, row 1310 present and <code>running</code> in this tree</td></tr>
+    <tr><td>127.0.0.1:7331 /</td><td><span class="pill ok">200</span>, the board page</td></tr>
+    <tr><td>192.168.248.195:7331 /api/health</td><td><span class="pill no">200</span>: the LAN is still open today, which is the defect the row names</td></tr>
+    <tr><td>192.168.8.150:7331 /api/health</td><td><span class="pill no">200</span>: same, second adapter</td></tr>
+  </tbody>
+</table>
+
+<h2>7. Acceptance, item by item</h2>
+<table>
+  <thead><tr><th>Acceptance</th><th>State</th><th>Evidence</th></tr></thead>
+  <tbody>
+    <tr><td>the config key reads 127.0.0.1</td><td><span class="pill ok">met</span></td><td>lines 2 and 3 above</td></tr>
+    <tr><td>loopback serves as before</td><td><span class="pill ok">met</span></td><td>live 7331 answered 200 on health, state, queue and page; the loopback-only sandbox answered 200 on health and state</td></tr>
+    <tr><td>the LAN address refuses</td><td><span class="pill ok">met for the value</span></td><td>ECONNREFUSED on 192.168.248.195 and 192.168.8.150 against a panel booted with <code>host 127.0.0.1</code></td></tr>
+    <tr><td>the boot warning is gone</td><td><span class="pill ok">met for the value</span></td><td>the loopback-only boot printed no such line; the control boot printed it</td></tr>
+    <tr><td>same on 7331 after the restart</td><td><span class="pill owed">owed</span></td><td>the live process still holds 0.0.0.0:7331; the restart is queued outside this run and was not performed here</td></tr>
+  </tbody>
+</table>
+
+<h2>8. The one step left, and how to read it</h2>
+<p>After the queued bounce, these four reads decide the row. Expected answers are on the right.</p>
+<pre><code>curl -s -o /dev/null -w '%{http_code}\n' -m 8 http://127.0.0.1:7331/api/health
+  200
+
+curl -s -m 8 http://192.168.248.195:7331/api/health
+  curl: (7) Failed to connect ... : no route or connection refused (a refusal or a timeout, never 200)
+
+curl -s -m 8 http://127.0.0.1:7331/api/config
+  "host":"127.0.0.1"
+
+netstat -ano | grep ":7331 " | grep LISTENING
+  TCP    127.0.0.1:7331    0.0.0.0:0    LISTENING    &lt;new pid&gt;</code></pre>
+<p>
+  And the boot log of the new process must carry the bind line <code>agent-worktree-gui on http://127.0.0.1:7331</code>
+  and must not carry the "reachable off this machine" line at all. A new pid plus <code>host: "127.0.0.1"</code> in
+  <code>/api/config</code> together prove the bounce, since that value is read once at boot.
+</p>
+
+<h2>9. Checks run on this tree</h2>
+<table>
+  <tbody>
+    <tr><td><code>npm run test:changed</code></td><td><span class="pill ok">exit 0</span> "no diff against origin/main; nothing to run" (absolute-paths and css-split landing gates both green)</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td><span class="pill ok">exit 0</span> 167 checks, 0 failed</td></tr>
+    <tr><td>code touched by this row</td><td>none: the change is one config value in an untracked local file, so no test in the suite can name it</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <strong>The honest summary.</strong> The value is changed and unchanged elsewhere. The bind semantics of the changed
+  value are measured on real panel processes from this checkout, and the LAN refusal is quoted from the socket layer.
+  The one thing this run could not do is read 7331 after a bounce, because a bind change takes effect only at boot and
+  the bounce is queued outside this run. Until it fires, the live board still answers on 192.168.248.195:7331. That is
+  measured above, not assumed.
+</div>
+
+<footer>
+  The two sandbox cases (ports, listener lines, boot lines, LAN probes) were recorded by the probe script in this run's
+  scratch directory, which is not committed: every number they produced is quoted above. Report for queue row 1310,
+  agent-worktree-gui 3.31.15, measured before the queued restart.
+</footer>
+
+</div>
+</body>
+</html>
