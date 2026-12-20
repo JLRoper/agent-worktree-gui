@@ -48,6 +48,13 @@
 //      pending segment drawn last and weighted by its count, a never-classified row in NO verdict count, the card's
 //      own pixel inside that share, and an all-pending project as a hollow pill with a working hover
 //
+// AND THE FIXTURE PROVES ITSELF BEFORE ANY OF IT (row 1363). Three trees cut from one commit stand on ONE head, rule
+// `same-head` drops that pair before a relation is built, and the sweep then reports 0 pairs - at which point every
+// check downstream counts nothing while the gate still prints a tally. Row 1320 gave each tree a commit of its own;
+// this gate now PRINTS the three heads and ASSERTS the shape those checks depend on (three different tips, one commit
+// each ahead of main), so a fixture that slips back to one head fails at the fixture, by name, instead of suppressing
+// the comparison under test. The detected pair is likewise NAMED against the two dirty trees, not merely counted.
+//
 // NO SIDE EFFECT: nothing here presses a route that opens a file on the reader's desktop. The report anchor is
 // asserted by its attributes, not by pressing it.
 import { execFileSync } from "node:child_process";
@@ -222,6 +229,35 @@ for (const [treePath, committed, message] of [
   writeFileSync(path.join(treePath, "lib", "shared.js"), committed);
   git(["commit", "-am", message], treePath);
 }
+// THE FIXTURE'S OWN PRECONDITION, PRINTED AND ASSERTED (queue row 1363). Three trees cut from one commit stand on ONE
+// head, and rule `same-head` (lib/collision-detect.js:813) drops that pair before any relation is built - the sweep then
+// reports 0 pairs and every check downstream of it counts nothing while the gate still prints a number. The commits
+// above are the fix; this block is what makes the fix DURABLE, because a fixture that goes back to one head recreates
+// the silent shape. The three heads are printed for the record, and the shape the checks below rely on is asserted
+// before any check reads the board: three DIFFERENT tips (so same-head cannot drop the pair under test) and one commit
+// of its own on each (so nothing-ahead cannot drop it either).
+const fixtureTrees = [
+  { name: "chip-one", path: ONE },
+  { name: "chip-two", path: TWO },
+  { name: "chip-three", path: THREE },
+];
+const fixtureHeads = fixtureTrees.map((t) => ({
+  name: t.name,
+  head: git(["rev-parse", "HEAD"], t.path).toString().trim(),
+  ahead: Number(git(["rev-list", "--count", "main..HEAD"], t.path).toString().trim()),
+  behind: Number(git(["rev-list", "--count", "HEAD..main"], t.path).toString().trim()),
+}));
+console.log(`      heads: ${fixtureHeads.map((h) => `${h.name} ${h.head.slice(0, 8)}`).join(" | ")}`);
+ok(
+  "the three fixture trees stand on three DIFFERENT heads, so `same-head` cannot drop the pair under test",
+  new Set(fixtureHeads.map((h) => h.head)).size === 3 && fixtureHeads.every((h) => /^[0-9a-f]{40}$/.test(h.head)),
+  fixtureHeads.map((h) => `${h.name} ${h.head.slice(0, 8)}`).join(" | "),
+);
+ok(
+  "…and each carries exactly ONE commit of its own ahead of main, so `nothing-ahead` cannot drop it either",
+  fixtureHeads.every((h) => h.ahead === 1 && h.behind === 0),
+  JSON.stringify(fixtureHeads.map((h) => ({ name: h.name, ahead: h.ahead, behind: h.behind }))),
+);
 // The ordinary shared-file collision: the same file, uncommitted, in two trees. The scan proves this pair by itself.
 // The third tree keeps its own committed copy and stays clean, so it is the other side of the reported pair below and
 // no second detected pair is manufactured beside it.
@@ -402,10 +438,24 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   ok("the second sweep handed the detected pair over", handed.status === 200 && (handed.body?.report?.pairs || 0) >= 1, JSON.stringify(handed.body?.report || handed.body)?.slice(0, 200));
   const known = await (await fetch(`${panel.base}/api/collisions`)).json();
   const pairs = known?.records || known?.pairs || [];
-  const openPairKey = pairs.find((p) => !p.ruling && p.state !== "ruled")?.key || null;
+  const openPair = pairs.find((p) => !p.ruling && p.state !== "ruled") || null;
+  const openPairKey = openPair?.key || null;
   const ruledPairKey = pairs.find((p) => Boolean(p.ruling))?.key || null;
   console.log(`      pairs after the sweeps: ${pairs.map((p) => `${p.key?.split("/").pop()}:${p.state}${p.ruling ? "(ruled)" : ""}`).join(" | ") || "(none)"}`);
   ok("the two dirty trees are one OPEN pair, and the ruled pair is still the ruled one", Boolean(openPairKey) && Boolean(ruledPairKey), `${pairs.length} pair(s)`);
+  // THE PAIR IS THE ONE THE CHECK NAMES (queue row 1363): the check above COUNTS, this one NAMES. A sweep that found
+  // some pair would satisfy a count and still be comparing something the fixture did not build, which is the shape row
+  // 1320 removed and this row keeps removed - so the open pair's two sides are read out and held against the two trees
+  // that were made dirty.
+  const openSides = openPair
+    ? [openPair.a?.path, openPair.b?.path].map((p) => String(p || "").replace(/\\/g, "/").toLowerCase()).sort()
+    : [];
+  const wantSides = [ONE, TWO].map((p) => p.toLowerCase()).sort();
+  ok(
+    "…and it is the two DIRTY trees themselves, not another comparison that happens to count",
+    openSides.length === 2 && openSides.join("|") === wantSides.join("|"),
+    openSides.join(" | ") || "(no open pair)",
+  );
 
   // A reload makes the rows the chips draw carry both pairs: the snapshot attaches `collisions.forTree` to every row.
   await page.reload({ waitUntil: "domcontentloaded" });
