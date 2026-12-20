@@ -21,7 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { CollisionBook, deterministicPick, mayAskReader, mergeComparedNothing, settleCollision, sideOf, stateOf } from "../lib/collisions.js";
+import { CollisionBook, deterministicPick, mayAskReader, mergeComparedNothing, settleCollision, sideOf, stateOf, suppressionOf } from "../lib/collisions.js";
 import { rulingRowsFor, sweepCollisions } from "../lib/collision-flow.js";
 import { mergeConflictPaths, probePairMerge } from "../lib/collision-merge.js";
 
@@ -327,23 +327,71 @@ test("a probe git could not answer never settles silently: the pair is still the
   assert.equal(stateOf(book.all()[0]), "reader");
 });
 
-test("the ordinary pair - one file dirty in two trees, nothing committed - still comes to the reader", async () => {
+test("two trees at one head with nothing committed are not a comparison: rule same-head", async () => {
   const book = new CollisionBook({});
   const same = "c".repeat(40);
   const rows = [TREE("coll-a", { head: same }), TREE("coll-b", { head: same })];
+  let probes = 0;
+  const filed = [];
   const deps = {
     ownerOf,
     tasksFor: () => [],
-    fileQueue: () => ({ taskId: 990 }),
-    probeMerge: () => MERGE({ aClean: true, bClean: true, a: { cutAt: null, commits: 0 }, b: { cutAt: null, commits: 0 }, tips: { a: same, b: same } }),
+    fileQueue: (payload) => {
+      filed.push(payload);
+      return { taskId: 990 };
+    },
+    probeMerge: () => {
+      probes += 1;
+      return MERGE({ aClean: true, bClean: true, a: { cutAt: null, commits: 0 }, b: { cutAt: null, commits: 0 }, tips: { a: same, b: same } });
+    },
   };
   const first = await sweepCollisions({ rows, book, now: Date.parse("2026-11-19T12:00:00.000Z"), ...deps });
-  assert.deepEqual(first.settled, [], "the two tips are one commit: there is no order for git to name");
-  assert.equal(book.all()[0].merge.aFirst.clean, true);
-  assert.equal(stateOf(book.all()[0]), "assistants");
+  // The detector drops it BEFORE a relation is built, so there is no record to escalate, no queue row to file, and
+  // no probe to spend: the two tips are one commit, and git had nothing between them to compare.
+  assert.equal(first.pairs, 0, "one commit between the trees is not a pair");
+  assert.deepEqual(book.all(), [], "no record is written for a pair that is not a comparison");
+  assert.deepEqual(filed, [], "and neither assistant is sent a notice about it");
+  const second = await sweepCollisions({ rows, book, now: Date.parse("2026-11-19T12:00:04.000Z"), ...deps });
+  assert.deepEqual(second.escalated, [], "a second pass does not turn it into the reader's question either");
+  assert.equal(book.state().count, 0);
+  assert.equal(book.state().waiting, 0);
+  assert.equal(probes, 0, "git was never asked about a pair with no second commit to merge");
+  // …and the rule is named with the fact it was decided on, not left as silence.
+  const rule = suppressionOf({ a: sideOf(rows[0]), b: sideOf(rows[1]), source: "detected" }, { ahead: { a: 0, b: 0 } });
+  assert.equal(rule?.rule, "same-head");
+  assert.match(rule.why, /both trees stand on c{40}: git compared nothing/);
+});
+
+test("the canary shape survives: two heads, a commit of its own each, and the pair is still the reader's", async () => {
+  // THE CANARY, beside the suppression that cleared the pair above: two DIFFERENT heads, each side carrying an
+  // unlanded commit of its own, both working copies on one file. Every rule is a way to count nothing, so this is the
+  // shape that must still count - and it is the shape `POST /api/collisions {op:"canary"}` builds against real git.
+  const book = new CollisionBook({});
+  const rows = [
+    TREE("coll-a", { head: "a".repeat(40), ahead: 1, commitFiles: ["lib/one-own.js"] }),
+    TREE("coll-b", { head: "b".repeat(40), ahead: 1, commitFiles: ["lib/two-own.js"] }),
+  ];
+  assert.equal(
+    suppressionOf({ a: sideOf(rows[0]), b: sideOf(rows[1]), source: "detected" }, { ahead: { a: 1, b: 1 } }),
+    null,
+    "no suppression rule claims a pair with two heads and a commit on each side",
+  );
+  const deps = {
+    ownerOf,
+    tasksFor: () => [],
+    fileQueue: () => ({ taskId: 991 }),
+    // Both merge directions conflict, which is the only answer that may reach a person.
+    probeMerge: () => MERGE({ aClean: false, bClean: false }),
+  };
+  const first = await sweepCollisions({ rows, book, now: Date.parse("2026-11-19T12:00:00.000Z"), ...deps });
+  assert.equal(first.pairs, 1, "the pair is still detected");
+  assert.equal(first.filed.length, 2, "and both assistants still get their notice");
   const second = await sweepCollisions({ rows, book, now: Date.parse("2026-11-19T12:00:04.000Z"), ...deps });
   assert.deepEqual(second.escalated.map((e) => e.why), ["no-stand-down"]);
+  assert.equal(book.all().length, 1);
   assert.equal(stateOf(book.all()[0]), "reader");
+  assert.equal(book.state().count, 1, "a real pair is still one decision on the badge");
+  assert.equal(book.state().waiting, 1);
 });
 
 // ---- the lane and the probe -------------------------------------------------------------------------------------

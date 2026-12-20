@@ -7,8 +7,10 @@
 //
 // WHAT IT PROVES, at 1440x900 against a fixture that is REAL git:
 //
-//   1. two worktrees of ONE project with the same file dirty are a collision the scan can prove, and BOTH rows wear
-//      the violet marker, each naming the other tree and the shared file (never a bare flag);
+//   1. two worktrees of ONE project with the same file dirty are a collision the scan can prove, each on its OWN head
+//      with a real unlanded commit of its own (so rule `same-head` cannot answer it and the proof is not an artefact
+//      of the fixture), and BOTH rows wear the violet marker, each naming the other tree and the shared file (never a
+//      bare flag);
 //   2. the Collisions control counts the pair ONCE - the same pair is carried by both rows and its badge is a
 //      decision count, not a marker count - and its title names "1 pair waiting on you";
 //   3. the pair is handed to the reader by the panel's own pass, not by a fixture flag: two sweeps more than
@@ -92,6 +94,17 @@ const ONE = path.join(repo, ".worktrees", "coll-one-aaaa").replace(/\\/g, "/");
 const TWO = path.join(repo, ".worktrees", "coll-two-bbbb").replace(/\\/g, "/");
 git(["worktree", "add", "-b", "wtgui/coll-one", ONE]);
 git(["worktree", "add", "-b", "wtgui/coll-two", TWO]);
+// TWO GENUINELY DIFFERENT HEADS, with one real unlanded commit on each side (queue row 1307). Two worktrees cut from
+// one commit stand on ONE head, and rule `same-head` drops such a pair before any relation is built - this tool would
+// then be proving its own fixture rather than the detector. Both sides commit the SAME file with different content, so
+// neither tip is an ancestor of the other and both merge directions conflict: the canary shape, the one that must
+// still reach a person.
+writeFileSync(path.join(ONE, "lib", "shared.js"), "export const shared = 'one committed';\n");
+git(["add", "lib/shared.js"], ONE);
+git(["commit", "-m", "coll-one: the export is one"], ONE);
+writeFileSync(path.join(TWO, "lib", "shared.js"), "export const shared = 'two committed';\n");
+git(["add", "lib/shared.js"], TWO);
+git(["commit", "-m", "coll-two: the export is two"], TWO);
 // The same file, uncommitted, in both trees: the ordinary shared-file collision, and the one a reader can act on.
 writeFileSync(path.join(ONE, "lib", "shared.js"), "export const shared = 'one';\n");
 writeFileSync(path.join(TWO, "lib", "shared.js"), "export const shared = 'two';\n");
