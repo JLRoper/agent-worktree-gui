@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1312 - the boot's first paint is the last board, marked cached with its age</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1312 - the boot's first paint is the last board, marked cached with its age</h1>
+<p class="sub">agent-worktree-gui, branch <code>20261220_0137_ASSISTANT-3_snapshotPersistBoot</code> cut from <code>main</code> at <code>10f612d9</code> (package.json 3.31.17) on 2026-12-20. Every number below was measured on this branch by booting its own <code>server.js</code> in a sandbox (<code>tools/panel-testkit.mjs</code>), except the "before" numbers, which are the live panel's and are quoted from the row with their window named. The page is frozen at the version it measured.</p>
+
+<div class="cards">
+  <div class="card"><b>11023 ms</b><span>the live boot build the first paint used to wait for (row 1312, live panel 2026-12-20T06:13Z)</span></div>
+  <div class="card"><b>0 builds</b><span>behind a warm boot's first <code>/api/state</code> answer (misses 0 at the moment it answered)</span></div>
+  <div class="card"><b>259 ms</b><span>to answer a live-size 5 MB frame from disk, with no build</span></div>
+  <div class="card"><b>120 s</b><span>the write throttle: at most one write per interval, and none at all while the text does not move</span></div>
+</div>
+
+<h2>The problem this closes</h2>
+<p><code>snapshotBody</code> assembles the live stores from scratch on every build, and nothing was persisted between builds or across a restart. On the live panel the row measured <b>nine snapshot builds between 06:01:31 and 06:11:28</b>, <b>min 599 ms</b>, <b>median 1371 ms</b>, and the <b>boot build at 11023 ms</b>, with <code>/api/state</code> serving nothing until it finished. The repository already solved this shape twice: <code>state/tree-cache.json</code> and <code>state/initiatives-cache.json</code> are written when their data changes and read at boot.</p>
+
+<h2>What landed</h2>
+<ul>
+  <li><code>lib/snapshot-persist.js</code> (new, 222 lines) - the state-directory writer. The file is one header line and then the snapshot text byte for byte: <code>{"version":1,"at":"...","bytes":N}</code> followed by the text. No wrapping, no escaping, no second parse on the way back. <code>readSnapshotFile()</code> (<code>lib/snapshot-persist.js:98</code>) refuses a file that cannot be trusted and answers null: the header parses, its <code>version</code> is this module's, its <code>bytes</code> equals the text that follows (a truncation is caught exactly), the text parses as JSON with the board's shape, and its <code>generatedAt</code> agrees with the header's build time within a second. A frame older than <code>SNAPSHOT_PERSIST_MAX_AGE_MS</code> (24 h, <code>lib/snapshot-persist.js:42</code>) is refused too. Every refusal logs the reason and the boot builds as it always did.</li>
+  <li><code>lib/snapshot-cache.js</code> - <code>seedPersisted()</code> (<code>:154</code>) places that text as the cache's LAST text with a generation that is never current, so <code>freshText()</code> answers null and the ordinary stale-while-revalidate path schedules the build behind the reader. <code>markCachedFrame()</code> (<code>:27</code>) puts <code>snapshotFrame: { cached: true, at, ageMs }</code> in as the JSON object's first key by cutting one character in - not a parse and stringify of five megabytes. <code>cachedFrameText()</code> (<code>:167</code>) is the bytes a first paint can be written from; the first text this process builds ends the frame's life for good.</li>
+  <li><code>lib/paths.js:272</code> - <code>snapshotCacheFile: config.snapshotCacheFile || file("snapshot-cache.json")</code>, beside <code>jobs.json</code> and <code>tree-cache.json</code> in the state directory, never inside a worktree.</li>
+  <li><code>server.js:1260</code> - the writer is built with the panel's log and the throttle, handed every committed snapshot text (<code>:1267</code>), and the file is read once at module load (<code>:1270</code>) before anything can ask for a snapshot.</li>
+  <li><code>server.js:1485</code> - <code>fullSnapshotReady()</code>: the full read is ready when the boot pass has finished <em>or</em> this process already holds a full frame. Both the state route (<code>:3607</code>) and the stream (<code>:10618</code>) are handed it, so a boot that painted from disk does not fall back to the compact board frame.</li>
+  <li><code>server.js:1785</code> - <code>broadcastFullText()</code> writes one already-built text to every attached tab; <code>broadcastBootFrame()</code> (<code>:1803</code>) is what the boot's own slice (<code>:10964</code>) and its finally (<code>:11001</code>) now call: with a frame from disk it sends that and schedules the background build, and with none it is the old <code>broadcastSnapshot()</code>.</li>
+  <li><code>server.js:1721</code> - <code>streamSnapshotFrameFor()</code> hands a lean (<code>shape=delta</code>) tab the persisted frame itself while it is the answer. A delta tab applies a full frame as readily as a delta (<code>public/core/sse.js</code> reads <code>d.data ? d.data : d</code>), and building a baseline and a delta for a first paint would pay the construction the row removes.</li>
+  <li><code>server.js:1453</code> - the refresh floor is measured from the first read, not from process start. <code>snapshotRefreshLastAt</code> was 0 at boot, so the wait collapsed to its 25 ms minimum and the fresh build took the loop 25 ms after the cached frame landed: the freeze moved, it did not go. It now waits a full floor (3 s idle, 10 s while a full scan holds the loop).</li>
+  <li><code>server.js:6919</code> - <code>/api/diagnostics</code> reports the writer's own counters (written, skipped unchanged, skipped for the interval, pending bytes, timer armed), so "a quiet panel writes nothing" is a readout.</li>
+  <li><code>test/snapshot-persist.test.js</code> (new, 154 lines) and six tests added to <code>test/snapshot-cache.test.js</code> - the four refusal paths, the atomic write, the throttle and the timer, the marker's exact JSON, the drop rule.</li>
+</ul>
+
+<h2>The throttle, and why 120 seconds</h2>
+<p>A build costs 0.6-1.4 s and the text is about 5 MB. A write per build would put 5 MB on the disk every time the board moves; at the panel's own 3 s refresh floor that is up to 1,200 writes and roughly 6 GB an hour on a busy fleet, to save a boot that happens twice a day. <code>SNAPSHOT_PERSIST_MIN_INTERVAL_MS</code> is 120 s (<code>lib/snapshot-persist.js:38</code>): at most 30 writes an hour, and the file is never more than two minutes behind the board. Text that did not move is refused before the interval is even consulted, so a quiet panel writes nothing at all.</p>
+<p class="note">A THROTTLED CHANGE IS NOT DROPPED. The first draft of the writer updated its "last queued" text even when the interval refused the write, so a board that moved once and then went quiet could leave the file hours old - the row's "old file" case arriving by the back door. The writer now holds the newest text in <code>pending</code> and arms an unref'd timer for the rest of the interval (<code>lib/snapshot-persist.js:149</code>, and the test <code>a throttled change reaches the file on the timer, without another build</code>).</p>
+
+<h2>The four start cases</h2>
+<p>Four boots of this branch's <code>server.js</code> against one sandbox whose store is seeded from a 400-row tree cache, so every case has the same board to paint. Each row is the first answer <code>/api/state</code> gave after the port answered, what the panel's own counters said at that moment, and the log line the boot wrote.</p>
+<table>
+  <thead><tr><th>case</th><th>first /api/state</th><th>builds before that answer</th><th>what the boot said</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><b>1 cold</b><br><span class="muted">no file</span></td>
+      <td>470 ms, 341,502 bytes, no marker, projects 1</td>
+      <td>3 <span class="muted">(the ordinary build; this is every boot before the row)</span></td>
+      <td>no cache line: there was nothing to read</td>
+    </tr>
+    <tr>
+      <td><b>2 fresh</b><br><span class="muted">the file the cold boot wrote</span></td>
+      <td class="ok">113 ms, 341,579 bytes, <b>marker cached, age 7024 ms</b></td>
+      <td class="ok"><b>0</b> - <code>misses 0</code>, <code>lastBuildMs null</code> at the moment of the answer</td>
+      <td><code>snapshot cache: the board the last successful build assembled is ready ... (0.3MB, built 07:11:55.332Z, 7s old) - the first paint is that frame, marked cached with its age, and the fresh build runs behind it</code></td>
+    </tr>
+    <tr>
+      <td><b>3 old</b><br><span class="muted">backdated 25 h, both the header and the text's generatedAt</span></td>
+      <td>470 ms, 341,504 bytes, no marker</td>
+      <td>3 - the file was <b>ignored</b> and the boot rebuilt</td>
+      <td><code>snapshot cache: ... ignored (it is 1500 minute(s) old, past the 1440 minute limit) - the first paint waits for a fresh build</code></td>
+    </tr>
+    <tr>
+      <td><b>4 corrupt</b><br><span class="muted">truncated to half its bytes</span></td>
+      <td>421 ms, 341,531 bytes, no marker</td>
+      <td>3 - the file was <b>ignored</b> and the boot rebuilt, never served torn</td>
+      <td><code>snapshot cache: ... ignored (the text is 171139 bytes and the header says 342336) - the first paint waits for a fresh build</code></td>
+    </tr>
+  </tbody>
+</table>
+<p>Cases 3 and 4 are the rule the row exists to keep: a file that cannot be trusted is refused with a reason, and the boot does the ordinary build. The byte count in case 4 is the check that catches a truncation exactly rather than hoping a JSON parse fails in a helpful place.</p>
+
+<h2>The boot's first response, before and after</h2>
+<h3>Same fixture, cold versus warm</h3>
+<p>On the 400-row sandbox the request itself cost <b>470 ms</b> cold (a build plus the stringify) and <b>113 ms</b> warm, and the warm answer was written from disk with <b>zero builds</b> behind it. That fixture's build is cheap; the live panel's was 11023 ms, and that is the wait this removes rather than shortens. Across repeated runs the warm request measured 20 ms, 39 ms and 113 ms with <code>misses 0</code> every time; the cold one 419-503 ms with three builds.</p>
+<h3>A live-size frame</h3>
+<p>The sandbox's own stores cannot produce a live-size payload, so the live panel's own <code>/api/state</code> body (5,003,666 characters, 132 projects, 5,015,192 bytes on disk) was planted as the persisted frame in a fresh sandbox and that boot was measured:</p>
+<pre>bigframe FIRST {"msFromSpawn":2928,"ms":259,"bytes":5003746,"frame":{"cached":true,"at":"2026-12-20T06:43:32.373Z","ageMs":1738581},"projects":132}
+bigframe AT-FIRST {"misses":0,"lastBuildMs":null,"persisted":{"at":"2026-12-20T06:43:32.373Z","ageMs":1738581}}
+bigframe LOG snapshot cache: ... (4.8MB, built 2026-12-20T06:43:32.373Z, 1739s old) - the first paint is that frame, marked cached with its age ...</pre>
+<p><b>5 MB answered in 259 ms with no build.</b> The frame is served byte for byte: with the marker removed the served bytes are <code>identical true</code> against the planted text (a second probe diffed them at every character).</p>
+<h3>The stream's first paint</h3>
+<p>The page does not poll for its first frame; it attaches <code>/api/stream?shape=delta</code>. A lean attach on a cached boot:</p>
+<pre>stream BOARD frame at ms 7
+stream FIRST snapshot {"ms":7,"bytes":278,"marker":{"cached":true,"at":"2026-12-20T07:12:02.783Z","ageMs":33060}}
+stream SECOND snapshot {"ms":2995,"bytes":17215,"marker":null}</pre>
+<p>The board frame and the marked snapshot are on the socket in <b>7 ms</b>; the fresh build replaces the cached frame at <b>2995 ms</b> - the floor the refresh now honours - and that replacement frame carries <b>no marker</b>.</p>
+
+<h2>The moment the fresh build replaces the cached frame</h2>
+<ul>
+  <li>A tab holding the cached frame is handed the fresh text the moment it commits (<code>server.js:1454</code>): the refresh is also a push, but only while the cached frame is the answer and only when no write has already pushed a frame of this process's own, which could otherwise walk a tab backwards.</li>
+  <li>The next <code>/api/state</code> read does the same through the ordinary path: <code>freshText()</code> answers the built text and the marker is gone.</li>
+  <li>Measured on the sandbox: cold 3778 ms after the first answer, fresh 3066 ms, and on the stream probe 2995 ms after the attach. In every case the replacing frame's <code>generatedAt</code> is later and it carries no <code>snapshotFrame</code>.</li>
+</ul>
+
+<h2>What did not change</h2>
+<ul>
+  <li><b>What the snapshot contains.</b> The persisted text is a frame <code>snapshotBody</code> produced; the file stores it unchanged and the boot serves it unchanged except for the first key <code>snapshotFrame</code>, which exists only on a cached frame and is about ninety bytes. A fresh frame is byte for byte what it was before this change.</li>
+  <li><b>The payload's size.</b> Nothing was added to a fresh frame; rows 1400 and 1406 are untouched.</li>
+  <li><b>What runs off the loop.</b> No read moved. The build is still synchronous where it was; the difference is when it runs relative to the first paint.</li>
+  <li><b>The write path.</b> <code>broadcastSnapshot</code> and its delta are untouched; the new push is only the boot's own frame and its replacement, and never a write's.</li>
+</ul>
+
+<h2>The gates</h2>
+<ul>
+  <li><code>node --test test/snapshot-cache.test.js test/snapshot-persist.test.js test/snapshot-push.test.js</code> - <b>42 tests, 42 pass, 0 fail</b>.</li>
+  <li><code>node --test</code> over the snapshot, boot, tree-cache, scan-cache and read-cache files - <b>95 tests, 95 pass, 0 fail</b>.</li>
+  <li><code>npm run test:changed</code> - the project's fast gate; see the landing note for the count it printed.</li>
+  <li><code>npm run verify:row-chips</code> - the project's recorded verify gate; see the landing note.</li>
+</ul>
+
+<footer>
+  agent-worktree-gui, branch <code>20261220_0137_ASSISTANT-3_snapshotPersistBoot</code>, package.json 3.31.17 at the base commit <code>10f612d9</code>. Frozen at the version measured: a later <code>main</code> is a new page, never an edit to this one. The sandbox harnesses are scratch files and are not part of the tree; every command and its output is quoted above.
+</footer>
+
+</main>
+</body>
+</html>

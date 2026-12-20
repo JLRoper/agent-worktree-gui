@@ -90,6 +90,10 @@ function harness(clientsOf = []) {
       textAsync: () => {
         throw new Error("the push must not serialize through the chunked writer: measured at 316-665ms against 10-17ms");
       },
+      // No frame from the last process in this harness: `streamSnapshotFrameFor` asks for one before it builds a
+      // baseline, and the answer here is the ordinary "there is none, build the delta" (queue row 1312).
+      cachedFrameText: () => null,
+      persistedFrame: () => null,
     },
     snapshotRowPrints,
     rowFingerprint,

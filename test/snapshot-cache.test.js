@@ -2,7 +2,7 @@
 // clock: no store, no workers, no live service.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSnapshotCache } from "../lib/snapshot-cache.js";
+import { markCachedFrame, createSnapshotCache } from "../lib/snapshot-cache.js";
 
 test("a cached snapshot is built once and returned unchanged until invalidated", () => {
   let builds = 0;
@@ -242,3 +242,84 @@ test("dropText drops the parsed twin with the text it came from", () => {
   assert.notStrictEqual(again, before);
   assert.equal(cache.stats().parsedMisses, 2);
 });
+
+// ---- THE FRAME THE LAST PROCESS BUILT (queue row 1312) ------------------------------------------------
+//
+// A boot seeds the text a previous process persisted as this cache's LAST text. It is not fresh, so a reader gets it
+// from lastText() and the stale-while-revalidate path schedules the build behind it; the text it answers carries the
+// `snapshotFrame` marker with its age, so a reader can tell a cached frame from a built one; and the first text this
+// process builds ends it - a cached frame is never answered over a frame the panel has already assembled.
+
+test("a seeded frame is the last text, marked cached with its age - and never the fresh one", () => {
+  const cache = createSnapshotCache({ build: () => ({ generatedAt: "2026-12-20T07:00:00.000Z", projects: [] }) });
+  const placed = cache.seedPersisted({ text: '{"generatedAt":"2026-12-20T06:11:28.000Z","projects":[]}', at: "2026-12-20T06:11:28.000Z", ageMs: 96_000 });
+  assert.equal(placed, true);
+  const last = cache.lastText();
+  assert.ok(last.startsWith('{"snapshotFrame":{"cached":true'), "the marker is the frame's first key");
+  const parsed = JSON.parse(last);
+  assert.deepEqual(parsed.snapshotFrame, { cached: true, at: "2026-12-20T06:11:28.000Z", ageMs: 96_000 }, "the marker says cached and how old");
+  assert.equal(parsed.generatedAt, "2026-12-20T06:11:28.000Z", "and the snapshot's own fields are untouched behind it");
+  assert.equal(cache.freshText(), null, "a frame from disk is never answered as current");
+  assert.deepEqual(cache.persistedFrame(), { cached: true, at: "2026-12-20T06:11:28.000Z", ageMs: 96_000 });
+  assert.equal(cache.cachedFrameText(), last);
+  assert.deepEqual(cache.stats().persisted, { at: "2026-12-20T06:11:28.000Z", ageMs: 96_000 });
+  assert.equal(cache.stats().misses, 0, "seeding a frame builds nothing");
+});
+
+test("the first text this process builds ends the seeded frame", async () => {
+  const cache = createSnapshotCache({ build: () => ({ generatedAt: "2026-12-20T07:00:00.000Z", projects: [] }) });
+  cache.seedPersisted({ text: '{"generatedAt":"2026-12-20T06:11:28.000Z","projects":[]}', at: "2026-12-20T06:11:28.000Z", ageMs: 96_000 });
+  const built = await cache.textAsync();
+  assert.equal(built.includes("snapshotFrame"), false, "a built frame carries no cached marker");
+  assert.equal(cache.persistedFrame(), null, "the frame from disk is gone from the cache");
+  assert.equal(cache.cachedFrameText(), null);
+  assert.equal(cache.lastText(), built, "the built text is what a reader is answered with");
+});
+
+test("a synchronous build ends the seeded frame too, and the text goes to the writer once", () => {
+  const written = [];
+  const cache = createSnapshotCache({ build: () => ({ projects: [] }), persist: (text, at) => written.push({ bytes: text.length, at }) });
+  cache.seedPersisted({ text: '{"generatedAt":"2026-12-20T06:11:28.000Z","projects":[]}', at: "2026-12-20T06:11:28.000Z", ageMs: 1000 });
+  const text = cache.text();
+  assert.equal(cache.persistedFrame(), null);
+  assert.equal(written.length, 1, "one committed text, one hand-off to the writer");
+  assert.equal(written[0].bytes, text.length);
+  assert.match(written[0].at, /^\d{4}-\d\d-\d\dT/, "the writer is given the frame's own build time");
+});
+
+test("a drop keeps the boot frame - it clears only what this process built", () => {
+  const cache = createSnapshotCache({ build: () => ({ projects: [] }) });
+  cache.seedPersisted({ text: '{"generatedAt":"2026-12-20T06:11:28.000Z","projects":[]}', at: "2026-12-20T06:11:28.000Z", ageMs: 1000 });
+  const parsed = cache.parsedText();
+  cache.dropText();
+  assert.ok(cache.lastText(), "the first paint survives a boot-time drop no reader has seen");
+  assert.equal(cache.persistedFrame().ageMs, 1000, "and it is still marked as the cached frame");
+  assert.equal(cache.parsedText() === parsed, false, "the dropped frame's parsed object is let go of");
+  // Once this process has built a text, a drop is the old rule: nothing pre-change is answerable.
+  const built = cache.text();
+  assert.equal(built.includes("snapshotFrame"), false);
+  cache.dropText();
+  assert.equal(cache.lastText(), null, "a built text is dropped as it always was");
+  assert.equal(cache.cachedFrameText(), null);
+});
+
+test("a cache that has already built refuses a seeded frame, and an empty entry is refused", () => {
+  const cache = createSnapshotCache({ build: () => ({ n: 1 }) });
+  cache.text();
+  assert.equal(cache.seedPersisted({ text: '{"projects":[]}', at: "2026-12-20T06:11:28.000Z", ageMs: 1000 }), false, "a built text wins");
+  const empty = createSnapshotCache({ build: () => ({ n: 1 }) });
+  assert.equal(empty.seedPersisted({}), false);
+  assert.equal(empty.seedPersisted({ text: "" }), false);
+});
+
+test("marking a frame leaves its JSON exact, and a text that is not an object is returned as it was", () => {
+  const source = '{"generatedAt":"2026-12-20T06:11:28.000Z","projects":[{"name":"p"}],"n":1}';
+  const marked = markCachedFrame(source, { at: "2026-12-20T06:11:28.000Z", ageMs: 60_000 });
+  const parsed = JSON.parse(marked);
+  assert.equal(parsed.n, 1);
+  assert.deepEqual(parsed.projects, [{ name: "p" }]);
+  assert.equal(parsed.generatedAt, "2026-12-20T06:11:28.000Z");
+  assert.equal(parsed.snapshotFrame.ageMs, 60_000);
+  assert.equal(markCachedFrame("not json", { at: "x", ageMs: 1 }), "not json");
+});
+

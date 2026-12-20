@@ -23,6 +23,7 @@ import { bootTimingOf } from "./lib/boot-timing.js";
 import * as remoteStatus from "./lib/remote-status.js";
 import { hasLinkedWorktrees } from "./lib/linked-worktrees.js";
 import { createSnapshotCache } from "./lib/snapshot-cache.js";
+import { createSnapshotPersist, SNAPSHOT_PERSIST_MIN_INTERVAL_MS } from "./lib/snapshot-persist.js";
 // THE POLLED READS, ONE ANSWER PER KEY (queue row 1287): a second poll inside a short window is answered from the bytes
 // the first one wrote, and a poll that arrives while the first is still reading waits for it instead of starting a
 // second scan on the same event loop. The table of routes and windows is READ_CACHE_ROUTES, beside the caches below.
@@ -1250,12 +1251,30 @@ function startMemoryWatch() {
 // change bumps the generation through invalidateSnapshot(); a plain heartbeat never does, so the
 // cache survives the quiet polls that justify it. `snapshot()` below returns the cached object.
 // snapshotBody is a hoisted function declaration, so it is safe to reference here.
+// THE BOARD THE LAST PROCESS ASSEMBLED, READ BEFORE ANYTHING CAN ASK FOR IT (queue row 1312). `snapshotBody` builds
+// from scratch every time and keeps nothing across a restart, so a boot used to pay the whole build before /api/state
+// could answer: 11023 ms measured on the first build of a boot, against a median of 1371 ms for every later one. The
+// file this reads is the same shape of state the tree cache is (lib/snapshot-persist.js): written when the board
+// changes, on its own throttle, and read here once. Nothing is built for it, and a file that cannot be trusted is
+// ignored by the writer with the reason in the log.
+const snapshotPersist = createSnapshotPersist({ file: config.snapshotCacheFile, log, minIntervalMs: SNAPSHOT_PERSIST_MIN_INTERVAL_MS });
 const snapshotCache = createSnapshotCache({
   build: () => syncTiming.measure("snapshot construction", snapshotBody),
   // The stringify is the other half of the freeze (0.7s quiet, 3.5s loaded, measured 2026-11-24): built in slices so
   // the loop keeps answering while the megabytes are written.
   serialize: (value) => stringifyInChunks(value, { budgetMs: 8 }),
+  // Every committed text goes past the state-directory writer, which decides on its own throttle whether it is worth
+  // a write (120 s and a changed text: see lib/snapshot-persist.js).
+  persist: (text, at) => snapshotPersist.schedule(text, at),
 });
+const persistedSnapshot = snapshotPersist.read();
+if (persistedSnapshot && snapshotCache.seedPersisted(persistedSnapshot)) {
+  log(
+    `snapshot cache: the board the last successful build assembled is ready from ${config.snapshotCacheFile} ` +
+      `(${(persistedSnapshot.bytes / 1048576).toFixed(1)}MB, built ${persistedSnapshot.at}, ${Math.round(persistedSnapshot.ageMs / 1000)}s old) ` +
+      `- the first paint is that frame, marked cached with its age, and the fresh build runs behind it`,
+  );
+}
 // The board frame's own cache, on the same invalidation. `/api/board` and the stream's first frame used to rebuild
 // and stringify 1.8 MB per request: 78ms with the loop free, 4.9s measured while a scan held it. `invalidateSnapshot`
 // bumps both generations, so the compact frame can never describe a state the full snapshot has already left.
@@ -1426,6 +1445,12 @@ function snapshotRefreshFloor() {
 }
 function scheduleSnapshotRefresh() {
   if (snapshotRefreshTimer) return;
+  // THE FLOOR IS MEASURED FROM THE FIRST READ, NOT FROM PROCESS START. `snapshotRefreshLastAt` is 0 until something
+  // schedules a refresh, so `Date.now() - 0` is the age of the epoch and the wait collapsed to its 25 ms minimum: a
+  // boot that served the persisted frame (queue row 1312) then took the loop for the fresh build 25 ms after the first
+  // paint landed, which is the freeze this row exists to remove, just moved. Stamping it here makes the first wait a
+  // full floor like every later one - 3 s idle, 10 s while a full scan holds the loop.
+  if (!snapshotRefreshLastAt) snapshotRefreshLastAt = Date.now();
   const wait = Math.max(25, snapshotRefreshFloor() - (Date.now() - snapshotRefreshLastAt));
   snapshotRefreshTimer = setTimeout(() => {
     snapshotRefreshTimer = null;
@@ -1435,10 +1460,30 @@ function scheduleSnapshotRefresh() {
     // Both frames are refreshed together: they share the invalidation, and the stream sends the board first. A build
     // that throws is LOGGED rather than swallowed: a silent catch leaves /api/state serving the last text forever, and
     // the board looks healthy while every poll is a lie.
-    void snapshotCache.textAsync().catch((e) => log(`snapshot refresh failed: ${String((e && e.stack) || e)}`));
+    // A REFRESH THAT REPLACES A CACHED FIRST PAINT IS ALSO A PUSH (queue row 1312). A tab drawing the frame from the
+    // last process would otherwise keep it until some unrelated write happened, on a panel that may be quiet for
+    // hours. The fresh text is handed to every attached tab the moment it commits, and only when no write has already
+    // pushed a frame of this process's own: a write's frame is built after this one started, and sending this one over
+    // it would walk a tab backwards.
+    const replacing = snapshotCache.persistedFrame() !== null;
+    void snapshotCache
+      .textAsync()
+      .then(() => {
+        if (!replacing || lastPushed !== null) return;
+        const fresh = snapshotCache.freshText() || snapshotCache.lastText();
+        if (fresh) broadcastFullText(fresh);
+      })
+      .catch((e) => log(`snapshot refresh failed: ${String((e && e.stack) || e)}`));
     void boardCache.textAsync().catch((e) => log(`board refresh failed: ${String((e && e.stack) || e)}`));
   }, wait);
   if (typeof snapshotRefreshTimer.unref === "function") snapshotRefreshTimer.unref();
+}
+// IS THE FULL SNAPSHOT READY TO BE ANSWERED? The boot pass is the long answer; the short one is that this process
+// already HOLDS a full frame - the one it built, or the one the last process persisted (queue row 1312). Without the
+// second clause a boot that painted from disk would still answer the compact board frame on /api/state (routes/state.js
+// asks this), which is the wait the row removes.
+function fullSnapshotReady() {
+  return bootPassFinishedAt > 0 || snapshotCache.lastText() !== null;
 }
 function snapshotText() {
   const fresh = snapshotCache.freshText();
@@ -1668,6 +1713,16 @@ function broadcastSnapshot() {
 // parsed twin of the text it built). An attach therefore no longer parses a megabyte of its own frame; the parse
 // below is the fallback for a caller holding only the bytes.
 function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
+  // THE FIRST PAINT FROM DISK IS NOT A DELTA (queue row 1312). While this process is serving the last one's frame,
+  // a lean tab is handed that frame itself: it is the full state, a delta tab applies a full frame as readily as a
+  // delta (public/core/sse.js reads `d.data ? d.data : d`), and building a baseline and a delta for it would pay the
+  // whole snapshot construction this row exists to skip. The next attach after the fresh build lands comes down the
+  // ordinary delta path below.
+  const cached = snapshotCache.cachedFrameText();
+  if (cached !== null) {
+    lastPushed = null;
+    return `event: snapshot\ndata: ${cached}\n\n`;
+  }
   let board = parsedBoard;
   if (!board) {
     try {
@@ -1720,6 +1775,39 @@ function treeListInfo() {
     maxAgeSeconds: Math.round(treeCache.maxAgeMs / 1000),
     completedAt: (scheduler && scheduler.lastScanCompleteAt) || null,
   };
+}
+
+// ONE ALREADY-BUILT TEXT TO EVERY ATTACHED TAB, as a full frame (queue row 1312). A delta-shaped tab applies a full
+// frame too - public/core/sse.js reads `d.data ? d.data : d` - so this is the frame shape every reader already handles.
+// Its only two callers are the boot's own moments: the first paint written from the persisted snapshot, and the push
+// that replaces it when the fresh build lands. Never a write's frame: that is broadcastSnapshot's job, with its delta
+// and its row ledger, and a write's frame must describe the state AFTER the write.
+function broadcastFullText(text) {
+  if (!text) return false;
+  const frame = `event: snapshot\ndata: ${text}\n\n`;
+  for (const res of clients) {
+    res.wagNeedsFull = false;
+    writeClientFrame(res, frame, { clients, metrics: streamMetrics });
+  }
+  // THIS PROCESS HAS PUSHED NOTHING WITH A BASELINE YET, and that is the truth: the text came from the last process,
+  // so no baseline for it was ever computed here. Leaving the ledger empty makes the next write's delta a full one,
+  // which costs bytes and lies about nothing - the opposite choice would tell a tab that nothing moved.
+  lastPushed = null;
+  return true;
+}
+
+// WHAT A BOOT PUTS ON THE WIRE BEFORE IT HAS BUILT ANYTHING. With a frame from the last process (snapshotCache's
+// persisted text) the boot does NOT build: every attached tab is handed that frame, the background refresh is
+// scheduled behind it, and the reply says nothing was built. Without one this is the ordinary broadcastSnapshot, which
+// is what every boot did before queue row 1312.
+function broadcastBootFrame() {
+  const cached = snapshotCache.cachedFrameText();
+  if (!cached) return broadcastSnapshot();
+  if (clients.size) broadcastFullText(cached);
+  // The fresh build, behind the first paint: the same floor every other refresh uses (3 s idle, 10 s while a full scan
+  // holds the loop), so a reader that has just been handed the cached frame is not frozen by the build that replaces it.
+  scheduleSnapshotRefresh();
+  return true;
 }
 
 // The tree list's own frame. A completed pass is the only thing that changes `completedAt`, and the page must not learn
@@ -3516,7 +3604,7 @@ if (config.dockMode != null) {
 //
 // The state read's handler is built once, above the table: `snapshot` is a function declaration further down this file
 // (hoisted, so this call is safe), and both of the state rows below are handed this one instance.
-const stateRoutes = createStateRoutes({ snapshotText, boardText, sendJsonText, fullReady: () => bootPassFinishedAt > 0 });
+const stateRoutes = createStateRoutes({ snapshotText, boardText, sendJsonText, fullReady: fullSnapshotReady });
 // The collisions handler is built further down, with the book it reads (the store is created beside the review lane).
 // A `const` here would be in its temporal dead zone at this point in the file, so the row resolves it per request.
 let collisionsHandle = null;
@@ -6826,6 +6914,9 @@ const server = createServer(async (req, res) => {
         readCache: { ...readCache.stats(), routes: readCache.table() },
         snapshot: snapshotCache.stats(),
         board: boardCache.stats(),
+        // The state-directory writer (lib/snapshot-persist.js, queue row 1312): the throttle in force and what it
+        // refused, so a quiet panel's "no more than one write per interval" is a readout and not a claim.
+        snapshotPersist: snapshotPersist.stats(),
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
         client: { ...clientLog.snapshot(), file: { path: clientLogFile.file, bytes: clientLogFile.size() } },
         stream: { clients: clients.size, ...streamMetrics },
@@ -10524,7 +10615,7 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    if (route === "/api/stream") return handleStream(req, res, { clients, boardText, boardBaseline: (text) => boardCache.parsedText(text), snapshotText, snapshotFrame: streamSnapshotFrameFor, metrics: streamMetrics, fullReady: () => bootPassFinishedAt > 0 });
+    if (route === "/api/stream") return handleStream(req, res, { clients, boardText, boardBaseline: (text) => boardCache.parsedText(text), snapshotText, snapshotFrame: streamSnapshotFrameFor, metrics: streamMetrics, fullReady: fullSnapshotReady });
 
     return serveStatic(req, res, staticRoute, build);
   } catch (e) {
@@ -10868,8 +10959,9 @@ try {
   if (!config.defaultCwd) config.defaultCwd = registry.projects[0]?.path || process.cwd();
   // The cached board's full snapshot before the first row, then one every 10 s while the boot walks: the board frame
   // already reaches each attaching client, but the panes (todos, collisions, jobs) otherwise wait for the first
-  // project's rows. The final broadcast in the finally is still the complete board.
-  const bootSlice = createBootSlice({ snapshot: () => broadcastSnapshot(), intervalMs: 10_000 });
+  // project's rows. The final broadcast in the finally is still the complete board. With a persisted first paint
+  // (queue row 1312) each slice is that frame, sent without a build.
+  const bootSlice = createBootSlice({ snapshot: () => broadcastBootFrame(), intervalMs: 10_000 });
   bootSlice.start();
   scheduler.onBootSlice = () => bootSlice.slice();
   await scheduler.start();
@@ -10904,7 +10996,9 @@ try {
   // …and every page that sat through the boot draws the board ONCE, complete, instead of watching
   // ~400 rows arrive one frame at a time while the loop also paused (see the store.onEvent gate
   // above). This is the same snapshot /api/state would build; nothing about it is special-cased.
-  broadcastSnapshot();
+  // A boot that has the last process's frame sends THAT (queue row 1312) and lets the fresh build land behind it, so
+  // the first paint is not held for the whole board.
+  broadcastBootFrame();
 }
 
 // The exit path, shared by a signal and a panel restart: the replacement has to be able to bind the
