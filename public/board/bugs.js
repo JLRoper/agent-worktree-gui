@@ -140,10 +140,10 @@ function bugsChipDrawn(name) {
   return typeof projectDrawsOpen === "function" && Boolean(projectDrawsOpen(name));
 }
 
-// The chip's SLOT in the card's chip line: an empty span the template always emits, right after the board chip (which
-// is itself drawn only for a record that carries a board summary). One position, written by the template when the card
-// is painted open and by this module when a card is opened without a row paint, so the chip cannot land beside a
-// different neighbour depending on which path drew it.
+// The chip's SLOT in the card's chip line: an empty span the template always emits, right after the rules chip - the
+// one chip of that group every project draws, since the board chip is emitted only for a record that carries a board
+// summary. One position, written by the template when the card is painted open and by this module when a card is
+// opened without a row paint, so the chip cannot land beside a different neighbour depending on which path drew it.
 function bugsChipSlot(name) {
   if (typeof projectNode !== "function") return null;
   return projectNode("data-bugs-slot", name);
