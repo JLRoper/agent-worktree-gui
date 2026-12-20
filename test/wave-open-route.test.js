@@ -36,6 +36,38 @@ const TREE_3 = "/work/proj/.worktrees/t3";
 
 const record = (id, position) => ({ id, initiativeId: INITIATIVE, position, title: `wave ${position}`, entryGate: null, exitGate: null, template: null, auto: false });
 
+// THE FIXTURE RETURNS ONLY WHEN ITS OWN HANDLES HAVE LEFT THE LOOP (row 1344).
+//
+// `server.close(resolve)` calls back when the last connection has ENDED, not when the server's handle has left the
+// loop. Measured on this fixture: one macrotask after the callback the process still held `{ Socket: 3, Server: 1 }`
+// (`TCPServerWrap`, `TCPSocketWrap`), and the loop was clear of them about a second later. The batch this file runs
+// in stops the worker with `--test-force-exit` the moment its last test returns, so a loaded run forces the exit
+// INSIDE that close window: at `--test-concurrency=8` with eight copies of this file, 10 of 40 runs died with
+// `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94`, every one of the three
+// cases green and the file reported as `test failed` - the class row 1325 measured in assistant-role-restart, here
+// reached through the servers this file opens.
+//
+// THE REPAIR IS A BOUNDED CONDITION, NOT A WIDER WAIT. `quiet` polls the loop until the handles THIS fixture opened
+// (`TCPServerWrap`, `TCPSocketWrap`, and the response compressor's `ZLIB`) are gone, and gives up at `QUIET_MS` so a
+// handle that never leaves fails the run at the bound with its names instead of hanging it. The same 40 runs with
+// this wait were 0 red, and the file still exits on its own without `--test-force-exit` in about a second.
+const QUIET_MS = 10_000;
+const QUIET_STEP = 10;
+const FIXTURE_HANDLES = /^(TCPServerWrap|TCPSocketWrap|ZLIB)$/;
+const quiet = (ms = QUIET_MS, step = QUIET_STEP) =>
+  new Promise((done) => {
+    const end = Date.now() + ms;
+    const look = () => {
+      const open = process.getActiveResourcesInfo().filter((name) => FIXTURE_HANDLES.test(name));
+      if (!open.length || Date.now() >= end) {
+        done(open);
+        return;
+      }
+      setTimeout(look, step);
+    };
+    look();
+  });
+
 // One sandbox per scenario: a wave store on disk, one assistant with two queues' worth of rows, and a stub start.
 function scenario(name, { tasks = null, start = null, live = () => null } = {}) {
   const file = path.join(sandbox, `${name}.json`);
@@ -102,7 +134,15 @@ function scenario(name, { tasks = null, start = null, live = () => null } = {}) 
       new Promise((resolve) => {
         server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`));
       }),
-    close: () => new Promise((resolve) => server.close(resolve)),
+    // THE CLOSE IS THE SETTLE: the server's callback says the connections ended, and `quiet` then waits, bounded, for
+    // the handles it opened to leave the loop. Without that second half a forced exit lands inside the close window.
+    close: async () => {
+      await new Promise((resolve) => server.close(resolve));
+      const still = await quiet();
+      if (still.length) {
+        throw new Error(`the fixture's own handles were still in the loop after ${QUIET_MS} ms: ${still.join(", ")}`);
+      }
+    },
   };
 }
 
