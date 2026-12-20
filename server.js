@@ -6480,6 +6480,29 @@ function snapshot() {
   return snapshotCache.get();
 }
 
+// THE JOBS PANE'S CHEAP HALF (queue row 1300). A job record's expensive fields are all console detail that the board's
+// own poll does not draw: `toolTimings` (the completed calls, capped at 200 - 654,776 bytes over 96 records measured on
+// the live panel), `completion` (the settle payload - 233,295 bytes, read by the console's message board, which builds
+// its entries from the store itself) and `lines` (the console tail - 459,322 bytes at the store's 60-line cap).
+//
+// What the board needs of them: `toolCallCount`, which is already on the record and is what the turn head draws, and
+// the last few console lines a settled card falls back to when this tab never watched the turn. So the snapshot sends
+// the count, 40 lines and how many it dropped, and no completion at all. `/api/jobs` and the job-detail reads still
+// answer the whole record: they are read on demand by the pane that shows the timings, not on every board poll.
+const BOARD_JOB_LINES = 40;
+
+function boardJob(job) {
+  if (!job || typeof job !== "object") return job;
+  const { toolTimings, completion, lines, ...rest } = job;
+  const all = Array.isArray(lines) ? lines : [];
+  const tail = all.slice(-BOARD_JOB_LINES);
+  return { ...rest, lines: tail, linesOmitted: all.length - tail.length };
+}
+
+function boardJobs(list) {
+  return (Array.isArray(list) ? list : []).map(boardJob);
+}
+
 function snapshotBody() {
   const snap = withRefreshJournal(
     withReleases(
@@ -6490,7 +6513,7 @@ function snapshotBody() {
               withLiveAgents({
                 ...store.snapshot({ settings: settingsOut() }),
                 paths: pathsInfo(),
-                jobs: jobs.list(),
+                jobs: boardJobs(jobs.list()),
                 // THE PROVIDER'S PACE, POOLED (queue row 1286): median and p95 of the completed turn gaps across the
                 // LIVE runs, computed by lib/turn-latency.js from the same records the cards are drawn from. Served
                 // beside the jobs so the header figure and the cards cannot disagree, and so the page prints a
