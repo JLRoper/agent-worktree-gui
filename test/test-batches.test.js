@@ -12,7 +12,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { BATCH_COUNT, BOUNDARIES, NO_FORCE_EXIT, batchCommand, planBatches, safeCommand, testFilesOnDisk } from "../tools/test-batches.mjs";
+import { BATCH_COUNT, BOUNDARIES, NO_FORCE_EXIT, batchCommand, noForceExitLine, planBatches, safeCommand, testFilesOnDisk } from "../tools/test-batches.mjs";
 import { ARGV_LIMIT } from "../tools/test-runs.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,4 +134,25 @@ test("package.json declares the four batches, the run-all and the diff's own tes
   assert.equal(typeof scripts["test:batches"], "string", "package.json has no test:batches");
   assert.equal(typeof scripts["test:fast"], "string", "package.json has no test:fast");
   assert.match(scripts["test:fast"], /tools\/test-changed\.mjs/, "test:fast is not the diff's own tests");
+});
+
+// Row 1364: the line describing the no-force-exit set said "the three files" while tools/test-force-exit.mjs held
+// nine, and nothing read that sentence, so it went stale in silence. The count is the set's own size now, and these
+// assertions are what keep a typed number from coming back: each hands the message a set of a DIFFERENT size, so a
+// literal fails here instead of drifting off the list it claims to describe.
+const printedCount = (line) => {
+  const m = /^test:batches - (\d+) test file\(s\) run without --test-force-exit/.exec(line);
+  assert.ok(m, `the no-force-exit line does not read as one: ${line}`);
+  return Number(m[1]);
+};
+
+test("the no-force-exit line prints the set's own size, not a number typed into it", () => {
+  assert.equal(printedCount(noForceExitLine(new Set(["test/a.test.js"]))), 1);
+  const four = new Set(["test/a.test.js", "test/b.test.js", "test/c.test.js", "test/d.test.js"]);
+  assert.equal(printedCount(noForceExitLine(four)), 4);
+  // An entry added, and an entry removed: the printed number follows both with no edit to tools/test-batches.mjs.
+  assert.equal(printedCount(noForceExitLine(new Set([...NO_FORCE_EXIT, "test/an-entry-a-later-row-adds.test.js"]))), NO_FORCE_EXIT.size + 1);
+  assert.equal(printedCount(noForceExitLine(new Set([...NO_FORCE_EXIT].slice(1)))), NO_FORCE_EXIT.size - 1);
+  // And the line a reader actually gets is the real set's size.
+  assert.equal(printedCount(noForceExitLine()), NO_FORCE_EXIT.size, "the default line is not the real set's size");
 });
