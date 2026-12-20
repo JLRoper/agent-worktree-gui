@@ -37,7 +37,7 @@
 <main>
 
 <h1>Row 1300 - the board snapshot drops 2.5 MB of TODO lists and console detail, and the build time does not move</h1>
-<p class="sub">agent-worktree-gui, turnover tree <code>20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code> on base <code>898f7ab7</code>, committing <code>741290ae</code> (the TODO summary) and <code>57469bc5</code> (the job record). Everything below was measured on 2026-12-20 between 04:22Z and 05:15Z: the live panel on port 7331 for the real payload, and two panels booted from ONE copy of the live store for the before and after, so the comparison is not a stopwatch between two boards.</p>
+<p class="sub">agent-worktree-gui, turnover tree <code>20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code> cut from <code>898f7ab7</code>, PR <b>#1406</b>, branch commits <code>e0048117</code> (the TODO summary) and <code>2288b7d7</code> (the job record), rebased onto <code>eae9ae45</code>. Everything below was measured on 2026-12-20 between 04:22Z and 05:15Z: the live panel on port 7331 for the real payload, and two panels booted from ONE copy of the live store for the before and after, so the comparison is not a stopwatch between two boards.</p>
 
 <div class="cards">
   <div class="card"><b>7,435,229</b><span>bytes of <code>/api/state</code> on the live panel before (04:22Z)</span></div>
@@ -177,7 +177,7 @@ after:  418ms, 991ms, 498ms, 418ms, 493ms, 454ms   (the 991 is one descheduled b
 </ul>
 
 <footer>
-  Row 1300, agent-worktree-gui. Measured 2026-12-20 04:22Z-05:15Z on the live panel (port 7331) and on two sandbox panels booted from one copy of <code>~/.wag/state</code>. Commits <code>741290ae</code> and <code>57469bc5</code> on <code>20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code> over <code>898f7ab7</code>. Evidence beside this page in the run's scratch folder: <code>row1300-measure.json</code>, <code>row1300-proof.json</code>, <code>testchanged.log</code>.
+  Row 1300, agent-worktree-gui. Measured 2026-12-20 04:22Z-05:15Z on the live panel (port 7331) and on two sandbox panels booted from one copy of <code>~/.wag/state</code>. PR #1406, branch commits <code>e0048117</code> and <code>2288b7d7</code> on <code>20261219_2320_ASSISTANT-3_boardSnapshot726MbTwoFields285MbSend</code>, cut from <code>898f7ab7</code> and rebased onto <code>eae9ae45</code>. Evidence beside this page in the run's scratch folder: <code>row1300-measure.json</code>, <code>row1300-proof.json</code>, <code>testchanged.log</code>.
 </footer>
 
 </main>
