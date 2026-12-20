@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1323 - the boot-backfill log assertion, measured - 2026-12-20</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--accent); border-color:#4b3a75; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1323 - the boot-backfill log assertion: the test waited on the ledger and asserted on the sentence</h1>
+<p class="sub">agent-worktree-gui <strong>3.35.0</strong>, on the turnover branch <code>20261220_0438_ASSISTANT-3_testChangedReadsRedCleanTreeThroughOne</code>, cut at <code>origin/main</code> = <code>9bba60dc</code>. Measured 2026-12-20 on Node v26.3.0, Windows 11, 16 logical cores, on the machine the panel runs on. Every count, duration and log line below is from a real run on this host. The page is frozen at this version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b>3 of 32</b><span>runs of the unmodified file (4 copies in parallel) that read red, each on both boot-backfill assertions</span></div>
+  <div class="card"><b>2 of 80</b><span>instrumented boots where the discovery scan seeded first, so the boot pass reported "nothing to seed"</span></div>
+  <div class="card"><b>0 to 29 ms</b><span>the gap between the ledger's second record and the summary sentence, over 20 samples</span></div>
+  <div class="card"><b>108 files</b><span>batch 4 at the tool's 8 files at a time, the batch that carries this file: green after the fix (495.8 s)</span></div>
+</div>
+
+<p>The row's shape was right and the file was red for a reason that had nothing to do with how busy the box is, though load is what made it show: the test waited for the LEDGER (a file both seeding passes write) and then asserted on a LOG SENTENCE that only one of them writes, and only after it has finished. The assertion was therefore about an event the test never waited for, and about which of two honest sentences the panel would print.</p>
+
+<h2>1. The subject: two writers, one sentence</h2>
+
+<p><span class="verdict v-fix">mechanism</span> Three facts, each with its line:</p>
+
+<ul>
+  <li><code>server.js:4326</code> <code>seedTreeName</code> writes the ledger entry and logs its own line, tree by tree: <code>server.js:4345</code> logs <code>tree-names: seeded &lt;project&gt;::&lt;name&gt; as it was found</code>. The write happens inside <code>lib/tree-names.js:190</code> <code>seed()</code>, whose <code>save()</code> (<code>lib/tree-names.js:269</code>) is a synchronous temp file plus rename.</li>
+  <li><code>server.js:4356</code> <code>seedTreeNamesAtBoot</code> lists each project once (<code>server.js:4374</code>), yields (<code>server.js:4381</code>), and writes ONE summary sentence after every lane has returned (<code>server.js:4385</code>, <code>server.js:4386</code>). Two forms, and both are true of a healthy panel: <code>N tree(s) had no record and now do</code> when the pass wrote N records itself, or <code>&lt;size&gt; tree(s) on record, nothing to seed at boot</code> when it found them already written.</li>
+  <li>The discovery scan calls the SAME <code>seedTreeName</code>: <code>server.js:1145</code> <code>onWorktreeSeen</code>, "every worktree a listing turns up". And <code>seed()</code> never overwrites: <code>lib/tree-names.js:192</code> returns <code>null</code> when the key exists, so whoever lists first writes the record and the other pass honestly counts zero. The record is identical either way: <code>seeded: true</code>, <code>by: "the panel"</code>, the name it was found with.</li>
+</ul>
+
+<div class="note">
+  <p>So the ledger is written by either pass, while the boot pass's summary is written only after its own <code>git worktree list</code> returns. The test's wait was on the ledger (<code>test/worktree-naming.test.js:649</code> and <code>:689</code>) and its assertion was on the boot pass's sentence (<code>:674</code> and <code>:701</code>). Those are two different events, and one of them is not guaranteed at all.</p>
+</div>
+
+<h2>2. The red, reproduced and quoted</h2>
+
+<p><span class="verdict v-fix">reproduced</span> The unmodified file from <code>HEAD</code> (exported with <code>git archive</code>, never a second worktree), run as four concurrent copies, eight rounds each, 32 runs in all. Three runs read red, every one of them on both boot-backfill assertions and every one with the same sentence at the end of the captured log:</p>
+
+<pre>test at test\worktree-naming.test.js:648:1
+✖ the boot backfill writes down every tree it finds, under the name it was found with (4.1141ms)
+  AssertionError [ERR_ASSERTION]: the boot backfill reports what it wrote
+    expected: /tree-names: \d+ tree\(s\) had no record/
+    operator: 'match'
+
+test at test\worktree-naming.test.js:684:1
+✖ the boot backfill seeds the fleet from `git worktree list`, before any row is scanned (1.7909ms)
+  AssertionError [ERR_ASSERTION]: the boot backfill reported both</pre>
+
+<p>The panel's own log from that run, its last five lines (the dash in the panel's sentence is left out of the quote, not out of the log):</p>
+
+<pre>10:38:45 new worktree detected: .../demo-repo
+10:38:45 tree-names: seeded demo-repo::build-a-project-steward-667552 as it was found
+10:38:45 new worktree detected: .../demo-repo/.worktrees/build-a-project-steward-667552
+10:38:45 tree-names: seeded demo-repo::second-tree-abcdef as it was found
+10:38:45 new worktree detected: .../demo-repo/.worktrees/second-tree-abcdef
+10:38:45 tree-names: 2 tree(s) on record, nothing to seed at boot (0 project(s) hold no worktree)</pre>
+
+<p>Both trees were seeded, both seed lines are there, the ledger holds both records, and the assertion's pattern is absent because the sentence is the other true one. This is not a slow panel and not a lost write: it is the scan's listing returning before the boot pass's. The <code>new worktree detected</code> lines are the scan's own.</p>
+
+<p>To name the writer rather than infer it, a scratch copy of the tree (again <code>git archive</code>) was instrumented to tag the caller in the seed line, and the same fixture was booted 80 times, four boots at a time:</p>
+
+<table>
+  <tr><th>caller in the seed line</th><th>samples</th><th>summary sentence</th></tr>
+  <tr><td><code>[boot]</code></td><td class="ok">78</td><td><code>2 tree(s) had no record and now do</code></td></tr>
+  <tr><td><code>[scan]</code></td><td class="bad">2</td><td><code>2 tree(s) on record, nothing to seed at boot (0 project(s) hold no worktree)</code></td></tr>
+</table>
+
+<p>One of the two scan-first samples, exactly as the instrumented panel wrote it:</p>
+
+<pre>10:30:12 tree-names: seeded [scan@2874ms]  demo-repo::build-a-project-steward-667552 as it was found
+10:30:12 tree-names: seeded [scan@2876ms]  demo-repo::second-tree-abcdef as it was found
+10:30:13 tree-names: 2 tree(s) on record, nothing to seed at boot (0 project(s) hold no worktree)</pre>
+
+<p>2 of 80 is the rate at four boots at a time; the red run above was 3 in 32 at four copies of the file at a time. Both are the same race, and both are why this file could read red inside an 8-way <code>test:changed</code> and green alone.</p>
+
+<h3>The late-arrival half, measured</h3>
+
+<p><span class="verdict v-keep">measured, not the only cause</span> The ledger is written before the sentence by construction, and the same probe timed both: the second record appearing in <code>tree-names.json</code> against the summary sentence arriving in the panel's log, 20 samples across idle and loaded boots. The gap ran from 0 to 29 ms, and the pass's own seeding happened between 432 ms and 5,899 ms after the panel's process start depending on load. That is the window the assertion used to run inside when the boot pass did win: real, small, and enough under 8-way pressure, but it takes second place here. The wrong-sentence case needs no load at all, which is what the 3-in-32 above shows.</p>
+
+<h2>3. The fix</h2>
+
+<p><span class="verdict v-fix">test only</span> <code>test/worktree-naming.test.js</code> gains one helper, <code>bootReport()</code>, and the two log assertions use it:</p>
+
+<ul>
+  <li><strong>It waits for the sentence.</strong> <code>waitFor(() =&gt; BOOT_REPORT.test(panel.log()))</code> is bounded by the same 30 s the file's other waits use. NO timeout was widened anywhere: the wait is on a new event (the sentence), not on a longer duration.</li>
+  <li><strong>It accepts both honest sentences</strong> and reads the count from whichever one arrives: <code>tree-names: (\d+) tree\(s\) (?:had no record and now do|on record, nothing to seed at boot)</code>. In this fixture the number is 2 either way (two trees written by the pass, or two already on record), and the assertion bounds it to 1 or 2 so a pass that saw nothing cannot pass by printing zero.</li>
+  <li><strong>Nothing else changed.</strong> The ledger waits, the records' shape (<code>seeded</code>, <code>by: "the panel"</code>, <code>how</code>, <code>at</code>, <code>namingState</code>), the board row's <code>named.line</code>, the project-checkout exclusion, the rename and the 409 are untouched.</li>
+</ul>
+
+<p>Why accepting the second sentence is not a weakened test: the record the scan writes is the record the boot pass would have written (same <code>seedTreeName</code>, same key, same fields), so no property the test exists to prove is given up. What the test proves is that the fleet the panel found is written down under the names it was found with, by the panel, and that the boot pass accounted for it. What it no longer does is decide which of two honest passes won a race that <code>WorktreeNaming</code> already guards (<code>lib/worktree-naming.js:150</code> awaits the boot pass before deciding anything).</p>
+
+<h2>4. Proof after the fix</h2>
+
+<table>
+  <tr><th>run</th><th>shape</th><th>result</th></tr>
+  <tr><td>file alone, twice</td><td><code>node --test test/worktree-naming.test.js</code></td><td class="ok">17 of 17 pass, 0 fail (15.4 s idle, 37.4 s with four other boots on the box)</td></tr>
+  <tr><td>same loop that produced the red</td><td>4 concurrent copies, 8 rounds each, fixed file</td><td class="ok">32 of 32 runs green, 0 fails</td></tr>
+  <tr><td>batch 4, pre-fix</td><td><code>node tools/test-batches.mjs 4 --concurrency 8</code>, which reached the child as <code>--test-concurrency=0</code> (16 files at a time here)</td><td class="ok">108 files, 454.9 s, exit 0</td></tr>
+  <tr><td>batch 4, post-fix, 8 files at a time</td><td><code>node tools/test-batches.mjs 4</code> (the tool's default)</td><td class="ok">108 files, 495.8 s, exit 0; this file's two boot-backfill cases 4.42 ms and 0.74 ms, both pass</td></tr>
+  <tr><td>batch 4, post-fix, 16 files at a time</td><td><code>node tools/test-batches.mjs 4 --concurrency 8</code> (same flags as the pre-fix run)</td><td class="ok">108 files, 584.5 s, exit 0</td></tr>
+  <tr><td>project gate</td><td><code>npm run test:changed</code></td><td class="ok">17 of 17 pass, 1 batch, 34.6 s, exit 0</td></tr>
+</table>
+
+<p>Honest note on the batch runs: the natural batch red did not reproduce in any of the three, before or after the fix. It took four copies of the file running at once to catch it, 3 times in 32. What would settle a batch-level claim is a batch run whose captured log for this sandbox carries <code>tree-names: 2 tree(s) on record, nothing to seed at boot</code> while the boot pass is the one being asserted on; the red runs above carry exactly that line, at <code>test/worktree-naming.test.js:648</code> and <code>:684</code>.</p>
+
+<p>Found while proving, not fixed because it is another row's file: <code>tools/test-batches.mjs:207</code> calls <code>flag("--concurrency")</code> twice, and the first call splices the flag out of the argument list, so <code>--concurrency N</code> reaches <code>node --test</code> as <code>--test-concurrency=0</code> and the run takes the host's own parallelism instead. The pre-fix batch above is the run that shows it: the row asked for 8 and the tool printed 0.</p>
+
+<h2>5. What would have made this a bad fix</h2>
+
+<ul>
+  <li><strong>Widening the wait.</strong> The file has no fixed sleep around this assertion and the 30 s bound was never touched; a longer wait would have left the wrong-sentence case red forever, at a later minute.</li>
+  <li><strong>Deleting the assertion.</strong> The sentence is the only witness that the boot pass ran at all; it is now waited for and read, not dropped.</li>
+  <li><strong>Accepting any line.</strong> The pattern names both sentences in full and takes the count from the match, so a log with neither (a panel that never seeded) still fails.</li>
+</ul>
+
+<footer>
+  Row 1323. File changed: <code>test/worktree-naming.test.js</code>. Measured on agent-worktree-gui 3.35.0, <code>origin/main</code> = <code>9bba60dc</code>, branch <code>20261220_0438_ASSISTANT-3_testChangedReadsRedCleanTreeThroughOne</code>. The landing carries the next patch number above 3.35.6 and the subject files are identical between <code>9bba60dc</code> and that base, so this page measures the text that landed. Scratch material (the probe, the census and the failing runs) lives outside the repository under the run's temp directory; the page itself is committed with the change.
+</footer>
+
+</main>
+</body>
+</html>

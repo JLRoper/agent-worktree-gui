@@ -43,6 +43,27 @@ async function waitFor(fn, { timeoutMs = 30_000, stepMs = 200, what = "condition
   }
 }
 
+// THE BOOT BACKFILL'S SUMMARY IS AN EVENT, AND IT IS THE LAST ONE. `seedTreeName` writes the ledger and logs
+// its own line inside the pass, tree by tree (server.js); this one sentence is written once, after the last
+// lane has returned. A wait on the ledger is therefore a wait on the EARLIER of the two, and the assertions
+// below are about the later one: under a batch the sentence can still be inside the pass or on the pipe when
+// the assertion runs, so the test used to assert on it before it was written (queue row 1323). Wait for the
+// sentence itself, which is the event the assertion is about.
+//
+// TWO SENTENCES ARE HONEST, and both say the same thing: the fleet this pass found is written down. The pass
+// either wrote N records itself, or it found them already on record because the discovery scan (which calls
+// the same `seedTreeName` for every worktree a listing turns up) listed the project first. The second is not a
+// defect - the record it would have written is byte for byte the one that is there, `seeded` by the panel
+// under the name it was found with - so which pass won that race must not decide this test.
+const BOOT_REPORT = /tree-names: (\d+) tree\(s\) (?:had no record and now do|on record, nothing to seed at boot)/;
+async function bootReport() {
+  await waitFor(() => BOOT_REPORT.test(panel.log()), {
+    timeoutMs: 30_000,
+    what: "the boot backfill's summary line",
+  });
+  return BOOT_REPORT.exec(panel.log());
+}
+
 // A ledger of its own per test: a temp directory, no shared file, no state from a previous case.
 function freshLedger() {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-names-"));
@@ -668,10 +689,17 @@ test("the boot backfill writes down every tree it finds, under the name it was f
   assert.match(String(row.named?.line || ""), /named by the panel/);
 
   // The seeding is the panel's own act, and it says so in the log — a fleet written down by something else
-  // would leave exactly the hole this closes (a tree with no entry reads as one waiting for a name).
+  // would leave exactly the hole this closes (a tree with no entry reads as one waiting for a name). The
+  // summary is read LAST and by its own wait: everything above is about the ledger, this is about the sentence
+  // the pass writes once it has finished writing it (see bootReport).
   const log = panel.log();
   assert.match(log, /tree-names: seeded demo-repo::build-a-project-steward-667552 as it was found/, `the seed is logged\n${log.slice(-1500)}`);
-  assert.match(log, /tree-names: \d+ tree\(s\) had no record/, `the boot backfill reports what it wrote\n${log.slice(-1500)}`);
+  const report = await bootReport();
+  assert.ok(report, `the boot backfill reports the fleet it found\n${panel.log().slice(-1500)}`);
+  // The number is the fleet the pass accounts for: the records it wrote itself, or the ones already on record
+  // when it reported (the ledger holds exactly these two, asserted above). Zero would deny the listing that
+  // produced the seed line just above.
+  assert.ok(Number(report[1]) >= 1 && Number(report[1]) <= 2, `the boot backfill counted the fleet it found (${report[0]})\n${panel.log().slice(-1500)}`);
 
   // The project's own checkout is not a tree the panel names — its name is the folder's — so it is not seeded.
   assert.ok(!trees[`${projectName}::path:${norm(repo())}`], "the checkout at the project path has no naming record");
@@ -698,7 +726,9 @@ test("the boot backfill seeds the fleet from `git worktree list`, before any row
     assert.equal(rec.seeded, true);
     assert.equal(namingState(rec), "named");
   }
-  assert.match(panel.log(), /tree-names: 2 tree\(s\) had no record/, `the boot backfill reported both\n${panel.log().slice(-1500)}`);
+  const report = await bootReport();
+  assert.ok(report, `the boot backfill reported the fleet it found\n${panel.log().slice(-1500)}`);
+  assert.ok(Number(report[1]) >= 1 && Number(report[1]) <= 2, `the boot backfill accounted for the fleet it found (${report[0]})\n${panel.log().slice(-1500)}`);
 });
 
 test("a manual rename moves the tree once, writes the ledger, and settles it for good", async () => {
