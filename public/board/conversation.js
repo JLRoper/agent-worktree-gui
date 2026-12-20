@@ -438,10 +438,22 @@ function conversationHtml(conv) {
   // The pencil rides the cwd line, immediately after the name (see cwdHtml below): the head's control block keeps the
   // other five. Same button, same delegated press — only its place in the card moved.
   const renameBtnHtml = `<button class="btn-rename" data-rename-thread="${esc(thread)}" type="button" title="rename this session — a label for the panel only; the Hermes thread id never changes">\u270e</button>`;
+  // The card's brain control: ONE press, three positions, and it never says a word on its face (queue row 1306). The
+  // glyph carries the position in its ink (off is a quiet glyph, folded is the violet state, auto gets a look of its
+  // own from public/console.css) and the title names the position in one sentence on hover.
+  const thinkModeNow = thinkMode(thread);
+  const thinkTitle =
+    thinkModeNow === "auto"
+      ? "new thoughts open as they arrive; a press turns this session's reasoning off"
+      : thinkModeNow === "folded"
+        ? "this session's reasoning is shown folded to a few lines; a press opens new thoughts as they arrive"
+        : "reasoning is hidden; a press shows this session's reasoning as rows of the console, read from the session store";
+  const thinkBtnHtml =
+    `<button class="btn-think${thinkModeNow === "off" ? "" : " is-on"}${thinkModeNow === "auto" ? " is-auto" : ""}" data-think-thread="${esc(thread)}" type="button" title="${thinkTitle}">🧠</button>`;
   const cardActionsHtml =
     `<span class="job-actions">` +
     `<button class="btn-pin${state.anchorThread === thread ? " is-on" : ""}" data-pin-thread="${esc(thread)}" type="button" title="${state.anchorThread === thread ? "this card holds its place while anything above it grows — click to release" : "pin this card: hold its place on screen while other cards above it grow (one pin at a time)"}">\u{1F4CC}</button>` +
-    `<button class="btn-think${thinkingOn(thread) ? " is-on" : ""}" data-think-thread="${esc(thread)}" type="button" title="${thinkingOn(thread) ? "showing this session's reasoning as rows of the console. click to hide them" : "show this session's reasoning as rows of the console, read from the session store"}">🧠</button>` +
+    thinkBtnHtml +
     `<button class="btn-max" data-max-thread="${esc(thread)}" type="button" title="${maximized ? "shrink this chat back into the list (Esc)" : "expand this chat to fill the window (Esc to close)"}">${maximized ? "\u2921" : "\u2922"}</button>` +
     `<button class="btn-clear-thread" data-clear-thread="${esc(thread)}" type="button" title="forget this agent session — removes its turns and transcript from the panel (the worktree it made stays on disk)">✕</button>` +
     `</span>`;
@@ -1191,7 +1203,10 @@ function conversationSignature(conv) {
     // repaint, and the note would only appear whenever something unrelated forced a rebuild.
     l.pendingSteer ? `s${l.pendingSteer.at || 1}` : "",
     conv.turns.map((x) => `${x.origin ? `o${x.id}` : ""}${x.collected ? "c" : ""}`).join(""),
-    thinkingOn(conv.thread) ? "t" : "-",
+    // The card's POSITION on the reasoning switch, not merely whether it is on: the third position answers true to
+    // thinkingOn like folded does, so an on/off token here would let a press from folded to auto conclude that nothing
+    // changed, take the in-place path, and leave the button drawn in the state it was pressed from.
+    thinkMode(conv.thread),
     // …and the tool-call shape for the same reason, one level up: `toolGroupsOn` decides whether a run of calls in
     // this card is the tallied group or one row each, so a press in Settings (which repaints every conversation)
     // would otherwise conclude nothing changed and leave the console in the shape it was drawn under.
@@ -1512,4 +1527,21 @@ function followTailShow(thread) {
   return state.followTail;
 }
 // ---- end the follow latch
+
+// ---- the brain control's press ---------------------------------------------------------------------------------
+// ONE press walks the card's three positions (public/turns.js cycleThinking), and the press is taken HERE because
+// this file draws the button: a card is rebuilt on every change, so the listener is delegated from the document and
+// bound once, when this script loads. public/index.html loads this file before public/app.js, so this listener is
+// registered first and answers the click first; the two-state branch app.js still carries for the same button runs
+// after it on that click and is answered by cycleThinking's own stamp, so nothing is stopped here and every other
+// listener on the page still sees the press.
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest("[data-think-thread]") : null;
+  if (!btn) return;
+  // A press that was the end of a drag-select is a selection, not a position change (the rule the console's rows use).
+  const picked = document.getSelection ? document.getSelection() : null;
+  if (picked && !picked.isCollapsed && picked.containsNode && picked.containsNode(btn, true)) return;
+  e.preventDefault();
+  cycleThinking(String(btn.dataset.thinkThread || ""), btn.closest(".job[data-thread]"));
+});
 
