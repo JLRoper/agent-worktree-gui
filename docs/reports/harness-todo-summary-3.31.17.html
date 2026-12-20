@@ -26,7 +26,7 @@
 <body>
 <main>
 <h1>Two harness tools counted a field the snapshot stopped sending</h1>
-<p class="prov">Queue row 1311. Frozen against version <b>3.31.17</b> (the base this branch was cut from). Measured in the worktree <code>20261220_0135_ASSISTANT-3_twoHarnessToolsStillCountRowTodoItems</code> on 2026-12-20.</p>
+<p class="prov">Queue row 1311. Frozen against version <b>3.31.17</b>, the base this was measured on. The landing carries a later number, and origin/main touched neither tool, the new test, `server.js` nor `lib/todos.js` between 3.31.17 and it, so the pair below still describes the build that lands. Measured in the worktree <code>20261220_0135_ASSISTANT-3_twoHarnessToolsStillCountRowTodoItems</code> on 2026-12-20.</p>
 
 <h2>The defect</h2>
 <p>Queue row 1300 stopped sending a row's TODO list on every board poll. The row now carries the list's SUMMARY
