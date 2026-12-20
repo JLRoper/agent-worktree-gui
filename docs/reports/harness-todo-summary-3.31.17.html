@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="wtgui-generated" content="2026-12-20, queue row 1311">
+<title>Two harness tools counted a field the snapshot stopped sending - row 1311</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #d8dce3; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 30px 60px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f9; }
+  h2 { font-size: 17px; margin: 30px 0 8px; color: #e8edf4; border-bottom: 1px solid #2a2f38; padding-bottom: 5px; }
+  p { margin: 8px 0; }
+  .prov { color: #9aa4b2; font-size: 13px; margin-bottom: 18px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #1d222a; padding: 1px 5px; border-radius: 4px; font-size: 13px; color: #cfe3ff; }
+  pre { background: #1a1f26; border: 1px solid #2a2f38; border-radius: 6px; padding: 12px 14px; overflow: auto; font-size: 12.5px; color: #c9d4e2; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #262b34; padding: 6px 8px; }
+  th { color: #9aa4b2; font-weight: 600; }
+  .ok { color: #7fd18b; }
+  .warn { color: #e2b45c; }
+  .bad { color: #ef8f8f; }
+</style>
+</head>
+<body>
+<main>
+<h1>Two harness tools counted a field the snapshot stopped sending</h1>
+<p class="prov">Queue row 1311. Frozen against version <b>3.31.17</b> (the base this branch was cut from). Measured in the worktree <code>20261220_0135_ASSISTANT-3_twoHarnessToolsStillCountRowTodoItems</code> on 2026-12-20.</p>
+
+<h2>The defect</h2>
+<p>Queue row 1300 stopped sending a row's TODO list on every board poll. The row now carries the list's SUMMARY
+(<code>server.js</code>:5488 <code>withTodos</code>, :5510 <code>todoRow</code>, :5515) and the items arrive from
+<code>GET /api/todos</code> when a strip is unfolded:</p>
+<pre>{ total, done, dropped, doing, open, nextId, oldest: { id, text, status, owner, by, at, ageMs } | null,
+  proposal, itemsOmitted, journalOmitted, sig }</pre>
+<p>The jobs pane got the same treatment (<code>server.js</code>:6494 <code>boardJob</code>, :6499): <code>completion</code>
+and <code>toolTimings</code> are not sent, the console tail is capped at 40 lines, and <code>linesOmitted</code> says how
+many were left out.</p>
+<p>Two harness tools still read the removed field. Neither failed: <code>(todo.items || []).length</code> on a row with
+no <code>items</code> is <b>0</b>, and a tool that prints 0 prints a number.</p>
+<table>
+<tr><th>Tool</th><th>What it read</th></tr>
+<tr><td><code>tools/verify-stream-delta.mjs</code>:130, :149, :162</td><td><code>row.todo.items.length</code>, twice for the before/after page state and once for the check that the write arrived.</td></tr>
+<tr><td><code>tools/measure-stream-bytes.mjs</code>:357</td><td>Rows whose <code>todo.items</code> was non-empty, reported as <code>board.todos</code>.</td></tr>
+<tr><td><code>tools/measure-stream-bytes.mjs</code>:396-401</td><td>The write target (same predicate) and <code>todo.items[0].id</code> for the note it posts.</td></tr>
+</table>
+<p>A harness that measures zero does not fail, and the next row "improves" a figure by removing work from the
+measurement. Both tools now read what the snapshot sends, and every count they use is asserted to be a number.</p>
+
+<h2>What changed</h2>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>tools/verify-stream-delta.mjs</code>:48</td><td><code>numberAt(value, label)</code>: a count that is not a finite number answers a named failure instead of zero. The page reads (:150, :174) take <code>todo.total</code> and <code>todo.itemsOmitted</code>; the write check (:191-197) asserts both are numbers and that the total rose by one.</td></tr>
+<tr><td><code>tools/measure-stream-bytes.mjs</code>:62</td><td><code>numberField(obj, key, where)</code>: throws with the field's own name when the value is not a number. <code>board.todos</code> (:380) counts rows whose <code>todo.total</code> is above zero; the write target (:418) uses the same field, and the note's id comes from <code>todo.oldest.id</code> (:426), with an ADD when nothing is open (:427-430). The reported route names the op it used (:449).</td></tr>
+<tr><td><code>test/snapshot-summary-shape.test.js</code></td><td>One sandbox panel, seeded state before the boot, and assertions over <code>/api/state</code> itself: <code>itemsOmitted</code> and <code>total</code> as numbers (:173), <code>oldest</code> pinned to the lowest id still open and then shown moving when that item closes (:198-216), the list absent from the row, <code>GET /api/todos</code> returning exactly <code>itemsOmitted</code> items (:186-190), and the job record's 40-line cap with <code>linesOmitted</code> accounting for the rest (:221-228). A second test (:236) reads both harness tools so a revert fails here too.</td></tr>
+</table>
+<p>No card layer, console, collision module, config or server file is touched: <code>git diff --name-only</code> lists
+only the two tools and the new test.</p>
+
+<h2>Before and after, verify-stream-delta</h2>
+<p>Same harness, same sandbox shape (a fresh repository with one linked worktree), 2026-12-20.</p>
+<table>
+<tr><th></th><th>Before (HEAD, 3.31.17)</th><th>After</th></tr>
+<tr><td>checks</td><td>10 run, 9 passed</td><td class="ok">12 run, 12 passed</td></tr>
+<tr><td>the failing check</td><td class="bad">"the row's todo arrived on the page" - <code>{"after":0}</code>, while the write had been accepted ("added #1: delta check")</td><td class="ok">"the write raised the row's todo total by one" - <code>{"before":null,"after":1}</code></td></tr>
+<tr><td>the two new checks</td><td>did not exist</td><td><code>todo.total</code> is a number (1); <code>todo.itemsOmitted</code> is a number (1)</td></tr>
+<tr><td>unchanged checks</td><td colspan="2">lean shape URL, 2 rows / 1 project drawn, 1 delta applied, 0 re-renders, same section node, project and row parity, no page errors - identical values in both runs</td></tr>
+</table>
+
+<h2>Before and after, measure-stream-bytes</h2>
+<p>Both runs boot a sandbox panel from their own tree against the SAME frozen copy of the live state
+(<code>--live</code> pointed at one copy, read-only) with <code>--seconds 8 --writes</code>, so the board is the same
+board the reader's panel has. Before is the tool at HEAD (3.31.17) run from a <code>git archive</code> export; after is
+this branch.</p>
+<table>
+<tr><th>Figure</th><th>Before</th><th>After</th><th>Why it moved</th></tr>
+<tr><td><code>board.todos</code></td><td class="bad">0</td><td class="ok">310</td><td>The field, not the board: the store holds 2,615 lists carrying 13,562 items, and 403 rows on this board carry at least one. 0 was <code>todo.items</code> being absent.</td></tr>
+<tr><td><code>write</code></td><td class="bad">null</td><td class="ok"><code>POST /api/todos {op:note}</code>, row <code>ai-development-factory</code>, item 2, ok</td><td>The broken predicate found no target, so the write half skipped itself without a word. It now lands on the oldest open item and measures the push it causes: 106 frames, 544,141 B on the lean shape, of which one delta snapshot of 142,014 B.</td></tr>
+<tr><td><code>board.projects</code> / <code>rows</code> / <code>jobs</code></td><td>132 / 404 / 70</td><td>132 / 403 / 70</td><td>Board churn between two sandbox scans, not this change: one row more or less out of 404.</td></tr>
+<tr><td><code>stateBytes</code></td><td>2,926,175</td><td>2,840,915</td><td>Board churn (<code>-85,260 B</code>, -2.9%). Both builds send row 1300's summary, so this is NOT a figure this change moved.</td></tr>
+<tr><td><code>boardBytes</code></td><td>2,260,494</td><td>2,261,720</td><td>Same: <code>+1,226 B</code> (+0.05%), board churn.</td></tr>
+<tr><td>classic vs lean, one window</td><td>5,659,826 B vs 3,446,035 B (110 frames)</td><td>5,953,138 B vs 3,700,375 B (157 frames)</td><td>Not a like-for-like pair: the after run made a real write (106 frames the before run never produced) and the stub turn emitted 44 jobline frames instead of 35. Within one run the comparison the tool exists for holds its character: <code>-39.1%</code> before, <code>-37.8%</code> after.</td></tr>
+</table>
+<p>Read the first two rows as the repair, and the rest as the board: nothing here is a regression, and nothing dropped
+because work was removed from the measurement.</p>
+
+<h2>Failing by name, proved</h2>
+<table>
+<tr><th>Mutation</th><th>What the tool did</th></tr>
+<tr><td><code>tools/measure-stream-bytes.mjs</code> pointed at <code>todo.totals</code></td><td class="bad">exit 1: <code>row.todo.totals is absent, not a number: the snapshot's shape moved, and this tool would have measured zero under the wrong name</code></td></tr>
+<tr><td><code>tools/verify-stream-delta.mjs</code> reading <code>todo.totals</code> in both page reads</td><td class="bad">10/12 checks, exit 1: <code>FAIL the row's todo.total is a number - "todo.total is absent, not a number: the snapshot's shape moved, and a harness that reads it blind measures zero"</code>, and the total check failed with the same sentence</td></tr>
+<tr><td><code>itemsOmitted</code> renamed on the row (server.js, restored afterwards)</td><td class="bad">the new test failed: <code>AssertionError: row.todo.itemsOmitted is a NUMBER</code></td></tr>
+<tr><td><code>linesOmitted</code> renamed on the job record (server.js, restored afterwards)</td><td class="bad">the new test failed: <code>AssertionError: job.linesOmitted is a NUMBER</code></td></tr>
+</table>
+<p>After the restores, <code>server.js</code> is byte-identical to the base and <code>git status</code> lists only the two
+tools and the new test.</p>
+
+<h2>The test is inside test:changed</h2>
+<p><code>npm run test:changed -- --list</code> selects it by name, and the run is green in 6.9 s:</p>
+<pre>test/snapshot-summary-shape.test.js  (names tools/measure-stream-bytes.mjs)
+ℹ tests 2  ℹ pass 2  ℹ fail 0
+test:changed - 1 file(s), 1 batch, 6.9s, exit 0</pre>
+<p>The name rule is what puts it in the set: the test names both harness files, so an edit to either one selects the
+file that pins the shape they read. The panel is booted once per run, and the sandbox board coming up is 6.6 s of the
+6.9 s the file takes.</p>
+
+<h2>What this report does not claim</h2>
+<p>It does not re-measure row 1300's payload saving: both builds in the pair above send the summary, so the saving is
+already in both. The only figures this row changes are the two that were reading a removed field.</p>
+</main>
+</body>
+</html>

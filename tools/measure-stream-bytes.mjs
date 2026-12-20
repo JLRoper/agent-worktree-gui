@@ -25,6 +25,12 @@
 // Nothing here touches the live panel: the sandbox binds its own port, reads a copy of the state, and its gateway is
 // a stub on another free port. The projects it scans are the real ones (read-only git), so the board is the real
 // board - the same 185 projects, rows, todos and collisions the reader's panel has.
+//
+// THE ROW'S TODO LIST IS NOT IN THE SNAPSHOT (queue row 1300): the row carries its SUMMARY - `total`, the counts, the
+// oldest open item and `itemsOmitted` - and the items arrive from GET /api/todos when a strip is unfolded. This tool
+// used to count `todo.items`, which is `undefined` after that cut, so `board.todos` read 0 on a board carrying 2,615
+// lists and the write half found no target and skipped itself: two figures that "improved" by measuring nothing.
+// Every count below is read through `numberField`, which names the field and stops when it is not a number.
 import { existsSync, mkdirSync, readFileSync, copyFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -48,6 +54,18 @@ const SANDBOX = path.resolve(opt("--dir", path.join(os.tmpdir(), "wag", `stream-
 const DO_WRITES = flag("--writes");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r1 = (n) => Math.round(n * 10) / 10;
+
+// A FIGURE READ FROM A FIELD THAT NO LONGER EXISTS IS ZERO, NOT A FAILURE. The snapshot's row carries its TODO list as
+// a SUMMARY (server.js withTodos/todoRow): counting anything under a name the summary does not use answers undefined,
+// which prints as 0 and reads as an improvement. Every number this tool takes goes through here, so a rename stops the
+// run with the field's name in the message instead.
+function numberField(obj, key, where) {
+  const value = obj && typeof obj === "object" ? obj[key] : undefined;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  throw new Error(
+    `${where}.${key} is ${value === undefined ? "absent" : JSON.stringify(value)}, not a number: the snapshot's shape moved, and this tool would have measured zero under the wrong name`,
+  );
+}
 
 // The state files worth copying: the panes the board draws (todos, collisions, reviews, descriptions, names,
 // initiatives, waves, locks, deliverables) and the job records. Not restart.json or the watcher records - those are
@@ -350,11 +368,16 @@ const main = async () => {
   const base = started.base;
   const boot = await waitForBoot(base);
   const panel = await fetch(`${base}/api/state`).then((r) => r.json());
+  const boardRows = (panel.projects || []).flatMap((p) => (p.worktrees || []).map((w) => ({ project: p.name, row: w })));
+  // A tree with no list carries no `todo` field at all: that is a fact about the board, not a missing field. A row
+  // that DOES carry one must answer `total` with a number, checked here once so both figures below read a proven field.
+  const todoRows = boardRows.filter((x) => x.row.todo);
+  for (const x of todoRows) numberField(x.row.todo, "total", `row ${x.project} ${x.row.path}: row.todo`);
   const board = {
     projects: (panel.projects || []).length,
-    rows: (panel.projects || []).reduce((n, p) => n + (p.worktrees || []).length, 0),
+    rows: boardRows.length,
     jobs: (panel.jobs || []).length,
-    todos: (panel.projects || []).reduce((n, p) => n + (p.worktrees || []).filter((w) => w.todo && (w.todo.items || []).length).length, 0),
+    todos: todoRows.filter((x) => x.row.todo.total > 0).length,
     stateBytes: Buffer.byteLength(JSON.stringify(panel), "utf8"),
     boardBytes: Buffer.byteLength(JSON.stringify(await fetch(`${base}/api/board`).then((r) => r.json())), "utf8"),
   };
@@ -388,20 +411,27 @@ const main = async () => {
   const leanOut = summarise(lean, SECONDS);
 
   // ONE write, through the panel's own route, measured the same way on both shapes: this is the push a todo edit
-  // causes. The row is the first one the board carries a todo item for, so the write changes a real row.
+  // causes. The row is the first one the board carries items for - `total` above zero, the summary's own count - so
+  // the write changes a real row.
   let write = null;
   if (DO_WRITES) {
-    const target = (panel.projects || [])
-      .flatMap((p) => (p.worktrees || []).map((w) => ({ project: p.name, row: w })))
-      .find((x) => x.row.todo && (x.row.todo.items || []).length);
+    const target = boardRows.find((x) => x.row.todo && numberField(x.row.todo, "total", `row ${x.project} ${x.row.path}: row.todo`) > 0);
     if (target) {
       const before = { classic: classic.chunks.length, lean: lean.chunks.length };
       const beforeBytes = { classic: classicOut.totalBytes, lean: leanOut.totalBytes };
-      const item = target.row.todo.items[0];
+      // The write lands on the OLDEST OPEN item the summary names; a list whose items are all done names none, and
+      // then the write is an ADD, which moves the same counts. The item's own record is no longer in the snapshot, so
+      // the id comes from `oldest`, and a `oldest` that is not a number stops here by name.
+      const oldest = target.row.todo.oldest;
+      const oldestId = oldest == null ? null : numberField(oldest, "id", `row ${target.row.path}: row.todo.oldest`);
+      const body =
+        oldestId === null
+          ? { op: "add", project: target.project, path: target.row.path, text: "measured by tools/measure-stream-bytes.mjs" }
+          : { op: "note", project: target.project, path: target.row.path, id: oldestId, note: "measured by tools/measure-stream-bytes.mjs" };
       const res = await fetch(`${base}/api/todos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "note", project: target.project, path: target.row.path, id: item.id, note: "measured by tools/measure-stream-bytes.mjs" }),
+        body: JSON.stringify(body),
       });
       const answer = await res.json().catch(() => ({}));
       await sleep(1200);
@@ -416,10 +446,10 @@ const main = async () => {
         };
       };
       write = {
-        route: "POST /api/todos {op:note}",
+        route: `POST /api/todos {op:${body.op}}`,
         ok: Boolean(answer.ok),
         row: `${target.project} ${target.row.path}`,
-        item: item.id,
+        item: oldestId,
         classic: pick(classic),
         lean: pick(lean),
         snapshotsBefore: before,
