@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Row 1309 - the bugs chip rides only the open project card</h1>
-<p class="sub">agent-worktree-gui 3.34.0, commit <code>de090c49</code> (the chip change), landed at <code>e01d93c9</code> on <code>20261220_0143_ASSISTANT-3_bugsChipDrawsOnlyExpandedProjectCard</code>, measured 2026-12-20. The page is frozen at the tree it measured: a later main is a new report.</p>
+<p class="sub">agent-worktree-gui 3.34.0, chip change <code>a598b9af</code>, version bump <code>947a6aa5</code>, on <code>20261220_0143_ASSISTANT-3_bugsChipDrawsOnlyExpandedProjectCard</code> rebased onto main <code>3.32.18</code> (<code>e6eb1212</code>), re-measured 2026-12-20. The page is frozen at the tree it measured: a later main is a new report.</p>
 
 <div class="cards">
   <div class="card"><b>0</b><span>chips on a folded card</span></div>
@@ -105,16 +105,23 @@ The selector is the whole claim; the counts are <code>querySelectorAll</code> an
   <li><b>Does a header total sum the chips?</b> No. <code>bugOpenTotal()</code> (<code>public/board/bugs-page.js:57</code>) sums <code>bugState().counts</code>, the store's own answer, so the header's badge is the same number whether a card is folded or open. Folding a card now removes a chip, not a count.</li>
 </ul>
 
-<h2>Gates run</h2>
+<h2>Gates run, on the rebased tree</h2>
 <table>
   <tr><th>Command</th><th>Answer</th></tr>
-  <tr><td><code>npm run test:changed</code></td><td class="ok">15 files, 179 tests, 0 failed, 18.1 s (exit 0)</td></tr>
-  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+  <tr><td><code>node --test</code> over the 15 files that name <code>public/board/bugs.js</code> or <code>public/board/project-order.js</code></td><td class="ok">179 tests, 179 pass, 0 fail, 28.4 s (exit 0)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="bad">167 checks, 14 failed, and the same 14 fail in a clean <code>git archive origin/main</code> of 3.32.18: inherited, none of them naming a bugs chip</td></tr>
   <tr><td><code>node --test test/bugs-fold-chip.test.js</code></td><td class="ok">5 tests, 5 pass, 0 fail (one of them the Chromium case)</td></tr>
+  <tr><td><code>node docs/reports/bugs-chip-expanded-card-3.34.0/prove.mjs</code></td><td class="ok">15 checks, 15 pass, 0 fail (the four counts below, re-taken after the rebase)</td></tr>
   <tr><td><code>npm run verify:bugs-slice</code></td><td class="bad">fails, and it is expected to: see below</td></tr>
 </table>
-<p class="muted">The full suite was not run: the row's brief says never the full suite, and the project's own gate for this surface is
-<code>test:changed</code> plus <code>verify:row-chips</code>. The 390 width was not measured for the new placement.</p>
+<p class="muted"><code>npm run test:changed</code> was started and cancelled at 600 s: the version bump names <code>package.json</code>, which pulls 58 files
+into its set, and the run was still going when the call's ceiling hit. The 15-file set above is the same tool's answer for the two source
+files this row changed, run directly. The full suite was not run.</p>
+<p><b>Which gate carries the claim.</b> No <code>verify:*</code> gate covers the project card's bugs chip: <code>npm run verify:row-chips</code> measures the
+worktree row's chips, its collision diamond and its verdict bar, and it holds no assertion about a project card at all. The real-DOM gate that
+does carry the folded-shows-no-chip claim is <code>test/bugs-fold-chip.test.js</code> (its browser case is the one at line 182), which
+<code>test:changed</code> selects because it names both source files; this page's own <code>prove.mjs</code> is the second, and it is what produced
+the table above. The claim was not moved into a new <code>verify:</code> tool, because inventing a gate is not what the row asked for.</p>
 
 <h2 class="bad">One gate now contradicts this row, and it was not touched</h2>
 <p><code>tools/verify-bugs-slice.mjs</code> is a harness tool, and the row's brief puts the harness tools in other live rows' hands, so this
