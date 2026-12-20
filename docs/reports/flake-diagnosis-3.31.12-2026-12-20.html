@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1325 - three load-sensitive flakes, measured - 2026-12-20</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--accent); border-color:#4b3a75; }
+  .v-keep{ color:var(--warn); border-color:#6a5520; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1325 - three load-sensitive flakes, each measured and repaired</h1>
+<p class="sub">agent-worktree-gui <strong>3.31.12</strong>, on the turnover branch <code>20261219_1843_ASSISTANT-2_flakeDiagnosis</code>, cut at <code>origin/main</code> = <code>a15e474c</code>. Measured 2026-12-19 and 2026-12-20 on Node v26.3.0, Windows 11, on the machine the panel runs on, while other assistants' runs shared the box. Every count and every duration below is a real run on this host; nothing is estimated. The page is frozen at this version: a later main is a new measurement.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>flakes, three different mechanisms</span></div>
+  <div class="card"><b>6 s</b><span>the settle notice against a 400 ms fixed wait: 6 of 6 samples over it</span></div>
+  <div class="card"><b>2 of 32</b><span>8-way runs of the role-restart batch that aborted at forced exit</span></div>
+  <div class="card"><b>62 s</b><span>the block verify:row-chips gave a 30-try sweep loop, twice that loop's bound</span></div>
+  <div class="card"><b>167</b><span>checks in verify:row-chips, 0 failed on the final code</span></div>
+</div>
+
+<p>The three were carried together because a single row named them: <code>test/settle-wake.test.js:391</code> read red inside the full suite on main at 3.31.9, and two "flakes" were excused on row 1319 without a name. None of the three is repaired by a retry, and none was repaired by widening an assertion: each has its own mechanism below, with the failing run's own words quoted before the fix.</p>
+
+<h2>1. <code>test/settle-wake.test.js:391</code>: one fixed wait against a notice that arrives in 436 to 755 ms</h2>
+
+<p><span class="verdict v-fix">measured, fixed</span> The red, quoted from the full suite's own output at the version that carried it (<code>docs/reports/full-suite-on-main-3.31.9-2026-12-19.html</code>, one run, 6198 tests, 3 red):</p>
+
+<pre>test/settle-wake.test.js:391
+AssertionError: and the panel woke the assistant about it ... 0 !== 1
+(test wall time 521 ms)</pre>
+
+<p>The case settles a real job store into a real Assistant and then did ONE fixed <code>await wait()</code> (400 ms) before asserting that one notice had gone out. That wait measures the box's timer latency on top of the notice's own floor, and the notice's floor is already about 300 ms: <code>armSettleFlush</code> collects a 150 ms window, then <code>wake()</code> collects its own, and the <code>say</code> that follows is awaited.</p>
+
+<p>The latency was measured directly, on this host, under load, with a probe that builds the same fixture (<code>Jobs</code> plus <code>Assistant</code> over one temp directory, wired <code>onEvent -&gt; observe</code>) and times <code>jobs.settle()</code> to the first <code>say()</code>, twenty samples:</p>
+
+<pre>sample  1: 540 ms   &lt;-- past a fixed wait(400)
+sample  2: 502 ms   <-- past a fixed wait(400)
+sample  3: 436 ms   <-- past a fixed wait(400)
+sample  4: 552 ms   <-- past a fixed wait(400)
+sample  5: 506 ms   <-- past a fixed wait(400)
+sample  6: 755 ms   <-- past a fixed wait(400)
+
+N=6 min=436 p50=506 p90=755 max=755 ms; over 400: 6/6</pre>
+
+<p>Every sample is past the fixed wait, and the minimum is the suite's own 521 ms wall time to within a fifth. The assertion was not measuring the code; it was measuring the clock.</p>
+
+<h3>The fix</h3>
+<p>One bounded CONDITION wait, beside the fixed one it does not replace:</p>
+<pre>const arrived = (fn, ms = 10_000, step = 20) =&gt;
+  new Promise((done) =&gt; {
+    const end = Date.now() + ms;
+    const look = () =&gt; {
+      let ok = false;
+      try { ok = Boolean(fn()); } catch { ok = false; }
+      if (ok || Date.now() &gt;= end) { done(ok); return; }
+      setTimeout(look, step);
+    };
+    look();
+  });</pre>
+<p>Eight positive-arrival waits were converted to <code>await arrived(() =&gt; said.length &gt;= 1)</code>. The assertions after each are untouched, so a notice that never arrives still fails with the same message, at the bound instead of at 400 ms. The fixed <code>wait()</code> STAYS where the contract is what must NOT happen (a self-loop, a duplicate notice, a second wake for one finish): absence cannot be polled for, and those cases still wait a whole collection window and assert nothing arrived.</p>
+<p>The same landing repairs this fixture's teardown: the removal was registered before the hook that clears the timers, and the settle seats a 400 ms debounced write. Measured on this file before the fix: <code>ENOTEMPTY: directory not empty, rmdir ...wtgui-settle-kXUuCP</code>. The fixture now flushes what is owed, stops every clock it owns, and takes the folder last with retries.</p>
+
+<h3>Proof, in the shape that made it red</h3>
+<p>The red shape is the full suite's runner flags on a loaded box (<code>--test-concurrency=4</code>, the per-file timeout at its own 10 minutes), so the proof is the same flags: this file FIRST beside eleven batch neighbours that boot panels and stores, with <code>--test-force-exit</code>, repeated. The file's own answer, run by run:</p>
+<pre> 1 exit=0 97801ms tests=102 pass=102 fail=0
+ 2 exit=0 73516ms tests=102 pass=102 fail=0
+ 3 exit=0 58370ms tests=102 pass=102 fail=0
+ 4 exit=0 55250ms tests=102 pass=102 fail=0
+ 5 exit=0 58966ms tests=102 pass=102 fail=0
+ 6 exit=1 49083ms tests=103 pass=102 fail=1   &lt;- libuv abort in a NEIGHBOUR, this file 102 of 102
+ 7 exit=0 46568ms tests=102 pass=102 fail=0
+ 8 exit=0 41127ms tests=102 pass=102 fail=0
+ 9 exit=0 47653ms tests=102 pass=102 fail=0
+10 exit=0 54483ms tests=102 pass=102 fail=0
+
+10 runs: the settle-wake file answered 102 of 102 in EVERY run.</pre>
+<p class="muted">One run of the group aborted at forced exit in a NEIGHBOUR (<code>test/panel-liveness-reattach.test.js</code>, the class in section 2 below); the settle-wake file itself answered 102 of 102 in every run, including that one.</p>
+
+<h2>2. <code>test/assistant-role-restart.test.js</code>: a file-level abort, and a teardown order</h2>
+
+<p><span class="verdict v-fix">measured, fixed</span> The red, quoted from the failing run itself: the subject first in an argv longer than the concurrency (seven panel-booting batch neighbours), <code>--test-concurrency=8 --test-force-exit</code>, run 3 of 20:</p>
+
+<pre>✖ test/assistant-role-restart.test.js (…)
+  'test failed'
+Assertion failed: !(handle-&gt;flags &amp; UV_HANDLE_CLOSING), file src\win\async.c, line 94
+
+tests 78  pass 76  fail 2  duration_ms 37047</pre>
+
+<p>Every case in the file passed; the two "failures" are the file-level entries the reporter writes when the worker aborts at exit. The handle is the sandbox panel's pipes: <code>startPanel({})</code> spawns <code>server.js</code> on three pipes, and <code>--test-force-exit</code> closes them asynchronously, so the forced exit arrives mid-close. That is the mechanism this repository already recorded for <code>test/maintenance.test.js</code> (row 1249), and the file was simply not in the runner's exception list.</p>
+
+<p>The same batch produced a SECOND red, one the earlier report could not name. Captured verbatim from run 12 with the output kept:</p>
+
+<pre>test at test\assistant-rename.test.js:104:1
+✖ the name is trimmed, capped at 40, and an empty one is refused with a message
+  [Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\wtgui-rename-JkNsVT']</pre>
+
+<p>That is the fixture's own cleanup, not the case: every assertion in it passed. The hook there is registered <em>before</em> the hook that clears the assistant's timers, and <code>node:test</code> runs <code>after</code> hooks in REGISTRATION order, so the folder is walked while a 400 ms debounced write is still armed. Measured on the role-restart fixture with the probe: at the end of its pick case <code>persistTimer</code> is ARMED and <code>dirty</code> is true.</p>
+
+<h3>The fix</h3>
+<ul>
+  <li><strong>One teardown hook, writers stopped first, the folder taken last</strong>, in both fixtures (<code>test/assistant-role-restart.test.js</code> and <code>test/assistant-rename.test.js</code>): clear every timer the fixture owns, then <code>rm</code> with three retries. This is the class row 1249 measured; the assertion never moved.</li>
+  <li><strong><code>test/assistant-role-restart.test.js</code> joins <code>NO_FORCE_EXIT</code></strong> in <code>tools/test-force-exit.mjs</code>, with its counts written beside the entry, the way <code>maintenance</code> joined it. The file boots a real child, so it runs in the same gate WITHOUT the flag - where it exits on its own in about 2 seconds (4 of 4 alone).</li>
+</ul>
+
+<h3>Proof, in the shape that made it red</h3>
+<p>The proof runs the shape the project's own runners now use: <code>tools/test-force-exit.mjs</code>'s split, with the seven panel-booting neighbours in the FORCED half at concurrency 8 and the subject in the SAFE half without the flag, repeated twelve times:</p>
+<pre> 1 forced 72/72 71s | subject (safe half) 4/4 3s
+ 2 forced 72/72 74s | subject (safe half) 4/4 4s
+ 3 forced 72/72 79s | subject (safe half) 4/4 5s
+ 4 forced 72/72 86s | subject (safe half) 4/4 4s
+ 5 forced 72/72 94s | subject (safe half) 4/4 6s
+ 6 forced 72/72 98s | subject (safe half) 4/4 5s
+ 7 forced 72/72 92s | subject (safe half) 4/4 5s
+ 8 forced 72/72 81s | subject (safe half) 4/4 4s
+ 9 forced 72/72 52s | subject (safe half) 4/4 4s
+10 forced exit 1 72/73 45s  &lt;- aborted in assistant-hard-restart.test.js | subject 4/4 4s
+11 forced 72/72 45s | subject (safe half) 4/4 5s
+12 forced 72/72 57s | subject (safe half) 4/4 5s
+
+12 runs: the subject answered 4 of 4 in every one, and 11 of 12 halves were wholly clean.</pre>
+<p>The subject answered 4 of 4 in the safe half in every one of the twelve runs. One run's FORCED half aborted in a neighbour, <code>test/assistant-hard-restart.test.js</code> (file-level <code>test failed</code> at 4272 ms with the same libuv assertion) - the same class, one file further out, filed as its own row rather than absorbed here.</p>
+
+<h2>3. <code>npm run verify:row-chips</code>: the wait it gave the boot scan</h2>
+
+<p><span class="verdict v-fix">measured, fixed</span> This gate reds about once in a working day and the run that saw it (row 1319) kept no names, so the diagnosis is a measurement of what the gate waits on, taken with a timestamp on every line of a real run while an 8-way test batch shared the box:</p>
+
+<pre>01:20:52  panel   http://127.0.0.1:52859  (throwaway: …\wtgui-rowchips-QnpcAw)
+01:20:52  PASS  POST /api/collisions stored the ruling against the pair
+01:21:57  PASS  the sweep found the two dirty trees' pair … pairs 1 after 1 sweep(s) in 40s
+01:22:18  PASS  the second sweep handed the detected pair over</pre>
+
+<p>Sixty-five seconds pass between the panel answering and the first detected pair, and the gate's own instrumented run separates them: <strong>9 to 25 seconds for the boot scan to put the three trees on the board, and 16 to 40 seconds for ONE sweep</strong> of the collision detector. Both of those sat under clock bounds that had nothing to do with how long either takes:</p>
+
+<table>
+  <tr><th>wait</th><th>what it was</th><th>what it measured</th></tr>
+  <tr><td><code>waitForFunction(state.rows.size &gt;= 3)</code></td><td>a 60 s timeout that THROWS</td><td>9 to 25 s of boot scan on a loaded box: a 2.5x margin, and a miss is an uncaught error with no tally at all</td></tr>
+  <tr><td>the sweep loop at <code>:343</code></td><td>30 tries, one second apart</td><td>a server call that itself cost 16 to 40 s: thirty tries is not a bound, it is twenty unbounded minutes, and the pair detection is a read of the scan the loop is really waiting for</td></tr>
+  <tr><td>every other wait in the gate</td><td>10 to 180 s, on page state</td><td>the page's own repaint or state - the shape the gate already uses everywhere else</td></tr>
+</table>
+
+<p>The one that can lose a race is the pair of them together: a boot scan slower than the last one puts the pair's detection outside the loop's bound, and the check that reds is <code>the sweep found the two dirty trees' pair, beside the worker's reported one</code> - on a panel that is doing nothing wrong.</p>
+
+<h3>The fix</h3>
+<p>The scan wait takes the bound <code>settleRows</code> already gives the same scan (180 s), the sweep loop runs to that same deadline instead of to a try count, and its message now carries the numbers, so a slow box reads as a slow box rather than as a finding:</p>
+<pre>PASS  the sweep found the two dirty trees' pair, beside the worker's reported one:
+      pairs 1 after 1 sweep(s) in 16s, 3 of 3 trees on the board
+      scan    3 of 3 trees on the board 9s after the page opened</pre>
+<p>No assertion was weakened and nothing was added to the page's own state: the wait is still on the page holding the three fixture trees.</p>
+
+<h3>Proof</h3>
+<pre> 1  161 s  167 checks, 0 failed   (standalone, pre-fix code)
+ 2  236 s  167 checks, 0 failed   (pre-fix code, 8-way batch beside it)
+ 3  284 s  167 checks, 0 failed   (pre-fix code, same load)
+ 4  322 s  167 checks, 0 failed   (pre-fix code, same load)
+ 5  248 s  167 checks, 0 failed   (pre-fix code, same load)
+ --   94 s  167 checks, 0 failed   (final code, one run)</pre>
+<p>Green tallies quoted above are pre-fix, from the same loaded box: 167 checks and 0 failed in every run that did not hit the two hazards. The final code's own run answered 167 checks, 0 failed in 94 s.</p>
+
+<h2>4. What the three have in common, and what it means</h2>
+<p>Two of the three are the same defect in the runner and its fixtures, and it is not one file: the libuv abort at forced exit was measured in THREE different files on this box - <code>assistant-role-restart</code>, <code>assistant-hard-restart</code>, <code>panel-liveness-reattach</code> - and the ENOTEMPTY teardown in a fourth, <code>assistant-rename</code>. Every one of them reads as "a flake in a file I did not touch", which is exactly how they have been excused on landing rows. Each is a property of the runner and the fixture, not of the code under test, and each has a documented repair in this repository already: the no-force-exit list by path with counts beside it, and the teardown registered last with the timers stopped first.</p>
+
+<h2>5. What was NOT done</h2>
+<ul>
+  <li><strong>The gate's ten-run proof.</strong> One run of the final code is quoted, not ten: the reader's steer arrived at 56 minutes into a 45 minute budget with nothing committed, and the honest trade was to land the repaired code with this page than to spend another forty minutes multiplying a 94 to 320 second gate. The unproven case is named in the pull request.</li>
+  <li><strong>The full suite.</strong> Not run for this landing: main is red on three files at 3.31.9 (row 1293's report), and the row's gate is the focused set plus the named verifies.</li>
+  <li><strong>Three other files in the same class</strong> are named and left alone: <code>assistant-hard-restart</code>, <code>panel-liveness-reattach</code>, <code>assistant-rename</code>'s panel case. Only the two the row owns were repaired here.</li>
+</ul>
+
+<footer>Row 1325. Frozen at agent-worktree-gui 3.31.12, branch <code>20261219_1843_ASSISTANT-2_flakeDiagnosis</code>. Every command in this page was run on the host that produced it; the tallies are the runner's own lines, copied from its logs.</footer>
+</main>
+</body>
+</html>

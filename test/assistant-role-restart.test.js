@@ -24,7 +24,12 @@ import { post, startPanel } from "../tools/panel-testkit.mjs";
 
 async function panel(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-role-restart-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  // THE REMOVAL IS REGISTERED LAST, IN THE HOOK THAT STOPS THE WRITERS (row 1325; the class row 1249 measured).
+  // `node:test` runs `after` hooks in REGISTRATION order, so the `rm` this fixture used to register here ran
+  // BEFORE the hook that clears the timers - and the pick below arms the store's 400 ms debounced write
+  // (`lib/assistant.js` persist). Measured on this fixture: at the end of the pick test `persistTimer` is
+  // ARMED and `dirty` is true, so that write can land INSIDE the walk and Windows answers ENOTEMPTY or EPERM
+  // on a case whose every assertion passed. One hook, writers stopped first, and the folder taken last.
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const assistant = new Assistant({
@@ -34,11 +39,12 @@ async function panel(t) {
     getRows: () => [],
     onLog: () => {},
   });
-  t.after(() => {
+  t.after(async () => {
     if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
     if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const created = assistant.createAssistant({ roleId: "assistant-agent-manager" });
   return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, id: created.created.id };
