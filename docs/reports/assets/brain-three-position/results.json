@@ -1,5 +1,5 @@
 {
-  "tree": "C:\\ProjectDevelopment\\agent-worktree-gui\\.worktrees\\20261220_0041_ASSISTANT-3_brainButtonBecomesThreeWayCycleOffFolded",
+  "tree": "this checkout, package.json 3.32.0",
   "checks": [
     {
       "name": "the still-thinking mark appears in the console while reasoning arrives",
@@ -240,7 +240,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -272,7 +272,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading.thinking · running 0s"
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading.thinking · running 0s"
     },
     "openGrowth": {
       "frames": 74,
@@ -289,7 +289,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -327,7 +327,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md · running 0s"
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md · running 0s"
     },
     "twoThoughts": {
       "found": true,
@@ -336,7 +336,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -380,7 +380,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back;thinking · running 0s"
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back;thinking · running 0s"
     },
     "lidReached": {
       "rowH": 69,
@@ -410,7 +410,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -454,7 +454,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on screen. Line five is hidden until the reader presses the row. Line six is hidden too. Line seven ends the thought.📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.thinking · running 0s"
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on screen. Line five is hidden until the reader presses the row. Line six is hidden too. Line seven ends the thought.📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.thinking · running 0s"
     },
     "buttonFolded": {
       "found": true,
@@ -632,7 +632,7 @@
     "captures": [
       {
         "name": "1-folded-card",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\1-folded-card.png",
+        "file": "docs/reports/assets/brain-three-position/1-folded-card.png",
         "clip": {
           "x": 65,
           "y": 313,
@@ -658,7 +658,7 @@
       },
       {
         "name": "1-folded-button",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\1-folded-button.png",
+        "file": "docs/reports/assets/brain-three-position/1-folded-button.png",
         "box": {
           "x": 1440,
           "y": 312,
@@ -668,7 +668,7 @@
       },
       {
         "name": "2-auto-nothing-new",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\2-auto-nothing-new.png",
+        "file": "docs/reports/assets/brain-three-position/2-auto-nothing-new.png",
         "clip": {
           "x": 65,
           "y": 313,
@@ -694,7 +694,7 @@
       },
       {
         "name": "2-auto-button",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\2-auto-button.png",
+        "file": "docs/reports/assets/brain-three-position/2-auto-button.png",
         "box": {
           "x": 1440,
           "y": 312,
@@ -704,7 +704,7 @@
       },
       {
         "name": "3-auto-new-thought-open-older-folded",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\3-auto-new-thought-open-older-folded.png",
+        "file": "docs/reports/assets/brain-three-position/3-auto-new-thought-open-older-folded.png",
         "clip": {
           "x": 65,
           "y": 234,
@@ -730,7 +730,7 @@
       },
       {
         "name": "4-hand-collapsed-newest",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\4-hand-collapsed-newest.png",
+        "file": "docs/reports/assets/brain-three-position/4-hand-collapsed-newest.png",
         "clip": {
           "x": 65,
           "y": 234,
@@ -756,7 +756,7 @@
       },
       {
         "name": "5-next-thought-open-collapsed-stays-shut",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\5-next-thought-open-collapsed-stays-shut.png",
+        "file": "docs/reports/assets/brain-three-position/5-next-thought-open-collapsed-stays-shut.png",
         "clip": {
           "x": 65,
           "y": 228,
@@ -782,7 +782,7 @@
       },
       {
         "name": "6-off-card",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\6-off-card.png",
+        "file": "docs/reports/assets/brain-three-position/6-off-card.png",
         "clip": {
           "x": 65,
           "y": 398,
@@ -808,7 +808,7 @@
       },
       {
         "name": "6-off-button",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\6-off-button.png",
+        "file": "docs/reports/assets/brain-three-position/6-off-button.png",
         "box": {
           "x": 1440,
           "y": 397,
@@ -818,7 +818,7 @@
       },
       {
         "name": "7-folded-again",
-        "file": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\039a7e43\\run4\\7-folded-again.png",
+        "file": "docs/reports/assets/brain-three-position/7-folded-again.png",
         "clip": {
           "x": 65,
           "y": 228,
@@ -870,7 +870,7 @@
       {
         "kind": "dim",
         "at": 1797748239000,
-        "text": "⇢ workspace C:/Users/roper/AppData/Local"
+        "text": "⇢ workspace <fixture>"
       },
       {
         "kind": "init",
@@ -956,7 +956,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -1036,7 +1036,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line."
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line."
     },
     "reloaded": {
       "found": true,
@@ -1045,7 +1045,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -1131,7 +1131,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line.⇢ result ready for review: The fixture's heading is Title and the body is one line."
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line.⇢ result ready for review: The fixture's heading is Title and the body is one line."
     },
     "narrow": {
       "found": true,
@@ -1140,7 +1140,7 @@
           "kind": "dim",
           "lid": "2",
           "think": false,
-          "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguard"
+          "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguard"
         },
         {
           "kind": "dim",
@@ -1226,7 +1226,7 @@
         "client": 1440,
         "scroll": 1440
       },
-      "text": "⇢ workspace C:/Users/roper/AppData/Local/Temp/wtgui-thinking-stream-T3ESU7/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line.⇢ result ready for review: The fixture's heading is Title and the body is one line."
+      "text": "⇢ workspace <fixture>/rootA/proj — included in the prompt as a tool-directory safeguardan event from the gateway arrived after 0.0sFirst, read the fixture: one file, one heading. The row is clipped at four lines of the console's own leading, so this thought is longer than that on purpose. Line three says the same thing again, so the scrollHeight is measurably past the clip. Line four is still on....📖read_filedocs/a.md0.21s▸read_file · docs/a.md3 lines# Titlebody lineThe read came back; the heading is what the answer needs.🔎search_filesdocs/b.md0.18s▸search_files output1 lineb.md: one lineThe first call answered; the second question is what the answer needs.🔎search_filesdocs0.12s▸search_files output1 line1 fileNothing else in the folder, so the heading is the whole answer.The fixture's heading is Title and the body is one line.⇢ result ready for review: The fixture's heading is Title and the body is one line."
     }
   },
   "errors": [],
