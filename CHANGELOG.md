@@ -4,16 +4,68 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.32.18 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.34.4 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1236 releases from v0.1.0 (2026-10-20) to v3.32.18 (2026-12-20), 4272 commits between the tags. Every release is anchored by an
+1239 releases from v0.1.0 (2026-10-20) to v3.34.4 (2026-12-20), 4285 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.34.4 — 2026-12-20 · 4 commits
+
+[`3757837`](https://github.com/JLRoper/agent-worktree-gui/commit/37578372ff093db52cd11ef96306e0b241823dbc) · [compare v3.34.3...v3.34.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.3...v3.34.4)
+
+### Fixed
+
+- fix(queue-card): the price total is the meta line's first chip, and its colour carries the price warning (row 1301) ([`f2389a6`](https://github.com/JLRoper/agent-worktree-gui/commit/f2389a612480ecf5a9f5c04bb0bdbc6e7abf4cf9))
+
+### Docs & tests
+
+- docs: row 1301 stops at its claim - the price limit is a setting in four files it does not hold (row 1301) ([`8bd392f`](https://github.com/JLRoper/agent-worktree-gui/commit/8bd392fd21299365025dc83f514a684b6a2bec0f))
+- docs(report): row 1301 measured - the price total as the meta line's first chip, its three bands, and the card's height before and after ([`b0654fa`](https://github.com/JLRoper/agent-worktree-gui/commit/b0654fab07105cda589a9fe4fecc1fea62c20bbb))
+
+### Other
+
+- chore: 3.34.4 - the version this landing carries ([`3757837`](https://github.com/JLRoper/agent-worktree-gui/commit/37578372ff093db52cd11ef96306e0b241823dbc))
+
+## v3.34.3 — 2026-12-20 · 5 commits
+
+[`b87ee7c`](https://github.com/JLRoper/agent-worktree-gui/commit/b87ee7cd08e79f0ea62e51f6041ae8ead6357f7d) · [compare v3.34.0...v3.34.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.0...v3.34.3)
+
+### Fixed
+
+- fix(review-lane): the collision lane reads the book's verdict, not the state (row 1316) ([`29342c7`](https://github.com/JLRoper/agent-worktree-gui/commit/29342c7bcbaf2660c428fcd12700201ecc7dafa5))
+
+### Docs & tests
+
+- docs(reports): the bugs chip report at the version it lands as (row 1309) ([`f3b23ae`](https://github.com/JLRoper/agent-worktree-gui/commit/f3b23aec36aa4b8ef39944d4b197fcd11602bdae))
+- docs(board): the bugs chip slot's comment names the chip it follows (row 1309) ([`bf99b7c`](https://github.com/JLRoper/agent-worktree-gui/commit/bf99b7cffb9c5510fbc5c038cac2a20b578ced07))
+- docs(reports): the bugs chip page at the tree that lands, re-measured after the rebase (row 1309) ([`473d0a5`](https://github.com/JLRoper/agent-worktree-gui/commit/473d0a5608189ac09c04c30fbed72be9b5b7bcbb))
+
+### Other
+
+- chore: 3.34.3 - the version this landing carries ([`b87ee7c`](https://github.com/JLRoper/agent-worktree-gui/commit/b87ee7cd08e79f0ea62e51f6041ae8ead6357f7d))
+
+## v3.34.0 — 2026-12-20 · 4 commits
+
+[`6c0f885`](https://github.com/JLRoper/agent-worktree-gui/commit/6c0f885e29e87c6e353c102da157ff0bacc251bb) · [compare v3.32.18...v3.34.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.18...v3.34.0)
+
+### Added
+
+- feat(board): the bugs chip rides only the open project card, beside rules and board (row 1309) ([`79c7a32`](https://github.com/JLRoper/agent-worktree-gui/commit/79c7a32a9e7858d9ee4069a99ff7e3d96e24ecfe))
+
+### Docs & tests
+
+- docs: render the changelog - 1236 releases ([`e6eb121`](https://github.com/JLRoper/agent-worktree-gui/commit/e6eb121204787232cc087bda41df3c4f2a7f4f97))
+- docs(reports): the bugs chip on the open card, measured on the live page (row 1309) ([`66debb2`](https://github.com/JLRoper/agent-worktree-gui/commit/66debb241d6e0cc20e2bdcb7264938b71c64eec1))
+
+### Other
+
+- chore: 3.34.0 - the version this landing carries ([`6c0f885`](https://github.com/JLRoper/agent-worktree-gui/commit/6c0f885e29e87c6e353c102da157ff0bacc251bb))
 
 ## v3.32.18 — 2026-12-20 · 2 commits
 
