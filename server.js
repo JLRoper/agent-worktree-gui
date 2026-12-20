@@ -576,6 +576,27 @@ function taskPriceLimitUsdFrom(value) {
   return Math.min(TASK_PRICE_LIMIT_USD_MAX, Math.round(n * 100) / 100);
 }
 
+// THE REASONING ROWS' OWN SIDE MARGIN (queue row 1308). Until this key existed the inset of a thinking row WAS the
+// console text side margin (--con-side, 10px) and nothing else, so a reader could not set the reasoning apart from the
+// output under it: moving the console's text moved every line with it. This module OWNS the number and its stated
+// default; the page writes it as one CSS variable (public/settings.js) and the stylesheet reads that variable with
+// today's console margin as the fallback (public/console.css).
+//
+// THE DEFAULT IS 10, which is the console text side margin the row has always taken, so a panel that never touches this
+// row draws exactly what it drew before the row existed. For that same default the page writes NO variable at all, so
+// the row keeps following Console text side margin - a reader who widened that margin keeps their thoughts in step with
+// their text - and 0 runs the thought to the console's own edge. A value that is present but unreadable falls back to
+// the DEFAULT rather than to 0, for the same reason the price limit does: a typo must never flatten the reasoning into
+// the console's frame.
+const CON_THOUGHT_SIDE_DEFAULT = 10;
+const CON_THOUGHT_SIDE_MAX = 60;
+function conThoughtSideFrom(value) {
+  if (value === undefined || value === null || value === "") return CON_THOUGHT_SIDE_DEFAULT;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return CON_THOUGHT_SIDE_DEFAULT;
+  return Math.min(CON_THOUGHT_SIDE_MAX, Math.round(n));
+}
+
 // How long a parent the reader collapsed stays a decision about everything under it before the page writes every
 // card inside into its remembered fold set (Settings → Board → Collapse cascade). 0 disables the cascade. An
 // unreadable value falls back to the DEFAULT rather than to 0, for the same reason the age threshold does: a typo
@@ -807,6 +828,10 @@ async function loadConfig() {
   // limit at all, which the card draws neutral. The same normaliser the save route uses, so the number in force after a
   // restart is the number the route stored.
   cfg.taskPriceLimitUsd = taskPriceLimitUsdFrom(cfg.taskPriceLimitUsd);
+  // The reasoning rows' own side margin, in px (Settings > Display). An absent key keeps today's ten, which is the
+  // console text side margin the thoughts have always taken. The same normaliser the save route uses, so the number in
+  // force after a restart is the number the route stored.
+  cfg.conThoughtSide = conThoughtSideFrom(cfg.conThoughtSide);
   // THE TWO LIVE-TREE CAPS (Settings > Board). The compiled numbers are the defaults; a stored value in config.json is
   // the reader's own. A hand-edited value that is not a whole number in range falls back to the default rather than to
   // 0, for the same reason the age threshold does: a typo must never stop every cut, and it must never remove the cap.
@@ -4118,6 +4143,12 @@ const settingsOut = () => ({
   // 0 means NO limit: the chip then draws NEUTRAL and its hover says nothing is limited. The default is 10
   // (TASK_PRICE_LIMIT_USD_DEFAULT), which is what every card coloured against before this setting existed.
   taskPriceLimitUsd: config.taskPriceLimitUsd,
+  // THE REASONING ROWS' OWN SIDE MARGIN (queue row 1308), in px: the inset a thinking row keeps inside the console's
+  // box. It travels with every snapshot for the same reason the price limit does: a tab opened before the reader moved
+  // it has to draw the same row, and the applier that writes the CSS variable runs on this payload
+  // (public/settings.js applySnapshotPanes). 10 is the default and is the console text side margin the reasoning rows
+  // have always taken, so a panel that never saves this key draws exactly what it drew before the row existed.
+  conThoughtSide: config.conThoughtSide,
   hideOlderDaysIgnored: config.hideOlderDaysIgnored === true,
   // The two live-tree caps a SPAWN is refused on (Settings > Board). They travel with every snapshot for the same
   // reason the collapse cascade does: the page paints the numbers and says which cap would refuse a cut, and a tab
@@ -4284,7 +4315,7 @@ PREFIX_MOUNTS.push({
     dropBoardText,
     pushKindOf, setProjectPushSetting, setRepoPushSetting,
     readScanRootsBody, scanRootsOut, applyScanRoots,
-    chartTopCountFrom, collapseAfterSecondsFrom, taskPriceLimitUsdFrom, rebuildPool,
+    chartTopCountFrom, collapseAfterSecondsFrom, taskPriceLimitUsdFrom, conThoughtSideFrom, rebuildPool,
     CONFIG_PATH, HERE, DEFAULT_SCAN_ROOT,
     sendJson, readBody, authorised,
   }),

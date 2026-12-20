@@ -438,6 +438,11 @@ function applySnapshotPanes(data) {
   // has to show the number the cards are coloured against. It is not painted from app.js's boot block because
   // public/app.js is a LANE this row shares, and this hook reaches the same first paint (`applySnapshotPanes`).
   paintTaskPriceLimitSetting();
+  // The reasoning rows' own side margin (queue row 1308) rides the same payload and takes the same hook: the CSS
+  // variable is written here, so a tab that opened before the reader moved the number draws the same inset, and a
+  // hand-edited config.json reaches the page on the first snapshot after a reload.
+  applyConThoughtSide();
+  paintConThoughtSideSetting();
   // The folders list is drawn from `settings`, which every snapshot carries: repaint only when the list actually
   // moved (a settings write in another tab, a hand-edited config), so a board ticking every few seconds does not
   // rebuild the rows — or stat the folders — for nothing.
@@ -965,6 +970,10 @@ function applySettings(settings) {
   // The task card's price limit (queue row 1322) rides the same snapshot and the same event: a save in another tab, or a
   // hand-edited config the panel re-broadcasts, has to move this box and recolour every open card without a reload.
   paintTaskPriceLimitSetting();
+  // The reasoning rows' own side margin (queue row 1308) rides the same event for the same reason: a save in another
+  // tab, or a hand-edited config the panel re-broadcasts, has to move the drawn inset on this one without a reload.
+  applyConThoughtSide();
+  paintConThoughtSideSetting();
   // The two live-tree caps ride the same snapshot: a save in another tab, or a hand-edited config the panel
   // re-broadcasts, must move the boxes on this one without a reload.
   paintTreeCapSettings();
@@ -1073,3 +1082,96 @@ async function saveTaskPriceLimitSetting(value) {
 }
 
 $("task-price-limit")?.addEventListener("change", (e) => void saveTaskPriceLimitSetting(e.target.value));
+
+// ---- the reasoning rows' own side margin (queue row 1308) -------------------------------------------------------
+//
+// The inset a thinking block keeps inside the console's box. Until this row existed it WAS the console text side margin
+// (--con-side, 10px) and nothing else, so a reader who wanted the reasoning set apart from the output under it had to
+// move every line in the console. The number is a PANEL setting: it lives in this panel's config.json
+// (POST /api/settings/con-thought-side), so it survives a restart and applies to every browser, and the stylesheet reads
+// it as one CSS variable with today's console margin as the fallback (public/console.css), so nothing here draws a
+// margin of its own.
+//
+// TEN MEANS "FOLLOW THE CONSOLE". Ten px is the default and is exactly the inset the thoughts take today, so at ten this
+// applier writes NO variable at all: the row keeps resolving to Console text side margin, which is what a reader who
+// widened that margin expects of reasoning they never set apart. Any other value is written as the variable, counted
+// from the console's edge the same way, and 0 runs the thought out to that edge.
+const CON_THOUGHT_SIDE_DEFAULT = 10;
+const CON_THOUGHT_SIDE_MAX = 60;
+const CON_THOUGHT_SIDE_VAR = "--con-thought-side";
+
+function conThoughtSideStored() {
+  const raw = state.settings?.conThoughtSide;
+  if (raw === null || raw === "" || raw === undefined) return CON_THOUGHT_SIDE_DEFAULT;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.min(CON_THOUGHT_SIDE_MAX, Math.round(n)) : CON_THOUGHT_SIDE_DEFAULT;
+}
+
+// The one writer of the variable. `removeProperty` for the default is the whole of "no change for anyone who never
+// touches it": an absent property is what the row's own fallback chain reads as "the console's margin".
+function applyConThoughtSide(px = conThoughtSideStored()) {
+  const n = Number(px);
+  const v = Number.isFinite(n) && n >= 0 ? Math.min(CON_THOUGHT_SIDE_MAX, Math.round(n)) : CON_THOUGHT_SIDE_DEFAULT;
+  const root = document.documentElement;
+  if (v === CON_THOUGHT_SIDE_DEFAULT) root.style.removeProperty(CON_THOUGHT_SIDE_VAR);
+  else root.style.setProperty(CON_THOUGHT_SIDE_VAR, `${v}px`);
+  return v;
+}
+
+// The box shows the store, never what a half-typed keystroke left in it: a clamp lands on the save, not on a keystroke.
+function paintConThoughtSideSetting() {
+  const input = $("con-thought-side");
+  if (!input || document.activeElement === input) return;
+  const stored = String(conThoughtSideStored());
+  if (String(input.value) !== stored) input.value = stored;
+}
+
+// A save REPAINTS from the number the route answers with rather than from what was typed, so the box and the drawn
+// margin cannot disagree after a refusal.
+async function saveConThoughtSide(value) {
+  const raw = String(value ?? "").trim();
+  const px = raw === "" ? CON_THOUGHT_SIDE_DEFAULT : Number(raw);
+  if (!Number.isInteger(px) || px < 0 || px > CON_THOUGHT_SIDE_MAX) {
+    showBanner(`thought side margin: ${JSON.stringify(raw)} is not a whole number of px from 0 to ${CON_THOUGHT_SIDE_MAX}`);
+    applyConThoughtSide();
+    paintConThoughtSideSetting();
+    return;
+  }
+  try {
+    const r = await apiFetch(
+      "/api/settings/con-thought-side",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ px }),
+      },
+      { timeoutMs: 10000 },
+    );
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    state.settings.conThoughtSide = Number.isFinite(Number(d.px)) ? Number(d.px) : px;
+    applyConThoughtSide(state.settings.conThoughtSide);
+    paintConThoughtSideSetting();
+    showBanner(
+      state.settings.conThoughtSide === CON_THOUGHT_SIDE_DEFAULT
+        ? "thought side margin: default - the reasoning follows the console's text margin"
+        : `thought side margin: ${state.settings.conThoughtSide}px, the reasoning rows only`,
+    );
+  } catch (err) {
+    applyConThoughtSide();
+    paintConThoughtSideSetting();
+    showBanner(`thought side margin: ${String((err && err.message) || err)}`);
+  }
+}
+
+// Back to the default THROUGH THE ROUTE, so the store says default rather than the page only looking as if it does.
+function resetConThoughtSide() {
+  return saveConThoughtSide(CON_THOUGHT_SIDE_DEFAULT);
+}
+
+$("con-thought-side")?.addEventListener("input", (e) => applyConThoughtSide(e.target.value));
+$("con-thought-side")?.addEventListener("change", (e) => void saveConThoughtSide(e.target.value));
+// THE CARD'S OWN "use defaults" PRESS RESETS THE REASONING TOO: this row stands among the card's margins, so the one
+// press under them puts all of them back rather than all but one. The listener is added here rather than in app.js's
+// own handler so nothing of the card's seven moves.
+$("cmd-look-reset")?.addEventListener("click", () => void resetConThoughtSide());

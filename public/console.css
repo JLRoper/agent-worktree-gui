@@ -480,6 +480,14 @@ body.is-out-gripping * { cursor: nwse-resize; }
 .jl-think.think-row { position: relative; display: block; cursor: pointer; padding-right: 92px; border-radius: 2px; }
 .jl-think.think-row:hover { background: rgba(157, 180, 208, .05); }
 .jl-think.think-row:focus-visible { outline: 1px solid #55407a; outline-offset: 1px; }
+/* The reasoning rows' OWN side margin (Settings > Display, "Thought side margin", queue row 1308): the inset a thought
+   keeps inside the console's box. It is counted from the console's edge the same way "Console text side margin" counts
+   the rest of its text, so the row's own margin is the DIFFERENCE between the two - the console's box already spends
+   --con-side as its padding, and a thought that added its number instead would stack the two. An unset
+   --con-thought-side resolves to the console's text margin through the fallback, which is the 0px this row has always
+   drawn (the settings applier writes no property for its default, public/settings.js); 0 in the row runs the thought
+   out to the box's edge, and the copy button's 92px reservation above is unchanged by either. */
+.jl-think.think-row { margin-left: calc(var(--con-thought-side, var(--con-side, 10px)) - var(--con-side, 10px)); margin-right: calc(var(--con-thought-side, var(--con-side, 10px)) - var(--con-side, 10px)); }
 .jl-think .think-text { display: block; max-height: calc(1em * var(--con-row-space, 1.5) * 4); overflow: hidden; }
 .jl-think.think-row.is-open .think-text { max-height: none; }
 /* The measuring surface a FOLDED row's four-line cut is found on (thinkLidCut/thinkProbe in
