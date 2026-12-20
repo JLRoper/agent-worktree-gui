@@ -53,8 +53,10 @@
 //                        bullets), refreshClock (the refresh journal's wall clock) and detailHtml, the whole
 //                        tr.detail block: merge state, description, TODO, liveness, the agent slots and the idle
 //                        sessions the row offers to revive
-//   the TODO strip       TODO_GLYPH, todoAge, todoOldest, todoLine, todoPeekFor, repaintTodoBlock and todoBlockHtml:
-//                        folded it reads the oldest open item, unfolded every item with its facts and its controls
+//   the TODO strip       TODO_GLYPH, todoAge, todoOldest, todoLine, todoItemsOf, todoJournalOf, todoPeekFor,
+//                        repaintTodoBlock and todoBlockHtml: folded it reads the oldest open item (the row's own
+//                        `oldest` from the snapshot, or the items when the page holds them), unfolded every item with
+//                        its facts and its controls - the items themselves read per worktree by app.js loadTodoList
 //   the refresh offer    refreshOfferHtml, paintRefreshOffer, paintRefreshOffers and clearRefreshOffer: the card the
 //                        row's own refresh opens, placed under its row and repainted after a project rebuild
 //   the two chips        resultChipHtml, collisionDiamondHtml, rowChipInner, toggleRowChip, paintRowChipMarkers and
@@ -2677,15 +2679,37 @@ function todoAge(ms) {
   return `${Math.round(h / 24)}d`;
 }
 
-// The oldest incomplete item, from the row's own copy. The SAME rule the server applies (lib/todos.js `oldestOpen`),
-// restated here because the folded line must not need a round trip — and because the harness can drive it directly.
+// The oldest incomplete item. From the row's own list when the page holds it (a strip that has been unfolded, so the
+// read has landed), and otherwise from the row's `oldest` - the server's own answer to the same question, computed by
+// lib/todos.js `oldestOpen` over the list the snapshot no longer carries (queue row 1300). One rule, two carriers, so
+// the folded line never needs a round trip: it draws the same item either way.
 function todoOldest(todo) {
+  const items = todo?.items || [];
+  if (!items.length) return todo?.oldest || null;
   let best = null;
-  for (const item of todo?.items || []) {
+  for (const item of items) {
     if (item.status !== "todo" && item.status !== "doing") continue;
     if (!best || Number(item.id) < Number(best.id)) best = item;
   }
   return best;
+}
+
+// The list a strip draws: the row's own items when the page holds them, else the ones the per-worktree read brought
+// (state.todoFull, filled by app.js loadTodoList when the reader unfolds the strip). Empty until that read lands.
+function todoItemsOf(key) {
+  const own = state.rows.get(key)?.todo?.items;
+  if (Array.isArray(own) && own.length) return own;
+  const read = state.todoFull && state.todoFull.get(key);
+  return read && Array.isArray(read.items) ? read.items : [];
+}
+
+// The journal the unfolded strip quotes, from the same two carriers: the row's own copy when it still has one, else
+// the read's. Newest last, exactly as the store keeps it.
+function todoJournalOf(key) {
+  const own = state.rows.get(key)?.todo?.journal;
+  if (Array.isArray(own) && own.length) return own;
+  const read = state.todoFull && state.todoFull.get(key);
+  return read && Array.isArray(read.journal) ? read.journal : [];
 }
 
 // One item as one line: its id (the number every agent is told to write), its glyph, its words, and who and how long.
@@ -2737,11 +2761,16 @@ function repaintTodoBlock(key) {
 
 function todoBlockHtml(row, key) {
   const todo = row.todo;
-  if (!todo || !(todo.items || []).length) return "";
+  if (!todo) return "";
+  // THE LIST ITSELF ARRIVES ON UNFOLD (queue row 1300). The snapshot carries the counts and the oldest open item; the
+  // items and the journal come from GET /api/todos when the strip is opened (app.js loadTodoList). Both are read here
+  // through the same pair of helpers the rest of the strip uses, so a page holding a full row draws exactly as before.
+  const items = todoItemsOf(key);
+  const total = Number(todo.total) || (Array.isArray(todo.items) ? todo.items.length : 0) || items.length;
+  if (total <= 0) return "";
   const open = state.todoOpen.has(key);
   const oldest = todoOldest(todo);
   const done = Number(todo.done) || 0;
-  const total = Number(todo.total) || (todo.items || []).length;
   const count = `${done}/${total}`;
   // The folded line: the count, then the OLDEST item still open. With nothing open it says so rather than showing the
   // last thing that moved.
@@ -2749,8 +2778,8 @@ function todoBlockHtml(row, key) {
     ? todoLine(oldest)
     : `nothing open — ${done}/${total} done${todo.dropped ? `, ${todo.dropped} dropped` : ""}`;
   const draft = state.todoDraft && state.todoDraft.key === key ? state.todoDraft : null;
-  const itemHtml = (todo.items || [])
-    .map((item) => {
+  const itemHtml = items.length
+    ? items.map((item) => {
       const editing = draft && draft.id === item.id;
       const glyph = TODO_GLYPH[item.status] || "?";
       // The facts under this item are a disclosure of its OWN: folded unless the reader opened this item, and the key
@@ -2800,8 +2829,11 @@ function todoBlockHtml(row, key) {
         ${factsHtml}
       </li>`;
     })
-    .join("");
-  const journal = (todo.journal || [])
+    .join("")
+    : // The strip is open and the read is still in flight: say so in the list's own place rather than drawing an empty
+      // block that reads as "this tree has no items".
+      `<li class="todo-item todo-loading dim">reading this worktree's list…</li>`;
+  const journal = todoJournalOf(key)
     .slice(-6)
     .map((j) => `<li>${esc(`${j.by || "?"} ${j.op || ""}${j.id ? ` #${j.id}` : ""}${j.text ? `: ${j.text}` : ""}`)}</li>`)
     .join("");
