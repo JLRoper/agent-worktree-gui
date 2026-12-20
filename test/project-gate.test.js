@@ -598,6 +598,14 @@ test("a save lands in config.json, reads back out of the route, and rides the ne
 
     assert.equal((await get("?project=nope")).status, 404);
   } finally {
+    // STOP THE PANEL, THEN WAIT FOR IT, THEN REMOVE THE SANDBOX. The assertions above all pass against a live
+    // panel; what fails is the walk below. `boot()` unrefs its child, so nothing here guarantees the server has
+    // exited, and a panel still inside this directory - or a `git` it spawned with its cwd in `repos/` - holds a
+    // handle the walk cannot delete, which surfaces as `EPERM ... rm` on the DIRECTORY (row 1323). `stop()` is the
+    // door that waits: it closes the child, waits for its exit, sweeps the sandbox's own process pids, and (for
+    // `keep: false`) removes the tree itself with retries. The rmSync stays as the belt for a stop that answered
+    // without removing anything.
+    await panel.stop();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 });
