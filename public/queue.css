@@ -181,11 +181,18 @@
    one row of chips rather than a chip and a figure. THE COLOUR IS THE WARNING (row 1301): green under half the limit,
    amber from half up to it, red at or over it, in the three colours the panel's own pills already use (`blocks.css`'s
    `.pill.pill-running`, `.pill.pill-notrunning` and `.pill.pill-notrunning.is-failed`), so no new palette is invented
-   for it. The limit itself is TASK_PRICE_LIMIT_USD in public/board/queue-row.js. */
+   for it. THE LIMIT IS A SETTING SINCE ROW 1322 (`taskPriceLimitUsd`, read from the settings payload where the band is
+   decided in public/board/queue-row.js), and a limit of 0 or empty is NO limit: that fourth state has its own rule
+   below, in the panel's neutral grey rather than either warning colour. */
 .as-qpane .as-task-tally { flex: none; align-self: center; font-family: var(--mono); font-size: 9px; line-height: 1.3; color: #c9c29a; background: #22201a; border: 1px solid #4a4430; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
 .as-qpane .as-task-tally.is-under { color: #7ee787; background: var(--green-bg); border-color: #1f4a2a; }
 .as-qpane .as-task-tally.is-close { color: #f0c674; background: var(--amber-bg); border-color: #4d3d12; }
 .as-qpane .as-task-tally.is-over { color: #ff9c94; background: var(--red-bg); border-color: #57262a; }
+/* NO LIMIT IS A STATE (queue row 1322), not a missing colour. A limit of zero or empty means nothing is measured, so
+   the chip is drawn in the panel's own NEUTRAL grey - `--dim` ink on `--panel-2` with a `--line` border, the three
+   tokens this sheet already carries - never the red of a breach and never the green of a safe one. The hover sentence
+   is what says so in words; the colour only has to stop claiming either verdict. */
+.as-qpane .as-task-tally.is-unlimited { color: var(--dim); background: var(--panel-2); border-color: var(--line); }
 .as-qpane .as-task-meta { margin: 0; gap: 0 8px; font-size: 10px; color: var(--dim); }
 .as-qpane .as-task-pipeline { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 4px; }
 /* THE INITIATIVE AND PIPELINE CHIPS ride the meta line now (queue row 1009), after the run budget. They travel as

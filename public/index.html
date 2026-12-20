@@ -666,6 +666,13 @@
 
       <div class="settings-group" id="settings-panel-cards" data-settings-group="cards" role="tabpanel" aria-labelledby="settings-tab-cards" hidden>
 
+        <label class="settings-row" for="task-price-limit" title="The price a task card's total is coloured against - the figure the warning on the queue card's first chip is about. A task's total is the sum of its sessions' own recorded costs, never a rate computed by the card: green under half this limit, amber from half up to it, red at or over it. 10 dollars is the default, which is what the card coloured against before this setting existed, so nothing changes until you set it. ZERO OR EMPTY MEANS NO LIMIT: the total is still drawn, in the panel's neutral grey, and its hover says nothing is limited - never the red of a breach and never the green of a safe one. A card with nothing priced still draws no chip at all. Saved in this panel's config.json, so it applies to every browser and survives a restart.">
+          <span>Task price limit <span class="settings-info">ⓘ</span></span>
+          <input id="task-price-limit" type="number" inputmode="decimal" step="0.01" min="0" max="100000">
+          <span class="settings-unit mono">USD</span>
+        </label>
+        <div class="settings-preview mono" id="task-price-limit-preview">…</div>
+
         <label class="settings-row" for="show-thinking" title="The agent's own reasoning, read from its session store, as dim rows of the turn's console in the order it happened - one row per assistant message, clipped to a few lines until you press it. It is 1-2 KB a block, which is why it is off by default. The brain button on a card turns it on for that one session, and that choice wins over this switch.">
           <span>Show thinking <span class="settings-info">ⓘ</span></span>
           <input id="show-thinking" type="checkbox">

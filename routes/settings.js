@@ -35,6 +35,7 @@
 //   POST /api/settings/chart-top          {count} - how many trees a project's chart draws before its arrow.
 //   POST /api/settings/tree-caps          {perAssistant?, perBranch?} - the live-tree caps a SPAWN is refused on.
 //   POST /api/settings/collapse-after     {seconds} - how long a collapsed parent keeps its children's folds.
+//   POST /api/settings/task-price-limit  {usd} - the price a task card's total is warned against; 0 or empty is NO limit.
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
 //   POST /api/settings/columns            {hidden} - which of the chart's columns are not drawn.
@@ -120,6 +121,7 @@ export function createSettingsRoutes({
   applyScanRoots,
   chartTopCountFrom,
   collapseAfterSecondsFrom,
+  taskPriceLimitUsdFrom,
   rebuildPool,
   CONFIG_PATH,
   HERE,
@@ -133,7 +135,7 @@ export function createSettingsRoutes({
   const functions = {
     getConfig, broadcast, snapshot, settingsOut, log, patchPanelConfig, pushKindOf, setProjectPushSetting,
     setRepoPushSetting, readScanRootsBody, scanRootsOut, applyScanRoots, chartTopCountFrom,
-    collapseAfterSecondsFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
+    collapseAfterSecondsFrom, taskPriceLimitUsdFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
   };
   for (const [name, fn] of Object.entries(functions)) {
     if (typeof fn !== "function") throw new Error(`createSettingsRoutes needs ${name} from the composition root`);
@@ -792,6 +794,54 @@ export function createSettingsRoutes({
       dropBoardText();
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, seconds, settings: settingsOut() });
+      return true;
+    }
+
+    // THE TASK CARD'S PRICE LIMIT (queue row 1322). The card's total is coloured against this number, and until this
+    // route existed the number was a constant in the renderer, so a reader could not calibrate a warning that fires at a
+    // fixed figure. Ten dollars is the DEFAULT (TASK_PRICE_LIMIT_USD_DEFAULT, server.js), which is what the card did
+    // before this row, so a panel that never saves this route behaves exactly as it did.
+    //
+    // ZERO OR EMPTY IS NO LIMIT, and it is stored as 0 rather than as an absence: the card still draws its total, in the
+    // neutral colour, and its hover says nothing is limited. Storing the reader's 0 is what makes the next boot read the
+    // DECISION instead of falling back to the default.
+    //
+    // Everything else that is not a number of dollars at or above 0 is REFUSED BY NAME before anything is written. The
+    // route does not lean on the boot normaliser's default for a bad value: a typo in this box must never quietly switch
+    // the warning back on at ten dollars while the reader believes they set something else.
+    if (route === "/api/settings/task-price-limit" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      if (body.usd === undefined) {
+        sendJson(res, 400, { error: "pass usd (the price limit in dollars; 0 or an empty value means NO limit)" });
+        return true;
+      }
+      const blank = body.usd === null || body.usd === "";
+      const asked = blank ? 0 : Number(body.usd);
+      if (!blank && (!Number.isFinite(asked) || asked < 0)) {
+        sendJson(res, 400, {
+          error: `the price limit must be a number of dollars at or above 0, or empty for no limit - got ${JSON.stringify(body.usd)}`,
+        });
+        return true;
+      }
+      const usd = taskPriceLimitUsdFrom(blank ? 0 : asked);
+      try {
+        await patchPanelConfig({ taskPriceLimitUsd: usd });
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}` });
+        return true;
+      }
+      config.taskPriceLimitUsd = usd;
+      log(
+        usd
+          ? `task price limit: ${usd.toFixed(2)} USD - a task card's total is coloured against it`
+          : "task price limit: none - a task card's total is drawn neutral and nothing is marked",
+      );
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, { ok: true, usd, settings: settingsOut() });
       return true;
     }
 
