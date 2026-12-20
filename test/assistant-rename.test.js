@@ -22,7 +22,11 @@ import { post, startPanel } from "../tools/panel-testkit.mjs";
 
 async function panel(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-rename-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  // THE REMOVAL IS REGISTERED LAST, IN THE HOOK THAT STOPS THE WRITERS (row 1325). This worked until a loaded
+  // run caught it: `t.after(() => rm(dir))` was registered here, BEFORE the hook that clears the assistant's
+  // timers, and `node:test` runs `after` hooks in REGISTRATION order - while a rename has armed the store's
+  // 400 ms debounced write. Measured, in the 8-way shape this file runs in: `Error: ENOTEMPTY: directory not
+  // empty, rmdir '...\\wtgui-rename-JkNsVT'` on the case at :104 with every assertion in it passed.
   const assistantFile = path.join(dir, "assistant.json");
   await writeFile(assistantFile, JSON.stringify({ version: 2, settings: {}, notes: "", rules: [], watches: [], alerts: [], journal: [] }));
   const assistant = new Assistant({
@@ -32,11 +36,12 @@ async function panel(t) {
     getRows: () => [],
     onLog: () => {},
   });
-  t.after(() => {
+  t.after(async () => {
     if (assistant.wakeTimer) clearTimeout(assistant.wakeTimer);
     if (assistant.timer) clearInterval(assistant.timer);
     if (assistant.persistTimer) clearTimeout(assistant.persistTimer);
     if (assistant.settleTimer) clearTimeout(assistant.settleTimer);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const created = assistant.createAssistant({ roleId: "assistant-agent-manager" });
   return { assistant, dir, assistantFile, assistantsFile: assistant.assistantsFile, id: created.created.id };
