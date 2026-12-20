@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { changedPaths, importGraph, moduleFiles, resolveTarget, selectTests, testFiles } from "../tools/test-select.mjs";
+import { changedPaths, HUB_FANOUT, importGraph, moduleFiles, namesFile, resolveTarget, selectTests, testFiles } from "../tools/test-select.mjs";
 
 const sweep = (...dirs) => {
   for (const d of dirs) {
@@ -170,7 +170,7 @@ test("a changed path list is read from diff and status output, with both sides o
   assert.equal(new Set(parsed).size, parsed.length);
 });
 
-test("the bare file name is still a text hit, as it was before the import rule", (t) => {
+test("a bare file name is still a text hit, as it was before the import rule", (t) => {
   const dir = makeTree({
     ...FILES,
     "test/leaf-name.test.js": 'import test from "node:test";\n// alpha.js is the stem this test writes\n',
@@ -181,6 +181,79 @@ test("the bare file name is still a text hit, as it was before the import rule",
   assert.ok(hit, "a test that writes only the bare name still matches");
   assert.equal(hit.how, "text");
   assert.equal(hit.because, "alpha.js");
+});
+
+// ROW 1349, CUT A. A name ends where the file name ends. `jobs.js` used to match inside `jobs.json`, and 104 of one
+// landing's picks were that mistake: none of the tests writing a data file called jobs.json can be broken by a module
+// called jobs.js. The boundary is on both sides, so `render-jobs.js` is a different file too.
+test("a name matches only where the file name ends, never inside a longer name", () => {
+  assert.equal(namesFile('path.join(dir, "jobs.json")', "jobs.js"), false, "jobs.js is not jobs.json");
+  assert.equal(namesFile("// Cut 1 of render-jobs.js: the body", "jobs.js"), false, "render-jobs.js is another file");
+  assert.equal(namesFile('path.join(dir, "jobs.js")', "jobs.js"), true, "a quoted bare name matches");
+  assert.equal(namesFile('import { x } from "../lib/jobs.js";', "lib/jobs.js"), true, "a quoted path matches");
+  assert.equal(namesFile("// see lib/jobs.js for the rule", "lib/jobs.js"), true, "a path ending a sentence matches");
+  assert.equal(namesFile("lib/jobs.js", "lib/jobs.js"), true, "a whole-file text is a match at both edges");
+  // The same page writes the wrong name first and the right one later: every occurrence is checked.
+  assert.equal(namesFile('load("jobs.json"); import x from "../lib/jobs.js";', "lib/jobs.js"), true);
+});
+
+test("a test that writes a longer name is not selected for the file whose name it contains", (t) => {
+  const dir = makeTree({
+    ...FILES,
+    "test/data-name.test.js": 'import test from "node:test";\nconst f = path.join(dir, "alpha.json");\ntest("reads a data file", () => {});\n',
+    "test/longer-name.test.js": 'import test from "node:test";\n// pre-alpha.js is another module\n',
+  });
+  t.after(() => sweep(dir));
+  const { picked } = selectTests({ root: dir, changed: ["lib/alpha.js"] });
+  assert.equal(pickOf(picked, "test/data-name.test.js"), null, "alpha.json is not alpha.js");
+  assert.equal(pickOf(picked, "test/longer-name.test.js"), null, "pre-alpha.js is not alpha.js");
+});
+
+// ROW 1349, CUT B. A shared hub is not climbed. On this repo a change to lib/child-tree.js (4 test files import it
+// directly) reached 332 test files, because the walk climbed into lib/assistant.js (130) and lib/jobs.js (127) and
+// took every consumer of those. The fixture is the shape: one module the changed file imports, and HUB_FANOUT test
+// files importing it.
+test("the import walk stops at a shared hub, and says which hub it stopped at", (t) => {
+  const hubTests = {};
+  for (let i = 1; i <= HUB_FANOUT; i += 1) {
+    hubTests[`test/hub-${i}.test.js`] = [
+      'import test from "node:test";',
+      'import { hub } from "../lib/hub.js";',
+      `test("hub ${i}", () => hub);`,
+      "",
+    ].join("\n");
+  }
+  const dir = makeTree({
+    ...FILES,
+    "lib/hub.js": 'import { alpha } from "./alpha.js";\nexport const hub = alpha;\n',
+    ...hubTests,
+  });
+  t.after(() => sweep(dir));
+  const { picked, cut } = selectTests({ root: dir, changed: ["lib/alpha.js"] });
+  assert.equal(
+    picked.filter((p) => p.file.startsWith("test/hub-")).length,
+    0,
+    `a hub's ${HUB_FANOUT} consumers are not the set for a change beneath it:\n${filesOf(picked).join("\n")}`,
+  );
+  assert.equal(cut.length, 1, "one hub was met, and it is reported: a cut nobody can see reads like a reach of 0");
+  assert.equal(cut[0].module, "lib/hub.js");
+  assert.equal(cut[0].tests, HUB_FANOUT, "the count is how many test files import the hub directly");
+
+  // ...and the guard is the only difference: the same walk without a limit takes every consumer, which is what the
+  // tool ran before this row and what its `--deep` knob still runs on request.
+  const deep = selectTests({ root: dir, changed: ["lib/alpha.js"], hubLimit: Number.POSITIVE_INFINITY });
+  assert.equal(deep.picked.filter((p) => p.file.startsWith("test/hub-")).length, HUB_FANOUT);
+  assert.equal(deep.cut.length, 0, "nothing is cut when the walk has no limit");
+});
+
+test("a bridge below the hub fan-out is still followed, which is what the import rule was built on", (t) => {
+  // lib/beta.js is imported by one test file and lib/gamma.js by one: the shape of tools/bench-pipeline.mjs (1) and
+  // lib/worktrees.js (6) in this repo, the two bridges docs/reports/focused-testing-replay-2026-11-09.md names.
+  const dir = makeTree();
+  t.after(() => sweep(dir));
+  const { picked, cut } = selectTests({ root: dir, changed: ["lib/alpha.js"] });
+  assert.ok(pickOf(picked, "test/gamma.test.js"), "the second-order test is still in the set");
+  assert.deepEqual(cut, [], "a bridge this small stops nothing");
 });
 
 test("a module nothing names and nothing imports answers with an empty set", (t) => {

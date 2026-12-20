@@ -12,7 +12,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ARGV_LIMIT, argvChars, planRuns } from "../tools/test-runs.mjs";
+import { ARGV_LIMIT, argvChars, budgetVerdict, CEILING_20_MIN, estimateSeconds, humanDuration, planRuns, SECONDS_PER_FILE } from "../tools/test-runs.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -81,6 +81,49 @@ test("test-changed runs the packed set and prints one summary and one exit code"
   assert.match(source, /test:changed - \$\{files\.length\} file\(s\), \$\{batches\}/, "one summary across the batches");
   assert.equal((source.match(/process\.exit\(exit\)/g) || []).length, 1, "one exit for the whole set");
   assert.doesNotMatch(source, /\.\.\.files\]/, "the whole set is never handed to one spawn");
+});
+
+// THE PLAN, BEFORE THE RUN (row 1349). 318 files were started against a 45 minute budget, batch 1 produced 1,921
+// results and batch 2 never began; the worker had no line to read that would have said so first. The estimate is a
+// range from two measured sets, and the budget is judged on the pessimistic end, because a plan that only fits when
+// the host is lucky is the plan discovered at the budget.
+test("the plan's estimate is a range, and the budget is judged on the pessimistic end", () => {
+  assert.deepEqual(SECONDS_PER_FILE, { fast: 6.8, slow: 11.6 }, "the two measured rates are the constant");
+  const { low, high } = estimateSeconds(100);
+  assert.equal(low, 680, "100 files at 6.8 s/file");
+  assert.equal(high, 1160, "100 files at 11.6 s/file");
+  assert.deepEqual(estimateSeconds(0), { low: 0, high: 0 });
+  assert.deepEqual(estimateSeconds(-5), { low: 0, high: 0 }, "a negative count is no files, never a negative duration");
+
+  assert.equal(budgetVerdict({ count: 10, budget: 2700 }).state, "fits");
+  assert.equal(budgetVerdict({ count: 100, budget: 900 }).state, "close", "the fast end fits and the slow end does not");
+  assert.equal(budgetVerdict({ count: 400, budget: 2700 }).state, "over");
+  assert.equal(budgetVerdict({ count: 400, budget: 2700 }).high, 4640, "the high end is what refused it");
+
+  assert.equal(humanDuration(45), "45 s");
+  assert.equal(humanDuration(720), "12 min");
+  assert.equal(humanDuration(3900), "65 min", "a set under ninety minutes is read in minutes");
+  assert.equal(humanDuration(7200), "2 h", "and a whole number of hours carries no zero minutes");
+  assert.equal(humanDuration(7500), "2 h 5 min");
+  assert.equal(CEILING_20_MIN, 1200, "the twenty minute ceiling docs/agents/driving-the-board.md names");
+});
+
+test("test-changed prints the plan before it runs, and takes the two subset knobs", () => {
+  const source = readFileSync(path.join(ROOT, "tools", "test-changed.mjs"), "utf8");
+  assert.match(source, /budgetVerdict\(\{ count: files\.length, budget \}\)/, "the plan is judged against a budget");
+  assert.match(source, /test:changed - the plan: \$\{files\.length\} file/, "the plan line names the count");
+  assert.match(source, /about \$\{humanDuration\(verdict\.low\)\} to \$\{humanDuration\(verdict\.high\)\}/, "the estimate is a range, printed");
+  assert.match(source, /CEILING_20_MIN/, "the twenty minute ceiling is reported as its own fact");
+  // The main() body prints the plan and only then awaits the run: the `--list` exit is before the first spawn.
+  const planAt = source.indexOf("test:changed - the plan:");
+  const runAt = source.indexOf("await run(files);");
+  assert.ok(planAt > 0 && runAt > planAt, "the plan is printed before the set is run");
+  assert.ok(source.indexOf("if (listOnly) process.exit(0);") < runAt, "and `--list` leaves before anything runs");
+  // The two knobs, each narrows the set and each says so.
+  assert.match(source, /const only = onlyArg === null/, "`--only` keeps the rules a worker names");
+  assert.match(source, /only\.includes\(p\.how\)/, "`--only` filters the picks by the rule that made them");
+  assert.match(source, /left out by --without/, "`--without` prints the changed path it dropped");
+  assert.match(source, /hubLimit: deep \? Number\.POSITIVE_INFINITY : HUB_FANOUT/, "`--deep` is the only way back to the unbounded walk");
 });
 
 // THE FOUR LEVERS, EACH WIRED TO THE MODULE THAT OWNS IT. The numbers are that module's business (and its own test's);
