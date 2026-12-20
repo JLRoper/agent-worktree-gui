@@ -64,6 +64,10 @@
 //                        behind the row's ONE diamond - a real 24x24 button that says the state and the count in words
 //                        and opens the card listing every pair on that worktree. The expansion is remembered per row
 //                        and per card in the browser's own store, so a repaint does not slam a card shut
+//   the frame's age      frameMarkerOf and frameStampOf: the marker the boot frame carries (snapshotFrame) read off
+//                        the payload's first bytes without parsing it, and the words the header draws for it - the
+//                        cached frame's age, "age unknown" when it cannot be measured, and the line that replaces it
+//                        once this process assembles its own frame
 //
 // WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move)
 //
@@ -4051,4 +4055,79 @@ function paintRefreshOffers(project = null) {
 function clearRefreshOffer(key) {
   state.refreshOffers.delete(key);
   for (const old of document.querySelectorAll(`tr.refresh-offer[data-refresh-offer="${CSS.escape(key)}"]`)) old.remove();
+}
+
+// ---- the frame this board is drawn from (queue row 1326) -------------------------------------------------------
+// A boot paints the text the LAST process assembled (lib/snapshot-cache.js, queue row 1312) and marks it by cutting
+// `snapshotFrame: { cached, at, ageMs }` in as the payload's first key. Nothing drew that marker, so a board one
+// second old and a board an hour old looked the same, and a reader watching a worker settle could be looking at a
+// frame from before the settle. These two functions are the whole reading of it.
+//
+// THE MARKER IS RECOGNISED BY ITS FIRST KEY, never by parsing the frame: the payload is five megabytes, which is the
+// build this feature exists to avoid paying twice. `markCachedFrame` writes the marker as the object's first key, so
+// a cached frame's bytes begin with it; the inner object carries no nesting, so the first `}` closes it.
+const FRAME_MARKER_KEY = '{"snapshotFrame":';
+
+// The marker, or null when the frame carries none (a frame this process built carries no such field).
+function frameMarkerOf(text) {
+  if (typeof text !== "string" || !text.startsWith(FRAME_MARKER_KEY)) return null;
+  const end = text.indexOf("}");
+  if (end < 0) return null;
+  let marker = null;
+  try {
+    const head = JSON.parse(text.slice(0, end + 1) + "}");
+    marker = head && head.snapshotFrame;
+  } catch {
+    return null;
+  }
+  if (!marker || marker.cached !== true) return null;
+  // `null` is not zero: Number(null) is 0, and an age that reads 0 s is the fresh-looking lie this must not draw.
+  const stamped = marker.ageMs === null || marker.ageMs === undefined ? NaN : Number(marker.ageMs);
+  return {
+    at: typeof marker.at === "string" ? marker.at : null,
+    ageMs: Number.isFinite(stamped) ? stamped : null,
+  };
+}
+
+// THE WORDS, in the same shape wherever the age goes. A cached frame with a readable build time reads its age; one
+// with nothing readable reads "age unknown" and never "fresh"; and the frame this process assembled says so IN THE
+// SAME PLACE, so the age cannot quietly become a zero or a blank the reader takes for current.
+//
+// THE AGE IS MEASURED WHEN IT IS DRAWN, from the frame's own build time (`at`). A tab that attaches minutes into a
+// boot would otherwise print the age the boot measured then. With no build time the marker's own `ageMs` is counted
+// from the moment this page received the frame (`seenAt`); with neither, the age is unknown.
+function frameStampOf(frame, now = Date.now()) {
+  if (!frame) return { text: "", title: "" };
+  if (frame.cached !== true) {
+    return {
+      text: "board frame assembled here",
+      title:
+        "the board you are looking at was assembled by this panel, not served from the frame the last process left: " +
+        "every frame after it is a change on top of it",
+    };
+  }
+  const at = typeof frame.at === "string" ? Date.parse(frame.at) : NaN;
+  let ageMs = null;
+  // `null` is not zero here either: Number(null) is 0, which would draw an unknown frame as one built this second.
+  const stamped = frame.ageMs === null || frame.ageMs === undefined ? NaN : Number(frame.ageMs);
+  if (Number.isFinite(at)) ageMs = Math.max(0, now - at);
+  else if (Number.isFinite(stamped)) {
+    ageMs = Math.max(0, stamped + Math.max(0, now - (Number(frame.seenAt) || now)));
+  }
+  if (ageMs === null) {
+    return {
+      text: "board frame cached · age unknown",
+      title:
+        "this board is the frame the last panel process assembled, served while this one builds its own - and that " +
+        "frame carries no readable build time, so its age is unknown. It is not a fresh frame: the fresh one " +
+        "replaces it in place and this line says so when it lands",
+    };
+  }
+  return {
+    text: `board frame cached · built ${fmtDur(ageMs)} ago`,
+    title:
+      `this board is the frame the last panel process assembled, served while this one builds its own: built ` +
+      `${frame.at}, ${fmtDur(ageMs)} old. The rows are the board as it was then - a worker that settled since does ` +
+      `not show here yet. The fresh frame replaces it in place, and this line says so when it lands`,
+  };
 }

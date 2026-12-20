@@ -612,6 +612,11 @@ const state = {
   lastSnapshotAt: null,
   snapshotGeneration: 0,
   awaitingStreamSnapshot: true,
+  // THE FRAME THIS BOARD IS DRAWN FROM (queue row 1326): null until the stream hands this page a frame that says
+  // something about itself, then `{ cached, at, ageMs, seenAt }`. `cached` is the boot frame the last process
+  // assembled (lib/snapshot-cache.js marks it `snapshotFrame`); false once this process's own assembly replaces it.
+  // The header's own line draws it (paintConfigLine), and nothing here is inferred: the marker is the evidence.
+  frame: null,
   pool: null,
   // The server's own stats, as /api/state and the board frame serve them ({ rowEvents, startedAt, eps }). The eps
   // series is what the header's rate and sparkline read; streamSparkKey is the identity of the series last drawn, so
@@ -5778,7 +5783,48 @@ function paintConfigLine() {
   if (cfg.host === undefined) return;
   const n = state.projects.size || (Array.isArray(cfg.projects) ? cfg.projects.length : 0);
   const scope = cfg.scanMode === "visible" ? " · refresh on screen only" : "";
-  $("config-line").textContent = `${cfg.version ? `v${cfg.version} · ` : ""}${n} project(s) · cheap fields every ${cfg.worktreeSeconds}s · verdict/PR every ${cfg.slowSeconds}s · ${cfg.threads} scan threads · ${cfg.host}${scope}`;
+  // THE FRAME THE BOARD IS DRAWN FROM (queue row 1326), in this line because this is the sentence the board already
+  // writes about itself: which build it is, how often it reads, and where its links go. A cached boot frame is the
+  // same words plus its age, so a board one second old can no longer look identical to one an hour old; and when the
+  // assembly replaces it the segment says that instead, rather than dropping a number that has quietly gone to zero.
+  // The words and the tooltip are frameStampOf's (public/board-scaffold.js), so they are one shape in both states.
+  const frame = frameStampOf(state.frame);
+  const el = $("config-line");
+  el.textContent = `${cfg.version ? `v${cfg.version} · ` : ""}${n} project(s) · cheap fields every ${cfg.worktreeSeconds}s · verdict/PR every ${cfg.slowSeconds}s · ${cfg.threads} scan threads · ${cfg.host}${scope}${frame.text ? ` · ${frame.text}` : ""}`;
+  el.title = frame.title || "";
+  // What the frame segment said, so the one-second clock below repaints this line only when its age moved.
+  el.dataset.frameStamp = frame.text;
+}
+
+// THE MARKER ARRIVES INSIDE THE FRAME, AND THE FRAME IS THE STREAM'S OWN (queue row 1326). A boot's first paint is
+// the text the last process assembled, carrying `snapshotFrame: { cached, at, ageMs }` as its first key; the frame
+// this process builds carries no such field at all (lib/snapshot-cache.js). So a markerless frame is not "unknown":
+// it is this panel's own assembly, which is exactly what replaced the cached one. `text` is the event's own bytes,
+// and frameMarkerOf reads the first key without parsing the megabytes behind it.
+function noteStreamFrame(text) {
+  const marker = frameMarkerOf(text);
+  if (marker) {
+    state.frame = { cached: true, at: marker.at, ageMs: marker.ageMs, seenAt: Date.now() };
+    paintConfigLine();
+    return;
+  }
+  // A delta is this process's own build too: the server answers the cached frame only while it has built nothing.
+  if (state.frame && state.frame.cached) {
+    state.frame = { cached: false, at: null, ageMs: null, seenAt: Date.now() };
+    paintConfigLine();
+  }
+}
+
+// The EventSource a frame reader is already on. connect() builds a new one on a resume, so this rides every connect.
+let frameStream = null;
+function watchStreamFrames() {
+  const es = state.es;
+  if (!es || typeof es.addEventListener !== "function" || frameStream === es) return;
+  frameStream = es;
+  // The cached frame is the FIRST snapshot this page is handed, so this is attached before that frame arrives - at
+  // the connect() call, never after its promise. One more listener on the stream the page already holds; it reads a
+  // prefix and nothing else, and every later frame is a 20-character compare.
+  es.addEventListener("snapshot", (e) => noteStreamFrame(e.data));
 }
 
 function renderAll() {
@@ -6473,6 +6519,9 @@ $("btn-pause")?.addEventListener("click", () => {
     setStream("paused", "warn");
   } else {
     const initial = connect({ waitForSnapshot: true });
+    // The cached boot frame is this stream's FIRST snapshot, so the frame reader goes on before the await (queue row
+    // 1326): attached after it, the one frame that carries an age would already have gone by.
+    watchStreamFrames();
     const stream = state.es;
     void initial.then((received) => {
       if (!received && !state.paused && state.es === stream && state.awaitingStreamSnapshot) void resync({ automatic: true });
@@ -9684,6 +9733,14 @@ setInterval(() => {
     paceEl.textContent = turnPoolText(state.turnLatencyPool);
     paceEl.title = turnPoolTitle(state.turnLatencyPool);
   }
+  // THE FRAME'S AGE IS THE ONE FIGURE ON THIS BAR THAT HAS TO MOVE WITHOUT AN EVENT (queue row 1326): nothing arrives
+  // to say another second passed, and a cached frame's age that froze at what the boot measured would be the same
+  // lie in a slower shape. Only while a frame stamp is drawn, and only when its words moved, so a board with no frame
+  // marker pays one function call and a board whose assembly has landed repaints nothing.
+  if (state.frame) {
+    const frameEl = $("config-line");
+    if (frameEl && frameStampOf(state.frame).text !== (frameEl.dataset.frameStamp || "")) paintConfigLine();
+  }
   paintStreamSpark(eps);
 }, 1000);
 
@@ -12881,6 +12938,11 @@ startVisibilityReporting();
     // removed by a later snapshot (heroes-js showed up forever this way on a machine that does
     // not have it). The first snapshot paints the real set.
     // The stream's first frame is already a full snapshot; only issue a second read if it fails or stalls.
+    // THE FRAME READER GOES ON BEFORE THE FIRST FRAME DOES (queue row 1326): connect() builds the EventSource in the
+    // line below, and the cached frame is the FIRST snapshot that source is handed. The reader is queued as a
+    // microtask, which runs once this line has built the source and before any message the browser delivers (a
+    // message is a task, and a task never runs ahead of a microtask already queued).
+    queueMicrotask(watchStreamFrames);
     if (!(await connect({ waitForSnapshot: true })) && !state.paused && state.awaitingStreamSnapshot) await resync({ automatic: true });
     // NO promotion on boot. A restored-open section is not a click: this loop used to POST /api/project/open for
     // every project the reader had ever left expanded, and each one promotes an old repo into a full re-probe and a
