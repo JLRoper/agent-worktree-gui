@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1340 - the boot window answers the store, not the cached project list</title>
+<style>
+  body { margin: 0; background: #0f1218; color: #d7dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: #f2f6fb; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #cfe0f5; border-bottom: 1px solid #232b38; padding-bottom: 6px; }
+  p { margin: 10px 0; }
+  .sub { color: #8b97a8; margin: 0 0 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #222a36; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #b9d3f0; }
+  pre { background: #151b24; border: 1px solid #232b38; padding: 12px 14px; overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; color: #b9d3f0; }
+  .ok { color: #6fdc9b; }
+  .bad { color: #f08b8b; }
+  .note { background: #151b24; border-left: 3px solid #3a5573; padding: 10px 14px; margin: 14px 0; color: #b8c4d4; }
+  .note.bad { border-left-color: #7a3a3a; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .frozen { color: #8b97a8; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1340: the boot window answers the store, not the cached project list</h1>
+<p class="sub">Just after a restart, <code>ProjectRegistry#projects</code> answered the <code>projects.json</code> a previous process wrote. That file can name a project the panel's store no longer has, and miss one the store carries, so two readers of one board disagreed for as long as the first discovery pass took. This landing makes the boot window answer the store and names which answer a caller got.</p>
+<p class="frozen">Measured on branch <code>20261220_0248_ASSISTANT-2_bootProjectCache</code> over base commit <code>eab423f0</code> (the merge-base with origin/main at <code>ec438815</code>). A later main is a new report, never an edit to this one.</p>
+
+<h2>The defect, in one paragraph</h2>
+<p>The registry is constructed with the cached project list already in hand (<code>lib/projects.js</code> constructor, <code>this.list = this.loadCache()</code>), and until this change the getter answered <code>this.list</code> whenever it was non-empty. The store is a different record: boot seeds it from the tree cache (<code>server.js</code>, <code>cachedTreeList.projects</code> plus <code>store.seedCached</code>) and then from whatever the getter answered, and every discovery pass keeps it (<code>store.ensureProject</code> / <code>store.dropProject</code>). The two files are written on different cadences - <code>tree-cache.json</code> on every successful row read, <code>projects.json</code> only on a discovery pass - so during the window the getter and the board (<code>/api/state</code>, built from the store) could name different sets. A read of the getter then named a project with no board entry, or missed one that had one.</p>
+
+<h2>The same boot, twice</h2>
+<p>A throwaway sandbox whose state directory carries what a restart leaves behind: <code>tree-cache.json</code> naming one real repo (<code>alpha</code>), and <code>projects.json</code> naming <code>ghost</code>, a project that is not on disk. Boot the real <code>server.js</code> against it, then read the getter's route (<code>GET /api/config</code>) and the store's board (<code>GET /api/state</code>) as the first two requests.</p>
+<table>
+  <tr><th>Build</th><th>first <code>GET /api/config</code> (the getter)</th><th>first <code>GET /api/state</code> (the store)</th></tr>
+  <tr><td>base <code>eab423f0</code></td><td class="bad">["ghost"] at 11ms - misses <code>alpha</code>, which the store has</td><td class="bad">["alpha","ghost"] at 11ms - carries <code>ghost</code>, which is not on disk</td></tr>
+  <tr><td>this branch</td><td class="ok">["alpha"] at 13ms</td><td class="ok">["alpha"] at 13ms</td></tr>
+</table>
+<p>Both builds settle on <code>["alpha"]</code> once discovery lands (about 1.1s here). The difference is the window, and the base build shows both halves of the row's sentence in one boot: the getter missed a project the store had and named one it should not.</p>
+<p>On this branch the discovery pass reports the bypass in its own line:</p>
+<pre>projects: 1 (probed 1 new, reused 0) | skipped 0 non-repo dir(s) | recent 1 / old 0 | discovery 1080ms (readdir 0.6, stat 0.1, rows 0, ensure 0, save 1.6) | boot window: 55 read(s) answered from the store, not the cache</pre>
+
+<h2>What changed</h2>
+<table>
+  <tr><th>Where</th><th>Change</th></tr>
+  <tr><td><code>lib/projects.js:255</code> <code>answer()</code></td><td>One method decides which of the three answers a read gets, and the doc comment above it states the rule in the code: the boot window answers the STORE, the first completed pass answers DISCOVERY, and the loaded <code>projects.json</code> answers only when the store is empty. The cache is answered on a cold first boot, and the boot path waits for discovery there instead of scanning from the file.</td></tr>
+  <tr><td><code>lib/projects.js:272</code> <code>get projects()</code></td><td>The getter every consumer already uses (<code>projectsOf</code>) reads <code>answer()</code>, so no call site changed.</td></tr>
+  <tr><td><code>lib/projects.js:277-285</code></td><td><code>projectsSource</code> names the answer (<code>store</code>, <code>discovery</code>, <code>cache</code>, <code>config</code>, <code>none</code>) and <code>bootWindow</code> is true until this process's first pass returns. They are diagnostics: a route, a log line or a test reads them; nothing branches on them.</td></tr>
+  <tr><td><code>lib/projects.js:194-198, 565</code></td><td>The constructor records what <code>this.list</code> is (<code>listSource = "cache"</code>) and stamps <code>discoveredAt = 0</code>; a completed pass stamps it and sets <code>listSource = "discovery"</code>. A pass that found nothing keeps the list and closes the window too, with <code>listSource</code> still <code>cache</code> - the pass decided, the file is what it kept.</td></tr>
+  <tr><td><code>lib/projects.js:615</code></td><td>The discovery log line ends with <code>boot window: N read(s) answered from the store, not the cache</code> when the window answered any read, so a live boot proves the bypass from its own log.</td></tr>
+  <tr><td><code>server.js:10853</code> <code>bootHadProjects</code></td><td>The renamed boot flag: with the getter answering the store, this is "the store had a project list to start from". When it did not, the boot awaits <code>registry.refresh()</code> (unchanged) and only then seeds and scans, so a cold first boot never scans from a file a previous process wrote.</td></tr>
+  <tr><td><code>server.js:10359, 10421</code></td><td><code>POST /api/clone</code> and <code>POST /api/project/new</code> now ask <code>refresh({ after: true })</code>. Both create a repo AFTER any pass already walking the roots began, so joining that pass would answer the board the repo just changed - the wait the reload and scan-roots routes already take. Without it, a project added while the panel is up during the boot pass waited for a restart that never comes.</td></tr>
+  <tr><td><code>docs/architecture.md:752</code></td><td>Section 9 states the rule a later reader needs: a boot-window read answers the store, the cache is the fallback only for an empty store, and <code>projectsSource</code> names which one answered.</td></tr>
+</table>
+
+<h2>The tests</h2>
+<p><code>test/projects-boot-answer.test.js</code>, five cases, real git repositories in a throwaway scan root, a real <code>Store</code>, and a <code>projects.json</code> written by hand so each case decides what the cache claims.</p>
+<table>
+  <tr><th>Case</th><th>base <code>eab423f0</code> + a shim naming the old answer</th><th>this branch</th></tr>
+  <tr><td>a read in the boot window answers the store, never the cached file</td><td class="bad">fail: the answer is ["ghost"]</td><td class="ok">pass</td></tr>
+  <tr><td>an empty store falls back to the cache, and the answer says cache</td><td class="ok">pass (preserved behaviour)</td><td class="ok">pass</td></tr>
+  <tr><td>the first discovery pass closes the window, and the cache file follows it</td><td class="bad">fail: the answer keeps ["ghost"]</td><td class="ok">pass</td></tr>
+  <tr><td>a project added while the panel is up appears on the next discovery, with no restart</td><td class="bad">fail: the source is still the file's</td><td class="ok">pass</td></tr>
+  <tr><td>both add-project routes ask for a pass that began AFTER the project existed</td><td class="bad">fail: /api/clone joins the in-flight pass</td><td class="ok">pass</td></tr>
+</table>
+<p>The base run uses a small shim appended to the base export that gives the OLD getter the new names (<code>answer</code>, <code>projectsSource</code>, <code>bootWindow</code> mapped onto the base's own <code>at</code> marker). Without it the cases die on a missing property and prove nothing; with it each case fails on its own assertion. Totals: base <b>1 pass / 4 fail</b>, branch <b>5 pass / 0 fail</b>.</p>
+
+<h2>The wider gate</h2>
+<ul>
+  <li>Focused set, 12 files named by the change and by <code>ProjectRegistry</code>: <code>projects-boot-answer</code>, <code>discovery-tiers</code>, <code>tiers</code>, <code>hosts</code>, <code>spawn-check-wiring</code>, <code>landing-policy</code>, <code>project-gate</code>, <code>project-rules</code>, <code>project-turnover</code>, <code>push-permissions</code>, <code>root-scan-chip</code>, <code>new-project-route</code>. Result: <b>123 tests, 123 pass, 0 fail</b>.</li>
+  <li>The project's recorded verify surface, <code>npm run verify:row-chips</code>: <b>167 checks, 0 failed</b>.</li>
+  <li><code>npm run test:changed -- --list</code> selects 90 files for this diff because <code>lib/projects.js</code> is imported widely; the named set above plus the verify surface is the run that judges it, and <code>test:changed</code> itself is left to the landing gate.</li>
+</ul>
+
+<h2>What this does not change</h2>
+<ul>
+  <li>A cold first boot (no store, no tree cache) still answers <code>config.projects</code> or the loaded file for the moment before discovery, because there is nothing else to answer from. The boot path's await is what keeps that moment out of the first scan.</li>
+  <li>A project added while the panel is up still appears when a discovery pass lands, not instantly. The route now waits for a pass that began after the repo existed; it does not make the pass instant.</li>
+  <li>The tier gate, the tree cache and the board's own paint are untouched. The store answer is the record the board already draws.</li>
+  <li>A store record derived only from the tree cache can be thinner than a discovered one (no <code>tier</code>, no normalised turnover fields until the pass lands). Callers already handle an absent field as absence; the pass replaces the record.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre># unit proof, on this branch and on a base export with the test copied in
+node --test --test-reporter=spec test/projects-boot-answer.test.js
+
+# the focused set
+node --test --test-concurrency=4 --test-timeout=600000 test/projects-boot-answer.test.js test/discovery-tiers.test.js \
+  test/tiers.test.js test/hosts.test.js test/spawn-check-wiring.test.js test/landing-policy.test.js \
+  test/project-gate.test.js test/project-rules.test.js test/project-turnover.test.js test/push-permissions.test.js \
+  test/root-scan-chip.test.js test/new-project-route.test.js
+
+# the recorded verify surface
+npm run verify:row-chips</pre>
+<p class="frozen">The live before/after boot needs a sandbox whose <code>logs/</code> directory carries <code>tree-cache.json</code> (one tree entry for the real repo) and <code>projects.json</code> (one record named <code>ghost</code>), booted through <code>tools/panel-testkit.mjs</code> <code>startPanel</code>; the two <code>GET</code>s above are then the first requests the panel answers.</p>
+</main>
+</body>
+</html>
