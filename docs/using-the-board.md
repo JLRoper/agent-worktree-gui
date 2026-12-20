@@ -238,10 +238,18 @@ assistant needs that agent working again.
   session, and it already knows the tree, so nothing is lost.
 - When re-attach is impossible, a NEW agent goes in the SAME tree. That is allowed on two conditions, both
   enforced by the panel rather than assumed:
-  - the old run resolves **DEAD through the runs API** (`GET /v1/runs/<id>` answers `completed`, `failed`,
-    `cancelled` or `interrupted`). The panel's own card still reading `running` is not the answer, and neither is
-    a run the gateway has forgotten: a missing run is not evidence that one ended. A live run keeps the ordinary
-    refusal, naming the job and thread to wait for.
+  - the old run resolves **DEAD**, and the panel reads TWO sources for that, the job store first (queue row 1329).
+    The panel's own record for the run: a card that reads a terminal status (`interrupted`, `completed`, `failed`,
+    `cancelled`) with `endedAt` set is a run nothing is executing, whatever the gateway says about it. This is the
+    re-attach check a person does by hand - look at the card, see it ended, start again - and the case it was
+    missing for: on 2026-12-20 four cards read `interrupted` while the gateway answered `unknown` for all four, and
+    four trees stayed refused for half an hour. The runs API's own verdict is the second source: `completed`,
+    `failed`, `cancelled` or `interrupted`, or its `unknown` word (neither running nor finished there, so nothing
+    can watch or steer it). The panel's card still reading `running` is not the answer, and a run the gateway has
+    forgotten (404) is not evidence that one ended - for a hold, though, a 404 is: a run lives in one gateway
+    process. A live run keeps the ordinary refusal, naming the job and thread to wait for, AND the field that
+    judged it live (`judged live by the job store status field: running`, or `... the runs API status field: ...`),
+    so the next reader does not have to guess between the two sources.
   - the new agent's brief says **work already exists in that tree from a previous run**, and that it must be read
     (`git log`, `git status`, the tree's TODO list) before anything is overwritten.
 - There is **no clean-tree requirement**. A disrupted tree is dirty with the previous run's work by definition.

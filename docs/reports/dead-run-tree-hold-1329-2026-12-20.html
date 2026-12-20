@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1329 - a dead run stops holding its tree</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:5px 7px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1329 - a dead run stops holding its tree</h1>
+<p class="sub">agent-worktree-gui, version <code>3.31.13</code> on branch <code>20261219_2315_ASSISTANT-2_deadRunTreeHold</code>, cut from <code>origin/main</code> <code>898f7ab7</code>, written 2026-12-20 04:38Z (23:38 EST). The defect was measured on the live panel at <code>127.0.0.1:7331</code>; the fix, its four tests and the gate below were run on this branch.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">4</b><span>trees a dead gateway left refused</span></div>
+  <div class="card"><b class="bad">4</b><span>runs reading <code>interrupted</code> with <code>endedAt</code> set</span></div>
+  <div class="card"><b>2</b><span>sources now read for a run's liveness</span></div>
+  <div class="card"><b class="ok">0</b><span>of those four trees refused after the fix</span></div>
+</div>
+
+<h2>What was measured</h2>
+<p>After the gateway died, four runs read <code>interrupted</code> with <code>endedAt</code> set in the job store, and the run ledger still carried an entry naming each one's tree. <code>GET /api/assistant/spawn-check?tree=&lt;tree&gt;</code> answered <code>ok:false</code> for all four, every check <code>tree_held_by_run</code>, while the gateway answered <code>unknown</code> for every one of the runs. A SPAWN <code>inTree</code> into <code>20261219_1835_ASSISTANT-2_releaseSweepBoard</code> was refused by name at 04:12 and again at 04:16, a turn on the thread started nothing, and a requeue did not clear it.</p>
+
+<table>
+  <thead><tr><th>job</th><th>tree</th><th>store status</th><th>endedAt (store)</th><th>ledger run</th><th>gateway said</th><th>pre-flight</th></tr></thead>
+  <tbody>
+    <tr><td><code>818812d3</code></td><td><code>...1843_ASSISTANT-2_flakeDiagnosis</code></td><td class="bad">interrupted</td><td>2026-12-20T00:00:13.381Z</td><td><code>run_37afa3a1...</code></td><td>unknown</td><td class="bad">ok:false - tree_held_by_run</td></tr>
+    <tr><td><code>939df28b</code></td><td><code>...1842_ASSISTANT-2_exportBacklog</code></td><td class="bad">interrupted</td><td>2026-12-20T00:00:08.627Z</td><td><code>run_4325a45a...</code></td><td>unknown</td><td class="bad">ok:false - tree_held_by_run</td></tr>
+    <tr><td><code>91d3d571</code></td><td><code>...1835_ASSISTANT-2_releaseSweepBoard</code></td><td class="bad">interrupted</td><td>2026-12-19T23:54:02.044Z</td><td><code>run_34de8a8f...</code></td><td>unknown</td><td class="bad">ok:false - tree_held_by_run</td></tr>
+    <tr><td><code>e810242f</code></td><td><code>...1835_ASSISTANT-2_projectGateTeardown</code></td><td class="bad">interrupted</td><td>2026-12-19T23:58:10.829Z</td><td><code>run_74babceb...</code></td><td>unknown</td><td class="bad">ok:false - tree_held_by_run</td></tr>
+  </tbody>
+</table>
+
+<h2>Why the hold called them live</h2>
+<p>Two sources can answer whether a run is executing: the panel's own job store (the liveness the board draws) and the runs API. The ledger hold read only the second. <code>Jobs#heldRunInTree</code> asked <code>runStateOf</code> about each ledger entry and fed the answer to <code>runEndedForHold</code>, and that function knew one terminal vocabulary: the runs API's. A gateway answering <code>unknown</code> is neither running nor finished there, and the function read it as <em>not ended</em>, so the entry kept holding. The store's own record for the same run - <code>interrupted</code>, with <code>endedAt</code> - was never read at all; the refusal sentence said <code>the JOB STORE HAS NO RECORD OF IT</code>, which was untrue.</p>
+<div class="note"><p>The panel already treats a gateway <code>unknown</code> as an ending everywhere else: <code>settleRestoredRun</code> writes a restored card off as <code>interrupted</code> when the gateway declines to describe its run (<code>lib/jobs.js</code>). The hold was the one reader that disagreed, and the disagreement is what cost four runs.</p></div>
+
+<h2>The fix</h2>
+<ul>
+  <li><code>storeRunVerdict</code> (<code>lib/reuse-policy.js:108</code>) reads the panel's own record the way every other liveness check does: <code>running</code>/<code>starting</code>/<code>waiting</code> holds; a terminal status (<code>interrupted</code>, <code>completed</code>, <code>failed</code>, <code>cancelled</code>) frees; the third state (<code>unknown</code>, a card nobody answered for) is neither and leaves the gateway to be asked. No record is <code>null</code>, which never reads as free.</li>
+  <li><code>runEndedForHold(run, {store})</code> (<code>lib/reuse-policy.js:161</code>) now ends a hold on three answers: the store's terminal record, the runs API's terminal status, or the gateway's own <code>unknown</code> word - the same rule <code>settleRestoredRun</code> applies to a card. A 404 still ends it, and every unreadable answer still keeps the hold.</li>
+  <li><code>Jobs#askHeldEntry</code> reads both sources: <code>storeRecordOfRun</code> (<code>lib/jobs.js:4700</code>) finds the card by run id (the job id answers only a card with no run id), and <code>askHeldEntry</code> (<code>lib/jobs.js:4730</code>) puts the runs API beside it. <code>heldRunInTree</code> and the boot <code>sweepRunHolds</code> both go through it, so the cut and the pre-flight cannot disagree, and both release the entry when the answer is ended.</li>
+  <li>The refusal names the field that judged the run live: <code>judged live by the job store status field: running</code> on a card (<code>lib/reuse-policy.js:252</code>), <code>judged live by the runs API status field: running</code> on a ledger entry (<code>lib/reuse-policy.js:198</code>), with the same words in <code>found.judgedBy</code> so a reader does not have to parse a sentence. The clause sits near the front: a journal line clips at 500 characters.</li>
+  <li>The free answer says which field judged it ended (<code>lib/assistant.js:2698</code>): <code>job 91d3d571 reads interrupted in the job store (endedAt 2026-12-19T23:54:02.044Z) (judged ended by the job store status field), so the tree is free</code>.</li>
+</ul>
+
+<h2>Proof</h2>
+<h3>The two tests the row asks for</h3>
+<ul>
+  <li><code>test/run-ledger-tree-hold.test.js:431</code> builds a terminal record with the panel's own writer (<code>markInterruptedByRestart</code>, the exact write the four cards carry), leaves the ledger entry in place, and asserts the pre-flight answers <code>ok:true</code> with the <code>tree_run_ended</code> note naming <code>job store status</code>, then that the cut takes the tree on a new run and releases the interrupted entry.</li>
+  <li><code>test/run-ledger-tree-hold.test.js:474</code> is the control: a <code>running</code> record still refuses, and both the pre-flight and the cut name <code>judged live by the job store status field: running</code>.</li>
+</ul>
+<h3>The four trees, after a restart</h3>
+<p><code>test/run-ledger-tree-hold.test.js:502</code> holds four runs, writes each off the way the gateway death did, then boots a second <code>Jobs</code> and <code>Assistant</code> over the same store and ledger - a fresh process, the same files - and asserts all four trees take a worker and release their interrupted entries. The same proof was run against a COPY of the live state (<code>~/.wag/state/jobs.json</code> + <code>run-ledger.json</code>), with this branch's code and a stub gateway:</p>
+<pre>four: flakeDiagnosis   ok=true  judgedBy=job store status  cut=run_proof_1 (running)
+      exportBacklog    ok=true  judgedBy=job store status  cut=run_proof_2 (running)
+      releaseSweepBoard ok=true judgedBy=job store status  cut=run_proof_3 (running)
+      projectGateTeardown ok=true judgedBy=job store status cut=run_proof_4 (running)
+control (this worktree's own live run, gateway answers running):
+      ok=false  code=tree_held_by_run  judgedBy=runs API status  cut=none</pre>
+<p>The live panel still serves the previous build, so its own answer for those four trees stays <code>ok:false</code> until it is bounced onto main; the branch's answer is the one above.</p>
+
+<h2>Gates on this branch</h2>
+<table>
+  <thead><tr><th>gate</th><th>command</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr><td>the row's verify</td><td><code>npm run verify:row-chips</code></td><td class="ok">167 checks, 0 failed</td></tr>
+    <tr><td>changed set</td><td><code>npm run test:changed</code></td><td>373 files, 2 batches. The one red this change caused - the live-run refusal's own assertion in <code>test/reuse-policy.test.js</code>, which pinned the old wording - was fixed and reads <span class="ok">green</span> in the second run. Four other reds (child-tree, paths-http x2, project-gate) are load flakes under 8-way concurrency: each file passes alone on this tree, and none names a file this branch touches.</td></tr>
+  </tbody>
+</table>
+
+<h2>Files</h2>
+<table>
+  <thead><tr><th>file</th><th>change</th></tr></thead>
+  <tbody>
+    <tr><td><code>lib/reuse-policy.js</code></td><td><code>storeRunVerdict</code>; <code>runEndedForHold</code> reads the store and the gateway's <code>unknown</code>; both refusals name the judging field</td></tr>
+    <tr><td><code>lib/jobs.js</code></td><td><code>storeRecordOfRun</code>, <code>askHeldEntry</code> reads both sources, <code>heldRunInTree</code>/<code>sweepRunHolds</code> release on the store's answer</td></tr>
+    <tr><td><code>lib/assistant.js</code></td><td>the pre-flight's <code>liveness</code> and the ended note carry <code>judgedBy</code> and the store's status/endedAt</td></tr>
+    <tr><td><code>lib/jobs/run-ledger.js</code></td><td>the header states the two sources and the <code>unknown</code> release</td></tr>
+    <tr><td><code>docs/using-the-board.md</code></td><td>the disruption-recovery rule names both sources and the judging field</td></tr>
+    <tr><td><code>test/run-ledger-tree-hold.test.js</code></td><td>three new tests: terminal frees, running refuses, four trees after a restart</td></tr>
+    <tr><td><code>test/reuse-policy.test.js</code></td><td>the live-run refusal test pins the new wording and the field that judged it live</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  <p>agent-worktree-gui <code>3.31.13</code>, branch <code>20261219_2315_ASSISTANT-2_deadRunTreeHold</code>, base <code>898f7ab7</code>. ASCII only. This page is frozen at the version it measured; a later main is a new report.</p>
+</footer>
+
+</main>
+</body>
+</html>
