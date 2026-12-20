@@ -179,19 +179,21 @@ function recallSpawnPrompt(step) {
 function recallReply(box, step) {
   const thread = box.dataset.reply;
   if (!thread) return;
-  // ONE session's list, and the walk is inside it: turnPrompts(thread) is keyed by this box's own thread only, so no
-  // step of the walk can land on another session's words. Up starts at the newest entry (back 1) and every further
-  // Up goes one entry older; Down comes back toward the draft and stops there.
-  const prompts = turnPrompts(thread);
+  // ONE session's list, and the walk is inside it: turnPrompts is keyed by this box's own thread AND the assistant
+  // whose pane drew it, so no step can land on another session's words and two boxes that carry one thread (a copied
+  // or hand-edited roster) are two walks. The nav map is stored under that same key.
+  const assistant = typeof assistantOfBox === "function" ? assistantOfBox(box) : null;
+  const navKey = typeof replyBoxHistoryKey === "function" ? replyBoxHistoryKey(box) : thread;
+  const prompts = turnPrompts(thread, assistant);
   if (!prompts.length) return;
-  const nav = state.replyNav.get(thread) || { back: 0, stash: readBox(box) };
+  const nav = state.replyNav.get(navKey) || { back: 0, stash: readBox(box) };
   // `back` counts steps behind the draft: 0 = what you were typing, 1 = newest prompt, 2 = the one
   // before it, and so on.
   const back = Math.max(0, Math.min(prompts.length, nav.back + step));
   const value = back === 0 ? nav.stash : prompts[prompts.length - back];
   // `current` is what the recall put there: it is how the next Up knows the box is showing history rather than
   // the reader's own draft, so it may keep walking instead of only moving the caret.
-  state.replyNav.set(thread, { back, stash: nav.stash, current: value });
+  state.replyNav.set(navKey, { back, stash: nav.stash, current: value });
   // A recalled prompt replaces what the box holds, chips included: the model goes with the draft it made.
   writeBox(box, value);
   clearBoxDraft(box);

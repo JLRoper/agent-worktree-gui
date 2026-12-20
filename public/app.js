@@ -4534,6 +4534,63 @@ const PANEL_PROMPT = /^The \d+ subagents? you delegated (?:has|have) finished\./
 const REPLY_HISTORY_KEY = "wtgui.replyHistory";
 const REPLY_HISTORY_MAX = 60;
 
+// THE IDENTITY A HISTORY BELONGS TO: one assistant's one session, never a bare thread name.
+//
+// A thread id is NOT unique across assistants. It is derived from the assistant's NUMBER (lib/assistants.js
+// `threadFor`), so a record the panel drew from an earlier roster (a hand-edited or copied file, a number handed out
+// again) can carry the thread another record's box carries: two boxes, one history key, and Up in one walked the
+// other's prompts. The record's own id is what tells two of them apart, so the scope is that id and the thread.
+//
+// A BOARD CARD belongs to no assistant: its thread is a task's, only one card carries it, so its scope is the bare
+// thread and every list it had before this change is still its own.
+function assistantHistoryScope(rec) {
+  return String((rec && rec.id) || "");
+}
+
+// The one key a box's walk is stored and read under. `assistant` is a RECORD, never the id a caller happens to hold.
+function replyHistoryKey(thread, assistant = null) {
+  const t = String(thread || "");
+  const who = assistantHistoryScope(assistant);
+  return who ? `${who}::${t}` : t;
+}
+
+// The assistant whose pane drew this box, from the attribute public/assistant.js writes on every session's chat pane
+// (`data-as-chat-own`). A board card has no such ancestor and belongs to no assistant. Nothing here GUESSES from a
+// thread string: a thread two records claim cannot say which of them the box is.
+function assistantOfBox(box) {
+  const own = String(box?.closest?.("[data-as-chat-own]")?.dataset?.asChatOwn || "");
+  if (!own) return null;
+  const list = state.assistant?.assistants;
+  return Array.isArray(list) ? list.find((a) => a.id === own) || null : null;
+}
+
+// The record a thread names, when exactly ONE record names it. Two records claiming one thread answer null: that is a
+// defect in the panel's own records, and a store write must not pick one of them on the reader's behalf.
+function assistantOwnerOf(thread) {
+  const t = String(thread || "");
+  const list = state.assistant?.assistants;
+  const owners = Array.isArray(list)
+    ? list.filter((a) => a.threadId === t || (Array.isArray(a.previousThreads) && a.previousThreads.includes(t)))
+    : [];
+  if (owners.length === 1) return owners[0];
+  if (owners.length > 1) return null;
+  return typeof assistantSessionFor === "function" ? assistantSessionFor(t) : null;
+}
+
+// The resolved key for a thread and the assistant a caller already knows (or null for a board card). The box's own
+// pane and a send with no box both come through here, so a write and the Up that reads it can never disagree.
+function replyHistoryKeyOf(thread, assistant = null) {
+  const t = String(thread || "");
+  const rec = assistant || assistantOwnerOf(t);
+  return replyHistoryKey(t, rec);
+}
+
+// The key for THIS box: the exact pair, so two boxes on one thread are two walks.
+function replyBoxHistoryKey(box) {
+  const thread = String((box && box.dataset && box.dataset.reply) || "");
+  return replyHistoryKeyOf(thread, assistantOfBox(box));
+}
+
 function replyHistoryStore() {
   try {
     const raw = JSON.parse(localStorage.getItem(REPLY_HISTORY_KEY) || "{}");
@@ -4561,11 +4618,22 @@ function rememberReply(thread, text, at = Date.now()) {
   if (!thread || !s) return;
   try {
     const all = replyHistoryStore();
+    // THE BOX THE READER IS IN DECIDES THE SCOPE, ahead of the roster: `state.lastReplyBox` is written by the box's own
+    // focus and input listeners, so it names the pane the words came from even when two records claim one thread. A
+    // send with no press behind it (a preset, a held reply) falls back to the one record the thread names.
+    const held = state.lastReplyBox;
+    const box = held && held.isConnected && String((held.dataset && held.dataset.reply) || "") === String(thread) ? held : null;
+    // Resolved through the one helper when the page carries it (a harness that sliced only half the page may not), so
+    // this function is never a ReferenceError where the walk still works.
+    const key =
+      typeof replyHistoryKeyOf === "function"
+        ? replyHistoryKeyOf(thread, box && typeof assistantOfBox === "function" ? assistantOfBox(box) : null)
+        : thread;
     // The same words said again MOVE their entry to the newest place instead of adding a second one: Up walks what
     // the reader said most recently, so a repeat is the newest thing they said, not the first time they said it.
-    const list = replyHistoryEntries(all[thread]).filter((e) => e.text !== s);
+    const list = replyHistoryEntries(all[key]).filter((e) => e.text !== s);
     list.push({ text: s, at: Number(at) || Date.now() });
-    all[thread] = list.slice(-REPLY_HISTORY_MAX);
+    all[key] = list.slice(-REPLY_HISTORY_MAX);
     localStorage.setItem(REPLY_HISTORY_KEY, JSON.stringify(all));
   } catch {
     /* private mode: history is a convenience, not state the panel needs */
@@ -8780,7 +8848,10 @@ async function onReplyBoxKey(e, box) {
   // behave exactly as they do in a box of the same text typed by hand.
   // They are the ONLY keys that read the box: an ordinary letter must not walk the DOM on its way in.
   if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-    const nav = state.replyNav.get(box.dataset.reply);
+    // The walk's own key: the box's thread AND the assistant whose pane drew it (public/app.js replyBoxHistoryKey), so
+    // a recalled step is found again on the next press even where two boxes carry one thread. A harness that sliced
+    // only this function falls back to the bare thread the build before this change used.
+    const nav = state.replyNav.get(typeof replyBoxHistoryKey === "function" ? replyBoxHistoryKey(box) : String(box.dataset.reply || ""));
     const boxText = readBox(box);
     const at = caretOffset(box);
     const recalled = Boolean(nav && nav.back > 0 && boxText === nav.current);
@@ -8839,8 +8910,9 @@ function acceptReplyNewline(box) {
   // moment the text stops ending in a break, so the caret stays where insertNodeAt put it.
   settleLinePad(box, text);
   state.replyDrafts[thread] = text;
-  const nav = state.replyNav.get(thread);
-  if (nav && nav.current !== undefined && text !== nav.current) state.replyNav.set(thread, { back: 0, stash: text });
+  const navKey = typeof replyBoxHistoryKey === "function" ? replyBoxHistoryKey(box) : thread;
+  const nav = state.replyNav.get(navKey);
+  if (nav && nav.current !== undefined && text !== nav.current) state.replyNav.set(navKey, { back: 0, stash: text });
   const sent = state.justSent.get(thread);
   if (sent && text.trim() !== sent.text) state.justSent.delete(thread);
   scheduleGrowBox(box);
@@ -9015,10 +9087,12 @@ document.addEventListener("input", (e) => {
   state.lastReplyThread = thread;
   state.lastReplyCaret = caretOffset(box);
   // Editing a recalled prompt ends the walk: what is in the box is now the reader's draft, and the next Up
-  // should start from the newest prompt again rather than from wherever the recall had got to.
-  const nav = state.replyNav.get(thread);
+  // should start from the newest prompt again rather than from wherever the recall had got to. The key is the box's
+  // own (thread plus the assistant whose pane drew it), the same one the walk is stored under.
+  const navKey = typeof replyBoxHistoryKey === "function" ? replyBoxHistoryKey(box) : thread;
+  const nav = state.replyNav.get(navKey);
   if (nav && nav.current !== undefined && text !== nav.current) {
-    state.replyNav.set(thread, { back: 0, stash: text });
+    state.replyNav.set(navKey, { back: 0, stash: text });
   }
   const sent = state.justSent.get(thread);
   if (sent && text.trim() !== sent.text) state.justSent.delete(thread);

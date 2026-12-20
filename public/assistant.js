@@ -219,6 +219,13 @@
         }
         body.insertBefore(pane, body.firstElementChild || null);
       }
+      // WHICH ASSISTANT A CHAT PANE DRAWS, on the pane itself. A reply box names its own history by its PANE's owner
+      // and its thread (public/app.js assistantOfBox / replyBoxHistoryKey), never by the bare thread: a thread id is
+      // derived from the assistant's number and that number comes back after a delete, so two boxes can carry one
+      // thread. Written on EVERY pass, not only when the pane is created, because the record's id is what the pane is
+      // for and a rename does not move it.
+      const chatPane = document.getElementById(paneIdFor(rec.id, "chat"));
+      if (chatPane) chatPane.dataset.asChatOwn = rec.id;
     }
     // A record can also LEAVE the roster - the delete control removes one - so the row and the pane follow the
     // list in both directions. Only session-shaped ids are pruned: LISTS (Role, Watchdog, Bridge) are the
@@ -2627,12 +2634,27 @@
   // been asked yet). One lookup for both presses that start a sentence for an assistant - the wave lane's owner chip and
   // the initiative card's assistant row - so they cannot land in two different boxes, or in another assistant's: the
   // host is the pressed assistant's own pane (`hostFor`), never Assistant #1's.
+  //
+  // THE BOX HAS TO BE THIS ASSISTANT'S (row 1313). The pane's first box is a useful answer only while it is THIS
+  // assistant's own session: a box whose thread belongs to another record is another agent's composer, and writing a
+  // sentence into it (or walking the history its Up reads) is the leak this lookup used to allow. `mine` is the one
+  // test for it, and it answers with the box or with nothing: a stale thread (a hard restart left it behind) still
+  // resolves to this assistant's current box, because the owner is read from the box's thread and never guessed from
+  // the string the caller held.
   function chatBoxOf(own, thread) {
     const chat = hostFor(own, "chat");
     const want = String(thread || "");
+    const mine = (box) => {
+      if (!box) return null;
+      const t = String((box.dataset && box.dataset.reply) || "");
+      if (!t) return null;
+      if (t === want) return box;
+      const owner = sessionRecords().find((r) => r.threadId === t || (Array.isArray(r.previousThreads) && r.previousThreads.includes(t)));
+      return owner && owner.id === own ? box : null;
+    };
     return (
-      (want ? chat?.querySelector(`.reply-box[data-reply="${CSS.escape(want)}"]`) : null) ||
-      chat?.querySelector(".reply-box[data-reply]") ||
+      (want ? mine(chat?.querySelector(`.reply-box[data-reply="${CSS.escape(want)}"]`)) : null) ||
+      mine(chat?.querySelector(".reply-box[data-reply]")) ||
       as$(firstBoxId(own)) ||
       null
     );

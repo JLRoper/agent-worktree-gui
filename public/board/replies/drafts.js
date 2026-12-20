@@ -23,8 +23,9 @@
 //
 // WHAT IT REACHES OUT FOR (by name, at call time, as before the split): state.replyDrafts, state.replyNav,
 // state.justSent, state.jobs; readBox, writeBox, clearBoxDraft, restoreBoxDraft, restorePersistedBox,
-// forgetReplyDraft and caretOffset (board/paste-chips.js); replyHistoryStore, replyHistoryEntries, promptClock and
-// PANEL_PROMPT (public/app.js).
+// forgetReplyDraft and caretOffset (board/paste-chips.js); replyHistoryStore, replyHistoryEntries, promptClock,
+// replyHistoryKeyOf, replyBoxHistoryKey and PANEL_PROMPT (public/app.js). Every history key is resolved through
+// public/app.js, never built here: the walk's identity is the assistant's record AND the thread.
 
 // ---- the draft a send consumed, cleared in ONE place ------------------------------------------------
 // A sent reply must leave nothing a repaint can hand back, and the draft lives in three stores:
@@ -72,12 +73,19 @@ function clearSentDraft(thread, sent, box = null) {
     writeBox(el, "");
   }
   // The map holds what the box's own input listener last wrote for this thread: clear it while it is the sent
-  // text, and leave a newer draft (and the history walk that belongs to it) alone.
+  // text, and leave a newer draft (and the history walk that belongs to it) alone. The walk is keyed by the box's
+  // identity (thread plus the assistant whose pane drew it), so the clear names the box, never the bare thread.
   const draft = String(state.replyDrafts[bound] == null ? "" : state.replyDrafts[bound]).trim();
   if (!draft || draft === text) {
     if (draft) cleared = true;
     state.replyDrafts[bound] = "";
-    state.replyNav.delete(bound);
+    const navKey =
+      box && String((box.dataset && box.dataset.reply) || "") && typeof replyBoxHistoryKey === "function"
+        ? replyBoxHistoryKey(box)
+        : typeof replyHistoryKeyOf === "function"
+          ? replyHistoryKeyOf(bound)
+          : bound;
+    state.replyNav.delete(navKey);
   }
   // The mirror is keyed on the thread, never on a node: it is cleared whether or not a box is still on the page,
   // and only while the model it holds is the text that went out (a newer chip draft keeps its chips).
@@ -192,8 +200,11 @@ function captureTyping(root) {
   const at = caretOffset(el);
   return { thread: el.dataset.reply, value: readBox(el), start: at, end: at };
 }
-// Everything the reader said on ONE session, oldest first. Up steps back from the end of this array.
-function turnPrompts(thread) {
+// Everything the reader said on ONE session, oldest first. Up steps back from the end of this array. `assistant` is the
+// record whose pane drew the box (public/app.js assistantOfBox), and it is part of the key the browser's own list is
+// stored under: a thread id is derived from the assistant's number, so two records can carry one thread and the bare
+// thread is not an identity. A board card passes nothing and keeps its thread as its key, exactly as before.
+function turnPrompts(thread, assistant = null) {
   if (!thread) return [];
   const entries = [];
   for (const j of state.jobs.values()) {
@@ -223,7 +234,9 @@ function turnPrompts(thread) {
   // Then what this browser sent, on the same clock: the only record of a steer, and of a reply whose turn this
   // panel has not been told about yet. Appending this list AFTER the turns made every typed entry claim to be newer
   // than every turn, so a session whose newest entry was typed in the box could read a stale turn prompt instead.
-  const sent = replyHistoryEntries(replyHistoryStore()[thread]).filter((e) => !PANEL_PROMPT.test(e.text));
+  const sent = replyHistoryEntries(replyHistoryStore()[typeof replyHistoryKeyOf === "function" ? replyHistoryKeyOf(thread, assistant) : thread]).filter(
+    (e) => !PANEL_PROMPT.test(e.text),
+  );
   const tailClock = entries.reduce((max, e) => (e.at != null && e.at > max ? e.at : max), 0);
   sent.forEach((e, i) => {
     // An entry with no clock of its own keeps its place at the end of the walk, in the order the store kept it: the
