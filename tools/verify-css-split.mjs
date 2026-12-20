@@ -294,6 +294,7 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 //   box that holds the draft. Nothing was removed, so the pin read 3687 against the sheets' 3694 until row
 //   1275 re-measured it.
 const PIN_REPINS = [
+  "row 1301 - the task's price total became the meta line's FIRST chip: one rule rewritten in queue.css (`.as-task-tally` trades `flex: 1 0 100%` and its quiet 9.5px face for the run budget's own pill, so it no longer takes a row of its own) and THREE rules added beside it, the green, amber and red bands the chip's colour is judged into. Pin 3795 to 3798, 19 split sheets hold 3707. All four rules arrived after the split (row 1285 drew the first), so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt for them - the rule edit is visible in the pin, which was re-measured by this row",
   "row 1302 - the queue card's title ends on ONE line: the head reads as a flex row again (one rule, three selectors, its identity pieces `flex: none` instead of floated) and the title takes the remaining width with `min-width: 0`, `nowrap`, hidden overflow and an ellipsis. No rule was added or removed, so the pin's count is unchanged by this row (3795 today, 19 split sheets hold 3704); three rule lines changed and the two edited blocks are recorded in ACCEPTED_EDITS",
   "(row 1306) - the brain control's third position: ONE rule added, button.btn-think.is-on.is-auto, and nothing edited or removed. It rides console.css because the card's head sheet is not this row's to change",
   "2f04a939 (row 1290) - the queue card's head as a block with its identity pieces floated (one rule, three selectors) and the landing label's rule rewritten without the ellipsis: the pin moves 3791 to 3792, with the head and the title recorded as edited rules in ACCEPTED_EDITS",
@@ -840,6 +841,11 @@ export const ACCEPTED_EDITS = [
     now: "font-family:inherit;color:var(--dim);white-space:pre-line;",
     by: "3.31.9, row 1286 - the queue card's detail keeps a promoted bug's repro steps on their own lines",
   },
+  // ROW 1301 IS NOT ON THIS LIST, DELIBERATELY. It rewrote `.as-qpane .as-task-tally` and added its three band rules,
+  // and NONE of those four rules exists in the pre-split public/style.css - row 1285 introduced the tally after the split,
+  // so the origin half reads all four as "added since" rather than as edits of a pre-split rule, and a receipt here would
+  // be an allowance that never matches (the gate prints it as an unspent one). The change is recorded where it belongs:
+  // the pin's own re-pin line in PIN_REPINS, and the pin file the re-measure wrote.
 ];
 
 // REMOVALS that landed AFTER the split and are accepted by name, with the landing that made them. A rule a later

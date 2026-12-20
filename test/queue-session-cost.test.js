@@ -100,7 +100,10 @@ const measuredLive = (startedAt) => ({
 
 const task = (over = {}) => ({ id: 1285, title: "time and $ per agent session", state: "running", files: [], ...over });
 const rowOf = (markup, cls) => {
-  const at = markup.indexOf(`class="${cls}"`);
+  // Queue row 1301 gave the tally a band class after its own (`as-task-tally is-under`), so the class attribute is
+  // matched up to a space OR the closing quote rather than by exact equality: the element's text is still read the same
+  // way, from the tag's own `>` to its close.
+  const at = markup.search(new RegExp(`class="${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |")`));
   if (at < 0) return "";
   // The element's own text, from the class attribute to its closing tag: the span/div being read carries no nested
   // element, so the next ">" after the title= is its content.
@@ -166,7 +169,7 @@ test("a session with no priced record shows its time and no invented zero", () =
   assert.equal(rowOf(span, "as-task-agent-cost"), "20s", "no dollar figure at all");
   assert.doesNotMatch(span, /\$/, "never $0.00 for a session nobody priced");
   const markup = full(task({ threads: ["panel-assistant-3"], thread: "panel-assistant-3" }), new Map([["panel-assistant-3", unpriced]]));
-  assert.doesNotMatch(markup, /class="as-task-tally"/, "and no tally either");
+  assert.doesNotMatch(markup, /class="as-task-tally/, "and no tally either");
 });
 
 test("nothing to say draws nothing: a job with no record and no clock", () => {
@@ -191,10 +194,13 @@ test("the task's tally sums its sessions, marked `so far` while the task is open
   assert.match(why, /3 sessions on this task, summed from their own records/);
   assert.match(why, /gateway estimate/);
   assert.match(why, /the task is not done/);
-  // ...and it is drawn on the card, under the session rows it sums.
+  // ...and it is drawn on the card as the META LINE's first chip, above the session rows it sums (queue row 1301 moved
+  // it there from the facts block, which is where row 1285 first drew it).
   const markup = full(running, jobs);
+  const metaAt = markup.indexOf('class="as-task-meta-line"');
   const factsAt = markup.indexOf('class="as-task-facts"');
-  assert.ok(markup.indexOf('class="as-task-tally"') > factsAt, "the tally rides inside the facts block, under the agents");
+  const tallyAt = markup.indexOf('class="as-task-tally');
+  assert.ok(metaAt >= 0 && tallyAt > metaAt && tallyAt < factsAt, "the tally rides on the meta line, above the session rows");
 });
 
 test("a done task's tally is frozen: a plain total, no `so far`, no marker", () => {
@@ -244,7 +250,13 @@ test("the run chip is still the session row's last element (#410), with the figu
 
 test("the two new classes are styled by the queue sheet, and the sheet is the one the page links", () => {
   assert.match(css, /\.as-qpane \.as-task-agent \.as-task-agent-cost \{[^}]*white-space: nowrap;/);
-  assert.match(css, /\.as-qpane \.as-task-tally \{[^}]*flex: 1 0 100%;/);
-  const index = read("../public/index.html").replace(/\r\n/g, "\n");
+  // Queue row 1301 moved the tally onto the meta line: the rule is a chip now (`flex: none` and a pill radius, the same
+  // pill the run budget wears) and its three colour states are the panel's own green, amber and red.
+  assert.match(css, /\.as-qpane \.as-task-tally \{[^}]*flex: none;[^}]*border-radius: 999px;/);
+  assert.doesNotMatch(css, /\.as-qpane \.as-task-tally \{[^}]*flex: 1 0 100%;/, "it is no longer a row of its own");
+  for (const [state, ink] of [["is-under", "#7ee787"], ["is-close", "#f0c674"], ["is-over", "#ff9c94"]]) {
+    assert.match(css, new RegExp(`\\.as-qpane \\.as-task-tally\\.${state} \\{[^}]*color: ${ink};`), `the ${state} chip carries ${ink}`);
+  }
+  const index = read("../public/index.html");
   assert.match(index, /\/queue\.css/, "public/queue.css is linked by the page the card is drawn in");
 });

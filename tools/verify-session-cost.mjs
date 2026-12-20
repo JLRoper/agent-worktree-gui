@@ -287,6 +287,7 @@ function measureInPage() {
     const card = pane.querySelector(`[data-as-qrow="${id}"]`);
     if (!card) return null;
     const facts = card.querySelector(".as-task-facts");
+    const metaLine = card.querySelector(".as-task-meta-line");
     const agents = [...card.querySelectorAll(".as-task-agent")];
     const tally = card.querySelector(".as-task-tally");
     const rows = agents.map((el) => {
@@ -317,6 +318,7 @@ function measureInPage() {
       ...rect(card),
       text: card.textContent.replace(/\s+/g, " ").trim(),
       facts: facts ? rect(facts) : null,
+      meta: metaLine ? rect(metaLine) : null,
       rows,
       tally: tally
         ? {
@@ -461,8 +463,13 @@ await withBrowser(async ({ page }) => {
     check(plan.sessions === want.priced, "the tally counts the sessions it summed", `${plan.sessions}`);
     check(plan.fixed === false, "a running task's tally is not frozen");
     check(/gateway estimate/.test(plan.title), "the tally's hover says gateway estimate too", JSON.stringify(plan.title.slice(0, 140)));
+    // QUEUE ROW 1301 MOVED THIS CLAIM BY NAME. Row 1285's check was "the tally sits on its own line under the session
+    // rows"; the reader asked for the total to LEAD the meta line instead, so the subject it keeps is WHERE the chip is
+    // read from - above the session rows it sums, on the meta line - and the place it now holds on that line is the card
+    // gate's claim (tools/verify-queue-title-row.mjs), which measures the chip order against the budget chip.
     const last = sum.rows[sum.rows.length - 1];
-    check(Boolean(last) && plan.top >= last.bottom - 0.5, "the tally sits on its own line under the session rows", `${round(plan.top)} vs last row bottom ${last ? round(last.bottom) : "none"}`);
+    check(Boolean(sum.meta) && plan.top >= sum.meta.top - 0.5 && plan.bottom <= sum.meta.bottom + 0.5, "the tally is a chip ON the meta line", `${round(plan.top)} to ${round(plan.bottom)} in a meta line ${sum.meta ? `${round(sum.meta.top)} to ${round(sum.meta.bottom)}` : "that is not there"}`);
+    check(Boolean(sum.facts) && plan.bottom <= sum.facts.top + 0.5, "the tally is above the session rows it sums, not under them", `${round(plan.bottom)} vs facts top ${sum.facts ? round(sum.facts.top) : "none"}`);
     check(Math.abs(plan.height - last.height) <= 8, "the tally is one line, not a wrapped block", `${round(plan.height)} px against a ${round(last.height)} px session row`);
   }
   const frozen = measured.settled.tally;

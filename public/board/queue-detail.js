@@ -532,9 +532,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
             <span class="as-agent-mark is-queued" aria-hidden="true">○</span>
             <span class="as-task-agent-label">no agent yet</span>
           </div>`;
-    // THE TALLY UNDER THE SESSION ROWS (queue row 1285): the sum of the figures drawn on them, read from the same
-    // job records, so the total and its parts cannot disagree. It draws nothing until one session has a priced
-    // record, and IT IS THE ONLY FIGURE THE CARD ADDS: no price is computed here (public/board/queue-row.js).
+    // THE TALLY IS THE META LINE'S FIRST CHIP (queue row 1301). It used to be a row of its own UNDER the session rows
+    // it sums (row 1285): `flex: 1 0 100%` inside the facts block, which is why it took a line of its own. The reader's
+    // ask is that the total is read FIRST, before the budget and the initiative and pipeline chips, so its position and
+    // its colour together say at a glance that this card is expensive. It is still the sum of the figures drawn on the
+    // session rows, read from the same job records (public/board/queue-row.js), and it still draws nothing until one
+    // session has a priced record - a zero would claim the task cost nothing.
     const tally = queueTaskTally(t, id, jobs, list);
     // What can be pressed depends on where the task is. A transition to the state it is already in is not offered:
     // a button that reports "already queued" is a button that wasted a click. Each press is a GLYPH on the row and the
@@ -579,12 +582,14 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       fold.length || queuedReason
         ? `<details class="as-task-more"><summary title="${queuedReason ? "why this row is queued, the tree, the files, the attempts and the detail - folded so the row reads as one line" : "the tree, the files, the attempts and the detail - folded so the row reads as one line"}">${foldBits.join(" · ") || "more"}</summary><div class="as-task-more-body">${reasonHtml}${fold.join(`<span class="as-task-sep">·</span>`)}</div></details>`
         : "";
-    // THE META LINE carries every fact the state word cannot say: the ready wait and its distance behind main, the row
-    // it waits on, a hold, a question, the tree's own landing (its PR), the run budget, the task's initiative and its
-    // pipeline. The project word left it for the tree sub-row and the agent line (queue row 1016), so the three chips
-    // now share the one line. The disclosure that folds the reason, tree, files, attempts and detail is the card's
-    // LAST row instead: a control that opens history reads best after the facts, not between them.
-    const metaLine = `<div class="as-task-meta-line">${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
+    // THE META LINE carries every fact the state word cannot say: THE TASK'S PRICE TOTAL FIRST, then the ready wait and
+    // its distance behind main, the row it waits on, a hold, a question, the tree's own landing (its PR), the run budget,
+    // the task's initiative and its pipeline. The project word left it for the tree sub-row and the agent line (queue row
+    // 1016), so the chips now share the one line. The total leads it (row 1301): it is the chip a reader scans for, and
+    // its colour is the warning, so it is read before anything else on the line. The disclosure that folds the reason,
+    // tree, files, attempts and detail is the card's LAST row instead: a control that opens history reads best after the
+    // facts, not between them.
+    const metaLine = `<div class="as-task-meta-line">${tally}${queueReadyChip(t)}${queueLaneChip(t)}${queueHoldBadge(t, byId)}${queueQuestionChip(t, alerts)}${
       metaText && !anyWhere ? `<span class="as-task-meta" data-as-qtree title="${esc(metaText)}">${esc(metaText)}</span>` : ""
     }<span class="as-task-chips">${queueBudgetChip(t)}${queueNoWaveChip(t, id)}<span class="as-task-inits">${queueInitiativeChips(t, id)}</span><span class="as-task-pipeline">${queuePipelineChip(t, id)}${queueFlowButton(t, id)}</span></span></div>`;
     // Somebody else filed this row (null for the ordinary case), drawn on its own small line below.
@@ -594,7 +599,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           <div class="as-task-body"${current ? ` data-as-qopen="${esc(current)}"` : ""}>
             ${headHtml("")}
             ${metaLine}
-            <div class="as-task-facts">${agents}${tally}</div>
+            <div class="as-task-facts">${agents}</div>
             ${filedBy ? `<div class="as-task-filed" title="who filed this row: the by the write carried, which is not its owner">filed by ${esc(filedBy)}</div>` : ""}
             ${note}
             ${queueReattachNoteHtml(id, t.id)}

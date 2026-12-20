@@ -175,10 +175,17 @@
    the verdict it means), so it shares the squeeze with the thread rather than leaving the thread to absorb all of it. It
    keeps its place as the line's last element and its own ellipsis; only its share of the squeeze is new. */
 .as-qpane .as-task-agent .as-task-agent-run { flex: 0 1 auto; min-width: 76px; }
-/* THE TASK'S TALLY, under the session rows it sums. `flex: 1 0 100%` is what puts it on a line of its own inside the
-   facts block whatever the agent count is, indented with that block rather than under the mark. It is a quiet figure:
-   the money the sessions above it have spent, marked "so far" until the row is done. */
-.as-qpane .as-task-tally { flex: 1 0 100%; margin: 1px 0 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+/* THE TASK'S TALLY, the meta line's FIRST chip since queue row 1301 and no longer a row of its own. It was `flex: 1 0
+   100%` inside the facts block (row 1285), which is what put it under the session rows; here it wears the same pill as
+   the run budget beside it - same 9px face, same 1.3 line, same 6px padding and 999px radius - so the meta line reads as
+   one row of chips rather than a chip and a figure. THE COLOUR IS THE WARNING (row 1301): green under half the limit,
+   amber from half up to it, red at or over it, in the three colours the panel's own pills already use (`blocks.css`'s
+   `.pill.pill-running`, `.pill.pill-notrunning` and `.pill.pill-notrunning.is-failed`), so no new palette is invented
+   for it. The limit itself is TASK_PRICE_LIMIT_USD in public/board/queue-row.js. */
+.as-qpane .as-task-tally { flex: none; align-self: center; font-family: var(--mono); font-size: 9px; line-height: 1.3; color: #c9c29a; background: #22201a; border: 1px solid #4a4430; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+.as-qpane .as-task-tally.is-under { color: #7ee787; background: var(--green-bg); border-color: #1f4a2a; }
+.as-qpane .as-task-tally.is-close { color: #f0c674; background: var(--amber-bg); border-color: #4d3d12; }
+.as-qpane .as-task-tally.is-over { color: #ff9c94; background: var(--red-bg); border-color: #57262a; }
 .as-qpane .as-task-meta { margin: 0; gap: 0 8px; font-size: 10px; color: var(--dim); }
 .as-qpane .as-task-pipeline { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 4px; }
 /* THE INITIATIVE AND PIPELINE CHIPS ride the meta line now (queue row 1009), after the run budget. They travel as
