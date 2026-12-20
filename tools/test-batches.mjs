@@ -52,10 +52,23 @@ import { testConcurrency } from "./test-concurrency.mjs";
 import { NO_FORCE_EXIT } from "./test-force-exit.mjs";
 import { ARGV_LIMIT, planRuns } from "./test-runs.mjs";
 
-// The three files that cannot take the flag, and the rule that decides which files take it, live in
+// The files that cannot take the flag, and the rule that decides which files take it, live in
 // tools/test-force-exit.mjs: `test:changed` asks the same question of the same files, and a second copy of the
-// answer would drift. Re-exported here because this module's own test and its callers read it from here.
+// answer would drift. How many there are is never written into a sentence here - it is read off the set and
+// printed by noForceExitLine below, because an earlier pass of this block said "three" while the set held nine
+// (row 1364). Re-exported here because this module's own test and its callers read it from here.
 export { NO_FORCE_EXIT };
+
+// The set's own size, as the line the plan printer writes. Derived from NO_FORCE_EXIT on every call, so the number
+// a reader sees follows tools/test-force-exit.mjs whether it gains or loses an entry, with no edit to this file.
+// The parameter exists so the test can prove that with sets of other sizes instead of editing the real list.
+export function noForceExitLine(set = NO_FORCE_EXIT) {
+  const names = set instanceof Set ? set : new Set(set || []);
+  return (
+    `test:batches - ${names.size} test file(s) run without --test-force-exit ` +
+    "(the set is NO_FORCE_EXIT in tools/test-force-exit.mjs)"
+  );
+}
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const BATCH_COUNT = 4;
@@ -98,10 +111,11 @@ export function planBatches(root = ROOT, { files = null, boundaries = BOUNDARIES
   return plan;
 }
 
-// --test-force-exit on Node 26/Windows races the async close of the three files that close a raw HTTP server or the
-// panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests all passed is reported failed
-// (2026-11-30). Those files close their own handles and exit normally, so they run in the same batch WITHOUT the
-// flag; every other file keeps it for the teardown-leak half. The set itself is in tools/test-force-exit.mjs.
+// --test-force-exit on Node 26/Windows races the async close of every file NO_FORCE_EXIT names - the ones that
+// close a raw HTTP server or the panel: libuv asserts `!(handle->flags & UV_HANDLE_CLOSING)` and a file whose tests
+// all passed is reported failed (2026-11-30). Those files close their own handles and exit normally, so they run in
+// the same batch WITHOUT the flag; every other file keeps it for the teardown-leak half. The set itself is in
+// tools/test-force-exit.mjs, and `--list` prints how many it holds from the set itself (noForceExitLine above).
 
 export function forceFiles(batch, plan = null, root = ROOT) {
   const batches = plan || planBatches(root);
@@ -225,6 +239,7 @@ function main(argv) {
 
   if (listOnly) {
     console.log(`test:batches - ${total} test files in ${BATCH_COUNT} batches, in filename order:`);
+    console.log(noForceExitLine());
     for (const b of plan) {
       const forced = batchCommand(b.batch, plan);
       const safe = safeCommand(b.batch, plan);
