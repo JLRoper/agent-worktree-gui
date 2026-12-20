@@ -8,6 +8,8 @@
 //
 // A TEST FILE NAMED IS THE SET. `npm run test:module test/jobs.test.js` runs that test and nothing else: a reader who
 // names a test has already said which one they mean, and the import rule has nothing to add (nothing imports a test).
+// tools/test-select.mjs carries the same decision as its SELF rule, so a DIFF touching only a test selects that test
+// too; this command keeps its own "named" wording for the one file the reader named.
 //
 // AN EMPTY SET IS A SENTENCE. A file no test names or imports answers so, and exits 0: a module with no test is a
 // finding to say out loud, not a silent pass and not a failure of the command.

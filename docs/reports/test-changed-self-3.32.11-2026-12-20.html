@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1339 - test:changed never ran the test a test-only diff changed</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1339 - test:changed never ran the test a test-only diff changed</h1>
+<p class="sub">agent-worktree-gui <b>3.32.11</b>, measured 2026-12-20 in the tree at
+<code>.worktrees/20261220_0206_ASSISTANT-2_testChangedSelf</code>, base <code>origin/main</code>
+<span class="sha">97df9979</span> (3.32.7), Node v26.3.0 on Windows 11 with 16 logical cores. Every number on this page is
+from a command run in that tree, and the command is named beside it. The page is frozen at the version it measured.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">0 files</b><span>the selection a diff touching only <code>test/settle-wake.test.js</code> got before this change</span></div>
+  <div class="card"><b class="ok">1 file, 12 tests</b><span>the same diff after: the file selected itself and ran, 12 pass, exit 0</span></div>
+  <div class="card"><b class="ok">5 files</b><span>a lib-only diff still selects its dependants: 2 by name, 3 by import</span></div>
+  <div class="card"><b>14 / 14</b><span>the selector's own test file, pass, including 4 new claims and the counts</span></div>
+  <div class="card"><b>22 / 22</b><span>test-changed, test-module and the worker brief, pass beside the selector's 14</span></div>
+  <div class="card"><b class="warn">318 files, unfinished</b><span>the project gate's set; batch 1 carried 4 reds in files this change does not touch, batch 2 never started</span></div>
+</div>
+
+<h2>The symptom the row recorded</h2>
+<p><code>tools/test-select.mjs</code> mapped a diff to a test set with two rules: a test whose own text names a changed
+path, and a test whose import chain reaches a changed module. A changed TEST file fell through both. A test rarely
+writes its own path, so the text rule found nothing; nothing imports a test, so the import BFS had nothing to walk. The
+selector answered an empty set, and <code>tools/test-changed.mjs</code> printed its sentence for that case and exited
+<b>0</b>:</p>
+<pre>test:changed - no test names or imports any of them. That is a sentence, not a pass: run npm run test:full if the change is broad.</pre>
+<p>That is the defect row 1339 named: a worker edits a test, runs the gate, reads green, and the gate never executed
+the test the diff touched. The gate's green was a claim about the OTHER tests it selected, not about the one file that
+changed.</p>
+
+<h2>Measured before and after, on the same changed path</h2>
+<p>Both selectors were called with the same argument, <code>changed: ["test/settle-wake.test.js"]</code>, against this
+tree. The "before" module is <code>git show origin/main:tools/test-select.mjs</code> (97df9979); the "after" is
+<code>tools/test-select.mjs</code> on this branch. Output, verbatim:</p>
+<pre>{
+ "changed": ["test/settle-wake.test.js"],
+ "before": { "picked": [], "byText": 0, "byImport": 0 },
+ "after": {
+  "picked": [{ "file": "test/settle-wake.test.js", "how": "self", "because": "the file the diff changes" }],
+  "bySelf": 1, "byText": 0, "byImport": 0
+ }
+}</pre>
+
+<h2>The change</h2>
+<h3>1. A SELF rule, applied first</h3>
+<p>A changed path that is itself a test file in the tree is in the set (<code>tools/test-select.mjs:169-186</code>).
+It runs before the text rule, so a changed test that also names its own path is reported as <code>self</code>
+deliberately, not by accident: one pick per file, the first rule that reaches it owns it. A test the diff DELETED is
+absent from the tree's file list and is not invented: there is nothing left to run. The counts come back as
+<code>{ picked, bySelf, byText, byImport }</code> (<code>tools/test-select.mjs:238</code>), and the three add up to the
+set's size.</p>
+
+<h3>2. The count is printed, with its parts</h3>
+<p><code>tools/test-changed.mjs:196-201</code> prints the size of the set and what it is made of, so a reader sees which
+rule chose each file. The old line said "name or import the diff", which is no longer true and would have hidden an
+accidental match.</p>
+<pre>test:changed - 1 test file selected (1 is the diff's own test, 0 by name, 0 by import):
+  test/settle-wake.test.js  (is the file the diff changes)</pre>
+
+<h3>3. A rename names both sides</h3>
+<p>The changed-path list used to be parsed line by line in <code>tools/test-changed.mjs</code>, so
+<code>git status --porcelain</code>'s <code>R  old -&gt; new</code> line arrived as ONE string containing an arrow,
+which matched no test. A worker who renamed a test mid-work was in the same hole as the row: a test-only diff and an
+empty set. <code>changedPaths</code> (<code>tools/test-select.mjs:59-77</code>) now strips the status column, splits a
+rename into its old and new paths, normalises separators and dedupes, and <code>tools/test-changed.mjs:174</code> is
+its only caller.</p>
+
+<h3>4. The worker brief says what the command does</h3>
+<p><code>lib/jobs.js:328</code> (TESTING_BRIEF) told every worker that the command "runs the tests whose text names the
+files in this tree's diff, plus the tests whose imports reach them". It now names the changed test file itself first,
+which is the sentence a worker needs to trust the gate after editing a test.</p>
+
+<h2>Proof 1 - a diff touching only test/settle-wake.test.js selects AND runs that file</h2>
+<p>The fix was committed first, the tree was clean, and then one comment line was added to
+<code>test/settle-wake.test.js</code> and nothing else: <code>git status --porcelain</code> printed one line,
+<code>M test/settle-wake.test.js</code>. The command under proof is <code>node tools/test-changed.mjs --base HEAD</code>
+(<code>HEAD</code> so the proof reads the working tree's own diff). Output, verbatim, and the file's tests really ran
+after the selection:</p>
+<pre>test:changed - the landing gates, on this working tree:
+  absolute-paths: clean - 3767 tracked files, 1788 paths in 299 allowlisted files, none new
+  css-split origin: green - 21 sheets, 120 accepted edit(s), 43 accepted removal(s), 0 unexplained, 0 lost
+test:changed - 1 changed file against HEAD:
+  test/settle-wake.test.js
+test:changed - 1 test file selected (1 is the diff's own test, 0 by name, 0 by import):
+  test/settle-wake.test.js  (is the file the diff changes)
+test:changed - the set is 119 argv chars; 1 run within 30000: 1 file
+test:changed - 8 file(s) at a time on 16 core(s); --test-force-exit on every file that can take it
+✔ the rule ships at wake: a clean completion is the board's default news (1.2549ms)
+✔ a run that ends done with no watch wakes the assistant with its final message (519.2691ms)
+✔ a failed run is not the settle's: it does not queue a done-notice (661.0035ms)
+✔ a card that is emitted again as its measurement lands wakes nobody twice (821.4014ms)
+✔ the assistant's own run never wakes it - no self-loop (496.3477ms)
+✔ several runs settling together are one wake, not one each (432.6905ms)
+✔ a thread with an open watch gets the watch's notice and not a second one (1123.3473ms)
+✔ a finish whose tree is still being measured is held back until the measurement lands (675.9565ms)
+✔ a card that settled before this process started is history, not a notice (436.0686ms)
+✔ a spent wake budget still refuses a quiet wake, but a settle goes out (567.8994ms)
+✔ a completion still wakes with the hour's budget spent, and the budget stays spent (494.7401ms)
+✔ the real settle path reaches the assistant: a job store settling a run (743.6251ms)
+ℹ tests 12
+ℹ pass 12
+ℹ fail 0
+test:changed - 1 file(s), 1 batch, 8.3s, exit 0</pre>
+<p class="note">The touch was reverted after the run (<code>git checkout -- test/settle-wake.test.js</code>); the
+branch's diff carries the fix, not the proof's comment. The run above is where the file executed.</p>
+
+<h2>Proof 2 - a lib-only diff still selects its dependants</h2>
+<p>With the tree clean again, one lib module was reverted to an earlier revision so the diff touched
+<code>lib/waves-driver.js</code> and nothing else (<code>git status --porcelain</code>: <code>M lib/waves-driver.js</code>).
+<code>node tools/test-changed.mjs --base HEAD --list</code>:</p>
+<pre>test:changed - 1 changed file against HEAD:
+  lib/waves-driver.js
+test:changed - 5 test files selected (2 by name, 3 by import):
+  test/initiative-settle-note.test.js  (names lib/waves-driver.js)
+  test/waves-drive.test.js  (names lib/waves-driver.js)
+  test/wave-evidence.test.js  (imports lib/waves-driver.js via routes/waves.js)
+  test/wave-file-exists.test.js  (imports lib/waves-driver.js via routes/waves.js)
+  test/wave-open-route.test.js  (imports lib/waves-driver.js via routes/waves.js)
+test:changed - the set is 617 argv chars; 1 run within 30000: 5 files</pre>
+<p>The import rule is unchanged and still reaches the route-level tests that never spell the module's path. The file
+was restored with <code>git checkout HEAD -- lib/waves-driver.js</code>.</p>
+
+<h2>The selector's own tests</h2>
+<p><code>test/test-select.test.js</code> carries the claims, on a fixture tree rather than this repo's layout: the
+changed test file is in the set with <code>how: "self"</code> and it never writes its own path
+(<code>test/test-select.test.js:117</code>); a changed test that another test names is ONE pick, owned by the self rule,
+with the counts adding up (<code>:131</code>); a deleted test is not invented; and the changed-path parser splits a
+rename into both sides (<code>:160</code>). The existing import-rule claims are unchanged and assert
+<code>bySelf: 0</code> for a lib diff. <code>node --test test/test-select.test.js</code>: 14 pass, 0 fail. The next three
+nearest files, <code>test/test-changed.test.js</code>, <code>test/test-module.test.js</code> and
+<code>test/testing-brief.test.js</code>, ran 22 pass, 0 fail in the same pass.</p>
+
+<h2>The project gate</h2>
+<p><code>npm run test:changed</code> on the branch after the fix and the 3.32.11 bump selected <b>318</b> test files (1 the
+diff's own test, 300 by name, 17 by import) in two runs (239 + 79). The set is wide because the diff carries
+<code>lib/jobs.js</code> and <code>package.json</code>, both hubs: a one-line brief change and a version bump reach
+every test that names or imports them. The gate's own set includes <code>test/test-select.test.js</code> by the new
+rule, so the selector's tests run in the gate that uses it.</p>
+<p class="note"><b>The gate did not finish, so this page does not call it green.</b> Batch 1 ran 1,921 test results
+before the run was stopped at the turn's 45-minute budget; it carried 4 reds, none in a file this change touches:
+<code>test/assistant-attachment-spawn.test.js</code> and <code>test/child-tree.test.js</code> (assertions) and
+<code>test/assistant-dock-setting.test.js</code> and <code>test/command-audit.test.js</code> (ENOTEMPTY while removing a
+temp directory under load). Batch 2 (79 files) did not start. Those four were not re-run, so whether they pass alone is
+unproven here; the targeted claims above are the ones this change stands on.</p>
+
+<h2>What is not claimed</h2>
+<ul>
+  <li>The full suite was not run: the row asks for the focused gate, and <code>lib/jobs.js</code>'s one-line change is
+  covered by the same text and import rules the other 317 files came through.</li>
+  <li><code>test:module</code> keeps its own "named" wording for a test a reader names; the SELF rule is the selector's,
+  so the two commands cannot disagree about what a diff selects.</li>
+  <li>A changed test whose path the diff only renames WITH CONTENT CHANGES is covered by <code>changedPaths</code>; a
+  rename detected only by similarity is still a rename in <code>git status --porcelain</code>, and both sides are read.</li>
+</ul>
+
+<h2>Files changed</h2>
+<table>
+  <tr><th>File</th><th>What changed</th></tr>
+  <tr><td><code>tools/test-select.mjs</code></td><td>the SELF rule (<code>:169-186</code>), the three counts (<code>:238</code>), the header's three rules, and <code>changedPaths</code> (<code>:59-77</code>)</td></tr>
+  <tr><td><code>tools/test-changed.mjs</code></td><td>the printed count with its parts (<code>:196-201</code>), the shared changed-path parser (<code>:174</code>), the header's row-1339 paragraph</td></tr>
+  <tr><td><code>tools/test-module.mjs</code></td><td>the comment that names the SELF rule beside its own "named" case</td></tr>
+  <tr><td><code>lib/jobs.js</code></td><td>TESTING_BRIEF's sentence about what the focused set contains (<code>:328</code>)</td></tr>
+  <tr><td><code>test/test-select.test.js</code></td><td>four new claims and the count assertion (<code>:107-175</code>)</td></tr>
+</table>
+
+<footer>
+  Reproduce: <code>node --test test/test-select.test.js</code>; a test-only diff with
+  <code>node tools/test-changed.mjs --base HEAD</code> after touching one test file; a lib-only diff with
+  <code>--list</code>. Measured at 3.32.11, base origin/main 97df9979. A later main is a new report, never an edit to
+  this one.
+</footer>
+
+</main>
+</body>
+</html>

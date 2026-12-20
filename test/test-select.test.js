@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { importGraph, moduleFiles, resolveTarget, selectTests, testFiles } from "../tools/test-select.mjs";
+import { changedPaths, importGraph, moduleFiles, resolveTarget, selectTests, testFiles } from "../tools/test-select.mjs";
 
 const sweep = (...dirs) => {
   for (const d of dirs) {
@@ -107,10 +107,67 @@ test("a test that neither names nor imports the change stays out of the set", (t
 test("the import rule is additive: the text hits are still there beside it", (t) => {
   const dir = makeTree();
   t.after(() => sweep(dir));
-  const { picked, byText, byImport } = selectTests({ root: dir, changed: ["lib/alpha.js"] });
-  assert.equal(picked.length, byText + byImport, "every pick is counted as one rule or the other");
+  const { picked, bySelf, byText, byImport } = selectTests({ root: dir, changed: ["lib/alpha.js"] });
+  assert.equal(picked.length, bySelf + byText + byImport, "every pick is counted as one rule");
+  assert.equal(bySelf, 0, "no test file is in this diff");
   assert.equal(byText, 1);
   assert.equal(byImport, 2, "beta's test and gamma's test");
+});
+
+test("a changed test file is in the set itself, though it never writes its own path", (t) => {
+  const dir = makeTree();
+  t.after(() => sweep(dir));
+  // test/plain.test.js names nothing and nothing imports it: the text and import rules both answer nothing for it.
+  const { picked, bySelf, byText, byImport } = selectTests({ root: dir, changed: ["test/plain.test.js"] });
+  assert.deepEqual(filesOf(picked), ["test/plain.test.js"], "the diff's own test is the set");
+  const hit = pickOf(picked, "test/plain.test.js");
+  assert.equal(hit.how, "self", "reported as the diff's own file, not as a text or import hit");
+  assert.equal(hit.because, "the file the diff changes");
+  assert.equal(bySelf, 1);
+  assert.equal(byText, 0);
+  assert.equal(byImport, 0);
+});
+
+test("a changed test that another test names is one pick counted once, by the self rule", (t) => {
+  const dir = makeTree({
+    ...FILES,
+    "test/mentions.test.js": [
+      "// test/plain.test.js - a test that names another test's path.",
+      'import test from "node:test";',
+      'test("mentions", () => {});',
+      "",
+    ].join("\n"),
+  });
+  t.after(() => sweep(dir));
+  const { picked, bySelf, byText, byImport } = selectTests({ root: dir, changed: ["test/plain.test.js"] });
+  assert.deepEqual(filesOf(picked), ["test/mentions.test.js", "test/plain.test.js"]);
+  assert.equal(pickOf(picked, "test/plain.test.js").how, "self", "the first rule that reaches the file owns it");
+  assert.equal(pickOf(picked, "test/mentions.test.js").how, "text", "the other test still arrives by name");
+  assert.equal(bySelf, 1);
+  assert.equal(byText, 1);
+  assert.equal(byImport, 0);
+  assert.equal(picked.length, bySelf + byText + byImport, "no file is counted twice");
+});
+
+test("a test the diff deleted is not invented into the set", (t) => {
+  const dir = makeTree();
+  t.after(() => sweep(dir));
+  const { picked, bySelf } = selectTests({ root: dir, changed: ["test/gone.test.js"] });
+  assert.deepEqual(filesOf(picked), [], "there is nothing left to run");
+  assert.equal(bySelf, 0);
+});
+
+test("a changed path list is read from diff and status output, with both sides of a rename", () => {
+  const plain = ["lib/alpha.js", "test/beta.test.js"].join("\n");
+  const status = [" M lib/alpha.js", "?? test/new.test.js", "R  test/old.test.js -> test/renamed.test.js"].join("\n");
+  assert.deepEqual(changedPaths([plain]), ["lib/alpha.js", "test/beta.test.js"]);
+  const parsed = changedPaths([plain, status]);
+  for (const p of ["lib/alpha.js", "test/beta.test.js", "test/new.test.js", "test/old.test.js", "test/renamed.test.js"]) {
+    assert.ok(parsed.includes(p), `${p} is in the parsed list: ${parsed.join(", ")}`);
+  }
+  assert.equal(parsed.some((p) => p.includes("->")), false, "no path keeps the arrow");
+  assert.equal(parsed.filter((p) => p === "lib/alpha.js").length, 1, "a path named twice is one entry");
+  assert.equal(new Set(parsed).size, parsed.length);
 });
 
 test("the bare file name is still a text hit, as it was before the import rule", (t) => {
