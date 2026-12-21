@@ -416,6 +416,11 @@ function applySnapshotPanes(data) {
   // (isHomelessConv) and order hold both read it. It is the same object /api/state answers with.
   if (data.treeList) applyTreeList(data.treeList);
   state.settings = data.settings || state.settings;
+  // THE FRAME SPEAKS FOR THE SETTINGS (queue row 1353). The boot starts its own GET /api/config beside the stream
+  // rather than in front of it, so that answer can land after this frame has painted; a page holding a frame's
+  // settings must not then be handed an older read of them, and a save another tab made in between reached here
+  // through the stream. public/app.js applyBootConfig reads this flag and applies only the per-folder existence.
+  if (data.settings) state.settingsFromFrame = true;
   // THE PANEL'S FOUR LOOKS come from the server's record now (config.json `looks`), and this is the one place a
   // snapshot reaches them: the project theme colours, the console's size and weight and its row spacing. It paints
   // through the same appliers the gestures use, is a no-op when the record has not moved, and posts this browser's
@@ -427,6 +432,11 @@ function applySnapshotPanes(data) {
   // not always heard: the migration's own save can land before this tab's stream is open. Both hooks are cheap and
   // idempotent (the painter writes only what changed, `applyFrame` returns early when the mode has not moved).
   if (typeof paintGeneralSettings === "function") paintGeneralSettings(state.settings);
+  // The header's sentence and the General tab's two cadences, from the same record (queue row 1353): on a first
+  // load the frame is what paints them now, because the boot connects before it waits for /api/config. Both painters
+  // read `state.settings` and write only what moved, so a frame that changed none of it costs one comparison.
+  if (typeof paintConfigLine === "function") paintConfigLine();
+  if (typeof paintScanCadence === "function") paintScanCadence();
   if (typeof window.__assistantFrame === "function") window.__assistantFrame();
   // The push controls ride every snapshot, and a project's repository is only known once discovery has probed its
   // remote URL. The cards and the Settings sections are repainted here so that fact arrives where it is drawn,

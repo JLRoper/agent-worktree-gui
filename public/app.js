@@ -571,6 +571,10 @@ const state = {
   confirmEls: new Map(),
   tbodyEls: new Map(),
   settings: {},
+  // Whether a FRAME has supplied `settings` (queue row 1353). The boot starts its own GET /api/config beside the
+  // stream instead of in front of it, so that answer can land after the first frame has painted; applySnapshotPanes
+  // sets this, and the boot's own reader then applies only the one field a frame cannot carry.
+  settingsFromFrame: false,
   // Where this board's links go (server: lib/hosts.js). `{hosts, projects, file, seedFile, warnings}`; the per-project
   // entry says which host a project resolves to and why it does not, and the header's chip reads it.
   hosts: null,
@@ -5813,6 +5817,19 @@ function paintConfigLine() {
   el.title = frame.title || "";
   // What the frame segment said, so the one-second clock below repaints this line only when its age moved.
   el.dataset.frameStamp = frame.text;
+}
+
+// THE GENERAL TAB'S CADENCE SENTENCE, the two numbers in index.html's #f-worktree and #f-slow, out of the same
+// settings record that paints the header's line (queue row 1353). On a first load the record arrives on the board
+// frame now, so the frame's pane hook calls this rather than the boot's own /api/config answer; a boot that got no
+// frame paints it from the route's answer instead. One painter for both, because two copies of "write two spans" is
+// how the sentence ended up right in one path and a version behind in the other.
+function paintScanCadence() {
+  const s = state.settings || {};
+  const fw = $("f-worktree");
+  if (fw && s.worktreeSeconds) fw.textContent = String(s.worktreeSeconds);
+  const fs = $("f-slow");
+  if (fs && s.slowSeconds) fs.textContent = String(s.slowSeconds);
 }
 
 // THE MARKER ARRIVES INSIDE THE FRAME, AND THE FRAME IS THE STREAM'S OWN (queue row 1326). A boot's first paint is
@@ -12964,15 +12981,45 @@ wtClock.add("deliver-poll", DELIVER_POLL_MS, deliverPollTick);
 // The reorder clock is registered by startReorderClock(), which the boot below calls: its period is the reader's own
 // setting, and a changed setting re-registers the same task.
 
+// THE BOOT'S OWN READ OF GET /api/config, applied AFTER the stream is connected (queue row 1353).
+//
+// The board frame is handed the same `settings` record this route spreads (server.js settingsOut()), the same
+// `scanRoots`, and the panel's look record, and applySnapshotPanes paints every one of them. So a frame that landed
+// before this answer did is the NEWER word about all of it - a save made in another tab reached this page through the
+// stream in between - and state.settingsFromFrame is what says so. What this answer still owes is the one field a
+// frame has no counterpart for: `scanRootsDetail`, whether each configured folder is still on disk, which the server
+// has to stat for and the Settings tab's list draws as "exists" / "missing". A boot that got no frame at all (a
+// stream that never opened) keeps the whole answer, which is what this page painted from before the frame arrived.
+function applyBootConfig(cfg) {
+  if (!cfg || typeof cfg !== "object") return;
+  const framed = state.settingsFromFrame === true;
+  // What a frame cannot say. The LIST half of that answer is already the frame's, so an older read of it must not
+  // put a folder back: only the per-folder existence travels when a frame has spoken.
+  applyScanRootsAnswer(framed ? { scanRootsDetail: cfg.scanRootsDetail } : cfg);
+  if (framed) return;
+  state.settings = cfg;
+  // The four panel-wide LOOKS ride /api/config as well as the stream, so a page whose stream never opens still
+  // paints the server's colours and console size instead of living on its cache - and still adopts once when the
+  // server has no record (public/core/looks.js). The snapshot hook paints the same record again; its signature
+  // guard makes the second call a no-op.
+  if (typeof wtLooks === "object" && wtLooks) wtLooks.applySettings(state.settings);
+  state.scanRoots = Array.isArray(cfg.scanRoots) ? cfg.scanRoots : [];
+  // The General tab's two cadences and the header's sentence, from that same record. On the framed path above, the
+  // frame's own pane hook has painted both already.
+  paintScanCadence();
+  paintGeneralSettings(cfg);
+  paintConfigLine();
+}
+
 (async function boot() {
   try {
-    const cfg = await apiFetch("/api/config").then((r) => r.json());
-    state.settings = cfg;
-    // The four panel-wide LOOKS ride /api/config as well as the stream, so a page whose stream never opens still
-    // paints the server's colours and console size instead of living on its cache - and still adopts once when the
-    // server has no record (public/core/looks.js). The snapshot hook paints the same record again; its signature
-    // guard makes the second call a no-op.
-    if (typeof wtLooks === "object" && wtLooks) wtLooks.applySettings(state.settings);
+    // CONNECT FIRST: THE SETTINGS COME WITH THE FRAME (queue row 1353). This block used to await GET /api/config
+    // before it built the EventSource, and that one await was the boot's long pole - 655 ms measured on the audit
+    // (row 1341, plan item 5) - with the board frame queued behind it. The frame carries the same settings record
+    // and the same scanRoots, so the read is STARTED here, beside the stream rather than in front of it, and lands
+    // through applyBootConfig above for what a frame cannot carry. Every value the old boot painted from it still
+    // reaches the page.
+    const cfgRead = apiFetch("/api/config").then((r) => r.json());
     // The browser the clarify card names on a file link. Its own request, fired here and not awaited: the board must
     // paint from the stream without waiting on a registry read, and the label is rewritten in place when it lands.
     void apiFetch("/api/open-file")
@@ -12983,25 +13030,22 @@ wtClock.add("deliver-poll", DELIVER_POLL_MS, deliverPollTick);
         paintBrowserName();
       })
       .catch(() => {});
-    state.scanRoots = Array.isArray(cfg.scanRoots) ? cfg.scanRoots : [];
-    // The folders list's own half of that answer: what config.json says, the fallback's folder, and whether each
-    // listed folder is still on disk.
-    applyScanRootsAnswer(cfg);
-    $("f-worktree").textContent = cfg.worktreeSeconds;
-    paintGeneralSettings(cfg);
-    $("f-slow").textContent = cfg.slowSeconds;
-    paintConfigLine();
-    // Deliberately no seeding of state.projects from cfg.projects here: before discovery has
-    // run that list is only the config fallback, and a project seeded that way can never be
-    // removed by a later snapshot (heroes-js showed up forever this way on a machine that does
-    // not have it). The first snapshot paints the real set.
     // The stream's first frame is already a full snapshot; only issue a second read if it fails or stalls.
     // THE FRAME READER GOES ON BEFORE THE FIRST FRAME DOES (queue row 1326): connect() builds the EventSource in the
     // line below, and the cached frame is the FIRST snapshot that source is handed. The reader is queued as a
     // microtask, which runs once this line has built the source and before any message the browser delivers (a
     // message is a task, and a task never runs ahead of a microtask already queued).
     queueMicrotask(watchStreamFrames);
-    if (!(await connect({ waitForSnapshot: true })) && !state.paused && state.awaitingStreamSnapshot) await resync({ automatic: true });
+    const framed = await connect({ waitForSnapshot: true });
+    // Deliberately no seeding of state.projects from cfg.projects here: before discovery has
+    // run that list is only the config fallback, and a project seeded that way can never be
+    // removed by a later snapshot (heroes-js showed up forever this way on a machine that does
+    // not have it). The first snapshot paints the real set.
+    // The boot's own read, now that the stream is up: the per-folder existence a frame cannot carry, and the whole
+    // record when no frame came at all. Its request went out before connect() was awaited, so the frame never waited
+    // for this answer to exist.
+    applyBootConfig(await cfgRead.catch(() => null));
+    if (!framed && !state.paused && state.awaitingStreamSnapshot) await resync({ automatic: true });
     // NO promotion on boot. A restored-open section is not a click: this loop used to POST /api/project/open for
     // every project the reader had ever left expanded, and each one promotes an old repo into a full re-probe and a
     // full row read. A boardful of restored sections therefore re-read the whole old fleet on EVERY reload, and
