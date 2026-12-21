@@ -291,6 +291,17 @@ test("an env-granted push neither asks the panel nor parks", { skip: NO_SH }, as
   assert.match(parked.err, /is parked until it is answered/, `the control really parks — otherwise there is no wait to compare against\n${parkedWhere}`);
   assert.ok(parked.ms >= 3000, `the control waited out the fixture's 3 s window: ${parked.ms}ms\n${parkedWhere}`);
   const askedByControl = panel.seen.length;
+  // THE WINDOW IS NOT SILENT ABOUT WHAT IT LEAVES (queue row 1453). A park that runs the whole window out refuses,
+  // and the refusal names WTGUI_PUSH_GRANT=1 as the SANCTIONED FALLBACK rather than as a deliberate bypass of a
+  // question nobody asked - that is the sentence a run reads before it decides what to do with its own push.
+  assert.match(
+    parked.err,
+    /WTGUI_PUSH_GRANT=1 IS THE SANCTIONED FALLBACK/,
+    `a window that ran out names the sanctioned fallback\n${parkedWhere}`,
+  );
+  assert.match(parked.err, /nobody answered the permission box within 3s/, `and says which window ended it\n${parkedWhere}`);
+  // The panel kept answering every poll, so this is an unanswered box and not a dead panel - the refusal says so.
+  assert.match(parked.err, /the panel kept answering/, `a live panel is not reported as a dead one\n${parkedWhere}`);
 
   const r = await runHook({ dir, env: { WTGUI_PUSH_GRANT: "1" }, cwd: dir });
   const where = `exit=${r.code} signal=${r.signal} after ${r.ms}ms\n--- stderr ---\n${r.err}`;
@@ -442,4 +453,39 @@ test("a re-install puts the gate back into a tree whose record names the samples
   assert.equal((await readFile(paths.chain, "utf8")).trim(), ".githooks/pre-push", "the chain is restored, and still relative");
   // And the samples dir is still a usable recorded predecessor when the tree ships no gate of its own.
   assert.ok(git(work, "rev-parse", "--show-toplevel").status === 0, "the fixture is a real repository");
+});
+
+// ---- the panel that goes away mid-ask (queue row 1453) ----------------------------------------------------------
+//
+// The measured incident: the panel at 7397 stopped answering while a run was live, the worker's push was parked on
+// its permission box, and the hook spent the WHOLE window waiting for an answer nobody could give - the status polls
+// failed and every failure was swallowed like an unanswered box. Three hundred seconds later the run was told no,
+// with no hint that WTGUI_PUSH_GRANT=1 was the route the situation had left it.
+//
+// This test closes the panel a moment after the ask reaches it and pins both halves of the fix: the wait ends with
+// the panel (well inside a window long enough to be the defect) and the refusal names the sanctioned fallback.
+test("a panel that stops answering ends the park at once, naming the sanctioned fallback", { skip: NO_SH }, async (t) => {
+  const panel = await stubPanel();
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-guard-dead-"));
+  // A window far longer than this test: if the wait were still the clock's, the run would sit here for 60 s.
+  await installOneGuardInto(dir, { panelUrl: panel.url, timeoutSeconds: 60 });
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  });
+
+  const run = runHook({ dir, cwd: dir, timeoutMs: 90_000 });
+  // The ask has to be ON THE WIRE before the panel goes: the failure this pins is a panel that dies AFTER parking.
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline && !panel.seen.some((s) => s.includes("/api/remote-write/request"))) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(panel.seen.some((s) => s.includes("/api/remote-write/request")), `the guard asked before the panel died: ${JSON.stringify(panel.seen)}`);
+  await panel.stop();
+
+  const r = await run;
+  const where = `exit=${r.code} after ${r.ms}ms\n--- stderr ---\n${r.err}`;
+  assert.equal(r.code, 1, `the push is still refused\n${where}`);
+  assert.match(r.err, /stopped answering/, `the reason is the panel going, not a reader who did not click\n${where}`);
+  assert.match(r.err, /WTGUI_PUSH_GRANT=1 IS THE SANCTIONED FALLBACK/, `and the fallback the run is left with is named\n${where}`);
+  assert.ok(r.ms < 45_000, `the wait ends with the panel instead of running the 60 s window out: ${r.ms}ms\n${where}`);
 });

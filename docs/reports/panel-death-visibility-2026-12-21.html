@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>A run that lost its panel: what its completion says now about the initiative attach and the push grant (row 1453)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:19px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A run that lost its panel: what its completion says now about the initiative attach and the push grant</h1>
+<p class="sub">agent-worktree-gui, queue row 1453, landing as <b>3.43.8</b>. The tree this was written in is
+<code>20261221_1200_ASSISTANT-2_panelDeathVisibility</code>; every figure and every line number below was read in that
+tree at <code>7c3b6df5</code> (the version bump), with <code>origin/main</code> merged in at <code>c455ab3c</code>. What
+could not be measured here is named in section 7 rather than rounded up.</p>
+
+<div class="cards">
+  <div class="card"><b>3 states</b><span>applied / queued on &lt;port&gt; / not attempted - silence is no longer one of them</span></div>
+  <div class="card"><b>0 writes</b><span>the settle measures and reports; it attaches nothing and retries nothing</span></div>
+  <div class="card"><b>3 silent polls</b><span>end a push park when the panel has gone, instead of the whole window</span></div>
+  <div class="card"><b>172 checks</b><span>verify:row-chips, 0 failed, on this tree</span></div>
+</div>
+
+<h2>1. The incident the row was filed on</h2>
+
+<p>Twice in one day the panel at <code>127.0.0.1:7397</code> stopped answering mid-run while the same board was served
+on <code>7391</code>. Each time a worker finished its code and silently lost two things.</p>
+
+<ol>
+  <li><b>The initiative attach.</b> The worker's last act is one <code>POST /api/initiatives/move</code>. The route
+  answers <code>200</code> when the membership is written and <code>202</code> when the reader's initiative tier put the
+  question in a dock (<code>routes/initiatives-write.js:675</code>). Posted to the surviving instance, the add came back
+  <code>202</code> and sat in <i>that</i> instance's dock, unattached - and nothing in the completion payload said so.
+  A tree the run filed and a tree whose attach never applied produced identical payloads.</li>
+  <li><b>The push grant.</b> The guard's pre-push hooked the panel's permission box, the panel was gone, and every
+  failed status poll was swallowed whole (<code>|| true</code>) - so a dead panel looked exactly like a reader who had
+  not clicked yet. The hook spent its entire 300 s window on it, refused, and the worker fell back to
+  <code>WTGUI_PUSH_GRANT=1</code> without ever being told that route was the sanctioned one.</li>
+</ol>
+
+<div class="note warnbox">
+<p>The shape that makes both invisible is the same: <b>the fact lives in the panel, and the run's own stream never
+sees it.</b> An attach is an HTTP call the panel answers; a push grant is a poll the panel answers. When the panel
+dies, both answers vanish - and the run's completion was built only from what its stream carried.</p>
+</div>
+
+<h2>2. What the settle says now</h2>
+
+<p><code>lib/run-initiative-fact.js</code> measures one fact at the settle and <code>lib/jobs.js:4589</code> puts it on
+the payload as <code>completion.initiative</code>. The vocabulary is three words
+(<code>lib/run-initiative-fact.js:31</code>), and each is <i>measured</i>, never guessed:</p>
+
+<table>
+  <thead><tr><th>state</th><th>measured from</th><th>what the notice prints</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>applied</code></td>
+      <td>the initiative store - <code>forTree</code> plus the attachment's own <code>attachmentInfo</code> by/at. It is
+      a file every panel instance shares, so this is the one fact a settle can state without knowing which port
+      answered.</td>
+      <td><code>initiative attach: applied - the tree is on "X" (attached by assistant-2 at 2026-12-21T...Z)</code></td>
+    </tr>
+    <tr>
+      <td><code>queued</code></td>
+      <td>an ADD question naming this tree: this panel's own dock first, quoting <b>its port</b>; then the durable
+      permissions history for the case where the run settles on an instance that did not take the POST. A history row
+      carries no port, so none is invented - the line says "another panel's dock" instead.</td>
+      <td><code>initiative attach: queued on 7391 - "X" is waiting on your answer (question rw_..., ...)</code></td>
+    </tr>
+    <tr>
+      <td><code>not attempted</code></td>
+      <td>neither, and the reason when the history can name one: a question answered <i>deny</i>, or one that expired
+      unanswered. A filing nobody tried and one that was tried and refused read differently.</td>
+      <td><code>initiative attach: not attempted - the attach question (rw_...) was answered deny, so the tree was never
+      filed</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The line rides in the completion notice (<code>lib/completion.js:404</code>), the same fact is a card chip
+(<code>lib/completion.js:431</code>), and the field is <code>null</code> - printed nowhere, claimed nowhere - on a
+record built before it existed or by a panel with no initiative store to read.</p>
+
+<p>The reader is wired in <code>server.js:3712</code>, <b>after</b> all three stores exist, so a settle during boot
+cannot read a store that has not been built. A reader that throws is one journal line and no field
+(<code>lib/jobs.js:4602</code>): the run's outcome matters more than its filing, and a failed map read must never fail a
+settle.</p>
+
+<h2>3. The choice, and the option rejected</h2>
+
+<p>The row offered two routes: report the outcome in the payload, or make the settle retry an attach queued against a
+dead instance.</p>
+
+<div class="note okbox">
+<p><b>Taken: report it.</b> One read of two stores at the settle. No new state, no new write path, no duplicate card -
+and it works from the instance that actually settled the run, including one that never received the POST.</p>
+</div>
+
+<div class="note warnbox">
+<p><b>Rejected: retry at the settle.</b> A <code>202</code> is not a failure to retry - it is the question the
+reader's own initiative tier asked for (<code>lib/initiative-permissions.js</code>,
+<code>lib/initiative-attach.js:113</code>). A settle that attached the tree itself would answer that card and take the
+decision the setting reserved for the reader. It would also need the intended initiative, which the dead instance held
+only in memory, so the retry would have to re-post and raise a second question - strictly more code, a second card, and
+a panel overriding its own setting.</p>
+</div>
+
+<h2>4. The push guard</h2>
+
+<h3>4.1 The refusal names the sanctioned fallback</h3>
+
+<p>Every refusal now carries the route the run has left, in those words
+(<code>lib/push-guard.js:335</code>):</p>
+
+<pre>  IF NO PANEL ANSWERS - it was closed, restarted or killed mid-ask, or the box went unanswered inside this
+  window - WTGUI_PUSH_GRANT=1 IS THE SANCTIONED FALLBACK for this run. It is not a bypass of a question
+  nobody asked: no permission is asked because none can be collected, and the run may go on with
+    WTGUI_PUSH_GRANT=1 git push ...    (say in your report that the push went out on the fallback, and why)</pre>
+
+<p>Before this, the same route was printed as "push deliberately ... (no panel involved - your own call, nothing is
+asked)", which reads as a hole rather than as the sanctioned path for a run whose panel is gone.</p>
+
+<h3>4.2 The park ends with the panel</h3>
+
+<p>The wait is still bounded by the guard's own window, but it no longer runs that window out against a panel that has
+gone (<code>lib/push-guard.js:519</code>):</p>
+
+<ul>
+  <li>three polls in a row with <b>no answer at all</b> - the panel was closed, restarted or killed - refuse at once,
+  naming how far into the ask it died;</li>
+  <li>an answer saying the panel <b>no longer holds the request</b> (<code>"status":"unknown"</code>) - it restarted, or
+  the question was swept - refuses at once too;</li>
+  <li>a panel that keeps answering and a reader who does not click still ends at the window, and the refusal now says
+  so: "the panel kept answering, so this is an unanswered box and not a dead panel".</li>
+</ul>
+
+<p><code>refreshGuardFiles</code> now rewrites the generated hook (<code>lib/push-guard.js:708</code>), not only the four
+one-word setting files, so a guard already installed in a standing tree picks the new refusal text up without waiting
+for a cut; <code>GUARD_VERSION</code> is 4 (<code>lib/push-guard.js:49</code>).</p>
+
+<h3>4.3 Why the window is not renewed from liveness</h3>
+
+<p>The row allowed either a renewal or a plainly named fallback, and the fallback is the smaller of the two by a
+distance that only showed up when the panel's own clock was read:</p>
+
+<ul>
+  <li>the parked question's deadline is set by the panel, `now + (timeoutSeconds - 5) * 1000`
+  (<code>lib/remote-writes.js:444</code>), and <code>sweep()</code> denies it there (<code>lib/remote-writes.js:604</code>)
+  - the panel expiring the box is the real bound on any park;</li>
+  <li>so a renewal in the hook alone would be cut off at the same 300 s by the panel's sweep, one layer up;</li>
+  <li>renewing properly means a second edit that holds the box open while the asker polls - which changes what an
+  ignored permission box does on a <b>healthy single-instance panel</b>, and this row forbids that.</li>
+</ul>
+
+<p>What is left after that reasoning is the honest pair: name the fallback plainly, and detect the dead panel instead of
+waiting it out.</p>
+
+<h2>5. What is proved, and by what</h2>
+
+<table>
+  <thead><tr><th>claim</th><th>pinned by</th><th>result</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>an attach posted while the run's own panel is down ends as queued-or-applied, not absent</td>
+      <td><code>test/run-initiative-fact.test.js</code> - "an attach posted while the run's own panel is down reads
+      queued at the settle", driven through the shipped <code>Jobs.finalise</code> with an empty dock and the real
+      permissions history</td>
+      <td class="ok">pass</td>
+    </tr>
+    <tr>
+      <td>applied / queued on 7391 / queued elsewhere / deny / plain / no tree / no store / a reader that throws</td>
+      <td><code>test/run-initiative-fact.test.js</code>, the other nine cases, against the shipped sceptical stores
+      (<code>Initiatives</code>, <code>RemoteWrites</code>, <code>PermissionsHistory</code>)</td>
+      <td class="ok">10 of 10 pass</td>
+    </tr>
+    <tr>
+      <td>the guard's refusal names the fallback</td>
+      <td><code>test/push-guard.test.js</code> - the parked control now asserts
+      <code>WTGUI_PUSH_GRANT=1 IS THE SANCTIONED FALLBACK</code> and "the panel kept answering"</td>
+      <td class="ok">pass</td>
+    </tr>
+    <tr>
+      <td>a long-running push after the old 300 s window fails naming it</td>
+      <td>the same control: the fixture's 3 s window is run out against a live stub panel, and the refusal names it</td>
+      <td class="ok">pass</td>
+    </tr>
+    <tr>
+      <td>a panel that dies mid-ask ends the park instead of burning the window</td>
+      <td><code>test/push-guard.test.js</code> - "a panel that stops answering ends the park at once, naming the
+      sanctioned fallback": the stub panel is closed after the ask, inside a <b>60 s</b> window</td>
+      <td class="ok">pass, in 28.8 s wall (the hook's own git/sh spawns included)</td>
+    </tr>
+    <tr>
+      <td>no behaviour change to a healthy single-instance panel</td>
+      <td><code>npm run test:module lib/completion.js</code> and <code>npm run test:module lib/push-guard.js</code>,
+      plus <code>npm run verify:row-chips</code></td>
+      <td class="ok">84 pass / 77 pass + 4 skipped, 0 fail / 172 checks, 0 failed</td>
+    </tr>
+    <tr>
+      <td>the settle path itself (not a hand-built payload) carries the fact</td>
+      <td><code>test/run-initiative-fact.test.js</code> "the settle puts the fact on the payload and the notice prints
+      it", with <code>test/ephemeral-settle.test.js</code>, <code>test/cut-attach.test.js</code> and
+      <code>test/initiative-file-attach.test.js</code> beside it</td>
+      <td class="ok">33 of 33 pass</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The four skipped push-guard tests are the ones that need an <code>sh</code> on this host's PATH for the
+generated-hook fixtures; the generated hook itself was checked here with <code>sh -n</code> (exit 0) before the suite
+ran, and the two tests that drive it end to end did run.</p>
+
+<h2>6. The code, in one place</h2>
+
+<pre>lib/run-initiative-fact.js      new: the fact (3 states) and the one line both surfaces print
+lib/completion.js:369,404,431   the payload field, the notice line, the card chip
+lib/jobs.js:4589,4602           measured at the settle; an optional reader that never fails a settle
+server.js:3712                  wired after the initiative store, dock and history exist
+lib/push-guard.js:335           the sanctioned-fallback refusal
+lib/push-guard.js:519           three silent polls, or a panel that no longer holds the request, end the park
+lib/push-guard.js:708            refreshGuardFiles rewrites the generated hook
+test/run-initiative-fact.test.js  new, 10 tests
+test/push-guard.test.js           the parked control's new assertions, and the panel-death test</pre>
+
+<h2>7. What this does not prove</h2>
+
+<ul>
+  <li><b>No real panel was killed for this page.</b> The split-instance case is proved in process against the shipped
+  stores - an empty dock plus the durable history - not by closing <code>7397</code> during a live run. The hook's
+  half (a panel that goes away) <i>is</i> driven end to end: the stub panel is a real listener and is really stopped
+  mid-ask.</li>
+  <li><b>A settle on an instance that has neither the dock nor the history row</b> reads <code>not attempted</code>.
+  That is honest - it measured what it could see - and it is why the history is read at all: it is the one record a
+  panel that did not take the POST can still see.</li>
+  <li><b>A tree whose attach was applied before this run started</b> reads <code>applied</code> with the store's own
+  <code>by</code>/<code>at</code>, which is the fact the map holds - the payload does not claim this run made it.</li>
+  <li><b>The new refusal text reaches an existing tree on the panel's next guard refresh</b> (a settings change or a
+  boot), not the instant this lands; a tree cut after the landing has it from its install.</li>
+</ul>
+
+<h2>8. Reproduce</h2>
+
+<pre>cd &lt;this worktree&gt;    # the tree this row names: 20261221_1200_ASSISTANT-2_panelDeathVisibility
+node --test test/run-initiative-fact.test.js
+npm run test:module lib/completion.js
+npm run test:module lib/push-guard.js
+npm run verify:row-chips</pre>
+
+<footer>
+Row 1453. Measured on 2026-12-21 in the tree named above at <code>7c3b6df5</code>. Figures here are that tree's; a
+later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
