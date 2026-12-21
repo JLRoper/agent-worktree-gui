@@ -1917,6 +1917,11 @@
        its kind column and its reviewed chip. Loaded before render-projects.js and app.js, which call them
        by bare name; it declares only, so that order costs nothing and nothing here waits on boot. -->
   <script src="/board/project-row.js"></script>
+  <!-- The worktree rows the viewport can show (queue row 1342): the band's slice of one project's drawn order, the two
+       spacer rows that stand for the rest, and the reconciler a scroll runs. Loaded before row-order.js, which asks it
+       for each frame's plan and for the drawn set the grouping reads; it declares only, so that order costs nothing
+       and nothing here waits on boot. -->
+  <script src="/board/row-window.js"></script>
   <!-- Cut 3 of public/render-projects.js's three (row 530): the age column and its ring, the stabilise
        hold, the re-rank with its two move flashes, the SSE batch and the drawing path - placeRow, removeRow
        and renderProjectRows. Loaded before render-projects.js and app.js, which call them by bare name; it

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The board draws the rows the viewport can show, 3.41.3 (queue row 1342)</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5a6672; --line:#d8dee5; --bg:#fbfcfd; --hot:#b3261e; --ok:#1b5e20; }
+  body { margin:0 auto; max-width:1080px; padding:32px 24px 64px; font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p, li { margin:8px 0; }
+  .prov { color:var(--dim); font-size:13px; }
+  code, .mono { font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#f1f4f7; border:1px solid var(--line); padding:10px 12px; overflow:auto; font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#eef2f6; font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .verdict { background:#fff8e1; border-left:4px solid #f0a800; padding:10px 14px; margin:14px 0; }
+  .bad { color:var(--hot); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .small { font-size:13px; color:var(--dim); }
+  ul { padding-left:22px; }
+</style>
+</head>
+<body>
+
+<h1>The board draws the rows the viewport can show, 3.41.3 (queue row 1342)</h1>
+<div class="prov">
+  agent-worktree-gui 3.41.3 (the version this landing carries), measured 2026-12-21 at base <code>a4d9ce58</code>
+  before the patch and at the same commit with the patch applied plus the three client files under test served as the
+  branch has them. Instrument: headless Chromium (Playwright, 1600x1000) against the panel's real
+  <code>server.js</code> on a free port with its own store, one fixture, one browser, one page, quiet (the panel's own
+  clocks paused before measuring). Fixture: 4 real git projects with 80 linked worktrees each, every project section
+  drawn open, the chart's top-N count set to 0 so every row is drawn (324 rows in state, the main checkout included),
+  viewport 1600x1000 so about 18 rows fit on screen. Raw numbers:
+  <code>measure-before.json</code> and <code>measure-after.json</code> beside this page. The measurement harness was a
+  throwaway under the run's scratch directory and is not in this PR.
+</div>
+
+<div class="verdict">
+  <b>Verdict.</b> The frame builds 18 rows instead of 324, the board's DOM is 1,245 nodes instead of 14,390 (11.6x
+  fewer), and one applied frame costs 197 ms instead of 531 ms. One number is <span class="bad">still wrong</span> and is
+  named in "What is not proven" below: the geometry read inside the plan costs about 30 ms per project, so the frame's
+  remaining cost is the layout read rather than row markup.
+</div>
+
+<h2>What changed</h2>
+<ul>
+  <li><code>public/board/row-window.js</code> (new): the band's slice of one project's drawn order, the two spacer rows
+    that stand for the rows that are not there, the reconciler a scroll runs, and the scroll/resize wiring. It declares
+    only; every page name it uses is read at call time.</li>
+  <li><code>public/board/row-order.js</code>: <code>renderProjectRows</code> builds the plan's keys through
+    <code>buildProjectRows</code> instead of every key; <code>placeRow</code> asks
+    <code>rowWindowHides()</code> before it builds a row nobody can see; <code>reorder</code> re-measures the row height
+    after a rank move; the held-order path holds the whole previous ORDER rather than the previous nodes.</li>
+  <li><code>public/board/project-row.js</code>: <code>syncChildGroups</code> reads the drawn set from the window's
+    order, so a child whose parent is above the band still knows its parent (indent, fold count, lane).</li>
+  <li><code>public/index.html</code>: one script tag, before <code>row-order.js</code>.</li>
+  <li><code>test/row-window.test.js</code> (new) and the one assertion in <code>test/review-lane.test.js</code> that
+    pins where <code>placeRow</code> asks <code>tableHidesRow</code>.</li>
+</ul>
+
+<h2>The numbers, measured on the same fixture</h2>
+<table>
+  <thead><tr><th>what</th><th class="n">before (a4d9ce58)</th><th class="n">after</th><th>how it was read</th></tr></thead>
+  <tbody>
+    <tr><td>rows in state</td><td class="n">324</td><td class="n">324</td><td><code>state.rows.size</code>, identical both arms</td></tr>
+    <tr><td>worktree rows drawn (all sections open)</td><td class="n">324</td><td class="n">18</td><td><code>#projects tr.row</code></td></tr>
+    <tr><td>spacer rows standing for the rest</td><td class="n">0</td><td class="n">4</td><td><code>#projects tr.row-window-gap</code> (one per project table: 3 below the band, 1 with a spacer above and below)</td></tr>
+    <tr><td>DOM nodes under <code>#projects</code></td><td class="n">14,390</td><td class="n">1,245</td><td><code>#projects *</code>, after a frame</td></tr>
+    <tr><td>one applied frame, median of 10</td><td class="n">531.3 ms</td><td class="n">197.1 ms</td><td><code>performance.now()</code> around the page's own <code>renderAll()</code>, layout read after each</td></tr>
+    <tr><td>one applied frame, p95</td><td class="n">572.2 ms</td><td class="n">213.7 ms</td><td>same runs</td></tr>
+    <tr><td>scroll to 60% of the document, settle</td><td class="n">106.5 ms</td><td class="n">185.7 ms</td><td>scroll then two frames; see "What is not proven"</td></tr>
+    <tr><td>document height</td><td class="n">19,443 px</td><td class="n">13,056 px</td><td><code>document.scrollingElement.scrollHeight</code></td></tr>
+  </tbody>
+</table>
+<p class="small">The document is shorter after the change because a table that has not been measured yet is drawn from
+the 29 px fallback row height while a real row is 57 px on this fixture. It settles as each table is measured, and this
+is the one visible cost of not building the rows (see below).</p>
+
+<h2>The tests, written first</h2>
+<p>The test file was committed before the module existed and run: it failed on
+<code>ENOENT public/board/row-window.js</code>. It now passes, 9 checks, and it drives the shipped functions, not a
+copy: <code>public/board/row-window.js</code> whole and <code>public/board/row-order.js</code> whole in a vm with a fake
+document whose rows report one height.</p>
+<ul>
+  <li>400 rows, a 900 px band, a 29 px row: the slice is <code>0..42</code> (31 rows on screen, 10 rows of overscan past
+    the bottom edge), not 400. Moved to a band 3,000 px down, it is <code>93..145</code>.</li>
+  <li>A frame over 400 rows builds 42 rows and two spacers, and the three add up to the whole table's height.</li>
+  <li>Scrolling 25 rows mounts the rows that came in and leaves every row in both windows the SAME node (the test
+    counts the shared nodes and compares identity).</li>
+  <li>A second apply with the band unmoved answers <code>false</code> and writes nothing; a one-pixel scroll rebuilds no
+    row.</li>
+  <li>An open row inside the overscan keeps its node and its detail row across a scroll.</li>
+  <li>A row whose parent is above the band still reports its parent, because the drawn set is the window's order.</li>
+</ul>
+
+<h2>What is not proven</h2>
+<ul>
+  <li><b>The plan's geometry read.</b> Traced per project: <code>rowWindowPlan</code> alone costs <b>29.5 ms</b> against a
+    document holding 4 tables of 15 fixed columns, and the four <code>renderProjectRows</code> calls cost 76.1, 36.7,
+    42.7 and 37.6 ms. The frame is 2.7x faster than the base, but the remaining cost is the layout read, not the row
+    markup this card set out to cut. Reading the band once per frame, instead of once per table, is the next cut and it
+    is not in this PR.</li>
+  <li><b>The scroll number is not a win.</b> 106.5 ms before against 185.7 ms after, because the after arm's scroll
+    reconciles four tables the first time the band moves into them (the base's scroll is a browser layout of rows that
+    already exist). A cold scroll on a measured page is a single reconcile; a cold page pays the first one. The test
+    proves the reconcile does not rebuild shared rows; it does not prove a cold scroll is cheap.</li>
+  <li><b>A table that has not been measured is estimated at 29 px a row</b> (a real row is 57 px here), so a
+    scrolled-past project's spacer is short until it is measured once. Measured heights are remembered per project for
+    the life of the page; the estimate is never shared between projects.</li>
+  <li><b>Column fitting now measures the rows on screen.</b> <code>fitColumns</code> clones the drawn rows, so a
+    column's natural width is the widest text in the window rather than in the whole table. No cell is clipped by this
+    (the floors and the header's own width still apply), but a wider name below the band will ellipsise where a full
+    build would have widened the column.</li>
+  <li><b>Not run:</b> the full suite. The gate run was <code>npm run verify:row-chips</code> (170 checks, 0 failed, no
+    page error) plus <code>npm run test:module</code> on the three touched client files (122 + 182 + 9 checks, 0
+    failed).</li>
+</ul>
+
+<h2>What is kept, and where it is asserted</h2>
+<ul>
+  <li><b>Chips and their popups:</b> <code>refreshChips</code> and <code>paintRowChipPops</code> run on the same paths;
+    a row that leaves the window takes its chip popup with it (<code>rowWindowHides</code> in <code>placeRow</code>
+    returns before any markup is built, and the popup painter closes what has no row).</li>
+  <li><b>Folds:</b> the fold is a class on rows that stay; the drawn set is the window's whole order, so a folded
+    parent's children keep their indent and hidden state (the test asserts the order is what the grouping reads).</li>
+  <li><b>The detail rows and the session cards in them:</b> an open row is always inside the plan (a pinned row within
+    40 indices of the band), its detail is built by the same <code>detailHtml</code>, and a row that scrolled away and
+    back re-attaches the SAME detail node rather than rebuilding it, so the cards, drafts and scroll books come with
+    it.</li>
+  <li><b>Keyboard order:</b> the mounted rows are in the order's order and the order is unchanged; the tab order over a
+    table is the DOM order it always was, over the rows that are on screen.</li>
+  <li><b>The board's anchor:</b> <code>captureBoardAnchor</code> reads <code>#projects tr.row[data-key]</code> from the
+    document, which is the window's rows, and holds a node that a repaint keeps mounted.</li>
+  <li><b>aria:</b> the spacers carry <code>aria-hidden="true"</code> so a screen reader is never told there are empty
+    worktrees; every row's own attributes are the ones <code>rowHtml</code> writes.</li>
+</ul>
+
+</body>
+</html>

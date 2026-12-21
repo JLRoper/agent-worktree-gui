@@ -180,8 +180,11 @@ test("the count filters the table, and the filter overrides the chart's hold and
   const hides = sliceBetween(app, "function tableHidesRow(row)", "// Is this row DRAWN open?");
   assert.match(hides, /if \(reviewModeOn\(\)\) return !wtReviewLane\.awaiting\(row\);/);
   assert.match(hides, /return rowTopHidden\(row\) \|\| focusHidesRow\(row\);/);
-  // Both row builders ask the one answer: an incremental paint and a full rebuild cannot disagree.
-  assert.match(rowsSrc, /if \(tableHidesRow\(row\)\) \{/);
+  // Both row builders ask the one answer: an incremental paint and a full rebuild cannot disagree. Since queue row
+  // 1342 the incremental paint asks it beside the viewport window's own answer, and either one is a reason not to
+  // build the row - so the two are read together and neither can be dropped without this test saying so.
+  assert.match(rowsSrc, /const windowHides = typeof rowWindowHides === "function" && rowWindowHides\(project, key\);/);
+  assert.match(rowsSrc, /if \(tableHidesRow\(row\) \|\| windowHides\) \{/);
   assert.match(rowsSrc, /const laneOrder = reviewModeOn\(\)/);
   assert.match(rowsSrc, /\.filter\(\(r\) => r\.project === name && typeof wtReviewLane !== "undefined" && wtReviewLane && wtReviewLane\.awaiting\(r\)\)/);
   // And a lane project is drawn open, so a folded project cannot hide a row the count promised.

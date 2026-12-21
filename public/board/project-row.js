@@ -708,7 +708,12 @@ function syncChildGroups(project) {
   if (!tbody || !tbody.isConnected) return;
   const tree = childTreeOf(project);
   const rows = [...tbody.children].filter((el) => el.classList.contains("row"));
-  const drawn = new Set(rows.map((el) => el.dataset.key));
+  // THE DRAWN SET IS THE WINDOW'S ORDER, not the rows on the page (queue row 1342). The table now holds only the rows
+  // its viewport covers, and a child whose parent is above the band has no node here - reading the drawn set off the
+  // nodes present would draw that child as a top-level row the moment its parent scrolled out of sight. The window
+  // answers the whole order it was painted from, so the depth, the fold count and the lane are unchanged by a scroll.
+  const windowDrawn = typeof rowWindowDrawnKeys === "function" ? rowWindowDrawnKeys(project) : null;
+  const drawn = new Set(windowDrawn || rows.map((el) => el.dataset.key));
   const offers = new Map([...tbody.querySelectorAll("tr.refresh-offer")].map((el) => [el.dataset.refreshOffer, el]));
   // The place of each row in the table, in one pass: the last child of a parent closes the group's lane, and "last"
   // is the DRAWN order's answer. A re-rank moves a child, so reading it off the records would leave the corner on a
