@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The row window's band belongs to the rows' scroller (queue row 1364)</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5a6672; --line:#d8dee5; --bg:#fbfcfd; --hot:#b3261e; --ok:#1b5e20; }
+  body { margin:0 auto; max-width:1080px; padding:32px 24px 64px; font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  p, li { margin:8px 0; }
+  .prov { color:var(--dim); font-size:13px; }
+  code, .mono { font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#f1f4f7; border:1px solid var(--line); padding:10px 12px; overflow:auto; font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#eef2f6; font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .bad { color:var(--hot); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .small { font-size:13px; color:var(--dim); }
+  ul { padding-left:22px; }
+</style>
+</head>
+<body>
+<h1>The row window's band belongs to the rows' scroller, not to the window</h1>
+<p class="prov">agent-worktree-gui 3.43.9 (the version this landing carries), queue row 1364, measured 2026-12-21.
+Base for every "before": <code>bda0f64b</code> (origin/main at the cut). The reader's screenshot is
+<code>C:/Users/roper/.wag/attachments/2026-12-21T18-58-31-image.png</code>.</p>
+
+<h2>What the reader reported</h2>
+<p>Two panes side by side, focus in the agents pane on the right, and the project card on the left painted its table
+header (WORKTREE, BRANCH, OWNER, INITIATIVE, REMOVE, DIRTY, NEXT RE...) and no rows at all, while the strip above it
+kept reading live and its counts kept moving. The row carried a lead rather than a verdict: <code>bodyTop</code> was
+built at <code>public/board/row-window.js:168</code> from the tbody's viewport rect plus <code>windowBand.top</code>,
+and <code>windowBand</code> was read off the window's scroll while the board can scroll inside its own pane.</p>
+
+<h2>What was measured before a line changed</h2>
+<p><b>1. The band was a property of the window.</b> <code>rowWindowBand()</code> answered
+<code>{top: Number(window.scrollY) || 0, bottom: top + innerHeight}</code> (row-window.js:96-100 at the base), and the
+plan put the tbody's viewport rect into that same space by adding the same scroll to it (row-window.js:168). One
+scroller, two reads that only cancel for a table whose scrollport is the page.</p>
+<p><b>2. The live board, on the page's own scroll, held.</b> The reader's panel was opened read-only at 1734x904 (132
+projects, every section open) and walked to six scroll offsets (0, 15, 35, 60, 85 and 100 percent of a 44,047 px
+document) plus a forced <code>renderAll()</code> at <code>scrollY = 20000</code>. Every table whose header row was inside
+the viewport had rows drawn; the number of empty slices on a table with a visible header was <b>0</b> at every offset,
+and the rebuild at 20000 changed nothing (40 empty slices before and after, all of them tables genuinely far above the
+viewport: e.g. <code>agent-worktree-gui</code> at <code>rect.top = -19351</code>, plan 59..59/59).</p>
+<p><b>3. So the lead's mechanism does not explain "no rows at all".</b> A band taken from the window can be wrong for a
+table in a pane by at most the pane's own box (its top and its height), because the tbody's rect is already relative to
+the viewport. The overscan is ten rows, so a one-screen miss still draws the reader's rows. The reader's screenshot
+needs the opposite: the whole table claimed outside the band while its header is inside it. At his geometry (card head
+fully visible at ~96 px, header at ~278 px, a 904 px window, 47 rows of ~37 px) the window band must draw about 32
+rows; a blank body means the plan put the entire table outside the band, a miss of at least ~1.7k px, which no window
+scroll can produce when the rect and the scroll are read in the same flush.</p>
+<p><b>4. The defect class is real, and it is the scroller.</b> This board does give tables a scrollport of their own:
+the card's <code>.wt-scroll</code> is <code>overflow-y: auto</code> whenever the card is narrower than the columns'
+floors (<code>public/board-table.css:269</code>: <code>overflow-x: auto</code> computes <code>overflow-y: auto</code>),
+and the 300 px layout makes each folder's list a scroll container
+(<code>public/board-table.css:2902</code>, <code>#projects &gt; .root-group &gt; .root-body { overflow: auto }</code>).
+Measured on the live board at 1734 wide: every card narrower than the columns' floors reported
+<code>overflow-y: auto</code>, and the page scroller reported <code>overflow-y: visible</code> all the way up to
+<code>html</code>.</p>
+
+<h2>The reproduction, as a red test over the shipped plan</h2>
+<p><code>test/row-window.test.js</code> loads the shipped files and drives the shipped functions. The base build failed
+these with the defect in words (the messages below are the run's own):</p>
+<pre>pane at its top, page at zero: the plan ends at 35, the pane's own window ends at 16
+pane scroll 0: the window's own scroll moved the drawn start from 0 to 155
+the header is at 300 px inside a 0..904 band and the plan drew 0 rows</pre>
+<p>The first two are the lead, reproduced: a table in a 150 px pane at <code>top = 200</code> is sliced by the page's
+box, and the page's own scroll then moves the drawn set by 155 rows when the pane has not moved at all. The third is the
+reader's failure shape: a header inside the band and an empty slice under it - a tbody carrying one spacer standing for
+the whole table, which is what his screenshot shows below the header.</p>
+
+<h2>What changed</h2>
+<ul>
+  <li><code>public/board/row-window.js</code>: <code>rowWindowPort(tbody)</code> resolves the scrollport the table's
+  rows live in (a box that declares a scroller, actually overflows, and is smaller than the window; the page otherwise,
+  cached per tbody and dropped on resize). <code>rowWindowBand(port)</code> answers that box <b>in viewport px</b> -
+  <code>0..innerHeight</code> for the page, the pane's rect for a pane - and the plan reads the tbody's rect in that
+  same space with nothing added to it. <code>rowWindowPlan</code> takes a handed band only when the band carries this
+  table's own scroller. The sweep groups tables by scrollport, so a frame still reads each box once (the page's box is
+  now free: no <code>window.scrollY</code> read at all).</li>
+  <li>The guard: when the slice comes back empty while the table's own header row is inside the box, the plan draws the
+  first window and counts the event (<code>rowWindowGuardCount()</code>, <code>rowWindowGuardLast</code>). A table whose
+  header is off screen keeps its empty slice and costs nothing, so the W2 win is not spent on tables nobody can see.</li>
+  <li><code>test/row-window.test.js</code>: a pane-capable fake page (a scrollport with its own box and scroll), the
+  six-case matrix (pane at top/middle/bottom, page at 0 and scrolled 5000), the guard's two cases, and a case pinning
+  that a wrapper as tall as its own table is <i>not</i> a scrollport.</li>
+</ul>
+
+<h2>The numbers after the change</h2>
+<table>
+  <tr><th>what</th><th class="n">before</th><th class="n">after</th><th>how it was read</th></tr>
+  <tr><td>pane at its top, page at 0</td><td class="n">0..35</td><td class="n">0..16</td><td>the pane's own window from its box, by hand</td></tr>
+  <tr><td>pane at its middle, page at 0</td><td class="n">183..235</td><td class="n">190..216</td><td>same</td></tr>
+  <tr><td>pane at its middle, page at 5000</td><td class="n bad">400..400 (blank)</td><td class="n good">190..216</td><td>same, with the page scrolled</td></tr>
+  <tr><td>header at 300 in a 0..904 band, tbody measured at 2000</td><td class="n bad">0 rows drawn</td><td class="n good">42 rows, guard count 1</td><td>the guard's own case</td></tr>
+  <tr><td>400 rows on a 900 px band</td><td class="n">42</td><td class="n">42</td><td><code>plan.keys.length</code>, the W2 window (band plus overscan)</td></tr>
+  <tr><td>window.scrollY reads in one frame over 3 tables</td><td class="n">1</td><td class="n good">0</td><td>the fixture's <code>scrollY</code> accessor</td></tr>
+  <tr><td>pane box reads in one frame over 2 tables in one pane</td><td class="n">2 (one per table)</td><td class="n good">1</td><td>the fake pane's <code>getBoundingClientRect</code> counter</td></tr>
+</table>
+<p><code>node --test test/row-window.test.js</code>: 18 tests, 18 pass, 0 fail (run twice: red on the base file, green
+on this one).</p>
+<p class="small">How these numbers were read, precisely: the "after" column is the case matrix's expected range,
+computed from the pane's own box by the test (<code>paneCase</code>) and asserted against the shipped plan, so it is the
+test's number and the code's answer agreeing rather than a browser reading. The "before" column's 0..35 is the base
+run's own message; the 183..235 and 400..400 rows are the same matrix's expected ranges, which the base plan failed to
+draw (the base run printed the 155-row shift and the empty slice as messages rather than printing each range). The
+guard row's "0 rows drawn" and the 42 are the guard test's own assertion messages.</p>
+
+<h2>What is still unproven</h2>
+<ul>
+  <li><b>The page-level proof has not been run.</b> <code>tools/verify-row-window-band.mjs</code> was written to drive the
+  four cases the row names on the real page (the page's scroll, the board's own scrollport at top/middle/bottom, the
+  focused and scrolled agents pane, and the W2 first-card count) against both arms. It has <b>not been executed</b>, so
+  no browser number in this page comes from it: every number above is either a live-panel geometry read or the plan's
+  own answer in the vm test. Until it runs, "the board draws its rows with the focus in the agents pane" is proven at
+  the plan level and not at the page level.</li>
+  <li><b>The reader's exact trigger is still unnamed.</b> His blank card cannot be produced by the window band alone
+  (point 3), and it was not reproduced on the live board at his width. What shipped removes the class (the band now
+  belongs to the rows' scroller) and makes the failure shape impossible (the guard), but the specific event that put
+  his plan's measurement 1.7k px away from its header - a stale tbody, a table measured in a layout a later table had
+  not finished writing - is not identified here. The guard counts it if it happens again:
+  <code>rowWindowGuardCount()</code> is the number to read.</li>
+</ul>
+</body>
+</html>
