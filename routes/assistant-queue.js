@@ -9,8 +9,15 @@
 //
 //   GET  /api/assistant/queue?assistantId=<id>   one assistant's queue, decorated and counted. With no id, every
 //                                                assistant's, in one read.
-//   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | state | requeue | reassign |
+//   POST /api/assistant/queue                     {assistantId?, action, ...} - add | edit | note | steer | state | requeue | reassign |
 //                                                reorder | pipeline | pipeline-release | allow-overlap | delete.
+//                                                `steer` is the ONE action here that writes no queue file: it names a thread (or a jobId)
+//                                                and a text, resolves the live job's runId and posts to that run's own
+//                                                `POST /v1/runs/{id}/steer` (lib/assistant/steer.js), then answers which of the two
+//                                                outcomes the gateway gave - DELIVERED, or PENDING when the run ended first and the text
+//                                                did NOT reach the worker. It is structurally incapable of starting a second run, and a
+//                                                refusal is answered verbatim with the remedy (`use TO for a new run, or write to its
+//                                                queue row`). `rowId` appends the same outcome to that queue row as a note.
 //                                                `requeue` is the repair a STALE running row offers: it refuses a row
 //                                                that is not running, and refuses one still being carried by a live run,
 //                                                then clears the dead runId, marks the row queued and journals the reason.
@@ -42,6 +49,7 @@
 // page and a failed write in a script read the same way.
 
 import { profileReport, timeSync, withProfile } from "../lib/read-profile.js";
+import { steerLiveRun } from "../lib/assistant/steer.js";
 
 /** The one path this prefix answers, and the row the mount table in server.js matches on. */
 export const QUEUE_PATH = "/api/assistant/queue";
@@ -132,7 +140,47 @@ export function createQueueRoutes({ assistant, config = {}, sendJson, readBody, 
       const payload = body && typeof body === "object" ? body : {};
       const action = String(payload.action || "").trim();
       if (!action) {
-        sendJson(res, 400, { error: "an action is required: add, edit, state, requeue, reassign, reorder, pipeline, pipeline-release or delete" });
+        sendJson(res, 400, { error: "an action is required: add, edit, note, steer, state, requeue, reassign, reorder, pipeline, pipeline-release or delete" });
+        return true;
+      }
+      // STEER IS NOT A QUEUE WRITE (queue row 1332): it addresses the RUN a live job is carrying, through
+      // `POST /v1/runs/{id}/steer`, and never a row or a thread. It is served here because this is the queue's own
+      // door and the caller (the board's assistant, a script, the card) already names a thread and a queue owner, but
+      // it does not go through `queueMutate`: nothing about a steer edits the queue file, and routing it through the
+      // queue's mutations would invite exactly the fallback the row forbids (a steer that becomes a TO or a second
+      // run). A refusal is answered with its own sentence, because the caller has to be able to show it verbatim.
+      if (action === "steer") {
+        const thread = String(payload.thread || "").trim();
+        const jobId = String(payload.jobId || payload.id || "").trim();
+        const by = String(payload.by || "reader").trim();
+        const rowId = Number(payload.rowId) > 0 ? Number(payload.rowId) : null;
+        try {
+          const out = await steerLiveRun({ jobs: assistant.jobs, thread, jobId, text: payload.text ?? payload.input, by, rowId });
+          if (!out || out.ok !== true) {
+            // A refusal names what was refused and the way out; the status separates "there is no such run" from
+            // "the gateway would not take it", which are different things for a caller to show.
+            const reason = String((out && out.reason) || "");
+            const status = ["no-thread", "job-unknown"].includes(reason) ? 404 : 409;
+            sendJson(res, status, { ok: false, action: "steer", reason: (out && out.code) || "steer-refused", error: (out && out.error) || "the steer was refused" });
+            return true;
+          }
+          // The row that asked for this run hears the same answer the caller does: a PENDING steer did not reach the
+          // worker, and a row that read as "steered" would be the one thing the row forbids. Best effort, and the
+          // steer itself has already happened, so a row that cannot be written is said in the answer rather than
+          // turned into a failed steer.
+          const queueOwner = String(payload.assistantId || id || "").trim();
+          if (rowId && queueOwner) {
+            try {
+              const noted = assistant.queueMutate(queueOwner, "note", { id: rowId, detail: out.note, append: true }, { by });
+              if (noted && noted.ok === false) out.rowNote = { ok: false, error: noted.error || "the row was not written" };
+            } catch (err) {
+              out.rowNote = { ok: false, error: String((err && err.message) || err) };
+            }
+          }
+          sendJson(res, 200, { ...out, action: "steer", assistant: assistant.state() });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, action: "steer", error: String((err && err.message) || err) });
+        }
         return true;
       }
       try {
