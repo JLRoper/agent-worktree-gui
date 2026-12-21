@@ -34,7 +34,7 @@ export const AUDIT_PATH = "/api/audit";
 // full snapshot carries. It is what the stream sends first and what the page can paint while the rest is built.
 export const BOARD_PATH = "/api/board";
 
-export function createStateRoutes({ snapshotText, boardText, sendJsonText, fullReady = null } = {}) {
+export function createStateRoutes({ snapshotText, boardText, sendJsonText, fullReady = null, stateFrame = null } = {}) {
   if (typeof snapshotText !== "function") {
     throw new Error("createStateRoutes needs snapshotText from the composition root");
   }
@@ -44,6 +44,22 @@ export function createStateRoutes({ snapshotText, boardText, sendJsonText, fullR
   if (typeof sendJsonText !== "function") {
     throw new Error("createStateRoutes needs sendJsonText from the server's transport");
   }
+  // THE TICK'S TWO PARAMETERS (queue row 1343), read off the URL the way the stream's attach reads `?shape=delta`:
+  //
+  //   ?seq=<n>      the sequence of the frame this client holds. Answered with the delta from n when the sequence
+  //                 can name it exactly, and with the full frame when it cannot (a tab from before a restart, a
+  //                 number this process never issued, or a drop the tombstone ring has forgotten).
+  //   ?shape=full   ask for the full frame by name, whatever the client holds. This is the page's escape hatch: a
+  //                 delta it could not apply leaves it with no baseline it trusts, and this is how it says so.
+  //
+  // No parameter, or a `stateFrame` the composition root did not hand over, is exactly the read this route always
+  // answered: the whole snapshot. A reader that predates the sequence asks nothing and is served the full frame.
+  const params = (req) => {
+    const url = req && typeof req.url === "string" ? req.url : "";
+    const at = url.indexOf("?");
+    if (at === -1) return new URLSearchParams();
+    return new URLSearchParams(url.slice(at + 1));
+  };
   return async function stateRoutes(req, res, route) {
     // The compact board read. Same headers and gzip path as the state read; the body is the smaller projection.
     if (route === BOARD_PATH) {
@@ -61,7 +77,22 @@ export function createStateRoutes({ snapshotText, boardText, sendJsonText, fullR
     // and nothing else, and building the panes here cost 1.2-2.5s per poll on this loop. The boot's own
     // broadcastSnapshot() delivers the full read to every client the moment it finishes.
     const ready = typeof fullReady === "function" ? fullReady() : true;
-    sendJsonText(res, 200, ready ? snapshotText() : boardText());
+    if (!ready) {
+      sendJsonText(res, 200, boardText());
+      return true;
+    }
+    if (typeof stateFrame === "function") {
+      const query = params(req);
+      const raw = query.get("seq");
+      const asked = raw === null || String(raw).trim() === "" ? null : Number(raw);
+      sendJsonText(
+        res,
+        200,
+        stateFrame({ since: asked !== null && Number.isFinite(asked) ? asked : null, full: query.get("shape") === "full" }),
+      );
+      return true;
+    }
+    sendJsonText(res, 200, snapshotText());
     return true;
   };
 }
