@@ -57,7 +57,7 @@ test("the counters are the fleet's split, not the visible slice's", () => {
   assert.equal(s.stats.tierParkedNow, 2);
 });
 
-test("the folder header carries the scanning count beside the project count", () => {
+test("the folder header carries the scanning count beside the project count", async () => {
   // The chip builders moved to public/render-projects.js in step 7 of docs/reports/module-map-2026-11-07.html,
   // beside the folder card they draw, and on to public/board/project-order.js in row 530's cut 1.
   const src = readFileSync(new URL("../public/board/project-order.js", import.meta.url), "utf8");
@@ -68,13 +68,17 @@ test("the folder header carries the scanning count beside the project count", ()
   assert.ok(from > 0 && to > from, "the chip builders are still where this test expects them");
   const code = src.slice(from, to);
   const stubs = { rows: new Map() };
+  // The folder's tree count is public/core/worktree-count.js's reading (queue row 1457) - the same file the page loads
+  // and lib/worktree-count.js imports - so the sliced builders get the real module rather than a stand-in for it.
+  await import("../public/core/worktree-count.js");
   const { rootScanChip, rootChips } = new Function(
     "state",
     "isRowLive",
     "recentDays",
     "esc",
+    "wtWorktreeCount",
     `${code}; return { rootScanChip, rootChips };`,
-  )(stubs, () => true, () => 7, (s) => String(s ?? ""));
+  )(stubs, () => true, () => 7, (s) => String(s ?? ""), globalThis.wtWorktreeCount);
 
   const chip = rootScanChip(17);
   assert.match(chip, /class="chip scan"/);
@@ -86,7 +90,7 @@ test("the folder header carries the scanning count beside the project count", ()
   const chips = rootChips([{ name: "a" }, { name: "b" }], { scanning: 1 });
   assert.match(
     chips,
-    /2 projects<\/span><span class="chip scan"[^>]*>1 scanning<\/span><span class="chip">0 worktrees/,
+    /2 projects<\/span><span class="chip scan"[^>]*>1 scanning<\/span><span class="chip" title="[^"]*">0 worktrees/,
     "scanning sits immediately right of the project count",
   );
   assert.doesNotMatch(rootChips([{ name: "a" }], {}), /chip scan/, "a caller that passes no count gets no chip");
