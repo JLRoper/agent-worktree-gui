@@ -34,9 +34,12 @@
   <code>server.js</code> on a free port with its own store, one fixture, one browser, one page, quiet (the panel's own
   clocks paused before measuring). Fixture: 4 real git projects with 80 linked worktrees each, every project section
   drawn open, the chart's top-N count set to 0 so every row is drawn (324 rows in state, the main checkout included),
-  viewport 1600x1000 so about 18 rows fit on screen. Raw numbers:
-  <code>measure-before.json</code> and <code>measure-after.json</code> beside this page. The measurement harness was a
-  throwaway under the run's scratch directory and is not in this PR.
+  viewport 1600x1000 so about 18 rows fit on screen. The numbers are the table headed
+  <a href="#numbers">The numbers, measured on the same fixture</a> below, and that table is the record. The raw JSON the
+  two arms were read from was written under the measuring run's scratch directory, was never committed, and is not kept,
+  so there is no second copy to open. The measurement harness was a throwaway there too and is not in this PR. This
+  pointer was corrected on 2026-12-21 (queue row 1356) after the two evidence files it once named turned out never to
+  have been committed; no number on this page changed.
 </div>
 
 <div class="verdict">
@@ -62,7 +65,7 @@
     pins where <code>placeRow</code> asks <code>tableHidesRow</code>.</li>
 </ul>
 
-<h2>The numbers, measured on the same fixture</h2>
+<h2 id="numbers">The numbers, measured on the same fixture</h2>
 <table>
   <thead><tr><th>what</th><th class="n">before (a4d9ce58)</th><th class="n">after</th><th>how it was read</th></tr></thead>
   <tbody>
@@ -76,6 +79,8 @@
     <tr><td>document height</td><td class="n">19,443 px</td><td class="n">13,056 px</td><td><code>document.scrollingElement.scrollHeight</code></td></tr>
   </tbody>
 </table>
+<p class="small">This table is the record of the numbers. The two arms' raw JSON was never committed and is not kept, so
+there is no evidence file beside this page to open; the row that carries each number names the instrument it came from.</p>
 <p class="small">The document is shorter after the change because a table that has not been measured yet is drawn from
 the 29 px fallback row height while a real row is 57 px on this fixture. It settles as each table is measured, and this
 is the one visible cost of not building the rows (see below).</p>
