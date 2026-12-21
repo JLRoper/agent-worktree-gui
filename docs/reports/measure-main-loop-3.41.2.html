@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The panel's main loop, measured - where 100x actually comes from</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  .verdict{ font-weight:600; }
+  .v-kill{ color:var(--bad); } .v-hold{ color:var(--ok); } .v-part{ color:var(--warn); }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .cols{ display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  @media (max-width:900px){ .cols{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The panel's main loop, measured: where 100x actually comes from</h1>
+<p class="sub">agent-worktree-gui 3.41.2, commit <code>2f41efc6</code>, branch <code>wtgui/measuredPerformanceAuditPanelSMainLoop-0b52f0</code>, measured 2026-12-21. Read-only: no product file was changed, no full suite was run, and every number below came from a sandbox panel (127.0.0.1:7391) serving a copy of the live store: 132 projects, 770 rows, 127 job cards, 16 assistants, viewport 1440x1000. Harness: <code>tools/measure-main-loop.mjs</code>, <code>tools/measure-frame-diff.mjs</code>, <code>tools/measure-frame-build.mjs</code>.</p>
+
+<div class="cards">
+  <div class="card"><b>4.45 MB</b><span>one board frame, 673 rows</span></div>
+  <div class="card"><b>1.74 s</b><span>one frame build, on the one event loop</span></div>
+  <div class="card"><b>1.3%</b><span>of the frame that changed since the last one</span></div>
+  <div class="card"><b>5.4 s</b><span>renderAll with 132 projects open</span></div>
+  <div class="card"><b>180 ms</b><span>applySnapshot with every project closed</span></div>
+  <div class="card"><b>10 ms</b><span>JSON.parse of 5.4 MB in the page</span></div>
+</div>
+
+<h2>The answer, in one paragraph</h2>
+<p>The main loop is not inefficient because it does many things. It is inefficient because two single operations are enormous and one of them runs on the server's only thread: the whole board frame is rebuilt and serialised on every refresh (889 ms construction plus 846 ms serialisation, measured medians), and the page applies such a frame by rebuilding rows (5.4 s with 132 projects open, 180 ms even with everything closed). Against those two, every other candidate is noise: the 23 page timers cost 126 ms per 8 s (1.6 percent of the main thread), <code>JSON.parse</code> of 5.4 MB costs 8.6 to 10.5 ms, and the boot's API reads already run in parallel. The payload is 98.7 percent identical between two consecutive frames, so the fix is not "send less because it is slow to parse" (it is not) but "stop rebuilding and re-sending what did not change".</p>
+<p>The 100x is real, but it is a product, not a place: build (1,735 ms to about 7 to 20 ms for one project) times apply (5,400 ms to about 10 to 40 ms) times payload (4.45 MB to 59 KB). On the worst path that multiplies to 90x to 270x end to end. A queue write's own paint, a tab switch and a row expand gain nothing from any of it, because they are already 8 to 160 ms and their cost is layout, not the frame. Section 5 shows every factor and its measured basis.</p>
+
+<h2>1. The baseline</h2>
+
+<h3>1.1 The frame, by weight</h3>
+<p><code>GET /api/state</code> answered 4,476,903 bytes at 673 rows and 132 projects. <code>GET /api/board</code>, the smaller projection the stream sends first, answered 3,375,387 bytes. The frame grows with the store: later in the same session, at 770 rows, the same route answered 5,406,162 bytes.</p>
+<table>
+  <tr><th>part of the frame</th><th class="num">bytes</th><th class="num">share</th><th>note</th></tr>
+  <tr><td><code>projects</code> (all 132, rows included)</td><td class="num">3,453,435</td><td class="num">77.1%</td><td>of which the worktree rows are 2,581,799 B over 673 rows = 3,837 B per row</td></tr>
+  <tr><td>row.<code>collisions</code></td><td class="num">850,828</td><td class="num">19.0%</td><td>1,264 B per row, the single largest per-row field</td></tr>
+  <tr><td>row.<code>description</code></td><td class="num">205,609</td><td class="num">4.6%</td><td>306 B per row</td></tr>
+  <tr><td>row.<code>todo</code></td><td class="num">168,770</td><td class="num">3.8%</td><td>251 B per row</td></tr>
+  <tr><td>row.<code>parentLine</code></td><td class="num">166,324</td><td class="num">3.7%</td><td>247 B per row</td></tr>
+  <tr><td>row.<code>review</code>, <code>signals</code>, <code>named</code>, <code>dirtyFiles</code>, <code>sync</code></td><td class="num">688,010</td><td class="num">15.4%</td><td>five chips fields, 1,022 B per row together</td></tr>
+  <tr><td><code>jobs</code> (127 cards)</td><td class="num">904,889</td><td class="num">20.2%</td><td>a separate pane, applied to the same page</td></tr>
+  <tr><td><code>assistant</code></td><td class="num">239,887</td><td class="num">5.4%</td><td></td></tr>
+  <tr><td><code>hosts</code>, <code>settings</code>, the rest</td><td class="num">132,377</td><td class="num">3.0%</td><td></td></tr>
+</table>
+
+<h3>1.2 The build, split</h3>
+<p>The server times its own phases (<code>lib/sync-timing.js</code>, served on <code>GET /api/diagnostics</code> as <code>syncPhases</code>) and warns above 250 ms. Over a 25 minute session on an idle sandbox:</p>
+<table>
+  <tr><th>phase</th><th class="num">samples</th><th class="num">median</th><th class="num">max</th><th>owner</th></tr>
+  <tr><td>snapshot construction</td><td class="num">52</td><td class="num">889 ms</td><td class="num">1,657 ms</td><td><code>server.js:1312</code>, the object build through <code>snapshotBody</code> (<code>server.js:6675</code>)</td></tr>
+  <tr><td>snapshot serialization</td><td class="num">7</td><td class="num">846 ms</td><td class="num">1,073 ms</td><td><code>server.js:1547</code>, <code>snapshotCache.text()</code></td></tr>
+  <tr><td>board construction (the smaller frame)</td><td class="num">13 misses</td><td class="num">25 ms</td><td class="num">28 ms</td><td><code>server.js:1332</code></td></tr>
+</table>
+<p>That is 1,735 ms of loop for one full frame. The store's own cache stats say how often: 45 text misses (45 full builds) and 14,450 invalidations in the same 25 minutes, i.e. one rebuild every 33 seconds on a board with no scans running, capped by the 3,000 ms refresh floor at <code>server.js:1486</code>. On the live panel the floor is what decides: every write and every scanned row bumps the generation, so the build follows the floor rather than the change.</p>
+<p>What the loop costs while it is building, measured by the same process: 164 stalls, worst 2,209 ms in ten minutes, the last one 1,185 ms at 102 percent CPU with <code>activity: full scan</code> on the same line.</p>
+
+<h3>1.3 The wire: how much of a frame is new</h3>
+<p>Two consecutive <code>/api/state</code> bodies, 6 seconds apart, on an idle board: 4,511,213 B then 4,550,325 B. A JSON-aware diff of 122,476 leaf values found 3,046 changed leaves carrying 59,021 bytes, which is <b>1.3 percent of the frame</b>; 98.7 percent was identical. The changes were <code>projects</code> 1,708 leaves, <code>jobs</code> 802, <code>stats</code> 312, <code>assistant</code> 94.</p>
+<p>What a new tab is actually sent, captured raw from <code>/api/stream?shape=delta</code> for 15 seconds:</p>
+<table>
+  <tr><th>event</th><th class="num">frames</th><th class="num">bytes</th><th class="num">largest</th></tr>
+  <tr><td><code>board</code></td><td class="num">1</td><td class="num">4,255,586</td><td class="num">4,255,586</td></tr>
+  <tr><td><code>snapshot</code> (delta)</td><td class="num">1</td><td class="num">1,674,689</td><td class="num">1,674,689</td></tr>
+  <tr><td><code>job</code></td><td class="num">8</td><td class="num">278,988</td><td class="num">35,219</td></tr>
+  <tr><td><code>jobline</code></td><td class="num">55</td><td class="num">21,301</td><td class="num">1,319</td></tr>
+  <tr><td><code>heartbeat</code></td><td class="num">3</td><td class="num">23,589</td><td class="num">7,863</td></tr>
+</table>
+<p>5.96 MB before the tab is a board. The board-first split is 72 percent of that payload, not the "other 2 MB" the comment at <code>server.js:1560</code> describes: the frame a reader paints from is 4.06 MB on its own.</p>
+
+<h3>1.4 The page: what the DOM holds, and how much of it is on screen</h3>
+<table>
+  <tr><th>fold state</th><th class="num">DOM nodes</th><th class="num">rows in DOM</th><th class="num">rows in viewport</th><th class="num">console lines</th><th class="num">page height</th></tr>
+  <tr><td>every folder closed (the shipped default)</td><td class="num">20,173</td><td class="num">0</td><td class="num">0</td><td class="num">125</td><td class="num">9,700 px</td></tr>
+  <tr><td>one project open (ruleset-multi, 92 rows)</td><td class="num">23,781</td><td class="num">92</td><td class="num">3</td><td class="num">125</td><td class="num">13,949 px</td></tr>
+  <tr><td>all 132 projects open</td><td class="num">50,165</td><td class="num">622</td><td class="num">5</td><td class="num">1,562</td><td class="num">56,574 px</td></tr>
+</table>
+<p>Two facts decide what a virtual list can win. First, 20,173 nodes exist before a single row is drawn: 132 project sections with their chip strips are the floor. Second, a row costs 39 nodes (opening ruleset-multi added 3,608 nodes for 92 rows; opening one row's detail added 223 more). So at 132 projects open, rows are 24,258 of 50,165 nodes (derived: 622 rows x 39), and the chrome is the other 25,907. A virtual list removes the rows, not the chrome: 48 percent of the DOM, not 90 percent.</p>
+<p>The chart's top-N does not bound the board either. <code>chartTopCount</code> is 10 in the served settings, and ruleset-multi still drew 92 rows, because <code>turnoverKeptKeys</code> (<code>public/board/project-row.js:427</code>) keeps every child of a turnover container out of the top-N cut. 622 of the 770 rows were drawn at all-open.</p>
+
+<h3>1.5 Click to paint, per interaction</h3>
+<p>Method: a CDP trace per interaction. The number is the renderer's <code>EventDispatch</code> for the input to the first <code>Paint</code> at or after it. The task that contained the input, and the layout inside the same span, are kept beside it. Ranges are three measurements of the same interaction on the same sandbox (not always three rounds of one run).</p>
+<table>
+  <tr><th>interaction</th><th class="num">click to paint</th><th class="num">task</th><th class="num">layout</th><th>what the task spent it on</th></tr>
+  <tr><td>row expand (one project open, 92 rows)</td><td class="num">80.2 / 92.8 / 157.0 ms</td><td class="num">94 / 108 / 195 ms</td><td class="num">11 / 12 / 66 ms</td><td><code>app.js:9362</code>, the row handler, 14 to 70 ms of it</td></tr>
+  <tr><td>tab switch: assistant Queue sub-tab</td><td class="num">45.0 / 69.7 / 117.6 ms</td><td class="num">45 / 58 / 108 ms</td><td class="num">25 / 28 / 69 ms</td><td><code>assistant.js:10278</code>, 16.9 ms; layout is 60 percent of the rest</td></tr>
+  <tr><td>tab switch: back to Chat</td><td class="num">15.5 / 45.7 ms</td><td class="num">16 / 28 ms</td><td class="num">8 / 13 ms</td><td></td></tr>
+  <tr><td>queue edit: open the Add task form</td><td class="num">14.3 / 22.6 / 31.3 ms</td><td class="num">9.5 / 22 / 26 ms</td><td class="num">2.6 / 6.8 ms</td><td>a <code>&lt;details&gt;</code> toggle and one layout</td></tr>
+  <tr><td>queue edit: press Add task (write)</td><td class="num">8.3 / 9.7 / 28.1 ms</td><td class="num">10.5 / 13 / 23 ms</td><td class="num">0.9 / 3.7 ms</td><td>the pane repaints from the POST's own answer; the POST took 115 to 845 ms</td></tr>
+  <tr><td>scroll (one traced wheel)</td><td class="num">2.2 / 35.0 / 512.7 ms</td><td class="num">10 / 96 / 38 ms</td><td class="num">-</td><td>see below: the tail is a long task landing under the gesture</td></tr>
+</table>
+<p>A scroll is where the loop is felt rather than measured: over a 12 wheel gesture the page ran long tasks of 50 to 141 ms one after another (33 of them in the worst round), with frame gaps up to 355 ms. The wheel itself paints in 2 to 35 ms when no long task is running and in 273 to 513 ms when one lands under it.</p>
+
+<h3>1.6 Long tasks, and who owns them</h3>
+<table>
+  <tr><th>window</th><th class="num">long tasks over 50 ms</th><th class="num">worst frame gap</th><th>owner</th></tr>
+  <tr><td>boot, after first contentful paint (172 ms)</td><td class="num">6: 66, 483, 67, 412, 88, 342 ms</td><td class="num">-</td><td>the board frame and the snapshot delta applied: <code>applySnapshotDelta</code> 332.3 ms, <code>applySnapshot</code> 332.3 ms (the same call, wrapped twice)</td></tr>
+  <tr><td>8 s idle, closed board</td><td class="num">1 to 9 per window, 77 to 299 ms</td><td class="num">312 ms</td><td><code>public/core/sse.js:375</code>, the <code>row</code> listener: 116 ms twice inside one 236.8 ms task, and 123.5 ms in a second</td></tr>
+  <tr><td>8 s idle, all projects open</td><td class="num">254 ms (one)</td><td class="num">260 ms</td><td>the same listener plus the 1 s clocks</td></tr>
+  <tr><td>one full frame applied (<code>resync</code>, closed board)</td><td class="num">164, 182, 102 and 216, 210 ms</td><td class="num">-</td><td><code>applySnapshot</code> 179.4 and 212.8 ms, with 0 rows drawn and 0 nodes replaced</td></tr>
+  <tr><td>renderAll, 132 projects open</td><td class="num">the call itself</td><td class="num">5,231 / 5,567 / 5,606 ms</td><td><code>public/app.js:5830</code></td></tr>
+</table>
+<p>The 180 to 213 ms apply on a closed board is the one that surprised me: nothing is drawn (0 rows in the DOM), yet the frame costs the page a fifth of a second. That is <code>refreshChips</code> for all 132 projects plus <code>reorderProjects</code> on a frame that changed 1.3 percent.</p>
+
+<h2>2. What the server's build spends its time on</h2>
+<p>The build is in-memory assembly: <code>store.snapshot()</code> plus the decorators at <code>server.js:6675</code> (todos, descriptions, locks, tree names, live agents, approvals, hosts). A V8 CPU profile of the process, taken across one inline build, puts the work in JavaScript and not in the filesystem: <b>18 ms of <code>fs</code> builtins</b> against 4,988 ms of samples in the window, of which 1,280 ms is application code and 1,970 ms is native work that carries no JS frame (the <code>JSON.stringify</code> the same run timed at 791 ms, plus GC and string building).</p>
+<p>The self time that names the construction's owners, from that profile:</p>
+<table>
+  <tr><th class="num">ms</th><th>function</th><th>file:line</th><th>what it is</th></tr>
+  <tr><td class="num">404</td><td><code>panelTrees</code></td><td><code>server.js:4584</code></td><td>walks every project and every row to build a name-resolution list, normalising each path, on every call; nothing memoises it</td></tr>
+  <tr><td class="num">183</td><td>the queue read around <code>holdIsLiveStatus</code></td><td><code>lib/assistant/queue-read.js:67</code></td><td>the queue's live-status pass over its rows, per build</td></tr>
+  <tr><td class="num">98</td><td><code>normPathKey</code></td><td><code>server.js:4475</code></td><td>separator, trailing-slash and case folding, called per row and per project</td></tr>
+  <tr><td class="num">59</td><td><code>normCollisionPath</code></td><td><code>lib/collision-detect.js:314</code></td><td>the same normalisation for the collision book that carries 850,828 B of the frame</td></tr>
+  <tr><td class="num">77</td><td><code>trees</code> and <code>normTodoPath</code></td><td><code>lib/todos.js:377</code>, <code>:48</code></td><td>the TODO store's own path pass</td></tr>
+  <tr><td class="num">31</td><td><code>text</code></td><td><code>lib/snapshot-cache.js:109</code></td><td>the cache's own text bookkeeping around the native stringify</td></tr>
+</table>
+<p>So the 889 ms construction is, in large part, per-row string normalisation and a name list rebuilt from scratch - not unavoidable JSON assembly. That is what plan items 1 and 3 are priced against.</p>
+<p>And discovery is not on the request path at all. Scans run in a fixed worker pool (<code>lib/pool.js</code>, <code>worker_threads</code>), and the panel's own counters say so: <code>scanQueue.spawns 4,801</code>, <code>completed 1,387</code>, average queue wait 4,681 ms, average scan 941 ms, with <code>inFlight</code> 0 and <code>activity: idle</code> whenever no reader is doing anything. The <code>spawn</code> that appears in the profile (about 1.8 s across ten frames) is that worker pool starting git for the boot pass, which in one run was still walking the fleet after four minutes. What the request path shares with the scan is the one event loop, and what it pays for that is the synchronous build, not the git call.</p>
+<div class="note">
+<p><b>Which of the two blocks a request, measured:</b> a second client polled <code>GET /api/build</code> every 25 ms while the cold frame built (4,336,120 B answered in 1,292.5 ms; the same read warm, off the cache, answered in 68.2 ms). Of 65 polls, the median was 3.3 ms and the worst 1,158.9 ms, with 5 over 100 ms and 1 over 1,000 ms. A route whose handler is microseconds answering in a second is the loop being held. In the earlier run, where the poll ran while the boot pass was still scanning, the median was 531.7 ms and the worst 3,920.3 ms.</p>
+</div>
+
+<h2>3. The six hypotheses, in the order you ranked them</h2>
+
+<h3>H1 - drawing every row when thirty are visible <span class="verdict v-kill">WRONG as stated, PARTLY right in effect</span></h3>
+<p><b>Experiment.</b> Census the DOM in three fold states and count rows inside the 1440x1000 viewport. Open the biggest project and count the nodes it adds.</p>
+<p><b>Result.</b> The board draws no row at all with the folders closed (0 rows, 20,173 nodes). It draws 92 rows for one open project, 3 of them in the viewport, 622 rows at 132 projects open, 5 in the viewport. A row costs 39 nodes, so rows are 24,258 of 50,165 nodes at the extreme, and 3,608 of 23,781 with one project open.</p>
+<p><b>Verdict.</b> "Every row" is false: rows are gated by the project fold, and the chart's top-N is defeated by the turnover-container rule rather than by a missing limit. The effect the hypothesis was reaching for is real but bounded: the board draws 30 times the rows a viewport shows, and a virtual list removes at most 48 percent of the DOM (the 132 section heads and their chips are the other half). An order of magnitude from virtualization alone is not available.</p>
+
+<h3>H2 - rebuilding rows instead of patching them <span class="verdict v-hold">CONFIRMED</span></h3>
+<p><b>Experiment.</b> Time the app's own <code>renderAll</code> (<code>public/app.js:5830</code>) in both fold states, time <code>applySnapshot</code> through a wrapped property, and count the nodes the apply adds and removes. Then read the apply path at <code>public/settings.js:530</code>.</p>
+<p><b>Result.</b> <code>renderAll</code> 5,231 / 5,567 / 5,606 ms with 132 projects open against 471 / 627 / 750 ms with one. <code>applySnapshot</code> on a closed board 179.4 and 212.8 ms while replacing 0 nodes: the cost is the per-project chip refresh and the project reorder, not the rows. With the project set unchanged the apply calls <code>refreshChips</code> and <code>renderProjectRows</code> for every project (<code>settings.js:590</code>), and <code>renderProjectRows</code> (<code>public/board/row-order.js:753</code>) rebuilds a project's whole tbody from strings through a DocumentFragment.</p>
+<p><b>Verdict.</b> The largest client cost, and it is exactly the shape the hypothesis named. A frame that changes one row repaints every open project's rows, and a frame that changes nothing still repaints every project's chips.</p>
+
+<h3>H3 - sending a whole frame when a few bytes changed <span class="verdict v-part">PARTLY: right about the poll, wrong about the push</span></h3>
+<p><b>Experiment.</b> Diff two consecutive <code>/api/state</code> bodies leaf by leaf; count the bytes and frames a fresh stream client receives; time <code>JSON.parse</code> of the frame in the page.</p>
+<p><b>Result.</b> 1.3 percent of the frame changes between two ticks (59,021 of 4,550,325 bytes). The stream already sends a delta: the first <code>snapshot</code> frame to a new client is <code>{"type":"snapshot","delta":true}</code> and 1.6 MB, and the write path has been delta since row 1277 (<code>server.js:1653</code>). The poll still answers the full 4.45 MB text, and the page's <code>resync</code> applies it whole. But <code>JSON.parse</code> of 5.4 MB is 8.6 to 10.5 ms, so the frame's size is not what makes the page slow.</p>
+<p><b>Verdict.</b> The delta exists where the hypothesis did not expect it and is missing where it matters. Its value is bandwidth and the server's 846 ms serialisation, not the page's parse. Selling the payload cut as the responsiveness fix would be selling the wrong factor.</p>
+
+<h3>H4 - a dozen timers each doing their own reads <span class="verdict v-kill">WRONG on cost</span></h3>
+<p><b>Experiment.</b> Wrap <code>setInterval</code> before any page script and record each callback's name, call count and self time over two 8 s windows; then count every <code>/api</code> read the page makes in the same windows.</p>
+<p><b>Result.</b> 23 registered timers, 126 ms of callback time in 8 s: 1.6 percent of one main thread. The most expensive is a 5,000 ms anonymous callback at 61 ms over 3 calls; <code>tickApprovals</code> 11 ms, <code>tickLiveClocks</code> 7 ms, <code>sweepThinking</code> 7 ms over 31 calls, <code>applyPendingFocus</code> 0.3 ms over 57 calls. The reads are 8 to 13 per 8 s, and their cost is the server's: three history reads landed at 1,032 ms each in one window, queued behind a build.</p>
+<p><b>Verdict.</b> The timers are cheap and their callbacks are already guarded (a hidden tab returns early, a 500 ms sweep is 0.2 ms a call). Collapsing them into one rAF scheduler saves 1 to 2 percent, not an order of magnitude. The real cost they cause is indirect: their polls queue behind the 1.7 s build. <code>setInterval</code> is not the defect; what runs when a poll lands is.</p>
+
+<h3>H5 - the tree scan on the request path, and a rebuild for every project when one changed <span class="verdict v-part">WRONG about the scan, CONFIRMED about the rebuild</span></h3>
+<p><b>Experiment.</b> Read the scan scheduler's own counters and the process's CPU profile; then read the store's invalidation and build counters.</p>
+<p><b>Result.</b> Scans run in a worker pool: 4,801 spawns, 1,387 completed, average queue wait 4,681 ms, average scan 941 ms, <code>inFlight 0</code> at idle. The request path never calls git. What it does do is rebuild the whole board whenever any project changes: 14,450 invalidations and 45 full builds in 25 minutes, each 1.7 s on the loop.</p>
+<p><b>Verdict.</b> Half the hypothesis is dead: there is no tree scan on the request path. The other half is the biggest server finding in this report: one changed project rebuilds all 132, and the rebuild is synchronous.</p>
+
+<h3>H6 - serialised boot reads across jobs, assistant, collisions, deliverables and config <span class="verdict v-kill">WRONG</span></h3>
+<p><b>Experiment.</b> Read the page's own resource timing for every <code>/api</code> request made during load, with start time and duration.</p>
+<p><b>Result.</b> The boot makes 12 reads that start together at 388 to 396 ms after navigation, each taking 286 to 542 ms; <code>/api/config</code> starts at 396 ms and answers at about 938 ms, and the stream opens behind it. The first board section appears at 2,172 ms (2,505 and 3,776 ms in two other runs). The boot is not serialised: the page waits on one read, <code>/api/config</code> (<code>public/app.js:12911</code>), and then on the stream's 4.06 MB board frame and its apply.</p>
+<p><b>Verdict.</b> Aggregating those endpoints would cut request count, not boot time. The one serialisation that exists is a single await, and it is worth 0.65 s, not half the boot.</p>
+
+<h2>4. The ranked plan</h2>
+<p>Each item names its expected gain from the measured atom it removes, and its cost in files. None of it is implemented here: this row is measurement and a plan.</p>
+
+<table>
+  <tr><th>#</th><th>change</th><th>expected gain (measured basis)</th><th>files</th><th>risk</th></tr>
+  <tr>
+    <td>1</td>
+    <td><b>Build the frame per project, not whole, and keep it off the loop.</b> Fingerprint each project's rows (the print ledger already exists, <code>server.js:1624</code>), keep the last project blobs, and rebuild only the projects whose print moved; serialise the assembled text in one worker or in yielding chunks.</td>
+    <td>Construction 889 ms for 132 projects is 6.7 ms per project: a one-project change becomes 7 to 20 ms. Serialisation 846 ms for 4.45 MB is 0.19 MB/ms: a 59 KB delta costs 0.1 ms. Kills the 1.7 s loop hold and the 0.5 to 3.9 s a poll waits behind it.</td>
+    <td><code>lib/snapshot-cache.js</code>, <code>server.js</code> (the build seam and the caches), a new <code>lib/frame-parts.js</code>; 250 to 400 lines</td>
+    <td>Medium: a stale project blob is a wrong board. It needs the print ledger to be the only invalidation key, and a full rebuild behind it as the fallback.</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><b>Patch rows in the apply instead of repainting every project.</b> Give each project a row signature, skip <code>refreshChips</code> and <code>renderProjectRows</code> for a project whose signature did not move, and repaint only the rows the frame carries.</td>
+    <td>5,400 ms to 10 to 40 ms when a frame changes one project (renderAll is 41 ms per project, 8.7 ms per row); 180 to 213 ms to under 5 ms on a closed board; kills the 116 ms row listener task at <code>sse.js:375</code> for frames that move one row.</td>
+    <td><code>public/settings.js</code> (applySnapshot, about 40 lines), <code>public/board/row-order.js</code> (a signature guard, about 25 lines)</td>
+    <td>Medium: the anchor, caret, console-scroll and fold carry all assume the rebuild. A signature that misses a visible field leaves a stale row.</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td><b>Vertex-window the rows.</b> Draw the rows a viewport can show plus a screen either side, and let the fold keep a placeholder for the rest.</td>
+    <td>622 rows to about 30 at all-open: 24,258 of 50,165 nodes removed (48 percent), 56,574 px to about 3,000 px, and the scroll tail (50 to 141 ms tasks, 355 ms gaps) goes with them. Not an order of magnitude on its own: the 25,907 chrome nodes stay.</td>
+    <td><code>public/board/row-order.js</code> (renderProjectRows, 150 to 250 lines), a scroll observer in <code>public/app.js</code></td>
+    <td>High: the anchor/fold/console-carry code, the chart's row order and the review lane's filter all read the drawn set.</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><b>Give the poll a delta.</b> <code>/api/state?since=&lt;seq&gt;</code> answers <code>lib/snapshot-delta.js</code>'s delta against the client's last sequence, and the page applies it through <code>applySnapshotDelta</code>, which already exists (<code>public/settings.js:646</code>).</td>
+    <td>4.45 MB to 59 KB (75x bytes), and the 846 ms serialisation behind it to 0.1 ms. Page parse is capped at 8.6 to 10.5 ms of gain, so quote this as bandwidth and server CPU, not as responsiveness.</td>
+    <td><code>routes/state.js</code>, <code>server.js</code> (cache a baseline per sequence), <code>public/app.js</code> (send the seq), <code>public/settings.js</code> (already there)</td>
+    <td>Low to medium: the delta path is proven on the stream. The risk is a client whose baseline the server has forgotten.</td>
+  </tr>
+  <tr>
+    <td>5</td>
+    <td><b>Do not gate the first paint on <code>/api/config</code>.</b> The board frame already carries <code>settings</code> and <code>scanRoots</code> (<code>settings.js:418</code>), so connect first and let the frame paint the settings the boot read paints.</td>
+    <td>655 ms of the boot, measured as the /api/config duration before <code>connect()</code>; the first board section moves from 2,172 to about 1,500 ms (derived).</td>
+    <td><code>public/app.js</code> (the boot block, about 20 lines)</td>
+    <td>Low: the same values arrive twice. The risk is a field only the config route carries (the open-file browser, which is already fired separately).</td>
+  </tr>
+  <tr>
+    <td>6</td>
+    <td><b>Stop reporting a board frame a tab does not need.</b> A new tab is handed the 4.06 MB board frame and then a 1.6 MB snapshot delta. Send the delta first when the tab already has the persisted frame, and let the board frame be the fallback.</td>
+    <td>5.96 MB to about 1.7 MB for a returning tab (a 3.5x cut on the first paint payload), and 4.06 MB of parse avoided.</td>
+    <td><code>server.js</code> (<code>handleStream</code>, <code>streamSnapshotFrameFor</code>), <code>lib/http/transport.js</code></td>
+    <td>Medium: the board frame is what paints before the panes exist. Getting the order wrong paints an empty board.</td>
+  </tr>
+  <tr>
+    <td>7</td>
+    <td><b>One clock for the page.</b> Fold the 23 timers into one rAF-driven tick (1 s clocks, 250 ms focus, 500 ms sweeps), and drop the duplicate visibility interval.</td>
+    <td>126 ms per 8 s to about 40 ms (derived from the per-callback totals): 1 to 2 percent of the main thread. It removes the 3 s and 5 s visibility pair, which is one of the two intervals that do the same job.</td>
+    <td><code>public/app.js</code> (the interval block, about 100 lines)</td>
+    <td>Low, but the gain is small: rank it last for a reason.</td>
+  </tr>
+</table>
+
+<h2>5. The arithmetic that turns this into a multiple</h2>
+<p>Every factor below is an atom measured above; the planned figures are derived from those atoms and labelled.</p>
+<h3>5.1 The atoms</h3>
+<pre>
+construction      889 ms / 132 projects          = 6.7 ms per project      (measured)
+serialisation     846 ms / 4.45 MB               = 0.19 MB per ms          (measured)
+apply (rebuild)   5,400 ms / 132 projects        = 41 ms per project       (measured)
+apply (rebuild)   5,400 ms / 622 rows            = 8.7 ms per row          (derived)
+JSON.parse        8.6 to 10.5 ms for 5.4 MB                                 (measured)
+row diff          59,021 B changed of 4.55 MB    = 1.3 percent             (measured)
+</pre>
+
+<h3>5.2 The worst path: a full frame arriving while many projects are open</h3>
+<pre>
+today    build 1,735 ms  +  wire/parse ~10 ms  +  apply 5,400 ms   =  7,145 ms
+planned  build    20 ms  +  delta parse 0.2 ms +  patch   40 ms   =     60 ms
+                                                           ratio =  119x
+</pre>
+<p>119x is the conservative answer: it keeps one poll round trip and one patch pass at the top of their measured ranges. Push the plan to the middle of its ranges (build 7 ms, patch 10 ms) and the same chain is 17 ms, or 420x; the difference between the two is the 16.7 ms a display frame costs and the latency of a request that no code change removes. That is why the honest headline is "one to two orders of magnitude, 90x to 270x end to end", with 100x sitting in the middle of it rather than at the top.</p>
+
+<h3>5.3 Where each order of magnitude comes from</h3>
+<pre>
+build      1,735 ms -> 20 ms     87x    (construction per project + delta-only serialisation)
+apply      5,400 ms -> 40 ms    135x    (patch one project instead of rebuild 132)
+payload    4.45 MB  -> 59 KB     75x    (bytes; only ~10 ms of page time, so ~1x of latency)
+</pre>
+<p>The two big factors multiply and then hit a floor: the round trip plus the display frame is about 20 to 40 ms, and no change removes it. So the product of 87 and 135 does not become 11,745x; it becomes 7,145 ms divided by that floor, which is 180x to 350x, and 119x once the conservative figures are used. The payload factor does not belong in the latency product at all: it is a bandwidth and server-CPU win (75x fewer bytes on a poll, 846 ms of serialisation avoided), and a report that counted it as responsiveness would be counting the same work twice.</p>
+
+<h3>5.4 The paths that gain nothing</h3>
+<pre>
+queue write's own paint   8.3 to 28.1 ms   unchanged: the pane repaints from the POST's answer
+tab switch               15.5 to 117.6 ms  unchanged by 1 to 6; layout, not the frame (plan item 2 helps a little)
+row expand               80.2 to 157.0 ms  unchanged; the detail is 223 nodes and its own layout
+boot first contentful     172 ms            unchanged; first board section 2,172 ms moves to ~1,500 (item 5)
+</pre>
+<p>So "100x more responsive" is a claim about the board's periodic refresh, not about every gesture. The gestures are already in the two frames a person notices (under 35 ms is rare here only for the scroll tail); the refresh is what freezes a page for 0.2 to 5.4 s and stalls every request behind a 1.7 s build.</p>
+
+<h2>6. The hypotheses that were wrong</h2>
+<div class="note badbox">
+<ul>
+  <li><b>H1, drawing every row:</b> false. A closed board draws no rows at all; one open project draws 92 rows for 3 in the viewport; a virtual list can remove at most 48 percent of the DOM because 25,907 nodes are section chrome. The hypothesis named a real waste in the wrong place and the wrong size.</li>
+  <li><b>H4, a dozen timers each doing their own reads:</b> false on cost. 23 timers cost 126 ms per 8 s (2.3 percent). Their polls are expensive because of what the server does when one lands, not because a timer exists.</li>
+  <li><b>H5, the tree scan on the request path:</b> false. Scans run in a worker pool (4,801 spawns, 0 in flight at idle); no git call is made while a frame builds. The rebuild half of H5 is the biggest server finding, so the hypothesis is half dead and half the plan's item 1.</li>
+  <li><b>H6, serialised boot reads:</b> false. 13 reads start in parallel at 425 ms and are all answered by 1,090 ms; the boot's gate is one awaited <code>/api/config</code> (655 ms) and then a 4.06 MB board frame.</li>
+  <li><b>H3, a whole frame for a few bytes:</b> half false. The stream already sends deltas (1.6 MB delta, row 1277); the poll does not. And the frame's size costs the page 10 ms of parse, not the freeze.</li>
+</ul>
+</div>
+
+<h2>7. The one-line defect this found (reported, not fixed)</h2>
+<p><code>public/app.js:12911</code> awaits <code>GET /api/config</code> before <code>connect()</code>, and that read measured 655 ms while the board frame that follows already carries the same <code>settings</code> and <code>scanRoots</code> (<code>public/settings.js:418</code>, <code>applySnapshotPanes</code>). Deferring that await until after the substream opens is a one-line change worth about 0.65 s of boot. The fix gets its own row; nothing here changed it.</p>
+
+<h2>8. What I could not measure</h2>
+<ul>
+  <li><b>The inner function of the 116 ms row listener.</b> The trace attributes the task to <code>public/core/sse.js:375</code> and its two 116 ms calls to that listener; which line inside <code>queueRow</code> spends it was not isolated, because the row frames that produced it came and went with the fleet's own runs rather than on a schedule this probe could hold.</li>
+  <li><b>Compositor present.</b> Click to paint is the renderer's <code>Paint</code>. The display frame (<code>DrawFrame</code>) is on the compositor thread and would add one refresh interval; I did not claim it.</li>
+  <li><b>gzip on the wire.</b> The page's own transfer size for the 4.45 MB frame was not captured, and the shell reads in section 1.3 are identity. The bytes are the JSON's bytes, not the compressed bytes.</li>
+  <li><b>A truly isolated sandbox.</b> Three sibling trees were running turns on the same machine during the measurement, and their <code>job</code> frames (7 to 35 KB each) appear in every stream window. The page-side numbers that move with them (the 116 ms row listener, the 507-node idle churn) are labelled with that in section 1.6; the server phases and the frame sizes are not affected by them.</li>
+  <li><b>The live panel under a full scan.</b> The sandbox ran with its own store; the live panel's log shows what it does under discovery (1,185 ms loop-pause at 102 percent CPU, 2,209 ms worst stall), and those are quoted as the live panel's own numbers, not re-measured here.</li>
+</ul>
+
+<h2>9. Reproduce</h2>
+<p>A sandbox panel and a copy of the store, on a free port, with scans frozen after boot:</p>
+<pre>
+node -e "const c=require('./config.example.json'); c.port=7391; c.refreshSeconds=3600; c.worktreeSeconds=3600; c.fetchSeconds=86400; c.spawnEnabled=false; console.log(JSON.stringify(c))" &gt; /tmp/panel.json
+PANEL_CONFIG=/tmp/panel.json node server.js
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7391 --out /tmp/loop.json
+node tools/measure-frame-diff.mjs --base http://127.0.0.1:7391 --gap 6000
+node tools/measure-frame-build.mjs --config /tmp/panel.json --port 7392 --out /tmp/frame-build
+</pre>
+<p>The generated config keeps <code>config.example.json</code>'s <code>scanRoots</code>; point that at the folder your repos live in before booting, or the sandbox serves an empty board. <code>measure-frame-build.mjs</code> also needs the config's <code>dataDir</code> to be a scratch copy with <code>state/snapshot-cache.json</code> removed, or the first read is served the cached frame instead of building one.</p>
+
+<p><code>docs/reports/measure-main-loop-3.41.2.json</code> holds every table above as numbers, in the shape the harness emitted (http, frame, build, loop, boot, dom, clicks, idle, applyFrame, parse, stream15s), so a later reader can re-draw any figure without re-running the probe. Raw probe output from the run itself: browser-run4.json (page), framediff1.json (frame diff), sse15.log (raw stream), framebuild2.json and its .cpuprofile (server build).</p>
+
+<footer>
+Measured on agent-worktree-gui 3.41.2 at commit 2f41efc6, 2026-12-21, on 127.0.0.1:7391 (sandbox, own data directory copied from the live store). Harness under <code>tools/</code>, none of it loaded by the panel. No product file was changed by this measurement and no full suite was run. The evidence tables are beside this page as <code>measure-main-loop-3.41.2.json</code>.
+</footer>
+
+</main>
+</body>
+</html>

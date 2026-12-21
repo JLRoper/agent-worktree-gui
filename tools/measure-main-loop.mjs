@@ -1,0 +1,759 @@
+// The panel's main loop, measured: DOM size, timers, long tasks, frame bytes and click-to-paint.
+//
+//   node tools/measure-main-loop.mjs --base http://127.0.0.1:7391 --out <file.json> [--only clicks]
+//
+// WHAT IT IS. A read-only probe against a panel that is already serving. It boots nothing, changes no product file,
+// and is never loaded by the panel: nothing in public/ names it and the panel's own loop does not run it. Delete this
+// file and the panel is unchanged. The one thing it writes is a queue row, through the panel's own Add task form,
+// because a write is the only way to observe the write path's push; it is pointed at a sandbox panel, never at a
+// reading one.
+//
+// THE METHOD BEHIND EACH NUMBER:
+//
+//   http       every route the page polls, plain and gzip, bytes on the wire and the server's own ms.
+//   boot       navigation -> first project section painted, and every request the load made.
+//   timers     `setInterval` wrapped BEFORE any page script (addInitScript), so each timer's callback name, call
+//              count and self time are facts; plus the /api reads the page makes during a quiet window.
+//   dom        nodes on the page, rows in the DOM, rows inside the viewport, projects, job cards, console lines.
+//   longtasks  PerformanceObserver('longtask') plus a rAF heartbeat recording every gap >= 20 ms.
+//   frame      the page's OWN EventSource listener: bytes per frame, and the time applySnapshot /
+//              applySnapshotDelta took, with the DOM nodes that apply added and removed.
+//   clicks     click-to-paint per interaction from a CDP trace: the renderer's EventDispatch for the input, then the
+//              first Paint after it. The RunTask the input started, with its largest child calls, is kept beside it.
+//
+// Exit code is 0 whatever the numbers say: this is a probe, not a gate.
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { openPage, withBrowser } from "./browser.mjs";
+
+const argv = process.argv.slice(2);
+const opt = (name, dflt = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
+const BASE = String(opt("--base", "http://127.0.0.1:7391")).replace(/\/$/, "");
+const OUT = opt("--out", "");
+const VIEWPORT = { width: 1440, height: 1000 };
+const IDLE_MS = Number(opt("--idle-ms", 8000));
+const ROUNDS = Number(opt("--rounds", 2));
+const CLICK_ROUNDS = Number(opt("--click-rounds", 3));
+const ONLY = opt("--only", "");
+
+const r1 = (n) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : null);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- HTTP ----------------------------------------------------------------------------------------------------
+async function httpSample(route, { gzip = false } = {}) {
+  const started = performance.now();
+  const res = await fetch(`${BASE}${route}`, {
+    headers: gzip ? { "accept-encoding": "gzip" } : {},
+    signal: AbortSignal.timeout(120_000),
+  });
+  const buf = Buffer.from(await res.arrayBuffer());
+  return {
+    route,
+    gzip,
+    status: res.status,
+    ms: r1(performance.now() - started),
+    bytes: buf.length,
+    encoding: res.headers.get("content-encoding") || "identity",
+  };
+}
+
+async function measureHttp() {
+  const routes = ["/api/state", "/api/board", "/api/jobs", "/api/assistant", "/api/collisions", "/api/deliverables", "/api/config", "/"];
+  const out = [];
+  for (const route of routes) out.push(await httpSample(route));
+  for (const route of ["/api/state", "/api/board", "/api/jobs"]) out.push(await httpSample(route, { gzip: true }));
+  for (let i = 0; i < 4; i++) out.push(await httpSample("/api/state"));
+  return out;
+}
+
+// ---- page instrumentation ------------------------------------------------------------------------------------
+// addInitScript runs before <html> exists, so the observer is attached to `document` (which does exist) and any throw
+// is stashed on window.__probeErr instead of vanishing.
+function probeScript() {
+  const errs = [];
+  window.__probeErr = errs;
+  try {
+    window.__probe = {
+      t0: performance.now(),
+      firstRowAt: null,
+      firstSectionAt: null,
+      long: [],
+      gaps: [],
+      timers: new Map(),
+      fetches: [],
+      frames: [],
+      applies: [],
+      churn: { added: 0, removed: 0 },
+    };
+    const P = window.__probe;
+    new MutationObserver(() => {
+      if (P.firstSectionAt === null && document.querySelector("section.project[data-project]")) {
+        P.firstSectionAt = performance.now();
+      }
+      if (P.firstRowAt === null && document.querySelector("tr.row[data-key]")) P.firstRowAt = performance.now();
+    }).observe(document, { subtree: true, childList: true });
+    // A rebuild is a node identity, not a presence: count added AND removed, 1 + descendants each, or every
+    // replacement reads as half the churn it is.
+    new MutationObserver((records) => {
+      for (const rec of records) {
+        for (const n of rec.addedNodes) if (n.nodeType === 1) P.churn.added += 1 + n.querySelectorAll("*").length;
+        for (const n of rec.removedNodes) if (n.nodeType === 1) P.churn.removed += 1 + n.querySelectorAll("*").length;
+      }
+    }).observe(document, { subtree: true, childList: true });
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) P.long.push({ start: Math.round(e.startTime), dur: Math.round(e.duration) });
+      }).observe({ entryTypes: ["longtask"] });
+    } catch (e) {
+      errs.push("longtask observer: " + String(e && e.message));
+    }
+    let last = performance.now();
+    const beat = () => {
+      const now = performance.now();
+      const gap = now - last;
+      if (gap >= 20) P.gaps.push({ at: Math.round(now), gap: Math.round(gap) });
+      last = now;
+      requestAnimationFrame(beat);
+    };
+    requestAnimationFrame(beat);
+    const origSI = window.setInterval.bind(window);
+    window.setInterval = (fn, ms, ...rest) => {
+      const name = (fn && (fn.name || String(fn).slice(0, 40))) || "anonymous";
+      const rec = P.timers.get(name) || { name, ms, calls: 0, total: 0, max: 0 };
+      P.timers.set(name, rec);
+      const wrapped = (...a) => {
+        const s = performance.now();
+        try {
+          return fn(...a);
+        } finally {
+          const d = performance.now() - s;
+          rec.calls += 1;
+          rec.total += d;
+          if (d > rec.max) rec.max = d;
+        }
+      };
+      return origSI(wrapped, ms, ...rest);
+    };
+    const origFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      const rec = { url, at: Math.round(performance.now()), ms: null };
+      P.fetches.push(rec);
+      const s = performance.now();
+      return origFetch(input, init).finally(() => {
+        rec.ms = Math.round(performance.now() - s);
+      });
+    };
+  } catch (e) {
+    errs.push("probe: " + String((e && e.stack) || e));
+  }
+}
+
+// Wraps the app's snapshot appliers once the page's own scripts have declared them. Function declarations in a classic
+// script are window properties, so replacing the property replaces the binding every bare-name call site reads.
+function wrapAppliersScript() {
+  try {
+    const P = window.__probe;
+    let wrapped = 0;
+    for (const name of ["applySnapshot", "applySnapshotDelta"]) {
+      const fn = window[name];
+      if (typeof fn !== "function" || fn.__wrapped) continue;
+      const w = function (...a) {
+        const s = performance.now();
+        const c0 = { ...P.churn };
+        try {
+          return fn.apply(this, a);
+        } finally {
+          const ms = performance.now() - s;
+          P.applies.push({
+            name,
+            ms: Math.round(ms * 10) / 10,
+            at: Math.round(performance.now()),
+            added: P.churn.added - c0.added,
+            removed: P.churn.removed - c0.removed,
+            delta: Boolean(a[0] && a[0].delta),
+          });
+        }
+      };
+      w.__wrapped = true;
+      window[name] = w;
+      wrapped += 1;
+    }
+    return wrapped;
+  } catch (e) {
+    window.__probeErr.push("appliers: " + String((e && e.stack) || e));
+    return -1;
+  }
+}
+
+// The page's own EventSource, so `bytes` is the frame's exact payload and the count is per event type.
+function attachStreamScript() {
+  try {
+    const P = window.__probe;
+    // `state` is a top-level const in a classic script: readable by evaluation, NOT a window property. Reading
+    // window.state here silently found nothing and the probe reported "attached: false" with no reason.
+    const es = typeof state !== "undefined" ? state.es : null;
+    if (!es || es.__probed) return false;
+    es.__probed = true;
+    const add = es.addEventListener.bind(es);
+    for (const type of ["snapshot", "row", "jobs", "job", "assistant", "collisions", "treelist"]) {
+      add(type, (e) => {
+        const data = typeof e.data === "string" ? e.data : "";
+        P.frames.push({
+          type,
+          bytes: data.length,
+          at: Math.round(performance.now()),
+          delta: type === "snapshot" ? /^\{"type":"snapshot","delta":true/.test(data.replace(/^\s+/, "")) : null,
+        });
+      });
+    }
+    return true;
+  } catch (e) {
+    window.__probeErr.push("stream: " + String((e && e.stack) || e));
+    return false;
+  }
+}
+
+// ---- CDP trace -----------------------------------------------------------------------------------------------
+const TRACE_CATEGORIES = ["devtools.timeline", "disabled-by-default-devtools.timeline", "blink.user_timing"];
+
+async function withTrace(cdp, fn) {
+  const events = [];
+  const onData = (e) => {
+    for (const ev of e.value || []) events.push(ev);
+  };
+  cdp.on("Tracing.dataCollected", onData);
+  await cdp.send("Tracing.start", { categories: TRACE_CATEGORIES.join(","), transferMode: "ReportEvents" });
+  let threw = null;
+  try {
+    await fn();
+  } catch (e) {
+    threw = e;
+  }
+  const done = new Promise((res) => cdp.once("Tracing.tracingComplete", res));
+  await cdp.send("Tracing.end");
+  await Promise.race([done, sleep(15000)]);
+  cdp.off("Tracing.dataCollected", onData);
+  if (threw) throw threw;
+  return events;
+}
+
+// The input's own EventDispatch, then the first Paint at or after it. A frame the page could not paint (a long task)
+// puts the Paint after the task, which is exactly the latency a reader feels.
+function clickToPaint(events) {
+  const dispatch = events.filter(
+    (e) =>
+      e.name === "EventDispatch" &&
+      e.args &&
+      e.args.data &&
+      /click|keydown|pointerdown|mousewheel|wheel/.test(String(e.args.data.type || "")),
+  );
+  const paints = events.filter((e) => e.name === "Paint" && typeof e.ts === "number");
+  if (!dispatch.length || !paints.length) return { dispatch: dispatch.length, paints: paints.length, ms: null };
+  const at = dispatch[dispatch.length - 1].ts;
+  const next = paints.find((p) => p.ts >= at);
+  const task = events
+    .filter((e) => e.name === "RunTask" && e.ts <= at && e.ts + (e.dur || 0) >= at)
+    .sort((a, b) => (b.dur || 0) - (a.dur || 0))[0];
+  const layout = events
+    .filter((e) => (e.name === "UpdateLayoutTree" || e.name === "Layout") && e.ts >= at && e.ts <= (next ? next.ts : at + 50_000))
+    .reduce((sum, e) => sum + (e.dur || 0), 0);
+  const inside = task
+    ? events
+        .filter((e) => e.name === "FunctionCall" && e.ts >= task.ts && e.ts + (e.dur || 0) <= task.ts + (task.dur || 0))
+        .sort((a, b) => (b.dur || 0) - (a.dur || 0))
+        .slice(0, 4)
+        .map((e) => ({
+          fn: (e.args && e.args.data && e.args.data.functionName) || "",
+          url: (e.args && e.args.data && e.args.data.url) || "",
+          line: (e.args && e.args.data && e.args.data.lineNumber),
+          ms: r1((e.dur || 0) / 1000),
+        }))
+    : [];
+  return {
+    kind: String(dispatch[dispatch.length - 1].args.data.type),
+    dispatch: dispatch.length,
+    paints: paints.length,
+    ms: next ? r1((next.ts - at) / 1000) : null,
+    layoutMs: r1(layout / 1000),
+    taskMs: task ? r1((task.dur || 0) / 1000) : null,
+    inside,
+  };
+}
+
+// ---- the page's own answers ----------------------------------------------------------------------------------
+async function census(page) {
+  return page.evaluate(() => {
+    const all = document.querySelectorAll("*").length;
+    const rows = [...document.querySelectorAll("tr.row[data-key]")];
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const inView = rows.filter((r) => {
+      const b = r.getBoundingClientRect();
+      return b.bottom > 0 && b.top < vh && b.right > 0 && b.left < vw;
+    }).length;
+    return {
+      nodes: all,
+      rowsInDom: rows.length,
+      rowsInViewport: inView,
+      projectsInDom: document.querySelectorAll("section.project[data-project]").length,
+      projectsInState: typeof state !== "undefined" && state.projects ? state.projects.size : null,
+      rowsInState: typeof state !== "undefined" && state.rows ? state.rows.size : null,
+      expandedProjects: typeof state !== "undefined" && state.expandedProjects ? state.expandedProjects.size : null,
+      expandedRows: typeof state !== "undefined" && state.expanded ? state.expanded.size : null,
+      jobCardsInDom: document.querySelectorAll(".job[data-thread]").length,
+      detailsInDom: document.querySelectorAll("tbody.detail").length,
+      consoleLines: document.querySelectorAll("pre.job-out .line, pre.job-out div").length,
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: vh,
+    };
+  });
+}
+
+async function snapshotState(page) {
+  return page.evaluate(() => {
+    const r = (n) => Math.round(n * 10) / 10;
+    return {
+      timers: [...window.__probe.timers.values()]
+        .map((t) => ({ name: t.name, ms: t.ms, calls: t.calls, totalMs: r(t.total), maxMs: r(t.max) }))
+        .sort((a, b) => b.totalMs - a.totalMs),
+      fetches: window.__probe.fetches.map((f) => ({ url: f.url.replace(location.origin, ""), at: f.at, ms: f.ms })),
+      long: window.__probe.long.slice(),
+      gaps: window.__probe.gaps.slice(),
+      frames: window.__probe.frames.slice(),
+      applies: window.__probe.applies.slice(),
+      churn: { ...window.__probe.churn },
+    };
+  });
+}
+
+async function click(page, selector, opts = {}) {
+  const box = await page.locator(selector).nth(opts.nth || 0).boundingBox();
+  if (!box) throw new Error(`no box for ${selector}`);
+  await page.mouse.click(box.x + Math.min(box.width / 2, opts.dx ?? 40), box.y + box.height / 2);
+}
+
+async function settleOnRows(page, ms = 4000) {
+  // The app's own counters: a board still being scanned grows state.rows, so a flat window is the idle gate.
+  let last = -1;
+  let flatSince = Date.now();
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    const n = await page.evaluate(() => (typeof state !== "undefined" && state.rows ? state.rows.size : 0));
+    if (n !== last) {
+      last = n;
+      flatSince = Date.now();
+    } else if (Date.now() - flatSince > ms) return n;
+    await sleep(500);
+  }
+  return last;
+}
+
+// ---- main ----------------------------------------------------------------------------------------------------
+const result = { at: new Date().toISOString(), base: BASE, viewport: VIEWPORT, http: [], phases: { errors: [] } };
+const phase = async (name, fn) => {
+  try {
+    await fn();
+  } catch (e) {
+    result.phases.errors.push({ name, error: String((e && e.message) || e) });
+  }
+};
+const want = (name) => !ONLY || ONLY.split(",").includes(name);
+
+result.http = await measureHttp();
+
+await withBrowser(async ({ browser, page }) => {
+  await page.addInitScript(probeScript);
+  const cdp = await page.context().newCDPSession(page);
+  const requests = [];
+  page.on("request", (np) => requests.push({ url: np.url(), method: np.method(), at: Date.now() }));
+
+  const navStart = Date.now();
+  await openPage(page, BASE, { pathname: "/?perf=1", selector: "section.project[data-project]" });
+  result.phases.boot = {
+    navMs: Date.now() - navStart,
+    ...(await page.evaluate(() => ({
+      firstSectionAt: window.__probe ? Math.round(window.__probe.firstSectionAt) : null,
+      firstRowAt: window.__probe ? Math.round(window.__probe.firstRowAt) : null,
+      domContentLoaded: Math.round(performance.getEntriesByType("navigation")[0]?.domContentLoadedEventEnd || 0),
+      loadEvent: Math.round(performance.getEntriesByType("navigation")[0]?.loadEventEnd || 0),
+      paints: performance.getEntriesByType("paint").map((p) => ({ name: p.name, at: Math.round(p.startTime) })),
+      apiTiming: performance
+        .getEntriesByType("resource")
+        .filter((e) => e.name.includes("/api/"))
+        .map((e) => ({ url: e.name.replace(location.origin, ""), start: Math.round(e.startTime), dur: Math.round(e.duration), bytes: e.transferSize || 0 })),
+      rowsInState: typeof state !== "undefined" && state.rows ? state.rows.size : null,
+    }))),
+    requests: requests.slice(),
+    probeErr: await page.evaluate(() => window.__probeErr || []),
+  };
+  result.phases.boot.requestCount = requests.length;
+  result.phases.boot.byRoute = requests.reduce((m, r) => {
+    const u = r.url.replace(BASE, "").split("?")[0];
+    m[u] = (m[u] || 0) + 1;
+    return m;
+  }, {});
+
+  result.phases.applierWrap = await page.evaluate(wrapAppliersScript);
+  result.phases.settleRows = await settleOnRows(page, 4000);
+  // state.es exists only once connect() has run, so the frame reader is attached after the board settles, and retried:
+  // a probe that attached too early reads no frames and cannot say why.
+  for (let i = 0; i < 20 && !result.phases.streamAttach; i++) {
+    result.phases.streamAttach = await page.evaluate(attachStreamScript);
+    if (!result.phases.streamAttach) await sleep(500);
+  }
+  await sleep(1500);
+  result.phases.domBoot = await census(page);
+  result.phases.bootState = await snapshotState(page);
+
+  // ---- idle windows: what runs when nothing the reader did changed ------------------------------------------
+  await phase("idle", async () => {
+    if (!want("idle")) return;
+    result.phases.idle = [];
+    for (let round = 1; round <= ROUNDS; round++) {
+      const before = await page.evaluate(() => Math.round(performance.now()));
+      const c0 = await snapshotState(page);
+      await sleep(IDLE_MS);
+      const s = await snapshotState(page);
+      result.phases.idle.push({
+        round,
+        idleMs: IDLE_MS,
+        timers: s.timers,
+        fetchesInWindow: s.fetches.filter((f) => f.at >= before),
+        longTasks: s.long.filter((l) => l.start >= before),
+        frameGaps: s.gaps.filter((g) => g.at >= before),
+        frames: s.frames.filter((f) => f.at >= before),
+        applies: s.applies.filter((a) => a.at >= before),
+        churn: { added: s.churn.added - c0.churn.added, removed: s.churn.removed - c0.churn.removed },
+        dom: await census(page),
+      });
+    }
+  });
+
+  // ---- a full frame APPLIED: what the page pays for a 4.5 MB read -----------------------------------------
+  // `resync` is the app's own anti-entropy path (public/core/transport.js:93): a reconnect, a 30 s heartbeat that
+  // fell behind, or the reader's own resync all come through it. Calling it here reads /api/state and applies it
+  // through applySnapshot, so the long tasks and the DOM churn are the real ones.
+  await phase("applyFrame", async () => {
+    if (!want("applyFrame")) return;
+    result.phases.applyFrame = [];
+    for (let i = 0; i < 2; i++) {
+      const before = await page.evaluate(() => Math.round(performance.now()));
+      const c0 = await snapshotState(page);
+      const t0 = Date.now();
+      await page.evaluate(() => resync({ automatic: true }));
+      const roundMs = Date.now() - t0;
+      await sleep(2500);
+      const s = await snapshotState(page);
+      result.phases.applyFrame.push({
+        round: i + 1,
+        roundMs,
+        applies: s.applies.filter((a) => a.at >= before),
+        longTasks: s.long.filter((l) => l.start >= before),
+        frames: s.frames.filter((f) => f.at >= before),
+        churn: { added: s.churn.added - c0.churn.added, removed: s.churn.removed - c0.churn.removed },
+        dom: await census(page),
+      });
+      await sleep(1500);
+    }
+  });
+
+  // ---- WHERE an idle hitch comes from: one trace over a quiet window ---------------------------------------
+  await phase("idleTrace", async () => {
+    if (!want("idleTrace")) return;
+    const ev = await withTrace(cdp, async () => {
+      await sleep(IDLE_MS);
+    });
+    const tasks = ev
+      .filter((e) => e.name === "RunTask" && (e.dur || 0) / 1000 >= 50)
+      .sort((a, b) => (b.dur || 0) - (a.dur || 0))
+      .slice(0, 12)
+      .map((task) => ({
+        ms: r1((task.dur || 0) / 1000),
+        from: task.ts,
+        inside: ev
+          .filter((e) => e.name === "FunctionCall" && e.ts >= task.ts && e.ts + (e.dur || 0) <= task.ts + (task.dur || 0) && (e.dur || 0) > 2000)
+          .sort((a, b) => (b.dur || 0) - (a.dur || 0))
+          .slice(0, 5)
+          .map((e) => ({
+            fn: (e.args && e.args.data && e.args.data.functionName) || "",
+            url: String((e.args && e.args.data && e.args.data.url) || "").replace(BASE, ""),
+            line: (e.args && e.args.data && e.args.data.lineNumber),
+            ms: r1((e.dur || 0) / 1000),
+          })),
+      }));
+    result.phases.idleTrace = { tasks, totalTasks: ev.filter((e) => e.name === "RunTask").length };
+  });
+
+  // ---- what the page pays to RECEIVE a frame: parse only, same engine, same bytes -------------------------
+  await phase("parse", async () => {
+    if (!want("parse")) return;
+    result.phases.parse = await page.evaluate(async () => {
+      const out = [];
+      for (let i = 0; i < 4; i++) {
+        const t0 = performance.now();
+        const res = await fetch("/api/state", { cache: "no-store" });
+        const text = await res.text();
+        const t1 = performance.now();
+        const v = JSON.parse(text);
+        const t2 = performance.now();
+        out.push({ bytes: text.length, fetchMs: Math.round((t1 - t0) * 10) / 10, parseMs: Math.round((t2 - t1) * 10) / 10, projects: (v.projects || []).length });
+      }
+      return out;
+    });
+  });
+
+  // ---- fold states: what the DOM costs, and who is drawn --------------------------------------------------
+  await phase("folds", async () => {
+    result.phases.folds = { closed: await census(page) };
+    if (!want("folds")) return;
+    const bigProject = await page.evaluate(() => {
+      let best = null;
+      for (const [name] of state.projects) {
+        const n = state.rows ? [...state.rows.values()].filter((r) => r.project === name).length : 0;
+        if (!best || n > best.n) best = { name, n };
+      }
+      return best;
+    });
+    result.phases.bigProject = bigProject;
+    await page.evaluate((name) => document.querySelector(`[data-toggle-project="${CSS.escape(name)}"]`)?.click(), bigProject.name);
+    await sleep(1500);
+    result.phases.folds.oneOpen = await census(page);
+    // All projects open: the worst fold state, through the app's own global Expand all (setEverythingOpen), which is
+    // the same function Ctrl+] calls. A folder's button is not usable here: with one project open it reads
+    // "Collapse all", so a blind press measures the wrong direction.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => setEverythingOpen(true));
+    await sleep(6000);
+    result.phases.folds.allOpen = await census(page);
+    result.phases.renderAll = [];
+    for (let i = 0; i < 3; i++) {
+      const ms = await page.evaluate(() => {
+        const s = performance.now();
+        renderAll();
+        return Math.round((performance.now() - s) * 10) / 10;
+      });
+      result.phases.renderAll.push(ms);
+      await sleep(1500);
+    }
+    result.phases.folds.allOpenAfterRepaint = await census(page);
+    // Back to the state a reader works in: a RELOAD, not a fold toggle. setEverythingOpen(false) also closes the
+    // folder accordions, so a project reopened under a closed folder is in the DOM and not visible - which is what
+    // made the first row-expand click find no box. A reload is also the honest baseline for the click phases.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await sleep(2500);
+    await page.evaluate(wrapAppliersScript);
+    for (let i = 0; i < 20; i++) {
+      if (await page.evaluate(attachStreamScript)) break;
+      await sleep(500);
+    }
+    await settleOnRows(page, 3000);
+    await page.evaluate((name) => document.querySelector(`[data-toggle-project="${CSS.escape(name)}"]`)?.click(), bigProject.name);
+    await sleep(1800);
+    result.phases.folds.afterReload = await census(page);
+  });
+
+  // ---- click to paint: a row expand -----------------------------------------------------------------------
+  // A placeholder row is a turnover branch with no tree: pressing it opens nothing on purpose (app.js:9404), so the
+  // probe picks a row whose state record is a real worktree, scrolls it into view, and clicks the centre of its
+  // name cell with a real mouse event. The box is read AFTER the scroll, or a row scrolled into place that frame
+  // reports the coordinates it had before the page moved.
+  const rowClick = async () => {
+    const found = await page.evaluate(() => {
+      const el = [...document.querySelectorAll("tr.row[data-key]")].find((e) => {
+        const r = state.rows.get(e.dataset.key);
+        return r && !r.placeholder;
+      });
+      if (!el) return null;
+      el.scrollIntoView({ block: "center" });
+      return el.dataset.key;
+    });
+    if (!found) throw new Error("no real row on the board");
+    await sleep(250);
+    const box = await page.evaluate((key) => {
+      const el = [...document.querySelectorAll("tr.row[data-key]")].find((e) => e.dataset.key === key);
+      const td = el && el.querySelector("td.name");
+      if (!td) return null;
+      const b = td.getBoundingClientRect();
+      return { x: b.x, y: b.y, w: b.width, h: b.height, visible: b.width > 0 && b.height > 0 };
+    }, found);
+    if (!box || !box.visible) throw new Error("row is not visible after scrolling it into view");
+    await page.mouse.click(box.x + Math.min(40, box.w / 2), box.y + box.h / 2);
+    return found;
+  };
+  await phase("rowExpand", async () => {
+    if (!want("clicks")) return;
+    result.phases.rowExpand = [];
+    for (let i = 0; i < CLICK_ROUNDS; i++) {
+      const open = await page.evaluate(() => state.expanded.size);
+      if (open) {
+        const k = await rowClick();
+        await sleep(700);
+        result.phases.rowExpand.push({ round: i + 1, setup: "closed", key: k, stillOpen: await page.evaluate(() => state.expanded.size) });
+      }
+      const ev = await withTrace(cdp, async () => {
+        const k = await rowClick();
+        await sleep(1000);
+        result.phases.lastRowKey = k;
+      });
+      const c = clickToPaint(ev);
+      result.phases.rowExpand.push({
+        round: i + 1,
+        ...c,
+        opened: await page.evaluate((k) => state.expanded.has(k), result.phases.lastRowKey),
+        detailRows: await page.evaluate(() => document.querySelectorAll("tbody.detail").length),
+      });
+      await sleep(300);
+    }
+  });
+
+  // ---- click to paint: a tab switch (the assistant's Queue sub-tab, then Initiatives) ---------------------
+  await phase("tabSwitch", async () => {
+    if (!want("clicks")) return;
+    result.phases.tabSwitch = [];
+    await click(page, "#btn-assistant");
+    await sleep(1500);
+    for (let i = 0; i < CLICK_ROUNDS; i++) {
+      const to = i % 2 === 0 ? "queue" : "chat";
+      const ev = await withTrace(cdp, async () => {
+        await click(page, `[data-as-subtab="${to}"]`);
+        await sleep(1000);
+      });
+      result.phases.tabSwitch.push({
+        round: i + 1,
+        to,
+        ...clickToPaint(ev),
+        cards: await page.evaluate(() => document.querySelectorAll("#as-queue .as-task").length),
+      });
+      await sleep(300);
+    }
+    await click(page, '[data-as-tab="initiatives"]');
+    await sleep(800);
+    const ev = await withTrace(cdp, async () => {
+      await click(page, '[data-as-tab="assistant-1"]');
+      await sleep(1200);
+    });
+    result.phases.tabSwitch.push({ round: "back", to: "assistant-1", ...clickToPaint(ev) });
+  });
+
+  // ---- click to paint: a queue edit (open the form, then save) --------------------------------------------
+  await phase("queueEdit", async () => {
+    if (!want("clicks")) return;
+    result.phases.queueEdit = [];
+    await click(page, '[data-as-tab="assistant-1"]');
+    await sleep(500);
+    await click(page, '[data-as-subtab="queue"]');
+    await sleep(1800);
+    // A <details>'s content is in the DOM while it is closed, so "the inputs exist" is not "the form is open": read
+    // the open flag, press only when closed, and wait for the title box to be visible before typing in it.
+    const isOpen = await page.evaluate(() => Boolean(document.querySelector("#as-queue details.as-qadd")?.open));
+    if (!isOpen) {
+      const ev = await withTrace(cdp, async () => {
+        await click(page, "#as-queue details.as-qadd > summary");
+        await sleep(700);
+      });
+      result.phases.queueEdit.push({
+        step: "form open",
+        ...clickToPaint(ev),
+        open: await page.evaluate(() => Boolean(document.querySelector("#as-queue details.as-qadd")?.open)),
+      });
+    } else {
+      result.phases.queueEdit.push({ step: "form open", skipped: "already open" });
+    }
+    const title = `perf probe ${Date.now()}`;
+    const input = page.locator("#as-queue details.as-qadd input").first();
+    await input.waitFor({ state: "visible", timeout: 5000 });
+    await input.fill(title);
+    const typed = await input.inputValue();
+    const t0 = Date.now();
+    const ev = await withTrace(cdp, async () => {
+      await click(page, '#as-queue details.as-qadd button[data-as-qact="add"]');
+      await sleep(4000);
+    });
+    const landed = await page.evaluate(
+      (t) => ({
+        painted: (document.querySelector("#as-queue")?.textContent || "").includes(t),
+        count: document.querySelectorAll("#as-queue .as-task").length,
+      }),
+      title,
+    );
+    const posted = await page.evaluate(() => window.__probe.fetches.filter((f) => /\/api\/assistant\/queue/.test(f.url)).map((f) => ({ url: f.url, ms: f.ms })));
+    result.phases.queueEdit.push({ step: "save", typed, roundTripMs: Date.now() - t0, landed, posted, ...clickToPaint(ev) });
+  });
+
+  // ---- scroll ---------------------------------------------------------------------------------------------
+  await phase("scroll", async () => {
+    if (!want("clicks")) return;
+    result.phases.scroll = [];
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await sleep(300);
+    for (let i = 0; i < CLICK_ROUNDS; i++) {
+      const c0 = await snapshotState(page);
+      const ev = await withTrace(cdp, async () => {
+        for (let k = 0; k < 12; k++) {
+          await cdp.send("Input.dispatchMouseEvent", {
+            type: "mouseWheel",
+            x: 700,
+            y: 500,
+            deltaX: 0,
+            deltaY: 420,
+            pointerType: "mouse",
+          });
+          await sleep(60);
+        }
+        await sleep(500);
+      });
+      const s = await snapshotState(page);
+      const c = clickToPaint(ev);
+      result.phases.scroll.push({
+        round: i + 1,
+        ms: c.ms,
+        taskMs: c.taskMs,
+        longTasks: s.long.filter((l) => l.start >= (c0.long.at(-1)?.start || 0)).map((l) => l.dur),
+        gaps: s.gaps.filter((g) => g.at >= (c0.gaps.at(-1)?.at || 0)).map((g) => g.gap),
+        scrollY: await page.evaluate(() => Math.round(window.scrollY)),
+      });
+      await sleep(300);
+    }
+  });
+});
+
+mkdirSync(path.dirname(OUT || path.join(process.cwd(), "x.json")), { recursive: true });
+if (OUT) writeFileSync(OUT, JSON.stringify(result, null, 1));
+const brief = {
+  errors: result.phases.errors,
+  http: result.http.map((h) => `${h.route}${h.gzip ? " (gzip)" : ""} ${h.status} ${h.ms}ms ${h.bytes}B`),
+  boot: {
+    navMs: result.phases.boot.navMs,
+    firstSectionAt: result.phases.boot.firstSectionAt,
+    firstRowAt: result.phases.boot.firstRowAt,
+    requests: result.phases.boot.requestCount,
+    byRoute: result.phases.boot.byRoute,
+    paints: result.phases.boot.paints,
+    probeErr: result.phases.boot.probeErr,
+  },
+  settleRows: result.phases.settleRows,
+  domBoot: result.phases.domBoot,
+  idle: (result.phases.idle || []).map((r) => ({
+    round: r.round,
+    timers: r.timers,
+    longTasks: r.longTasks.map((l) => l.dur),
+    gaps: r.frameGaps.map((g) => g.gap),
+    fetches: r.fetchesInWindow.map((f) => `${f.url} ${f.ms}ms`),
+    frames: r.frames.map((f) => `${f.type}:${f.delta ? "delta" : "full"}:${f.bytes}B`),
+    applies: r.applies,
+    churn: r.churn,
+  })),
+  folds: result.phases.folds,
+  bigProject: result.phases.bigProject,
+  applyFrame: (result.phases.applyFrame || []).map((r) => ({ round: r.round, roundMs: r.roundMs, applies: r.applies, longTasks: r.longTasks.map((l) => l.dur), frames: r.frames, churn: r.churn, dom: r.dom })),
+  idleTrace: result.phases.idleTrace,
+  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, detailRows: r.detailRows })),
+  tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside })),
+  queueEdit: result.phases.queueEdit,
+  scroll: (result.phases.scroll || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, scrollY: r.scrollY, longTasks: r.longTasks, gaps: r.gaps })),
+  renderAll: result.phases.renderAll,
+  applierWrap: result.phases.applierWrap,
+  streamAttach: result.phases.streamAttach,
+};
+console.log(JSON.stringify(brief, null, 1));
