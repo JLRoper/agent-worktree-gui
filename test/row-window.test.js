@@ -80,6 +80,12 @@ class El {
   get firstElementChild() {
     return this.children[0] || null;
   }
+  // The parent element, which is what the plan's scrollport walk climbs (queue row 1364). A fragment is not an
+  // element, and the root answers null.
+  get parentElement() {
+    const p = this.parentNode || null;
+    return p && p.tagName !== "#FRAGMENT" ? p : null;
+  }
   get nextElementSibling() {
     if (!this.parentNode) return null;
     const s = this.parentNode.children;
@@ -88,12 +94,16 @@ class El {
   appendChild(c) {
     if (c.parentNode) c.remove();
     c.parentNode = this;
+    // A node in a pane is in that pane's content coordinates (queue row 1364): the fake hands the pane down so a
+    // row's rect is the pane's box plus the row's own offset minus the pane's scroll.
+    if (this.pane && !c.pane) c.pane = this.pane;
     this.children.push(c);
     return c;
   }
   insertBefore(c, ref) {
     if (c.parentNode) c.remove();
     c.parentNode = this;
+    if (this.pane && !c.pane) c.pane = this.pane;
     const at = ref ? this.children.indexOf(ref) : -1;
     if (at < 0) this.children.push(c);
     else this.children.splice(at, 0, c);
@@ -125,7 +135,14 @@ class El {
   getBoundingClientRect() {
     const docTop = this.docTop == null ? 0 : this.docTop;
     const scroll = Number(this.owner.window._scrollY) || 0;
-    return { top: docTop - scroll, height: this.rowHeight == null ? 0 : this.rowHeight, width: 0, left: 0 };
+    // A pane's box is where the pane sits in the window; a node INSIDE a pane is that box plus the node's own
+    // content offset minus the pane's scroll (queue row 1364). An element outside a pane is the page's, as before.
+    const pane = this.pane || null;
+    const top = pane
+      ? (Number(pane.docTop) || 0) - scroll - (Number(pane.scrollTop) || 0) + (Number(docTop) || 0)
+      : docTop - scroll;
+    const height = this.rowHeight == null ? 0 : this.rowHeight;
+    return { top, bottom: top + height, height, width: 0, left: 0, right: 0 };
   }
   // "tr.row", ".row", "tr.detail" and comma lists of those: the shapes the two functions ask for.
   querySelectorAll(sel) {
@@ -215,7 +232,17 @@ function makeDoc() {
 // one table; a board with several open is the shape the frame's band read is measured on (test 7). Each table starts
 // where the one above it ends - `docTop` - so the same band slices each of them differently and a plan that used
 // another table's slice would be visible.
-function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"] } = {}) {
+//
+// `pane` puts the tables in a scrollport of their own (queue row 1364): the app has two of them - the card's
+// `.wt-scroll` is a vertical scroll container whenever the card is narrower than the columns' floors, and the sliver
+// layout gives each folder's list one - and the reading must come from it, not from the window. The pane's box is
+// `{top, height}` in the window and `scrollTop` is its own scroll, so a table in it is `top - pane scroll` down the
+// screen and the page's scroll moves the whole pane.
+//
+// Every table is a real `table > thead + tbody` (the guard in the plan reads the header's box, and the page's tables
+// all have one). The rows hang in the tbody; `theadAt` moves the header's own box, which is how a test can put a
+// header on screen while the tbody's measured box is somewhere else - the reader's blank-table shape.
+function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"], pane = null, theadAt = null } = {}) {
   const doc = makeDoc();
   doc.window.scrollY = scrollY;
   const state = {
@@ -231,7 +258,22 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"] } =
   };
   const keysByProject = new Map();
   const tbodyByProject = new Map();
-  let at = docTop;
+  const theadByProject = new Map();
+  let paneEl = null;
+  let container = doc.documentElement;
+  if (pane) {
+    paneEl = doc.createElement("div");
+    paneEl.className = "wt-scroll is-scroll";
+    paneEl.overflowY = "auto";
+    paneEl.clientHeight = Number(pane.height) || 0;
+    paneEl.scrollHeight = (Number(pane.height) || 0) + (pane.overflow == null ? rows * HEIGHT : Number(pane.overflow));
+    paneEl.docTop = Number(pane.top) || 0;
+    paneEl.scrollTop = Number(pane.scrollTop) || 0;
+    paneEl.rowHeight = Number(pane.height) || 0;
+    doc.documentElement.appendChild(paneEl);
+    container = paneEl;
+  }
+  let at = pane ? 0 : docTop;
   for (const project of projects) {
     const list = [];
     for (let i = 0; i < rows; i += 1) {
@@ -241,10 +283,19 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"] } =
       list.push(key);
     }
     keysByProject.set(project, list);
+    const table = doc.createElement("table");
+    const thead = doc.createElement("thead");
+    thead.rowHeight = 24;
+    thead.docTop = theadAt == null ? at - 24 : Number(theadAt);
+    table.appendChild(thead);
     const tbody = doc.createElement("tbody");
     tbody.docTop = at;
+    tbody.pane = paneEl || null;
+    tbody.rowHeight = rows * HEIGHT;
+    table.appendChild(tbody);
+    container.appendChild(table);
+    theadByProject.set(project, thead);
     at += rows * HEIGHT;
-    doc.documentElement.appendChild(tbody);
     state.tbodyEls.set(project, tbody);
     tbodyByProject.set(project, tbody);
   }
@@ -258,6 +309,9 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"] } =
     state,
     document: doc,
     window: doc.window,
+    // The scroller walk in the plan reads a computed overflow-y (queue row 1364). The fake answers it from the
+    // element's own field, which is how a test says "this div is a scrollport" without a stylesheet.
+    getComputedStyle: (el) => ({ overflowY: (el && el.overflowY) || "visible" }),
     requestAnimationFrame: (fn) => {
       frames.push(fn);
       return frames.length;
@@ -300,6 +354,8 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"] } =
     state,
     tbody,
     keys,
+    pane: paneEl,
+    theadOf: (project) => theadByProject.get(project) || null,
     window: doc.window,
     projects: [...projects],
     keysOf: (project) => keysByProject.get(project) || [],
@@ -439,22 +495,40 @@ test("a row outside the window is not built by a single-row paint", () => {
   assert.equal(h.ctx.rowWindowHides("alpha", h.keys[1]), false, "and a row in the band is not");
 });
 
-// ---- 7. one frame reads the band once --------------------------------------------------------------------------
+// ---- 7. one frame reads each scrollport's box once --------------------------------------------------------------
 // Queue row 1357. A scroll asks for ONE frame and that frame re-plans every table the board has drawn, but each
 // table's plan read `window.scrollY`/`window.innerHeight` for itself. The band is the same for all of them, and the
-// read is the layout-flush one, so a board with many projects open paid it again per table per frame. The count is
-// the fact: one frame, one read, whatever the number of tables.
+// read is the layout-flush one, so a board with many projects open paid it again per table per frame.
+//
+// Queue row 1364 moved the band onto the scroller the rows live in, and the page's box is now `0..innerHeight`: a
+// frame over tables in the page reads NO scroll position at all, and a frame over tables in a pane reads that pane's
+// box ONCE for all of them. Both numbers are asserted, because "one read per frame" is the fact this path exists to
+// keep and the harder version of it is the one that shipped.
 //
 // The instrument is the fixture's `window.scrollY`, an accessor: a read taken ANYWHERE in the frame is counted,
 // including one the plan takes for itself, whatever name it reaches the property by.
-test("one frame over three open tables reads the scroll position once", () => {
+test("one frame over three open tables reads no scroll position at all", () => {
   const h = harness({ rows: 20, projects: ["alpha", "beta", "gamma"] });
   for (const project of h.projects) h.ctx.applyRowWindow(project, { keys: h.keysOf(project) });
   h.window.scrollReads = 0;
   h.ctx.scheduleRowWindowSweep();
   assert.equal(h.frames.length, 1, "the scroll asked for exactly one frame");
   h.frame();
-  assert.equal(h.window.scrollReads, 1, `one frame over ${h.projects.length} tables read window.scrollY ${h.window.scrollReads} time(s)`);
+  assert.equal(h.window.scrollReads, 0, `one frame over ${h.projects.length} tables read window.scrollY ${h.window.scrollReads} time(s)`);
+});
+
+test("a frame over two tables in one pane reads that pane's box once", () => {
+  const h = harness({ rows: 20, projects: ["alpha", "beta"], pane: { top: 200, height: 300, scrollTop: 0 } });
+  for (const project of h.projects) h.ctx.applyRowWindow(project, { keys: h.keysOf(project) });
+  const real = h.pane.getBoundingClientRect.bind(h.pane);
+  let reads = 0;
+  h.pane.getBoundingClientRect = () => {
+    reads += 1;
+    return real();
+  };
+  h.ctx.scheduleRowWindowSweep();
+  h.frame();
+  assert.equal(reads, 1, `one frame over ${h.projects.length} tables in one pane read the pane's box ${reads} time(s)`);
 });
 
 test("a plan handed the frame's band reads no scroll position of its own", () => {
@@ -486,4 +560,96 @@ test("the frame's one reading is used by every table, and each keeps its own sli
     [h.ctx.rowWindows.get("gamma").start, h.ctx.rowWindows.get("gamma").end],
     "the tables really are sliced differently, so a shared slice cannot pass this",
   );
+});
+
+// ---- 8. the band belongs to the scroller the rows live in (queue row 1364) -------------------------------------
+// THE READER'S REPORT. With two panes side by side and focus in the agents pane, the project card on the left drew
+// its table header and no rows at all. The card's rows do not live in the page: `section.project > .wt-scroll` is a
+// vertical scroll container the moment the card is narrower than the columns' floors (`overflow-x: auto` computes
+// `overflow-y: auto`), and the sliver layout gives each folder's list its own scrollport. The plan, though, built its
+// band out of the WINDOW - `window.scrollY` plus `window.innerHeight` - and put the tbody's own offset into that same
+// space by adding the window's scroll to its viewport rect. For a table in a pane those two are not the same scroller:
+// the band's box is not the pane's box, so the slice is cut for a viewport the reader is not looking at.
+//
+// The table below is the whole matrix the row asks for: the pane at its top, middle and bottom, each with the page at
+// zero and with the page scrolled. The assertion is the pane's own window, computed from the pane's box by hand -
+// `(paneTop - pad - bodyTop) / rowH` down to `(paneTop + paneH + pad - bodyTop) / rowH` - so a plan that reads any
+// other scroller cannot pass it, and the reader's visible rows are inside the answer in every case.
+function paneCase({ paneTop, paneH, paneScroll, pageY = 0 }) {
+  const h = harness({ rows: 400, pane: { top: paneTop, height: paneH, scrollTop: paneScroll }, scrollY: pageY });
+  const panelTop = paneTop - pageY; // the pane's box in the window, which is the space every rect is in
+  const bodyTop = panelTop - paneScroll; // the tbody's viewport top: the pane, scrolled
+  const first = Math.floor((panelTop - HEIGHT * 10 - bodyTop) / HEIGHT);
+  const last = Math.ceil((panelTop + paneH + HEIGHT * 10 - bodyTop) / HEIGHT);
+  return { h, want: { start: Math.max(0, first), end: Math.min(400, Math.max(0, last)) } };
+}
+
+test("a table inside a pane is sliced by the pane's box, not by the window's", () => {
+  const cases = [
+    { name: "pane at its top, page at zero", paneTop: 200, paneH: 150, paneScroll: 0, pageY: 0 },
+    { name: "pane at its middle, page at zero", paneTop: 200, paneH: 150, paneScroll: 5800, pageY: 0 },
+    { name: "pane at its bottom, page at zero", paneTop: 200, paneH: 150, paneScroll: 11450, pageY: 0 },
+    { name: "pane at its top, page scrolled 5000", paneTop: 200, paneH: 150, paneScroll: 0, pageY: 5000 },
+    { name: "pane at its middle, page scrolled 5000", paneTop: 200, paneH: 150, paneScroll: 5800, pageY: 5000 },
+    { name: "pane at its bottom, page scrolled 5000", paneTop: 200, paneH: 150, paneScroll: 11450, pageY: 5000 },
+  ];
+  for (const c of cases) {
+    const { h, want } = paneCase(c);
+    const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+    assert.ok(plan.keys.length > 0, `${c.name}: the pane holds rows and the plan drew ${plan.keys.length} of them`);
+    assert.equal(
+      plan.start,
+      want.start,
+      `${c.name}: the pane shows rows from index ${Math.floor(c.paneScroll / HEIGHT)}; the plan starts at ${plan.start}, the pane's own window starts at ${want.start}`,
+    );
+    assert.equal(plan.end, want.end, `${c.name}: the plan ends at ${plan.end}, the pane's own window ends at ${want.end}`);
+  }
+});
+
+test("the page's own scroll moves a pane's table with the pane: the drawn set does not change", () => {
+  for (const paneScroll of [0, 5800, 11450]) {
+    const atZero = paneCase({ paneTop: 200, paneH: 150, paneScroll, pageY: 0 });
+    const scrolled = paneCase({ paneTop: 200, paneH: 150, paneScroll, pageY: 5000 });
+    const a = atZero.h.ctx.rowWindowPlan("alpha", atZero.h.keys);
+    const b = scrolled.h.ctx.rowWindowPlan("alpha", scrolled.h.keys);
+    assert.equal(a.start, b.start, `pane scroll ${paneScroll}: the window's own scroll moved the drawn start from ${a.start} to ${b.start}`);
+    assert.equal(a.end, b.end, `pane scroll ${paneScroll}: the window's own scroll moved the drawn end from ${a.end} to ${b.end}`);
+  }
+});
+
+// ---- 9. an empty slice is never allowed to paint a blank table (queue row 1364) --------------------------------
+// THE GUARD. The reader's card painted its header and nothing under it: the plan's answer was an empty slice, so the
+// tbody carried one spacer standing for a whole table the reader could see the top of. Whatever puts the plan's
+// measurement out of step with the header's own box - a stale tbody, a table measured before a later layout moved it -
+// the failure shape must not be a blank table: when the header row is inside the band and the slice came back empty,
+// the plan draws the first window instead and counts the event.
+test("a header inside the band with an empty slice draws the first window and counts the guard", () => {
+  // 47 rows, a 904 px band, and a tbody whose measured box is 2000 px below the band while its own header is on
+  // screen at 300: the reader's screenshot, in numbers.
+  const h = harness({ rows: 47, theadAt: 300 });
+  h.tbody.docTop = 2000;
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(plan.keys.length > 0, true, `the header is at 300 px inside a 0..904 band and the plan drew ${plan.keys.length} rows`);
+  assert.equal(plan.start, 0, "the guard draws the first window");
+  assert.ok(plan.keys.length >= Math.ceil(904 / HEIGHT), `the first window is at least the band's own rows (${plan.keys.length} drawn)`);
+  assert.equal(h.ctx.rowWindowGuardCount(), 1, "the event is counted");
+});
+
+test("a table whose header is off screen keeps its empty slice and costs nothing", () => {
+  // The guard must not undo the W2 win: a table below the fold is empty because nothing of it is on screen.
+  const h = harness({ rows: 400, theadAt: 5000 });
+  h.tbody.docTop = 5024;
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(plan.keys.length, 0, `a table 4 screens below the fold drew ${plan.keys.length} rows`);
+  assert.equal(h.ctx.rowWindowGuardCount(), 0, "and the guard did not fire for it");
+});
+
+test("a card wrapper as tall as its own table is not a scrollport, so the page still cuts the table", () => {
+  // The shipped `.wt-scroll` is `overflow-y: auto` whenever the card is narrower than the columns' floors, and it is
+  // exactly as tall as its table - it clips nothing. Taking it as the band's source would make every row "visible"
+  // and hand the W2 win back, so it must not be one: the page is still the scroller for that card.
+  const h = harness({ rows: 400, pane: { top: 0, height: 400 * HEIGHT, scrollTop: 0, overflow: 0 } });
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(h.ctx.rowWindowPort(h.tbody), null, "a box that does not overflow is not the rows' scrollport");
+  assert.ok(plan.keys.length > 0 && plan.keys.length <= 44, `400 rows, ${plan.keys.length} drawn - the page's window, not the whole table`);
 });

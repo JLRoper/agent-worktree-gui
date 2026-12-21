@@ -10,10 +10,11 @@
 //
 // WHAT IS HERE
 //
-//   the arithmetic      ROW_WINDOW_OVERSCAN, ROW_WINDOW_ROW_H, ROW_WINDOW_PIN_REACH, rowWindowBand, rowWindowSlice,
-//                       rowWindowRowH, rowWindowMeasure: which indices of one project's drawn order the band covers,
-//                       how tall one row is (measured, then remembered), and how far past the band a row the reader
-//                       is using is kept.
+//   the arithmetic      ROW_WINDOW_OVERSCAN, ROW_WINDOW_ROW_H, ROW_WINDOW_PIN_REACH, rowWindowPort, rowWindowBand,
+//                       rowWindowSlice, rowWindowRowH, rowWindowMeasure: which indices of one project's drawn order
+//                       the band covers, how tall one row is (measured, then remembered), and how far past the band a
+//                       row the reader is using is kept. The band belongs to the SCROLLPORT the table is in (queue
+//                       row 1364): the page for a board in the page, the card's own scroller for a card that has one.
 //   the plan            rowWindowPlan: the ordered keys in, the drawn keys out, with the spacer heights above and
 //                       below and the set the grouping must read (rowWindowDrawnKeys).
 //   the paint           rowWindowGapRow and applyRowWindow: the reconciler a scroll runs, which mounts the keys that
@@ -56,6 +57,16 @@ const ROW_WINDOW_PIN_REACH = 40;
 //   rowH   the row height this table last measured, or 0 before the first measurement
 const rowWindows = new Map();
 
+// How many times a plan has had to overrule an empty slice because the table's own header was on screen (queue row
+// 1364). It is a counter, not a log: the guard is a safety net that should read zero in ordinary use, and a proof can
+// say the number instead of the claim. `rowWindowGuardLast` keeps the last event's shape for a diagnostic read.
+let rowWindowGuards = 0;
+let rowWindowGuardLast = null;
+
+function rowWindowGuardCount() {
+  return rowWindowGuards;
+}
+
 function rowWindowEntry(project) {
   return rowWindows.get(project) || null;
 }
@@ -84,25 +95,70 @@ function rowWindowRowH(project) {
   return e && Number(e.rowH) > 0 ? Number(e.rowH) : ROW_WINDOW_ROW_H;
 }
 
-// The band the reader can see, in document coordinates. `window.scrollY` is layout px and every height in this file is
-// a layout height, so the two are the same space.
+// WHERE THE ROWS ACTUALLY LIVE (queue row 1364). The band used to be a property of the window: rowWindowBand read
+// `window.scrollY` and `window.innerHeight`, and the plan put the tbody's viewport rect into that same "document"
+// space by adding the window's scroll to it. That is only ever right for a table whose scrollport IS the page, and
+// this board has tables that are not: `#projects section.project > .wt-scroll` is a vertical scroll container the
+// moment the card is narrower than the columns' floors (`overflow-x: auto` computes `overflow-y: auto`), and the
+// sliver layout gives each folder's list its own scrollport (public/board-table.css). A table in one of those was
+// handed a box that cannot move when its own scroller does, so its slice was cut for a viewport nobody is looking at;
+// with the page scrolled far enough the slice came back EMPTY and the card painted its header over a blank body.
 //
-// THIS IS THE READ A FRAME MAKES ONCE. Both properties are a layout read: after the frame's previous table has written
-// its rows the document is dirty, and the read is what flushes it, so asking again per table paid a flush per table
-// for a band that cannot have moved between two tables of one frame. Row 1342 measured a per-table layout read at
-// 29.5 ms on its own fixture; what this fixes is the COUNT, and the frame time before and after is in
-// docs/reports/. The frame reads the band and hands the reading to every table's plan; a plan called on its own still
-// reads it for itself.
-function rowWindowBand() {
-  const top = Number(window.scrollY) || 0;
-  const h = Number(window.innerHeight) || ROW_WINDOW_BAND_H;
-  return { top, bottom: top + h };
+// So the band is read off the scrollport the tbody is in, in the one space every rect on this page is already in:
+// viewport px. Nothing is added to a rect to make a position out of it, so the band and the table move together with
+// every scroll of every scroller between them, which is what "the reading belongs to whatever moves" means.
+//
+// tbody -> the scrollport it lives in, or null for the page. A box counts only when it declares a scroller, actually
+// overflows, and is SMALLER than the window: a container that is as tall as its content clips the reader nothing, and
+// the card's `.wt-scroll` is exactly that in the ordinary case (it is as tall as its table), so treating it as the
+// band's source would draw the whole table and give the W2 win back. A box at least as tall as the window shows
+// nothing the window does not already show, so the page stays the answer for that one too.
+//
+// Cached per tbody (a rebuild makes a new one, so a repaint re-resolves once) and dropped on resize, because a rail
+// drag is what turns a card into a scroller without rebuilding its table.
+let rowWindowPorts = new WeakMap();
+
+function rowWindowPort(tbody) {
+  if (!tbody) return null;
+  if (rowWindowPorts.has(tbody)) return rowWindowPorts.get(tbody);
+  const windowH = Number(window.innerHeight) || ROW_WINDOW_BAND_H;
+  let port = null;
+  let n = tbody.parentElement || null;
+  while (n && n !== document.documentElement && n !== (document.body || null)) {
+    const css = typeof getComputedStyle === "function" ? getComputedStyle(n) : null;
+    const overflowY = css ? String(css.overflowY || "") : "";
+    const h = Number(n.clientHeight) || 0;
+    if (/^(auto|scroll|overlay)$/.test(overflowY) && h > 0 && h < windowH && Number(n.scrollHeight) > h + 1) {
+      port = n;
+      break;
+    }
+    n = n.parentElement || null;
+  }
+  rowWindowPorts.set(tbody, port);
+  return port;
+}
+
+// One scrollport's visible box, in viewport px: `top` its top edge, `bottom` its bottom edge, `port` the element (null
+// for the page). The page's box is 0..innerHeight whatever the page's scroll is, so it needs no scroll position and
+// cannot go stale between two tables of one frame; a pane's box is its rect, read once per frame for every table in
+// it. `rowWindowPlan` refuses a band whose `port` is not the table's own scroller, so a shared reading can never be
+// handed to a table it does not describe.
+function rowWindowBand(port = null) {
+  if (port && typeof port.getBoundingClientRect === "function") {
+    const r = port.getBoundingClientRect();
+    const h = Number(port.clientHeight) || 0;
+    const top = Number(r.top);
+    if (Number.isFinite(top) && h > 0) return { top, bottom: top + h, port };
+  }
+  return { top: 0, bottom: Number(window.innerHeight) || ROW_WINDOW_BAND_H, port: null };
 }
 
 // Which indices of one table's drawn order the band covers, plus `overscan` rows past each edge. Pure: `total` is the
-// number of rows the table would draw, `bodyTop` is where the table starts in the document, and every row is `rowH`
-// tall. A table entirely below the fold answers start === end === 0, which is the honest answer (nothing is on
-// screen) and leaves one spacer standing for it.
+// number of rows the table would draw, `bodyTop` is where the table starts, and every row is `rowH` tall. Both come
+// from the same space - viewport px - because the band does (rowWindowBand), so no scroll offset is converted here
+// and the answer is the same for a page, a card's own scroller, or a pane. A table entirely below the fold answers
+// start === end === 0, which is the honest answer (nothing is on screen) and leaves one spacer standing for it; the
+// plan's guard is what keeps that from ever being painted over a table the reader can see the top of.
 function rowWindowSlice({ total = 0, rowH = ROW_WINDOW_ROW_H, bodyTop = 0, band = null, overscan = ROW_WINDOW_OVERSCAN } = {}) {
   const n = Math.max(0, Math.round(Number(total) || 0));
   const h = Number(rowH) > 0 ? Number(rowH) : ROW_WINDOW_ROW_H;
@@ -142,9 +198,10 @@ function setRowWindow(project, plan, keys) {
 // Everything the frame needs to draw one project's table: the keys it may build, the slice of them the band covers,
 // and the spacer heights that stand for the rest.
 //
-// `band` is the frame's ONE reading of the scroll band (rowWindowBand). A frame re-plans every table it has drawn, and
-// the band is the same for all of them, so the caller reads it once and passes it in. Omitted - a plan called on its
-// own, by a test or by a single-table path - the plan reads it for itself, which is what this function always did.
+// `band` is a reading of a scrollport's box (rowWindowBand). A frame re-plans every table it has drawn, so it hands
+// the reading down to save the layout flush - but a band is a property of ONE scroller, and a table whose rows live in
+// a pane has a box the page's reading does not describe (queue row 1364). So the reading is used only when it carries
+// this table's own scrollport; otherwise this table reads its own, which is what a plan called on its own always did.
 // Nothing else about the decision changes: the slice, the pin, the spacers and the row height come from the same
 // arithmetic whether the band arrived as an argument or was read here.
 function rowWindowPlan(project, keys, band = null) {
@@ -157,16 +214,14 @@ function rowWindowPlan(project, keys, band = null) {
     drawable.push(k);
   }
   const rowH = rowWindowRowH(project);
-  // The frame's reading when it handed one down; otherwise this table reads for itself.
-  const windowBand = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) ? band : rowWindowBand();
   const tbody = state.tbodyEls.get(project);
-  let bodyTop = 0;
-  if (tbody && typeof tbody.getBoundingClientRect === "function") {
-    // A viewport rect plus the scroll position, and the scroll position is the band's own `top`: one reading serves
-    // both, so this line no longer takes a second one per table. The arithmetic is the same - rowWindowBand's top IS
-    // `Number(window.scrollY) || 0` - and the two reads were consecutive statements in one synchronous call.
-    bodyTop = tbody.getBoundingClientRect().top + (Number(windowBand.top) || 0);
-  }
+  const port = rowWindowPort(tbody);
+  const handed = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) && band.port === port ? band : null;
+  const windowBand = handed || rowWindowBand(port);
+  // The table's own box, read once, in the same viewport px the band is in: nothing is added to it, and it is the same
+  // reading the guard below judges the header against.
+  const rect = tbody && typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
+  const bodyTop = rect ? Number(rect.top) || 0 : 0;
   const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop, band: windowBand, overscan: ROW_WINDOW_OVERSCAN });
   // The rows in use are kept while they are anywhere near the band: one index of reach is a screenful, and a reader
   // who scrolled away from an open row and back finds it still open with everything typed into it.
@@ -178,6 +233,18 @@ function rowWindowPlan(project, keys, band = null) {
     start = Math.min(start, i);
     end = Math.max(end, i + 1);
   }
+  // THE BLANK TABLE IS NOT A FAILURE SHAPE THIS CAN PAINT (queue row 1364). The reader's card drew its header row and
+  // nothing under it: the slice came back empty while the top of the table was plainly on screen, so the tbody held
+  // one spacer standing for a whole table. An empty slice is the honest answer only when the table really is off the
+  // band; the header's own box is the independent judge of that, and when it says the table is on screen the plan
+  // draws the first window instead and COUNTS the event rather than painting a table with no rows in it.
+  if (end <= start && drawable.length && rowWindowHeaderShown(tbody, windowBand)) {
+    const visible = Math.max(1, Math.ceil((windowBand.bottom - windowBand.top) / rowH));
+    start = 0;
+    end = Math.min(drawable.length, visible + ROW_WINDOW_OVERSCAN);
+    rowWindowGuards += 1;
+    rowWindowGuardLast = { project, at: Date.now(), start, end, total: drawable.length };
+  }
   return {
     total: drawable.length,
     drawn: drawable,
@@ -188,6 +255,21 @@ function rowWindowPlan(project, keys, band = null) {
     above: start * rowH,
     below: (drawable.length - end) * rowH,
   };
+}
+
+// Is this table's HEADER row inside the band? The header is the row the reader reads while a blank body tells them
+// nothing, so it is the one box that can say "this table is on screen" independently of the tbody's measurement. It
+// is read only when the slice came back empty: in the ordinary case the guard costs nothing at all. A collapsed card
+// has no header box (height 0) and answers no.
+function rowWindowHeaderShown(tbody, band) {
+  let table = tbody ? tbody.parentElement : null;
+  while (table && String(table.tagName || "").toUpperCase() !== "TABLE") table = table.parentElement || null;
+  const thead = table && typeof table.querySelector === "function" ? table.querySelector("thead") : null;
+  if (!thead || typeof thead.getBoundingClientRect !== "function") return false;
+  const r = thead.getBoundingClientRect();
+  const h = Number(r.height) || 0;
+  if (!(h > 0)) return false;
+  return Number(r.bottom) > Number(band.top) && Number(r.top) < Number(band.bottom);
 }
 
 // The spacer: one row that is as tall as the rows it stands for. `aria-hidden` because it is not a worktree and a
@@ -368,21 +450,37 @@ function applyRowWindow(project, { keys = null, force = false, band = null } = {
 // A scroll or a resize asks for one frame, and the frame re-plans every table the board has drawn. A table whose band
 // did not move answers false from applyRowWindow and costs one pass over its keys.
 //
-// THE BAND IS READ HERE, ONCE, because it is the frame's: every table shares one scroll position and one viewport, and
-// each read is a layout flush, so reading it inside the loop cost a flush per table (row 1342 measured one at 29.5 ms
-// on its own fixture). The reading is passed down; nothing about what a table decides changes.
+// THE BAND IS READ HERE, ONCE PER SCROLLPORT (queue rows 1357 and 1364). Each read is a layout flush, so a board that
+// read it per table paid a flush per table; the page's box is now 0..innerHeight and needs no read at all, and a pane's
+// box is read once for every table inside it. The reading is passed down, and `rowWindowPlan` takes it only for the
+// tables whose scroller it describes.
 let rowWindowFrame = 0;
 function scheduleRowWindowSweep() {
   if (rowWindowFrame) return;
   if (typeof requestAnimationFrame !== "function") return;
   rowWindowFrame = requestAnimationFrame(() => {
     rowWindowFrame = 0;
-    const band = rowWindowBand();
-    for (const project of [...rowWindows.keys()]) applyRowWindow(project, { band });
+    const bands = new Map();
+    for (const project of [...rowWindows.keys()]) {
+      const port = rowWindowPort(state.tbodyEls.get(project));
+      let band = bands.get(port);
+      if (!band) {
+        band = rowWindowBand(port);
+        bands.set(port, band);
+      }
+      applyRowWindow(project, { band });
+    }
   });
+}
+
+// A resize is what turns a card into a scroller (a rail drag takes a table into `is-scroll`) without rebuilding it, so
+// the resolved scrollport of every table is dropped before the sweep that follows.
+function onRowWindowResize() {
+  rowWindowPorts = new WeakMap();
+  scheduleRowWindowSweep();
 }
 
 if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
   window.addEventListener("scroll", scheduleRowWindowSweep, { passive: true });
-  window.addEventListener("resize", scheduleRowWindowSweep, { passive: true });
+  window.addEventListener("resize", onRowWindowResize, { passive: true });
 }
