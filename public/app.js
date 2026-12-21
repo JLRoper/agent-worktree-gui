@@ -5968,10 +5968,14 @@ function renderAll() {
   // scroll position comes with it. Clearing the map here rebuilt every card from scratch - the one board-wide path
   // that could still put a live console back on its first line - while its neighbours kept their place.
   for (const k of [...state.detailEls.keys()]) if (!state.rows.has(k)) state.detailEls.delete(k);
+  // THE BAND IS READ ONCE FOR THE WHOLE REPAINT (row 1357). Every project below shares one scroll position and one
+  // viewport, and each read of it is a layout flush - the sections above were just replaced, so the first read pays
+  // for all of them. Reading it per project made a board with N sections open pay that flush N times in one frame.
+  const band = typeof rowWindowBand === "function" ? rowWindowBand() : null;
   for (const p of projects) {
     const tbody = document.querySelector(`[data-tbody="${CSS.escape(p.name)}"]`);
     if (tbody) state.tbodyEls.set(p.name, tbody);
-    renderProjectRows(p.name);
+    renderProjectRows(p.name, { band });
     refreshChips(p.name);
   }
   // The caret read before the replacement: put it back in the box this rebuild made for it.
@@ -8569,8 +8573,10 @@ function repaintFocus() {
   const sig = focusSignature();
   if (sig === state.focusSig) return;
   state.focusSig = sig;
+  // One band for the whole sweep: this frame repaints every project, and the band cannot move between them (row 1357).
+  const band = typeof rowWindowBand === "function" ? rowWindowBand() : null;
   for (const name of state.projects.keys()) {
-    renderProjectRows(name);
+    renderProjectRows(name, { band });
     paintFocusSection(name);
     // A project that has just gained or lost its last live row changes the fold the board draws it with, and the
     // section's own class is what shows or hides the rows: repaint it from the same answer the rows were built on.
@@ -8605,8 +8611,10 @@ function setFocusMode(on, { announce = true } = {}) {
       ? "focus mode: only the worktrees with a live panel are drawn - every project holding one is expanded, with its rows listed minimized - double-click this bar to show every worktree again"
       : "double-click this bar to show only the worktrees with a live panel (focus mode)";
   }
+  // One band for the whole sweep, as in repaintFocus (row 1357).
+  const band = typeof rowWindowBand === "function" ? rowWindowBand() : null;
   for (const name of state.projects.keys()) {
-    renderProjectRows(name);
+    renderProjectRows(name, { band });
     paintFocusSection(name);
     // The section template is not rebuilt here, so its `collapsed` class is applied from the same answer the rows
     // were built on: a project the mode force-expands has to lose the class that hides its chart.

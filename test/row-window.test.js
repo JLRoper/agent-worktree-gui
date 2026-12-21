@@ -120,10 +120,11 @@ class El {
     delete this.attrs[k];
   }
   // The doc position the element reports to the window: a row's top is its index in the table times HEIGHT, and a
-  // table starts wherever the fixture puts it. `top` is what a viewport rect reads, so the scroll is subtracted.
+  // table starts wherever the fixture puts it. `top` is what a viewport rect reads, so the scroll is subtracted - off
+  // the BACKING field, because a real rect does not read the page's scroll position.
   getBoundingClientRect() {
     const docTop = this.docTop == null ? 0 : this.docTop;
-    const scroll = Number(this.owner.window.scrollY) || 0;
+    const scroll = Number(this.owner.window._scrollY) || 0;
     return { top: docTop - scroll, height: this.rowHeight == null ? 0 : this.rowHeight, width: 0, left: 0 };
   }
   // "tr.row", ".row", "tr.detail" and comma lists of those: the shapes the two functions ask for.
@@ -155,10 +156,24 @@ class El {
 }
 // `innerHTML = "<tr ...>"` is how the page builds a row, so the fake reads a tag, its class and its data-key out of the
 // markup. Anything else in the string is irrelevant to the window's arithmetic.
+//
+// `window.scrollY` IS AN ACCESSOR, not a field, so a test can count how many times the page reads the scroll position
+// (queue row 1357: a frame read it once per project table). The fake element's own getBoundingClientRect reads the
+// backing field, because a real rect does not read the scroll position - counting that would be the fixture talking.
 function makeDoc() {
+  const win = { _scrollY: 0, innerHeight: 900, scrollReads: 0, addEventListener() {} };
+  Object.defineProperty(win, "scrollY", {
+    get() {
+      this.scrollReads += 1;
+      return this._scrollY;
+    },
+    set(v) {
+      this._scrollY = Number(v) || 0;
+    },
+  });
   const doc = {
     documentElement: null,
-    window: { scrollY: 0, innerHeight: 900, addEventListener() {} },
+    window: win,
     createElement(tag) {
       const el = new El(tag, doc);
       Object.defineProperty(el, "innerHTML", {
@@ -196,7 +211,11 @@ function makeDoc() {
 }
 
 // ---- the harness ----------------------------------------------------------------------------------------------
-function harness({ rows = 400, docTop = 0, scrollY = 0 } = {}) {
+// `projects` is how many project TABLES are on the page. One is the default, because most of these facts are about
+// one table; a board with several open is the shape the frame's band read is measured on (test 7). Each table starts
+// where the one above it ends - `docTop` - so the same band slices each of them differently and a plan that used
+// another table's slice would be visible.
+function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"] } = {}) {
   const doc = makeDoc();
   doc.window.scrollY = scrollY;
   const state = {
@@ -210,22 +229,39 @@ function harness({ rows = 400, docTop = 0, scrollY = 0 } = {}) {
     foldedParents: new Set(),
     settings: { worktreeSeconds: 5 },
   };
-  const keys = [];
-  for (let i = 0; i < rows; i += 1) {
-    const path = `/trees/${String(i).padStart(3, "0")}`;
-    const key = `alpha::${path}`;
-    state.rows.set(key, { project: "alpha", path, name: `tree ${i}`, branch: `wt-${i}` });
-    keys.push(key);
+  const keysByProject = new Map();
+  const tbodyByProject = new Map();
+  let at = docTop;
+  for (const project of projects) {
+    const list = [];
+    for (let i = 0; i < rows; i += 1) {
+      const path = `/trees/${String(i).padStart(3, "0")}`;
+      const key = `${project}::${path}`;
+      state.rows.set(key, { project, path, name: `tree ${i}`, branch: `wt-${i}` });
+      list.push(key);
+    }
+    keysByProject.set(project, list);
+    const tbody = doc.createElement("tbody");
+    tbody.docTop = at;
+    at += rows * HEIGHT;
+    doc.documentElement.appendChild(tbody);
+    state.tbodyEls.set(project, tbody);
+    tbodyByProject.set(project, tbody);
   }
-  const tbody = doc.createElement("tbody");
-  tbody.docTop = docTop;
-  doc.documentElement.appendChild(tbody);
-  state.tbodyEls.set("alpha", tbody);
+  const keys = keysByProject.get(projects[0]);
+  const tbody = tbodyByProject.get(projects[0]);
+  // The page's frames. `scheduleRowWindowSweep` asks for one and the browser runs it later; a frame that runs inside
+  // the request is a frame no test can pattern after (and the sweep's own re-entrancy guard would keep the id it was
+  // handed). So the callbacks are queued and `frame()` runs the next one, exactly once.
+  const frames = [];
   const ctx = {
     state,
     document: doc,
     window: doc.window,
-    requestAnimationFrame: () => 1,
+    requestAnimationFrame: (fn) => {
+      frames.push(fn);
+      return frames.length;
+    },
     performance: { now: () => 0 },
     keyOf: (project, path) => `${project}::${path}`,
     rowHtml: (row) => `<tr class="row" data-key="${row.project}::${row.path.replace(/\\/g, "\\\\")}">`,
@@ -253,7 +289,24 @@ function harness({ rows = 400, docTop = 0, scrollY = 0 } = {}) {
   vm.runInContext(windowSource, ctx);
   vm.runInContext(orderSource, ctx);
   vm.runInContext("this.rowWindows = rowWindows;", ctx);
-  return { ctx, doc, state, tbody, keys, window: doc.window };
+  const frame = () => {
+    const fn = frames.shift();
+    if (!fn) throw new Error("no frame was asked for");
+    fn();
+  };
+  return {
+    ctx,
+    doc,
+    state,
+    tbody,
+    keys,
+    window: doc.window,
+    projects: [...projects],
+    keysOf: (project) => keysByProject.get(project) || [],
+    tbodyOf: (project) => tbodyByProject.get(project) || null,
+    frames,
+    frame,
+  };
 }
 
 function readSource(rel) {
@@ -384,4 +437,53 @@ test("a row outside the window is not built by a single-row paint", () => {
   const far = h.keys[300];
   assert.equal(h.ctx.rowWindowHides("alpha", far), true, "the far row is outside the window");
   assert.equal(h.ctx.rowWindowHides("alpha", h.keys[1]), false, "and a row in the band is not");
+});
+
+// ---- 7. one frame reads the band once --------------------------------------------------------------------------
+// Queue row 1357. A scroll asks for ONE frame and that frame re-plans every table the board has drawn, but each
+// table's plan read `window.scrollY`/`window.innerHeight` for itself. The band is the same for all of them, and the
+// read is the layout-flush one, so a board with many projects open paid it again per table per frame. The count is
+// the fact: one frame, one read, whatever the number of tables.
+//
+// The instrument is the fixture's `window.scrollY`, an accessor: a read taken ANYWHERE in the frame is counted,
+// including one the plan takes for itself, whatever name it reaches the property by.
+test("one frame over three open tables reads the scroll position once", () => {
+  const h = harness({ rows: 20, projects: ["alpha", "beta", "gamma"] });
+  for (const project of h.projects) h.ctx.applyRowWindow(project, { keys: h.keysOf(project) });
+  h.window.scrollReads = 0;
+  h.ctx.scheduleRowWindowSweep();
+  assert.equal(h.frames.length, 1, "the scroll asked for exactly one frame");
+  h.frame();
+  assert.equal(h.window.scrollReads, 1, `one frame over ${h.projects.length} tables read window.scrollY ${h.window.scrollReads} time(s)`);
+});
+
+test("a plan handed the frame's band reads no scroll position of its own", () => {
+  const h = harness({ rows: 20 });
+  // The band is read here, once, the way the frame reads it; what the plan does with it is the question.
+  const band = h.ctx.rowWindowBand();
+  h.window.scrollReads = 0;
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys, band);
+  assert.equal(h.window.scrollReads, 0, `the plan read window.scrollY ${h.window.scrollReads} time(s) after it was handed one`);
+  assert.equal(plan.start, 0, "the handed band still decides the slice");
+  assert.ok(plan.keys.length > 0, "and the table still gets rows");
+});
+
+test("the frame's one reading is used by every table, and each keeps its own slice", () => {
+  const h = harness({ rows: 20, projects: ["alpha", "beta", "gamma"] });
+  for (const project of h.projects) h.ctx.applyRowWindow(project, { keys: h.keysOf(project) });
+  h.ctx.scheduleRowWindowSweep();
+  h.frame();
+  const band = h.ctx.rowWindowBand();
+  // The tables are stacked, so one band cuts them differently: the first is inside it, the last is barely reached.
+  for (const project of h.projects) {
+    const entry = h.ctx.rowWindows.get(project);
+    const want = h.ctx.rowWindowPlan(project, h.keysOf(project), band);
+    assert.equal(entry.start, want.start, `${project} starts where the band reaches its own table`);
+    assert.equal(entry.end, want.end, `${project} ends where the band leaves its own table`);
+  }
+  assert.notDeepEqual(
+    [h.ctx.rowWindows.get("alpha").start, h.ctx.rowWindows.get("alpha").end],
+    [h.ctx.rowWindows.get("gamma").start, h.ctx.rowWindows.get("gamma").end],
+    "the tables really are sliced differently, so a shared slice cannot pass this",
+  );
 });
