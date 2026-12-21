@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.38.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.39.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1257 releases from v0.1.0 (2026-10-20) to v3.38.0 (2026-12-20), 4348 commits between the tags. Every release is anchored by an
+1258 releases from v0.1.0 (2026-10-20) to v3.39.0 (2026-12-20), 4351 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.39.0 — 2026-12-20 · 3 commits
+
+[`2f7668e`](https://github.com/JLRoper/agent-worktree-gui/commit/2f7668e36709785a5a0a45749ab97fe3f5af9d41) · [compare v3.38.0...v3.39.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.38.0...v3.39.0)
+
+### Added
+
+- feat(board): a card's dollar total is recorded per session, so detaching its sessions cannot erase the spend (row 1331) ([`3c8f716`](https://github.com/JLRoper/agent-worktree-gui/commit/3c8f716a6585082226e8d57259662de085b0fba3))
+
+### Docs & tests
+
+- docs: render the changelog - 1257 releases ([`9414c1c`](https://github.com/JLRoper/agent-worktree-gui/commit/9414c1ca76da9aa089791f71ff201d1e10cd06e3))
+
+### Other
+
+- chore: 3.39.0 - the version this landing carries ([`2f7668e`](https://github.com/JLRoper/agent-worktree-gui/commit/2f7668e36709785a5a0a45749ab97fe3f5af9d41))
 
 ## v3.38.0 — 2026-12-20 · 4 commits
 
