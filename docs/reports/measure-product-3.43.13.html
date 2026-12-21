@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The product, measured at 3.43.13 - click to paint on the four paths</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The product, measured at 3.43.13: click to paint on the four paths</h1>
+<p class="sub">agent-worktree-gui 3.43.13, commit <code>eb52a48b</code>, measured 2026-12-21. Queue row 1363, the proof half of the 3.41.2
+audit (row 1341). Read-only: no product file was changed, and every number was taken on a sandbox panel serving a copy of the live
+store. Instrument: <code>tools/measure-main-loop.mjs</code> (the audit's own), its viewport read from <code>page.viewportSize()</code>:
+<b>1440x900</b>. Not 1440x1000: that constant is written into the harness output and never applied (row 1368 owns the label fix; it is
+not re-fixed here). The audit's own DOM census also recorded <code>innerHeight 900</code>, so the two arms were laid out at the same
+real size, and its page's 1440x1000 is the same label defect.</p>
+
+<div class="cards">
+  <div class="card"><b>9.8 ms</b><span>queue write, click to paint (8.3 to 28.1 at 3.41.2)</span></div>
+  <div class="card"><b>9.1 to 17.3 ms</b><span>row expand (80.2 to 157.0 at 3.41.2)</span></div>
+  <div class="card"><b>8.4 to 15.7 ms</b><span>tab switch, quiet box (45.0 to 117.6 at 3.41.2)</span></div>
+  <div class="card"><b>1.4x</b><span>the product on the refresh path, both ends on this instrument</span></div>
+  <div class="card"><b>3,183 ms</b><span>renderAll at 132 projects open (5,400 at 3.41.2)</span></div>
+  <div class="card"><b>15 rows</b><span>drawn at 132 projects open (622 at 3.41.2)</span></div>
+</div>
+
+<h2>1. What was measured, on what</h2>
+<p>The store: the live panel's own state directory, copied while it served <b>132 projects</b>, and booted as a sandbox from this
+checkout on one free port. The copy was 29 named state files, <b>28,672,206 B</b>, taken at 22:03; re-copied for the record at 22:32
+the same 29 names were <b>28,609,496 B</b> with digest <code>1d80d40e2a0afca1c7a4267401a609f0d8422253ed5e1f346724bba8969ec162</code>.
+The live panel writes continuously, so a later copy is a new fixture; the page records the file set, not a promise the bytes never move.</p>
+<table>
+<tr><th>fixture, as the sandbox served it</th><th>3.41.2 audit</th><th>3.43.13 (this run)</th></tr>
+<tr><td>projects</td><td class="num">132</td><td class="num">132</td></tr>
+<tr><td>rows in the page's state</td><td class="num">673 (its live read; 770 in its own sandbox)</td><td class="num">706</td></tr>
+<tr><td>board frame, <code>/api/state</code></td><td class="num">4,476,903 B</td><td class="num">4,240,467 B</td></tr>
+<tr><td>job cards in the DOM</td><td class="num">15</td><td class="num">7</td></tr>
+<tr><td>viewport actually applied</td><td class="num">1440x900 (innerHeight in its census)</td><td class="num">1440x900 (<code>page.viewportSize()</code>)</td></tr>
+</table>
+<p>Two full runs of <code>tools/measure-main-loop.mjs</code> were taken against that sandbox (both unchanged, both leaving their JSON
+behind), plus the instrument's own click-trace method driven directly for the one phase that aborts at HEAD (section 3). No suite was
+run for this page and no product file changed.</p>
+
+<h2>2. Click to paint, per path, both arms</h2>
+<table>
+<tr><th>path</th><th>3.41.2, click to paint</th><th>3.43.13, click to paint</th><th>what the press is</th><th>verdict</th></tr>
+<tr>
+  <td><b>board refresh after a queue write</b></td>
+  <td class="num">8.3 / 9.7 / 28.1 ms</td>
+  <td class="num">9.8 ms</td>
+  <td>press Add task; the pane repaints from the POST's own answer (1 run measured: the second run's queue pane drew no form, so its press was not made)</td>
+  <td><span class="warn">unchanged, layout-bound</span> - the audit predicted it and was right</td>
+</tr>
+<tr>
+  <td><b>project row expand</b></td>
+  <td class="num">80.2 / 92.8 / 157.0 ms</td>
+  <td class="num">17.3 / 12.0 / 9.1 ms</td>
+  <td>a real mouse click on a row's name cell, one project open, CDP trace EventDispatch to first Paint</td>
+  <td><span class="ok">5 to 9x faster</span> - and part of the win is the window (92 rows drawn then, 15 now)</td>
+</tr>
+<tr>
+  <td><b>tab switch</b> (assistant Queue sub-tab / Chat)</td>
+  <td class="num">45.0 / 69.7 / 117.6 ms (queue)<br>15.5 / 45.7 ms (chat)</td>
+  <td class="num">11.6 / 8.4 / 15.7 ms (quiet run)<br>120.2 / 31.9 / 108.0 ms (loaded run)</td>
+  <td>the sub-tab press; the pane redraw is layout, not the frame</td>
+  <td><span class="warn">unchanged, layout-bound</span> - 8 to 160 ms in both arms, the spread is what else is on the loop</td>
+</tr>
+<tr>
+  <td><b>returning tab</b> (back to the assistant tab)</td>
+  <td class="num">54.1 ms</td>
+  <td class="num">9.4 ms (quiet run)<br>107.5 ms (loaded run)</td>
+  <td>the click that returns to the tab; its payload is a separate claim (section 4)</td>
+  <td><span class="warn">unchanged, layout-bound</span></td>
+</tr>
+</table>
+<div class="note">
+<p><b>The audit was right about three of the four, and wrong about one.</b> A queue write's own paint, a tab switch and a returning
+click all sit in the 8 to 160 ms band at both versions, because their cost is layout and the frame is not in the click. The row expand
+did move: 80.2 / 92.8 / 157.0 to 17.3 / 12.0 / 9.1 ms. The mechanism is visible in the census rather than in the frame: the same
+gesture that had 92 rows in the DOM to lay out now has 15, and the handler's own time inside the task fell with it (app.js:9411 measured
+3.5 to 9.2 ms against the audit's 14 to 70 ms at app.js:9362).</p>
+</div>
+<p>Raw per-round columns: <code>ms</code> is click to paint, <code>task</code> the RunTask that contained the input, <code>layout</code>
+the layout inside that span. Every figure above is from the trace the instrument itself records; the loaded run's tab numbers are the
+same gesture with a frame landing under it.</p>
+<table>
+<tr><th>row expand, 3.43.13</th><th>click to paint</th><th>task</th><th>layout</th><th>state after</th></tr>
+<tr><td>round 1</td><td class="num">17.3 ms</td><td class="num">20.7 ms</td><td class="num">7.4 ms</td><td>expanded, 15 rows drawn, 4 in view</td></tr>
+<tr><td>round 2</td><td class="num">12.0 ms</td><td class="num">11.0 ms</td><td class="num">3.2 ms</td><td>expanded</td></tr>
+<tr><td>round 3</td><td class="num">9.1 ms</td><td class="num">9.3 ms</td><td class="num">2.5 ms</td><td>expanded</td></tr>
+</table>
+
+<h2>3. The row expand the instrument could not click, and why that is a finding</h2>
+<p>The unmodified instrument's <code>rowExpand</code> phase aborted in both runs, on its own sentence: <code>row is not visible after
+scrolling it into view</code>. The cause is not the click. It is where the row window puts the rows: after the harness's own folds phase
+(open the biggest project, expand all 132, reload), the board drew <b>15 to 17 rows in the whole document</b> and <b>none of them inside
+the viewport</b>. A census in that state: <b>24 rows drawn, 0 in view, the first drawn row at y 1095 while its own table body starts at
+y 410</b>, a 685 px band of placeholder above the first row at scroll 268. Scrolling to 1800 px drew 39 rows with 15 in view, so the band
+follows the reader once he moves; at the top of a fully expanded board it is a band behind.</p>
+<div class="note warnbox">
+<p><b>Filed, not fixed (this card changes no product code):</b> at 3.43.13, on a 132-project board reached by Expand all, the row
+window's band sits about one band below the table's top, so the top of every open project is a placeholder and the first rows a reader
+sees are one screen late. The instrument cannot click a row there, and a reader pressing Expand all sees empty tables until he scrolls.</p>
+</div>
+<p>So the row expand's number above is the instrument's own method (its <code>withTrace</code> and <code>clickToPaint</code>, unchanged)
+driven directly on the state the audit measured the row expand in: one project open. That is a declared substitution, and it is the one
+place this page is not a straight reproduction - the phase, run unmodified, fails by design of the harness's own picker against the
+windowed board.</p>
+
+<h2>4. The refresh path behind the write, and the product</h2>
+<p>The four clicks above are what a person feels. The refresh the write causes is a different chain, and it is the only path where the
+same instrument produced both ends, so it is the only path where this page states a product.</p>
+<table>
+<tr><th>the refresh path</th><th>3.41.2</th><th>3.43.13</th><th>instrument</th></tr>
+<tr><td>the write's round trip (POST <code>/api/assistant/queue</code>)</td><td class="num">115 to 845 ms</td><td class="num">809 / 1,822 / 3,139 ms</td><td>the page's own fetch log, <code>queueEdit.posted</code></td></tr>
+<tr><td>a full frame applied, every project closed</td><td class="num">180 to 213 ms</td><td class="num">297.6 / 315.4 ms, 0 nodes replaced</td><td><code>applyFrame</code>, <code>applySnapshotDelta</code> with the node churn beside it</td></tr>
+<tr><td><code>renderAll</code>, 132 projects open</td><td class="num">5,001 / 5,567 / 5,606 ms</td><td class="num">2,999.6 to 3,365.6 ms (6 samples, median 3,183)</td><td>the app's own function, timed in the page</td></tr>
+<tr><td>the first <code>/api/state</code> read at boot</td><td class="num">1,543.2 ms / 5,414,576 B</td><td class="num">1,940.5 ms / 4,240,467 B</td><td>the harness's <code>http</code> phase, same route, same position in the run</td></tr>
+<tr><td><code>/api/board</code> (the smaller frame)</td><td class="num">2,588 ms / 4,260,418 B</td><td class="num">49.6 ms / 3,291,508 B</td><td>the same phase - the one server number that fell by an order of magnitude</td></tr>
+<tr><td><code>JSON.parse</code> of the frame in the page</td><td class="num">8.6 to 10.5 ms (5.4 MB)</td><td class="num">9.1 to 19.1 ms (4.26 MB)</td><td><code>parse</code> phase - unchanged, as the audit said it would be</td></tr>
+<tr><td>DOM, every project closed / all open</td><td class="num">20,173 nodes, 0 rows / 50,165 nodes, 622 rows</td><td class="num">18,354 nodes, 0 rows / 20,666 nodes, 15 rows</td><td><code>folds</code> census</td></tr>
+</table>
+<div class="note badbox">
+<p><b>The product on this path is 1.4x, not 90x to 270x.</b> Same instrument, both ends: 3.41.2 is 1,543.2 ms of full-frame read plus
+5,400 ms of <code>renderAll</code> = <b>6,943 ms</b> (the audit's own arithmetic on its atoms was 1,735 + 10 + 5,400 = 7,145 ms);
+3.43.13 is 1,940.5 + 3,183 = <b>5,123.5 ms</b>. That is <b>1.36x</b>. The two factors that did land per-project (build, apply) do not
+show here because this chain still drives a whole frame into a fully expanded board, and on this chain the whole-frame read was
+<b>slower</b> (1,940.5 against 1,543.2 ms) on 22 percent fewer bytes. The audit's 7,145 ms figure was always the worst path; what is new
+is that the worst path did not move much, while the one-project path it promised is the one the changes were aimed at.</p>
+</div>
+<p>Two of the nine changes are visible here and are not in the product because the product does not price them: <code>/api/board</code>
+fell 2,588 to 49.6 ms (52x) and the all-open DOM fell 50,165 to 20,666 nodes (622 rows to 15). The payload a returning tab receives is
+<b>105,098 B</b> against <b>3,108,403 B</b> at 3.41.2 - that is row 1460's measurement on its own instrument
+(<code>tools/measure-stream-bytes.mjs</code>), quoted here, not re-measured: a returning tab's click is layout-bound (section 2) and its
+payload is the separate win.</p>
+
+<h2>5. What is unproven</h2>
+<ol>
+<li><b>The cold whole-frame build at this width, by <code>measure-frame-build.mjs</code>.</b> It was run against a second copy of the
+same store on its own port, and it never reached its quiet window: its settle read zero idle samples and its cold read answered
+<b>2,520,037 B in 97.2 ms</b>, a partial board still being filled by the boot pass, not the 4,240,467 B frame this page measures. So
+there is no harness-measured build number at 132 projects and 706 rows, and the product above uses the instrument's own
+<code>/api/state</code> read instead of the audit's counter-derived 1,735 ms. That was deliberate: a build timing from a counter is what
+the card forbade, so the weaker-but-same-instrument read is what the product is stated on.</li>
+<li><b>The row expand as an unmodified phase.</b> Declared in section 3: the phase aborts, the method was driven directly.</li>
+<li><b>The queue write's press in the second run.</b> That run's queue pane drew no form (<code>no box for #as-queue details.as-qadd</code>),
+so the write's 9.8 ms is one run's number, and the POST spread (809 to 3,139 ms) is three requests from that one run.</li>
+</ol>
+
+<h2>6. Findings this page files, with their numbers</h2>
+<ol>
+<li><b>The row window's band lags the table top on a fully expanded board.</b> 24 rows drawn, 0 in view, first row 685 px below its own
+<code>tbody</code> top at scroll 268; 15 to 17 rows drawn in the whole document for 132 open projects. A reader pressing Expand all sees
+empty tables at the top, and the instrument's row phase cannot land a click.</li>
+<li><b>The write got slower as the read got cheaper.</b> POST 115 to 845 ms at 3.41.2, 809 / 1,822 / 3,139 ms here: the write path now
+commits the frame text (rows 1358, 1365), so the save pays what the next read used to pay.</li>
+<li><b>The all-open apply is still seconds.</b> <code>renderAll</code> 2,999.6 to 3,365.6 ms and a full-frame resync apply 297.6 to
+315.4 ms with 0 nodes replaced: the per-project patch is real, but the forced full repaint and the fingerprint pass over 706 rows are
+where the refresh's time still goes.</li>
+</ol>
+
+<h2>7. Reproduce</h2>
+<pre>A sandbox panel of this checkout over a copy of the live store, scans frozen after boot:
+  node -e "const c=require('./config.json'); c.port=7401; c.dataDir='&lt;sandbox&gt;/data'; c.worktreeSeconds=3600; c.midSeconds=3600; c.dormantSeconds=3600; c.slowSeconds=3600; c.liveSeconds=3600; c.refreshSeconds=3600; c.fetchSeconds=-1; c.autoCleanup=false; c.remoteBranchPolicy='local-only'; c.matrix={...(c.matrix||{}),autoStart:false}; console.log(JSON.stringify(c))" &gt; &lt;sandbox&gt;/panel.json
+  PANEL_CONFIG=&lt;sandbox&gt;/panel.json node server.js
+  node tools/measure-main-loop.mjs --base http://127.0.0.1:7401 --out loop.json
+  node tools/measure-frame-build.mjs --config &lt;sandbox&gt;/panel.json --port 7402 --out frame-build --root .
+
+The store copy is the live state directory's named JSON files plus each assistant's queue and settings; the panel's own
+state/projects.json is required or the boot pass has no project records, and state/snapshot-cache.json must be absent for
+measure-frame-build. The two runs behind this page are beside it as measure-product-3.43.13.json.</pre>
+
+<h2>8. Limits</h2>
+<ul>
+<li>The two arms were taken on different days of the same machine and not at the same load: this host ran other agents throughout, and
+the loaded run's tab numbers (108 to 120 ms) against the quiet run's (8.4 to 15.7 ms) are the same code on the same board. Ranges, not
+a single figure, are the honest form of every layout-bound row.</li>
+<li>The fixture is 706 rows, not the audit's 673 (its own sandbox read 770). The row count moves on a live machine - this run cut a tree
+itself - so both arms are quoted at their own width, and no row is a per-row rate.</li>
+<li>No product file changed. Every finding above is for a later card.</li>
+</ul>
+
+<footer>agent-worktree-gui 3.43.13 at <code>eb52a48b</code>, measured 2026-12-21 on a sandbox panel serving a copy of the live store.
+Instrument <code>tools/measure-main-loop.mjs</code> (the 3.41.2 audit's own), viewport from <code>page.viewportSize()</code>: 1440x900.
+Evidence: <code>docs/reports/measure-product-3.43.13.json</code>. The audit it is measured against:
+<code>docs/reports/measure-main-loop-3.41.2.html</code> and its JSON. Frozen at this version: a later main is a new page.</footer>
+
+</main>
+</body>
+</html>
