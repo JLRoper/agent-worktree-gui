@@ -1501,7 +1501,7 @@ function scheduleSnapshotRefresh() {
   // paint landed, which is the freeze this row removes, just moved. Stamping it here makes the first wait a full floor
   // like every later one (3 s idle, 10 s while a full scan holds the loop).
   if (!snapshotRefreshLastAt) snapshotRefreshLastAt = Date.now();
-  const wait = Math.max(25, snapshotRefreshFloor() - (Date.now() - snapshotRefreshLastAt));
+  const wait = immediate ? 25 : Math.max(25, snapshotRefreshFloor() - (Date.now() - snapshotRefreshLastAt));
   snapshotRefreshTimer = setTimeout(() => {
     snapshotRefreshTimer = null;
     // One build at a time: a chunked build still in flight means the next tick would queue behind it, not shorten it.
@@ -1510,14 +1510,16 @@ function scheduleSnapshotRefresh() {
     // Both frames are refreshed together: they share the invalidation, and the stream sends the board first. A build
     // that throws is LOGGED rather than swallowed: a silent catch leaves /api/state serving the last text forever, and
     // the board looks healthy while every poll is a lie.
-    // A REFRESH THAT REPLACES THE FRAME FROM DISK IS ALSO A PUSH (queue row 1312). A tab drawing that frame would
+    // A REFRESH THAT REPLACES A FRAME IS ALSO A PUSH (queue rows 1312 and 1345). A tab drawing that frame would
     // otherwise keep it until some unrelated write happened, on a panel that may be quiet for hours. The fresh text
     // goes to every attached tab the moment it commits, and only when no write has pushed a frame of this process's
     // own: a write's frame is built after this one started, and sending this one over it would walk a tab backwards.
-    const replacing = snapshotCache.cachedFrameText() !== null;
+    // The flag is read HERE, when the tick fires, because a read may have served the frame while the timer was armed.
+    const replacing = snapshotCache.cachedFrameText() !== null || snapshotCache.frameServed();
     void snapshotCache
       .textAsync()
       .then(() => {
+        if (replacing) snapshotCache.clearFrameServed();
         if (!replacing || lastPushed !== null) return;
         const fresh = snapshotCache.freshText() || snapshotCache.lastText();
         if (fresh) broadcastFullText(fresh);
@@ -1543,6 +1545,19 @@ function snapshotText() {
   if (last !== null) {
     scheduleSnapshotRefresh();
     return last;
+  }
+  // A REBUILD ALREADY IN FLIGHT IS NOT WAITED FOR, AND NOT DUPLICATED (queue row 1345). The read has nothing to answer
+  // - a drop took the text away - but a chunked build is already running behind it, so the last frame this process built
+  // answers instead of a second build starting on the request's own turn. The frame carries its own build time and age at
+  // the head of the JSON (public/board-scaffold.js frameMarkerOf draws it), and the build in flight pushes its replacement
+  // to every attached tab. With no build in flight there is nothing to serve but a build, and this falls through to one:
+  // a write's save must be visible on the read that follows it, which is the promise the round-trip tests pin.
+  if (snapshotCache.stats().textBuilding) {
+    const frame = snapshotCache.lastFrame();
+    if (frame) {
+      snapshotCache.noteFrameServed();
+      return frame.text;
+    }
   }
   return syncTiming.measure("snapshot serialization", () => snapshotCache.text());
 }
@@ -1580,6 +1595,15 @@ function boardText() {
   if (last !== null) {
     scheduleSnapshotRefresh();
     return last;
+  }
+  // The same frame rule as the full read above (queue row 1345): a rebuild already in flight answers the read from the
+  // last board this process built, marked with its age, rather than from a second build on the request's own turn.
+  if (boardCache.stats().textBuilding) {
+    const frame = boardCache.lastFrame();
+    if (frame) {
+      boardCache.noteFrameServed();
+      return frame.text;
+    }
   }
   return syncTiming.measure("board serialization", () => boardCache.text());
 }
