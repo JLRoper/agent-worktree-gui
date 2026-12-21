@@ -19,7 +19,9 @@
 //   the task index            whose row a `#405` is, and the press that follows one into its row.
 //   the row                   the head's own pieces: the state in a word and what it is waiting on, the lane chip,
 //                             the hold badge, the question chip and its alert lookup, the project name, and the
-//                             agents under the task (queueAgentHtml, its status chip and its re-attach pill).
+//                             agents under the task (queueAgentHtml, its status chip and its re-attach pill), and
+//                             the recorded sessions the card went through, drawn under those agents as dim record
+//                             rows that are not agents and cannot be pressed (queue row 1333).
 //   the order                 QUEUE_BUCKET, queueOrderOf and queueSorted: state bucket first, then the place a card
 //                             was dragged to, then the id. queueDropBlocked is the rule a drop is judged by, and
 //                             queueCardsIn/queueIdsIn are the pane's own list read back as cards and as ids.
@@ -673,35 +675,52 @@ window.WMApp.queueRow = function queueRow(deps) {
     if (!Number.isFinite(n) || n < 0) return TASK_PRICE_LIMIT_USD_FALLBACK;
     return n;
   }
-  function queueTaskTally(t, id, jobs, threads) {
-    const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
-    // THE SESSIONS THIS CARD HAS ALREADY BEEN CHARGED FOR (queue row 1331), served on the row by the queue read
-    // (lib/assistant/queue-ops.js) out of state/session-spend.json, where lib/jobs.js writes one entry per settled
-    // session. KEYED BY SESSION, NOT BY THREAD: one thread hosts several sessions over its life, so a per-thread
-    // figure is wrong in one direction or the other - added back while the session row still exists it double counts,
-    // and taken as a max it loses the older session when the thread is reused.
+  // THE SESSIONS THIS CARD HAS ALREADY BEEN CHARGED FOR (queue row 1331), served on the row by the queue read
+  // (lib/assistant/queue-ops.js) out of state/session-spend.json, where lib/jobs.js writes one entry per settled
+  // session. KEYED BY SESSION, NOT BY THREAD: one thread hosts several sessions over its life, so a per-thread
+  // figure is wrong in one direction or the other - added back while the session row still exists it double counts,
+  // and taken as a max it loses the older session when the thread is reused. The entry's own `at` is kept as well as
+  // deduped on, because the record rows below say how long ago it was written (queue row 1333).
+  function queueRecordedSessions(t) {
     const recorded = new Map();
     for (const rec of Array.isArray(t?.sessionSpend) ? t.sessionSpend : []) {
       const sessionId = String(rec?.sessionId || "").trim();
       const usd = Number(rec?.usd);
       if (!sessionId || !Number.isFinite(usd)) continue;
+      const at = String(rec?.at || "");
       const had = recorded.get(sessionId);
-      if (had && (Date.parse(String(had.at || "")) || 0) > (Date.parse(String(rec?.at || "")) || 0)) continue;
-      recorded.set(sessionId, { sessionId, thread: String(rec?.thread || ""), usd, estimated: rec?.estimated === true });
+      if (had && (Date.parse(String(had.at || "")) || 0) > (Date.parse(at) || 0)) continue;
+      recorded.set(sessionId, { sessionId, thread: String(rec?.thread || ""), usd, estimated: rec?.estimated === true, at });
     }
+    return recorded;
+  }
+  // THE SESSION EACH OF THOSE THREADS IS ON NOW, by thread. That is the one figure the card counts LIVE, and it is the
+  // one a record must never be added on top of: the cost is read by session whether or not the card lists it, so adding
+  // both would count the same session twice. ONE function, read by the chip's total AND by the record rows below, so
+  // the two can never disagree about which sessions are current - a disagreement either counts a session twice or
+  // loses it from both.
+  function queueCurrentSessions(threads, jobs) {
+    const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
+    const current = new Set();
+    for (const th of Array.isArray(threads) ? threads : []) {
+      const key = String(th || "");
+      if (!key) continue;
+      current.add(String(jobOn(key)?.sessionId || key));
+    }
+    return current;
+  }
+  function queueTaskTally(t, id, jobs, threads) {
+    const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
+    const recorded = queueRecordedSessions(t);
     const seen = new Set();
     const list = [];
-    // THE SESSION EACH THREAD IS ON NOW, by thread. That is the one figure the card counts LIVE, and it is the one a
-    // record must never be added on top of: the cost is read by session whether or not the card lists it, so adding
-    // both would count the same session twice.
-    const current = new Set();
     for (const th of Array.isArray(threads) ? threads : []) {
       const key = String(th || "");
       if (!key || seen.has(key)) continue;
       seen.add(key);
       list.push(key);
-      current.add(String(jobOn(key)?.sessionId || key));
     }
+    const current = queueCurrentSessions(list, jobs);
     let usd = 0;
     let priced = 0;
     let estimated = false;
@@ -771,6 +790,101 @@ window.WMApp.queueRow = function queueRow(deps) {
     return `<span class="as-task-tally is-${band}" data-as-qtally="${esc(money)}" data-as-qtally-sessions="${priced}" data-as-qtally-state="${band}"${
       done ? " data-as-qtally-fixed" : ""
     } title="${esc(why)}">${esc(done ? money : `${money} so far`)}</span>`;
+  }
+
+  // ---- the sessions a card went through, drawn as records (queue row 1333) ------------------------
+  //
+  // A CARD'S TOTAL IS NOT THE ONLY THING ITS SESSIONS SAY. queueTaskTally above counts every recorded session that is
+  // not a current one, and its hover says how much of the total those sessions hold; the reader asked to SEE them,
+  // because the chip says what a card cost while these rows say how many sessions it went through, which is how a card
+  // that has been re-run again and again is spotted.
+  //
+  // ONE SET, TWO DRAWINGS. The set is built by the SAME two helpers the total uses (queueRecordedSessions and
+  // queueCurrentSessions), so the rows and the chip cannot disagree about which sessions are gone: a session drawn
+  // here is counted there, and a session already drawn as a live or finished agent row is not drawn here.
+  //
+  // A RECORD IS NOT AN AGENT. The row carries no role, no tab stop, no data-as-qopen/qact (so nothing on it can steer,
+  // stop or re-run anything), no agent mark, no pill and no live wording: it says what the session cost, the thread it
+  // belonged to, and how long ago its `at` stamp was written. It wears `as-task-spent` and the existing `is-none`
+  // (which already means "this line is not a control": no pointer, no hover wash), and it dims itself with an inline
+  // opacity, because this change claims one file and must not ask public/queue.css for a rule it cannot add.
+  //
+  // THREE ROWS, THEN A LINE. A card re-run thirty times must not become a thirty-line card: the three OLDEST records
+  // are drawn (oldest first, so the history reads down the card) and a fourth line says how many are left and what
+  // they are worth between them.
+  const QUEUE_SPENT_ROWS = 3;
+  /**
+   * The card's recorded sessions that are NOT any thread's current session, oldest first. A stamp nobody can read
+   * sorts last (it cannot be placed in time), and the session id breaks a tie, so two paints of one card draw the
+   * same three rows in the same order.
+   */
+  function queueSpentSessions(t, threads, jobs) {
+    const current = queueCurrentSessions(threads, jobs);
+    const list = [];
+    for (const [sessionId, rec] of queueRecordedSessions(t)) {
+      if (current.has(sessionId)) continue;
+      list.push(rec);
+    }
+    const when = (rec) => {
+      const ms = Date.parse(String(rec?.at || ""));
+      return Number.isFinite(ms) ? ms : Infinity;
+    };
+    return list.sort((a, b) => when(a) - when(b) || String(a.sessionId).localeCompare(String(b.sessionId)));
+  }
+  // Coarse, like the agent row's own `12m`: a record's age is read at a glance and the exact stamp is the hover. A
+  // stamp nobody can read says so in words - the page's relTime answers a long dash for one, and a dash in this slot
+  // would read as a figure that failed to load.
+  function queueSpentAgo(at) {
+    const ms = Date.parse(String(at || ""));
+    if (!Number.isFinite(ms)) return "age unknown";
+    const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (s < 60) return `${s}s ago`;
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m}m ago`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.round(h / 24)}d ago`;
+  }
+  // ONE RECORD, one row. The thread leads (it is what an agent row leads with too, so the records read as a column
+  // under the agents), then the figure, then the age, then the transcript slot. The record store keeps no transcript
+  // reference today, so that slot says `no transcript` in words; a payload that ever carries an http(s)
+  // `transcriptUrl` draws the anchor instead, and only then - never a link to nothing.
+  function queueSpentRowHtml(rec) {
+    const thread = String(rec?.thread || "").trim();
+    const label = thread ? String(assistantThreadName(thread) || "").trim() : "";
+    const named = Boolean(label) && label !== thread;
+    const money = `${rec?.estimated ? "~" : ""}${fmtUsd(rec.usd)}`;
+    const stamp = String(rec?.at || "").trim();
+    const ago = queueSpentAgo(stamp);
+    const link = String(rec?.transcriptUrl || "").trim();
+    const href = /^https?:\/\//i.test(link) ? link : "";
+    const why =
+      `a RECORDED session, not an agent: ${rec.sessionId} ran on ${thread || "no recorded thread"}, and its last turn was written here at ${
+        stamp || "no recorded stamp"
+      } (${ago}). It cost ${money}${rec.estimated ? ", a gateway estimate" : ""}, and it is counted in this card's total. ` +
+      "It has ended, so nothing here can be pressed to steer, stop or re-run it.";
+    return `<div class="as-task-agent as-task-spent is-none" data-as-qspent="${esc(String(rec.sessionId))}" style="opacity:.58" title="${esc(why)}">
+            <span class="as-task-spent-word" aria-hidden="true">recorded</span>
+            <code class="as-task-agent-thread" title="${esc(thread ? `the thread this session ran on: ${thread}` : "the record names no thread")}">${esc(thread || "thread not recorded")}</code>
+            ${named ? `<span class="as-task-agent-label">${esc(label)}</span>` : ""}
+            <span class="as-task-spent-usd" title="${esc(`${money} is what this session's recorded turn cost${rec.estimated ? ", a gateway estimate" : ""}`)}">${esc(money)}</span>
+            <span class="as-task-spent-at" title="${esc(stamp ? `last recorded at ${stamp}` : "the record carries no stamp")}">${esc(ago)}</span>
+            ${href ? `<a class="as-task-spent-link" href="${esc(href)}" target="_blank" rel="noreferrer">transcript</a>` : `<span class="as-task-spent-none">no transcript</span>`}
+          </div>`;
+  }
+  // THE RECORD ROWS OF ONE CARD, drawn under its agent rows: the three oldest, then the summary line for the rest.
+  function queueSpentRowsHtml(t, threads, jobs) {
+    const rows = queueSpentSessions(t, threads, jobs);
+    if (!rows.length) return "";
+    const drawn = rows.slice(0, QUEUE_SPENT_ROWS);
+    const rest = rows.slice(QUEUE_SPENT_ROWS);
+    const restMoney = `${rest.some((r) => r.estimated) ? "~" : ""}${fmtUsd(rest.reduce((n, r) => n + r.usd, 0))}`;
+    const more = rest.length
+      ? `<div class="as-task-spent-more is-none" style="opacity:.58" title="${esc(
+          `this card draws the three oldest of its recorded sessions above and summarises the rest here, so a card re-run thirty times is still four lines. The ${rest.length} not drawn ${rest.length === 1 ? "is" : "are"} counted in this card's total.`,
+        )}">+ ${rest.length} more recorded session${rest.length === 1 ? "" : "s"}, ${esc(restMoney)} between them</div>`
+      : "";
+    return drawn.map(queueSpentRowHtml).join("") + more;
   }
 
   function queueAgentHtml(id, t, thread, jobs, where = null) {
@@ -859,6 +973,11 @@ window.WMApp.queueRow = function queueRow(deps) {
       : chip.reattach
         ? `<button type="button" class="${chip.cls} pill-reattach" data-as-qreattach="${esc(thread)}" data-as-qown="${esc(id)}" data-as-qid="${esc(String(t.id))}" title="${esc(`${chip.word} — re-attach this assistant: ${reattachWhy} Nothing here restarts the panel or the gateway.`)}" aria-label="${esc(`${chip.word} — re-attach this assistant on ${thread}`)}">${chip.word}<span class="pill-again" aria-hidden="true">↻</span></button>`
         : `<span class="${chip.cls}" title="${esc(`this agent's run is ${chip.word} — read from /api/jobs, not from the task record`)}">${chip.word}</span>`;
+    // THE RECORDED SESSIONS THIS CARD WENT THROUGH (queue row 1333) are drawn ONCE, under the agent rows. This
+    // function answers for ONE thread and the entry point joins its answers into one stack, so only the LAST thread's
+    // call appends them - judged on the last OCCURRENCE of the thread, so a list that names one thread twice still
+    // draws the records once.
+    const spentRows = threads.lastIndexOf(thread) === threads.length - 1 ? queueSpentRowsHtml(t, threads, jobs) : "";
     return `<div class="as-task-agent" role="button" tabindex="0" ${open} title="${esc(title)}" aria-label="${esc(title)}">
             <span class="as-agent-mark is-${esc(chip.markState)}" aria-hidden="true">${chip.mark}</span>
             <code class="as-task-agent-thread" title="${esc(threadText)}">${esc(threadText)}</code>
@@ -868,7 +987,7 @@ window.WMApp.queueRow = function queueRow(deps) {
             ${pill}
             ${queueSessionCostHtml(own)}
             ${runChip}
-          </div>`;
+          </div>${spentRows}`;
   }
 
   // ---- end the queue sub-tab --------------------------------------------------------------------
@@ -885,7 +1004,7 @@ window.WMApp.queueRow = function queueRow(deps) {
     queueWindowRows, queueStampOf,
     // the head's own pieces, called by taskCardHtml in public/board/queue-detail.js
     queueMark, queueStateName, queueStateTitle, queueLaneChip, queueReadyChip, queueBudgetChip, queueHoldBadge, queueQuestionChip,
-    queueProjectName, queueAgentHtml, queueGatewayChip, queueTaskTally,
+    queueProjectName, queueAgentHtml, queueGatewayChip, queueTaskTally, queueSpentSessions, queueSpentRowsHtml,
     // the reader's order, and the rule a drop is judged by
     queueSorted, queueDropBlocked, queueCardsIn, queueIdsIn,
   };
