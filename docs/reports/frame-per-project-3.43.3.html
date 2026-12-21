@@ -38,7 +38,7 @@
 <main>
 
 <h1>The frame per project, measured: what row 1352 actually bought</h1>
-<p class="sub">agent-worktree-gui, the two landings of row 1352 (PR #1456 at merge <code>d419859</code>, version 3.43.2; PR #1457 at merge <code>f0d69fe</code>, version 3.43.3), written 2026-12-21. The "before" numbers are this branch's own parent, <code>88906bc3</code> = 3.43.1, the version the audit on row 1341 measured. Nothing here is the audit's number quoted back as mine: every figure below was taken in this run, on this host, and the ones I could not take are listed in section 6.</p>
+<p class="sub">agent-worktree-gui, the two landings of row 1352 (PR #1456 at merge <code>d419859</code>, version 3.43.2; PR #1457 at merge <code>f0d69fe</code>, version 3.43.3), written 2026-12-21. The "before" numbers are the commit this branch was cut at, <code>88906bc3</code> = 3.43.1; the audit on row 1341 is the one that measured 3.41.2, and section 4 keeps the two apart. Nothing here is the audit's number quoted back as mine: every figure below was taken in this run, on this host, and the ones I could not take are listed in section 6.</p>
 
 <div class="cards">
   <div class="card"><b>135 ms to 15 ms</b><span>one frame's serialisation, same 6.0 MB, same process</span></div>
@@ -53,10 +53,10 @@
 
 <p><b>The serialisation, on one captured board.</b> <code>GET /api/state?full=1</code> was taken from the live panel on 3.43.1 at <code>88906bc3</code>: <b>6,012,014 bytes, 132 projects, 701 rows</b>, of which the projects are 4,423,320 bytes (the largest project blob 906,889 bytes, the median 794) and the panes 1,588,370. That text was then driven through the shipped writer and the new parts module in one node process, five runs each, on the same bytes.</p>
 
-<p><b>The builds, on two sandboxes.</b> Two panel processes were booted from two copies of the same store (65 MB, taken from the live state directory), the same fleet (<code>C:/ProjectDevelopment</code>), scans frozen after boot (<code>worktreeSeconds</code> and <code>refreshSeconds</code> 3600, <code>fetchSeconds</code> 86400), on ports 7397 and 7399: 7397 running the shipped code from a <code>git archive</code> of <code>88906bc3</code>, 7399 running this change. A driver polled <code>/api/state?full=1</code> every 2 s for 120 s on each, exactly as the page does, and then read <code>/api/diagnostics</code>. Both were at 131 projects and 271 rows when their window opened, and both grew the same way while the boot pass walked the fleet.</p>
+<p><b>The builds, on two sandboxes.</b> Two panel processes were booted from two copies of the same store (65 MB, taken from the live state directory), the same fleet (the folder this machine scans for repositories, named in the config's <code>scanRoots</code>), scans frozen after boot (<code>worktreeSeconds</code> and <code>refreshSeconds</code> 3600, <code>fetchSeconds</code> 86400), on ports 7397 and 7399: 7397 running the shipped code from a <code>git archive</code> of <code>88906bc3</code>, 7399 running this change. A driver polled <code>/api/state?full=1</code> every 2 s for 120 s on each, exactly as the page does, and then read <code>/api/diagnostics</code>. Both were still being filled by the boot pass, and they did not start level: the before panel opened its window at 660 KB and the after panel at 1.6 MB (section 3.1).</p>
 
 <div class="note warnbox">
-  <p><b>What the sandbox is not.</b> Neither run reached the audit's 701 rows: the boot pass on this host scans the fleet at about 0.9 s per project and had read 271 rows inside the window (a full pass needs roughly ten minutes). So the sandbox numbers are a <i>partial</i> board of 1.6 MB, not the live 6.0 MB one, and the poll medians below are comparable to each other but not to the audit's 4.45 MB figures.</p>
+  <p><b>What the sandbox is not.</b> Neither run reached the audit's 701 rows: the boot pass had read 271 of them when the window closed, so a full pass needs several times that window. The sandbox numbers are therefore a <i>partial</i> board of 1.6 MB, not the live 6.0 MB one, and the poll medians below are comparable to each other but not to the audit's 4.45 MB figures.</p>
 </div>
 
 <h2>2. Item 1: the text is assembled per project</h2>
@@ -100,7 +100,7 @@
 </table>
 
 <div class="note badbox">
-  <p><b>This is not a controlled A/B, and it is not presented as one.</b> Both panels were at 131 projects and 271 rows when their window opened, but the before panel was still filling its rows in (660 KB growing to 1.6 MB across the window) while the after panel was already at 1.6 MB and stayed there. The two windows therefore did different amounts of work: the before window carried a board that nearly tripled in size, the after window a steady one. The poll median moved in the direction the change predicts, on a board that was bigger for the after panel, but the number to trust is section 2.1, which drives the same bytes through both writers in one process. A controlled panel A/B needs both sandboxes at the same 6.0 MB board, which section 6 explains I did not reach.</p>
+  <p><b>This is not a controlled A/B, and it is not presented as one.</b> Both panels ended their window on the same 1.6 MB board, but the before panel was still filling its rows in (660 KB growing to 1.6 MB across the window) while the after panel was already at 1.6 MB when its window opened and stayed there. The two windows therefore did different amounts of work: the before window carried a board that nearly tripled in size, the after window a steady one. The poll median moved in the direction the change predicts, on a board that was bigger for the after panel, but the number to trust is section 2.1, which drives the same bytes through both writers in one process. A controlled panel A/B needs both sandboxes at the same 6.0 MB board, which section 6 explains I did not reach.</p>
 </div>
 
 <h2>4. What the audit's arithmetic said, and what reproduced</h2>
@@ -116,17 +116,19 @@
 </table>
 
 <div class="note">
-  <p><b>Why the 846 ms could not be a serialise.</b> The panel's <code>syncPhases</code> records the phase around <code>snapshotCache.text()</code>, and a text MISS builds the object again inside it. On the live panel the two phases sit 48 ms apart in the same tick (construction 734 ms at 09:55:17.435, serialisation 782 ms at 09:55:17.483), which is one build followed by a second build plus a stringify. The pure stringify of the same bytes, in one process with no store, is 22.6 ms. So the audit's "serialisation" number was a construction it had already counted, and its own derived MB/ms was wrong by roughly an order of magnitude in the pessimistic direction.</p>
+  <p><b>Why the 846 ms could not be a serialise.</b> The panel's <code>syncPhases</code> records the phase around <code>snapshotCache.text()</code>, and a text MISS builds the object again inside it. On the live panel the two phases end 48 ms apart in the same tick (construction 734 ms ending 09:55:17.435, serialisation 782 ms ending 09:55:17.483), and <code>syncTiming</code> stamps a phase when it ends, so subtracting each duration puts both starts on the same millisecond: the construction is nested inside the serialisation phase, and the 48 ms left over is the stringify and the commit that follows it. That phase is one build plus a stringify, not a serialise. The pure stringify of the same bytes, in one process with no store, is 22.6 ms. So the audit's "serialisation" number was a construction it had already counted, and its own rate is about eight times too slow against the chunked writer that was on that path (846 ms against the 100 ms that writer needs for 4.45 MB at its measured 135 ms per 6.0 MB).</p>
 </div>
 
 <h2>5. Files, tests, landings</h2>
 
 <table>
   <tr><th>PR</th><th>merge</th><th>files it touches</th></tr>
-  <tr><td>#1456, item 1</td><td><code>d419859</code> (3.43.2)</td><td><code>lib/frame-parts.js</code> (new), <code>lib/snapshot-cache.js</code>, <code>server.js</code>, <code>test/frame-parts.test.js</code> (new)</td></tr>
-  <tr><td>#1457, item 2</td><td><code>f0d69fe</code> (3.43.3)</td><td><code>public/settings.js</code>, <code>public/board/row-order.js</code>, <code>test/project-frame-sig.test.js</code> (new)</td></tr>
-  <tr><td>this page</td><td>3.43.4</td><td><code>docs/reports/frame-per-project-3.43.3.html</code></td></tr>
+  <tr><td>#1456, item 1</td><td><code>d419859</code> (3.43.2)</td><td><code>lib/frame-parts.js</code> (new), <code>lib/snapshot-cache.js</code>, <code>server.js</code>, <code>test/frame-parts.test.js</code> (new), <code>package.json</code> (its version bump)</td></tr>
+  <tr><td>#1457, item 2</td><td><code>f0d69fe</code> (3.43.3)</td><td><code>public/settings.js</code>, <code>public/board/row-order.js</code>, <code>test/project-frame-sig.test.js</code> (new), <code>package.json</code> (its version bump)</td></tr>
+  <tr><td>#1458, this page</td><td>this landing, no version bump</td><td><code>docs/reports/frame-per-project-3.43.3.html</code></td></tr>
 </table>
+
+<p>This page landed with no release behind it: a docs-only page declares none, so <code>package.json</code> on main is still 3.43.3 and 3.43.3 is the newest tag main carries. An earlier attempt on this branch had bumped to 3.43.4 and tagged its own unlanded commit <code>430f0c3b</code>; both were dropped, so main carries no tag for a version it never released.</p>
 
 <p>No throwaway file in either PR: the harness scripts behind the numbers above (a bench, a frame split, the poll driver, two sandbox configs and a data copy) lived outside the repository, under the run's scratch directory, and were deleted with it.</p>
 
@@ -135,10 +137,10 @@
 <h2>6. What I could not measure</h2>
 
 <ol>
-  <li><b>The apply's before and after in a browser.</b> Item 2's win is the audit's 180 to 213 ms closed-board apply and the 5,400 ms all-open render. Reproducing it needs a page holding a fully scanned board with 132 projects open; the sandbox boot pass did not finish inside the window (11 projects in the first 150 s, 271 of 701 rows by the end), so the only page-side evidence is <code>verify:row-chips</code>, which drives the real board for 170 checks. The guard's own behaviour is pinned by test rather than by a stopwatch, and this page does not quote the audit's milliseconds as if they were mine.</li>
+  <li><b>The apply's before and after in a browser.</b> Item 2's win is the audit's 180 to 213 ms closed-board apply and the 5,400 ms all-open render. Reproducing it needs a page holding a fully scanned board with 132 projects open; the sandbox boot pass did not finish inside the window (271 of 701 rows when it closed), so the only page-side evidence is <code>verify:row-chips</code>, which drives the real board for 170 checks. The guard's own behaviour is pinned by test rather than by a stopwatch, and this page does not quote the audit's milliseconds as if they were mine.</li>
   <li><b>A one-project change at 7 to 20 ms.</b> Item 1 split the SERIALISE. The snapshot OBJECT is still built whole in <code>snapshotBody</code>, and that is the 742 ms. The audit's own profile prices it against per-row normalisation (<code>panelTrees</code> 404 ms, <code>normPathKey</code> 98, the collision book 59, the todo path pass 77), which is audit item 3 and is not in this row. A per-project object build would need every decoration source (todos, descriptions, collisions, tree names, locks, reviews, initiatives, owners) to expose a cheap per-project revision, which is a refactor of eight stores and a second invalidation key - the thing the row's risk statement forbids.</li>
-  <li><b>The live 6.0 MB board end to end.</b> The poll comparison above is on a 1.6 MB partial board. A 132-project A/B at full scan needs about ten minutes of boot pass per sandbox; the window in this run was 120 s per panel, and I chose to report the smaller board honestly rather than wait past the run's budget.</li>
-  <li><b>The audit's 0.19 MB/ms and its 0.1 ms delta.</b> Both are derived from the 846 ms sample, which section 4 shows was a second construction. My own atoms give 0.27 MB/ms plain and 0.045 MB/ms chunked.</li>
+  <li><b>The live 6.0 MB board end to end.</b> The poll comparison above is on a 1.6 MB partial board. A 132-project A/B at full scan needs several times the 120 s window this run gave each panel, and I chose to report the smaller board honestly rather than wait past the run's budget.</li>
+  <li><b>The audit's 0.19 MB/ms and its 0.1 ms delta.</b> Both are derived from the 846 ms sample, which section 4 shows was a construction counted inside the serialisation phase. My own atoms give 0.27 MB/ms plain and 0.045 MB/ms chunked.</li>
 </ol>
 
 <div class="note okbox">
