@@ -171,8 +171,17 @@ The hook's decision order, and this is the whole of it:
 7. `POST /api/remote-write/request` → `allowed:true` allows; `refused:true` denies; anything else parks the push
    and prints the id. The route re-resolves the SAME refs, so a session or once grant still applies.
 8. while parked, poll `/api/remote-write/status?id=…` once a second: `once` / `session` / `always` allow, `deny`
-   refuses, and the window closing refuses.
+   refuses, and the window closing refuses. The wait ends EARLY when the panel does: three polls with no answer at
+   all, or an answer saying the panel no longer holds the request, refuse at once with the reason naming the panel
+   that went - a panel closed mid-ask used to cost the run the whole window in silence.
 9. every path that allows a push runs `chain` first, and its refusal is this hook's refusal.
+
+**`WTGUI_PUSH_GRANT=1` is the sanctioned fallback, not a hole.** A worker's push can outlive its panel: the panel is
+closed, restarted or killed while the box is parked, and no answer can ever be collected. Every refusal prints that
+route as the sanctioned one for the situation - naming why no permission was asked, and asking the run to say in its
+report that the push went out on the fallback - so a run that loses its panel is not left guessing whether the grant
+is allowed. It is still a bypass of a question a LIVE panel could have asked: the refusal only advertises it after
+the question has failed to be answered (deny, expiry, or a panel that stopped answering).
 
 Two consequences worth knowing: the hook decides per REF KIND now — a project can publish a correctly named new
 branch without a question while an existing branch still asks — but the grant itself is per TREE once given. And it
@@ -284,7 +293,9 @@ So:
 
 - `git push --no-verify` skips the guard AND the chained version gate, in one flag.
 - `git -c core.hooksPath= push` runs no hooks at all.
-- `WTGUI_PUSH_GRANT=1 git push …` skips only the panel's question; the chain still runs.
+- `WTGUI_PUSH_GRANT=1 git push ...` skips only the panel's question; the chain still runs. It is the SANCTIONED
+  fallback when no panel can answer (the panel was closed, restarted or killed mid-ask) - the refusal says so in
+  those words, and a run that used it should say so in its report.
 - A tree the panel did not cut — a plain checkout, a hand-made `git worktree add` — has no guard.
 - Writing `<git-common-dir>/wtgui-hooks/new-branches`, `existing-branches` or `namegate` by hand changes what the hook
   decides for every tree of that clone until the panel next refreshes it (a settings change, or boot). They are mutable
