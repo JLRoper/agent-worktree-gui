@@ -578,7 +578,10 @@ silently switch off this repo's own tracked `.githooks/commit-msg`.
 And the module says what it is not: `git push --no-verify`, `git -c core.hooksPath= push`,
 `WTGUI_PUSH_GRANT=1` and a push from a tree the panel did not cut all go around it. It is a speed
 bump on the default path, not a lock. Writing that down is part of the design — a control whose
-bypass is undocumented is one that will be trusted too far.
+bypass is undocumented is one that will be trusted too far. `WTGUI_PUSH_GRANT=1` is also the
+SANCTIONED fallback when no panel can answer (queue row 1453): a worker's push can outlive the
+panel that parked it, so the guard's refusal names that route in those words, and its park ends
+when the panel stops answering instead of waiting out the whole window.
 
 ### 7.12 Written-line protocols: the panel's grammar
 
