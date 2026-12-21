@@ -137,3 +137,58 @@ test("a value that is not a project board falls back to the whole stringify", ()
   assert.equal(parts.textFor(null), "null");
   assert.equal(parts.textFor([1, 2]), "[1,2]");
 });
+
+// ---- THE WRITE'S OWN PART (queue row 1365) ------------------------------------------------------------------------
+//
+// A write that moved one top-level key does not need the board re-serialised: the frame's text is assembled key by key,
+// so the key's bytes can be replaced in the text that already exists. `withKeys` is that splice, held to the same bar
+// as `textFor`: the bytes are exactly JSON.stringify of the same value, so nothing downstream can tell.
+test("withKeys replaces one key's bytes and the text is still exactly JSON.stringify of the value", () => {
+  const parts = createFrameParts();
+  const value = board([project("alpha", [row("w/a")]), project("beta", [])]);
+  const text = parts.textFor(value, { prints: printsOf(value.projects) });
+  const next = { ...value, settings: { ...value.settings, chartTopCount: 250 } };
+  const spliced = parts.withKeys(text, [["settings", JSON.stringify(next.settings)]]);
+  assert.equal(spliced, JSON.stringify(next), "the spliced text is byte-identical to the value with the new settings");
+  assert.ok(spliced.length > text.length, "and longer, because the new value is longer: the bytes after it moved");
+  // A key whose bytes moved is still spliced exactly, and the key AFTER it is found at its shifted offset.
+  const after = parts.withKeys(spliced, [["stats", JSON.stringify({ rows: 30 })]]);
+  assert.equal(after, JSON.stringify({ ...next, stats: { rows: 30 } }), "a second splice reads the layout the first one left");
+});
+
+test("withKeys splices several keys in one call, and refuses the whole call when one cannot be spliced", () => {
+  const parts = createFrameParts();
+  const value = { ...board([project("alpha", [row("w/a")])]), jobs: [{ id: "j0", status: "running" }] };
+  const text = parts.textFor(value, { prints: printsOf(value.projects) });
+  const jobs = [{ id: "j1", status: "done" }];
+  const spliced = parts.withKeys(text, [
+    ["settings", JSON.stringify({ chartTopCount: 10 })],
+    ["jobs", JSON.stringify(jobs)],
+  ]);
+  assert.equal(spliced, JSON.stringify({ ...value, settings: { chartTopCount: 10 }, jobs }));
+
+  // A key this frame does not carry refuses the CALL, not the key: a caller that asked for two parts must not be handed
+  // one spliced and one silently missing.
+  const refused = parts.withKeys(spliced, [
+    ["settings", JSON.stringify({ chartTopCount: 3 })],
+    ["approvals", "[]"],
+  ]);
+  assert.equal(refused, null, "an unknown key refuses the call");
+  assert.equal(parts.withKeys(spliced, [["settings", JSON.stringify({ chartTopCount: 3 })]]), JSON.stringify({ ...value, settings: { chartTopCount: 3 }, jobs }), "and the refusal changed nothing: the next splice still starts from the same bytes");
+});
+
+test("withKeys refuses a text this module did not assemble, rather than splice the wrong offsets", () => {
+  const parts = createFrameParts();
+  const value = board([project("alpha", [row("w/a")])]);
+  const text = parts.textFor(value, { prints: printsOf(value.projects) });
+  assert.ok(text);
+  // Bytes the layout was not measured on: a different frame, a hand-edited one, or the frame from before a build.
+  assert.equal(parts.withKeys(JSON.stringify(value, null, 1), [["settings", "{}"]]), null, "a text with different bytes is refused");
+  assert.equal(parts.withKeys(text.slice(0, -1), [["settings", "{}"]]), null, "a torn frame is refused");
+  // A fallback build (no prints) leaves no layout behind, so there is nothing to splice into.
+  const fallback = createFrameParts();
+  const plain = fallback.textFor(value);
+  assert.equal(plain, JSON.stringify(value));
+  assert.equal(fallback.withKeys(plain, [["settings", "{}"]]), null, "the fallback build answers no layout");
+});
+

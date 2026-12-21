@@ -242,3 +242,73 @@ test("dropText drops the parsed twin with the text it came from", () => {
   assert.notStrictEqual(again, before);
   assert.equal(cache.stats().parsedMisses, 2);
 });
+
+// ---- THE WRITE'S OWN PART (queue row 1365) ------------------------------------------------------------------------
+//
+// A drop takes the text away so a read cannot answer the board from before the change. Row 1358 answered that by
+// BUILDING the whole board on the write's turn (452 ms of a 525.1 ms save). A write that knows which part of the
+// frame it moved does not need a build: it splices its key's bytes into the text the drop took away, and the cache
+// adopts that text as the stale-while answer. The generation it keeps is the DROPPED one, deliberately: the spliced
+// frame is not claimed as current, so `freshText()` stays null and the refresh floor still rebuilds the board behind
+// it - the contract every read between builds already lives under.
+test("adoptPatched takes the dropped text's place, stays stale-while, and counts as one patch", () => {
+  const cache = createSnapshotCache({ build: () => ({ n: 1 }) });
+  const text = cache.text();
+  assert.equal(cache.stats().textPatches || 0, 0);
+  assert.equal(cache.adoptPatched('{"n":2}'), false, "nothing has been dropped: there is no base to splice into");
+
+  cache.invalidate();
+  const droppedGeneration = cache.stats().textGeneration;
+  cache.dropText();
+  assert.equal(cache.lastText(), null, "the drop took the text away");
+  assert.equal(cache.droppedText(), text, "and kept it as the base a write may splice");
+
+  assert.equal(cache.adoptPatched('{"n":2}'), true);
+  assert.equal(cache.lastText(), '{"n":2}', "the read after the write answers the spliced text");
+  assert.equal(cache.freshText(), null, "but it is NOT claimed as current: the refresh floor still rebuilds behind it");
+  assert.equal(cache.stats().textGeneration, droppedGeneration, "the generational rule is what keeps it stale");
+  assert.equal(cache.stats().textPatches, 1);
+  assert.equal(cache.stats().textMisses, 1, "and no build was counted: the patch is not a build");
+});
+
+test("adoptPatched refuses an empty text, and a full commit ends the dropped base", async () => {
+  const cache = createSnapshotCache({ build: () => ({ n: 1 }) });
+  cache.text();
+  cache.invalidate();
+  cache.dropText();
+  assert.equal(cache.adoptPatched(""), false, "an empty text is not a frame");
+  assert.equal(cache.adoptPatched(null), false);
+  assert.equal(cache.stats().textPatches || 0, 0);
+
+  // A BUILD is the replacement the patch would have been: once one commits, the dropped base is gone and a late patch
+  // cannot overwrite it.
+  await cache.textAsync();
+  assert.notEqual(cache.freshText(), null, "the build committed the current generation");
+  assert.equal(cache.droppedText(), null, "and the dropped base went with it");
+  assert.equal(cache.adoptPatched('{"n":9}'), false, "so a patch that arrives after the build is refused");
+});
+
+test("a second drop adopts the patched text as the new base, so two writes in a row both splice", () => {
+  const cache = createSnapshotCache({ build: () => ({ n: 1 }) });
+  cache.text();
+  cache.invalidate();
+  cache.dropText();
+  assert.equal(cache.adoptPatched('{"n":2}'), true);
+  // The next write drops again: what it drops is the patched text, and that is what its own splice is held against.
+  cache.invalidate();
+  cache.dropText();
+  assert.equal(cache.droppedText(), '{"n":2}');
+  assert.equal(cache.adoptPatched('{"n":3}'), true);
+  assert.equal(cache.lastText(), '{"n":3}');
+  assert.equal(cache.stats().textPatches, 2);
+});
+
+test("a patch that was adopted is still the frame a stream reader parses", () => {
+  const cache = createSnapshotCache({ build: () => ({ n: 1 }) });
+  cache.text();
+  cache.invalidate();
+  cache.dropText();
+  cache.adoptPatched('{"n":2}');
+  assert.deepEqual(cache.parsedText(), { n: 2 }, "the parsed twin follows the spliced bytes, never the pre-patch object");
+  assert.equal(cache.stats().parsedMisses, 1);
+});

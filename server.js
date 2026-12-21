@@ -1471,23 +1471,29 @@ function jobStatusMoved(job) {
 function broadcastJobs(evt = null) {
   invalidateSnapshot();
   snapshotCache.dropText();
-  // THE SAME PROMISE A SAVE OWES (queue row 1358): the text is gone, so the write commits the board as it is now rather
-  // than leaving the next read to build it. See commitSnapshotText below.
-  armSnapshotCommit();
+  // THE SAME PROMISE A SAVE OWES (queue rows 1358 and 1365): the text is gone, so the write commits the board as it is
+  // now rather than leaving the next read to build it - and what it commits is the `jobs` pane it just moved, not a
+  // build of the whole board. See commitSnapshotText below.
+  armSnapshotCommit(["jobs"]);
   broadcast(evt || { type: "jobs", jobs: jobs.list() });
 }
 // A SAVE THE BOARD DRAWS needs the same text drop, for the same reason: `invalidateSnapshot()` alone leaves the last
 // built text answerable for one read (snapshotText's stale-while-revalidate), so /api/state taken right after the save
 // describes the value from before it. The initiative permission tier is one - the settings select opens on the level
 // the snapshot carries - and a settings write that changes a drawn value belongs here rather than on a bare broadcast.
-function dropBoardText() {
+//
+// `keys` NAMES THE PART OF THE FRAME THE WRITE MOVED (queue row 1365), and it is how the commit after it costs the
+// delta instead of the board. A settings route that changed nothing but a `settings` field passes ["settings"]; a route
+// that moved the projects with it (scan roots) passes nothing, and the commit is the whole build it always was. The
+// parts a write can name are SNAPSHOT_PARTS below, so an unnamed key is a refusal that falls back to the build.
+function dropBoardText(keys = null) {
   invalidateSnapshot();
   // BOTH texts: /api/state answers the full snapshot once the boot pass is done and the BOARD frame while it is still
   // walking (routes/state.js), and each is memoised by its own cache. Dropping only one leaves the other free to answer
   // the value from before the save - the settings select during boot was exactly that read.
   snapshotCache.dropText();
   boardCache.dropText();
-  armSnapshotCommit();
+  armSnapshotCommit(keys);
 }
 
 // THE WRITE PATH COMMITS THE TEXT THE READ AFTER IT ANSWERS (queue row 1358).
@@ -1516,8 +1522,19 @@ function dropBoardText() {
 //   - a build in flight: it commits when it lands, and a second build would only duplicate it;
 //   - the frame the last process left on disk: that frame is the boot's first paint, marked cached with its age, and a
 //     change arriving before this process has built anything must not turn the boot into a synchronous board build.
-function commitSnapshotText() {
+//
+// THE PART THE WRITE MOVED, INSTEAD OF THE BOARD (queue row 1365). Row 1358 measured what the commit above cost: the
+// read after a save fell 329.2 to 40.8 ms, and the SAVE rose 5.9 to 525.1 ms because the whole board build moved onto
+// its own turn - 452 ms of it the build. The panel is written to far more often than a read is paid once, so that is a
+// tax paid many times over. A write knows which part of the frame it moved (`scope`), and the frame's text is
+// assembled per top-level key (lib/frame-parts.js), so the commit splices that key's bytes into the text the drop took
+// away and adopts it - the read after the save carries the change, and nothing is built. See spliceSnapshotText.
+function commitSnapshotText(scope = null) {
   if (snapshotCache.freshText() !== null) return;
+  // THE WRITE'S OWN PART, BEFORE ANY BUILD IS CONSIDERED. It is also the one path that is safe while a build is in
+  // flight: that build captured the epoch from before the drop and cannot commit over it, so a splice here is not
+  // racing anything, and a read that follows is answered rather than left to build.
+  if (scope && Array.isArray(scope) && scope.length && spliceSnapshotText(scope)) return;
   if (snapshotCache.stats().textBuilding) return;
   if (snapshotCache.cachedFrameText() !== null) return;
   try {
@@ -1528,13 +1545,75 @@ function commitSnapshotText() {
     log(`snapshot commit after a change failed: ${String((err && err.message) || err)} - the next read builds the board`);
   }
 }
+
+// WHICH PART OF EACH FRAME A WRITE MAY NAME, AND HOW THAT PART'S BYTES ARE MADE NOW (queue row 1365). A key is here
+// only when this process can produce its value WITHOUT the board being assembled: that is the whole condition, and a
+// key nobody can vouch for is not on this list, which is why a route that moves the projects names nothing.
+//
+// `frames` says which text carries the key: the full snapshot carries both, and the compact board frame carries
+// `settings` and no `jobs` pane at all.
+const SNAPSHOT_PARTS = {
+  settings: { frames: ["snapshot", "board"], json: () => JSON.stringify(settingsOut()) },
+  jobs: { frames: ["snapshot"], json: () => JSON.stringify(boardJobs(jobs.list())) },
+};
+
+// THE SAME TEXT WITH THE WRITE'S PART REPLACED. Answers false unless the splice really was adopted by that frame's
+// cache: the caller then falls back to the build, so a refused splice costs exactly what the panel paid before this
+// row existed. Every refusal is a case where there is no base to splice into - nothing dropped yet, the boot's frame
+// from the last process, a frame that carries no such key - never a guess at the offsets.
+function spliceFrameText(name, cache, parts, keys) {
+  const base = cache.droppedText();
+  if (base === null) return false;
+  const entries = [];
+  for (const key of keys) {
+    const part = SNAPSHOT_PARTS[key];
+    if (!part || !part.frames.includes(name)) return false;
+    let json = null;
+    try {
+      json = part.json();
+    } catch (err) {
+      log(`snapshot part ${key}: could not be read after a change (${String((err && err.message) || err)}) - the whole board is built`);
+      return false;
+    }
+    if (typeof json !== "string" || !json) return false;
+    entries.push([key, json]);
+  }
+  const text = parts.withKeys(base, entries);
+  if (text === null) return false;
+  return cache.adoptPatched(text);
+}
+
+// Both frames a write's drop takes are offered the splice. The FULL snapshot is the one /api/state answers, so it is the
+// one that decides whether the build can be skipped; the compact board is patched best-effort, because a tab that
+// reloads right after a save reads /api/board first and would otherwise pay the assembly this row removes.
+function spliceSnapshotText(keys) {
+  const full = spliceFrameText("snapshot", snapshotCache, snapshotFrameParts, keys);
+  spliceFrameText("board", boardCache, boardFrameParts, keys);
+  return full;
+}
+
 let snapshotCommitArmed = false;
-function armSnapshotCommit() {
+// The parts the writes in THIS turn named, and whether one of them could not name its own. A route drops, then
+// broadcasts (which invalidates again) and only then answers, so a turn can arm this more than once: the keys are the
+// union of every write in it, and one write that names nothing (a scan of the folders) makes the whole commit a build.
+let snapshotCommitKeys = null;
+let snapshotCommitWhole = false;
+function armSnapshotCommit(keys = null) {
+  if (Array.isArray(keys) && keys.length && !snapshotCommitWhole) {
+    snapshotCommitKeys = snapshotCommitKeys || new Set();
+    for (const key of keys) snapshotCommitKeys.add(String(key));
+  } else {
+    snapshotCommitWhole = true;
+    snapshotCommitKeys = null;
+  }
   if (snapshotCommitArmed) return;
   snapshotCommitArmed = true;
   queueMicrotask(() => {
     snapshotCommitArmed = false;
-    commitSnapshotText();
+    const scope = snapshotCommitWhole || !snapshotCommitKeys ? null : [...snapshotCommitKeys];
+    snapshotCommitWhole = false;
+    snapshotCommitKeys = null;
+    commitSnapshotText(scope);
   });
 }
 // What a job store event means for the board: a `jobs` frame is a whole-list change (a card added, removed or settled
