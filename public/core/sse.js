@@ -257,7 +257,15 @@ function connect({ waitForSnapshot = false } = {}) {
   // panes the board did not carry, and on every later push only what changed (lib/snapshot-delta.js,
   // applySnapshotDelta in settings.js). A tab that predates this asks for nothing and is answered with the full
   // snapshot exactly as before, so a deploy can never blank a board a reader already had open.
-  const es = new EventSource("/api/stream?shape=delta");
+  //
+  // AND THE STATE THIS PAGE ALREADY HOLDS (queue row 1354). A tab that has applied a frame knows its sequence
+  // (`state.stateSeq`, settings.js noteStateSeq), so a reconnect names it and the server answers with the difference
+  // first - it does not send the board frame this page already has (plan item 6: 4.06 MB of board in front of a 1.6
+  // MB delta on every attach). A first load has no number and asks for nothing, which is the board-first answer a
+  // page that has never drawn a board needs. A number this process cannot name - one from before a panel restart -
+  // is refused by the server, and this page is answered with the board again.
+  const held = Number.isFinite(state.stateSeq) ? `&seq=${state.stateSeq}` : "";
+  const es = new EventSource(`/api/stream?shape=delta${held}`);
   state.es = es;
   state.awaitingStreamSnapshot = true;
   state.snapshotParsing = false;

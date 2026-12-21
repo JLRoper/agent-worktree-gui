@@ -1604,7 +1604,16 @@ function snapshotTextFresh() {
 // attach frame, the poll's answer), and a delta body is exactly what `snapshotDelta` writes, so the page's existing
 // applySnapshotDelta draws it without a line of new code. What is new is the bookkeeping that makes the number mean
 // something: lib/snapshot-delta.js createStateSequence keeps the version at which every unit of the frame last moved.
-const stateSequence = createStateSequence();
+//
+// THE NUMBERS ARE THIS PROCESS'S OWN (queue row 1354). A tab that names a sequence is claiming to hold the state that
+// number was issued for, and the claim has to be refused when it is about a state this process never had - the panel
+// restarts under an open page all day. So the counter starts at the boot's millisecond clock times 1000 rather than at
+// zero: one change costs one number, a thousand numbers cost a millisecond, so no number this process issues can ever
+// be reached by a process that booted before it, and `since` refuses everything below the floor it started at. Without
+// that floor a restarted panel would answer a stale tab's number with a difference measured from a state that tab has
+// never seen, which is a partial frame applied to a full board.
+const STATE_SEQ_BASE = Date.now() * 1000;
+const stateSequence = createStateSequence({ base: STATE_SEQ_BASE });
 
 // WHAT /api/state ANSWERS (routes/state.js hands the parameters through). `since` is the sequence the reader says it
 // holds; `full` is the reader asking for the frame by name, the way a stream tab asks for the delta by name.
@@ -1907,23 +1916,57 @@ function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
     }
   }
   const snap = snapshot();
-  const baseline = snapshotBaseline(snap);
   const delta = snapshotDelta(board, snap) || { delta: true, generatedAt: snap.generatedAt };
   // The sequence this attach frame leaves the new tab in (queue row 1343): its first poll names it, so the first
   // tick after a page load is already a delta instead of the frame it just received.
   delta.seq = stateSequence.observe(snap);
   const frame = `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: delta })}\n\n`;
-  // The baseline the NEXT push is measured against: the state this frame leaves the client in, kept as the text a
-  // full frame would have sent. It costs the same stringify a classic attach has always paid (the board bytes are
-  // already on the socket by now), and it is what keeps the first write after a page load from being answered with
-  // "everything changed since the last push, which was hours ago". The byte count rides with it: the next push's
-  // `useDelta` rule compares its delta against the last full frame it has measured (row 1277).
+  noteAttachedFrame(snap);
+  return frame;
+}
+
+// WHAT EVERY ATTACH FRAME OWES THE PUSH PATH, whatever shape the frame took (queue row 1354). The baseline the NEXT
+// push is measured against is the state this frame leaves the client in, kept as the text a full frame would have
+// sent. It costs the same stringify a classic attach has always paid (this tab's own bytes are already on the socket
+// by now), and it is what keeps the first write after an attach from being answered with "everything changed since
+// the last push, which was hours ago". The byte count rides with it: the next push's `useDelta` rule compares its
+// delta against the last full frame it has measured (row 1277). The tab that just attached holds this state; when it
+// is the only tab, the ledger can follow it - which is what keeps the first write after an attach to the one row it
+// touched. With another tab open the ledger stays where the last push left it, because a delta must never run ahead
+// of the tab that is behind.
+function noteAttachedFrame(snap) {
+  const baseline = snapshotBaseline(snap);
   const attachedText = snapshotTextFresh();
   lastPushed = { text: attachedText, bytes: attachedText.length, baseline };
-  // The tab that just attached holds this state; when it is the only tab, the ledger can follow it - which is what
-  // keeps the first write after a page load to the one row it touched. With another tab open the ledger stays where
-  // the last push left it, because a delta must never run ahead of the tab that is behind.
   if (clients.size <= 1) rebaseRowPrints(snap);
+}
+
+// THE FRAME A RETURNING TAB NEEDS FIRST (queue row 1354). A tab that names the state it holds is holding a complete
+// frame - its board is drawn and its panes are filled - so the difference from that state IS its first paint, and the
+// board frame is not sent in front of it. `null` means this process cannot name the state the tab named: a number from
+// before a restart (below this process's floor, see STATE_SEQ_BASE), one it never issued, or one behind a drop the
+// tombstone ring has forgotten. lib/http/transport.js then answers with the board frame, which is what a page that
+// has never drawn a board needs and what a stale tab gets instead of a difference measured from a state it does not
+// hold.
+//
+// THE OBSERVE COMES FIRST, and it is load bearing: `since` compares against the versions left by the last observe, so
+// asking it about a snapshot it has not seen would leave out every unit that moved between the two.
+function streamResumeFrameFor(seq) {
+  // Nothing is answered from a difference until this process has finished its own first pass: the state such a frame
+  // needs is the build the boot is still walking, and the board frame (served from the cache) paints a returning tab
+  // in the meantime, with the boot's own broadcast landing behind it as that tab's full frame.
+  if (!(bootPassFinishedAt > 0)) return null;
+  const snap = snapshot();
+  const observedAt = process.hrtime.bigint();
+  stateSequence.observe(snap);
+  const delta = stateSequence.since(seq, snap);
+  if (!delta) return null;
+  const frame = `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: delta })}\n\n`;
+  noteAttachedFrame(snap);
+  logger.debug(
+    `stream: resume at seq ${seq} - difference to ${delta.seq} observed in ${Math.round(msSince(observedAt))}ms, ` +
+      `${(frame.length / 1024).toFixed(1)}KB`,
+  );
   return frame;
 }
 
@@ -10850,7 +10893,7 @@ const server = createServer(async (req, res) => {
       }
     }
 
-    if (route === "/api/stream") return handleStream(req, res, { clients, boardText, boardBaseline: (text) => boardCache.parsedText(text), snapshotText: streamSnapshotText, snapshotFrame: leanSnapshotFrameFor, metrics: streamMetrics, fullReady: paintReady });
+    if (route === "/api/stream") return handleStream(req, res, { clients, boardText, boardBaseline: (text) => boardCache.parsedText(text), snapshotText: streamSnapshotText, snapshotFrame: leanSnapshotFrameFor, snapshotSince: streamResumeFrameFor, metrics: streamMetrics, fullReady: paintReady });
 
     return serveStatic(req, res, staticRoute, build);
   } catch (e) {

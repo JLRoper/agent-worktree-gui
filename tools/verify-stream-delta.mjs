@@ -200,6 +200,47 @@ const main = async () => {
         check("the project section on screen is the same node", after.sameSection === true, { sameSection: after.sameSection });
         check("every project is still on the board", JSON.stringify(after.projectNames) === JSON.stringify(before.projectNames), { before: before.projectNames, after: after.projectNames });
         check("every row is still on the board", after.rows === before.rows, { before: before.rows, after: after.rows });
+
+        // A RETURNING TAB (queue row 1354). The page reconnects - a Resume press, a dropped stream, a panel that
+        // restarted under it - and it names the state it holds, so the server answers with the difference ALONE. The
+        // failure plan item 6 named is an empty board: the board frame is what paints a page that has never drawn
+        // one, and a reconnect must not need it. This is the page's own half of that proof - the board it is drawing
+        // survives the attach, and no board frame arrives at all.
+        const returning = await page.evaluate(() => {
+          const held = state.stateSeq;
+          const rowsBefore = state.rows.size;
+          const namesBefore = [...state.projects.keys()].sort().join("|");
+          window.__boardFrames = 0;
+          // `connect` is a classic script's own global; the split publishes it too. Either way it is this page's,
+          // and calling it is exactly what a Resume press does.
+          const again = (window.WMApp && WMApp.core && WMApp.core.sse && WMApp.core.sse.connect) || connect;
+          again();
+          const es = state.es;
+          es.addEventListener("board", () => {
+            window.__boardFrames += 1;
+          });
+          return { held, rowsBefore, namesBefore, url: es && es.url };
+        });
+        await sleep(2500);
+        const resumed = await page.evaluate(() => ({
+          rows: state.rows.size,
+          names: [...state.projects.keys()].sort().join("|"),
+          boardFrames: window.__boardFrames,
+          drawn: document.querySelectorAll("section.project[data-project]").length,
+          url: state.es && state.es.url,
+        }));
+        check(
+          "the reconnecting page names the state it holds",
+          Number.isFinite(Number(returning.held)) && String(returning.url || "").includes(`seq=${returning.held}`),
+          { held: returning.held, url: returning.url },
+        );
+        check("the server answered the reconnect without a board frame", resumed.boardFrames === 0, { board: resumed.boardFrames });
+        check("the board is still drawn after the reconnect", resumed.rows === returning.rowsBefore && resumed.drawn >= 1, {
+          before: returning.rowsBefore,
+          after: resumed.rows,
+          drawn: resumed.drawn,
+        });
+        check("no project left the board on the reconnect", resumed.names === returning.namesBefore, { before: returning.namesBefore, after: resumed.names });
         check("no page errors", errors.length === 0, errors.slice(0, 3));
       },
       { playwright },

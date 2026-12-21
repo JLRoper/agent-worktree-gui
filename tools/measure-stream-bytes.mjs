@@ -18,9 +18,19 @@
 //             writes. Running jobs are left out of the copy on purpose - their records carry the live panel's pids,
 //             and a sandbox must never be able to settle (and kill) a run that is not its own.
 // --live-config  the config the projects/scanRoots come from (default: <this checkout>/config.json).
-// --seconds   the measuring window (default 30).
+// --seconds   the measuring window (default: 30).
+// --resume-gap  how long the returning tab is away from the board before it attaches again (default: 1.5 s). The
+//             difference it is answered with is measured from the frame it holds, so this is the width of the absence
+//             the number describes: a reconnect a second later and a tab that was away half a minute are different
+//             payloads, and both are honest - the report says which gap it measured.
 // --writes    after the window, make ONE todo edit through the panel's own route and report the frames it caused.
 // --out       where the JSON report goes (default: <scratch>/stream-bytes-<label>.json).
+//
+// THREE READERS, ONE BOARD (queue row 1354). `classic` asks for nothing, `lean` asks for the delta shape, and `resume`
+// is a RETURNING tab: it names the state the lean reader's opening frame left it in (`?shape=delta&seq=<n>`) and is
+// meant to be answered with the difference alone, no board frame. A build that predates that parameter ignores it, so
+// the same instrument measures both sides of the change: the before run's `resume` numbers are the board-and-delta
+// payload a returning tab was handed, the after run's are the difference it should get.
 //
 // Nothing here touches the live panel: the sandbox binds its own port, reads a copy of the state, and its gateway is
 // a stub on another free port. The projects it scans are the real ones (read-only git), so the board is the real
@@ -48,6 +58,7 @@ const ROOT = path.resolve(opt("--root", path.join(HERE, "..")));
 const LIVE_STATE = path.resolve(opt("--live", path.join(os.homedir(), ".wag", "state")));
 const LIVE_CONFIG = path.resolve(opt("--live-config", path.join(TOOL_ROOT, "config.json")));
 const SECONDS = Number(opt("--seconds", "30"));
+const RESUME_GAP = Number(opt("--resume-gap", "1.5"));
 const LABEL = opt("--label", "run");
 const OUT = path.resolve(opt("--out", path.join(os.tmpdir(), "wag", `stream-bytes-${LABEL}.json`)));
 const SANDBOX = path.resolve(opt("--dir", path.join(os.tmpdir(), "wag", `stream-bytes-${LABEL}`)));
@@ -182,12 +193,15 @@ function stubGateway() {
 }
 
 // ---- one SSE reader, counted by frame ----------------------------------------------------------------------------
-function attach(base, shape) {
+function attach(base, shape, { seq = null } = {}) {
   const frames = [];
   const chunks = [];
   let buf = "";
   const startedAt = Date.now();
-  const url = new URL(`${base}/api/stream${shape === "delta" ? "?shape=delta" : ""}`);
+  const url = new URL(`${base}/api/stream${shape === "delta" || shape === "resume" ? "?shape=delta" : ""}`);
+  // THE STATE THIS READER HOLDS (queue row 1354). A returning tab names the sequence of the frame it already applied;
+  // a build that predates the parameter ignores it and answers the board frame, which is the before number below.
+  if (seq !== null) url.searchParams.set("seq", String(seq));
   const req = http.get(url, { headers: { accept: "text/event-stream" } }, (res) => {
     res.setEncoding("utf8");
     res.on("data", (chunk) => {
@@ -209,10 +223,14 @@ function attach(base, shape) {
         let projects = 0;
         let rows = 0;
         let keys = null;
+        let seq = null;
         try {
           const o = JSON.parse(data.join("\n"));
           const d = o && o.data !== undefined && o.type ? o.data : o;
           delta = Boolean(o && o.delta) || Boolean(d && d.delta);
+          // The sequence this frame leaves a client in (queue row 1343): the number a returning tab names on its next
+          // attach (row 1354). Read here so the resume reader below measures a state this panel really issued.
+          seq = d && Number.isFinite(Number(d.seq)) ? Number(d.seq) : null;
           const list = Array.isArray(d && d.projects) ? d.projects : [];
           projects = list.length;
           rows = list.reduce((n, p) => n + (Array.isArray(p.worktrees) ? p.worktrees.length : 0), 0) + (Array.isArray(d && d.rows) ? d.rows.length : 0);
@@ -225,7 +243,7 @@ function attach(base, shape) {
         } catch {
           /* not JSON: a comment or a keep-alive, counted by type only */
         }
-        frames.push({ at: Date.now() - startedAt, name, bytes: Buffer.byteLength(text, "utf8"), delta, projects, rows, keys });
+        frames.push({ at: Date.now() - startedAt, name, bytes: Buffer.byteLength(text, "utf8"), delta, projects, rows, keys, seq });
       }
     });
   });
@@ -260,6 +278,19 @@ function summarise(client, seconds) {
     frames: client.frames.length,
     framesPerSecond: Number((client.frames.length / Math.max(0.001, seconds)).toFixed(2)),
     fullStateFrames: fullFrames,
+    // THE OPENING PAYLOAD: every byte this reader had to receive before it could hold a whole state, which is the
+    // first `snapshot` frame and whatever came before it (for a first load that is the board frame, then the frame
+    // that fills in the panes; for a returning tab it is the difference alone). `readyMs` is when the last of those
+    // bytes arrived, measured from the moment the connection was opened - the first-paint cost this row is about.
+    opening: (() => {
+      const end = client.frames.findIndex((f) => f.name === "snapshot");
+      const held = end >= 0 ? client.frames.slice(0, end + 1) : [];
+      return {
+        frames: held.map((f) => ({ type: f.name, delta: f.delta, bytes: f.bytes, at: f.at })),
+        bytes: held.reduce((n, f) => n + f.bytes, 0),
+        readyMs: held.length ? held[held.length - 1].at : null,
+      };
+    })(),
     // The two frames a connection opens with, named: what they were and what was in them.
     openingFrames: client.frames
       .filter((f) => f.name === "board" || f.name === "snapshot")
@@ -388,6 +419,17 @@ const main = async () => {
   const lean = attach(base, "delta");
   await sleep(1500);
 
+  // THE RETURNING TAB (queue row 1354): a third reader that already holds the state the lean reader's opening frame
+  // left it in. It names that sequence, so a build with the resume path answers with the difference alone, and a build
+  // without it answers exactly as it always did - the board frame and then the delta. The two `opening` numbers in the
+  // report are that comparison.
+  const leanSeq = (lean.frames.find((f) => f.name === "snapshot" && Number.isFinite(f.seq)) || {}).seq ?? null;
+  if (leanSeq === null) throw new Error("the lean reader never received a sequence, so a returning tab cannot name a state");
+  // The absence the returning number describes, counted from the frame that reader holds rather than from the attach.
+  const awayMs = Math.round(RESUME_GAP * 1000) - 1500;
+  if (awayMs > 0) await sleep(awayMs);
+  const resume = attach(base, "resume", { seq: leanSeq });
+
   // A live console: one scripted turn through the stub, which the panel turns into jobline frames.
   // A cwd the board knows and that exists: the run is only a vehicle for a live console, and its card is filed on the
   // row that owns that tree. `heroes-js` (the live config's defaultCwd) is gone from this machine, so the first
@@ -409,6 +451,7 @@ const main = async () => {
 
   const classicOut = summarise(classic, SECONDS);
   const leanOut = summarise(lean, SECONDS);
+  const resumeOut = summarise(resume, SECONDS);
 
   // ONE write, through the panel's own route, measured the same way on both shapes: this is the push a todo edit
   // causes. The row is the first one the board carries items for - `total` above zero, the summary's own count - so
@@ -460,23 +503,40 @@ const main = async () => {
 
   classic.req.destroy();
   lean.req.destroy();
+  resume.req.destroy();
   const report = {
     label: LABEL,
     root: ROOT,
     sandbox: SANDBOX,
     seconds: SECONDS,
+    resumeGap: RESUME_GAP,
     boot,
     board,
     copiedState: copied,
     stub: { port: gw.port, posts: gw.state.posts, runId: runBody && runBody.job ? runBody.job.id : null },
     classic: classicOut,
     lean: leanOut,
+    resume: resumeOut,
     write,
     at: new Date().toISOString(),
   };
   mkdirSync(path.dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(report, null, 1), "utf8");
-  console.log(JSON.stringify({ out: OUT, board, classic: { total: classicOut.totalBytes, bps: classicOut.bytesPerSecond, frames: classicOut.frames, full: classicOut.fullStateFrames, joblines: classicOut.joblines }, lean: { total: leanOut.totalBytes, bps: leanOut.bytesPerSecond, frames: leanOut.frames, full: leanOut.fullStateFrames, joblines: leanOut.joblines }, write }, null, 1));
+  const opening = (s) => ({ bytes: s.opening.bytes, readyMs: s.opening.readyMs, frames: s.opening.frames.map((f) => f.type) });
+  console.log(
+    JSON.stringify(
+      {
+        out: OUT,
+        board,
+        classic: { opening: opening(classicOut), total: classicOut.totalBytes, bps: classicOut.bytesPerSecond, frames: classicOut.frames },
+        lean: { opening: opening(leanOut), total: leanOut.totalBytes, bps: leanOut.bytesPerSecond, frames: leanOut.frames },
+        resume: { seq: leanSeq, opening: opening(resumeOut), total: resumeOut.totalBytes, bps: resumeOut.bytesPerSecond, frames: resumeOut.frames },
+        write,
+      },
+      null,
+      1,
+    ),
+  );
   await started.stop();
   gw.server.close();
 };
