@@ -1,0 +1,1213 @@
+{
+ "page": "docs/reports/measure-product-3.43.13.html",
+ "version": "3.43.13",
+ "commit": "eb52a48b",
+ "measured_at": "2026-12-21T22:39:23.532Z",
+ "store": {
+  "files": 29,
+  "copied_at_boot_bytes": 28672206,
+  "recopy_at": "2026-12-21T22:32:34Z",
+  "recopy_bytes": 28609496,
+  "recopy_digest": "1d80d40e2a0afca1c7a4267401a609f0d8422253ed5e1f346724bba8969ec162",
+  "projects": 132,
+  "rows": 706,
+  "frame_bytes": 4240467
+ },
+ "audit_3_41_2": {
+  "source": "docs/reports/measure-main-loop-3.41.2.json",
+  "commit": "2f41efc6",
+  "clicks": {
+   "rowExpand": [
+    157,
+    80.2,
+    92.8
+   ],
+   "rowExpand_task": [
+    195.2,
+    93.8,
+    108.1
+   ],
+   "rowExpand_layout": [
+    66,
+    11.1,
+    12.1
+   ],
+   "tabSwitch": {
+    "queue": [
+     45,
+     69.7,
+     117.6
+    ],
+    "chat": [
+     15.5,
+     45.7
+    ],
+    "back": 54.1
+   },
+   "queueEdit": {
+    "save": [
+     8.3,
+     9.7,
+     28.1
+    ],
+    "post": "115 to 845 ms"
+   }
+  },
+  "renderAll": [
+   5567.4,
+   5000.9,
+   5606.1
+  ],
+  "http_state_plain": [
+   {
+    "ms": 1543.2,
+    "bytes": 5414576
+   }
+  ],
+  "http_board_plain": [
+   {
+    "ms": 2588,
+    "bytes": 4260418
+   }
+  ],
+  "applyFrame_closed_board": [
+   179.4,
+   212.8
+  ],
+  "parse_ms": [
+   8.6,
+   10.5
+  ],
+  "dom": {
+   "closed": {
+    "nodes": 20173,
+    "rowsInDom": 0
+   },
+   "allOpen": {
+    "nodes": 50165,
+    "rowsInDom": 622
+   }
+  },
+  "build_cache": "construction median 889 (n 52), serialisation median 846 (n 7): counter-derived, not used as the product end",
+  "cold_read_ms": 1292.5,
+  "cold_bytes": 4336120
+ },
+ "run_1": {
+  "file": "loop-head.json",
+  "viewport_label_written": {
+   "width": 1440,
+   "height": 1000
+  },
+  "viewport_applied": "1440x900 (page.viewportSize(); domBoot.innerHeight 900)",
+  "errors": [
+   {
+    "name": "rowExpand",
+    "error": "row is not visible after scrolling it into view"
+   }
+  ],
+  "settleRows": 706,
+  "domBoot": {
+   "nodes": 18352,
+   "rowsInDom": 0,
+   "rowsInViewport": 0,
+   "projectsInDom": 132,
+   "projectsInState": 132,
+   "rowsInState": 706,
+   "expandedProjects": 0,
+   "expandedRows": 0,
+   "jobCardsInDom": 7,
+   "detailsInDom": 0,
+   "consoleLines": 0,
+   "scrollHeight": 9893,
+   "innerHeight": 900
+  },
+  "folds": {
+   "closed": {
+    "nodes": 18354,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 9893,
+    "innerHeight": 900
+   },
+   "oneOpen": {
+    "nodes": 18845,
+    "rowsInDom": 14,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 1,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 12319,
+    "innerHeight": 900
+   },
+   "allOpen": {
+    "nodes": 20666,
+    "rowsInDom": 15,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 132,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 1102,
+    "scrollHeight": 41429,
+    "innerHeight": 900
+   },
+   "allOpenAfterRepaint": {
+    "nodes": 20666,
+    "rowsInDom": 15,
+    "rowsInViewport": 5,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 132,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 1102,
+    "scrollHeight": 41429,
+    "innerHeight": 900
+   },
+   "afterReload": {
+    "nodes": 18558,
+    "rowsInDom": 16,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 131,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 39011,
+    "innerHeight": 900
+   }
+  },
+  "renderAll": [
+   3280.5,
+   3365.6,
+   2999.6
+  ],
+  "rowExpand_phase": [],
+  "tabSwitch": [
+   {
+    "round": 1,
+    "to": "queue",
+    "ms": 120.2,
+    "taskMs": 122.5,
+    "layoutMs": 82.9
+   },
+   {
+    "round": 2,
+    "to": "chat",
+    "ms": 31.9,
+    "taskMs": 22.4,
+    "layoutMs": 15.8
+   },
+   {
+    "round": 3,
+    "to": "queue",
+    "ms": 108,
+    "taskMs": 106.5,
+    "layoutMs": 68
+   },
+   {
+    "round": "back",
+    "to": "assistant-1",
+    "ms": 107.5,
+    "taskMs": 108.3,
+    "layoutMs": 67.9
+   }
+  ],
+  "queueEdit": [
+   {
+    "step": "form open",
+    "ms": 20,
+    "taskMs": 22.2,
+    "layoutMs": 5.4
+   },
+   {
+    "step": "save",
+    "ms": 9.8,
+    "taskMs": 10.9,
+    "layoutMs": 1.1,
+    "roundTripMs": 4188,
+    "landed": {
+     "painted": false,
+     "count": 101
+    },
+    "posted": [
+     {
+      "url": "/api/assistant/queue",
+      "ms": 809
+     },
+     {
+      "url": "/api/assistant/queue",
+      "ms": 3139
+     },
+     {
+      "url": "/api/assistant/queue",
+      "ms": 1822
+     },
+     {
+      "url": "/api/assistant/queue?assistantId=assistant-1",
+      "ms": 473
+     }
+    ]
+   }
+  ],
+  "applyFrame": [
+   {
+    "round": 1,
+    "roundMs": 1806,
+    "applies": [
+     {
+      "name": "applySnapshotDelta",
+      "ms": 315.4,
+      "at": 30518,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     },
+     {
+      "name": "applySnapshot",
+      "ms": 315.5,
+      "at": 30518,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     }
+    ],
+    "longTasks": [
+     319
+    ],
+    "churn": {
+     "added": 599,
+     "removed": 599
+    }
+   },
+   {
+    "round": 2,
+    "roundMs": 2194,
+    "applies": [
+     {
+      "name": "applySnapshotDelta",
+      "ms": 297.6,
+      "at": 36790,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     },
+     {
+      "name": "applySnapshot",
+      "ms": 297.7,
+      "at": 36790,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     }
+    ],
+    "longTasks": [
+     299
+    ],
+    "churn": {
+     "added": 279,
+     "removed": 279
+    }
+   }
+  ],
+  "http": [
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 1940.5,
+    "bytes": 4240467,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/board",
+    "gzip": false,
+    "status": 200,
+    "ms": 49.6,
+    "bytes": 3291508,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/jobs",
+    "gzip": false,
+    "status": 200,
+    "ms": 36.5,
+    "bytes": 1413281,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/assistant",
+    "gzip": false,
+    "status": 200,
+    "ms": 14.8,
+    "bytes": 224048,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/collisions",
+    "gzip": false,
+    "status": 200,
+    "ms": 22,
+    "bytes": 541931,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/deliverables",
+    "gzip": false,
+    "status": 200,
+    "ms": 2186.3,
+    "bytes": 153946,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/config",
+    "gzip": false,
+    "status": 200,
+    "ms": 675.1,
+    "bytes": 72982,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/",
+    "gzip": false,
+    "status": 200,
+    "ms": 26,
+    "bytes": 260620,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": true,
+    "status": 200,
+    "ms": 269.7,
+    "bytes": 4270016,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/board",
+    "gzip": true,
+    "status": 200,
+    "ms": 91.5,
+    "bytes": 3291508,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/jobs",
+    "gzip": true,
+    "status": 200,
+    "ms": 360.3,
+    "bytes": 1413982,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 75.1,
+    "bytes": 4270016,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 70.1,
+    "bytes": 4270016,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 89.1,
+    "bytes": 4270016,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 94.1,
+    "bytes": 4270016,
+    "encoding": "gzip"
+   }
+  ],
+  "parse": [
+   {
+    "bytes": 4264030,
+    "fetchMs": 3863.5,
+    "parseMs": 11.5,
+    "projects": 132
+   },
+   {
+    "bytes": 4264964,
+    "fetchMs": 2001.5,
+    "parseMs": 9.1,
+    "projects": 132
+   },
+   {
+    "bytes": 4264911,
+    "fetchMs": 325.6,
+    "parseMs": 19.1,
+    "projects": 132
+   },
+   {
+    "bytes": 4264911,
+    "fetchMs": 271.2,
+    "parseMs": 11.2,
+    "projects": 132
+   }
+  ],
+  "boot": {
+   "navMs": 6547,
+   "firstSectionAt": 6420,
+   "paints": [
+    {
+     "name": "first-paint",
+     "at": 2560
+    },
+    {
+     "name": "first-contentful-paint",
+     "at": 2560
+    }
+   ],
+   "requestCount": 157
+  },
+  "loop": null,
+  "idle": [
+   {
+    "round": 1,
+    "longTasks": [],
+    "frames": {
+     "count": 49,
+     "types": {
+      "job": 1,
+      "row": 48
+     },
+     "bytes": 249633
+    },
+    "applies": [],
+    "churn": {
+     "added": 65,
+     "removed": 61
+    }
+   },
+   {
+    "round": 2,
+    "longTasks": [],
+    "frames": {
+     "count": 6,
+     "types": {
+      "row": 5,
+      "job": 1
+     },
+     "bytes": 23538
+    },
+    "applies": [],
+    "churn": {
+     "added": 35,
+     "removed": 35
+    }
+   }
+  ]
+ },
+ "run_2": {
+  "file": "loop-head-2.json",
+  "viewport_label_written": {
+   "width": 1440,
+   "height": 1000
+  },
+  "viewport_applied": "1440x900 (page.viewportSize(); domBoot.innerHeight 900)",
+  "errors": [
+   {
+    "name": "rowExpand",
+    "error": "row is not visible after scrolling it into view"
+   },
+   {
+    "name": "queueEdit",
+    "error": "no box for #as-queue details.as-qadd > summary"
+   }
+  ],
+  "settleRows": 706,
+  "domBoot": {
+   "nodes": 17833,
+   "rowsInDom": 0,
+   "rowsInViewport": 0,
+   "projectsInDom": 132,
+   "projectsInState": 132,
+   "rowsInState": 706,
+   "expandedProjects": 0,
+   "expandedRows": 0,
+   "jobCardsInDom": 7,
+   "detailsInDom": 0,
+   "consoleLines": 0,
+   "scrollHeight": 9857,
+   "innerHeight": 900
+  },
+  "folds": {
+   "closed": {
+    "nodes": 18364,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 9893,
+    "innerHeight": 900
+   },
+   "oneOpen": {
+    "nodes": 18859,
+    "rowsInDom": 14,
+    "rowsInViewport": 3,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 1,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 12319,
+    "innerHeight": 900
+   },
+   "allOpen": {
+    "nodes": 20677,
+    "rowsInDom": 15,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 132,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 1102,
+    "scrollHeight": 41429,
+    "innerHeight": 900
+   },
+   "allOpenAfterRepaint": {
+    "nodes": 20677,
+    "rowsInDom": 15,
+    "rowsInViewport": 5,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 132,
+    "expandedRows": 0,
+    "jobCardsInDom": 7,
+    "detailsInDom": 0,
+    "consoleLines": 1102,
+    "scrollHeight": 41429,
+    "innerHeight": 900
+   },
+   "afterReload": {
+    "nodes": 17379,
+    "rowsInDom": 17,
+    "rowsInViewport": 0,
+    "projectsInDom": 132,
+    "projectsInState": 132,
+    "rowsInState": 706,
+    "expandedProjects": 131,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 38845,
+    "innerHeight": 900
+   }
+  },
+  "renderAll": [
+   3199.5,
+   3030.1,
+   3106.5
+  ],
+  "rowExpand_phase": [],
+  "tabSwitch": [
+   {
+    "round": 1,
+    "to": "queue",
+    "ms": 11.6,
+    "taskMs": 9.3,
+    "layoutMs": 1.8
+   },
+   {
+    "round": 2,
+    "to": "chat",
+    "ms": 8.4,
+    "taskMs": 7.4,
+    "layoutMs": 1.6
+   },
+   {
+    "round": 3,
+    "to": "queue",
+    "ms": 15.7,
+    "taskMs": 8.6,
+    "layoutMs": 1.5
+   },
+   {
+    "round": "back",
+    "to": "assistant-1",
+    "ms": 9.4,
+    "taskMs": 14.5,
+    "layoutMs": 3.2
+   }
+  ],
+  "queueEdit": [],
+  "applyFrame": [
+   {
+    "round": 1,
+    "roundMs": 8674,
+    "applies": [
+     {
+      "name": "applySnapshotDelta",
+      "ms": 297.1,
+      "at": 37676,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     },
+     {
+      "name": "applySnapshot",
+      "ms": 297.1,
+      "at": 37676,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     }
+    ],
+    "longTasks": [
+     301
+    ],
+    "churn": {
+     "added": 588,
+     "removed": 588
+    }
+   },
+   {
+    "round": 2,
+    "roundMs": 5601,
+    "applies": [
+     {
+      "name": "applySnapshotDelta",
+      "ms": 281.8,
+      "at": 47323,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     },
+     {
+      "name": "applySnapshot",
+      "ms": 281.8,
+      "at": 47323,
+      "added": 0,
+      "removed": 0,
+      "delta": true
+     }
+    ],
+    "longTasks": [
+     283
+    ],
+    "churn": {
+     "added": 192,
+     "removed": 192
+    }
+   }
+  ],
+  "http": [
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 5958.9,
+    "bytes": 4295923,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/board",
+    "gzip": false,
+    "status": 200,
+    "ms": 90.9,
+    "bytes": 3322954,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/jobs",
+    "gzip": false,
+    "status": 200,
+    "ms": 79.8,
+    "bytes": 1430913,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/assistant",
+    "gzip": false,
+    "status": 200,
+    "ms": 15.5,
+    "bytes": 224214,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/collisions",
+    "gzip": false,
+    "status": 200,
+    "ms": 15.8,
+    "bytes": 541931,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/deliverables",
+    "gzip": false,
+    "status": 200,
+    "ms": 76.6,
+    "bytes": 153946,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/config",
+    "gzip": false,
+    "status": 200,
+    "ms": 53.6,
+    "bytes": 72982,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/",
+    "gzip": false,
+    "status": 200,
+    "ms": 232.8,
+    "bytes": 260620,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": true,
+    "status": 200,
+    "ms": 1446.9,
+    "bytes": 4306145,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/board",
+    "gzip": true,
+    "status": 200,
+    "ms": 44.4,
+    "bytes": 3322954,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/jobs",
+    "gzip": true,
+    "status": 200,
+    "ms": 72.9,
+    "bytes": 1430914,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 7297.4,
+    "bytes": 4306145,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 2249.5,
+    "bytes": 4306144,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 1811.6,
+    "bytes": 4306144,
+    "encoding": "gzip"
+   },
+   {
+    "route": "/api/state",
+    "gzip": false,
+    "status": 200,
+    "ms": 10461.5,
+    "bytes": 4306144,
+    "encoding": "gzip"
+   }
+  ],
+  "parse": [
+   {
+    "bytes": 4297601,
+    "fetchMs": 12111.2,
+    "parseMs": 10,
+    "projects": 132
+   },
+   {
+    "bytes": 4297429,
+    "fetchMs": 7121.6,
+    "parseMs": 7,
+    "projects": 132
+   },
+   {
+    "bytes": 4297453,
+    "fetchMs": 218,
+    "parseMs": 8.4,
+    "projects": 132
+   },
+   {
+    "bytes": 4297453,
+    "fetchMs": 1082.7,
+    "parseMs": 7.4,
+    "projects": 132
+   }
+  ],
+  "boot": {
+   "navMs": 6808,
+   "firstSectionAt": 6657,
+   "paints": [
+    {
+     "name": "first-paint",
+     "at": 1136
+    },
+    {
+     "name": "first-contentful-paint",
+     "at": 1136
+    }
+   ],
+   "requestCount": 161
+  },
+  "loop": null,
+  "idle": [
+   {
+    "round": 1,
+    "longTasks": [],
+    "frames": {
+     "count": 1,
+     "types": {
+      "row": 1
+     },
+     "bytes": 5090
+    },
+    "applies": [],
+    "churn": {
+     "added": 96,
+     "removed": 64
+    }
+   },
+   {
+    "round": 2,
+    "longTasks": [],
+    "frames": {
+     "count": 3,
+     "types": {
+      "row": 3
+     },
+     "bytes": 11186
+    },
+    "applies": [],
+    "churn": {
+     "added": 387,
+     "removed": 387
+    }
+   }
+  ]
+ },
+ "row_expand_by_the_instruments_method": {
+  "base": "http://127.0.0.1:7401",
+  "viewportSize": {
+   "width": 1440,
+   "height": 900
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 12,
+    "ms": 17.3,
+    "layoutMs": 7.4,
+    "taskMs": 20.7,
+    "inside": [
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 9411,
+      "ms": 9.2
+     },
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 6669,
+      "ms": 0.9
+     },
+     {
+      "fn": "",
+      "url": "/board-scaffold.js?v=948dc704650a",
+      "line": 3954,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 9034,
+      "ms": 0.2
+     }
+    ],
+    "opened": true,
+    "detailRows": 0,
+    "key": "agent-worktree-gui::."
+   },
+   {
+    "round": 2,
+    "setup": {
+     "round": 2,
+     "setup": "closed",
+     "key": "agent-worktree-gui::.",
+     "stillOpen": 0
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 7,
+    "ms": 12,
+    "layoutMs": 3.2,
+    "taskMs": 11,
+    "inside": [
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 9411,
+      "ms": 4.2
+     },
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 6669,
+      "ms": 1
+     },
+     {
+      "fn": "",
+      "url": "/board-scaffold.js?v=948dc704650a",
+      "line": 3954,
+      "ms": 0.6
+     },
+     {
+      "fn": "",
+      "url": "/board/console-rows.js?v=948dc704650a",
+      "line": 1394,
+      "ms": 0.1
+     }
+    ],
+    "opened": true,
+    "detailRows": 0,
+    "key": "agent-worktree-gui::."
+   },
+   {
+    "round": 3,
+    "setup": {
+     "round": 3,
+     "setup": "closed",
+     "key": "agent-worktree-gui::.",
+     "stillOpen": 0
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 4,
+    "ms": 9.1,
+    "layoutMs": 2.5,
+    "taskMs": 9.3,
+    "inside": [
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 9411,
+      "ms": 3.5
+     },
+     {
+      "fn": "",
+      "url": "/app.js?v=948dc704650a",
+      "line": 6669,
+      "ms": 0.8
+     },
+     {
+      "fn": "",
+      "url": "/board-scaffold.js?v=948dc704650a",
+      "line": 3954,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "/board/console-rows.js?v=948dc704650a",
+      "line": 1394,
+      "ms": 0
+     }
+    ],
+    "opened": true,
+    "detailRows": 0,
+    "key": "agent-worktree-gui::."
+   }
+  ],
+  "band": {
+   "rowsDrawn": 24,
+   "inView": 0,
+   "expandedProjects": 132,
+   "firstRowY": 1095,
+   "firstTbodyTop": 410,
+   "gapFromTbodyTop": 685,
+   "scrollY": 268,
+   "scrollHeight": 41412
+  },
+  "errors": [],
+  "inner": {
+   "w": 1440,
+   "h": 900
+  },
+  "big": {
+   "name": "agent-worktree-gui",
+   "n": 70
+  },
+  "oneOpen": {
+   "rows": 15,
+   "inView": 4
+  },
+  "bandAfterScroll": {
+   "scrollY": 1800,
+   "rowsDrawn": 39,
+   "inView": 15,
+   "firstRowY": -437
+  }
+ },
+ "frame_build_attempt": {
+  "settle": {
+   "idleReads": 0,
+   "at": "2026-12-21T22:36:05.795Z"
+  },
+  "cold": {
+   "ms": 97.2,
+   "bytes": 2520037,
+   "status": 200
+  },
+  "warm": {
+   "ms": 783.3,
+   "bytes": 2661243,
+   "status": 200
+  },
+  "concurrent": {
+   "samples": 74,
+   "p50": 3.5,
+   "max": 1165.4,
+   "over100": 2,
+   "over1000": 1
+  },
+  "profile": {
+   "totalMs": 4067,
+   "byBucket": {
+    "idle": 2031,
+    "app": 1572,
+    "other": 446,
+    "program": 12,
+    "fs-builtin": 5
+   },
+   "top": [
+    {
+     "ms": 2031,
+     "fn": "(idle)",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 278,
+     "fn": "panelTrees",
+     "url": "server.js",
+     "line": 4923
+    },
+    {
+     "ms": 261,
+     "fn": "panelTrees",
+     "url": "server.js",
+     "line": 4923
+    },
+    {
+     "ms": 148,
+     "fn": "(anonymous)",
+     "url": "lib/initiatives.js",
+     "line": 684
+    },
+    {
+     "ms": 110,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 106,
+     "fn": "normCollisionPath",
+     "url": "lib/collision-detect.js",
+     "line": 314
+    },
+    {
+     "ms": 88,
+     "fn": "readFileUtf8",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 71,
+     "fn": "normPathKey",
+     "url": "server.js",
+     "line": 4814
+    },
+    {
+     "ms": 67,
+     "fn": "normPathKey",
+     "url": "server.js",
+     "line": 4814
+    },
+    {
+     "ms": 58,
+     "fn": "(garbage collector)",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 37,
+     "fn": "trees",
+     "url": "lib/todos.js",
+     "line": 377
+    },
+    {
+     "ms": 30,
+     "fn": "writev",
+     "url": "",
+     "line": 0
+    }
+   ]
+  },
+  "note": "partial board (2,520,037 B cold): the settle never reached an idle read, so this is not a frame at 132 projects / 706 rows and no build timing is quoted from it"
+ }
+}
