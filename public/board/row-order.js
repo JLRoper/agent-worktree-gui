@@ -392,6 +392,11 @@ function reorder(name) {
     (el) => (state.movedRows.has(el.dataset.key) ? "flash" : "flash-idle"),
   );
   state.movedRows.clear();
+  // The rank moved rows this pass, so the row height the spacers are built from is measured again: a table whose
+  // visible rows changed height has a spacer that is now the wrong size. The window's own list is NOT rewritten here -
+  // it belongs to the paint (renderProjectRows), which is the only path that knows the order the whole table is in,
+  // and a list built from the slots on screen would put the band at the top of a table the reader has scrolled past.
+  if (typeof rowWindowMeasure === "function") rowWindowMeasure(name);
   restoreCardSelection(heldSelection);
 }
 
@@ -581,11 +586,13 @@ function placeRow(project, row, { flash = false } = {}) {
   const holder = document.createElement("tbody");
   holder.innerHTML = rowHtml(row);
   const newTr = holder.firstElementChild;
-  // A row that is not drawn is not built: the chart may hold it below its top N, and focus mode holds back every row
-  // whose tree has no live panel (public/app.js's focusHidesRow). The state, the chips and the agents still know the
-  // row (they always did; only the drawing is narrowed), and a newer activity can have changed either answer since the
-  // last paint - so the row has to leave the DOM here rather than wait for the next full rebuild of the project.
-  if (tableHidesRow(row)) {
+  // A row that is not drawn is not built: the chart may hold it below its top N, focus mode holds back every row whose
+  // tree has no live panel (public/app.js's focusHidesRow), and the viewport window holds back every row nobody can
+  // see (public/board/row-window.js). The state, the chips and the agents still know the row (they always did; only
+  // the drawing is narrowed), and a newer activity can have changed either answer since the last paint - so the row
+  // has to leave the DOM here rather than wait for the next full rebuild of the project.
+  const windowHides = typeof rowWindowHides === "function" && rowWindowHides(project, key);
+  if (tableHidesRow(row) || windowHides) {
     const gone = state.rowEls.get(key);
     if (gone) {
       state.detailEls.get(key)?.remove();
@@ -749,6 +756,67 @@ function removeRow(project, p) {
   scheduleColumnFit(state.tbodyEls.get(project)?.closest("table"));
 }
 
+// ---- the frame's builder: the rows one project's table is drawn with -----------------------------------------
+// THE WINDOW (queue row 1342). The order the rank and the grouping hand this path is the WHOLE table's; what is
+// BUILT is the slice of it the viewport covers plus the overscan, with two spacer rows standing for the rest
+// (public/board/row-window.js). The order is still the whole table's: the rank, the folds, the grouping, the chips and
+// the counters all read it, and a scroll mounts the next rows in without a rebuild.
+//
+// `plan` is rowWindowPlan's answer. The builder reads the window module through `typeof` because a vm harness can load
+// this file on its own, and a page without the module draws the whole table exactly as it did before the window
+// existed - the plan fallback renderProjectRows builds for that case covers every key and carries no spacers.
+function projectRowNode(key) {
+  if (typeof rowWindowBuildRow === "function") return rowWindowBuildRow(key);
+  const row = state.rows.get(key);
+  if (!row) return null;
+  const holder = document.createElement("tbody");
+  holder.innerHTML = rowHtml(row);
+  return holder.firstElementChild || null;
+}
+
+function buildProjectRows(name, plan, tbody) {
+  const frag = document.createDocumentFragment();
+  const built = [];
+  if (!plan) return { frag, built };
+  const gapOf = (where, height) => (typeof rowWindowGapOf === "function" ? rowWindowGapOf(tbody, where, height) : null);
+  const above = gapOf("above", plan.above);
+  if (above) frag.appendChild(above);
+  for (const k of plan.keys) {
+    const row = state.rows.get(k);
+    if (!row) continue;
+    const tr = projectRowNode(k);
+    if (!tr) continue;
+    frag.appendChild(tr);
+    // An open confirmation belongs to its row, and this path rebuilds the rows: carry the live node over so the
+    // question survives the repaint (and does not come back at the top of the table).
+    const confirmEl = state.confirmEls.get(k);
+    if (confirmEl) frag.appendChild(confirmEl);
+    const kindEl = typeof kindConfirmEls !== "undefined" && kindConfirmEls.get(k);
+    if (kindEl) frag.appendChild(kindEl);
+    let dEl = null;
+    if (rowDrawsOpen(k)) {
+      const held = state.detailEls.get(k);
+      if (held) {
+        // A parked detail (its row scrolled out of the window and back) carries the reader's cards, drafts and scroll
+        // books already: it goes back on the page rather than being built again.
+        dEl = held;
+      } else {
+        const h2 = document.createElement("tbody");
+        h2.innerHTML = detailHtml(row);
+        dEl = h2.firstElementChild;
+        // A detail hangs under its row, so it hides with the row's group; saying so here keeps it right even
+        // before syncChildGroups() gets its pass over the rebuilt table.
+        if (dEl) markUnder(dEl, k);
+      }
+      if (dEl) frag.appendChild(dEl);
+    }
+    built.push({ key: k, tr, dEl });
+  }
+  const below = gapOf("below", plan.below);
+  if (below) frag.appendChild(below);
+  return { frag, built };
+}
+
 // Paint one project's rows into its (possibly just replaced) tbody.
 function renderProjectRows(name, { typing = null } = {}) {
   const tbody = state.tbodyEls.get(name);
@@ -790,8 +858,8 @@ function renderProjectRows(name, { typing = null } = {}) {
   // projects that was ~110 invisible rows and most of the render cost of a snapshot. Focus mode force-expands a
   // project that holds a live row, so the fold this reads is the one the section is drawn with.
   const expanded = projectDrawsOpen(name);
-  const frag = document.createDocumentFragment();
-  const built = [];
+  let frag = document.createDocumentFragment();
+  let built = [];
   // Stabilized: while a row of this project is open, the rows keep the order they are already in on screen (a row
   // that is genuinely new goes last). Only the painting order changes - the ranking is still there for when the
   // reader closes everything.
@@ -811,14 +879,18 @@ function renderProjectRows(name, { typing = null } = {}) {
   // replaces it) exactly as it is held by an open row: the keys on screen are the keys that were painted, and the same
   // rows come back in the same slots.
   const heldOrder = (typeof rowOrderHold === "function" && rowOrderHold()) || (stabilizeOn() && projectHasOpenRow(name));
-  if (heldOrder && prevRowKeys.length) {
+  // The previous ORDER, not the previous nodes: the table holds one viewport's rows now (public/board/row-window.js),
+  // so `prevRowKeys` is the band and taking the held set from it would put the band at the top of a table the reader
+  // has scrolled past. The window's own list is the whole order the last paint worked from, and that is what is held.
+  const prevOrderKeys = (typeof rowWindowKeys === "function" && rowWindowKeys(name)) || prevRowKeys;
+  if (heldOrder && prevOrderKeys.length) {
     // THE SET, not only the sequence. The rank decides which rows are drawn at all (the chart's top N), and a cached row
     // has no verdict to rank with, so taking the set from the rank is what made a fully read board draw a different ten
     // rows than the cached paint had. While the hold is on, the painted keys ARE the drawn set, in their painted slots;
     // a row that is genuinely new goes last, and a row that has left the board is simply not in the map.
     const byKey = new Map(rowsInOrder.map((r) => [keyOf(name, r.path), r]));
-    const painted = prevRowKeys.map((k) => byKey.get(k)).filter(Boolean);
-    const paintedKeys = new Set(prevRowKeys);
+    const painted = prevOrderKeys.map((k) => byKey.get(k)).filter(Boolean);
+    const paintedKeys = new Set(prevOrderKeys);
     const arrivals = rowsInOrder.filter((r) => !paintedKeys.has(keyOf(name, r.path)));
     rowsInOrder = [...painted, ...arrivals];
   }
@@ -827,30 +899,15 @@ function renderProjectRows(name, { typing = null } = {}) {
     // sits directly under its parent, and everything else keeps the rank's order.
     const tree = childTreeOf(name);
     const order = nestRowKeys(tree.parentOf, rowsInOrder.map((r) => keyOf(name, r.path)));
-    const byKey = new Map(rowsInOrder.map((r) => [keyOf(name, r.path), r]));
-    for (const k of order) {
-      const row = byKey.get(k);
-      if (!row) continue;
-      const holder = document.createElement("tbody");
-      holder.innerHTML = rowHtml(row);
-      const tr = holder.firstElementChild;
-      frag.appendChild(tr);
-      // An open confirmation belongs to its row, and this path rebuilds every row: carry the live node
-      // over so the question survives the repaint (and does not come back at the top of the table).
-      const confirmEl = state.confirmEls.get(k);
-      if (confirmEl) frag.appendChild(confirmEl);
-      let dEl = null;
-      if (rowDrawsOpen(k)) {
-        const h2 = document.createElement("tbody");
-        h2.innerHTML = detailHtml(row);
-        dEl = h2.firstElementChild;
-        // A detail hangs under its row, so it hides with the row's group; saying so here keeps it right even
-        // before syncChildGroups() gets its pass over the rebuilt table.
-        if (dEl) markUnder(dEl, k);
-        frag.appendChild(dEl);
-      }
-      built.push({ key: k, tr, dEl });
-    }
+    // What is built is the slice of that order the viewport covers (see buildProjectRows above).
+    const plan =
+      typeof rowWindowPlan === "function"
+        ? rowWindowPlan(name, order)
+        : { total: order.length, drawn: order, start: 0, end: order.length, above: 0, below: 0, keys: order, rowH: 0 };
+    const made = buildProjectRows(name, plan, tbody);
+    frag = made.frag;
+    built = made.built;
+    if (typeof setRowWindow === "function") setRowWindow(name, plan, order);
   }
   // One swap: the old rows leave as the new ones arrive, so the document never lays out half-built.
   beginDomMove();
@@ -864,6 +921,9 @@ function renderProjectRows(name, { typing = null } = {}) {
     endDomMove();
     // Nothing of this project's is on screen any more, so its confirmation is gone with it.
     for (const k of [...state.confirmEls.keys()]) if (state.rows.get(k)?.project === name) state.confirmEls.delete(k);
+    // A folded project has no rows to window: the book goes with them, so a single-row repaint of this project spends
+    // nothing on markup and the reopened section paints its own window.
+    if (typeof clearRowWindow === "function") clearRowWindow(name);
     // The header is still on screen and its rows are not: measure it anyway, so opening the project later does not
     // start from the percentage fallback.
     fitColumns(tbody.closest("table"));
@@ -929,4 +989,10 @@ function renderProjectRows(name, { typing = null } = {}) {
   if (typeof paintRowChipPops === "function") paintRowChipPops(name);
   // The section follows its rows: kept while one of them is, hidden otherwise (a no-op while the mode is off).
   paintFocusSection(name);
+  // The frame drew its window from the geometry that was on the page while it built, and a pass that rebuilds several
+  // projects builds later tables against heights the earlier ones had not written yet. So the row height is read off
+  // the rows that just landed, and one frame re-plans every table: a band that did not move answers false and costs
+  // one comparison per key, and a band that did move mounts the few rows the new geometry reached.
+  if (typeof rowWindowMeasure === "function") rowWindowMeasure(name);
+  if (typeof scheduleRowWindowSweep === "function") scheduleRowWindowSweep();
 }
