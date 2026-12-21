@@ -17,11 +17,11 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v3.43.10 — 2026-12-21 · 4 commits
 
-[`603cd29`](https://github.com/JLRoper/agent-worktree-gui/commit/603cd2936a2b403fc1e50e129f0617d5e5429125) · [compare v3.43.9...v3.43.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.9...v3.43.10)
+[`dc5f9f5`](https://github.com/JLRoper/agent-worktree-gui/commit/dc5f9f54413dd1c861518d079362da9d1020dbdb) · [compare v3.43.9...v3.43.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.9...v3.43.10)
 
 ### Performance
 
-- perf(snapshot): the write path commits the text the read after it answers (row 1358) ([`00671bd`](https://github.com/JLRoper/agent-worktree-gui/commit/00671bd491243c1ce96cb19d9b7df1042191a5ff))
+- perf(snapshot): the write path commits the text the read after it answers (row 1358) ([`b4cd053`](https://github.com/JLRoper/agent-worktree-gui/commit/b4cd053c64a0ac247488079e813fb70f8ba76773))
 
 ### Docs & tests
 
@@ -29,8 +29,8 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ### Other
 
-- tools: the state read after a save priced on both arms (row 1358) ([`fd92c0d`](https://github.com/JLRoper/agent-worktree-gui/commit/fd92c0d567bb3c78a08b20529733c25e53135ee3))
-- chore: 3.43.10 - the version this landing carries ([`603cd29`](https://github.com/JLRoper/agent-worktree-gui/commit/603cd2936a2b403fc1e50e129f0617d5e5429125))
+- tools: the state read after a save priced on both arms (row 1358) ([`f326cdc`](https://github.com/JLRoper/agent-worktree-gui/commit/f326cdc3f603dc3f0a2b79ab916be9b8dac5e224))
+- chore: 3.43.10 - the version this landing carries ([`dc5f9f5`](https://github.com/JLRoper/agent-worktree-gui/commit/dc5f9f54413dd1c861518d079362da9d1020dbdb))
 
 ## v3.43.9 — 2026-12-21 · 6 commits
 
