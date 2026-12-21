@@ -1,0 +1,1456 @@
+{
+ "version": "3.41.2",
+ "commit": "2f41efc6",
+ "measured": "2026-12-21T06:36:27.933Z",
+ "sandbox": {
+  "base": "http://127.0.0.1:7391",
+  "viewport": {
+   "width": 1440,
+   "height": 1000
+  },
+  "projects": 131,
+  "rows": 770
+ },
+ "http": [
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 1543.2,
+   "bytes": 5414576,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/board",
+   "gzip": false,
+   "status": 200,
+   "ms": 2588,
+   "bytes": 4260418,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/jobs",
+   "gzip": false,
+   "status": 200,
+   "ms": 41,
+   "bytes": 1763627,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/assistant",
+   "gzip": false,
+   "status": 200,
+   "ms": 14.6,
+   "bytes": 221560,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/collisions",
+   "gzip": false,
+   "status": 200,
+   "ms": 16.2,
+   "bytes": 571297,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/deliverables",
+   "gzip": false,
+   "status": 200,
+   "ms": 32.3,
+   "bytes": 152026,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/config",
+   "gzip": false,
+   "status": 200,
+   "ms": 4.4,
+   "bytes": 70887,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/",
+   "gzip": false,
+   "status": 200,
+   "ms": 16.3,
+   "bytes": 259027,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": true,
+   "status": 200,
+   "ms": 193.4,
+   "bytes": 5414524,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/board",
+   "gzip": true,
+   "status": 200,
+   "ms": 64,
+   "bytes": 4260080,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/jobs",
+   "gzip": true,
+   "status": 200,
+   "ms": 67.7,
+   "bytes": 1763627,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 124.1,
+   "bytes": 5414524,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 121.7,
+   "bytes": 5414524,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 102.3,
+   "bytes": 5414524,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 130.6,
+   "bytes": 5414524,
+   "encoding": "gzip"
+  }
+ ],
+ "frame": {
+  "state_bytes": 4476903,
+  "board_bytes": 3375387,
+  "state_bytes_late": 5406162,
+  "diff": {
+   "bytes": {
+    "first": 4511213,
+    "second": 4550325
+   },
+   "leaves": {
+    "first": 121190,
+    "second": 122476,
+    "changed": 3046
+   },
+   "changedLeafBytes": 59021,
+   "changedShareOfFrame": 1.3,
+   "changedByTopLevel": {
+    "projects": 1708,
+    "jobs": 802,
+    "stats": 312,
+    "assistant": 94,
+    "remoteWrites": 20,
+    "turnLatencyPool": 2,
+    "generatedAt": 1,
+    "treeList": 1,
+    "spawn": 1
+   },
+   "gapMs": 6000
+  }
+ },
+ "build": {
+  "construction": {
+   "n": 52,
+   "median": 889,
+   "max": 1657
+  },
+  "serialization": {
+   "n": 7,
+   "median": 846,
+   "max": 1073
+  },
+  "cold_read_ms": 1292.5,
+  "cold_bytes": 4336120,
+  "warm_read_ms": 68.2,
+  "concurrent_poll": {
+   "samples": 65,
+   "p50": 3.3,
+   "max": 1158.9,
+   "over100": 5,
+   "over1000": 1
+  },
+  "profile": {
+   "totalMs": 4988,
+   "byBucket": {
+    "idle": 1692,
+    "other": 1970,
+    "app": 1280,
+    "program": 27,
+    "fs-builtin": 18
+   },
+   "top": [
+    {
+     "ms": 1692,
+     "fn": "(idle)",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 418,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 404,
+     "fn": "panelTrees",
+     "url": "server.js",
+     "line": 4584
+    },
+    {
+     "ms": 350,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 244,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 183,
+     "fn": "holdIsLiveStatus",
+     "url": "lib/assistant/queue-read.js",
+     "line": 67
+    },
+    {
+     "ms": 178,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 134,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 125,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 114,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 107,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 98,
+     "fn": "normPathKey",
+     "url": "server.js",
+     "line": 4475
+    },
+    {
+     "ms": 72,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 59,
+     "fn": "normCollisionPath",
+     "url": "lib/collision-detect.js",
+     "line": 314
+    }
+   ]
+  }
+ },
+ "loop": {
+  "snapshot": {
+   "generation": 14450,
+   "textMisses": 45,
+   "invalidations": 14450,
+   "lastBuildMs": 1153
+  },
+  "loopLag": {
+   "maxMs": 2242,
+   "maxMs1m": 1463,
+   "maxMs10m": 2209,
+   "stalls": 164
+  },
+  "scanQueue": {
+   "spawns": 4034,
+   "completed": 1221,
+   "inFlight": 1,
+   "size": 2
+  }
+ },
+ "boot": {
+  "navMs": 2325,
+  "firstSectionAt": 2172,
+  "paints": [
+   {
+    "name": "first-paint",
+    "at": 172
+   },
+   {
+    "name": "first-contentful-paint",
+    "at": 172
+   }
+  ],
+  "apiTiming": [
+   {
+    "url": "/api/deliverables",
+    "start": 388,
+    "dur": 325,
+    "bytes": 22943
+   },
+   {
+    "url": "/api/clarify/history?cards=1",
+    "start": 389,
+    "dur": 286,
+    "bytes": 2599
+   },
+   {
+    "url": "/api/collisions/history?limit=1",
+    "start": 389,
+    "dur": 286,
+    "bytes": 1358
+   },
+   {
+    "url": "/api/permissions/history?limit=1",
+    "start": 389,
+    "dur": 33,
+    "bytes": 1535
+   },
+   {
+    "url": "/api/pipelines",
+    "start": 391,
+    "dur": 465,
+    "bytes": 14290
+   },
+   {
+    "url": "/api/assistant/pipeline-catalogue",
+    "start": 391,
+    "dur": 465,
+    "bytes": 14282
+   },
+   {
+    "url": "/api/changelog",
+    "start": 391,
+    "dur": 540,
+    "bytes": 1569
+   },
+   {
+    "url": "/api/settings/prompt-budget",
+    "start": 391,
+    "dur": 540,
+    "bytes": 2030
+   },
+   {
+    "url": "/api/subagents",
+    "start": 395,
+    "dur": 528,
+    "bytes": 313
+   },
+   {
+    "url": "/api/models",
+    "start": 395,
+    "dur": 537,
+    "bytes": 1875
+   },
+   {
+    "url": "/api/config",
+    "start": 396,
+    "dur": 542,
+    "bytes": 7248
+   },
+   {
+    "url": "/api/assistant/element",
+    "start": 458,
+    "dur": 480,
+    "bytes": 7631
+   },
+   {
+    "url": "/api/build?since=3.41.2",
+    "start": 459,
+    "dur": 480,
+    "bytes": 8277
+   },
+   {
+    "url": "/api/open-file",
+    "start": 959,
+    "dur": 719,
+    "bytes": 423
+   }
+  ],
+  "requestCount": 154,
+  "longTasks": [
+   66,
+   483,
+   67,
+   412,
+   88,
+   342
+  ],
+  "applies": [
+   {
+    "name": "applySnapshotDelta",
+    "ms": 332.3,
+    "at": 4547,
+    "added": 0,
+    "removed": 0,
+    "delta": true
+   },
+   {
+    "name": "applySnapshot",
+    "ms": 332.3,
+    "at": 4547,
+    "added": 0,
+    "removed": 0,
+    "delta": true
+   }
+  ]
+ },
+ "dom": {
+  "closed": {
+   "nodes": 20173,
+   "rowsInDom": 0,
+   "rowsInViewport": 0,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 770,
+   "expandedProjects": 0,
+   "expandedRows": 0,
+   "jobCardsInDom": 15,
+   "detailsInDom": 0,
+   "consoleLines": 125,
+   "scrollHeight": 9700,
+   "innerHeight": 900
+  },
+  "oneOpen": {
+   "nodes": 23781,
+   "rowsInDom": 92,
+   "rowsInViewport": 3,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 770,
+   "expandedProjects": 1,
+   "expandedRows": 0,
+   "jobCardsInDom": 15,
+   "detailsInDom": 0,
+   "consoleLines": 125,
+   "scrollHeight": 13949,
+   "innerHeight": 900
+  },
+  "allOpen": {
+   "nodes": 50165,
+   "rowsInDom": 622,
+   "rowsInViewport": 5,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 770,
+   "expandedProjects": 131,
+   "expandedRows": 0,
+   "jobCardsInDom": 15,
+   "detailsInDom": 0,
+   "consoleLines": 1232,
+   "scrollHeight": 56574,
+   "innerHeight": 900
+  },
+  "allOpenAfterRepaint": {
+   "nodes": 50151,
+   "rowsInDom": 622,
+   "rowsInViewport": 5,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 770,
+   "expandedProjects": 131,
+   "expandedRows": 0,
+   "jobCardsInDom": 15,
+   "detailsInDom": 0,
+   "consoleLines": 1232,
+   "scrollHeight": 56574,
+   "innerHeight": 900
+  },
+  "afterReload": {
+   "nodes": 44900,
+   "rowsInDom": 530,
+   "rowsInViewport": 5,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 770,
+   "expandedProjects": 130,
+   "expandedRows": 0,
+   "jobCardsInDom": 15,
+   "detailsInDom": 0,
+   "consoleLines": 125,
+   "scrollHeight": 52325,
+   "innerHeight": 900
+  }
+ },
+ "renderAll": [
+  5567.4,
+  5000.9,
+  5606.1
+ ],
+ "clicks": {
+  "rowExpand": [
+   {
+    "round": 1,
+    "ms": 157,
+    "taskMs": 195.2,
+    "layoutMs": 66,
+    "opened": true
+   },
+   {
+    "round": 2,
+    "ms": null,
+    "taskMs": null,
+    "layoutMs": null,
+    "opened": null
+   },
+   {
+    "round": 2,
+    "ms": 80.2,
+    "taskMs": 93.8,
+    "layoutMs": 11.1,
+    "opened": true
+   },
+   {
+    "round": 3,
+    "ms": null,
+    "taskMs": null,
+    "layoutMs": null,
+    "opened": null
+   },
+   {
+    "round": 3,
+    "ms": 92.8,
+    "taskMs": 108.1,
+    "layoutMs": 12.1,
+    "opened": true
+   }
+  ],
+  "tabSwitch": [
+   {
+    "round": 1,
+    "to": "queue",
+    "ms": 117.6,
+    "taskMs": 108.4,
+    "layoutMs": 69.1
+   },
+   {
+    "round": 2,
+    "to": "chat",
+    "ms": 45.7,
+    "taskMs": 27.9,
+    "layoutMs": 12.8
+   },
+   {
+    "round": 3,
+    "to": "queue",
+    "ms": 69.7,
+    "taskMs": 58.1,
+    "layoutMs": 24.6
+   },
+   {
+    "round": "back",
+    "to": "assistant-1",
+    "ms": 54.1,
+    "taskMs": 49.1,
+    "layoutMs": 18.7
+   }
+  ],
+  "queueEdit": [
+   {
+    "step": "form open",
+    "ms": 31.3,
+    "taskMs": 26.3,
+    "layoutMs": 7.1,
+    "roundTripMs": null
+   },
+   {
+    "step": "save",
+    "ms": 28.1,
+    "taskMs": 23.2,
+    "layoutMs": 2.7,
+    "roundTripMs": 4316
+   }
+  ],
+  "scroll": [
+   {
+    "round": 1,
+    "ms": 2.2,
+    "taskMs": 37.9,
+    "longTasks": [
+     74,
+     105,
+     59,
+     63,
+     63,
+     70
+    ],
+    "gaps": [
+     41,
+     26,
+     28,
+     43,
+     47,
+     26,
+     27,
+     26,
+     30,
+     26,
+     101,
+     68,
+     28,
+     61,
+     40,
+     35,
+     26,
+     52,
+     30,
+     28,
+     33,
+     42,
+     25,
+     29,
+     45,
+     32,
+     38,
+     31,
+     31,
+     59,
+     35,
+     36,
+     28,
+     32,
+     23,
+     21,
+     77,
+     30,
+     23,
+     25,
+     42,
+     54,
+     23,
+     920
+    ]
+   },
+   {
+    "round": 2,
+    "ms": 35,
+    "taskMs": 95.8,
+    "longTasks": [
+     53,
+     70,
+     101,
+     125,
+     52,
+     94,
+     68,
+     64,
+     85,
+     57,
+     54,
+     52,
+     110,
+     55,
+     105,
+     141,
+     51,
+     51,
+     71,
+     61,
+     78,
+     54,
+     59,
+     105,
+     63,
+     72,
+     84,
+     63,
+     50,
+     334,
+     95,
+     80,
+     79
+    ],
+    "gaps": [
+     79,
+     65,
+     70,
+     66,
+     173,
+     84,
+     85,
+     84,
+     41,
+     82,
+     52,
+     83,
+     51,
+     53,
+     52,
+     45,
+     69,
+     115,
+     73,
+     170,
+     103,
+     51,
+     54,
+     79,
+     70,
+     77,
+     64,
+     46,
+     58,
+     138,
+     87,
+     64,
+     111,
+     55,
+     62,
+     408,
+     76,
+     78,
+     134,
+     65,
+     37,
+     38,
+     28,
+     29,
+     30,
+     29,
+     45,
+     47
+    ]
+   },
+   {
+    "round": 3,
+    "ms": 512.7,
+    "taskMs": 9.8,
+    "longTasks": [
+     79,
+     65,
+     121,
+     56,
+     56,
+     92,
+     65
+    ],
+    "gaps": [
+     45,
+     45,
+     63,
+     151,
+     55,
+     54,
+     29,
+     28,
+     22,
+     28,
+     30,
+     29,
+     44,
+     36,
+     25,
+     27,
+     22,
+     26,
+     23,
+     31,
+     36,
+     42,
+     44,
+     37,
+     100,
+     47,
+     37,
+     27,
+     25,
+     34,
+     48,
+     26,
+     39,
+     26,
+     66,
+     42,
+     35,
+     34,
+     23
+    ]
+   }
+  ]
+ },
+ "idle": [
+  {
+   "timers": [
+    {
+     "name": "() => {\r\n        if (document.hidden) re",
+     "ms": 5000,
+     "calls": 3,
+     "totalMs": 61.1,
+     "maxMs": 24.1
+    },
+    {
+     "name": "() => {\r\n  // A hidden tab has nothing t",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 23.5,
+     "maxMs": 2.3
+    },
+    {
+     "name": "tickApprovals",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 11.1,
+     "maxMs": 1
+    },
+    {
+     "name": "tickLiveClocks",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 7.4,
+     "maxMs": 0.7
+    },
+    {
+     "name": "sweepThinking",
+     "ms": 500,
+     "calls": 31,
+     "totalMs": 7,
+     "maxMs": 0.4
+    },
+    {
+     "name": "sweepThinkLids",
+     "ms": 1200,
+     "calls": 13,
+     "totalMs": 6.2,
+     "maxMs": 0.8
+    },
+    {
+     "name": "() => {\r\n  for (const grp of placedNodes",
+     "ms": 3000,
+     "calls": 5,
+     "totalMs": 2.6,
+     "maxMs": 2
+    },
+    {
+     "name": "() => {\r\n  for (const pre of placedNodes",
+     "ms": 400,
+     "calls": 38,
+     "totalMs": 1.6,
+     "maxMs": 0.2
+    },
+    {
+     "name": "refreshSubagentRoster",
+     "ms": 5000,
+     "calls": 3,
+     "totalMs": 1.2,
+     "maxMs": 0.5
+    },
+    {
+     "name": "() => {\r\n    clarifyHistoryHookStream();",
+     "ms": 4000,
+     "calls": 3,
+     "totalMs": 1,
+     "maxMs": 0.4
+    },
+    {
+     "name": "() => {\n        if (document.hidden) ret",
+     "ms": 5000,
+     "calls": 3,
+     "totalMs": 0.8,
+     "maxMs": 0.3
+    },
+    {
+     "name": "tickQuestionClocks",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 0.6,
+     "maxMs": 0.2
+    },
+    {
+     "name": "() => {\r\n    collisionHistoryHookStream(",
+     "ms": 4000,
+     "calls": 3,
+     "totalMs": 0.5,
+     "maxMs": 0.3
+    },
+    {
+     "name": "() => {\r\n    permissionsHistoryHookStrea",
+     "ms": 4000,
+     "calls": 3,
+     "totalMs": 0.4,
+     "maxMs": 0.2
+    },
+    {
+     "name": "applyPendingFocus",
+     "ms": 250,
+     "calls": 60,
+     "totalMs": 0.3,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintWatchClocks",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 0.2,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => reportVisibility()",
+     "ms": 3000,
+     "calls": 5,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => reportVisibility({ force: Date.now",
+     "ms": 5000,
+     "calls": 3,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    const view = state.assistan",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n  if (state.paused) return;\r\n  ",
+     "ms": 30000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "deliverPollTick",
+     "ms": 60000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "() => {\r\n    if (!state.assistantOpen) r",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "() => void check()",
+     "ms": 30000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ],
+   "timerTotalMs": 125.8,
+   "longTasks": [
+    110,
+    77
+   ],
+   "frameGaps": [
+    24,
+    27,
+    113,
+    84,
+    22
+   ],
+   "fetches": 10,
+   "churn": {
+    "added": 507,
+    "removed": 507
+   },
+   "frames": 41
+  },
+  {
+   "timers": [
+    {
+     "name": "() => {\r\n        if (document.hidden) re",
+     "ms": 5000,
+     "calls": 4,
+     "totalMs": 79.8,
+     "maxMs": 24.1
+    },
+    {
+     "name": "() => {\r\n  // A hidden tab has nothing t",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 36.4,
+     "maxMs": 2.3
+    },
+    {
+     "name": "tickApprovals",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 16.5,
+     "maxMs": 1
+    },
+    {
+     "name": "tickLiveClocks",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 12.3,
+     "maxMs": 0.8
+    },
+    {
+     "name": "sweepThinking",
+     "ms": 500,
+     "calls": 47,
+     "totalMs": 10.4,
+     "maxMs": 0.4
+    },
+    {
+     "name": "sweepThinkLids",
+     "ms": 1200,
+     "calls": 20,
+     "totalMs": 9.5,
+     "maxMs": 0.8
+    },
+    {
+     "name": "() => {\r\n  for (const grp of placedNodes",
+     "ms": 3000,
+     "calls": 7,
+     "totalMs": 2.8,
+     "maxMs": 2
+    },
+    {
+     "name": "() => {\r\n  for (const pre of placedNodes",
+     "ms": 400,
+     "calls": 58,
+     "totalMs": 2.2,
+     "maxMs": 0.2
+    },
+    {
+     "name": "() => {\r\n    clarifyHistoryHookStream();",
+     "ms": 4000,
+     "calls": 5,
+     "totalMs": 1.7,
+     "maxMs": 0.4
+    },
+    {
+     "name": "refreshSubagentRoster",
+     "ms": 5000,
+     "calls": 4,
+     "totalMs": 1.5,
+     "maxMs": 0.5
+    },
+    {
+     "name": "() => {\n        if (document.hidden) ret",
+     "ms": 5000,
+     "calls": 4,
+     "totalMs": 1,
+     "maxMs": 0.3
+    },
+    {
+     "name": "() => {\r\n    collisionHistoryHookStream(",
+     "ms": 4000,
+     "calls": 5,
+     "totalMs": 0.8,
+     "maxMs": 0.3
+    },
+    {
+     "name": "applyPendingFocus",
+     "ms": 250,
+     "calls": 92,
+     "totalMs": 0.6,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    permissionsHistoryHookStrea",
+     "ms": 4000,
+     "calls": 5,
+     "totalMs": 0.6,
+     "maxMs": 0.2
+    },
+    {
+     "name": "tickQuestionClocks",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 0.6,
+     "maxMs": 0.2
+    },
+    {
+     "name": "paintWatchClocks",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 0.2,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => reportVisibility()",
+     "ms": 3000,
+     "calls": 7,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => reportVisibility({ force: Date.now",
+     "ms": 5000,
+     "calls": 4,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    const view = state.assistan",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n  if (state.paused) return;\r\n  ",
+     "ms": 30000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "deliverPollTick",
+     "ms": 60000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "() => {\r\n    if (!state.assistantOpen) r",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "() => void check()",
+     "ms": 30000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ],
+   "timerTotalMs": 177.2,
+   "longTasks": [
+    254
+   ],
+   "frameGaps": [
+    260,
+    20,
+    33
+   ],
+   "fetches": 8,
+   "churn": {
+    "added": 31,
+    "removed": 31
+   },
+   "frames": 4
+  }
+ ],
+ "idleTrace": {
+  "tasks": [
+   {
+    "ms": 236.8,
+    "from": 24675979050,
+    "inside": [
+     {
+      "fn": "",
+      "url": "/core/sse.js?v=452ac5e9afa5",
+      "line": 375,
+      "ms": 116
+     },
+     {
+      "fn": "",
+      "url": "/core/sse.js?v=452ac5e9afa5",
+      "line": 375,
+      "ms": 113.9
+     }
+    ]
+   },
+   {
+    "ms": 123.5,
+    "from": 24679982434,
+    "inside": [
+     {
+      "fn": "",
+      "url": "/core/sse.js?v=452ac5e9afa5",
+      "line": 375,
+      "ms": 120.9
+     }
+    ]
+   }
+  ],
+  "totalTasks": 12128
+ },
+ "applyFrame": [
+  {
+   "round": 1,
+   "roundMs": 2190,
+   "applies": [
+    {
+     "name": "applySnapshot",
+     "ms": 179.4,
+     "at": 26469,
+     "added": 0,
+     "removed": 0,
+     "delta": false
+    }
+   ],
+   "longTasks": [
+    {
+     "start": 24577,
+     "dur": 164
+    },
+    {
+     "start": 26290,
+     "dur": 182
+    },
+    {
+     "start": 28726,
+     "dur": 102
+    }
+   ],
+   "frames": [
+    {
+     "type": "job",
+     "bytes": 7267,
+     "at": 24575,
+     "delta": null
+    },
+    {
+     "type": "job",
+     "bytes": 32004,
+     "at": 24663,
+     "delta": null
+    },
+    {
+     "type": "job",
+     "bytes": 32288,
+     "at": 24740,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6167,
+     "at": 28359,
+     "delta": null
+    },
+    {
+     "type": "job",
+     "bytes": 9882,
+     "at": 28720,
+     "delta": null
+    },
+    {
+     "type": "job",
+     "bytes": 32290,
+     "at": 28827,
+     "delta": null
+    }
+   ],
+   "churn": {
+    "added": 555,
+    "removed": 555
+   },
+   "dom": {
+    "nodes": 20176,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 131,
+    "projectsInState": 131,
+    "rowsInState": 770,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 15,
+    "detailsInDom": 0,
+    "consoleLines": 125,
+    "scrollHeight": 9700,
+    "innerHeight": 900
+   }
+  },
+  {
+   "round": 2,
+   "roundMs": 1365,
+   "applies": [
+    {
+     "name": "applySnapshot",
+     "ms": 212.8,
+     "at": 31880,
+     "added": 0,
+     "removed": 0,
+     "delta": false
+    }
+   ],
+   "longTasks": [
+    {
+     "start": 31667,
+     "dur": 216
+    },
+    {
+     "start": 32736,
+     "dur": 210
+    }
+   ],
+   "frames": [
+    {
+     "type": "job",
+     "bytes": 32063,
+     "at": 32833,
+     "delta": null
+    },
+    {
+     "type": "job",
+     "bytes": 32290,
+     "at": 32946,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3805,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4011,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5562,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5393,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7770,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6037,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5487,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5615,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7704,
+     "at": 34050,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5611,
+     "at": 34051,
+     "delta": null
+    }
+   ],
+   "churn": {
+    "added": 433,
+    "removed": 433
+   },
+   "dom": {
+    "nodes": 20173,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 131,
+    "projectsInState": 131,
+    "rowsInState": 770,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 15,
+    "detailsInDom": 0,
+    "consoleLines": 125,
+    "scrollHeight": 9700,
+    "innerHeight": 900
+   }
+  }
+ ],
+ "parse": [
+  {
+   "bytes": 5406162,
+   "fetchMs": 1925.7,
+   "parseMs": 10.5,
+   "projects": 131
+  },
+  {
+   "bytes": 5405920,
+   "fetchMs": 105.3,
+   "parseMs": 10.5,
+   "projects": 131
+  },
+  {
+   "bytes": 5405920,
+   "fetchMs": 236.1,
+   "parseMs": 8.6,
+   "projects": 131
+  },
+  {
+   "bytes": 5405920,
+   "fetchMs": 118.1,
+   "parseMs": 9.1,
+   "projects": 131
+  }
+ ],
+ "stream15s": {
+  "board": {
+   "n": 1,
+   "bytes": 4255586
+  },
+  "snapshot": {
+   "n": 1,
+   "bytes": 1674689
+  },
+  "job": {
+   "n": 8,
+   "bytes": 278988
+  },
+  "jobline": {
+   "n": 55,
+   "bytes": 21301
+  },
+  "heartbeat": {
+   "n": 3,
+   "bytes": 23589
+  }
+ }
+}
