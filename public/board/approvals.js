@@ -1080,7 +1080,10 @@ function tickApprovals() {
   // another tab or by the bulk press has to leave the count on this clock too.
   paintReviewChip();
 }
-setInterval(tickApprovals, 1000);
+// THE CLOCK IS THE PAGE'S, NOT THIS FILE'S (row 1344). tickApprovals is one of the tasks public/app.js registers on
+// public/core/panel-clock.js, inside the same 1 s tick as the board's own clocks: a second interval here would be a
+// second callback for the same second, and the approvals count would still be right. This file starts no timer at
+// all now, which is also why test/approvals-tick-guard.test.js can load it with a setInterval stub and nothing else.
 
 // A background repaint can replace the button between the press and the release, and a click is only delivered
 // when both land on the same node - so a parked run that keeps emitting events made its own approval buttons

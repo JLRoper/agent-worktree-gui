@@ -536,7 +536,6 @@ const state = {
   hot: { key: null, sig: "", on: null },
   projects: new Map(),
   // Handle for the board-reorder clock, which the settings row can re-arm at another cadence.
-  reorderTimer: null,
   // The card a jump just landed on, so the highlight survives the repaint a running card gets on every
   // job event (a class added to the node is gone the moment the node is replaced).
   jumpThread: null,
@@ -2473,11 +2472,14 @@ function tickLiveClocks() {
   }
 }
 
-setInterval(tickLiveClocks, 1000);
+// The clocks do not own an interval: they are three of the page's one clock's tasks (public/core/panel-clock.js,
+// registered at the bottom of this file), so the live clocks, the second hand and the question countdowns run inside
+// ONE callback a second instead of three.
 
 // A block the reader has open keeps its stored output current while its turn runs, and settles once when the turn
-// ends. Only open blocks are asked for, and ensureToolStore's own throttle bounds the requests.
-setInterval(() => {
+// ends. Only open blocks are asked for, and ensureToolStore's own throttle bounds the requests. This is a 3 s task on
+// the page's one clock (public/core/panel-clock.js), not an interval of its own.
+function refreshOpenBlocks() {
   for (const grp of placedNodes(".tgrp")) {
     const bodyEl = grp.querySelector(".tgrp-body");
     if (!bodyEl || bodyEl.hidden) continue;
@@ -2487,7 +2489,7 @@ setInterval(() => {
     const tools = grp.dataset.filter ? [grp.dataset.filter] : burstStoreTools(lines);
     for (const tool of tools) void ensureToolStore(turnId, tool, grp);
   }
-}, 3000);
+}
 
 // ---- the agent's own question (the `clarify` tool) ---------------------------------------
 // Same place as an approval — under the console of the turn that is parked on it — but a different
@@ -4010,8 +4012,8 @@ state.subConsoleReads = state.subConsoleReads || new Map();
 // so the position cannot ride on the element the way holdScrolls() carries it.
 state.subConsoleTop = state.subConsoleTop || new Map();
 
-// 5s: one small request for the whole board, and well inside the time it takes to read a card.
-setInterval(refreshSubagentRoster, 5000);
+// 5s: one small request for the whole board, and well inside the time it takes to read a card. Registered on the
+// page's one clock at the bottom of this file (public/core/panel-clock.js).
 
 // A card with thinking on reads its turns from the store: once for a finished turn, and again every few seconds while
 // one is still running (the store is the only live source - the stream's copy is a preview, and not delivered here).
@@ -4032,7 +4034,10 @@ function sweepThinking() {
     }
   }
 }
-setInterval(sweepThinking, 500);
+// ON THE PAGE'S ONE CLOCK, AT 1 s. It used to run every 500 ms, twice as fast as the 1000 ms staleness test inside it:
+// the extra tick could never make a read. The settle read it also carries now happens once, when the terminal line
+// arrives (public/board/job-line.js settleThoughts), and this task is the backstop for a page that missed it.
+// Registered at the bottom of this file (public/core/panel-clock.js).
 
 // A thinking row is a button: Enter and Space open and close it exactly like a press on it.
 document.addEventListener("keydown", (e) => {
@@ -5285,8 +5290,10 @@ for (const ev of ["wheel", "mousedown", "keydown", "touchstart"]) {
 
 // Cards for agents owned by a worktree are painted by the row-detail renderer, not by
 // renderConversation/renderJobs, so a one-shot focus after a render is the wrong shape: a spawn can
-// repaint through any of several paths. A cheap watch re-applies the caret while the target stands.
-setInterval(applyPendingFocus, 250);
+// repaint through any of several paths. NO POLL ANY MORE: every path that rebuilds the card applies the target
+// itself - renderConversation and renderJobs do, fillAgentSlots does since row 1344, and a spawn's own landing
+// retries at 0, 120 and 400 ms - so the caret is put back by the event that took it away, and a 250 ms watch of
+// the whole document is a tax on every click for a question nobody asked.
 document.addEventListener("wheel", endFollowOnScroll, { passive: true });
 document.addEventListener("scroll", endFollowOnScroll, { passive: true, capture: true });
 document.addEventListener("touchmove", endFollowOnScroll, { passive: true });
@@ -5571,6 +5578,7 @@ function fillAgentSlots(root, reuse) {
   // across the move. A project repaint re-places every card in the row, and with three live agents that was every
   // console hopping to the top on each repaint — one agent's event, every other agent's console.
   const heldSelection = reuse && reuse.size ? captureCardSelection() : null;
+  let built = 0;
   for (const slot of [...root.querySelectorAll("[data-agent-slot]")]) {
     const thread = slot.dataset.agentSlot;
     const card = reuse?.get(thread);
@@ -5585,6 +5593,7 @@ function fillAgentSlots(root, reuse) {
       slot.remove();
       continue;
     }
+    built += 1;
     const holder = document.createElement("div");
     holder.innerHTML = conversationHtml(conv);
     const fresh = holder.firstElementChild;
@@ -5602,6 +5611,11 @@ function fillAgentSlots(root, reuse) {
     } else slot.remove();
   }
   if (heldSelection && heldSelection.length) restoreCardSelection(heldSelection);
+  // A SPAWN'S TARGET CAN BE A CARD THIS RENDERER BUILT. This is the one repaint path that does not go through
+  // renderConversation or renderJobs, and it used to be the reason a 250 ms interval re-applied the pending focus
+  // (row 1344): a rebuilt node is a fresh reply box, and the caret has to be put back into it here, by the event
+  // that took it away, not by a poll of the whole document.
+  if (built) applyPendingFocus();
 }
 
 // ---- the row's face is drawn in public/board-scaffold.js; this file keeps the write -----------------------------
@@ -9265,7 +9279,7 @@ document.addEventListener(
 // And only boxes that GREW since this pass last looked: one that did not cannot have left its reader behind, so a
 // still page pays a comparison per box and no layout at all. The measured 60 calls and 44.7 ms a streaming window
 // spent here were this pass measuring boxes that had not moved.
-setInterval(() => {
+function sweepConsolePins() {
   for (const pre of placedNodes("pre.job-out")) {
     const grewSince = pre._sweepGrow !== pre._grow;
     pre._sweepGrow = pre._grow;
@@ -9284,7 +9298,12 @@ setInterval(() => {
     if (pre._chipDirty) paintToBottom(pre);
   }
   for (const box of placedNodes(".sub-console")) stickSubConsole(box);
-}, 400);
+}
+// THE ONE INTERVAL public/app.js KEEPS. It is the console pin sweep and 400 ms is its own measurement, not a
+// round number: it is the cadence the scroll path was tuned at (rows 1342 and 1343 froze it), so it does not ride
+// the page clock in public/core/panel-clock.js, which ticks once a second. Everything else the page did on a timer
+// is a task on that clock.
+setInterval(sweepConsolePins, 400);
 
 // A wheel up is the reader leaving the bottom on purpose; coming back down re-pins in the scroll handler. The rule
 // itself is public/core/turn-own-send.js's, so "a wheel up ends the tail" is the same answer on every console.
@@ -9645,7 +9664,7 @@ function paintStreamSpark(eps) {
 
 // ---- end the rate's history
 
-setInterval(() => {
+function paintSecondHand() {
   // A hidden tab has nothing to repaint: timers keep firing there, and the work (plus the layout
   // each repaint forces) is what made coming back to the tab feel like a freeze.
   if (document.hidden) return;
@@ -9747,9 +9766,9 @@ setInterval(() => {
     if (frameEl && frameStampOf(state.frame).text !== (frameEl.dataset.frameStamp || "")) paintConfigLine();
   }
   paintStreamSpark(eps);
-}, 1000);
+}
 
-setInterval(() => {
+function tickAntiEntropy() {
   if (state.paused) return;
   // The Gateway tab's bridge row is re-read on THIS clock, never a timer of its own: the pid behind the dot can
   // die while the tab is open, and a reader watching a bridge start should see it go green without a reload. Only
@@ -9773,7 +9792,7 @@ setInterval(() => {
   // until the turn settles.
   const liveTurn = [...state.jobs.values()].some((j) => turnLive(j));
   if (shouldResync && !(liveTurn && state.es?.readyState === 1)) void resync({ automatic: true });
-}, 30000);
+}
 
 // A folder whose projects are all closed shows nothing but their titles, so a reorder there is easy to
 // miss and no row event is arriving to trigger one — check it on a clock instead. Folders holding an open
@@ -9793,17 +9812,20 @@ function reorderSeconds() {
 }
 
 function startReorderClock() {
-  clearInterval(state.reorderTimer);
+  // A task on the page's one clock, at the reader's own period (public/core/panel-clock.js). It used to be an
+  // interval of its own, restarted by a clearInterval; a re-register is the same move and the clock keeps one entry
+  // in the task queue a second. The period is a whole number of seconds in the setting, so it is expressible here.
+  wtClock.remove("reorder");
   const every = reorderSeconds();
-  state.reorderTimer = every > 0
-    ? setInterval(() => {
-        if (document.hidden) return;
-        // Every liveness ranking - rows, their projects, their folders and the agent cards - advances on this
-        // same clock, never on an event: each order is recomputed a tick at a time, and this is the only place
-        // any of them moves.
-        tickLivenessRanks();
-      }, every * 1000)
-    : null;
+  if (every > 0) {
+    wtClock.add("reorder", every * 1000, () => {
+      if (document.hidden) return;
+      // Every liveness ranking - rows, their projects, their folders and the agent cards - advances on this
+      // same clock, never on an event: each order is recomputed a tick at a time, and this is the only place
+      // any of them moves.
+      tickLivenessRanks();
+    });
+  }
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -10466,7 +10488,7 @@ if (deliverBtn) deliverBtn.dataset.wired = "1";
 })();
 paintDeliverBadge(); // the label a screen reader reads before the first response lands
 void deliverFetch({ quiet: true });
-setInterval(deliverPollTick, DELIVER_POLL_MS);
+// On the page's one clock at DELIVER_POLL_MS (public/core/panel-clock.js), registered at the bottom of this file.
 
 // A HIDDEN PAGE POLLS NOTHING, on purpose: a background board is not an inbox, and deliverPollTick returns early
 // there. That leaves exactly one window in which every list on this page - the header popover that is already open, a
@@ -12769,8 +12791,8 @@ initQLook();
 initConRowSpace();
 // The command card's seven numbers, on :root, before the first console is drawn.
 initCommandCardLook();
-// The question countdowns move on their own; nothing else in the panel needs a 1s clock.
-setInterval(tickQuestionClocks, 1000);
+// The question countdowns move on their own, inside the page clock's single tick with the live clocks and the
+// second hand (clockTick below, registered on public/core/panel-clock.js).
 applyGreyFlash(greyFlashOn());
 if ($("stabilize-reorder")) $("stabilize-reorder").checked = stabilizeOn();
 applyContrast(contrastSetting(), { save: false });
@@ -12905,11 +12927,42 @@ function startVisibilityReporting() {
   window.addEventListener("resize", () => { visibleKey = ""; nudge(); });
   // Sampled often, sent rarely: a stable list is posted when it changes and as a 15s heartbeat (the server believes
   // a report for 45s, so a closed tab stops pinning the fleet after a few missed beats).
-  setInterval(() => reportVisibility(), 3000);
-  setInterval(() => reportVisibility({ force: Date.now() - visibleSentAt > 15000 }), 5000);
+  wtClock.add("visible-sample", 3000, () => reportVisibility());
+  wtClock.add("visible-heartbeat", 5000, () => reportVisibility({ force: Date.now() - visibleSentAt > 15000 }));
 }
 
 startVisibilityReporting();
+
+// ---- THE PAGE'S ONE CLOCK ---------------------------------------------------------------------------------------
+// Every periodic piece of work this page does is ONE task on public/core/panel-clock.js: a single 1000 ms heartbeat
+// in the browser, and a task becomes due at its own period. Before row 1344 this file registered thirteen intervals of
+// its own, and the audit on row 1341 counted twenty-three timers spending 126 ms of callback time in an 8 s window.
+//
+// The clocks are handled in ONE tick. tickLiveClocks ran on one interval, the second hand (ages, live pulses, the
+// status bar) on another and the question countdowns on a third, three callbacks a second doing the same kind of work
+// on the same document; clockTick below runs all four of them in one.
+//
+// The two fast ones are gone rather than moved: the 250 ms focus applier is deleted (every path that rebuilds a card
+// applies the pending target itself) and the 500 ms thinking sweeper is a 1 s task now, which is the only cadence its
+// own 1000 ms staleness test could ever use.
+//
+// What is NOT here, and why: the 400 ms console pin sweep above keeps its own interval because its cadence is the
+// scroll path's; the pane and popup timers live in their own modules and only run while their pane is open.
+function clockTick() {
+  tickLiveClocks(); // the run clocks and the gateway wait ages in the console
+  paintSecondHand(); // ages, live pulses, the turn heads and the status bar
+  tickApprovals(); // the approvals dock's countdown (public/board/approvals.js, which no longer starts a timer)
+  tickQuestionClocks(); // the clarify countdowns, and the answer going away at the deadline
+}
+
+wtClock.add("clocks", 1000, clockTick);
+wtClock.add("thinking", 1000, sweepThinking);
+wtClock.add("blocks", 3000, refreshOpenBlocks);
+wtClock.add("roster", 5000, refreshSubagentRoster);
+wtClock.add("resync", 30000, tickAntiEntropy);
+wtClock.add("deliver-poll", DELIVER_POLL_MS, deliverPollTick);
+// The reorder clock is registered by startReorderClock(), which the boot below calls: its period is the reader's own
+// setting, and a changed setting re-registers the same task.
 
 (async function boot() {
   try {
