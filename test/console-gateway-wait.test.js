@@ -21,7 +21,13 @@ const fmtSeconds = (s) => {
 
 const waitRegion = sliceRegion(consoleSource(), "gateway wait line"); // public/board/console.js and its cuts
 const lineHtmlSrc = sliceBetween(consoleSource(), "function lineHtml(l, live = \"\", cls = \"\") {", "\nfunction burstGroups(");
-const clockSrc = sliceBetween(readSource("public/app.js"), "function tickLiveClocks() {", "\nsetInterval(tickLiveClocks");
+// The slice is the FUNCTION, not the registration beside it: the clocks are tasks on the page's one clock now
+// (public/core/panel-clock.js, row 1344), so an end marker naming the interval that used to follow it would be a
+// test failing on a line that no longer exists. The function body is what this file drives.
+// The slice runs from the function to the next top-level declaration after it, so it is the function body whatever
+// sits between them: the clocks are tasks on the page's one clock now (public/core/panel-clock.js, row 1344), and an
+// end marker naming the interval that used to follow tickLiveClocks was a test failing on a line that no longer exists.
+const clockSrc = sliceBetween(readSource("public/app.js"), "function tickLiveClocks() {", "\nfunction refreshOpenBlocks() {");
 
 // The page's own functions, with the clock held still: `now` is the only thing a test moves.
 function page(now, silent = 20) {

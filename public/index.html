@@ -1476,6 +1476,11 @@
        helpers from its own top-level code and runs its boot wiring the moment it loads. The extracted modules
        are listed in dependency order (see .agentboard/refactor-research/frontend-app-js.md §5). -->
   <script src="/core/dom-format.js"></script>
+  <!-- The page's ONE clock (public/core/panel-clock.js, row 1344): a single 1 s heartbeat that the clocks, the
+       polls and the sweeps register a period on, instead of an interval each. It declares only and starts no timer
+       until the first task registers, and it sits before every script that registers one (app.js, and
+       board/approvals.js whose tickApprovals is a task app.js registers). -->
+  <script src="/core/panel-clock.js"></script>
   <!-- The per-repo bug list's page half (public/board/bugs.js): the open count on each project's header, the Bugs bar
        under it with its severity-then-age order, the entry that expands to its repro and links, the status control and
        the one promotion (the queue's own add form, pre-filled, with the row id written back on the entry). It declares
