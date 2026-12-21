@@ -42,6 +42,7 @@ import {
   walkSize,
 } from "../lib/paths.js";
 import { Jobs, LIVE_JOB_STATUS } from "../lib/jobs.js";
+import { SESSION_SPEND_FILE, SessionSpendStore } from "../lib/session-usage.js";
 import { configureRepo } from "../tools/panel-testkit.mjs";
 
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), "wtgui-paths-"));
@@ -173,6 +174,9 @@ test("every state file lands under the data directory", () => {
     descriptionsFile: "descriptions.json",
     labelsFile: "labels.json",
     modelPricingFile: "model-prices.json",
+    // The spend of every session on a card, kept per session id so a cleaned-up one still carries its figure
+    // (queue row 1337: lib/jobs.js writes it, so lib/paths.js has to name it).
+    sessionSpendFile: "session-spend.json",
     pushGuardFile: "push-guard.json",
     restartFile: "restart.json",
     gatewayRestartLog: "gateway-restart.log",
@@ -258,6 +262,60 @@ test("no code builds a state path from the checkout or from a literal logs/ fold
     }
   }
   assert.deepEqual(offenders, [], "state paths are lib/paths.js's job");
+});
+
+// ---- the spend store, named where it is written -------------------------------------------------
+// Queue row 1337: lib/jobs.js built `session-spend.json` beside the job store while lib/paths.js derived no such key,
+// so the file the retention sweep rewrote was a file the paths module could not name. The drift guard above is what
+// found it; these two are what proves the two halves agree on ONE path, and that a reader holding only lib/paths.js
+// still opens the file the sweep wrote. The store keeps the only record of a cleaned-up session's spend, so a
+// disagreement between the two is not a wrong total: it is a total that silently empties.
+test("the spend store the retention sweep writes is the file lib/paths.js derives", () => {
+  const root = tmp();
+  try {
+    const jobsFile = path.join(root, "state", "jobs.json");
+    const derived = statePaths({ jobsFile });
+    assert.equal(derived.sessionSpendFile, path.join(root, "state", "session-spend.json"));
+    assert.equal(path.basename(derived.sessionSpendFile), SESSION_SPEND_FILE, "the name the store itself carries");
+    const jobs = new Jobs({ config: { jobsFile }, onEvent: () => {}, onLog: () => {} });
+    assert.equal(jobs.sessionSpendFile, derived.sessionSpendFile, "the job store holds the derived path rather than a second spelling of it");
+    // The sweep answers the file it worked on; that answer is the path the paths module names.
+    assert.equal(jobs.sweepSessionSpend({ now: Date.now() }).file, derived.sessionSpendFile);
+    // ...and the file a settled turn actually creates is that one, not a sibling nobody derives.
+    jobs.sessionSpend.record({ assistant: "assistant-3", cardId: 1337, thread: "wtgui-row-1337", sessionId: "sess-1", usd: 0.25 });
+    jobs.sessionSpend.flush();
+    assert.ok(existsSync(derived.sessionSpendFile), `the store wrote ${derived.sessionSpendFile}`);
+    // Two rules the derivation must not cost: a bare Jobs (a test, a tool) still names no file, so nothing there writes
+    // the panel's own state folder; and an explicit key still wins, which is how a sandbox points at its own store.
+    assert.equal(new Jobs({ config: {}, onEvent: () => {}, onLog: () => {} }).sessionSpendFile, null);
+    assert.equal(statePaths({ jobsFile, sessionSpendFile: path.join(root, "elsewhere", "spend.json") }).sessionSpendFile, path.join(root, "elsewhere", "spend.json"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a store loaded through the derived path reads what the sweep wrote", () => {
+  const root = tmp();
+  try {
+    const jobsFile = path.join(root, "state", "jobs.json");
+    const jobs = new Jobs({ config: { jobsFile }, onEvent: () => {}, onLog: () => {} });
+    jobs.sessionSpend.record({ assistant: "assistant-3", cardId: 1337, thread: "wtgui-row-1337", sessionId: "sess-1", usd: 0.25 });
+    jobs.sessionSpend.flush();
+    // The sweep is the thing that rewrites the file, so it runs between the write and the read. A recent entry whose
+    // card is closed is kept, so this pass changes nothing and the read below is of what the writer left.
+    const swept = jobs.sweepSessionSpend({ now: Date.now() });
+    assert.deepEqual([swept.in, swept.dropped], [1, 0]);
+    // A reader that knows only lib/paths.js: no Jobs, no config, no second spelling of the file name.
+    const reader = new SessionSpendStore({ file: statePaths({ jobsFile }).sessionSpendFile, flushMs: 0 });
+    const got = [...reader.snapshot().values()];
+    assert.equal(got.length, 1, "the sweep's file is the file the paths module named");
+    assert.equal(got[0].sessionId, "sess-1");
+    assert.equal(got[0].cardId, "assistant-3:1337");
+    assert.equal(got[0].usd, 0.25);
+    reader.dispose();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("no derived path is inside the checkout it was resolved from", () => {
