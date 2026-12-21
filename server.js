@@ -29,7 +29,7 @@ import { createSnapshotCache, createSnapshotFile } from "./lib/snapshot-cache.js
 import { createReadCache } from "./lib/read-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
 // (lib/snapshot-delta.js). The first frame of a connection is unchanged - board, then the full snapshot.
-import { snapshotDelta, snapshotBaseline, snapshotRowPrints, rowFingerprint } from "./lib/snapshot-delta.js";
+import { snapshotDelta, snapshotBaseline, snapshotRowPrints, rowFingerprint, createStateSequence } from "./lib/snapshot-delta.js";
 // Every SSE frame goes out through this: a peer that has stopped reading must not leave frame after frame in the
 // heap (lib/sse-write.js). A stuck client is counted and dropped; EventSource reconnects and takes a fresh board.
 import { writeClientFrame } from "./lib/sse-write.js";
@@ -1570,6 +1570,80 @@ function snapshotTextFresh() {
   return syncTiming.measure("snapshot serialization", () => snapshotCache.text());
 }
 
+// ---- THE POLL'S SEQUENCE, AND THE FRAME THAT CARRIES ONLY WHAT MOVED (queue row 1343) ---------------------------
+//
+// THE HOLE THIS CLOSES. The stream has answered a write with a delta since row 1277, but the read the PAGE makes on
+// its own clock - `/api/state`, called by resync - answered the whole board: 4.45 MB built in 0.6-1.0 s, of which
+// 59,021 of 4,550,325 bytes (1.3 percent) differed from the frame before it, and 846 ms of this process's only
+// thread went on serialising it. A 59 KB delta serialises in about 0.1 ms. So the tick's cost was almost entirely
+// bytes nobody needed, and the fix is not a second protocol: it is a sequence number, which is the one thing a delta
+// needs and a poll did not have.
+//
+// The shapes are the ones already here: `seq` rides every frame this process serves (the stream's push, the stream's
+// attach frame, the poll's answer), and a delta body is exactly what `snapshotDelta` writes, so the page's existing
+// applySnapshotDelta draws it without a line of new code. What is new is the bookkeeping that makes the number mean
+// something: lib/snapshot-delta.js createStateSequence keeps the version at which every unit of the frame last moved.
+const stateSequence = createStateSequence();
+
+// WHAT /api/state ANSWERS (routes/state.js hands the parameters through). `since` is the sequence the reader says it
+// holds; `full` is the reader asking for the frame by name, the way a stream tab asks for the delta by name.
+//
+// CORRECTNESS BEATS BYTES, in the order the row states it:
+//   - a number this sequence cannot read exactly (never issued, from a later process, or behind a drop the tombstone
+//     ring has forgotten) is answered with the FULL frame, never with a guess;
+//   - a delta names every row and project the server no longer has, so the page can drop them (droppedRows,
+//     droppedProjects, droppedJobs travel the same way `snapshotDelta` sends them);
+//   - a full answer is stamped only when the cache holds the CURRENT generation's text, because that text is the
+//     observed object's own serialization. A text from an older generation is still served (it is what the read has
+//     always served, and the refresh behind it lands in seconds) and is stamped with NO sequence, so the client keeps
+//     a number it knows rather than being handed one that would lie about what it holds.
+function stateFrameText({ since = null, full = false } = {}) {
+  const startedAt = process.hrtime.bigint();
+  // THE LEAN ANSWER FIRST, and it is the only one that needs the snapshot OBJECT. A delta is a comparison of states,
+  // so the state has to exist: `snapshot()` builds it when something invalidated the cache since the last build (the
+  // same build the refresh behind a stale read would have paid a moment later), and answers from the cache when the
+  // state has not moved. No full frame is built and no full frame is serialised on this path.
+  if (!full && Number.isFinite(since)) {
+    const snap = snapshot();
+    const observedAt = process.hrtime.bigint();
+    const seq = stateSequence.observe(snap);
+    const observeMs = msSince(observedAt);
+    const delta = stateSequence.since(since, snap);
+    if (delta) {
+      const body = JSON.stringify(delta);
+      logger.debug(
+        `state tick: seq ${seq} from ${since} delta ${(body.length / 1024).toFixed(1)}KB ` +
+          `${delta.rows ? `${delta.rows.length} row(s) ` : ""}${delta.droppedRows ? `${delta.droppedRows.length} drop(s) ` : ""}` +
+          `observe ${Math.round(observeMs)}ms total ${Math.round(msSince(startedAt))}ms`,
+      );
+      return body;
+    }
+  }
+  // THE FULL ANSWER, on the path the read has always had: a text the cache already holds is served, and a cache with
+  // no current text answers the stale-while-revalidate read it always answered. Nothing is built for this frame here.
+  const fresh = snapshotCache.freshText();
+  const text = fresh !== null ? fresh : snapshotText();
+  // The exact stamp: the cache's text at the CURRENT generation was written from the object this sequence observes, so
+  // the number is true. A text from an older generation is served as it always was and carries NO number - the client
+  // keeps a sequence it knows rather than being handed one that would lie about what it holds.
+  let stamped = text;
+  if (fresh !== null) {
+    const observedAt = process.hrtime.bigint();
+    const seq = stateSequence.observe(snapshot());
+    stamped = stampStateSeq(text, seq);
+    logger.debug(
+      `state tick: seq ${seq} from ${since === null ? "none" : since} full ${(stamped.length / 1024).toFixed(1)}KB ` +
+        `observe ${Math.round(msSince(observedAt))}ms total ${Math.round(msSince(startedAt))}ms`,
+    );
+    return stamped;
+  }
+  logger.debug(
+    `state tick: from ${since === null ? "none" : since} full ${(text.length / 1024).toFixed(1)}KB ` +
+      `total ${Math.round(msSince(startedAt))}ms (unstamped: the held text is a frame from an older generation)`,
+  );
+  return stamped;
+}
+
 // THE BOARD FRAME. Projects, their rows, the settings the page draws them with, the tree list and the hosts - and
 // none of the decorators `snapshotBody` applies, which is where the per-row todos, collisions, descriptions and the
 // job, assistant and approval panes come from. Those are the other ~2 MB and none of them is needed to draw a
@@ -1640,6 +1714,14 @@ function boardTextFresh() {
 // was; the baseline is always the current state.
 let lastPushed = null; // { text, bytes, baseline }
 
+// A frame's sequence, cut into text that is already serialised - the same trick (and the same reason) as
+// markCachedFrame in lib/snapshot-cache.js: a marker put through JSON.stringify would mean parsing and re-writing
+// the megabytes this exists to avoid.
+function stampStateSeq(text, seq) {
+  if (typeof text !== "string" || text[0] !== "{") return text;
+  return `{"seq":${seq},${text.slice(1)}`;
+}
+
 // WHAT THE CLIENTS ALREADY HOLD, per row, keyed "project::path" (lib/snapshot-delta.js's own key). A row reaches a
 // tab by three routes - its own `row` frame, a drop, and a snapshot or delta frame - and every one of them records
 // here what the tab was told. A push then skips a row whose print has not moved, so a board being scanned does not
@@ -1702,6 +1784,11 @@ function broadcastSnapshot() {
   // one event loop, on every write. `lastPushed.baseline` is that comparison, taken once when the frame was sent.
   const deltaStartedAt = process.hrtime.bigint();
   const delta = snapshotDelta(lastPushed ? lastPushed.baseline : null, snap, { printOf: clientRowPrints });
+  // THE SEQUENCE THIS PUSH LEAVES EVERY TAB IN (queue row 1343). Every frame the panel serves is numbered, so a tab
+  // that holds this state names it on its next poll: without a number on the push, the poll would have to guess what
+  // the tab already has, which is the whole reason the poll was still sending the frame.
+  const pushSeq = stateSequence.observe(snap);
+  if (delta) delta.seq = pushSeq;
   const deltaMs = msSince(deltaStartedAt);
   // THE DECISION PATH (row 1277), timed like the stringify it replaces the need for. It answers two questions from
   // OBJECTS only - the baseline and the row-print ledger - and never from the frame's text: is there anything to say
@@ -1771,7 +1858,7 @@ function broadcastSnapshot() {
     // below belongs to the deferred one only.
     if (!delta && !res.wagNeedsFull) continue;
     fullTabs += 1;
-    if (!fullFrame) fullFrame = `event: snapshot\ndata: ${text}\n\n`;
+    if (!fullFrame) fullFrame = `event: snapshot\ndata: ${stampStateSeq(text, pushSeq)}\n\n`;
     res.wagNeedsFull = false;
     writeClientFrame(res, fullFrame, { clients, metrics: streamMetrics });
   }
@@ -1799,6 +1886,9 @@ function streamSnapshotFrameFor({ boardBody, board: parsedBoard = null }) {
   const snap = snapshot();
   const baseline = snapshotBaseline(snap);
   const delta = snapshotDelta(board, snap) || { delta: true, generatedAt: snap.generatedAt };
+  // The sequence this attach frame leaves the new tab in (queue row 1343): its first poll names it, so the first
+  // tick after a page load is already a delta instead of the frame it just received.
+  delta.seq = stateSequence.observe(snap);
   const frame = `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: delta })}\n\n`;
   // The baseline the NEXT push is measured against: the state this frame leaves the client in, kept as the text a
   // full frame would have sent. It costs the same stringify a classic attach has always paid (the board bytes are
@@ -3697,7 +3787,15 @@ if (config.dockMode != null) {
 //
 // The state read's handler is built once, above the table: `snapshot` is a function declaration further down this file
 // (hoisted, so this call is safe), and both of the state rows below are handed this one instance.
-const stateRoutes = createStateRoutes({ snapshotText, boardText, sendJsonText, fullReady: () => bootPassFinishedAt > 0 });
+const stateRoutes = createStateRoutes({
+  snapshotText,
+  boardText,
+  sendJsonText,
+  fullReady: () => bootPassFinishedAt > 0,
+  // The tick's answer (queue row 1343): a delta from the sequence the reader names, or the full frame when the
+  // sequence cannot read that number exactly.
+  stateFrame: stateFrameText,
+});
 // The collisions handler is built further down, with the book it reads (the store is created beside the review lane).
 // A `const` here would be in its temporal dead zone at this point in the file, so the row resolves it per request.
 let collisionsHandle = null;

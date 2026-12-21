@@ -525,9 +525,27 @@ function applySnapshotPanes(data) {
   if (typeof paintResetRow === "function") paintResetRow();
 }
 
+// THE SEQUENCE ON A FRAME (queue row 1343). The panel numbers every frame it serves, and this page remembers the
+// number of the state it is holding so the poll can ask for the difference instead of the whole board. A frame
+// without a number (a boot paint from the last process, a board frame, a build before this one) leaves the last number
+// alone: the poll then asks from a state this page really holds, and the server answers the full frame if it cannot
+// name it any more.
+function noteStateSeq(data) {
+  if (!data || !Number.isFinite(data.seq)) return;
+  state.stateSeq = data.seq;
+}
+
+// Ask the next read for the whole frame by name. The reader's escape hatch, and the page's own after a delta it could
+// not apply: with no sequence the poll is answered with the frame instead of a difference measured from a state this
+// page may no longer be drawing (routes/state.js reads ?shape=full).
+function forgetStateSeq() {
+  state.stateSeq = null;
+}
+
 // THE FULL FRAME: a first load, a reconnect, or /api/state's anti-entropy answer. The project list is authoritative
 // about which projects and rows exist, so anything not in it is gone (this is what a delta must never do).
 function applySnapshot(data) {
+  noteStateSeq(data);
   // The stream's push after a first load is a delta (see applySnapshotDelta below): route it before any of the full
   // frame's authority rules can run, because a delta's project list is partial by design.
   if (data && data.delta) return applySnapshotDelta(data);
@@ -644,6 +662,7 @@ function applyJobDelta(jobs, dropped) {
 // say about it). A project this page has never seen arrives with `added: true` and its rows, and the answer is a
 // structural rebuild; everything else lands in place.
 function applySnapshotDelta(data) {
+  noteStateSeq(data);
   const beforeSig = [...state.projects.keys()].sort().join("|");
   // The job pane travels as the cards that moved (lib/snapshot-delta.js), so it is merged through the same
   // `updateJob` a `job` frame uses - never through applyJobSnapshot, which reads its list as "every card there is".
@@ -670,8 +689,13 @@ function applySnapshotDelta(data) {
   }
   for (const entry of data.rows || []) {
     if (!entry || !entry.project || !entry.row) continue;
-    // A row for a project this page was never told about would draw into no section. The next full read carries it.
-    if (!state.projects.has(entry.project)) continue;
+    // A row for a project this page was never told about would draw into no section. The next full read carries it,
+    // and the sequence is forgotten so that read is the FRAME rather than another difference measured from a state
+    // this page is not drawing (queue row 1343).
+    if (!state.projects.has(entry.project)) {
+      forgetStateSeq();
+      continue;
+    }
     queueRow(entry.project, { ...entry.row, project: entry.project }, { flash: false });
     touched.add(entry.project);
   }

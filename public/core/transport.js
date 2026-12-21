@@ -108,7 +108,13 @@ function resync({ automatic = false } = {}) {
 
   async function readSnapshot() {
     try {
-      const r = await apiFetch("/api/state");
+      // THE TICK ASKS FOR WHAT CHANGED (queue row 1343). `state.stateSeq` is the number of the last frame this page
+      // applied, and the server answers the difference from it when it can still name that state. With no number (a
+      // page that has just loaded, or one that forgot its baseline) the frame is asked for BY NAME, which is the same
+      // parameter the stream's own reader uses to ask for the delta (`?shape=delta` beside it in public/core/sse.js);
+      // a server that predates either parameter ignores it and answers the full read, which is what it always did.
+      const seq = Number.isFinite(state.stateSeq) ? state.stateSeq : null;
+      const r = await apiFetch(seq === null ? "/api/state?shape=full" : `/api/state?seq=${seq}`);
       // The status decides, not the shape of the body. An error answer is `{error}` and carries no
       // projects, so feeding it to applySnapshot painted an empty board with no message.
       if (!r.ok) {

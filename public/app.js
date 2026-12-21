@@ -612,6 +612,11 @@ const state = {
   lastSnapshotAt: null,
   snapshotGeneration: 0,
   awaitingStreamSnapshot: true,
+  // THE SEQUENCE OF THE STATE THIS PAGE HOLDS (queue row 1343). Every frame the panel serves carries `seq`
+  // (server.js stateFrameText and the stream's own frames), and this is the number of the last frame applied here, so
+  // the poll can ask for the difference instead of the whole board. `null` means "I hold nothing the server can name"
+  // - a poll with no seq is answered with the full frame, which is also what a page from before this asks for.
+  stateSeq: null,
   // THE FRAME THIS BOARD IS DRAWN FROM (queue row 1326): null until the stream hands this page a frame that says
   // something about itself, then `{ cached, at, ageMs, seenAt }`. `cached` is the boot frame the last process
   // assembled (lib/snapshot-cache.js marks it `snapshotFrame`); false once this process's own assembly replaces it.

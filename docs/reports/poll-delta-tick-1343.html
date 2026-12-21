@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The poll carries a delta: a 4.81 MB tick becomes 73 bytes quiet, 1.7 KB for one row (row 1343)</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5a6672; --line:#d8dee5; --bg:#fbfcfd; --hot:#b3261e; --ok:#1b5e20; }
+  body { margin:0 auto; max-width:1060px; padding:32px 24px 64px; font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:19px; margin:34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  p, li { margin:8px 0; }
+  .prov { color:var(--dim); font-size:13px; }
+  code, .mono { font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#f1f4f7; border:1px solid var(--line); padding:10px 12px; overflow:auto; font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  th { background:#eef2f6; font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .verdict { background:#fff8e1; border-left:4px solid #f0a800; padding:10px 14px; margin:14px 0; }
+  .bad { color:var(--hot); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+  .small { font-size:13px; color:var(--dim); }
+  ul { padding-left:22px; }
+</style>
+</head>
+<body>
+
+<h1>The poll carries a delta: a 4.81 MB tick becomes 73 bytes quiet, 1.7 KB for one row</h1>
+<div class="prov">
+  agent-worktree-gui, queue row 1343 (W3 of the panel-responsiveness initiative). Measured on 2026-12-21 against
+  <code>origin/main</code> at <code>3.42.0</code> (<code>bfa3542b</code>) and this branch, whose tip is the commit this
+  landing carries. Fixture: the running panel's own <code>/api/state</code> answer, fetched from
+  <code>127.0.0.1:7331</code> at 07:45 local, <b>4,806,218 bytes, 132 projects, 654 worktree rows</b>. Instrument: two
+  arms in ONE node process, the base arm importing the base export's shipped <code>routes/state.js</code> and the branch
+  arm running this tree's shipped <code>stateFrameText</code> sliced out of <code>server.js</code> with the real
+  <code>lib/snapshot-delta.js</code>, plus a sandbox panel booted from this branch for the wire proof. The throwaway
+  harness lived outside the repository and is deleted; every number below is printed by what it was quoted from.
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>
+  Since row 1277 the stream answers a write with a delta, but the read the PAGE makes on its own clock,
+  <code>/api/state</code>, still built and serialised the whole board every tick: 4.8 MB on the reader's board, of which
+  the audit on row 1341 measured 1.3 percent changing between two ticks (59,021 of 4,550,325 bytes). This landing gives
+  every frame a sequence number and keeps what each number means, so the tick can answer "here is what moved since the
+  frame you hold" - in the delta shape the page has applied since row 1277. On the same 4.81 MB fixture a tick that
+  changes one row now costs <b>1,668 bytes</b> (0.035 percent of the frame), a quiet tick <b>73 bytes</b>, and a tick at
+  the audit's 1.3 percent <b>18,593 bytes</b>; a client whose sequence the server cannot name any more is answered with
+  the <b>full frame</b>, which is also what it gets when it asks for one by name.
+</p>
+
+<h2>Bytes per tick, before and after, on the same fixture</h2>
+<table>
+  <tr><th>Tick</th><th class="n">Before: main 3.42.0</th><th class="n">After: this branch</th><th>What the after frame carries</th></tr>
+  <tr><td>First read, no sequence held</td><td class="n">4,806,218</td><td class="n">4,806,218</td><td>the frame, now stamped with <code>seq</code></td></tr>
+  <tr><td>Quiet tick, nothing moved</td><td class="n">4,806,218</td><td class="n"><b>73</b></td><td><code>{delta:true, since, seq, generatedAt}</code> and nothing else</td></tr>
+  <tr><td>Steady tick, one row changed</td><td class="n">4,806,218</td><td class="n"><b>1,668</b></td><td>that one row, whole</td></tr>
+  <tr><td>Steady tick at the audit's 1.3 percent</td><td class="n">4,806,218</td><td class="n"><b>18,593</b></td><td>8 rows, whole</td></tr>
+  <tr><td>Sequence the server cannot name</td><td class="n">4,806,218</td><td class="n">4,806,218</td><td>the frame, stamped with the current <code>seq</code></td></tr>
+  <tr><td>Client asks for the frame (<code>?shape=full</code>)</td><td class="n">4,806,218</td><td class="n">4,806,218</td><td>the frame, stamped</td></tr>
+</table>
+<p class="small">
+  The delta is 0.035 percent of the frame for one row and 0.39 percent at the audit's 1.3 percent. The rows are big on
+  this board (654 rows inside about 2.4 MB of the frame), so the row's own JSON is 1,587 bytes of the 1,668.
+</p>
+
+<h2>What the tick costs the one thread</h2>
+<table>
+  <tr><th>Writer, measured on the same 4.81 MB fixture</th><th class="n">Samples (ms)</th><th class="n">Median</th></tr>
+  <tr><td>The frame through the built-in <code>JSON.stringify</code> (the push path's writer)</td><td class="n">30.0, 25.6, 21.0, 23.6, 27.8</td><td class="n">25.6</td></tr>
+  <tr><td>The frame through <code>stringifyInChunks</code> (what <code>/api/state</code>'s text build uses, <code>lib/json-chunks.js</code> at an 8 ms budget)</td><td class="n">107.7, 100.1, 91.2</td><td class="n">100.1</td></tr>
+  <tr><td>The audit tick's delta (18,593 bytes)</td><td class="n">20 runs</td><td class="n"><b>0.0131</b></td></tr>
+  <tr><td>The page's own <code>JSON.parse</code> of the full frame</td><td class="n">8.6, 9.1, 8.4, 8.7, 8.6</td><td class="n">8.6</td></tr>
+  <tr><td>The sequence's fingerprint pass over a state it has not seen</td><td class="n">29, 25, 31</td><td class="n">29</td></tr>
+  <tr><td>The sequence's pass over a state it has already seen (a quiet tick)</td><td class="n">0, 0, 0</td><td class="n">0</td></tr>
+</table>
+<p class="small">
+  <b>The brief's 846 ms is not reproduced here, and this page will not pretend otherwise.</b> On this fixture the writer
+  <code>/api/state</code> actually uses costs 100.1 ms; 846 ms is the live panel's own reading under its loaded loop and
+  the reader can check it in that audit. Either number says the same thing about the tick: the serialise that used to run
+  on every poll is gone, replaced by 0.0131 ms for the bytes that moved. The 29 ms fingerprint pass is the one new cost,
+  and it is paid ONCE per state, not once per tick: <code>observe</code> answers from the same snapshot object until
+  something invalidates it, and the push path already pays the same pass (<code>snapshotRowPrints</code> and
+  <code>snapshotBaseline</code> in <code>broadcastSnapshot</code>). It is the build (0.6 to 1.0 s) that was never this
+  row's subject and is not touched here.
+</p>
+
+<h2>The wire</h2>
+<p>
+  A sandbox panel booted from this branch over two real git projects with three worktrees each, read over HTTP. This is
+  the protocol as a browser sees it, not a function call.
+</p>
+<table>
+  <tr><th>Request</th><th class="n">Bytes</th><th>Answer</th></tr>
+  <tr><td><code>GET /api/state?shape=full</code></td><td class="n">38,007</td><td>full frame, <code>seq 1</code></td></tr>
+  <tr><td><code>GET /api/state?seq=1</code> (nothing moved)</td><td class="n"><b>73</b></td><td>delta, no rows</td></tr>
+  <tr><td><code>GET /api/state?seq=1</code> after one todo item was added through <code>POST /api/todos</code></td><td class="n">12,640</td><td>delta, one row (2,592 bytes) plus the <code>assistant</code> pane (9,952 bytes), which the write moved</td></tr>
+  <tr><td><code>GET /api/state?seq=999</code> (a number this process never issued)</td><td class="n">38,310</td><td><b>full frame</b>, <code>seq 2</code></td></tr>
+  <tr><td><code>GET /api/state?shape=full</code></td><td class="n">38,318</td><td>full frame, <code>seq 2</code></td></tr>
+  <tr><td><code>GET /api/state?seq=2</code> after a worktree was removed from disk</td><td class="n">33,997</td><td>delta, <code>droppedRows</code> names <code>project-b/.worktrees/three</code></td></tr>
+</table>
+<p class="small">
+  The 12,640 byte tick is honest about the frame's shape: a write that stamps the assistant pane carries that pane whole
+  (9.9 KB), exactly as <code>snapshotDelta</code> has sent a changed pane since row 1277. What the tick no longer carries
+  is the other 654 rows and the other 131 projects.
+</p>
+
+<h2>The shape, and why it is not a second protocol</h2>
+<ul>
+  <li><b>A sequence on every frame.</b> <code>lib/snapshot-delta.js</code> <code>createStateSequence</code> keeps, per
+    unit of the frame (a pane, a project's existence, one project field, one row, one job card), the sequence at which it
+    last moved, plus a bounded ring of drops with their sequences. A delta for a client at <code>n</code> is every unit
+    whose sequence is above <code>n</code>. That is the same comparison <code>snapshotDelta</code> makes, answered from
+    versions instead of one baseline, and <code>test/poll-delta-sequence.test.js</code> pins that its frame is
+    <b>byte-identical</b> to <code>snapshotDelta</code>'s for the same pair of states.</li>
+  <li><b>The same body the page already applies.</b> The delta carries <code>projects</code>, <code>rows</code>,
+    <code>droppedRows</code>, <code>droppedProjects</code>, <code>jobs</code>, <code>droppedJobs</code> and changed panes,
+    so <code>public/settings.js</code> <code>applySnapshotDelta</code> draws it with no new code. The only page changes are
+    the sequence it remembers and the parameter it sends.</li>
+  <li><b>The route reads two parameters, named like the stream's own.</b> <code>routes/state.js</code>:
+    <code>?seq=&lt;n&gt;</code> (what this client holds) and <code>?shape=full</code> (asked for by name, the sibling of the
+    stream's <code>?shape=delta</code>). No parameter is exactly the read this route always answered.</li>
+  <li><b>Correctness beats bytes, in three named refusals.</b> A number this process never issued (a tab from before a
+    restart), a number from a later state, and a number behind a drop the tombstone ring has forgotten all answer the FULL
+    frame; and the delta names every row and project the server no longer has, so the page drops them.</li>
+  <li><b>An honest stamp.</b> A full answer carries a sequence only when the cache holds the CURRENT generation's text,
+    because that text is the observed object's own serialization. A text from an older generation is still served (that is
+    what the read always did) and is stamped with nothing, so a client is never handed a number that would lie about what
+    it holds.</li>
+</ul>
+
+<h2>The tests, written first and seen red</h2>
+<p>
+  <code>test/poll-delta-sequence.test.js</code>, six tests. Before the change the file failed at import
+  (<code>The requested module '../lib/snapshot-delta.js' does not provide an export named 'createStateSequence'</code>);
+  after it, 6 of 6 pass. The three the row asked for, and three more that the same shape made necessary:
+</p>
+<table>
+  <tr><th>Test</th><th>What it pins</th></tr>
+  <tr><td><code>a tick whose only change is one row carries that row, not the frame</code></td><td>the second tick builds no frame at all (<code>fullBuilds</code> still 1), is under 1/50 of the frame, under three times the changed row's own bytes, and replays to exactly the state the full frame describes</td></tr>
+  <tr><td><code>a quiet tick costs the envelope and moves the sequence on</code></td><td>nothing moved is an envelope under 200 bytes, and an unchanged state keeps its sequence number</td></tr>
+  <tr><td><code>a client whose baseline the server forgot gets a full frame, and can ask for one</code></td><td>an unknown sequence is answered with the frame; <code>?shape=full</code> is answered with the frame whatever the client holds</td></tr>
+  <tr><td><code>a delta names every row the server no longer has, and every row it has and the client does not</code></td><td><code>droppedRows</code>, <code>droppedProjects</code>, and the arriving row; the page's own merge then leaves nothing on screen the server dropped and nothing off it that the server has</td></tr>
+  <tr><td><code>a row that leaves and comes back is still named to the client that missed the drop</code></td><td>a row dropped and re-added with identical content still travels to a client whose baseline predates the drop</td></tr>
+  <tr><td><code>the sequence's frame is the frame snapshotDelta builds for the same pair of states</code></td><td>panes, project fields, rows, drops, jobs and an arriving project: identical JSON to <code>snapshotDelta(snapshotBaseline(before), after)</code></td></tr>
+</table>
+
+<h2>What this does not do</h2>
+<ul>
+  <li><b>The build is untouched.</b> A tick still pays <code>snapshot()</code>, 0.6 to 1.0 s on this board, when something
+    invalidated the cache since the last build. That is W5 (row 1345) and W6 (row 1352) territory: serving the last built
+    frame and building per project. The bytes and the serialise are what this row removes.</li>
+  <li><b>A big pane still travels whole.</b> The <code>assistant</code> pane is 9.9 KB and moves on many writes; the tick
+    carries it, as the delta shape always has. Cutting panes field by field is not this row.</li>
+  <li><b>A page from before this change is unaffected.</b> It sends no parameter, is answered with the full frame, and
+    ignores the new <code>seq</code> key. A page from THIS change against a server from before it also works: the old route
+    ignores the query, the page keeps asking for the frame by name, and nothing breaks.</li>
+  <li><b>On a busy board a tick can take two polls to establish a sequence.</b> A frame served from an older generation's
+    text is stamped with nothing (see above), so the client's first tick after such a read asks again; the refresh that
+    read scheduled lands in seconds.</li>
+  <li><b>The reader's own panel still serves 3.42.0.</b> It is hosting live runs, so it was not restarted: the after
+    numbers are the branch's code measured on that panel's own payload, plus a sandbox boot of the branch. The change
+    reaches the live board at the panel's next restart.</li>
+</ul>
+
+<h2>An inherited defect found on the way</h2>
+<p>
+  Booting the sandbox answered <code>GET /api/state</code> with a 500 while the boot pass ran:
+  <code>ReferenceError: immediate is not defined</code> at <code>server.js:1504</code> inside
+  <code>scheduleSnapshotRefresh</code>. It is on <code>origin/main</code>, introduced by the row 1345 landing
+  (<code>c44f4f83</code>): the read that has to schedule a refresh throws instead, so the refresh never arms. It is not
+  this row's file or this row's subject, so it is filed on the row's own list rather than fixed here; the delta work was
+  proved around it (the reads after the boot pass answer normally).
+</p>
+
+<h2>Verification, and what each command answered</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/poll-delta-sequence.test.js</code></td><td>before: 1 file failed at import; after: <b>6 tests, 6 pass</b></td></tr>
+  <tr><td><code>node --test test/snapshot-push.test.js test/snapshot-delta.test.js test/state-during-boot.test.js test/stream-delta.test.js test/snapshot-cache.test.js test/snapshot-frame-served.test.js test/eps-ring.test.js</code></td><td><b>49 tests, 49 pass</b> (the push path's frames now carry the sequence; that file was updated to pin it)</td></tr>
+  <tr><td><code>node --test test/initiatives-route.test.js</code> (boots a real panel and reads <code>/api/state</code>)</td><td><b>19 tests, 19 pass</b> in 15.8 s</td></tr>
+  <tr><td><code>npm run verify:row-chips</code> (this project's recorded verify)</td><td><b>170 checks, 0 failed</b>, including "the page's resync is back after the section" and "no page error was raised while driving the board: 0"</td></tr>
+  <tr><td><code>node tools/absolute-paths.mjs</code> / <code>node tools/verify-css-split.mjs</code></td><td>clean, 3,821 tracked files / every check passed</td></tr>
+</table>
+
+<h2>Files this landing touches</h2>
+<ul>
+  <li><code>lib/snapshot-delta.js</code>: <code>createStateSequence</code>, the versions behind a sequence number.</li>
+  <li><code>routes/state.js</code>: the two parameters the tick reads, and the handler that hands them to the composition root.</li>
+  <li><code>server.js</code>: the sequence, <code>stateFrameText</code> (the tick's answer), the stamp, and the sequence on the stream's own frames.</li>
+  <li><code>public/app.js</code>: <code>state.stateSeq</code>, the number of the state this page holds.</li>
+  <li><code>public/settings.js</code>: <code>noteStateSeq</code>, <code>forgetStateSeq</code>, and the belt in <code>applySnapshotDelta</code> that forgets the sequence when a delta names a project this page does not have.</li>
+  <li><code>public/core/transport.js</code>: the poll sends <code>?seq=</code>, or <code>?shape=full</code> when it holds nothing.</li>
+  <li><code>test/poll-delta-sequence.test.js</code> (new) and <code>test/snapshot-push.test.js</code> (the push frames now carry the sequence).</li>
+  <li><code>docs/reports/poll-delta-tick-1343.html</code>: this page.</li>
+</ul>
+
+</body>
+</html>

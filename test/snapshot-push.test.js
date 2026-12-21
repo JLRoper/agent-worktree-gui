@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { BASELINE_MARK, rowFingerprint, snapshotBaseline, snapshotDelta, snapshotRowPrints } from "../lib/snapshot-delta.js";
+import { BASELINE_MARK, createStateSequence, rowFingerprint, snapshotBaseline, snapshotDelta, snapshotRowPrints } from "../lib/snapshot-delta.js";
 
 const source = readFileSync(new URL("../server.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const START = source.indexOf("let lastPushed = null;");
@@ -44,6 +44,9 @@ const BINDINGS = [
   "writeClientFrame",
   "streamMetrics",
   "snapshotTextFresh",
+  // The sequence the frames are numbered with (queue row 1343): a real one, so a frame's `seq` in these tests is the
+  // number the panel would have written, not a stub's constant.
+  "stateSequence",
   "logger",
   "log",
 ];
@@ -101,13 +104,17 @@ function harness(clientsOf = []) {
     (res, frame) => { calls.frames.push(frame); },
     {},
     () => { calls.stringifies += 1; return step.text; },
+    createStateSequence(),
     { debug: (line) => calls.debug.push(line), warn() {}, info() {}, error() {} },
     () => {},
   );
   return { api, calls, clients, step };
 }
 
-const deltaFrame = (data) => `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data })}\n\n`;
+// The frames as the panel writes them now: every one carries the sequence it leaves the client in (queue row 1343),
+// so a tab's next poll can ask for the difference instead of the whole board.
+const deltaFrame = (data, seq) => `event: snapshot\ndata: ${JSON.stringify({ type: "snapshot", delta: true, data: { ...data, seq } })}\n\n`;
+const fullFrame = (text, seq) => `event: snapshot\ndata: {"seq":${seq},${text.slice(1)}\n\n`;
 
 test("a push sends the same frames the old path sent: the text to a classic tab, the delta to a lean one", async () => {
   const classic = { wagShape: undefined };
@@ -120,8 +127,8 @@ test("a push sends the same frames the old path sent: the text to a classic tab,
   assert.equal(h.calls.frames.length, 2, "one frame per connected tab");
   // The first push of a process has nothing to compare against: that delta is the whole state, and past the point
   // where it is cheaper than the text every tab gets the full frame - the fallback rule the old path had.
-  assert.equal(h.calls.frames[0], `event: snapshot\ndata: ${firstText}\n\n`, "a classic reader gets the full frame, byte for byte");
-  assert.equal(h.calls.frames[1], `event: snapshot\ndata: ${firstText}\n\n`);
+  assert.equal(h.calls.frames[0], fullFrame(firstText, 1), "a classic reader gets the full frame, byte for byte, numbered");
+  assert.equal(h.calls.frames[1], fullFrame(firstText, 1));
   assert.equal(h.calls.deltas[0], null, "the first push of a process has no baseline to measure against");
 
   // One pane moves. The classic tab still gets the whole text; the lean one gets the delta measured against the state
@@ -131,12 +138,12 @@ test("a push sends the same frames the old path sent: the text to a classic tab,
   h.step.text = JSON.stringify(second);
   await h.api.broadcastSnapshot();
   assert.equal(h.calls.frames.length, 4);
-  assert.equal(h.calls.frames[2], `event: snapshot\ndata: ${h.step.text}\n\n`);
+  assert.equal(h.calls.frames[2], fullFrame(h.step.text, 2));
   const ledger = snapshotRowPrints(first);
   assert.equal(
     h.calls.frames[3],
-    deltaFrame(snapshotDelta(snapshotBaseline(first, { rowPrints: ledger }), second, { printOf: ledger })),
-    "the delta's bytes are the ones a parsed previous frame produced",
+    deltaFrame(snapshotDelta(snapshotBaseline(first, { rowPrints: ledger }), second, { printOf: ledger }), 2),
+    "the delta's bytes are the ones a parsed previous frame produced, numbered",
   );
   assert.equal(h.calls.deltas[1][BASELINE_MARK], true, "and it was measured against the held baseline");
   assert.equal(h.api.held().text, h.step.text, "the push remembers what it sent");
@@ -202,8 +209,8 @@ test("a steady-state lean push sends the delta and builds no text", async () => 
   const ledger = snapshotRowPrints(snapOf(1));
   assert.equal(
     h.calls.frames[1],
-    deltaFrame(snapshotDelta(snapshotBaseline(snapOf(1), { rowPrints: ledger }), second, { printOf: ledger })),
-    "the delta's bytes are the same ones the old path sent",
+    deltaFrame(snapshotDelta(snapshotBaseline(snapOf(1), { rowPrints: ledger }), second, { printOf: ledger }), 2),
+    "the delta's bytes are the same ones the old path sent, numbered",
   );
   assert.equal(h.api.held().text, firstText, "the held text is the last full frame built, not a claim about now");
   assert.equal(h.api.held().bytes, firstText.length, "the size reference the next delta is measured against");
@@ -231,7 +238,9 @@ test("a tab still waiting for its first full frame gets one, and the settled tab
   const stringifiesBefore = h.calls.stringifies;
   await h.api.broadcastSnapshot();
   assert.equal(h.calls.frames.length, framesBefore + 1, "only the waiting tab is written to");
-  assert.equal(h.calls.frames[framesBefore], `event: snapshot\ndata: ${h.step.text}\n\n`, "and it is a FULL frame");
+  // The waiting tab is handed the frame from the state it is at, and the state did not move (a fresh generatedAt is
+  // not a change), so the number it carries is the one the first push wrote.
+  assert.equal(h.calls.frames[framesBefore], fullFrame(h.step.text, 1), "and it is a FULL frame, numbered");
   assert.equal(h.calls.stringifies, stringifiesBefore + 1, "a full frame means the text was built");
   assert.equal(deferred.wagNeedsFull, false);
   const line = h.calls.debug.filter((entry) => entry.startsWith("push: ")).pop();
@@ -298,7 +307,7 @@ test("a lean attach is answered against the parsed board it received, without re
   h.step.text = JSON.stringify(second);
   const board = { projects: [{ name: "a", worktrees: [{ path: "/repos/a/one", branch: "main" }] }] };
   const frame = h.api.streamSnapshotFrameFor({ boardBody: "<not json>", board });
-  assert.equal(frame, deltaFrame(snapshotDelta(board, second)));
+  assert.equal(frame, deltaFrame(snapshotDelta(board, second), 1));
   assert.equal(h.api.held().text, h.step.text, "the attach leaves the next push its baseline");
   assert.equal(h.api.held().bytes, h.step.text.length, "and the full frame's byte count, for the next push's size rule");
   assert.equal(h.api.held().baseline[BASELINE_MARK], true);
@@ -310,6 +319,6 @@ test("an attach with no board, or unreadable bytes, still gets a full frame", ()
   h.step.snap = second;
   h.step.text = JSON.stringify(second);
   const frame = h.api.streamSnapshotFrameFor({ boardBody: "<not json>" });
-  assert.equal(frame, deltaFrame(snapshotDelta(null, second)), "nothing applied means everything is carried");
+  assert.equal(frame, deltaFrame(snapshotDelta(null, second), 1), "nothing applied means everything is carried");
   assert.match(frame, /"added":true/);
 });
