@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1365: the save pays the part it moved, not the board</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1020px; padding: 40px 28px 72px; background: #14161a; color: #dfe3e8;
+         font: 15px/1.65 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 25px; line-height: 1.3; margin: 0 0 6px; color: #f4f7fa; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f4f7fa; border-bottom: 1px solid #2b3038; padding-bottom: 6px; }
+  p, li { margin: 9px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1d2127; padding: 1px 5px; border-radius: 3px; color: #cfd8e3; }
+  pre { background: #1a1e24; border: 1px solid #2b3038; border-radius: 6px; padding: 14px 16px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33; vertical-align: top; }
+  th { color: #9fb0c4; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lead { color: #a9b6c6; font-size: 15px; }
+  .meta { color: #7f8c9b; font-size: 13px; margin: 14px 0 0; }
+  .verdict { border-left: 3px solid #4b8f6b; background: #171d1c; padding: 12px 16px; margin: 18px 0; }
+  .warn { border-left: 3px solid #b08a3e; background: #1e1b15; padding: 12px 16px; margin: 18px 0; }
+  .box { background: #181c22; border: 1px solid #2b3038; border-radius: 6px; padding: 14px 16px; margin: 16px 0; }
+  .good { color: #7fd1a2; }
+  .bad { color: #e08a8a; }
+  ul { padding-left: 22px; }
+  .small { font-size: 13px; color: #97a4b4; }
+</style>
+</head>
+<body>
+<h1>Row 1365: the save pays the part it moved, not the board</h1>
+<p class="lead">Row 1358 moved the whole board build onto the write's own turn so the read after a save could answer at
+once. The read fell from 329.2 ms to 40.8 ms; the save rose from 5.9 ms to 525.1 ms, 452 ms of it that build. The panel
+is written to far more often than a read is paid once, so this row moves the build off the write: the write names the
+part of the frame it changed and that part's bytes are spliced into the text the drop took away.</p>
+<p class="meta">Measured version: <code>origin/main</code> at <code>fb51ec07</code> (the before arm, which carries row
+1358's full-build commit) against this branch's tree (the after arm), harness
+<code>tools/measure-state-read-after-save.mjs</code>, raw run <code>measure-1365-b.json</code>, 10 measured rounds and 6
+tick rounds per arm, one warmup round per arm discarded. Board under measurement: 3.91 MB of snapshot text, its own
+build 313 ms (before arm) and 352 ms (after arm) by <code>snapshot.lastBuildMs</code>, on a fixture of 4 git projects
+with 3 linked worktrees each plus a seeded job store of 600 cards.</p>
+
+<h2>1. The three directions, weighed before the code</h2>
+<div class="verdict">
+<p><strong>Taken: commit an incrementally updated text.</strong> The write knows which top-level key of the frame it
+moved, and the frame is already assembled key by key (<code>lib/frame-parts.js</code>), so the commit replaces that key's
+bytes in the text the drop took away and adopts it. The save pays its own delta (a few milliseconds), the read that
+follows carries the change and builds nothing, and the board's ordinary refresh rebuilds the whole frame behind it
+inside the 3 s floor, which is the read contract every poll between builds already lives under.</p>
+</div>
+<p><strong>(b) Run the full build off the request thread and let the next read answer stale-while-rebuild</strong> was
+rejected. It is a promise change: the read immediately after a save would answer the frame from <em>before</em> it, so
+the value the reader just saved would not be on it. Two round-trip tests pin that visibility
+(<code>test/settings-looks-route.test.js</code>, <code>test/initiative-tier-route.test.js</code>), and the row's own
+brief says not to weaken a user-visible promise as a side effect of a speed change.</p>
+<p><strong>(c) Build only the project the write touched</strong> was rejected for the write this row measured. A settings
+save touches no project at all: the frame's project blobs are reused as they stand and the part that changed is
+<code>settings</code>, so a per-project build would still have to assemble and re-serialise the rest of the frame and
+would save nothing. For a job status move the touched projects are only known through <code>jobs.agentPaths()</code>,
+and the row decorators that would have to run for one project (collisions, parent lines, initiatives, turnover refs) read
+the fleet, not one project, so a one-project build is where a wrong board comes from. What (c) wants for a row write is
+already done by the parts module, which re-serialises only the projects whose row prints moved.</p>
+
+<h2>2. What changed, in four places</h2>
+<div class="box">
+<p><code>lib/frame-parts.js:206</code> <code>withKeys(text, entries)</code> splices named top-level keys' bytes into a
+text this module assembled, from offsets recorded while it wrote them (<code>lastLayout</code>,
+<code>lib/frame-parts.js:72</code>). It refuses a text it did not measure, a key the frame does not carry and a value
+that is not a JSON string, and refuses the whole call when any pair fails, so a caller can never be handed one part
+spliced and one silently missing. The layout moves with the text, so a second splice starts from the bytes the first one
+produced.</p>
+<p><code>lib/snapshot-cache.js:303</code> the drop keeps the text it took away, as the base a write may splice into, and
+<code>lib/snapshot-cache.js:260</code> <code>adoptPatched(text)</code> puts the spliced text back under the
+<strong>dropped</strong> generation. That is the honesty of the route: the frame is not claimed as current, so
+<code>freshText()</code> answers null, the read answers the spliced text and schedules the ordinary rebuild, and the
+splice is counted on its own (<code>textPatches</code>) beside the builds (<code>textMisses</code>). No build time is
+invented: <code>lastBuilt</code> stays the last frame this process really built.</p>
+<p><code>server.js:1532</code> <code>commitSnapshotText(scope)</code> tries the splice before it considers a build, which
+also makes it the one safe path while a build is in flight (that build captured the pre-drop epoch and cannot commit over
+it). <code>server.js:1555</code> <code>SNAPSHOT_PARTS</code> is the table of parts a write can name and which frame
+carries each one; <code>server.js:1589</code> offers the splice to both the full snapshot and the compact board frame.
+<code>server.js:1601</code> <code>armSnapshotCommit(keys)</code> unions the parts of every write in one turn, and one
+write that names nothing (a folder scan) makes the commit a whole build.</p>
+<p><code>routes/settings.js</code> seven settings routes now name <code>["settings"]</code> when they drop the board
+text. The three that do not (scan mode, scan roots, chart top) either move the projects with the setting or broadcast a
+fresh snapshot object, so they keep the build they always paid. <code>server.js:1477</code> a job status move names
+<code>["jobs"]</code>.</p>
+</div>
+
+<h2>3. The promise: kept where it was made, and stated where it moved</h2>
+<p>The promise row 1358 pins is untouched: a save is visible on the very next <code>/api/state</code>, and that read
+builds nothing. Both round-trip tests are green with no edit, and so is
+<code>test/snapshot-commit.test.js</code> with one deliberate change: its count now adds the splice to the build, because
+the save still produces a text on its own turn, by splicing instead of by conducting the whole build.</p>
+<div class="warn">
+<p>What moved, said plainly: before this change the frame answered after a write was exact in <em>every</em> key, because
+the write rebuilt the board. Now the frame is the last build plus the part the write moved, served under the stale-while
+contract, so a key the write did not touch can be up to one refresh window old (3 s of the panel's own floor, 10 s while
+a full scan holds the loop). The write's own value is exact. That is the trade the row's argument asks for: the build
+moves off the write and into the refresh the panel was going to pay anyway, and several writes inside one window share it
+instead of each paying it.</p>
+</div>
+
+<h2>4. The measurement, both arms, same instrument</h2>
+<table>
+<tr><th>Per arm</th><th class="num">before: the write builds the board</th><th class="num">after: the write splices its part</th></tr>
+<tr><td><code>POST /api/settings/looks</code> (the save), p50</td><td class="num bad">378 ms</td><td class="num good">6.7 ms</td></tr>
+<tr><td>the same save, min / max</td><td class="num">179.3 / 578.1 ms</td><td class="num">5.2 / 821.4 ms</td></tr>
+<tr><td><code>GET /api/state</code> immediately after, p50</td><td class="num">39.2 ms</td><td class="num good">22.6 ms</td></tr>
+<tr><td>the same read, min / max</td><td class="num">19.8 / 61.6 ms</td><td class="num">17.0 / 535.9 ms</td></tr>
+<tr><td>the same frame with nothing built (transport cost), p50</td><td class="num">24.7 ms</td><td class="num">23.7 ms</td></tr>
+<tr><td>texts built on the save's turn, per round</td><td class="num">1</td><td class="num good">0</td></tr>
+<tr><td>texts spliced on the save's turn, per round</td><td class="num">0</td><td class="num good">1</td></tr>
+<tr><td>texts built on the read's turn, per round</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>/api/state?seq=n</code> straight after a save, p50 (the page's own tick)</td><td class="num">237.7 ms</td><td class="num">293.8 ms</td></tr>
+</table>
+<p>The two counts are the noise-free claim: the save built a text in every one of the ten rounds before, and in none of
+them after, where it spliced one instead; the read built none on either arm. The save's own cost fell by 56x, and its
+low end (5.2 ms) is the splice itself: <code>settingsOut()</code>, one <code>JSON.stringify</code> of a small record, and
+a rope splice of the 3.91 MB text, which V8 answers in well under a millisecond.</p>
+<p>The read after a save does not regress; it got cheaper, and the reason is worth saying: on the before arm the read
+answers a <em>current</em> text, and <code>server.js stateFrameText</code> then stamps it with a sequence, which observes
+the snapshot object; on the after arm the text is stale-while, so it is served without that observation. The row's floor
+of 40.8 ms is not breached on either arm.</p>
+<p>The maximums are contention, not the request: the panel's refresh floor rebuilds the board every few seconds while the
+fixture's scans move it, and a build that lands inside a measured request is charged to it. The before arm's own builds
+make that more likely there (max 578.1 and 61.6 ms), which is why the p50s and the counts are the numbers to read.</p>
+<p>The page's own tick is quoted because it is the other side of this trade. <code>public/core/transport.js</code> asks
+<code>/api/state?seq=n</code>; when the generation has moved since the last build, that path builds the snapshot OBJECT
+before it decides whether it can answer a delta, and on this fixture the board never stood still long enough to be issued
+a sequence at all (0 of 6 ticks answered as a delta on either arm, so the tick was a full read every time). It costs
+about the same on both arms: the object build it pays is the one the refresh floor pays every window anyway, and this
+change does not add it to the tick, it stops the write from paying it too.</p>
+
+<h2>5. How it was proved</h2>
+<ul>
+<li><strong>Test first, red before the change.</strong> <code>test/snapshot-part-commit.test.js</code> failed at its
+first count on the tree before the change: <code>3 !== 2</code>, the save had built a text. The unit tests failed on the
+missing methods (<code>cache.adoptPatched is not a function</code>, <code>parts.withKeys is not a function</code>) before
+either existed. After the change all of them pass.</li>
+<li><strong>The splice itself.</strong> <code>test/snapshot-part-commit.test.js</code> drives a real server: no build on
+the save's turn, one splice, the saved value on the very next read and no build on that read, the same
+<code>generatedAt</code>, and the whole frame minus <code>settings</code> byte-identical string for string. It also pins
+that the spliced text is served stale-while (<code>textGeneration</code> below <code>generation</code>), which is what
+keeps the refresh floor rebuilding.</li>
+<li><strong>The bytes.</strong> <code>test/frame-parts.test.js</code> holds <code>withKeys</code> to
+<code>JSON.stringify</code> of the same value, including a key whose new value is longer (so the keys after it shift),
+two keys in one call, an unknown key, a torn frame and a fallback build with no layout.
+<code>test/snapshot-cache.test.js</code> pins the cache half: a patch only over a dropped text, a build ending the
+dropped base, two writes in a row, and the parsed twin following the spliced bytes.</li>
+<li><strong>The promise, kept and unedited.</strong> <code>test/settings-looks-route.test.js</code> and
+<code>test/initiative-tier-route.test.js</code> both read <code>/api/state</code> straight after a save; both green,
+neither file touched.</li>
+<li><strong>What else was run.</strong> <code>node --test test/frame-parts.test.js test/snapshot-cache.test.js
+test/snapshot-commit.test.js test/settings-looks-route.test.js test/initiative-tier-route.test.js
+test/snapshot-part-commit.test.js</code>: 41 pass, 0 fail on this tree. No full suite: this is not a turnover landing.</li>
+</ul>
+
+<h2>6. What this page does not prove</h2>
+<div class="warn">
+<p><strong>A job status move is wired, not proven end to end.</strong> <code>server.js</code> arms the same commit with
+<code>["jobs"]</code> from <code>broadcastJobs</code>, and the splice of that pane is the mechanism proved here; the
+integration case could not be primed on this fixture, because a job seeded as running is settled by the panel at boot
+(nothing is live behind it), so the card was never running when the move was asked for. The row that asked for the
+measurement (1366) carries this.</p>
+<p><strong>The live board's scale is quoted, not re-measured.</strong> The 452 ms build in row 1358's numbers is the
+panel's own record on its 6.0 MB board; no save was made on the live panel here, because a save there writes the
+reader's own config. What is measured on both arms, with the same two requests, is the shape: the build left the save,
+and the save is now the delta.</p>
+<p><strong>Several writes inside one window.</strong> The claim that N writes inside one refresh window share one build
+is arithmetic from the counts (the write builds none, the floor builds one per window), not a measured burst. The
+harness runs one write per round.</p>
+</div>
+
+<h2>7. Reproduce</h2>
+<pre>node tools/measure-state-read-after-save.mjs --rounds 10 --ticks 6 --json measure-1365-b.json</pre>
+<p class="small">The harness exports <code>origin/main</code> with <code>git archive</code> (never a worktree), builds one
+fixture, and runs both arms on it: the same save, the same read, the same counts, the same tick. It asserts each arm's
+<code>server.js</code> carries the write path's commit and that only the after arm carries the splice
+(<code>function spliceSnapshotText</code>) before it measures, so a mis-pointed arm is a loud failure rather than a
+plausible table.</p>
+</body>
+</html>

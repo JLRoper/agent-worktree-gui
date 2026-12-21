@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// MEASURE: what a /api/state read costs after a save, with and without the write path committing a text (queue row 1358).
+// MEASURE: what a /api/state read costs after a save, and what the save itself pays, on two checkouts (queue rows 1358
+// and 1365).
 //
-//   node tools/measure-state-read-after-save.mjs                     # both arms, 6 rounds each, on a ~380 ms board
+//   node tools/measure-state-read-after-save.mjs                     # both arms, 6 rounds + 4 ticks each, on a ~380 ms board
 //   node tools/measure-state-read-after-save.mjs --rounds 10 --json out.json
 //   node tools/measure-state-read-after-save.mjs --arm after         # one arm, for a quick look
 //
@@ -9,14 +10,17 @@
 // case open: after a write DROPS the board text, no rebuild is running yet (the refresh floor is 3 s), so `/api/state`
 // had nothing to answer with and built and stringified the whole board on the request's own turn - 1032 ms measured on
 // the live panel. Row 1358 decided the write path commits a text instead, so the read that follows a save answers the
-// text the save built. This harness is the instrument and the before/after pair: the SAME script, the SAME fixture, the
-// SAME two requests (a save, then the read the page makes the moment it answers), run against two checkouts.
+// text the save built. That moved the cost rather than removing it: the SAVE rose 5.9 to 525.1 ms, 452 ms of it the
+// build. Row 1365 splices the part the write moved into the text the drop took away, so the save pays the delta.
+// This harness is the instrument and the before/after pair: the SAME script, the SAME fixture, the SAME requests (a
+// save, then the read the page makes the moment it answers, then the page's own sequenced tick), run against two
+// checkouts.
 //
 // THE ARMS. `--base` (default origin/main) is exported to the work directory with `git archive` (never a worktree), and
 // `--after` (default this checkout) is the tree the script lives in. Each arm is ASSERTED against the source it boots:
-// the arm expected to carry the commit must have `function commitSnapshotText` in its server.js and the other must not,
-// so a mis-pointed arm is a loud failure instead of a plausible table. A panel's build is also asserted where it can be:
-// the board's own build time is printed so a fixture that got too small to measure says so.
+// both must carry the write path's commit (`function commitSnapshotText`), and only the arm that should carry the
+// splice (`function spliceSnapshotText`) may carry it - so a mis-pointed arm is a loud failure instead of a plausible
+// table. The board's own build time is printed too, so a fixture that got too small to measure says so.
 //
 // WHAT IS MEASURED, per round and per arm:
 //
@@ -24,8 +28,12 @@
 //   read   GET /api/state immediately after, with `Accept-Encoding: identity` so gzip (a constant on both arms) does
 //          not bury the number under test. Timed around the request; the body is parsed and the saved value is checked,
 //          so an arm that answers fast and wrong is a failure, not a win.
-//   builds the cache's own counters on both sides of each request: a text built on the SAVE's turn (`saveBuilds`) and on
-//          the READ's turn (`readBuilds`). This is the claim in counts, not milliseconds.
+//   builds the cache's own counters on both sides of each request: a text built (`saveBuilds`) or spliced
+//          (`savePatches`) on the SAVE's turn, and built on the READ's turn (`readBuilds`). This is the claim in counts,
+//          not milliseconds.
+//   tick   /api/state?seq=<n> straight after a save, in its own rounds: the read public/core/transport.js makes on the
+//          page's own clock. Its delta path builds the snapshot OBJECT when the generation moved, so it is the other
+//          side of this trade and it is priced rather than hidden.
 //
 // The fixture is real: git repositories with real linked worktrees, discovered and scanned by the panel's own boot pass,
 // plus a seeded job store (the board carries every card). One warmup round per arm is measured and discarded: the first
@@ -53,8 +61,14 @@ const TREES = Number(opt("--trees", 3));
 const CARDS = Number(opt("--cards", 600));
 const LINES = Number(opt("--lines", 60));
 const ROUNDS = Number(opt("--rounds", 6));
+const TICKS = Number(opt("--ticks", 4));
 const ONLY = opt("--arm", "");
 const JSON_OUT = opt("--json", "");
+// WHICH ARM IS WHICH. Row 1358's arms were "the read builds" against "the write commits a text (by building the board)".
+// Row 1365's are "the write commits a full build" (origin/main today) against "the write splices the part it moved", so
+// the marker that separates them is the splice, not the commit.
+const COMMIT_MARKER = "function commitSnapshotText";
+const SPLICE_MARKER = "function spliceSnapshotText";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r1 = (n) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : null);
@@ -159,25 +173,42 @@ const statsOf = async (base) => await (await fetch(`${base}/api/stats`)).json();
 
 // The board's refresh is on a 3 s floor and its timer is armed by a stale read. Waiting until both caches' last builds
 // are older than that floor means nothing is armed to fire inside a round, so the counts in a round belong to the two
-// requests in it.
+// requests in it. The margin is a second above the floor rather than a tenth: a save is a few milliseconds now, and a
+// refresh that fires inside the request would be measured as the save's own latency (queue row 1365).
 async function quiesce(base) {
   for (let i = 0; i < 400; i += 1) {
     const s = await statsOf(base);
     const built = [s.snapshot, s.board].map((c) => (c.lastBuiltAt ? Date.parse(c.lastBuiltAt) : 0));
     const building = s.snapshot.textBuilding || s.board.textBuilding;
-    if (!building && built.every((at) => Date.now() - at > 3300)) return s;
+    if (!building && built.every((at) => Date.now() - at > 4500)) return s;
     await sleep(150);
   }
   throw new Error("the board never went quiet: a refresh kept building");
 }
 
-async function measureArm({ name, root, expectCommit, fixture }) {
+// THE SEQUENCE THE PAGE HOLDS, for the delta tick. `/api/state?shape=full` is stamped with one only while the cache
+// holds the CURRENT generation's text (server.js stateFrameText), and a moving board is invalidated between builds, so
+// the read is retried until a stamp lands. Null means this fixture never stood still long enough to be issued one, and
+// the tick rounds then measure the shape the page would really ask for (`?seq=` with nothing to name is a full read).
+async function waitForSeq(base) {
+  for (let i = 0; i < 60; i += 1) {
+    const full = await (await fetch(`${base}/api/state?shape=full`, { headers: { "accept-encoding": "identity" } })).json();
+    const seq = Number(full.seq);
+    if (Number.isFinite(seq)) return seq;
+    await sleep(150);
+  }
+  return null;
+}
+
+async function measureArm({ name, root, expectSplice, fixture }) {
   const source = readFileSync(path.join(root, "server.js"), "utf8");
-  const carries = source.includes("function commitSnapshotText");
-  if (carries !== expectCommit) {
+  const carries = source.includes(COMMIT_MARKER);
+  const splices = source.includes(SPLICE_MARKER);
+  if (!carries || splices !== expectSplice) {
     throw new Error(
-      `arm ${name}: ${path.join(root, "server.js")} ${carries ? "carries" : "does not carry"} the write path's commit, ` +
-        `which is not what this arm measures - point ${expectCommit ? "--after" : "--base"} at the right checkout`,
+      `arm ${name}: ${path.join(root, "server.js")} ${carries ? "carries" : "does NOT carry"} the write path's commit ` +
+        `and ${splices ? "carries" : "does NOT carry"} the splice, which is not what this arm measures - point ` +
+        `${expectSplice ? "--after" : "--base"} at the right checkout`,
     );
   }
   const sandbox = mkdtempSync(path.join(WORKDIR, `sandbox-${name}-`));
@@ -226,16 +257,39 @@ async function measureArm({ name, root, expectCommit, fixture }) {
           saveMs: r1(saveMs),
           readMs: r1(readMs),
           saveBuilds: afterSave.snapshot.textMisses - before.snapshot.textMisses,
+          savePatches: afterSave.snapshot.textPatches - before.snapshot.textPatches,
           readBuilds: afterRead.snapshot.textMisses - afterSave.snapshot.textMisses,
           bytes: Buffer.byteLength(text, "utf8"),
           boardMs: before.snapshot.lastBuildMs,
         });
       }
     }
+    // THE PAGE'S OWN TICK, PRICED SEPARATELY (queue row 1365). public/core/transport.js asks `/api/state?seq=<n>`, the
+    // delta read, and that path builds the snapshot OBJECT when the generation moved (server.js stateFrameText ->
+    // snapshot()). The rounds above read the plain frame, which is the promise row 1358 pinned. This prices what the
+    // page's own poll pays in the same breath as a save, on both arms: it is the other side of the trade, and a number
+    // the report quotes rather than hides.
+    const ticks = [];
+    for (let i = 0; i < TICKS; i += 1) {
+      await quiesce(panel.base);
+      const seq = await waitForSeq(panel.base);
+      const termSize = 13 + (i % 3);
+      const saved = await post(panel.base, "/api/settings/looks", { body: { termSize } });
+      if (saved.status !== 200) throw new Error(`arm ${name}: the tick round's save answered ${saved.status}: ${saved.text}`);
+      const started = process.hrtime.bigint();
+      const res = await fetch(`${panel.base}/api/state?seq=${seq === null ? "" : seq}`, { headers: { "accept-encoding": "identity" } });
+      const body = await res.text();
+      ticks.push({
+        tickMs: r1(Number(process.hrtime.bigint() - started) / 1e6),
+        bytes: Buffer.byteLength(body, "utf8"),
+        answer: body.includes('"snapshotDelta"') ? "delta" : "full",
+        seq,
+      });
+    }
     return {
       name,
       root,
-      commit: expectCommit,
+      commit: expectSplice,
       boardBuildMs: head.snapshot.lastBuildMs,
       boardTextBytes: rounds[0]?.bytes ?? null,
       invalidations: head.snapshot.invalidations,
@@ -243,8 +297,12 @@ async function measureArm({ name, root, expectCommit, fixture }) {
       save: summary(rounds.map((r) => r.saveMs)),
       read: summary(rounds.map((r) => r.readMs)),
       saveBuilds: summary(rounds.map((r) => r.saveBuilds)),
+      savePatches: summary(rounds.map((r) => r.savePatches)),
       readBuilds: summary(rounds.map((r) => r.readBuilds)),
+      tick: summary(ticks.map((t) => t.tickMs)),
+      tickDeltas: ticks.filter((t) => t.answer === "delta").length,
       rounds,
+      ticks,
     };
   } finally {
     await panel.stop();
@@ -263,23 +321,24 @@ const arms = [];
 if (ONLY !== "after") {
   const base = exportBase(BASE_REF);
   console.log(`arm before: ${BASE_REF} @ ${base.sha} exported to ${base.dir}${base.reused ? " (reused)" : ""}`);
-  arms.push(await measureArm({ name: "before", root: base.dir, expectCommit: false, fixture }));
+  arms.push(await measureArm({ name: "before", root: base.dir, expectSplice: false, fixture }));
 }
 if (ONLY !== "before") {
   console.log(`arm after : this tree, ${AFTER_ROOT}`);
-  arms.push(await measureArm({ name: "after", root: AFTER_ROOT, expectCommit: true, fixture }));
+  arms.push(await measureArm({ name: "after", root: AFTER_ROOT, expectSplice: true, fixture }));
 }
 
 const line = (label, s) => `${label.padEnd(12)} p50 ${String(s.p50).padStart(8)} ms   min ${String(s.min).padStart(8)}   max ${String(s.max).padStart(8)}`;
 for (const arm of arms) {
-  console.log(`\n${arm.name} (${arm.commit ? "the write path commits a text" : "the read builds the board"})`);
+  console.log(`\n${arm.name} (${arm.commit ? "the write splices the part it moved" : "the write commits a whole build"})`);
   console.log(`  board: ${(arm.boardTextBytes / 1048576).toFixed(2)} MB of text, its own build ${arm.boardBuildMs} ms (snapshot.lastBuildMs), ${arm.invalidations} invalidations seen`);
   console.log(`  ${line("save", arm.save)}`);
   console.log(`  ${line("read", arm.read)}`);
   console.log(`  ${line("cache hit", arm.hit)}   <- the same frame, nothing built, nothing saved`);
+  console.log(`  ${line("seq tick", arm.tick)}   <- /api/state?seq=<n>, the read the page makes on its own clock (${arm.tickDeltas}/${arm.ticks.length} answered as a delta)`);
   console.log(
-    `  builds per round: save ${arm.saveBuilds.p50}, read ${arm.readBuilds.p50}` +
-      `  (${arm.saveBuilds.p50 > 0 && arm.readBuilds.p50 === 0 ? "the save pays it" : arm.saveBuilds.p50 === 0 && arm.readBuilds.p50 > 0 ? "the read pays it" : "mixed"})`,
+    `  per round: the save built ${arm.saveBuilds.p50} text(s) and spliced ${arm.savePatches.p50};` +
+      ` the read built ${arm.readBuilds.p50}`,
   );
   const share = Number.isFinite(arm.read.p50) && Number.isFinite(arm.hit.p50) ? r1(arm.read.p50 - arm.hit.p50) : null;
   console.log(`  the read's own build, over the cost of serving that frame: ${share} ms`);
@@ -288,7 +347,8 @@ if (arms.length === 2) {
   const [before, after] = arms;
   console.log(
     `\nread after a save: ${before.read.p50} ms -> ${after.read.p50} ms; ` +
-      `save: ${before.save.p50} ms -> ${after.save.p50} ms; the board's build is the same work, on the other request`,
+      `save: ${before.save.p50} ms -> ${after.save.p50} ms; ` +
+      `the page's seq tick after the same save: ${before.tick.p50} ms -> ${after.tick.p50} ms`,
   );
 }
 if (JSON_OUT) {

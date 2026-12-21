@@ -674,7 +674,7 @@ export function createSettingsRoutes({
       }
       config.agentCleanup = allowed;
       log(`agent cleanup: ${allowed ? "on — a project's own releaseWorktrees grant decides" : "off — no worktree is removed automatically"}`);
-      dropBoardText();
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, agentCleanup: allowed, settings: settingsOut() });
       return true;
@@ -706,8 +706,9 @@ export function createSettingsRoutes({
       log(`initiatives: permission tier is now ${asked} - ${info.hint}`);
       // The level travels in the snapshot (`settings.initiativeTier`), so the caches holding the last board are
       // dropped before the repaint: /api/state answers the last built text while a rebuild runs, and the settings
-      // select would otherwise open on the level from before this save.
-      dropBoardText();
+      // select would otherwise open on the level from before this save. The part it moved is named, so the commit
+      // after it is that field and not the board (queue row 1365).
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, initiativeTier: config.initiativePermissions, tier: info, settings: settingsOut() });
       return true;
@@ -741,8 +742,9 @@ export function createSettingsRoutes({
       const info = initiativeOrderModeInfo(asked);
       log(`initiatives: the list is drawn ${info.label} - ${info.hint}`);
       // The mode travels with the initiatives document (routes/initiatives-read.js `orderMode`), whose own memo keys
-      // on it; dropping the board text keeps the snapshots from describing the mode from before this save.
-      dropBoardText();
+      // on it; dropping the board text keeps the snapshots from describing the mode from before this save. The board
+      // frame's part here is `settings` alone (queue row 1365).
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, mode: config.initiativeOrder, orderMode: { id: info.id, label: info.label, hint: info.hint }, settings: settingsOut() });
       return true;
@@ -793,7 +795,7 @@ export function createSettingsRoutes({
       }
       config.collapseAfterSeconds = seconds;
       log(`collapse cascade: ${seconds ? `a parent collapsed for ${seconds}s minimizes every card under it` : "off — a collapsed parent leaves its cards as they are"}`);
-      dropBoardText();
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, seconds, settings: settingsOut() });
       return true;
@@ -1081,7 +1083,7 @@ export function createSettingsRoutes({
           return true;
         }
       }
-      dropBoardText();
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, settings });
       return true;
@@ -1107,8 +1109,8 @@ export function createSettingsRoutes({
       config.hiddenColumns = hidden;
       log(`chart columns: ${hidden.length ? `${hidden.join(", ")} hidden` : "all drawn"}`);
       // `settings`, not a snapshot: the page has to rebuild the tables (a hidden column is a missing cell in every
-      // row), and that is what the settings handler does for every open tab.
-      dropBoardText();
+      // row), and that is what the settings handler does for every open tab. The record is the frame's part (row 1365).
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, hidden, settings: settingsOut() });
       return true;
@@ -1206,8 +1208,9 @@ export function createSettingsRoutes({
       log(`looks: ${adopting ? `adopted this browser's ${missing.join(", ")} - ` : ""}${describeLooks(next)}`);
       // The record travels in every snapshot, so the caches holding the last board are dropped before the answer
       // goes out: /api/state serves the last built text while a rebuild runs behind it, and a second tab would
-      // otherwise paint the values from before this save.
-      dropBoardText();
+      // otherwise paint the values from before this save. `settings` is the part it moved, so the commit after it is
+      // that record and not the board (queue row 1365).
+      dropBoardText(["settings"]);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, adopted: adopting, adoptedFields: adopting ? missing : [], looks: looksCopy(next), looksHeld: heldAfter, settings: settingsOut() });
       return true;
