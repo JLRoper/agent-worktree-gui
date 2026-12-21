@@ -675,23 +675,79 @@ window.WMApp.queueRow = function queueRow(deps) {
   }
   function queueTaskTally(t, id, jobs, threads) {
     const jobOn = (th) => (jobs && typeof jobs.get === "function" ? jobs.get(th) || null : null);
+    // THE SESSIONS THIS CARD HAS ALREADY BEEN CHARGED FOR (queue row 1331), served on the row by the queue read
+    // (lib/assistant/queue-ops.js) out of state/session-spend.json, where lib/jobs.js writes one entry per settled
+    // session. KEYED BY SESSION, NOT BY THREAD: one thread hosts several sessions over its life, so a per-thread
+    // figure is wrong in one direction or the other - added back while the session row still exists it double counts,
+    // and taken as a max it loses the older session when the thread is reused.
+    const recorded = new Map();
+    for (const rec of Array.isArray(t?.sessionSpend) ? t.sessionSpend : []) {
+      const sessionId = String(rec?.sessionId || "").trim();
+      const usd = Number(rec?.usd);
+      if (!sessionId || !Number.isFinite(usd)) continue;
+      const had = recorded.get(sessionId);
+      if (had && (Date.parse(String(had.at || "")) || 0) > (Date.parse(String(rec?.at || "")) || 0)) continue;
+      recorded.set(sessionId, { sessionId, thread: String(rec?.thread || ""), usd, estimated: rec?.estimated === true });
+    }
     const seen = new Set();
-    let usd = 0;
-    let priced = 0;
-    let estimated = false;
+    const list = [];
+    // THE SESSION EACH THREAD IS ON NOW, by thread. That is the one figure the card counts LIVE, and it is the one a
+    // record must never be added on top of: the cost is read by session whether or not the card lists it, so adding
+    // both would count the same session twice.
+    const current = new Set();
     for (const th of Array.isArray(threads) ? threads : []) {
       const key = String(th || "");
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      const stats = jobOn(key)?.stats;
-      if (!stats || !Number.isFinite(stats.cost_usd)) continue;
+      list.push(key);
+      current.add(String(jobOn(key)?.sessionId || key));
+    }
+    let usd = 0;
+    let priced = 0;
+    let estimated = false;
+    let goneUsd = 0;
+    let gonePriced = 0;
+    let goneEstimated = false;
+    // EACH THREAD'S CURRENT SESSION, COUNTED ONCE: the live figure from the job record, and that session's own
+    // recorded figure only when the live read has nothing to say - a pruned session row leaves the job with no priced
+    // stats, and the record is all that is left of it.
+    for (const key of list) {
+      const job = jobOn(key);
+      const stats = job && job.stats;
+      if (stats && Number.isFinite(stats.cost_usd)) {
+        priced += 1;
+        usd += stats.cost_usd;
+        if (stats.cost_estimated) estimated = true;
+        continue;
+      }
+      const rec = recorded.get(String(job?.sessionId || key));
+      if (!rec) continue;
       priced += 1;
-      usd += stats.cost_usd;
-      if (stats.cost_estimated) estimated = true;
+      usd += rec.usd;
+      if (rec.estimated) estimated = true;
+    }
+    // ...AND EVERY RECORDED SESSION THAT IS NOT A CURRENT ONE: a thread detached from the card, or a session a reused
+    // thread has moved past. This is the half that outlives the sessions, and counting it by session id is what keeps
+    // a reattach from adding the same figure a second time.
+    for (const [sessionId, rec] of recorded) {
+      if (current.has(sessionId)) continue;
+      priced += 1;
+      usd += rec.usd;
+      goneUsd += rec.usd;
+      gonePriced += 1;
+      if (rec.estimated) {
+        estimated = true;
+        goneEstimated = true;
+      }
     }
     if (!priced) return "";
     const money = `${estimated ? "~" : ""}${fmtUsd(usd)}`;
     const done = String(t && t.state) === "done";
+    // HOW MUCH OF THE TOTAL NO LONGER HAS A SESSION ON THE CARD (queue row 1331): the reader must be able to tell a
+    // figure still being added to from one that is entirely a record of work that has been cleaned up.
+    const goneWord = gonePriced
+      ? `${goneEstimated ? "~" : ""}${fmtUsd(goneUsd)} of it is recorded on ${gonePriced} session${gonePriced === 1 ? "" : "s"} no longer attached to the card`
+      : "";
     // THE BAND THE TOTAL IS IN, from the sum the chip prints and the limit the panel holds. `at` the limit is RED, never
     // amber: the limit is the number the colour is a warning about, so reaching it is already the warning. A limit of
     // zero is NO limit, so the total is NEUTRAL: nothing is being measured against it, and drawing it green would claim
@@ -710,6 +766,7 @@ window.WMApp.queueRow = function queueRow(deps) {
       `${priced} session${priced === 1 ? "" : "s"} on this task, summed from their own records: ${money}` +
       (estimated ? ", a gateway estimate, the gateway's own recorded estimate (provider_models_api)" : "") +
       (done ? " - the task is done, so this is the final total" : " so far - the task is not done, and the total grows with every run") +
+      (goneWord ? `; ${goneWord}` : "") +
       (band === "unlimited" ? `; ${bandWord} (the limit is a setting: Settings, Cards)` : `; it is ${bandWord}, which is what its colour says`);
     return `<span class="as-task-tally is-${band}" data-as-qtally="${esc(money)}" data-as-qtally-sessions="${priced}" data-as-qtally-state="${band}"${
       done ? " data-as-qtally-fixed" : ""
