@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>One scroll-band read per frame, not one per project table (queue row 1357)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>One scroll-band read per frame, not one per project table</h1>
+<p class="sub">Queue row 1357, found by row 1342's worker on its own tree. agent-worktree-gui 3.43.7 (measured), branch
+commit <code>51e42cc1</code>, against <code>origin/main</code> <code>5caeb597</code> (3.43.8) - the landing carries the next
+patch above that base.</p>
+
+<div class="cards">
+  <div class="card"><b>12 <span class="muted">to</span> 1</b><span>scroll-band reads in one frame, on a board with 12 project tables open</span></div>
+  <div class="card"><b>24 <span class="muted">to</span> 0</b><span>scroll-position reads taken inside a table's plan</span></div>
+  <div class="card"><b>6.8 <span class="muted">to</span> 7.6 ms</b><span>the scroll frame, medians - inside the arm's own spread</span></div>
+  <div class="card"><b>89.7 <span class="muted">to</span> 91.0 ms</b><span>the whole-board repaint, medians - see "why the time did not move"</span></div>
+</div>
+
+<div class="note warn">
+<b>Verdict.</b> The duplicated read is gone and that is measured twice over: in a unit test that counts the reads off a
+<code>window.scrollY</code> accessor, and on the real page (12 calls and 24 reads per frame became 1 and 1, with 0 inside
+the plan). <b>The frame time did not move</b>, and this page reports that rather than dressing the count up as a win: on
+this board a read of either kind costs 0.04 ms, so eleven duplicate reads are a fraction of a millisecond, while the
+per-table geometry read that a plan also takes - 25 per scroll frame, 455 per repaint - is identical in both arms. Row
+1342's own report left exactly that cost named and unfixed; this row removes the duplicate and hands the next change its
+target with the number attached. The 29.5 ms per project that row quoted is not reproduced on this board.
+</div>
+
+<h2>1. What was wrong</h2>
+<p>A scroll asks the board for ONE frame, and that frame re-plans every project table it has drawn
+(<code>public/board/row-window.js:380</code>). Each plan read the scroll position for itself, twice:</p>
+<ul>
+  <li>the band - <code>window.scrollY</code> and <code>window.innerHeight</code>, in <code>rowWindowBand()</code>
+    (<code>public/board/row-window.js:96</code>);</li>
+  <li>the table's document offset - <code>rect.top + window.scrollY</code>, inside the plan
+    (<code>public/board/row-window.js:150</code>, before this change).</li>
+</ul>
+<p>Every table in a frame shares one scroll position and one viewport, so the band is the same object twelve times over,
+and the second read is the first read's own value. Both are layout reads in the general case, so the duplicate was
+suspected of paying a layout flush per table - which is what row 1342's report called its remaining cost, at 29.5 ms per
+project on its fixture.</p>
+
+<h2>2. What changed</h2>
+<p>The plan takes the frame's reading as an argument and no longer reads anything of its own:</p>
+<ul>
+  <li><code>public/board/row-window.js:150</code> - <code>rowWindowPlan(project, keys, band)</code>. Omitted, it reads the
+    band itself, so a plan called on its own (a single-table repaint, a test) behaves exactly as before.</li>
+  <li><code>public/board/row-window.js:161</code> - the handed band is used when it is finite, otherwise the plan reads
+    one. <code>public/board/row-window.js:168</code> - the table's offset is <code>rect.top + band.top</code>, the same
+    arithmetic as <code>rect.top + window.scrollY</code> because <code>rowWindowBand()</code> IS
+    <code>Number(window.scrollY) || 0</code>, with the read already in hand.</li>
+  <li><code>public/board/row-window.js:380</code> - <code>scheduleRowWindowSweep</code> reads the band once, before the
+    loop, and hands it to every <code>applyRowWindow(project, { band })</code>.</li>
+  <li><code>public/app.js:5974</code> - <code>renderAll</code> (the snapshot repaint) reads it once for its loop.
+    <code>public/app.js:8577</code> and <code>public/app.js:8615</code> - the two focus-mode sweeps, which repaint every
+    project in one frame and had the same shape.</li>
+  <li><code>public/board/row-order.js:825</code> - <code>renderProjectRows(name, { typing, band })</code> carries it to
+    the plan at <code>public/board/row-order.js:909</code>; every other caller passes nothing and keeps the old path.</li>
+  <li><code>test/row-window.test.js</code> - three new tests, and the fixture's <code>window.scrollY</code> became an
+    accessor so a read can be counted wherever it is taken.</li>
+  <li><code>tools/measure-band-read.mjs</code> - the instrument, with <code>npm run measure:band-read</code>.</li>
+</ul>
+<p>Nothing about what a plan decides moved: the slice, the pin for a row the reader is using, the spacers and the row
+height come from the same arithmetic, and the third new test pins that the one shared reading still slices each table
+on its own offset.</p>
+
+<h2>3. The test, written first, and seen red</h2>
+<p>The test was added before the source changed, and run against the base commit's three client files:</p>
+<pre>✖ one frame over three open tables reads the scroll position once
+  AssertionError: one frame over 3 tables read window.scrollY 6 time(s)
+  (2 per table: the band and the table's offset)
+
+✖ a plan handed the frame's band reads no scroll position of its own
+  AssertionError: the plan read window.scrollY 2 time(s) after it was handed one</pre>
+<p>On this branch the same two read once and zero times, and the third test asserts what the change must NOT do: the
+three tables are stacked, so one band cuts them differently, and each table's window still starts and ends where its
+own offset puts it (<code>test/row-window.test.js:471</code>). A shared slice, or one table's slice copied to another,
+fails it.</p>
+<p>The count is taken off the <code>window.scrollY</code> accessor rather than off the band function's name, because a
+count of function calls can miss a read: a top-level function declaration is bound to its script's own slot in V8, so
+replacing the global does not reliably redirect the page's internal call, while a property read cannot be bound around.
+The measurement harness counts the same way, and reports the call count beside it.</p>
+
+<h2>4. The numbers, on one board</h2>
+<p>Boards: 12 real git projects with 8 linked worktrees each, discovered and drawn by the panel's own scan - 12 project
+tables open, 108 rows in state, 6,489 px of document, viewport 1440x900. One server, one fixture, one browser. The two
+arms are the base commit's three client files against this tree's, served over the SAME panel by request routing, each
+carrying a marker the page reads back (<code>base:public/board/row-window.js</code>,
+<code>branch:public/board/row-window.js</code>), so a mis-routed arm fails loudly instead of averaging itself in. Four
+rounds, arms in an ABBA order (after, before, before, after), 10 scroll frames and 10 repaint frames per round, 20
+frames per arm per kind.</p>
+
+<table>
+  <thead><tr><th>per frame</th><th class="n">before (5caeb597)</th><th class="n">after (51e42cc1)</th><th>read from</th></tr></thead>
+  <tbody>
+    <tr><td>scroll frame: band calls</td><td class="n">12</td><td class="n good">1</td><td><code>rowWindowBand</code> wrapper, per rAF callback that reconciled a table</td></tr>
+    <tr><td>scroll frame: <code>window.scrollY</code> reads</td><td class="n">24</td><td class="n good">1</td><td>the accessor, inside the frame</td></tr>
+    <tr><td>scroll frame: reads taken inside a plan</td><td class="n">24</td><td class="n good">0</td><td>the accessor, while <code>rowWindowPlan</code> is on the stack</td></tr>
+    <tr><td>scroll frame: <code>getBoundingClientRect</code> calls</td><td class="n">25</td><td class="n">25</td><td><code>Element.prototype</code> wrapper - the per-table geometry read is unchanged</td></tr>
+    <tr><td>scroll frame: tables reconciled</td><td class="n">1</td><td class="n">1</td><td><code>applyRowWindow</code> answering true, so both arms did the same work</td></tr>
+    <tr><td>scroll frame: frame time, median</td><td class="n">6.8 ms</td><td class="n">7.6 ms</td><td>the rAF callback's own duration (4.5 to 10.5 / 5.8 to 10.0)</td></tr>
+    <tr><td>repaint: band calls</td><td class="n">12</td><td class="n good">1</td><td>the page's own <code>renderAll()</code>, timed around the call</td></tr>
+    <tr><td>repaint: <code>window.scrollY</code> reads</td><td class="n">89</td><td class="n">66</td><td>all reads in the call; the 23 removed are the plan's 24 minus the frame's 1</td></tr>
+    <tr><td>repaint: <code>getBoundingClientRect</code> calls</td><td class="n">455</td><td class="n">455</td><td>unchanged: 12 tables plus every mounted row's height measurement</td></tr>
+    <tr><td>repaint: frame time, median</td><td class="n">89.7 ms</td><td class="n">91.0 ms</td><td><code>performance.now()</code> around <code>renderAll()</code> (65.5 to 106.4 / 52.1 to 112.0)</td></tr>
+  </tbody>
+</table>
+<p class="muted">Medians over 20 frames per arm. Round-to-round medians within one arm: scroll 5.6 and 8.1 ms before,
+7.8 and 7.5 ms after; repaint 81.2 and 97.8 ms before, 86.8 and 91.5 ms after. The arm-to-arm difference is smaller than
+each arm's own spread between rounds, which is what "did not move" means here.</p>
+
+<h2>5. Why the frame time did not move</h2>
+<p>The duplicate was suspected of paying a layout flush per table. It does not, on this board, and the harness measures
+the reason. Each iteration writes one style - the thing a table's rebuilt rows leave behind - and then reads, 40 times
+per read kind, once per round:</p>
+<table>
+  <thead><tr><th>one read, after one write</th><th class="n">median</th><th class="n">spread, 4 rounds</th><th>what it is for</th></tr></thead>
+  <tbody>
+    <tr><td><code>window.scrollY</code></td><td class="n">0.04 ms</td><td class="n">0.03 to 0.04</td><td>the band, and the table's offset</td></tr>
+    <tr><td><code>getBoundingClientRect</code></td><td class="n">0.04 ms</td><td class="n">0.03 to 0.04</td><td>the table's own rect, the other half of the offset</td></tr>
+  </tbody>
+</table>
+<p>Eleven duplicate reads at 0.04 ms is 0.44 ms of a 7 ms frame, and the medians cannot see it. The arithmetic from the
+measurement, not a model: the duplicate was cheap waste. What a plan also does per table is the geometry read
+(<code>public/board/row-window.js:168</code>), which this change deliberately did not touch, and it is 25 per scroll
+frame and 455 per repaint in BOTH arms.</p>
+<p>One detail is worth the reader's time because it shows where the flush actually lives. On the repaint frame the band
+read's OWN duration went from 0.0 ms before (0.2 ms max, spread over 12 calls) to 7.8 ms after (4.6 to 9.6). Nothing got
+slower: the section markup is replaced at the top of <code>renderAll</code>, and the first read of the scroll position
+after that replacement is the read that pays for it. Before, that read was <code>renderProjectRows</code>'s own
+<code>pageY</code> line, a call earlier than the first plan; now it is the frame's single band read at
+<code>public/app.js:5974</code>. The cost moved one line, not into the frame's total, which is exactly why the total is
+flat.</p>
+
+<h2>6. What this does not prove</h2>
+<ul>
+  <li><b>The board is smaller than row 1342's.</b> This one is 12 tables, 108 rows, 6,489 px; that report measured 4
+    tables, 324 rows, about 13,000 px with 15 fixed columns, and quoted 29.5 ms per project for a per-table read. That
+    figure is NOT reproduced here, and this page does not claim it as recovered time. A board that tall is the one
+    reading still owed by this change; the read-cost table above is the scale-free part of the answer (both reads are
+    the same cost, so a duplicate of one is not a multiplier on the other).</li>
+  <li><b>The frame time is a shared-host number.</b> Other runs' builds and suites were active; the arms were sampled
+    back to back in an ABBA order for that reason, and every sample is quoted as a range. A busier box widens the
+    ranges, not the direction.</li>
+  <li><b>The scroll is scripted.</b> 240 px notches from the page's own <code>scrollTo</code>, two frames waited out,
+    120 ms between samples. A reader's wheel produces more scroll events and fewer layout changes per frame.</li>
+  <li><b>The two focus-mode sweeps are changed but not measured separately.</b> They have the same shape as
+    <code>renderAll</code> (one loop, every project) and are covered by the unit test's contract, not by a browser
+    sample; turning focus mode on and off in the harness would have measured the mode, not the read.</li>
+  <li><b>No live reader saw this.</b> The panel on the reader's port still serves the build it booted from; the reading
+    it owes is the next restart's, and it should be flat for the reason in section 5.</li>
+</ul>
+
+<h2>7. Reproduce</h2>
+<p>The harness is committed, and the numbers above are what it prints:</p>
+<pre>npm run measure:band-read -- --projects 12 --rows 8 --rounds 4 --frames 10 --json &lt;your scratch&gt;/band-read.json</pre>
+<p>It builds the fixture once under its <code>--workdir</code> (a worktree is about a second on Windows) and reuses it,
+so the second run is the measurement. Its run JSON stayed in the measuring run's scratch directory and is not committed
+- the table above is the record, and the command re-creates it. The unit test's red and green are two commands:</p>
+<pre>node --test test/row-window.test.js</pre>
+<p class="muted">Measured 2026-12-21. Nothing on this page was corrected after the measurement; the version the landing
+carries is one patch above 3.43.8, the base that was measured.</p>
+
+</main>
+</body>
+</html>
