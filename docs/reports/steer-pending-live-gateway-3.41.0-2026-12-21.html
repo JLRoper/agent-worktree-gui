@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STEER PENDING against the live gateway, panel 3.41.0 (row 1339)</title>
+<style>
+body{margin:0;background:#101418;color:#d7dee6;font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:34px 26px 60px}
+h1{font-size:26px;margin:0 0 6px;color:#fff}
+h2{font-size:19px;margin:32px 0 10px;color:#fff;border-bottom:1px solid #25303a;padding-bottom:5px}
+.sub{color:#8fa0b2;margin:0 0 18px}
+.verdict{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 8px}
+.card{background:#171d24;border:1px solid #25303a;border-radius:8px;padding:12px 14px}
+.fail{border-left:4px solid #f85149}.warn{border-left:4px solid #d29922}.pass{border-left:4px solid #3fb950}
+.tag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8fa0b2}
+.card b{display:block;font-size:15px;margin:3px 0 4px;color:#fff}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+pre{background:#0b0f13;border:1px solid #25303a;border-radius:7px;padding:11px 13px;overflow-x:auto;color:#c9d6e2}
+table{border-collapse:collapse;width:100%;margin:10px 0 6px;font-size:13px}
+th,td{border:1px solid #25303a;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#151b21;color:#b9c7d6;font-weight:600}
+td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.ok{color:#3fb950;font-weight:600}.no{color:#f85149;font-weight:600}.mid{color:#d29922;font-weight:600}
+.note{background:#171d24;border:1px solid #25303a;border-left:4px solid #2f81f7;border-radius:7px;padding:10px 13px;margin:12px 0}
+ul{margin:6px 0 6px 20px;padding:0}li{margin:3px 0}
+.small{font-size:12.5px;color:#8fa0b2}
+.q{background:#0b0f13;border-left:3px solid #2f81f7;padding:8px 12px;margin:8px 0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Can a live gateway hand a steer back as PENDING?</h1>
+<p class="sub">Queue row 1339, narrow probe. Measured against panel 3.41.0 and the live gateway 0.23.6 at 127.0.0.1:8642 on 2026-12-21, 06:32 to 06:38 Z. This page is frozen at that version.</p>
+
+<div class="verdict">
+  <div class="card fail"><span class="tag">the one question</span><b>PENDING not reached</b><span class="small">Three live runs, 132 steers through the panel's route, zero PENDING.</span></div>
+  <div class="card warn"><span class="tag">the run's own state</span><b>pending_steer null</b><span class="small">No run of the three ever carried the text back on its state.</span></div>
+  <div class="card pass"><span class="tag">what did work</span><b>DELIVERED, and the worker read it</b><span class="small">The last run answered the steer token M3QT.</span></div>
+</div>
+
+<div class="note"><b>The answer, in one paragraph.</b> A steer sent through the panel's own route against the real gateway did not come back PENDING in any of the three throwaway runs. The panel reads the run once, immediately after its one POST (<code>lib/assistant/steer.js</code> lines 210 to 226), and the gateway only writes <code>pending_steer</code> at the turn's final drain (<code>agent/turn_finalizer.py</code> lines 882 to 886), which happens after the last model call has returned. Text that lands before that drain is taken into another iteration and the worker reads it, which is DELIVERED and was correct. Text that lands after the drain is accepted by the gateway and then dropped with no <code>pending_steer</code>. The end-on-command path, the panel's stop, does not hand text back either: six DELIVERED steers and a cancelled run carrying <code>pending_steer: null</code>. The window in which the panel's single read-back could see PENDING is the few milliseconds between the last drain and the run's status flip, and no steer in this probe landed in it.</div>
+
+<h2>The runs</h2>
+<table>
+<tr><th>Run</th><th>Job, run id</th><th>What was done</th><th>The panel answered</th><th>The run's state</th></tr>
+<tr><td>A</td><td class="mono">54bdb3a9<br>run_24a4929173594e5cb370316b655ef199</td><td>One steer sent after a 20 s blind wait; the run had already completed.</td><td class="mono">409, refused by name: "it is not live (done)"</td><td class="mono">done, pending_steer null</td></tr>
+<tr><td>B</td><td class="mono">5e62a83e<br>run_1a90349d675f456faf4dcf04cfa04448</td><td>Steers during the final answer, then the panel's stop at 2.0 s into the burst, so the run ended before it could finish.</td><td class="mono">6 x 200 DELIVERED (runStatus running), then 9 x 409 after the stop</td><td class="mono">cancelled, pending_steer null</td></tr>
+<tr><td>C</td><td class="mono">b624251e<br>run_f9bed78f17e9423e84f8920e62bd32b1</td><td>116 steers, one every 110 ms plus the panel's own latency, from the first tool result to the natural end. No stop.</td><td class="mono">116 x 200 DELIVERED (runStatus running)</td><td class="mono">done, pending_steer null, final answer M3QT</td></tr>
+</table>
+<p class="small">Every run was created through the panel's own create door, <code>POST /api/agents</code>, in a scratch git repo outside every project: no worktree, no branch, no project touched. The gateway body was <code>{"input": ..., "cwd": "&lt;scratch repo&gt;", "max_turns": 4, "run_budget": 120}</code> with the model <code>deepseek/deepseek-v4.1-flash-1017</code>. Run cost: A 41844 tokens, C 67543 tokens, B cancelled before a token count existed.</p>
+
+<h2>The exact text sent</h2>
+<p>Run C's first steer, as posted to the panel's route (<code>POST /api/assistant/queue</code> with <code>{"action":"steer","thread":"wtgui-call-the-terminal-tool-exact-002e7d","text": ...}</code>):</p>
+<div class="q">PENDING PROBE M3QT: this is a throwaway steer for queue row 1339; if you read it, say the token. Call 1.</div>
+<p>The panel wraps it as <code>Steer from proof-probe: ...</code> before the POST to <code>/v1/runs/{id}/steer</code> (<code>lib/assistant/steer.js</code> lines 56 to 61). The run's final message was <code>M3QT</code>, so at least one of the 116 steers was read by the worker, which is what DELIVERED claims.</p>
+<p>Run B's refusal after the stop, verbatim:</p>
+<div class="q">STEER wtgui-call-the-terminal-tool-exact-fc573a: it is not live (cancelled), so there is no run to steer; use TO for a new run, or write to its queue row.</div>
+
+<h2>Why PENDING was not reached</h2>
+<ul>
+<li>The panel's verdict is one read, taken right after the POST: <code>lib/assistant/steer.js</code> line 214 calls <code>jobs.runProbe</code>, lines 218 to 222 set PENDING only when <code>run.pending_steer</code> already contains the text. There is no later read.</li>
+<li>The gateway sets <code>pending_steer</code> only at the turn's final drain (<code>agent/turn_finalizer.py</code> lines 884 to 886), and that drain clears the slot (<code>agent/interrupt_control.py</code> lines 398 to 413).</li>
+<li>Before that drain, a steer is taken into the next iteration: run C shows it plainly. Each steer kept the run alive, the run ran 89 s against a 120 s budget, and it ended only when the model answered M3QT. 116 of 116 steers came back DELIVERED because the run was still running at each read; the text was read, not dropped.</li>
+<li>Run B is the row's own case, a steer after the last tool boundary and before the run ended, with the end forced by the panel's stop. The steers were DELIVERED at the read, then the run ended cancelled with <code>pending_steer: null</code>. The stop path ends the turn without handing buffered text back.</li>
+<li>The one place PENDING could appear is the gap between the final drain and the status flip, which is the same millisecond-scale race row 1332's worker reported (an accepted steer dropped with no <code>pending_steer</code>). Nothing in this probe landed in it.</li>
+</ul>
+
+<h2>What is not proved, and what would prove it</h2>
+<p>The PENDING branch is still unproven against the live gateway; only the fake gateway in <code>test/assistant-steer-live-run.test.js</code> (lines 41 to 77) exercises it. A live proof needs one of two things: a run the gateway ends through the cooperative path at a moment the test controls (the panel's stop is not that path), or a second read of the run after a short delay before the panel says DELIVERED. Neither exists in this build. No product code was changed by this probe; a fix is a separate row with its own claim.</p>
+
+<p class="small">Evidence: the three job records and the 132 panel answers are in the run's scratch folder, <code>C:/Users/roper/AppData/Local/Temp/wag/df725584/scratch/7569386f</code> (<code>probe-log.json</code>, <code>probe2-log.json</code>, <code>probe3-log.json</code>), and the job records are in <code>C:/Users/roper/.wag/state/jobs.json</code>. Panel version read from <code>/api/state</code> (<code>settings.version</code> 3.41.0) at 06:18 Z. Measured by assistant-3 in worktree proveSteerVerbEndEndAgainstRealGateway-618f56.</p>
+</main>
+</body>
+</html>

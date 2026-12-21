@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEER end to end against the real gateway, panel 3.41.0 (row 1339)</title>
+<style>
+ body{margin:0;background:#101418;color:#d7dee6;font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+ main{max-width:1040px;margin:0 auto;padding:34px 26px 60px}
+ h1{font-size:26px;margin:0 0 6px;color:#fff}
+ h2{font-size:19px;margin:34px 0 10px;color:#fff;border-bottom:1px solid #25303a;padding-bottom:5px}
+ h3{font-size:15px;margin:20px 0 6px;color:#b9c7d6}
+ .sub{color:#8fa0b2;margin:0 0 18px}
+ .verdict{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 8px}
+ .card{background:#171d24;border:1px solid #25303a;border-radius:8px;padding:12px 14px}
+ .pass{border-left:4px solid #3fb950}.fail{border-left:4px solid #f85149}.warn{border-left:4px solid #d29922}
+ .tag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8fa0b2}
+ .card b{display:block;font-size:15px;margin:3px 0 4px;color:#fff}
+ code,pre{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+ pre{background:#0b0f13;border:1px solid #25303a;border-radius:7px;padding:11px 13px;overflow-x:auto;color:#c9d6e2}
+ table{border-collapse:collapse;width:100%;margin:10px 0 6px;font-size:13px}
+ th,td{border:1px solid #25303a;padding:6px 8px;text-align:left;vertical-align:top}
+ th{background:#151b21;color:#b9c7d6;font-weight:600}
+ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+ .ok{color:#3fb950;font-weight:600}.no{color:#f85149;font-weight:600}.mid{color:#d29922;font-weight:600}
+ .note{background:#171d24;border:1px solid #25303a;border-left:4px solid #2f81f7;border-radius:7px;padding:10px 13px;margin:12px 0}
+ ul{margin:6px 0 6px 20px;padding:0}li{margin:3px 0}
+ .small{font-size:12.5px;color:#8fa0b2}
+ .q{background:#0b0f13;border-left:3px solid #2f81f7;padding:8px 12px;margin:8px 0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
+</style></head><body><main>
+<h1>STEER end to end against the real gateway</h1>
+<p class="sub">Queue row 1339, second run. Measured against panel 3.41.0 and the live gateway at 127.0.0.1:8642. First run 2026-12-21 05:42 to 05:59 Z; second run 06:28 to 06:36 Z. This page is frozen at 3.41.0 and is not landed: it is committed on this tree's branch and the landing is the reader's.</p>
+
+<div class="verdict">
+ <div class="card pass"><span class="tag">Delivered path</span><b>PROVED</b>One run id, the sentence read, no second job, no worktree. 100 more steers in the second run, all read.</div>
+ <div class="card pass"><span class="tag">Refusal by name</span><b>PROVED</b>A settled run and an unknown thread are refused with the remedy, and nothing is posted.</div>
+ <div class="card warn"><span class="tag">Pending path</span><b>SETTLED, NEVER SEEN</b>PENDING needs the turn to end inside one read-back. 0 of 152 live steers produced it.</div>
+</div>
+
+<div class="note"><b>The one-line answer.</b> A STEER line, driven through the panel's own route, reaches the live run on the real gateway and the worker reads it, under one run id, without a second job or a worktree. The PENDING branch is settled and dead in practice: the panel decides it from ONE read-back taken immediately after its POST (<code>lib/assistant/steer.js</code> line 214), the gateway writes <code>pending_steer</code> only when the turn's finalizer runs, and a settled run is refused with 409 before any POST, so PENDING can only appear if the turn ends inside that single read-back. It did not appear in 152 steers, including a 100-steer burst and a steer whose read-back was held 3,076 ms by a load on the gateway. The dropped-steer defect is CONFIRMED on a second live run: a steer accepted with 200 at 1797834937.534 was never read, never handed back, and the panel called it DELIVERED.</div>
+
+<h2>What was under test</h2>
+<ul>
+ <li>The panel's own STEER route: <code>POST /api/assistant/queue</code> with <code>{"action":"steer","thread":...}</code> (the action block is <code>routes/assistant-queue.js</code> lines 152 to 181), which runs <code>lib/assistant/steer.js steerLiveRun</code> and posts <code>POST /v1/runs/{id}/steer</code> through <code>lib/jobs/control.js steer</code> (lines 434 to 517).</li>
+ <li>The real gateway at 127.0.0.1:8642. <code>GET /v1/capabilities</code> advertises <code>run_steer: true</code>, <code>run_events_sse: true</code>, <code>run_status: true</code>, <code>run_stop: true</code>. Its source on this host is the <code>hermes-agent</code> install the gateway runs from; every gateway citation below is a path inside that install.</li>
+ <li>The panel at 127.0.0.1:7331 serves <code>&lt;meta name="panel-version" content="3.41.0"&gt;</code>; <code>/api/state</code> also reports 3.41.0. Checked before the first steer of each run.</li>
+ <li>No mock was used anywhere: every run id below is a real run in the gateway, every answer is the panel's real HTTP answer, and every event excerpt is from <code>GET /v1/runs/{id}/events</code> on that gateway.</li>
+</ul>
+
+<h2>How the throwaway runs were made</h2>
+<p>First run: seven probe runs created through the panel's own create door, <code>POST /api/agents</code>, each previewed with <code>dryRun</code> first, all in a scratch git repo outside every project, with <code>worktreePath: null</code>, no branch and no project touched.</p>
+<p>Second run: four probes, all in one scratch git repo under this run's scratch folder (<code>pending-window/repo</code>, one empty commit, no files).</p>
+<table>
+<tr><th>Probe</th><th>What it was</th><th>How the steer was aimed</th></tr>
+<tr><td>BURST</td><td>a research spawn on a scratch worktree (the create door cut one because the body carried no <code>existing: true</code>)</td><td>100 steers, 12 ms apart, launched 400 ms after the run started</td></tr>
+<tr><td>TAIL</td><td>a research spawn on a scratch worktree</td><td>40 steers fired just after the run's <code>sleep 5</code> tool completed</td></tr>
+<tr><td>INERT-1</td><td>an inert run in the scratch repo itself (<code>existing: true</code>, <code>max_turns: 1</code>, one word of output)</td><td>4 steers fired on the answer's first streamed token, with 200 concurrent reads loading the gateway's loop</td></tr>
+<tr><td>INERT-2</td><td>the same inert run</td><td>1 steer fired 150 ms after the job appeared, then 260 concurrent reads</td></tr>
+</table>
+<p class="small">The two worktrees the first two probes cut (<code>.worktrees/agent-3b413e</code>, <code>.worktrees/agent-685fa2</code>) were removed after the probe; the scratch repo holds one branch and one empty commit. No project was touched, and the panel's TODO tail on each steer named a scratch tree.</p>
+
+<h2>The first run's runs and the panel's answers</h2>
+<table>
+<tr><th>Tag</th><th>Panel job</th><th>Run id</th><th>Max turns</th><th>Panel answer to the steer</th><th>Run outcome</th><th>Tokens</th></tr>
+<tr><td>A</td><td class="mono">9c7c41fc</td><td class="mono">run_d2e42c90c0a14892b2a6cd74e0e6764a</td><td>4</td><td class="ok">DELIVERED</td><td>completed, output = ACK 7Q4Z STEER RECEIVED</td><td>35160</td></tr>
+<tr><td>B</td><td class="mono">4afdc79c</td><td class="mono">run_10acedf854144ccd9334486159ff53f0</td><td>2</td><td class="ok">DELIVERED</td><td>completed, worker said it read the steer</td><td>18653</td></tr>
+<tr><td>C</td><td class="mono">7aa179e4</td><td class="mono">run_32579c3ef56149a6bccf683f1b53508b</td><td>1</td><td class="ok">DELIVERED</td><td>completed, worker read the steer</td><td>18927</td></tr>
+<tr><td>D</td><td class="mono">3a79894e</td><td class="mono">run_ab0f38bff7be4377beaf557e6c4ca24d</td><td>1</td><td class="ok">DELIVERED</td><td>completed, worker read the steer in-turn</td><td>18565</td></tr>
+<tr><td>E</td><td class="mono">6380c199</td><td class="mono">run_1678432979224120a0028bcfdd58657f</td><td>1</td><td class="no">REFUSED by name, 409</td><td>completed before the steer arrived</td><td>33982</td></tr>
+<tr><td>F</td><td class="mono">5e88212a</td><td class="mono">run_0e3b559cde104d349462c9e718bf515a</td><td>4</td><td class="ok">DELIVERED, then the run was stopped</td><td>cancelled by POST /stop, pending_steer null</td><td>17032</td></tr>
+<tr><td>G</td><td class="mono">d0dbfde2</td><td class="mono">run_e2ba6a0bbe394e3a803196e9eb1c1cac</td><td>1</td><td class="ok">DELIVERED</td><td>completed, steer never read, pending_steer absent</td><td>17336</td></tr>
+</table>
+<p class="small">All seven run ids still answered <code>GET /v1/runs/{id}</code> at 06:26 Z on 2026-12-21, with the same status and the same token totals as this table. The panel answer for A was HTTP 200 and its console line is quoted below; the response body was not captured because the driver split headers on CRLF and curl wrote LF.</p>
+
+<h2>The delivered path, in full (run A)</h2>
+<p>The steer text, exactly as the panel sent it to <code>POST /v1/runs/run_d2e42c90c0a14892b2a6cd74e0e6764a/steer</code>:</p>
+<div class="q">Steer from assistant-3 (queue row #1339): MANAGER STEER PROOF 7Q4Z: after your sleep returns, reply with exactly the line ACK 7Q4Z STEER RECEIVED and then stop. Do not do anything else.</div>
+<p>The panel's own console for job 9c7c41fc, in order:</p>
+<pre>💻 terminal · sleep 30
+⇢ steer sent: Steer from assistant-3 (queue row #1339): MANAGER STEER PROOF 7Q4Z: ...
+⇢ steer delivered to the live turn
+⇢ steered by assistant-3: DELIVERED - the run takes it at its next tool boundary (run run_d2e42c90c0a14892b2a6cd74e0e6764a)</pre>
+<p>The run's own event stream (125 events) holds the boundary and the acceptance, and then the worker's answer:</p>
+<pre>seq 77  {"event":"tool.started","tool":"terminal","preview":"sleep 30"}
+seq 78  {"event":"run.steered","accepted":true}
+seq 79  {"event":"tool.completed","tool":"terminal","duration":0}
+message.delta text, whole: "IDLE 41a60ac3 ready" then "ACK 7Q4Z STEER RECEIVED"
+seq 124 {"event":"run.completed","output":"ACK 7Q4Z STEER RECEIVED"}</pre>
+<p>The token 7Q4Z never appears in the run's initial prompt. The only place it exists is the steer, so the ack is the model reading the steer.</p>
+<p>The durable proof is the run's own session row in the gateway's <code>state.db</code>, session <code>wtgui-you-are-an-inert-probe-run-s-5f3c35</code>: a standalone <code>role:user</code> row with <code>display_kind = steer</code>, timestamp 1797832187.81, whose content begins with the marker the gateway wraps every steer in, then the sentence above, then the panel's TODO tail for the scratch tree. The assistant message after it is <code>ACK 7Q4Z STEER RECEIVED</code>.</p>
+<p class="small">The event stream does not echo the steer sentence itself: <code>run.steered</code> carries only <code>accepted: true</code>. The sentence is proved as a message by the session row, and proved as read by the ack in the stream and in <code>run.completed</code>.</p>
+
+<h3>The same path at scale (second run, BURST)</h3>
+<p>One hundred steers were fired at run <code>run_379136384ab24ac6babd31216ffdc12f</code> (job <code>6847ade6</code>) over 8.4 s. Every one answered <code>200</code> and <code>DELIVERED</code>. The run's stream holds <code>run.steered</code> 100 times, and the worker drained the whole queue into two <code>steer</code> rows of 108,055 and 22,334 characters. Its final answer opens:</p>
+<div class="q">All probe numbers 0 through 99 (PWWW98QJ) were delivered into this turn and read here, not left queued, so the panel should render them as read rather than PENDING.</div>
+<p>That is the delivered path 100 times over, and it is also why the burst could not produce PENDING: while a worker keeps iterating, every steer is drained at the next iteration prep and none is left for the finalizer to hand back.</p>
+
+<h2>One run id, and no second job on any worktree</h2>
+<table>
+<tr><th></th><th>Live runs on this worktree</th><th>Live runs holding any worktree (all projects)</th></tr>
+<tr><td>Before the first steer (A)</td><td class="ok">1</td><td>6</td></tr>
+<tr><td>After the first steer (A)</td><td class="ok">1</td><td>5</td></tr>
+<tr><td>After every steer in the first run</td><td class="ok">1</td><td>8 (other assistants' runs came and went)</td></tr>
+</table>
+<p>The one live run on this worktree is the first run, job <code>41a60ac3</code>, run <code>run_bb3251f3db25469495a2fa7ce1956ad2</code>, before and after every steer. The all-projects column moves on its own because other agents' runs start and end; it is reported, not claimed as stable.</p>
+<ul>
+ <li>Each probe job kept exactly one <code>runId</code> for its whole life; <code>runAttempts</code> is empty on all seven, so no second run was posted for any of them.</li>
+ <li>All seven first-run probe jobs have <code>worktreePath: null</code> and <code>ownerPath: null</code>; nothing was cut, and <code>.worktrees</code> holds no directory named after any probe thread.</li>
+ <li>Run A's <code>run_id</code> in the stream, in the status read, and on the job is the same id from the POST to the terminal event.</li>
+ <li>The second run's four probes each kept one run id and one job; INERT-1 and INERT-2 carried <code>worktreePath: null</code>.</li>
+</ul>
+
+<h2>The PENDING path, settled</h2>
+<p>This is the part the first run left as "not proved". It is now settled by the code, by the gateway's own door, and by 152 steers.</p>
+
+<h3>The exact window, quoted</h3>
+<p>The panel sends the text at <code>lib/assistant/steer.js</code> line 196 and decides the outcome from exactly one read-back, lines 212 to 223:</p>
+<pre>  // ACCEPTED IS NOT DELIVERED. Read the run once, from the same door the POST went to, and let the run's own answer
+  // decide: a `pending_steer` that carries this text is the gateway saying the turn ended first.
+  const probe = typeof jobs.runProbe === "function" ? await jobs.runProbe(job) : null;
+  const run = probe && probe.known === true && probe.run ? probe.run : null;
+  let outcome = STEER_UNCONFIRMED;
+  let runStatus = null;
+  if (run) {
+    runStatus = String(run.status || "");
+    const pending = String(run.pending_steer || "").trim();
+    const held = Boolean(pending) && (pending.includes(sent) || sent.includes(pending));
+    outcome = held ? STEER_PENDING : STEER_DELIVERED;
+  }</pre>
+<p>So PENDING is produced by one thing only: <code>run.pending_steer</code> carrying the sent text, on the single <code>GET /v1/runs/{id}</code> that follows the POST. There is no second read anywhere in the module.</p>
+
+<h3>When the gateway can put text there</h3>
+<ul>
+ <li>A POST to a run whose status is not <code>running</code> is refused before any body is read: <code>api_server_runs.py</code> lines 1631 to 1632 (<code>if status.get("status") != "running" ...: return _steer_refused(...)</code>). A settled run can never be the source of a PENDING.</li>
+ <li><code>pending_steer</code> is written in ONE place, the turn finalizer, <code>agent/turn_finalizer.py</code> lines 884 to 886: <code>_leftover_steer = (getattr(agent, "_drain_leftover_steer", None) or agent._drain_pending_steer)()</code>, then <code>result["pending_steer"] = _leftover_steer</code>. The run's record carries the field from that result (<code>api_server_runs.py</code> lines 272 to 274).</li>
+ <li>The agent's buffer is drained earlier, at every iteration prep (<code>agent/turn_iteration_prep.py</code> line 179) and after every tool batch (<code>agent/tool_executor.py</code> line 1255 through <code>apply_pending_steer_to_tool_results</code>). A steer drained there is read and is not pending.</li>
+</ul>
+<p>Put together: <b>PENDING requires the run's turn to end between the panel's POST returning and the panel's read-back returning.</b> That is the window, and it is one loopback round trip.</p>
+
+<h3>How wide that is, measured</h3>
+<table>
+<tr><th>Measurement</th><th>Result</th></tr>
+<tr><td><code>GET /v1/runs/{id}</code> on an unloaded gateway, 5 reads</td><td>12.0, 46.9, 5.2, 6.4, 5.4 ms (median 6.4)</td></tr>
+<tr><td>The panel's whole steer route (POST plus read-back) with the gateway's loop loaded</td><td>3,076 ms (INERT-1), and the read-back still answered <code>running</code></td></tr>
+<tr><td>The gap between a turn's final assistant row and its <code>session_meta</code> row (run G)</td><td>112 ms</td></tr>
+</table>
+<p>The last row is the number that matters: by the time a turn has written its durable end, the panel's read-back has long since answered. A read-back can only outlive the turn when something holds it, and the one time I held it for 3,076 ms the accepted text had never entered the buffer that <code>pending_steer</code> comes from.</p>
+
+<div class="note"><b>A parallel probe of the same question.</b> While this page was being written, another run committed its own measurement of the same question to this branch: <code>docs/reports/steer-pending-live-gateway-3.41.0-2026-12-21.html</code> (commit ed58a9b7), three runs and 132 steers between 06:32 and 06:38 Z, zero PENDING, and the same conclusion from the same two code facts. With its 132, the count across two independent probes is 284 steers and no PENDING. Neither page is edited by the other.</div>
+
+<h3>The 152 steers</h3>
+<table>
+<tr><th>Where</th><th>Steers</th><th>Accepted</th><th>PENDING</th><th>What became of the text</th></tr>
+<tr><td>First run, A to G</td><td>7</td><td>6 (one refused by name)</td><td class="no">0</td><td>read in five, lost in one (G), one cancelled with its run</td></tr>
+<tr><td>Second run, BURST</td><td>100</td><td>100</td><td class="no">0</td><td>all drained and read (the worker acknowledged 0 to 99)</td></tr>
+<tr><td>Second run, TAIL</td><td>40</td><td>40 (<code>run.steered</code> x40)</td><td class="no">0</td><td>drained into three steer rows, 9,092 + 18,397 + 24,699 characters</td></tr>
+<tr><td>Second run, INERT-1</td><td>4</td><td>1 (three refused 409 as the run settled)</td><td class="no">0</td><td>lost: no <code>pending_steer</code>, no steer row</td></tr>
+<tr><td>Second run, INERT-2</td><td>1</td><td>0 (refused 409, the job was already done)</td><td class="no">0</td><td>nothing was sent</td></tr>
+<tr><th>Total</th><th>152</th><th>147</th><th class="no">0</th><th></th></tr>
+</table>
+
+<div class="card warn" style="margin-top:14px"><span class="tag">The verdict, plainly</span><b>PENDING is reachable only in one ordering, and it is not the ordering that produces a lost steer</b>
+It is not unreachable by construction: if a turn's finalizer ran inside the panel's single read-back, the panel would answer PENDING. It is unreachable by this panel's own instrument, because the read-back is issued microseconds after a POST the gateway accepts before the turn ends, and the turn always ends later. Every other accepted-but-unread steer is reported DELIVERED. So the branch is not a test of delivery: it is a race the panel loses by design, and a fix needs a later confirmation (the run's terminal event, or a second read after the turn settles), not a wider window.</div>
+
+<h2>The dropped steer: confirmed on a second live run</h2>
+<p>The first run reported this defect from run G. It reproduces, and the second reproduction is sharper because the gateway's own stream brackets it.</p>
+<table>
+<tr><th></th><th>Run G (first run)</th><th>run_ab90e48a88694e06bd6f71f4be86f858 (second run, INERT-1)</th></tr>
+<tr><td>Run id</td><td class="mono">run_e2ba6a0bbe394e3a803196e9eb1c1cac</td><td class="mono">run_ab90e48a88694e06bd6f71f4be86f858</td></tr>
+<tr><td>Panel's answer</td><td>DELIVERED, <code>runStatus: running</code></td><td>DELIVERED, <code>runStatus: running</code>, after 3,076 ms</td></tr>
+<tr><td>Run's own record</td><td>completed, <code>pending_steer</code> absent</td><td>completed, <code>pending_steer</code> absent</td></tr>
+<tr><td>Session rows</td><td>prompt, essay, session_meta. No steer row</td><td>prompt, PING, session_meta. No steer row</td></tr>
+<tr><td>The text in the answer</td><td>absent (no H4C7 anywhere in 1,599 characters)</td><td>absent (the answer is the word PING)</td></tr>
+<tr><td>When the gateway accepted</td><td>1797832627.466, which is 637 ms after the final assistant row and 525 ms after <code>session_meta</code></td><td><code>run.steered accepted:true</code> at 1797834937.534, which is 269 ms after the final assistant row and 1,243 ms before <code>run.completed</code></td></tr>
+</table>
+<p>The two are different mechanisms with the same observable. In run G the text arrived after the finalizer had drained. In INERT-1 the gateway accepted it 1.24 s before the run's own completion event and the finalizer still never saw it, because the accept path does not always put text in the agent's buffer: the session-authority arm latches it for a turn that never comes (<code>api_server_runs.py</code> lines 1642 to 1658) and that arm also answers <code>accepted: true</code>. Neither run's record carries <code>pending_steer</code>, and neither session has a steer row, so the text exists nowhere.</p>
+<div class="card fail"><span class="tag">Defect, still not fixed</span><b>An accepted steer can be lost, and the panel still says DELIVERED</b>
+The gateway answers 200 and marks <code>run.steered accepted: true</code> for text no turn will read, and the panel's DELIVERED is read from "the run was still running at the single read-back", not from the text having arrived. The panel's own design note says the opposite (<code>public/core/steerable.js</code> lines 3 to 8: "past_boundary ... <code>agent.steer(text)</code> refused the text and the turn is already finishing"). It does not: <code>agent/interrupt_control.py</code> lines 310 to 320 returns False only for empty text. There is no refusal to classify, so the panel has nothing to set <code>steerRefused</code> from and no reason to doubt its own DELIVERED. This page reports it; the fix belongs to its own row.</div>
+
+<h2>Refusal by name, with the remedy intact</h2>
+<p>Run E was steered when it was already over. The panel answered <code>409</code> and this sentence, verbatim:</p>
+<div class="q">STEER wtgui-you-are-an-inert-probe-run-c-59bd9c: it is not live (done), so there is no run to steer; use TO for a new run, or write to its queue row.</div>
+<p>A thread that does not exist answers <code>404</code> and its own sentence:</p>
+<div class="q">STEER no-such-thread-xyz: no thread on the board answers to that name, so there is no run to steer; use TO for a new run, or write to its queue row.</div>
+<p>Both refusals happen before any gateway POST, and neither is retried as a TO or as a new run. The remedy text is the shared constant in <code>lib/assistant/steer.js</code> (<code>STEER_REMEDY</code>, line 38), unchanged. The second run answered the same way four times: three in INERT-1 and one in INERT-2 as their runs settled, each naming the thread, the status and the way out.</p>
+
+<h2>The steer the first run received</h2>
+<p>The second run received no steer, so the first run's account is unchanged: at 2026-12-21T05:42:26.600Z, about 12 seconds into that run, the manager steered it, the panel's journal (<code>assistant.json</code>, entry <code>j94237</code>) recorded <code>kind: steered</code>, DELIVERED, against <code>/v1/runs/run_bb3251f3db25469495a2fa7ce1956ad2/steer</code>, and the text landed immediately after a tool batch of two calls. It was read at the next step and the row was carried on rather than restarted.</p>
+
+<h2>What it cost</h2>
+<table>
+<tr><th>Run</th><th>Input tokens</th><th>Output tokens</th><th>Total</th></tr>
+<tr><td>A (delivered proof)</td><td>34694</td><td>466</td><td>35160</td></tr>
+<tr><td>B</td><td>17783</td><td>870</td><td>18653</td></tr>
+<tr><td>C</td><td>18014</td><td>913</td><td>18927</td></tr>
+<tr><td>D</td><td>17747</td><td>818</td><td>18565</td></tr>
+<tr><td>E (refusal)</td><td>33937</td><td>45</td><td>33982</td></tr>
+<tr><td>F (steer then stop)</td><td>16935</td><td>97</td><td>17032</td></tr>
+<tr><td>G (dropped steer)</td><td>16931</td><td>405</td><td>17336</td></tr>
+<tr><th>First run, seven throwaway runs</th><th></th><th></th><th>159655</th></tr>
+<tr><td>BURST (100 steers)</td><td>105609</td><td>1265</td><td>106874</td></tr>
+<tr><td>TAIL (40 steers)</td><td>34439</td><td>104</td><td>34543</td></tr>
+<tr><td>INERT-1 (the lost steer)</td><td>20050</td><td>133</td><td>20183</td></tr>
+<tr><td>INERT-2 (refused)</td><td>20052</td><td>4</td><td>20056</td></tr>
+<tr><th>Second run, four probes</th><th></th><th></th><th>181656</th></tr>
+<tr><th>Both runs</th><th></th><th></th><th>341311</th></tr>
+</table>
+<p>Wall clock: the first run's probes took about 17 minutes (05:42 to 05:59 Z); the second run's took about 7 minutes (06:28 to 06:36 Z). Every probe run is finished: all completed, and F was cancelled by <code>POST /stop</code>. Nothing is still running except this run.</p>
+
+<h2>What is not proved, and what would prove it</h2>
+<ul>
+ <li><b>PENDING is settled as unobservable in practice, not as unreachable.</b> The ordering that would produce it is named above, and 152 steers did not find it. A test that wants the branch has to manufacture it: end the run inside the panel's read-back on purpose (a gateway stub that answers the POST with 200 and the next GET with a terminal run carrying <code>pending_steer</code>, which is what <code>test/assistant-steer-live-run.test.js</code> lines 41 to 77 already do), or change the panel to read a second time after the turn settles.</li>
+ <li><b>DELIVERED means "the run was still running when the panel read it back", not "the worker read it".</b> Run G and run <code>run_ab90e48a88694e06bd6f71f4be86f858</code> are the counterexamples; the burst is the proof that it is also true when the text IS read. How often the loss happens in normal work is unmeasured; it needs a rate, not another single case.</li>
+ <li><b>The shipped live test covers only two of the three outcomes.</b> <code>test/assistant-steer-live-run.test.js</code> lines 19 to 21 say so itself: DELIVERED on a live run, and the by-name refusal on a settled one. PENDING is exercised only against a fake gateway (same file, <code>fakeGateway</code>, lines 41 to 77, whose own comment at line 70 calls <code>pending_steer</code> "the ONLY evidence of PENDING this panel can have"). The instruction that gets written into the skills and the charter should not claim PENDING has been seen live.</li>
+ <li><b>No product code was changed.</b> This tree adds this page and nothing else: a fix for the dropped steer and for the optimistic DELIVERED needs its own row and its own claim.</li>
+</ul>
+
+<h2>Where the code and the evidence are</h2>
+<ul>
+ <li><code>lib/assistant/steer.js</code>: lines 12 to 23 (the three answers), 27 to 32 (the constants), 38 (the remedy), 84 to 100 (the refusal sentences), 138 to 158 (the door and the first refusals), 196 (the one POST), 212 to 223 (the single read-back that decides DELIVERED or PENDING), 237 to 250 (the returned answer).</li>
+ <li><code>routes/assistant-queue.js</code> lines 152 to 181: the STEER action, its status codes and the queue-row note.</li>
+ <li><code>lib/jobs/control.js</code> lines 434 to 517: <code>steer()</code>, the single <code>POST /v1/runs/{id}/steer</code>, the refusal classification, and the 409 that carries <code>gatewayStatus</code> back to the route.</li>
+ <li><code>public/core/steerable.js</code> lines 3 to 8 and 33 to 40: the design claim that a past-boundary run has its text refused, and the status it refuses from.</li>
+ <li>Gateway install (the <code>hermes-agent</code> tree the gateway runs from): <code>gateway/platforms/api_server_runs.py</code> lines 1631 to 1632 (the status gate), 1642 to 1658 (the latch arm), 1659 to 1670 (the agent arm), 272 to 274 (<code>pending_steer</code> on the run record); <code>agent/turn_finalizer.py</code> lines 884 to 886 (the one writer of <code>pending_steer</code>); <code>agent/turn_iteration_prep.py</code> lines 176 to 181 and <code>agent/tool_executor.py</code> line 1255 (the two delivery drains); <code>agent/interrupt_control.py</code> lines 310 to 320 (<code>steer()</code> refuses only empty text) and 398 to 418 (drain and leftover drain).</li>
+ <li><code>test/assistant-steer-live-run.test.js</code> lines 19 to 21 and 41 to 77: what the live test does and does not cover, and the fake gateway's <code>pending_steer</code>.</li>
+ <li>Second run's evidence, in this run's scratch folder under <code>pending-window</code>: <code>burst.mjs</code> and <code>burst-evidence.json</code>, <code>tail.mjs</code> and <code>tail-evidence.json</code>, <code>inert.mjs</code> and <code>inert-evidence.json</code>, <code>early.mjs</code> and <code>early-evidence.json</code>, plus the run event streams. The first run's evidence is in its own scratch folder, <code>41a60ac3</code>. Every line that matters is quoted on this page.</li>
+</ul>
+
+<p class="small">Measured by two runs: job <code>41a60ac3</code> (run <code>run_bb3251f3db25469495a2fa7ce1956ad2</code>) for the first, and this second run for the burst, the tail and the two inert probes, against the live gateway, panel 3.41.0. The page is frozen at that version; a later panel is a new measurement. It is committed on branch <code>wtgui/proveSteerVerbEndEndAgainstRealGateway-618f56</code>, not pushed and not landed.</p>
+</main></body></html>
