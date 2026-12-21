@@ -262,7 +262,14 @@ test("one row, one head: the compact card is the queue's card with the controls 
   assert.equal(identityOf(compact), identityOf(full), "the head's identity is one piece of markup, drawn by both modes");
   assert.ok(headOf(compact).includes('class="as-task-title"'), "the compact card keeps the title on its head, one line");
   assert.ok(headOf(full).includes('class="as-task-title"'), "the full card carries the title on its head too (queue row 1284)");
-  assert.ok(full.includes(`<span class="as-task-title" title="${row.title}">`), "…whole, with the whole title in title=");
+  // The title span carries the whole string twice - native title= for the hover and aria-label= for assistive
+  // technology (queue row 1302) - so the pin is on the attributes being there, not on their order: the sibling pin in
+  // test/assistant-queue-ui.test.js was widened for exactly this reason when row 1302 added the second one.
+  const titleSpan = full.match(/<span class="as-task-title"[^>]*>([\s\S]*?)<\/span>/);
+  assert.ok(titleSpan, "the full card draws the title on its own span");
+  assert.ok(titleSpan[0].includes(`title="${row.title}"`), "…whole, with the whole title in title=");
+  assert.ok(titleSpan[0].includes(`aria-label="${row.title}"`), "…and the same whole string on aria-label= (queue row 1302)");
+  assert.equal(titleSpan[1], row.title, "the drawn text is the title whole, never a truncated copy");
   assert.equal((full.match(/as-task-title/g) || []).length, 1, "the full card draws the title once, not on a second line");
   assert.match(headOf(compact), /class="as-task-state is-queued" title="queued - not started; its queue is where it is started/, "the compact hover points at the queue, not a drag it does not have");
   assert.match(headOf(full), /class="as-task-state is-queued" title="queued . not started; drag the card to change its place/, "the queue's own card keeps the drag promise");
