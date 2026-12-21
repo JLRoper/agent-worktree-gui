@@ -4,16 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.8 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.9 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1275 releases from v0.1.0 (2026-10-20) to v3.43.8 (2026-12-21), 4412 commits between the tags. Every release is anchored by an
+1276 releases from v0.1.0 (2026-10-20) to v3.43.9 (2026-12-21), 4418 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.9 — 2026-12-21 · 6 commits
+
+[`d1f3b85`](https://github.com/JLRoper/agent-worktree-gui/commit/d1f3b85cb43028b7823753ffdbb9310ae21b5007) · [compare v3.43.8...v3.43.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.8...v3.43.9)
+
+### Performance
+
+- perf(board): one scroll-band read per frame, not one per project table (row 1357) ([`d7ee5c3`](https://github.com/JLRoper/agent-worktree-gui/commit/d7ee5c365686180d67dcceff7c2e7c7096afe60b))
+
+### Docs & tests
+
+- docs(reports): the panel-death row's evidence page, measured at 3.43.8 (row 1453) ([`0f8e2b0`](https://github.com/JLRoper/agent-worktree-gui/commit/0f8e2b089a33dd4e756f37cf10584c189f0614b8))
+- docs: render the changelog - 1275 releases ([`5caeb59`](https://github.com/JLRoper/agent-worktree-gui/commit/5caeb59723e3b75fb63c573074c7e6f5ea3b6d16))
+- docs(reports): the band read's before and after, measured on the real page (row 1357) ([`2b1e2b4`](https://github.com/JLRoper/agent-worktree-gui/commit/2b1e2b4a0124abddfb5c84552f2d2cda7a3ba26e))
+
+### Other
+
+- tools: the band-read harness prices one read of each kind (row 1357) ([`38a013d`](https://github.com/JLRoper/agent-worktree-gui/commit/38a013d5de738f559cc5e95c9f7eb2b4b8d12cbe))
+- chore: 3.43.9 - the version this landing carries ([`d1f3b85`](https://github.com/JLRoper/agent-worktree-gui/commit/d1f3b85cb43028b7823753ffdbb9310ae21b5007))
 
 ## v3.43.8 — 2026-12-21 · 5 commits
 
