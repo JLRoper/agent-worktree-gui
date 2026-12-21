@@ -29,15 +29,15 @@ function printsOf(projects) {
   return out;
 }
 
-const board = (projects) => ({ generatedAt: "2026-12-21T00:00:00.000Z", settings: { chartTopCount: 10 }, projects, stats: { rows: 3 }, paths: { dataDir: "C:/x" } });
+const board = (projects) => ({ generatedAt: "2026-12-21T00:00:00.000Z", settings: { chartTopCount: 10 }, projects, stats: { rows: 3 }, paths: { dataDir: "data-dir" } });
 
 test("the assembled text is byte-identical to JSON.stringify of the same value", () => {
   const parts = createFrameParts();
   const value = board([
-    project("alpha", [row("C:/w/a", { todo: { total: 1, sig: "1|0|0|0|-" }, collisions: [{ other: "b", line: 'x "y" and a - z' }] })]),
+    project("alpha", [row("w/a", { todo: { total: 1, sig: "1|0|0|0|-" }, collisions: [{ other: "b", line: 'x "y" and a - z' }] })]),
     project("beta", []),
     // A field whose value is undefined is dropped by JSON.stringify and must be dropped here too.
-    { name: "gamma", summary: { rows: 0, note: undefined }, worktrees: [row("C:/w/g")] },
+    { name: "gamma", summary: { rows: 0, note: undefined }, worktrees: [row("w/g")] },
   ]);
   const text = parts.textFor(value, { prints: printsOf(value.projects) });
   assert.equal(text, JSON.stringify(value));
@@ -46,9 +46,9 @@ test("the assembled text is byte-identical to JSON.stringify of the same value",
 test("a project whose prints did not move is not re-serialised, and one whose print moved is", () => {
   const parts = createFrameParts();
   const before = board([
-    project("alpha", [row("C:/w/a1"), row("C:/w/a2")]),
-    project("beta", [row("C:/w/b1")]),
-    project("gamma", [row("C:/w/g1")]),
+    project("alpha", [row("w/a1"), row("w/a2")]),
+    project("beta", [row("w/b1")]),
+    project("gamma", [row("w/g1")]),
   ]);
   const first = parts.textFor(before, { prints: printsOf(before.projects) });
   assert.equal(first, JSON.stringify(before));
@@ -56,9 +56,9 @@ test("a project whose prints did not move is not re-serialised, and one whose pr
 
   // One row of beta moves, and nothing else.
   const after = board([
-    project("alpha", [row("C:/w/a1"), row("C:/w/a2")]),
-    project("beta", [row("C:/w/b1", { verdict: "UNMERGED", ahead: 3 })]),
-    project("gamma", [row("C:/w/g1")]),
+    project("alpha", [row("w/a1"), row("w/a2")]),
+    project("beta", [row("w/b1", { verdict: "UNMERGED", ahead: 3 })]),
+    project("gamma", [row("w/g1")]),
   ]);
   const second = parts.textFor(after, { prints: printsOf(after.projects) });
   assert.equal(second, JSON.stringify(after), "the assembled text is still exact");
@@ -70,10 +70,10 @@ test("a project whose prints did not move is not re-serialised, and one whose pr
 
 test("a row that moved inside a project re-makes that project and leaves the one beside it alone", () => {
   const parts = createFrameParts();
-  const value = board([project("alpha", [row("C:/w/a1")]), project("beta", [row("C:/w/b1")])]);
+  const value = board([project("alpha", [row("w/a1")]), project("beta", [row("w/b1")])]);
   parts.textFor(value, { prints: printsOf(value.projects) });
   const held = parts.blobFor("alpha");
-  const moved = board([project("alpha", [row("C:/w/a1", { todo: { total: 9 } })]), project("beta", [row("C:/w/b1")])]);
+  const moved = board([project("alpha", [row("w/a1", { todo: { total: 9 } })]), project("beta", [row("w/b1")])]);
   parts.textFor(moved, { prints: printsOf(moved.projects) });
   assert.deepEqual(parts.stats().lastRebuilt, ["alpha"]);
   assert.equal(parts.stats().reused, 1, "the project beside it was not re-made");
@@ -82,11 +82,11 @@ test("a row that moved inside a project re-makes that project and leaves the one
 
 test("a row the print map cannot vouch for re-makes that project, never reuses it", () => {
   const parts = createFrameParts();
-  const value = board([project("alpha", [row("C:/w/a1")]), project("beta", [row("C:/w/b1")])]);
+  const value = board([project("alpha", [row("w/a1")]), project("beta", [row("w/b1")])]);
   parts.textFor(value, { prints: printsOf(value.projects) });
   const prints = printsOf(value.projects);
-  prints.delete("beta::C:/w/b1");
-  const changed = board([project("alpha", [row("C:/w/a1")]), project("beta", [row("C:/w/b1", { verdict: "ERROR" })])]);
+  prints.delete("beta::w/b1");
+  const changed = board([project("alpha", [row("w/a1")]), project("beta", [row("w/b1", { verdict: "ERROR" })])]);
   const text = parts.textFor(changed, { prints });
   assert.equal(text, JSON.stringify(changed), "a project it cannot vouch for is re-made from the value, so the frame is right");
   assert.deepEqual(parts.stats().lastRebuilt, ["beta"]);
@@ -94,10 +94,10 @@ test("a row the print map cannot vouch for re-makes that project, never reuses i
 
 test("no prints at all is one full stringify, and the cache is left alone", () => {
   const parts = createFrameParts();
-  const value = board([project("alpha", [row("C:/w/a1")])]);
+  const value = board([project("alpha", [row("w/a1")])]);
   parts.textFor(value, { prints: printsOf(value.projects) });
   const held = parts.blobFor("alpha");
-  const again = board([project("alpha", [row("C:/w/a1", { verdict: "ON MAIN" })])]);
+  const again = board([project("alpha", [row("w/a1", { verdict: "ON MAIN" })])]);
   const text = parts.textFor(again);
   assert.equal(text, JSON.stringify(again), "the fallback is the whole frame, exact");
   assert.equal(parts.stats().fallbackBuilds, 1);
@@ -106,10 +106,10 @@ test("no prints at all is one full stringify, and the cache is left alone", () =
 
 test("a project that leaves the board leaves the cache", () => {
   const parts = createFrameParts();
-  const value = board([project("alpha", [row("C:/w/a1")]), project("beta", [row("C:/w/b1")])]);
+  const value = board([project("alpha", [row("w/a1")]), project("beta", [row("w/b1")])]);
   parts.textFor(value, { prints: printsOf(value.projects) });
   assert.equal(parts.stats().cachedProjects, 2);
-  const smaller = board([project("alpha", [row("C:/w/a1")])]);
+  const smaller = board([project("alpha", [row("w/a1")])]);
   parts.textFor(smaller, { prints: printsOf(smaller.projects) });
   assert.equal(parts.stats().cachedProjects, 1);
   assert.equal(parts.blobFor("beta"), null);
@@ -118,9 +118,9 @@ test("a project that leaves the board leaves the cache", () => {
 
 test("a project that arrives is built, and the counters read what happened", () => {
   const parts = createFrameParts();
-  const one = board([project("alpha", [row("C:/w/a1")])]);
+  const one = board([project("alpha", [row("w/a1")])]);
   parts.textFor(one, { prints: printsOf(one.projects) });
-  const two = board([project("alpha", [row("C:/w/a1")]), project("delta", [row("C:/w/d1"), row("C:/w/d2")])]);
+  const two = board([project("alpha", [row("w/a1")]), project("delta", [row("w/d1"), row("w/d2")])]);
   const text = parts.textFor(two, { prints: printsOf(two.projects) });
   assert.equal(text, JSON.stringify(two));
   assert.deepEqual(parts.stats().lastRebuilt, ["delta"]);
