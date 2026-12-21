@@ -4,16 +4,66 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.41.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1264 releases from v0.1.0 (2026-10-20) to v3.41.3 (2026-12-21), 4370 commits between the tags. Every release is anchored by an
+1267 releases from v0.1.0 (2026-10-20) to v3.43.0 (2026-12-21), 4381 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.0 — 2026-12-21 · 3 commits
+
+[`f9cefd8`](https://github.com/JLRoper/agent-worktree-gui/commit/f9cefd8aa36ee1706d905f9ace5bedd1e9149d42) · [compare v3.42.1...v3.43.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.42.1...v3.43.0)
+
+### Fixed
+
+- fix(snapshot): scheduleSnapshotRefresh declares the immediate parameter it reads (#1453) ([`34bd0d2`](https://github.com/JLRoper/agent-worktree-gui/commit/34bd0d2263c99a3b76fa8d74dae4eaa93a39c268))
+
+### Performance
+
+- perf(state): the poll carries a delta with a sequence, not the whole board (row 1343) ([`ee9f40d`](https://github.com/JLRoper/agent-worktree-gui/commit/ee9f40df2836b9eab0985afb9170d40a4ac1d8f4))
+
+### Other
+
+- chore: 3.43.0 - the version this landing carries ([`f9cefd8`](https://github.com/JLRoper/agent-worktree-gui/commit/f9cefd8aa36ee1706d905f9ace5bedd1e9149d42))
+
+## v3.42.1 — 2026-12-21 · 5 commits
+
+[`6bd05cb`](https://github.com/JLRoper/agent-worktree-gui/commit/6bd05cb6719e97f1e115d960d6551302de0d2fa9) · [compare v3.42.0...v3.42.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.42.0...v3.42.1)
+
+### Fixed
+
+- fix(steer): read the run's own stream, so a lost steer reads DROPPED (row 1346) ([`f4b8a29`](https://github.com/JLRoper/agent-worktree-gui/commit/f4b8a29b96555db5f82318317f18c8ac7867c818))
+
+### Docs & tests
+
+- docs(reports): the report names 3.42.0, the number this landing carries ([`bfa3542`](https://github.com/JLRoper/agent-worktree-gui/commit/bfa3542be1db1320956611cf3aaa95a077d63dbf))
+- docs(reports): land the two STEER evidence pages (row 1349) ([`c6137f4`](https://github.com/JLRoper/agent-worktree-gui/commit/c6137f461afce6e8d7a066e4c7006f6b2777e897))
+- docs(reports): land the main-loop audit and its three measure scripts (row 1341) ([`97d55a4`](https://github.com/JLRoper/agent-worktree-gui/commit/97d55a40b5dc499bf2c7fad6304f25c396c80f49))
+
+### Other
+
+- chore: 3.42.1 - the version this landing carries ([`6bd05cb`](https://github.com/JLRoper/agent-worktree-gui/commit/6bd05cb6719e97f1e115d960d6551302de0d2fa9))
+
+## v3.42.0 — 2026-12-21 · 3 commits
+
+[`e8ba787`](https://github.com/JLRoper/agent-worktree-gui/commit/e8ba787cf2cab17772902ca28ec59627b4d75664) · [compare v3.41.3...v3.42.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.41.3...v3.42.0)
+
+### Performance
+
+- perf(board): draw only the worktree rows the viewport can show (row 1342) ([`2ac8c67`](https://github.com/JLRoper/agent-worktree-gui/commit/2ac8c6795369823b724eb3f74fe1fe4d0d58133c))
+
+### Docs & tests
+
+- docs: render the changelog - 1264 releases ([`cb4f88d`](https://github.com/JLRoper/agent-worktree-gui/commit/cb4f88d7deda6c0fe92ccbd014ac61e98cc97865))
+
+### Other
+
+- chore: 3.42.0 - the version this landing carries ([`e8ba787`](https://github.com/JLRoper/agent-worktree-gui/commit/e8ba787cf2cab17772902ca28ec59627b4d75664))
 
 ## v3.41.3 — 2026-12-21 · 4 commits
 
