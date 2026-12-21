@@ -420,6 +420,43 @@ const sampleRepaint = (page) =>
     };
   });
 
+// ---- what a read costs at all -----------------------------------------------------------------------------------
+// The counts say how MANY reads a frame takes; this says what ONE costs, because the two reads in a plan are not
+// equally expensive. Each iteration writes one style (which is what leaves the document dirty after a table's rows
+// are rebuilt) and then reads: `window.scrollY` for the band, `getBoundingClientRect` for the table's offset. If the
+// scroll read answers without laying out and the rect read cannot, then a per-table band read was cheap waste while a
+// per-table geometry read is the frame's real cost - which is the verdict this row has to report either way.
+const readCost = (page) =>
+  page.evaluate(() => {
+    const box = document.querySelector("#projects section.project") || document.body;
+    let flip = 0;
+    const dirty = () => {
+      flip = 1 - flip;
+      box.style.paddingTop = flip ? "1px" : "0px";
+    };
+    const perRead = (fn, n) => {
+      // One warm-up pass, so the first iteration's compile and style work is not the number.
+      for (let i = 0; i < 5; i += 1) {
+        dirty();
+        fn();
+      }
+      const t0 = performance.now();
+      for (let i = 0; i < n; i += 1) {
+        dirty();
+        fn();
+      }
+      return (performance.now() - t0) / n;
+    };
+    const n = 40;
+    return {
+      samples: n,
+      scrollYPerReadMs: perRead(() => window.scrollY, n),
+      rectPerReadMs: perRead(() => box.getBoundingClientRect(), n),
+      table: box.dataset.project || null,
+      docHeight: document.documentElement.scrollHeight,
+    };
+  });
+
 try {
   for (const armName of order) {
     const arm = arms[armName];
@@ -451,6 +488,8 @@ try {
         }
         round.errors = [...pageErrors, ...consoleErrors].slice(0, 20);
         if (round.errors.length) console.log(`  ${armName}: ${round.errors.length} page error(s): ${round.errors[0]}`);
+        // Last in the round: it leaves a padding on one section, so it must not precede a measurement.
+        round.readCost = await readCost(page);
       },
       { viewport: VIEWPORT },
     );
@@ -518,6 +557,22 @@ const block = (armName) => {
   };
 };
 result.summary = { before: block("before"), after: block("after") };
+
+// The per-read cost is the platform's, not either build's: every round measured it, so the table quotes the spread.
+const costs = Object.values(result.arms).flatMap((a) => a.rounds.map((r) => r.readCost).filter(Boolean));
+if (costs.length) {
+  result.readCost = {
+    samples: costs[0].samples,
+    scrollYPerReadMs: summary(costs.map((c) => c.scrollYPerReadMs)),
+    rectPerReadMs: summary(costs.map((c) => c.rectPerReadMs)),
+    docHeight: costs[0].docHeight,
+    table: costs[0].table,
+  };
+  console.log(
+    `\nA READ AFTER A WRITE (${costs[0].samples} samples each, ${costs.length} rounds, doc ${costs[0].docHeight} px):` +
+      ` window.scrollY ${summary(costs.map((c) => c.scrollYPerReadMs)).p50} ms, getBoundingClientRect ${summary(costs.map((c) => c.rectPerReadMs)).p50} ms`,
+  );
+}
 
 console.log("");
 console.log("PER FRAME (median over every sampled frame in every round)");
