@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.40.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.40.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1259 releases from v0.1.0 (2026-10-20) to v3.40.0 (2026-12-21), 4354 commits between the tags. Every release is anchored by an
+1260 releases from v0.1.0 (2026-10-20) to v3.40.1 (2026-12-21), 4357 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.40.1 — 2026-12-21 · 3 commits
+
+[`5802ed0`](https://github.com/JLRoper/agent-worktree-gui/commit/5802ed063308df608dd931929c69fad6a2ff10ab) · [compare v3.40.0...v3.40.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.40.0...v3.40.1)
+
+### Fixed
+
+- fix(state): the session-spend store keeps 30 days of closed cards and drops the rest (row 1334) ([`31b4fd9`](https://github.com/JLRoper/agent-worktree-gui/commit/31b4fd9be40e4e46d4b5c0d8d3381fc22cd3dd23))
+
+### Docs & tests
+
+- docs: render the changelog - 1259 releases ([`29c8a8e`](https://github.com/JLRoper/agent-worktree-gui/commit/29c8a8e20347cec70aef3ddcb0ba345f02c40f92))
+
+### Other
+
+- chore: 3.40.1 - the version this landing carries ([`5802ed0`](https://github.com/JLRoper/agent-worktree-gui/commit/5802ed063308df608dd931929c69fad6a2ff10ab))
 
 ## v3.40.0 — 2026-12-21 · 3 commits
 
