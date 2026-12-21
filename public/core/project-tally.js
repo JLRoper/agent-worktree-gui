@@ -90,11 +90,19 @@
     return Boolean(row?.dirty || row?.untracked);
   }
 
-  /** One project's counts, from the rows the board holds for it. Never invented: an absent row is not counted. */
-  function counts(rows) {
+  /** One project's counts, from the rows the board holds for it. Never invented: an absent row is not counted.
+   *
+   * `worktrees` is HOW MANY OF THOSE ROWS ARE WORKTREES (queue row 1457), supplied by the caller because the rule that
+   * decides it is public/core/worktree-count.js and this file must not spell it a second time. The header passes the
+   * number its tree capsule states, so the capsule and this sentence cannot state two different ones; a caller that
+   * says nothing (a harness calling this alone) falls back to the row count it always used.
+   */
+  function counts(rows, { worktrees = null } = {}) {
     const list = Array.isArray(rows) ? rows.filter((r) => r && typeof r === "object") : [];
+    const trees = worktrees === null || worktrees === undefined || !Number.isFinite(Number(worktrees)) ? list.length : Math.max(0, Math.trunc(Number(worktrees)));
     return {
       rows: list.length,
+      worktrees: trees,
       merged: list.filter(isMerged).length,
       noCommits: list.filter(isNoCommits).length,
       unmerged: list.filter(isUnmerged).length,
@@ -129,7 +137,9 @@
   /** The exact numbers, for the aria-label and the title: the bar's whole content, said rather than drawn. */
   function barSay(c) {
     const t = c || {};
-    const trees = plural(Number(t.rows) || 0, "worktree", "worktrees");
+    // THE TREES IT SAYS ARE THE TREES THE CAPSULE COUNTS (queue row 1457): `worktrees` when the caller supplied the
+    // one rule's number, the row count only when nothing did.
+    const trees = plural(Number(t.worktrees ?? t.rows) || 0, "worktree", "worktrees");
     const numbers = `${Number(t.merged) || 0} merged, ${Number(t.noCommits) || 0} no commits, ${Number(t.unmerged) || 0} unmerged, ${Number(t.dirty) || 0} dirty, ${Number(t.pending) || 0} still classifying`;
     if (!counted(t)) {
       return `${trees} in this project - nothing counted: no merged, no-commits, unmerged, dirty or still-classifying tree here, and ${Number(t.removable) || 0} safe to remove`;

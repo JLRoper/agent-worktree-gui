@@ -319,10 +319,23 @@ function headTitle(name) {
 
 function chipsHtml(name) {
   const rows = [...state.rows.values()].filter((r) => r.project === name);
+  // THE TREE COUNT IS A TREE COUNT (queue row 1457). public/core/worktree-count.js is the one rule for what a worktree
+  // row is, and it is read here every time this strip is drawn. It used to be `rows.length` - every row the chart holds
+  // - so a turnover CONTAINER row (a branch with no worktree) and the ORPHAN group were counted as trees: the capsule on
+  // ruleset-multi read 24 where `git worktree list` listed 14, and 10 of those rows were containers and the group. The
+  // number is never a stored total and never read from `lastScanAt`, so a tree the panel removes or prunes leaves it on
+  // the same event that takes its row, not at the next scan. It is read FIRST because the bar's own sentence states the
+  // same number (`counts(rows, { worktrees })`), and two numbers on one strip may not differ.
+  const trees = wtWorktreeCount.read(rows, { at: state.projects.get(name)?.lastScanAt || null });
   // THE FOUR VERDICT COUNTS ARE ONE BAR NOW (public/core/project-tally.js). The reader said he reads none of the
   // four capsules - "N merged", "N no commits", "N unmerged", "N dirty" - and reads only the violet panels one;
   // the mix is one proportional bar, and the exact numbers, `N safe to remove` with them, are SPOKEN on its
   // aria-label, its title and the panel its hover opens instead of being drawn as four more capsules.
+  // THE BAR COUNTS THE PROJECT'S TREES, NOT ITS CHART ROWS (queue row 1457). A container row's verdict is empty, and an
+  // empty verdict falls through every test into "unmerged": on ruleset-multi the bar painted the nine container rows and
+  // the orphan group as ten trees with work waiting to merge. The rows it is handed are the worktree rows, so the bar's
+  // denominator, its segments and the number its own sentence opens with are the capsule's number.
+  //
   // THE "N RECLASSIFYING" CHIP IS INSIDE THAT BAR (row 1159): a row whose verdict is still being computed is the
   // bar's OWN last segment, a clear share with the card showing through it, so the count that used to be a separate
   // capsule is `N still classifying` on that same aria-label, title and hover. Nothing counts it twice and no chip
@@ -331,7 +344,7 @@ function chipsHtml(name) {
   // so every chip after it - serving, hermes, claude, the violet panels one, attention - drew to its
   // right. The reader asked for it all the way on the right, so it is the one thing emitted after every other chip;
   // its own markup, segments, hover and aria are untouched.
-  const tally = wtProjectTally.counts(rows);
+  const tally = wtProjectTally.counts(rows.filter(wtWorktreeCount.isWorktree), { worktrees: trees.worktrees });
   const serving = rows.filter((r) => r.signals?.ports?.on).length;
   // Every agent whose home is a row in this project. Violet while any of them is working; amber as
   // soon as they are all idle, because "a live panel" is only true when something is actually running.
@@ -343,7 +356,12 @@ function chipsHtml(name) {
   // that chart is asked for everything.
   const topCount = chartTopLimit();
   const held = state.showOldProjects.has(name) ? 0 : chartTopSplit(rows).held.length;
-  const out = [`<span class="chip">${rows.length} worktrees</span>`];
+  const out = [`<span class="chip" title="${esc(trees.say)}">${trees.label}</span>`];
+  // A ROW THAT IS NOT A TREE IS NAMED, NOT ADDED. The container rows the chart draws for turnover branches with no
+  // worktree are a count of branches, and the rows kept for an agent after git stopped listing a tree are a count of
+  // absences: each is its own capsule with its own sentence, and neither is folded into the number above.
+  if (trees.containers) out.push(`<span class="chip" title="${esc(trees.containerSay)}">${trees.containerLabel}</span>`);
+  if (trees.stale) out.push(`<span class="chip warn" title="${esc(trees.staleSay)}">${trees.staleLabel}</span>`);
   if (held) out.push(`<span class="chip" title="${esc(`${held} worktree${held === 1 ? "" : "s"} below the top ${topCount} — newest activity first, then by name; the arrow at the bottom of the chart shows ${held === 1 ? "it" : "them"} in that same order`)}">${held} more hidden</span>`);
   if (serving) out.push(`<span class="chip info">${serving} serving</span>`);
   // Violet in both states, like the ⧉ hermes chip: this is a Hermes-agent fact, not a warning. Amber

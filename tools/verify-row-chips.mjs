@@ -1025,6 +1025,21 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
   // appear on the strip at all - a chip that counts stale verdicts beside the bar is the defect this row removed.
   ok("…and no 'N reclassifying' capsule is left beside the bar", !mixed.cells.some((c) => /reclassifying|still classifying/i.test(c.text)), JSON.stringify(mixed.cells.map((c) => c.text)));
   ok("the tree count is still its own capsule, first in the strip", /^\d+ worktrees?$/.test(mixed.cells[0]?.text || ""), mixed.cells[0]?.text);
+  // THE NUMBER IS A NUMBER OF WORKTREES (queue row 1457). It used to be `rows.length` - every row the chart draws - so
+  // a turnover CONTAINER row (a branch with no worktree) and the orphan group were counted as trees: on ruleset-multi
+  // the capsule read 24 where `git worktree list` named 14. The capsule's digits are now the page's own reading of its
+  // own rows, and this reads BOTH in one turn: the capsule's text against wtWorktreeCount over state.rows.
+  const countedRows = mixed.rows.filter((r) => !r.placeholder && !r.orphanGroup && !r.stale).length;
+  ok(
+    "…and its number is the project's worktree rows, never every row the chart draws",
+    Boolean(mixed.trees) && mixed.cells[0]?.text === mixed.trees.label && mixed.trees.worktrees === countedRows,
+    `capsule "${mixed.cells[0]?.text}" vs reading "${mixed.trees?.label}" over ${mixed.rows.length} rows, ${countedRows} of them worktrees`,
+  );
+  ok(
+    "…and its title says what it counts, so a reader comparing it with the disk knows",
+    /git worktree list reports for this project/.test(mixed.cells[0]?.title || ""),
+    mixed.cells[0]?.title,
+  );
   // THE BAR CLOSES THE GROUP (row 1148): the reader asked for it all the way on the right, with the violet panels
   // chip to its left, so a chip to its right is the defect. Read as ORDER and as GEOMETRY, because a bar pushed
   // third passes every sentence/segment check below and still is not what was asked for.
