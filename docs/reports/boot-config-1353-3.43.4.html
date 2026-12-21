@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The boot no longer waits on GET /api/config - row 1353, agent-worktree-gui 3.43.4</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #12161c; color: #dbe3ec; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: #f2f6fb; letter-spacing: .2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #9fd0ff; }
+  .sub { color: #93a1b3; font-size: 13px; margin-bottom: 22px; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; color: #ffd9a0; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 6px; font-size: 13.5px; }
+  th, td { border-bottom: 1px solid #263140; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { color: #8fa6bd; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .4px; }
+  td.num { font-family: "Cascadia Mono", Consolas, monospace; color: #cfe6ff; white-space: nowrap; }
+  .win { color: #7ee08a; }
+  .box { border: 1px solid #2a3646; border-left: 3px solid #6fb2ff; background: #161c25; padding: 12px 15px; border-radius: 3px; margin: 16px 0; }
+  ul { margin: 8px 0 0 18px; padding: 0; } li { margin: 4px 0; }
+  .note { color: #93a1b3; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<h1>The boot no longer waits on GET /api/config</h1>
+<div class="sub">agent-worktree-gui 3.43.4 - queue row 1353 (W7's first card, plan item 5 of the row 1341 audit). Code: <span class="mono">fd34c5e1</span>, base <span class="mono">54e3dd75</span>, measured on this machine 2026-12-21.</div>
+
+<div class="box">
+<strong>The change in one paragraph.</strong> The boot awaited one <span class="mono">GET /api/config</span> before it built the EventSource; the audit measured that read at 655 ms with the board frame queued behind it. The frame already carries the same settings record (<span class="mono">server.js</span> <span class="mono">settingsOut()</span>) and the same <span class="mono">scanRoots</span>, and <span class="mono">applySnapshotPanes</span> (<span class="mono">public/settings.js:414</span>) paints both. The request is still started at the top of the boot, so it shares the stream's tick instead of following it, but nothing waits for it: <span class="mono">connect()</span> runs first and the frame paints the settings. The answer lands through <span class="mono">applyBootConfig</span> (<span class="mono">public/app.js</span>) for the one field a frame cannot carry, and for the whole record when no frame arrived at all.
+</div>
+
+<h2>1. The measured boot, before and after</h2>
+<p>One sandbox panel (<span class="mono">127.0.0.1:7411</span>, its own data directory carrying a copy of the live discovery cache and the persisted board frame: 132 projects, 132 board sections), one browser, two arms differing only in the bytes of <span class="mono">public/app.js</span> and <span class="mono">public/settings.js</span> (the base arm fulfilled from <span class="mono">54e3dd75</span> over the live panel, so the server, the store and the network are identical for both). Five interleaved rounds; each sample is a fresh page load and reports which arm it really ran by a marker in the served bytes.</p>
+
+<table>
+<tr><th>phase</th><th>before</th><th>after</th></tr>
+<tr><td>the boot's wait for the config read (EventSource built minus the request's start)</td><td class="num">96, 107, 292, 326, 5762 ms</td><td class="num win">0, 0, 1, 1, 1 ms</td></tr>
+<tr><td>the config read's own duration in the same samples</td><td class="num">77, 87, 270, 298, 5753 ms</td><td class="num">114, 266, 1861, 2926, 5100 ms</td></tr>
+<tr><td>first contentful paint</td><td class="num">208, 648, 1832, 2304, 3920 ms (median 1832)</td><td class="num win">172, 240, 248, 276, 396 ms (median 248)</td></tr>
+<tr><td>first board section, from navigation</td><td class="num">2338, 3152, 3286, 5346, 8045 ms (median 3286)</td><td class="num win">902, 1523, 1845, 2228, 2564 ms (median 1845)</td></tr>
+</table>
+<p class="note">All five pairs favour the change. The wait column is the mechanism, not a correlation: before, the EventSource is built exactly when the config answer lands (96 against 77, 107 against 87, 292 against 270, 326 against 298, 5762 against 5753 ms of read); after, it is built on the tick the request goes out, whatever the read costs - its own durations ran to 5.1 s in this window and the boot waited for none of them.</p>
+
+<p>A second run of the same construction (four pairs) reproduces the shape: waits of 66, 120, 249, 908 and 2927 ms before against 0 to 1 ms after, and 4 of its 5 first-section pairs favouring the change, the fifth inverted by a 4.4 s page startup on that box.</p>
+
+<p class="note"><strong>What the box was doing.</strong> 53 to 86 percent CPU, the sandbox's own 60-slice tier sweep and other worktree sandboxes. That is why the absolute first-section numbers here are higher than a quiet boot's and why the config read ran slower than the audit's 655 ms. The row's judgement is the wait column, which is load independent because both numbers are on the page's own clock in the same sample.</p>
+
+<h2>2. The values did not go missing</h2>
+<p>In every sample of both arms, read out of the page after the boot: 132 board sections; <span class="mono">state.scanRoots</span> equal to <span class="mono">/api/config</span>'s <span class="mono">scanRoots</span>; <span class="mono">state.scanRootsDetail</span> carrying both configured folders (2 entries, both <span class="mono">exists</span>); <span class="mono">#f-worktree</span> and <span class="mono">#f-slow</span> reading <span class="mono">30</span> and <span class="mono">1200</span>; <span class="mono">#config-line</span> reading <span class="mono">v3.43.3 - 132 project(s) - cheap fields every 30s - verdict/PR every 1200s - 8 scan threads - 127.0.0.1</span>. Fifty keys of the config answer were compared against the page's own <span class="mono">state.settings</span>, field by field: <strong>0 differences in every sample of both arms</strong>. The Settings tab's Board list was also checked by eye: both folders drawn with their <span class="mono">exists</span> chips.</p>
+
+<h2>3. The field only the config route carries</h2>
+<p><span class="mono">scanRootsDetail</span> - whether each configured folder is still on disk, which the server stats in <span class="mono">scanRootsOut()</span> and the Settings list draws as <span class="mono">exists</span> / <span class="mono">missing</span>. The frame has no counterpart for it, so <span class="mono">applyBootConfig</span> always applies it on both paths. The other field the route carries and the frame does not is <span class="mono">projects[]</span>, which the boot has always ignored on purpose: a project seeded from the config fallback can never be removed by a later snapshot.</p>
+
+<h2>4. Why a late answer cannot overwrite a frame</h2>
+<p><span class="mono">applySnapshotPanes</span> sets <span class="mono">state.settingsFromFrame</span> when a frame carries settings (<span class="mono">public/settings.js</span>). A frame that painted first is the newer word: a save another tab made in between reached this page through the stream, and the boot's own read was taken before it. With the flag set, <span class="mono">applyBootConfig</span> applies only the per-folder existence. Without a frame at all (a stream that never opened) the whole answer is applied, which is what this page painted from before the frame existed.</p>
+
+<h2>5. The tests, red first</h2>
+<ul>
+<li><span class="mono">test/boot-config-deferred.test.js</span> was written before the change and proved red on the base tree: all five checks failed, the first with <span class="mono">order: fetch /api/config</span> and connect never reached. It runs the boot block and the pane body in a scope of recording stubs, because the subject is the order two collaborators resolve in.</li>
+<li>Green after the change: 5 pass, 0 fail. The poll-delta, one-clock, boot-frame-age, snapshot-delta and looks suites plus the settings-pane suites: 56 and 129 checks, 0 fail. <span class="mono">npm run verify:row-chips</span>: 170 checks, 0 failed.</li>
+<li>No U+2014 or U+2013 in the diff, the test or this page. <span class="mono">tools/absolute-paths.mjs</span>: clean.</li>
+</ul>
+
+<h2>6. Limits</h2>
+<ul>
+<li>The harness that produced the table was a throwaway probe in the scratch directory, not a shipped tool: it is deleted, and this page quotes its per-sample numbers so a reader can check the arithmetic. Re-running it needs a sandbox panel with a copy of the live state.</li>
+<li>The two arms share one server, so the comparison isolates the page's boot; nothing here measures the server's own change (there is none).</li>
+<li>The board frame the sandbox served is the persisted one from 09:45 on the measured day, which is what a reader's boot is served too.</li>
+</ul>
+</body>
+</html>
