@@ -1471,6 +1471,9 @@ function jobStatusMoved(job) {
 function broadcastJobs(evt = null) {
   invalidateSnapshot();
   snapshotCache.dropText();
+  // THE SAME PROMISE A SAVE OWES (queue row 1358): the text is gone, so the write commits the board as it is now rather
+  // than leaving the next read to build it. See commitSnapshotText below.
+  armSnapshotCommit();
   broadcast(evt || { type: "jobs", jobs: jobs.list() });
 }
 // A SAVE THE BOARD DRAWS needs the same text drop, for the same reason: `invalidateSnapshot()` alone leaves the last
@@ -1484,6 +1487,55 @@ function dropBoardText() {
   // the value from before the save - the settings select during boot was exactly that read.
   snapshotCache.dropText();
   boardCache.dropText();
+  armSnapshotCommit();
+}
+
+// THE WRITE PATH COMMITS THE TEXT THE READ AFTER IT ANSWERS (queue row 1358).
+//
+// A drop is a promise to the reader: the /api/state taken after this change describes the board after it. That promise
+// used to be kept by the READ, which had nothing to answer with and built the whole board on its own turn - 1032 ms
+// measured on the live panel (GET /api/stats, snapshot.lastBuildMs), with every other request queued behind it. It was
+// the one case row 1345 left open, because that row serves the last frame only while a rebuild is ALREADY in flight,
+// and a drop ends the build in flight with it. So the write commits a text here instead: one build, for the generation
+// the change left behind, paid by the request that made the change, and the read answers it.
+//
+// IT RUNS AT THE END OF THE WRITE'S TURN, NOT AT THE DROP. A route drops, then broadcasts (which invalidates again) and
+// only then answers - routes/settings.js does exactly that. A commit made at the drop would be stamped with a
+// generation the next broadcast has already left, so the read would answer it as the stale-while text and the refresh
+// floor would build the same board a second time three seconds later. A microtask runs after the last synchronous
+// statement of the turn and before any I/O callback is served, so it sees the final generation, and no read can be
+// answered ahead of it.
+//
+// THE COST IS THE SAME BUILD, ON THE OTHER REQUEST. Nothing is saved in total work - what changes is who waits: the
+// save the reader just pressed, whose latency is its own, instead of a poll that every tab and every worker shares.
+// The compact board frame is NOT committed here: /api/board is a first paint, not a poll, and a save would then pay a
+// second build to spare one read when a tab opens.
+//
+// WHAT IT REFUSES, each because that case already has an answer:
+//   - a current text: the cache is already what the read must answer;
+//   - a build in flight: it commits when it lands, and a second build would only duplicate it;
+//   - the frame the last process left on disk: that frame is the boot's first paint, marked cached with its age, and a
+//     change arriving before this process has built anything must not turn the boot into a synchronous board build.
+function commitSnapshotText() {
+  if (snapshotCache.freshText() !== null) return;
+  if (snapshotCache.stats().textBuilding) return;
+  if (snapshotCache.cachedFrameText() !== null) return;
+  try {
+    syncTiming.measure("snapshot commit", () => snapshotCache.text());
+  } catch (err) {
+    // A commit that throws leaves the drop in place, which is exactly the read this had before: the next one builds the
+    // board itself. A failed speed-up is never a wrong read.
+    log(`snapshot commit after a change failed: ${String((err && err.message) || err)} - the next read builds the board`);
+  }
+}
+let snapshotCommitArmed = false;
+function armSnapshotCommit() {
+  if (snapshotCommitArmed) return;
+  snapshotCommitArmed = true;
+  queueMicrotask(() => {
+    snapshotCommitArmed = false;
+    commitSnapshotText();
+  });
 }
 // What a job store event means for the board: a `jobs` frame is a whole-list change (a card added, removed or settled
 // through the list), a `job` frame is decided by whether IT moved the status, and everything else (a console line, a
@@ -1574,8 +1626,12 @@ function snapshotText() {
   // - a drop took the text away - but a chunked build is already running behind it, so the last frame this process built
   // answers instead of a second build starting on the request's own turn. The frame carries its own build time and age at
   // the head of the JSON (public/board-scaffold.js frameMarkerOf draws it), and the build in flight pushes its replacement
-  // to every attached tab. With no build in flight there is nothing to serve but a build, and this falls through to one:
-  // a write's save must be visible on the read that follows it, which is the promise the round-trip tests pin.
+  // to every attached tab.
+  //
+  // THE BUILD BELOW IS THE BOOT'S, NOT A WRITE'S (queue row 1358). A write that drops the text commits the board as it is
+  // after the change on its own turn (commitSnapshotText), so the read that follows a save answers that committed text and
+  // never reaches this line. What is left here is a process that has committed nothing yet - its first read - where the
+  // only honest answer is a build.
   if (snapshotCache.stats().textBuilding) {
     const frame = snapshotCache.lastFrame();
     if (frame) {
