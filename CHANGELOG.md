@@ -4,16 +4,64 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.3 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.6 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1270 releases from v0.1.0 (2026-10-20) to v3.43.3 (2026-12-21), 4392 commits between the tags. Every release is anchored by an
+1273 releases from v0.1.0 (2026-10-20) to v3.43.6 (2026-12-21), 4404 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.6 — 2026-12-21 · 3 commits
+
+[`eedb561`](https://github.com/JLRoper/agent-worktree-gui/commit/eedb56115b63164a98d3bbb96ee19830e0d80096) · [compare v3.43.5...v3.43.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.5...v3.43.6)
+
+### Docs & tests
+
+- docs(reports): the reproduce block names the live config by its checkout, not a drive-letter path (row 1354) ([`bc0ce3e`](https://github.com/JLRoper/agent-worktree-gui/commit/bc0ce3e28663937657a9402ce9312ddd74b1e8e6))
+- docs(reports): the viewport page points at its own numbers table, not at JSON nobody kept (row 1356) ([`f1942a4`](https://github.com/JLRoper/agent-worktree-gui/commit/f1942a4bae351344a92cc8d66ec4a61e909c8b1b))
+
+### Other
+
+- chore: 3.43.6 - the version this landing carries ([`eedb561`](https://github.com/JLRoper/agent-worktree-gui/commit/eedb56115b63164a98d3bbb96ee19830e0d80096))
+
+## v3.43.5 — 2026-12-21 · 4 commits
+
+[`b37c21d`](https://github.com/JLRoper/agent-worktree-gui/commit/b37c21d103bc7e39f2169f06efe1e30fd09e6d72) · [compare v3.43.4...v3.43.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.4...v3.43.5)
+
+### Performance
+
+- perf(stream): a returning tab gets the difference first (row 1354) ([`745d1fb`](https://github.com/JLRoper/agent-worktree-gui/commit/745d1fbc9841dfc17ae95182273bc595744a3791))
+
+### Docs & tests
+
+- test(boot): the fixture's folders sit under /roots and /panel, not on one machine's drive ([`6b1e661`](https://github.com/JLRoper/agent-worktree-gui/commit/6b1e66106aaff0c85131d4d68bc3741627dd8527))
+- docs(reports): the boot that stopped waiting on GET /api/config, measured before and after (row 1353) ([`851eedf`](https://github.com/JLRoper/agent-worktree-gui/commit/851eedf1f515fa11a345f60810ed3e68a6c7c6b9))
+
+### Other
+
+- chore: 3.43.5 - the version this landing carries ([`b37c21d`](https://github.com/JLRoper/agent-worktree-gui/commit/b37c21d103bc7e39f2169f06efe1e30fd09e6d72))
+
+## v3.43.4 — 2026-12-21 · 5 commits
+
+[`e4d7e5e`](https://github.com/JLRoper/agent-worktree-gui/commit/e4d7e5ef76864533570537a80c15e7c871137bb4) · [compare v3.43.3...v3.43.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.3...v3.43.4)
+
+### Performance
+
+- perf(boot): connect before GET /api/config, and let the board frame paint the settings (row 1353) ([`e58e996`](https://github.com/JLRoper/agent-worktree-gui/commit/e58e9963c7d6f5511abce47f3fc3cd584ce39163))
+
+### Docs & tests
+
+- docs: render the changelog - 1270 releases ([`50084a4`](https://github.com/JLRoper/agent-worktree-gui/commit/50084a4dc004f5416fb1dc72c59ce5a8eed19d74))
+- docs(reports): the frame per project measured, and what the audit's 846 ms really was (row 1352) ([`7f07bf9`](https://github.com/JLRoper/agent-worktree-gui/commit/7f07bf9ed43caf39d35a2161c2be9bb37c343fc6))
+- docs(reports): the frame page's audit attribution, sandbox rate and phase nesting corrected (row 1352) ([`54e3dd7`](https://github.com/JLRoper/agent-worktree-gui/commit/54e3dd759364dc2b0fbc656e15682bdf694d6339))
+
+### Other
+
+- chore: 3.43.4 - the version this landing carries ([`e4d7e5e`](https://github.com/JLRoper/agent-worktree-gui/commit/e4d7e5ef76864533570537a80c15e7c871137bb4))
 
 ## v3.43.3 — 2026-12-21 · 3 commits
 
