@@ -162,6 +162,9 @@ import { LANDING_PATH, createProjectLandingRoutes } from "./routes/project-landi
 // The initiatives: the big pieces of work, keyed by tree path in a side store beside the locks (lib/initiatives.js),
 // overlaid onto the board's rows on every read, and moved only through the permission box.
 import { Initiatives, normTreePath } from "./lib/initiatives.js";
+// What a settled run can say about its tree's initiative attachment (queue row 1453): a worker's add is an HTTP call
+// this panel answers, so the completion payload has to carry the answer - applied, queued on a dock, or not attempted.
+import { runInitiativeFact } from "./lib/run-initiative-fact.js";
 // The initiatives' board counts (lib/initiative-stats.js): the tree half the tab's head draws and the row half
 // GET /api/stats reports, computed by one function so the two cannot disagree (row 975, R6 and R10).
 import { boardCounts, initiativeCounts } from "./lib/initiative-stats.js";
@@ -3701,6 +3704,19 @@ const links = new Links({ file: config.linksFile, log });
 // queue: a bug is an observation, and only the reader promoting one files a row, through the queue's own add route.
 const bugs = new Bugs({ dir: path.join(config.stateDir, "bugs"), log });
 const initiatives = new Initiatives({ file: config.initiativesFile, log, tags: initiativeTags, links });
+// WHAT A SETTLED RUN SAYS ABOUT ITS TREE'S INITIATIVE ATTACHMENT (queue row 1453). A worker's last act is a POST to
+// this panel, so its own stream can never carry the answer: the panel reads the map and the dock at the settle and
+// the completion payload reports applied / queued on <port> / not attempted. Set HERE, after all three stores exist,
+// so a settle during boot cannot read one that has not been built yet; a bare Jobs (a test, a tool) leaves it unset
+// and then the payload simply carries no attach fact.
+jobs.initiativeFactFor = (job) =>
+  runInitiativeFact({
+    tree: jobTreePath(job) || job?.tree?.path || job?.worktreePath || "",
+    initiatives,
+    remoteWrites,
+    permissionsHistory,
+    port: config.port,
+  });
 // THE ONE-TIME FOLD, dry run first and then applied: every initiative's per-initiative links become records in the
 // registry, keyed by normalised url, with the per-initiative order kept. `migratedFrom` makes a second boot a no-op;
 // a links file that cannot be read is reported and left exactly as it is (the store refuses every write).
