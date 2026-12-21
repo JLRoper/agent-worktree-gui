@@ -13,7 +13,6 @@ import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { logger, log, parseLevel } from "./lib/log.js";
 import { syncTiming } from "./lib/sync-timing.js";
-import { stringifyInChunks } from "./lib/json-chunks.js";
 import { createLoopLag, withActivity, markActivity, currentActivity, realMonotonicMs } from "./lib/loop-lag.js";
 import { installExitDiagnostics } from "./lib/exit-diagnostics.js";
 import { PerformanceObserver } from "node:perf_hooks";
@@ -30,6 +29,8 @@ import { createReadCache } from "./lib/read-cache.js";
 // What a stream PUSH has to say once the reader already has the board: the panes and rows that moved, nothing else
 // (lib/snapshot-delta.js). The first frame of a connection is unchanged - board, then the full snapshot.
 import { snapshotDelta, snapshotBaseline, snapshotRowPrints, rowFingerprint, createStateSequence } from "./lib/snapshot-delta.js";
+// The frame as parts: one blob per project, re-made only for the projects whose row prints moved (queue row 1352).
+import { createFrameParts } from "./lib/frame-parts.js";
 // Every SSE frame goes out through this: a peer that has stopped reading must not leave frame after frame in the
 // heap (lib/sse-write.js). A stuck client is counted and dropped; EventSource reconnects and takes a fresh board.
 import { writeClientFrame } from "./lib/sse-write.js";
@@ -1308,11 +1309,23 @@ function startMemoryWatch() {
 // board changes, on its own throttle, and read here once. Nothing is built for it, and a file that cannot be trusted is
 // ignored by its reader, with the reason in the log, so the boot falls back to the build it always did.
 const snapshotFile = createSnapshotFile({ file: path.join(config.stateDir, "snapshot-cache.json"), log });
+// THE TEXT IS ASSEMBLED IN PARTS, NOT SERIALISED WHOLE (queue row 1352, plan item 1). This board is 6.0 MB over 132
+// projects and 701 rows, of which the projects are 4.4 MB; a write moves one project, and the frame used to be
+// re-serialised from the first byte to the last for it. lib/frame-parts.js keeps one blob per project, keyed on the row
+// prints the push path already keeps (`snapshotRowPrints`), and re-makes only the blobs whose prints moved - so the text
+// of a one-project change is 131 reused blobs plus one written one. Measured on the captured board: 135 ms through
+// stringifyInChunks against 15 ms through the parts, and the bytes are byte-identical to JSON.stringify of the same
+// value (test/frame-parts.test.js holds the two together). The chunked writer is therefore not on this path any more:
+// nothing here stringifies more than one project (906 KB at the largest, 4 ms), so there is no turn left to yield.
+//
+// A FULL REBUILD IS THE FALLBACK AND IT IS THE PANEL'S OLD FRAME: a value the parts module cannot vouch for, or a build
+// with no prints, answers one JSON.stringify - the same bytes, box to box.
+const snapshotFrameParts = createFrameParts();
+const snapshotPartsText = (value) => snapshotFrameParts.textFor(value, { prints: snapshotRowPrints(value) });
 const snapshotCache = createSnapshotCache({
   build: () => syncTiming.measure("snapshot construction", snapshotBody),
-  // The stringify is the other half of the freeze (0.7s quiet, 3.5s loaded, measured 2026-11-24): built in slices so
-  // the loop keeps answering while the megabytes are written.
-  serialize: (value) => stringifyInChunks(value, { budgetMs: 8 }),
+  serialize: snapshotPartsText,
+  assemble: snapshotPartsText,
   // Every committed text goes past the state-directory writer, which decides on its own throttle whether it is worth
   // a write (120 s and a changed text: SNAPSHOT_WRITE_INTERVAL_MS).
   persist: (text, at) => snapshotFile.schedule(text, at),
@@ -1328,9 +1341,17 @@ if (persistedSnapshot && snapshotCache.seedText(persistedSnapshot)) {
 // The board frame's own cache, on the same invalidation. `/api/board` and the stream's first frame used to rebuild
 // and stringify 1.8 MB per request: 78ms with the loop free, 4.9s measured while a scan held it. `invalidateSnapshot`
 // bumps both generations, so the compact frame can never describe a state the full snapshot has already left.
+//
+// The same parts assembly, its own memory: this frame carries the projects and their rows too (3.4 MB of the 6.0 MB
+// snapshot on this board), so a board frame is the projects' blobs plus the tree list, and a one-project change writes
+// one blob here as well. Its own instance, not the snapshot's: the two caches are invalidated together but each answers
+// from what it last committed, and a shared cache would have one frame reusing the other's blobs mid-build.
+const boardFrameParts = createFrameParts();
+const boardPartsText = (value) => boardFrameParts.textFor(value, { prints: snapshotRowPrints(value) });
 const boardCache = createSnapshotCache({
   build: () => syncTiming.measure("board construction", boardSnapshot),
-  serialize: (value) => stringifyInChunks(value, { budgetMs: 8 }),
+  serialize: boardPartsText,
+  assemble: boardPartsText,
 });
 function invalidateSnapshot() {
   snapshotCache.invalidate();
@@ -1753,9 +1774,11 @@ const msSince = (startedAt) => Number(process.hrtime.bigint() - startedAt) / 1e6
 // (131 projects, 658 rows, 80 job cards) the built-in's stringify is 10-17ms, while stringifyInChunks at an 8ms budget
 // writes the same bytes in 316-665ms - it stringifies every LEAF through JSON.stringify and awaits between them, so it
 // costs roughly twenty times the CPU of the one call it replaces. Chunking a 15ms turn that way would have made every
-// write spend ~0.4s of loop time instead of 15ms, so the push keeps the built-in's single call and the megabytes that
-// DO land in one turn are named by the log line below: the ~600ms snapshot BUILD, which is the next row's work. The
-// chunked writer stays where it pays: the cache rebuilds behind /api/state (server.js:1121, :1128).
+// write spend ~0.4s of loop time instead of 15ms, so the push keeps the built-in's single call. Since queue row 1352
+// nothing on the frame path needs it at all: the text is assembled from per-project blobs (lib/frame-parts.js), so no
+// single stringify is bigger than one project - 906 KB at the largest, 4 ms on this board - and the assembly itself is
+// one concat (5 ms for 6.0 MB). The chunked writer is still exported and still used by tools that measure it; the panel
+// no longer calls it.
 function broadcastSnapshot() {
   // Invalidate and DROP both memoised texts BEFORE building: this frame follows a write, and snapshot() must
   // reflect it. The drop is load-bearing for the pollers: the stale-while path answered the pre-write value to the
@@ -7120,6 +7143,10 @@ const server = createServer(async (req, res) => {
         // force and what it refused, so a quiet panel writing nothing is a readout rather than a claim.
         snapshotFile: snapshotFile.stats(),
         board: boardCache.stats(),
+        // THE FRAME AS PARTS (queue row 1352): how many project blobs the last build re-made and how many it reused, for
+        // each of the two frames. `lastRebuilt` names them, so "one project moved and 131 were reused" is a readout
+        // rather than an inference from a build time.
+        frameParts: { snapshot: snapshotFrameParts.stats(), board: boardFrameParts.stats() },
         slowRequests: { thresholdMs: config.logging.slowRequestMs, kept: slowRequests.length, recent: slowRequests.slice(-10) },
         client: { ...clientLog.snapshot(), file: { path: clientLogFile.file, bytes: clientLogFile.size() } },
         stream: { clients: clients.size, ...streamMetrics },
