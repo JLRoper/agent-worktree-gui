@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.10 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.11 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1277 releases from v0.1.0 (2026-10-20) to v3.43.10 (2026-12-21), 4422 commits between the tags. Every release is anchored by an
+1278 releases from v0.1.0 (2026-10-20) to v3.43.11 (2026-12-21), 4427 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.11 — 2026-12-21 · 5 commits
+
+[`b9fb991`](https://github.com/JLRoper/agent-worktree-gui/commit/b9fb9911243124afeed0b6020abf8e72e1f27730) · [compare v3.43.10...v3.43.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.10...v3.43.11)
+
+### Performance
+
+- perf(board): the row window's band belongs to the rows' scroller (row 1364) ([`90c95b3`](https://github.com/JLRoper/agent-worktree-gui/commit/90c95b39d3f025830174ad2108a0126eccd91fb1))
+
+### Docs & tests
+
+- docs: render the changelog - 1277 releases ([`f7650ed`](https://github.com/JLRoper/agent-worktree-gui/commit/f7650ed8f4775e110433e1b39185a7955176d89a))
+- docs: render the changelog - 1277 releases ([`f185072`](https://github.com/JLRoper/agent-worktree-gui/commit/f185072c2765d0425e215ba9845c1baea904a633))
+
+### Other
+
+- tools: name the tar quirk without a drive path in the file ([`c5d580e`](https://github.com/JLRoper/agent-worktree-gui/commit/c5d580e733afcafec7240bb206bc7d231033e489))
+- chore: 3.43.11 - the version this landing carries ([`b9fb991`](https://github.com/JLRoper/agent-worktree-gui/commit/b9fb9911243124afeed0b6020abf8e72e1f27730))
 
 ## v3.43.10 — 2026-12-21 · 4 commits
 
