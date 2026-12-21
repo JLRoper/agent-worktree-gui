@@ -228,6 +228,7 @@
     "measure:tier-signal": "node tools/measure-tier-signal.mjs",
     "measure:console-retention": "node tools/measure-console-retention.mjs",
     "measure:band-read": "node tools/measure-band-read.mjs",
+    "measure:state-read-after-save": "node tools/measure-state-read-after-save.mjs",
     "capture:pipeline-flow": "node tools/capture-pipeline-flow.mjs",
     "capture:pipeline-import": "node tools/capture-pipeline-import.mjs",
     "capture:pipeline-readability": "node tools/capture-pipeline-readability.mjs",
