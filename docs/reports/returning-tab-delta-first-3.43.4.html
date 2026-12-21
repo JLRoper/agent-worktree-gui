@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A returning tab gets the difference first - agent-worktree-gui 3.43.4 (row 1354)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14161a; color: #d8dde5;
+         font: 15px/1.55 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 24px; margin: 0 0 6px; color: #f2f5f9; font-weight: 600; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5f9; font-weight: 600;
+       border-bottom: 1px solid #2a2f38; padding-bottom: 6px; }
+  p, li { margin: 8px 0; }
+  .sub { color: #9aa4b2; margin-bottom: 22px; font-size: 13.5px; }
+  code, .num { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1d2128; padding: 1px 5px; border-radius: 3px; color: #cfd6e0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33; vertical-align: top; }
+  th { color: #9aa4b2; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .good { color: #7fd18a; }
+  .warn { color: #e2c56b; }
+  .box { background: #1a1e24; border: 1px solid #262b33; border-left: 3px solid #4c8dd6;
+         padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+  .box.warnbox { border-left-color: #e2c56b; }
+  ul { padding-left: 22px; }
+  .small { font-size: 12.5px; color: #9aa4b2; }
+  .k { color: #cfd6e0; }
+</style>
+</head>
+<body>
+
+<h1>A returning tab gets the difference first</h1>
+<div class="sub">
+  agent-worktree-gui <span class="k">3.43.4</span>, based on main <span class="k">851eedf1</span>, measured 2026-12-21.
+  Queue row 1354, plan item 6 of the panel main loop audit (row 1341).
+  Frozen at the version it measured: a later main is a new report.
+</div>
+
+<h2>1. What the number was, and what it is now</h2>
+<p>
+  Plan item 6 of the audit: <em>a new tab is handed the 4.06 MB board frame and then a 1.6 MB snapshot delta. Send the
+  delta first when the tab already has the persisted frame, and let the board frame be the fallback.</em> The board frame
+  is what paints a page before its panes exist, so the order is the whole feature: get it wrong and the page paints an
+  empty board.
+</p>
+<p>
+  Before this change the stream had exactly one attach shape. Every reader was handed <code>event: board</code> and then
+  a <code>snapshot</code> frame, so a tab that already held a frame paid for a board it had - measured below, the two
+  readers are byte-identical on the old build.
+</p>
+<p>
+  After it, a reader that names the state it holds (<code>?shape=delta&amp;seq=&lt;n&gt;</code>, the same sequence the
+  poll already sends) is answered with the difference <strong>alone</strong>: one frame, no board frame. A reader that
+  names nothing - every first load - is answered board first, exactly as before.
+</p>
+
+<h2>2. The measured payloads</h2>
+<p>
+  Instrument: <code>tools/measure-stream-bytes.mjs</code> (extended with the returning reader), which boots a sandbox
+  panel of its own over a copy of the live store, attaches real SSE readers, and counts the bytes of every frame by type.
+  The same instrument file is used on both sides; only <code>--root</code> changes.
+  <span class="small">"Opening" is every byte a reader had to receive before it held a whole state: the first
+  <code>snapshot</code> frame and whatever came before it. "readyMs" is when the last of those bytes arrived, measured
+  from the connection opening.</span>
+</p>
+
+<h3 style="font-size:14px;color:#cfd6e0;margin:18px 0 4px">Table A: the matched pair, a reconnect a second later</h3>
+<table>
+  <tr>
+    <th>reader</th><th>build</th><th class="num">opening bytes</th><th class="num">board frame</th>
+    <th class="num">difference</th><th>frames</th><th class="num">readyMs</th>
+  </tr>
+  <tr>
+    <td>cold tab (first load)</td><td>before</td><td class="num">3,108,403</td><td class="num">2,403,791</td>
+    <td class="num">704,612</td><td>board + snapshot</td><td class="num">593</td>
+  </tr>
+  <tr>
+    <td>returning tab</td><td>before</td><td class="num">3,108,403</td><td class="num">2,403,791</td>
+    <td class="num">704,612</td><td>board + snapshot</td><td class="num">156</td>
+  </tr>
+  <tr>
+    <td>cold tab (first load)</td><td>after</td><td class="num">3,079,116</td><td class="num">2,404,542</td>
+    <td class="num">674,574</td><td>board + snapshot</td><td class="num">353</td>
+  </tr>
+  <tr>
+    <td>returning tab</td><td>after</td><td class="num good">105,098</td><td class="num good">0</td>
+    <td class="num">105,098</td><td>snapshot (difference)</td><td class="num">866</td>
+  </tr>
+</table>
+<p class="small">
+  Both runs served 132 projects and 400 rows; their board frames are 2,403,791 and 2,404,542 bytes (0.03 percent apart,
+  the store was copied at each run's own start), and the returning reader attached 1.5 s after the frame it holds was
+  issued. <strong>Before, the returning tab's payload was byte-identical to the cold tab's</strong>: the old server had no
+  way to tell them apart. After, it is a single frame: <strong>29.6x fewer bytes</strong> on that attach, and
+  <strong>2.40 MB of board frame plus its parse is not sent at all</strong>.
+</p>
+
+<h3 style="font-size:14px;color:#cfd6e0;margin:26px 0 4px">Table B: a tab that was away 30 seconds</h3>
+<table>
+  <tr><th>reader</th><th>build</th><th class="num">opening bytes</th><th class="num">board frame</th><th>frames</th><th class="num">readyMs</th></tr>
+  <tr>
+    <td>cold tab</td><td>before</td><td class="num">4,761,411</td><td class="num">2,250,508</td>
+    <td>board + snapshot</td><td class="num">742</td>
+  </tr>
+  <tr>
+    <td>returning tab</td><td>before</td><td class="num">3,446,774</td><td class="num">2,397,759</td>
+    <td>board + snapshot</td><td class="num">1,038</td>
+  </tr>
+  <tr>
+    <td>cold tab</td><td>after</td><td class="num">3,084,455</td><td class="num">2,404,775</td>
+    <td>board + snapshot</td><td class="num">457</td>
+  </tr>
+  <tr>
+    <td>returning tab</td><td>after</td><td class="num good">418,893</td><td class="num good">0</td>
+    <td>snapshot (difference)</td><td class="num">1,260</td>
+  </tr>
+</table>
+<p class="small">
+  The difference grows with the absence - it is what moved while the tab was away - so this table is not a second
+  measurement of the same quantity, it is the same rule at a wider gap. The two 30 s runs are not a matched pair on board
+  size: the before run's first pass had scanned 50 projects when its readers attached (board frame 2,250,508 bytes) and the
+  after run's had all 132 (board frame 2,404,775 bytes). Each run's own board is named in
+  <code>before-gap30.json</code> and <code>after-gap30.json</code>. Within the after run, the returning tab cost
+  <strong>7.4x fewer bytes</strong> than the cold tab beside it on the same board.
+</p>
+
+<div class="box">
+  <strong>The deterministic part.</strong> The board frame is not sent to a returning reader at all: 2.40 MB on a
+  132-project board, 2.25 MB on the 50-project one, plus its parse and its JSON stringify on the page. What remains is the
+  difference, whose size is a function of how long the tab was away and how much moved - never of the board it already has.
+</div>
+<p class="small">
+  Timing caveat: <code>readyMs</code> is wall-clock at the socket, and the sandbox's own scan shares the panel's single
+  thread, so it moves by hundreds of milliseconds between readers of the same build (the after build's returning reader
+  waited 866 ms for one 105 KB frame while its cold reader got 2.4 MB plus 0.7 MB in 353 ms). The bytes are exact; the
+  times are the panel's loop, not the payload.
+</p>
+
+<h2>3. How the order is decided</h2>
+<ul>
+  <li><code>lib/http/transport.js:34</code> reads <code>?seq=</code> off the attach URL: the same parameter the poll sends
+    (<code>routes/state.js</code>), and <code>null</code> for anything that is not a whole number.</li>
+  <li><code>lib/http/transport.js:105</code> is the branch: a lean reader that names a state, while the boot pass is not
+    holding the loop, is asked of <code>snapshotSince(seq)</code>. A frame comes back and it is the first and only thing
+    written. <code>null</code> means this process cannot name that state, and the board frame below is written exactly as
+    before.</li>
+  <li><code>server.js:1954</code> (<code>streamResumeFrameFor</code>) builds that frame: observe the state, ask
+    <code>stateSequence.since(seq)</code>, and refuse (<code>null</code>) when the sequence cannot answer.</li>
+  <li><code>server.js:1937</code> (<code>noteAttachedFrame</code>) is the bookkeeping both attach frames owe the push path
+    - the baseline the next push is measured against, the last measured frame's size, and the row ledger when this tab is
+    the only one. It was lifted out of <code>streamSnapshotFrameFor</code>, which now ends with it, so a returning tab and
+    a first-load tab leave the push path in the same state.</li>
+  <li><code>public/core/sse.js:267</code> is the page's half: a reconnect names <code>state.stateSeq</code>, which the page
+    has only ever set from a frame it applied. A first load has no number and asks for nothing.</li>
+</ul>
+
+<div class="box warnbox">
+  <strong>The guard the plan did not name.</strong> A sequence number is this process's own. A tab that holds a frame from
+  before a panel restart would otherwise name a number the new process had also issued, and be answered with a difference
+  measured from a state it never held - a partial frame on a full board, which is the empty-board failure by another
+  route. So the numbering now starts at the boot clock times 1000 (<code>server.js:1615</code>,
+  <code>STATE_SEQ_BASE</code>, passed as <code>base</code> to <code>createStateSequence</code> at
+  <code>lib/snapshot-delta.js:300</code>), and <code>since</code> refuses every number below its floor
+  (<code>lib/snapshot-delta.js:387</code>). A change costs one number and a thousand numbers cost a millisecond, so no
+  number this process issues can be reached by a process that booted earlier. A stale tab is therefore answered with the
+  board, which is also the `seq=1` case pinned in the tests below.
+</div>
+
+<h2>4. The tests that prove both orders</h2>
+<table>
+  <tr><th>file</th><th>what it pins</th><th>red before the change</th></tr>
+  <tr>
+    <td><code>test/stream-delta.test.js:185</code></td>
+    <td>A reader that names the state it holds is handed the difference first and <strong>no board frame at all</strong>
+      (the board builder is asserted never to be called); an unnameable number falls back to board-then-difference; a
+      reader with no number is board first; a classic reader's number changes nothing; a reader that names a state during
+      the boot pass gets the board and is marked for the full frame.</td>
+    <td>failed on <code>asked</code> empty (the transport did not read <code>seq</code> at all)</td>
+  </tr>
+  <tr>
+    <td><code>test/stream-resume-seq.test.js:96</code> (new)</td>
+    <td>The same four orders against a real server: a first load gets board-then-difference and the difference names its
+      sequence; a returning tab gets one frame whose <code>since</code> is the number it sent and whose rows include a
+      write made between the two attaches; a number this process never issued (<code>seq=1</code>) gets the board.</td>
+    <td>failed on "the first thing on the socket is the difference: no board frame in front of it"</td>
+  </tr>
+  <tr>
+    <td><code>tools/verify-stream-delta.mjs:204</code> (live gate)</td>
+    <td>In a real browser: the reconnecting page names the state it holds, the server answers <strong>without a board
+      frame</strong> (0 counted), the board is still drawn, and no project left it - the empty-board case, proved from the
+      page.</td>
+    <td>n/a (a gate, added with the change)</td>
+  </tr>
+</table>
+<p class="small">
+  The three sets this seam has landed since the audit stayed green throughout:
+  <code>test/poll-delta-sequence.test.js</code> (row 1343's poll delta and sequence),
+  <code>test/frame-parts.test.js</code> and <code>test/snapshot-push.test.js</code> (PR 1456's per-project frame and the
+  push path), and <code>test/boot-config-deferred.test.js</code> / <code>test/state-during-boot.test.js</code> (row 1353's
+  boot). 77 tests across those files plus the stream family, all passing; the new
+  <code>test/stream-resume-seq.test.js</code> passing on its own; plus <code>npm run verify:row-chips</code> (170 checks,
+  0 failed) and <code>npm run verify:stream-delta</code> (16/16).
+</p>
+
+<h2>5. What the pull request touches</h2>
+<ul>
+  <li><code>lib/http/transport.js</code>: <code>resumeSeq</code>, the <code>snapshotSince</code> parameter, the
+    difference-first branch, and the close wiring hoisted so both paths get it.</li>
+  <li><code>lib/snapshot-delta.js</code>: <code>createStateSequence({ base })</code> and the floor in
+    <code>since</code>, plus the floor in <code>stats()</code>.</li>
+  <li><code>server.js</code>: <code>STATE_SEQ_BASE</code>, <code>noteAttachedFrame</code> (lifted out of
+    <code>streamSnapshotFrameFor</code>), <code>streamResumeFrameFor</code>, and the one argument at the
+    <code>/api/stream</code> route.</li>
+  <li><code>public/core/sse.js</code>: the reconnect names the state the page holds.</li>
+  <li><code>test/stream-delta.test.js</code>: five cases added. <code>test/stream-resume-seq.test.js</code>: new.</li>
+  <li><code>tools/measure-stream-bytes.mjs</code>: the returning reader, <code>--resume-gap</code>, the opening-payload
+    summary and the <code>seq</code> each frame carries. <code>tools/verify-stream-delta.mjs</code>: the reconnect
+    checks.</li>
+  <li><code>docs/reports/returning-tab-delta-first-3.43.4.html</code>: this page.</li>
+</ul>
+<p class="small">
+  No throwaway harness survives: every measurement above came from the committed instrument, every proof from a committed
+  test or gate. The sandbox panels and store copies the two runs used were under the run's scratch directory, outside the
+  repository.
+</p>
+
+<h2>6. Reproduce</h2>
+<pre style="background:#1a1e24;border:1px solid #262b33;padding:12px 16px;border-radius:4px;overflow-x:auto"><code>git archive HEAD | tar -x -C /tmp/before        # the build to measure as "before"
+cp tools/measure-stream-bytes.mjs /tmp/before/tools/measure-stream-bytes.mjs
+node /tmp/before/tools/measure-stream-bytes.mjs --root /tmp/before --live ~/.wag/state \
+     --live-config C:/ProjectDevelopment/agent-worktree-gui/config.json --label before --seconds 20
+node tools/measure-stream-bytes.mjs --root . --live ~/.wag/state \
+     --live-config C:/ProjectDevelopment/agent-worktree-gui/config.json --label after --seconds 20
+node --test test/stream-delta.test.js test/stream-resume-seq.test.js
+npm run verify:stream-delta
+npm run verify:row-chips</code></pre>
+<p class="small">
+  The JSON behind every table: <code>before-1354.json</code>, <code>after-1354.json</code>,
+  <code>before-gap30.json</code>, <code>after-gap30.json</code> in the run's scratch directory, each with its own board
+  size, frame list and per-type byte counts.
+</p>
+
+</body>
+</html>

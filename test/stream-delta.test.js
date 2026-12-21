@@ -173,3 +173,131 @@ test("a reader with no parsed board keeps the byte-for-byte contract", async () 
   assert.equal(seen[0].board, null, "and there is no parsed twin for a caller that keeps none");
   assert.equal(lean.chunks[1], "frame");
 });
+
+// ---- THE ORDER: A TAB THAT ALREADY HOLDS THE FRAME GETS THE DIFFERENCE FIRST (queue row 1354) ----------------
+//
+// The board frame is what paints a page before its panes exist, so it is the FIRST frame a page that has never drawn
+// a board must receive. A tab that already holds a frame needs neither the board nor a second frame: it needs the
+// difference, alone. Plan item 6 measured the cost of the old order from the audit - the 4.06 MB board frame and then
+// a 1.6 MB snapshot delta on every attach, 5.96 MB where about 1.7 MB does. These tests pin BOTH orders, because the
+// failure this row was warned about is the order, not the bytes: get it wrong and the page paints an empty board.
+
+test("a reader that names the state it holds is handed the delta first, and no board frame at all", async () => {
+  const back = streamFake("/api/stream?shape=delta&seq=42");
+  const asked = [];
+  let boardCalls = 0;
+  handleStream(back.req, back.res, {
+    clients: new Set(),
+    boardText: () => {
+      boardCalls += 1;
+      return '{"projects":[]}';
+    },
+    snapshotText: () => "full-body",
+    snapshotSince: (seq) => {
+      asked.push(seq);
+      return 'event: snapshot\ndata: {"type":"snapshot","delta":true,"data":{"delta":true,"seq":43}}\n\n';
+    },
+    fullReady: () => true,
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(asked, [42], "the number the tab named is the number the frame is measured from");
+  assert.equal(back.chunks.length, 1, "one frame: the difference, and nothing in front of it");
+  assert.match(back.chunks[0], /^event: snapshot\ndata: /, "the difference rides the frame type the page already applies");
+  assert.equal(boardCalls, 0, "the board frame is not even built for a reader that already has it");
+  assert.equal(back.res.wagShape, "delta", "the tab stays a lean reader for every later push");
+  assert.equal(back.res.wagNeedsFull, undefined, "it holds a full state, so no full frame is owed");
+});
+
+test("a number this process cannot name falls back to the board frame first, then the delta against it", async () => {
+  const stale = streamFake("/api/stream?shape=delta&seq=999");
+  const seen = [];
+  let asked = 0;
+  handleStream(stale.req, stale.res, {
+    clients: new Set(),
+    boardText,
+    snapshotText: () => "full-body",
+    snapshotFrame: ({ boardBody }) => {
+      seen.push(boardBody);
+      return 'event: snapshot\ndata: {"delta":true}\n\n';
+    },
+    snapshotSince: () => {
+      asked += 1;
+      return null; // a number from another process, or one the tombstone ring has forgotten
+    },
+    fullReady: () => true,
+  });
+  await settle();
+  await settle();
+  assert.equal(asked, 1, "the reader's number is offered, not assumed");
+  assert.match(stale.chunks[0], /^event: board\ndata: /, "the board is still the first paint when the number means nothing");
+  assert.match(stale.chunks[1], /"delta":true/);
+  assert.deepEqual(seen, [boardText()], "and the difference is measured against the exact bytes it was sent");
+});
+
+test("a reader with no number is a first load: board first, exactly as before", async () => {
+  const cold = streamFake("/api/stream?shape=delta");
+  let asked = 0;
+  let seen = null;
+  handleStream(cold.req, cold.res, {
+    clients: new Set(),
+    boardText,
+    snapshotText: () => "full-body",
+    snapshotFrame: ({ boardBody }) => {
+      seen = boardBody;
+      return 'event: snapshot\ndata: {"delta":true}\n\n';
+    },
+    snapshotSince: () => {
+      asked += 1;
+      return "never-called";
+    },
+    fullReady: () => true,
+  });
+  await settle();
+  await settle();
+  assert.equal(asked, 0, "a page with no state to measure a difference from is never offered one");
+  assert.match(cold.chunks[0], /^event: board\ndata: /, "the board frame is the first paint");
+  assert.equal(seen, boardText());
+});
+
+test("a classic reader's number changes nothing: the full snapshot, as it always was", async () => {
+  const classic = streamFake("/api/stream?seq=42");
+  let asked = 0;
+  handleStream(classic.req, classic.res, {
+    clients: new Set(),
+    boardText,
+    snapshotText: () => "full-body",
+    snapshotFrame: () => "lean-frame",
+    snapshotSince: () => {
+      asked += 1;
+      return "never-called";
+    },
+    fullReady: () => true,
+  });
+  await settle();
+  await settle();
+  assert.equal(asked, 0, "the difference is only for a reader that asked for the lean shape");
+  assert.match(classic.chunks[0], /^event: board\ndata: /);
+  assert.equal(classic.chunks[1], "event: snapshot\ndata: full-body\n\n", "an old tab is answered byte for byte as before");
+});
+
+test("a reader that names a state while the boot pass holds the loop gets the board, and is marked for the full frame", async () => {
+  const booting = streamFake("/api/stream?shape=delta&seq=42");
+  let asked = 0;
+  handleStream(booting.req, booting.res, {
+    clients: new Set(),
+    boardText,
+    snapshotText: () => "full-body",
+    snapshotFrame: () => 'event: snapshot\ndata: {"delta":true}\n\n',
+    snapshotSince: () => {
+      asked += 1;
+      return "never-called";
+    },
+    fullReady: () => false,
+  });
+  await settle();
+  await settle();
+  assert.equal(asked, 0, "the difference is a full build, and building it during the boot pass is what the deferral exists to avoid");
+  assert.match(booting.chunks[0], /^event: board\ndata: /, "the board is served from the cache, so the returning tab still paints");
+  assert.equal(booting.res.wagNeedsFull, true, "and it is owed the full frame the boot's own broadcast sends");
+});
