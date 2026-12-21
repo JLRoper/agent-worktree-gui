@@ -996,3 +996,73 @@ function renderProjectRows(name, { typing = null } = {}) {
   if (typeof rowWindowMeasure === "function") rowWindowMeasure(name);
   if (typeof scheduleRowWindowSweep === "function") scheduleRowWindowSweep();
 }
+
+// ---- WHAT THE FRAME MOVED, AND THE PROJECT IT DOES NOT TOUCH (queue row 1352, plan item 2) ------------------------
+//
+// WHAT WAS HAPPENING. A full frame - a resync, a reconnect, and until row 1343's delta every poll - is applied project
+// by project: `applySnapshot` calls `refreshChips` and `renderProjectRows` for ALL of them. renderProjectRows rebuilds a
+// project's whole tbody from strings through a DocumentFragment, and on the audit's board that was 180 to 213 ms for a
+// frame on a CLOSED board that replaced zero nodes, and 5,400 ms with every project open. A frame changes 1.3 percent of
+// the board. The other 98.7 percent was being rebuilt for it.
+//
+// THE SIGNATURE is what a project's section is drawn from, and nothing else:
+//
+//   - the project's own fields (the chip strip's counts, the summary, the path, the notes): everything but `worktrees`,
+//     so a count that moved redraws the strip;
+//   - the fold, read through the SAME `projectDrawsOpen` the section class, the chevron and the rows are drawn from, plus
+//     the review mode and the focus mode, because between them they decide which rows are drawn at all - a fold the
+//     reader moved, or a filter that changed, is in the signature rather than being assumed;
+//   - the drawn rows in the order they are drawn (the rank, the top-N cut, the grouping), so a row that changed PLACE
+//     moves the signature - that is the anchor carry: nothing is skipped when the drawn set or its order moved;
+//   - each drawn row's own print, `rowDetailSig` - the page's existing rule for "two rows that want the same row node",
+//     which is every field the row's cells and detail draw except the ones that move on their own clock (`live`,
+//     `signals`, `lastAliveAt`, `ageMs`, `nextReadAt`, `pollSeconds`, `scannedAt`, `tookMs`, `activityAt`). Those arrive
+//     as `row` frames (`queueRow` -> placeRow), which repaint that one row in place, so the row on screen is not left
+//     stale by a skipped repaint.
+//
+// WHY THE VOLATILE SET IS SAFE TO SKIP. The fields it leaves out are the ones the page already treats as not-a-change:
+// `rowDetailSig` was added so the detail on screen could be KEPT across a row that only ticked. A skipped repaint here
+// is the same decision one level up, and the delta path (row 1343) has been making it for every row since.
+//
+// THE FAILURE MODE IS THE OLD COST, NEVER A STALE ROW. A project with no section, no tbody, or no project object cannot
+// be vouched for, so it is painted - `projectFrameSig` answers null and the caller takes the old path. A field the
+// signature misses would have to be a field the row cells draw and `rowDetailSig` drops, which is why the list above is
+// written down instead of implied.
+//
+// THE CHIPS THAT ARE NOT IN THE STRIP ARE STILL EACH THEIR OWN PAINTER. refreshChips also refreshes the rules, turnover,
+// gate, landing, cleanup, board and bugs chips, and loads the bug counts. Every one of those has its own save path and
+// its own poll, and every one of them repaints itself from there (board-scaffold.js, board/bugs.js) - so a project whose
+// frame did not move does not need this call to keep its chips right.
+function projectFrameSig(name, project = null) {
+  const p = project || state.projects.get(name);
+  if (!p) return null;
+  const fields = {};
+  for (const k of Object.keys(p)) {
+    if (k === "worktrees") continue;
+    fields[k] = p[k];
+  }
+  const parts = [stableStringify(fields)];
+  parts.push(projectDrawsOpen(name) ? "open" : "shut");
+  parts.push(typeof reviewModeOn === "function" && reviewModeOn() ? "review" : "board");
+  const drawn = typeof chartDrawOrder === "function" ? chartDrawOrder(name).filter((r) => !focusHidesRow(r)) : null;
+  if (!drawn) return null;
+  parts.push(drawn.map((r) => keyOf(name, r.path)).join("|"));
+  for (const r of drawn) parts.push(rowDetailSig(r));
+  return parts.join("\u0000");
+}
+
+// One project's chips and rows for a frame that arrived: painted when the signature moved, skipped when it did not.
+// Answers true when it painted. `project` is the frame's own object for this project (the caller has just placed it).
+function paintProjectFromFrame(name, project = null) {
+  const tbody = state.tbodyEls && typeof state.tbodyEls.get === "function" ? state.tbodyEls.get(name) : null;
+  const section = tbody && typeof tbody.closest === "function" ? tbody.closest("section.project") : null;
+  // No section or no tbody is a project this cannot vouch for: `sig` stays null and the old path runs.
+  const sig = section ? projectFrameSig(name, project) : null;
+  if (sig !== null && section._frameSig === sig) return false;
+  refreshChips(name);
+  renderProjectRows(name);
+  // Stamped AFTER the paint: a paint that deferred (a live console grip holds the board) leaves the signature where it
+  // was, so the next frame paints rather than trusting a repaint that has not happened.
+  if (sig !== null) section._frameSig = sig;
+  return true;
+}

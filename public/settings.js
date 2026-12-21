@@ -601,12 +601,20 @@ function applySnapshot(data) {
     // The set of projects changed: sections have to be built (or removed) wholesale.
     renderAll();
   } else {
-    // Same projects: repaint what is actually on screen. A full re-render here rebuilt 94
-    // sections and every row twice a minute for no structural reason, which is exactly the
-    // periodic hitch the panel had.
+    // Same projects: repaint what THIS FRAME moved, and only that (queue row 1352, plan item 2). A frame changes about
+    // 1.3 percent of the board, and this loop used to rebuild every project's chip strip and every open project's
+    // tbody for it: 180 to 213 ms on a closed board that replaced zero nodes, 5,400 ms with every project open.
+    // `paintProjectFromFrame` compares the project's own fields, its fold, the review and focus modes, the drawn row
+    // order and each drawn row's print (public/board/row-order.js `projectFrameSig`), and repaints only when one of
+    // those moved. A project it cannot vouch for takes the old path, so a missing section costs a repaint, never a stale
+    // row. The four carries stay where they were: a project that is repainted is repainted by the same
+    // renderProjectRows, which captures and restores the anchor, the caret, the console scroll and the fold itself.
     for (const p of state.projects.values()) {
-      refreshChips(p.name);
-      renderProjectRows(p.name); // no-ops for a collapsed project
+      if (typeof paintProjectFromFrame === "function") paintProjectFromFrame(p.name, p);
+      else {
+        refreshChips(p.name);
+        renderProjectRows(p.name); // no-ops for a collapsed project
+      }
     }
   }
   reorderProjects();
