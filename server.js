@@ -1493,7 +1493,7 @@ let snapshotRefreshLastAt = 0;
 function snapshotRefreshFloor() {
   return String(currentActivity() || "").startsWith("full scan") ? SNAPSHOT_REFRESH_FLOOR_PASS_MS : SNAPSHOT_REFRESH_FLOOR_MS;
 }
-function scheduleSnapshotRefresh() {
+function scheduleSnapshotRefresh(immediate = false) {
   if (snapshotRefreshTimer) return;
   // THE FLOOR IS MEASURED FROM THE FIRST READ, NOT FROM PROCESS START. `snapshotRefreshLastAt` is 0 until something
   // schedules a refresh, so `Date.now() - 0` is the age of the epoch and the wait collapsed to its 25 ms minimum: a
