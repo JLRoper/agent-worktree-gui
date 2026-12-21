@@ -45,6 +45,9 @@ await import("../public/core/row-chips.js");
 const chips = globalThis.wtRowChips;
 await import("../public/core/project-tally.js");
 const tallyBook = globalThis.wtProjectTally;
+// The worktree count's one rule (queue row 1457): the same file the page loads and the server imports.
+await import("../public/core/worktree-count.js");
+const treesBook = globalThis.wtWorktreeCount;
 
 const result = (over = {}) => ({ summary: "Both cards became chips; the suite is green.", at: "2026-11-20T10:00:00.000Z", report: null, next: [], reviewedAt: null, ...over });
 const pair = (over = {}) => ({ key: "k", project: "proj", state: "assistants", ruling: null, stoodDown: [], stoodByTask: [], ...over });
@@ -471,6 +474,23 @@ test("the bar says the exact numbers and 'safe to remove' on its accessible name
   assert.match(T.barNote(empty), /neutral until a plain tree shows up/);
   // One worktree is one worktree: no "1 worktrees".
   assert.match(T.barSay(T.counts([{ verdict: "MERGED (1 commit)", mergeable: true }])), /^1 worktree: 1 merged/);
+  // AND THE NUMBER IT OPENS WITH IS THE CAPSULE'S NUMBER (queue row 1457). The header passes the one rule's count, so a
+  // project whose rows include a container row or the orphan group states 14 worktrees in both places, not 24 in one and
+  // 14 in the other. The row count is the fallback only for a caller that supplies nothing.
+  const mixedRows = [
+    { verdict: "ON MAIN", path: "proj" },
+    ...Array.from({ length: 13 }, (_, i) => ({ verdict: "MERGED (1 commit)", path: `proj/.worktrees/tree-${i}` })),
+    ...Array.from({ length: 9 }, (_, i) => ({ placeholder: true, path: `turnover:branch-${i}` })),
+    { orphanGroup: true, path: "orphans:proj" },
+  ];
+  const shared = T.counts(mixedRows.filter(treesBook.isWorktree), { worktrees: 14 });
+  assert.equal(shared.rows, 14, "the bar is handed the worktree rows, not the chart's");
+  assert.equal(shared.worktrees, 14, "and the trees are the caller's one-rule count");
+  assert.equal(shared.unmerged, 0, "a container row's empty verdict is not 'unmerged work' any more");
+  assert.equal(shared.merged, 13);
+  assert.match(T.barSay(shared), /^14 worktrees: 13 merged, 0 no commits, 0 unmerged/);
+  assert.match(T.barSay(T.counts(mixedRows)), /^24 worktrees/, "a caller that supplies no count keeps the row count it always used");
+  assert.equal(T.counts(mixedRows).unmerged, 10, "the unfiltered list is the defect the header no longer passes it");
 });
 
 test("ONE attention chip, only when a human is needed, and it says which surface its press opens", () => {
@@ -511,9 +531,17 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   assert.ok(!/\$\{removable\} safe to remove/.test(chips), "safe to remove is not a capsule any more");
   assert.ok(!/awaiting approval<\/span>/.test(chips), "the amber span that could not be pressed is gone");
   // …and the bar took their place, from the one reading in public/core/project-tally.js.
-  assert.match(chips, /const tally = wtProjectTally\.counts\(rows\);/);
+  assert.match(chips, /const tally = wtProjectTally\.counts\(rows\.filter\(wtWorktreeCount\.isWorktree\), \{ worktrees: trees\.worktrees \}\);/);
   assert.match(chips, /out\.push\(tallyChipHtml\(tally\)\)/);
-  assert.match(chips, /\$\{rows\.length\} worktrees/, "the tree count stays a capsule of its own");
+  // THE TREE CAPSULE COUNTS WORKTREES (queue row 1457). It drew `rows.length`, and every row the chart holds is not a
+  // tree: a turnover CONTAINER row (a branch with no worktree) and the orphan group were counted as trees, which read
+  // 24 on ruleset-multi where `git worktree list` named 14. The number is now one rule's reading, taken fresh from the
+  // rows on every draw, and the bar's own sentence states that same number.
+  assert.match(chips, /const trees = wtWorktreeCount\.read\(rows, \{ at: state\.projects\.get\(name\)\?\.lastScanAt \|\| null \}\);/, "the capsule's number is the one rule's reading");
+  assert.match(chips, /const out = \[`<span class="chip" title="\$\{esc\(trees\.say\)\}">\$\{trees\.label\}<\/span>`\];/, "a worktree capsule whose title says what it counts");
+  assert.ok(!/\$\{rows\.length\} worktrees/.test(chips), "the row count is not the tree count any more");
+  assert.match(chips, /if \(trees\.containers\) out\.push\(/, "a container row is its own named capsule, never added to the number");
+  assert.match(chips, /if \(trees\.stale\) out\.push\(/, "and so is a row kept for an agent after git stopped listing its tree");
   assert.match(chips, /data-jump-panel=/, "the violet panels chip is untouched");
   assert.match(chips, /const attention = wtProjectTally\.attention\(\{/);
   assert.match(chips, /clarifies: clarifyWaitingFor\(name\)/);
@@ -597,4 +625,8 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   // The reading is loaded before the file that draws with it.
   const at = (src) => html.indexOf(src);
   assert.ok(at("/core/project-tally.js") > 0 && at("/core/project-tally.js") < at("/board-scaffold.js"), "project-tally.js loads before board-scaffold.js");
+  // …and so is the worktree count's one rule (queue row 1457): board-scaffold.js draws the capsule with it, and the
+  // server's own record is stamped from the same file (lib/worktree-count.js imports it), so a page that loaded them in
+  // the other order would throw on the first header it painted.
+  assert.ok(at("/core/worktree-count.js") > 0 && at("/core/worktree-count.js") < at("/board-scaffold.js"), "worktree-count.js loads before board-scaffold.js");
 });

@@ -139,7 +139,7 @@ export function headerInPage(name) {
     return r ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, t: Math.round(r.top), l: Math.round(r.left) } : null;
   };
   return {
-    cells: strip ? [...strip.children].map((c) => ({ cls: c.className, text: text(c), box: box(c) })) : [],
+    cells: strip ? [...strip.children].map((c) => ({ cls: c.className, text: text(c), title: c.getAttribute("title") || "", box: box(c) })) : [],
     // THE GROUP'S ORDER (row 1148): what each child IS, in the order it is emitted, and whether the coloured bar
     // closes the strip. A chip to the bar's right is the defect the reader reported, so it is read as order.
     order: strip
@@ -191,7 +191,19 @@ export function headerInPage(name) {
         dirty: Boolean(r.dirty),
         untracked: Boolean(r.untracked),
         mergeable: Boolean(r.mergeable),
+        // The three row kinds that are drawn but are NOT worktrees (queue row 1457): a turnover container row, the
+        // orphan group, and a row kept for an agent after git stopped listing its tree.
+        placeholder: Boolean(r.placeholder),
+        orphanGroup: Boolean(r.orphanGroup),
+        stale: Boolean(r.stale),
       })),
+    // WHAT THE TREE CAPSULE COUNTS, read by the page's own rule over the page's own rows (public/core/worktree-count.js)
+    // in this same turn as the capsule: the gate compares the two numbers rather than trusting either alone.
+    trees: (() => {
+      const mine = [...state.rows.values()].filter((r) => r.project === project);
+      const read = globalThis.wtWorktreeCount ? globalThis.wtWorktreeCount.read(mine) : null;
+      return read ? { worktrees: read.worktrees, containers: read.containers, stale: read.stale, label: read.label } : null;
+    })(),
   };
 }
 

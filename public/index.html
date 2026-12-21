@@ -1976,6 +1976,12 @@
        its hover and the attention chip's counts cannot disagree. Published on globalThis as `wtProjectTally`;
        test/row-chips.test.js imports this same file. Loaded before board-scaffold.js, which draws with it. -->
   <script src="/core/project-tally.js"></script>
+  <!-- WHAT A PROJECT ROW'S WORKTREE NUMBER COUNTS (queue row 1457). The header capsule drew every row the chart holds, so
+       a turnover CONTAINER row (a branch with no worktree) and the orphan group were counted as trees. This is the one
+       rule for what a worktree row is, and it also answers the server's board record (`worktreeCount`:
+       lib/worktree-count.js imports this same file), so the capsule, the API and a sweep cannot spell the number three
+       ways. Loaded before board-scaffold.js, which draws with it; test/row-chips.test.js pins the order. -->
+  <script src="/core/worktree-count.js"></script>
   <!-- The board's shared scaffolding, cut out of app.js (item 2 of "The remaining lane" in
        docs/reports/module-map-2026-11-08.html): the panel map and the liveness reads, the row's chip strip and its
        badge with the painters that keep them current, the project header's counts and its host strip, the row's

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The worktree number on a project row - what it drew, and what it counts now (row 1457)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1160px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The worktree number on a project row: what it drew, and what it counts now</h1>
+<p class="sub">agent-worktree-gui, queue row 1457, landing as <b>3.43.7</b>. The tree this was written in is
+<code>20261221_1114_ASSISTANT-2_worktreeCountTruth</code>, cut at <code>851eedf1</code> (the 3.43.4 tree). Every figure
+below was taken in this run, on this host; the ones I could not take are named as such in section 6.</p>
+
+<div class="cards">
+  <div class="card"><b>24 where git named 14</b><span>the capsule on ruleset-multi, before this change</span></div>
+  <div class="card"><b>10 rows</b><span>of that 24 were container rows and the orphan group - not trees</span></div>
+  <div class="card"><b>6 of 132</b><span>projects still overstate on the live board today, by the old reading</span></div>
+  <div class="card"><b>65 vs 58</b><span>agent-worktree-gui: old capsule vs trees, measured 2026-12-21 16:47</span></div>
+</div>
+
+<h2>1. The reading the row was filed on</h2>
+
+<p>Row 1456, the sweep that ran just before this one, recorded the row's own fields and a measurement: the project's
+worktree count read <b>24</b> with <code>lastScanAt</code> 10:05 local, while the disk held <b>13</b> trees under
+<code>.worktrees</code> (14 worktrees, counting the project's own checkout, which <code>git worktree list</code> also
+names). The same row carried <code>turnoverContainers</code> 102, <code>turnoverBranches</code> 63 and
+<code>turnoverAbsent</code> 39, and row 1456's correction was explicit that none of those fields is the number the
+reader saw.</p>
+
+<p>That is the whole reason this file exists: the tile had no single field to point at. It was a sum, and the parts were
+of different kinds.</p>
+
+<h2>2. What the tile actually drew</h2>
+
+<p>The project header's chip strip is <code>chipsHtml(name)</code>. Before this change its first capsule was
+<code>public/board-scaffold.js:346</code> at <code>851eedf1</code>:</p>
+
+<pre>const out = [`&lt;span class="chip"&gt;${rows.length} worktrees&lt;/span&gt;`];</pre>
+
+<p><code>rows</code> there is not git's list. It is the page's row set for the project, and two of the three writers that
+fill it create rows that are not worktrees:</p>
+
+<table>
+  <tr><th>row kind</th><th>written by</th><th>is a tree on disk?</th></tr>
+  <tr><td>a worktree row</td><td><code>lib/scheduler-passes.js</code> reconcile, one per <code>git worktree list</code> entry</td><td class="ok">yes</td></tr>
+  <tr><td>a turnover CONTAINER row</td><td><code>public/board/project-row.js:106</code> <code>turnoverPlaceholderRow</code>, via <code>applyTurnoverRows</code> (<code>:287</code>) - one per branch the project names that no tree stands on</td><td class="bad">no, it is a branch</td></tr>
+  <tr><td>the ORPHAN group row</td><td><code>public/board/project-row.js:174</code> <code>orphanGroupRow</code>, via <code>applyOrphanGroup</code> - one fold over the orphan container rows</td><td class="bad">no, it is a fold</td></tr>
+  <tr><td>a STALE row</td><td><code>lib/store.js</code> <code>markStale</code>, kept so an agent's card stays under the tree it named after git stopped listing it</td><td class="bad">no, it is gone</td></tr>
+</table>
+
+<p>So the capsule counted trees <b>plus</b> container rows <b>plus</b> the group. The 24 and the 14 are the same
+project: 14 worktrees on disk, and 10 rows the chart draws that are not worktrees.</p>
+
+<div class="note badbox">
+  <p><b>The same number was written twice more on the same strip, both wrong in the same way.</b> The tally bar's own
+  sentence opens with a tree count (<code>public/core/project-tally.js</code> <code>barSay</code>, <code>"N worktrees: 1
+  merged, ..."</code>) and it read <code>counts(rows).rows</code> - again every row the chart holds. And the folder
+  header over the projects (<code>public/board/project-order.js</code> <code>rootChips</code>) summed the same rows for
+  its own "N worktrees" capsule. A fix to the one capsule would have left two other statements of the same number
+  saying 24.</p>
+</div>
+
+<h2>3. What it counts now</h2>
+
+<h3>3.1 One rule, one file, two readers</h3>
+
+<p><code>public/core/worktree-count.js</code> is the rule, and it is three field tests:</p>
+
+<pre>function isWorktree(row) {
+  if (!row || !row.path) return false;   // a row with no path is not a tree
+  if (row.placeholder) return false;     // a turnover branch with no tree behind it
+  if (row.orphanGroup) return false;     // a fold over orphan branches
+  if (row.stale) return false;           // kept for an agent after git stopped listing it
+  return true;
+}</pre>
+
+<p>The file is the page's classic script (<code>public/index.html</code> loads it before <code>board-scaffold.js</code>)
+and the server's reading: <code>lib/worktree-count.js</code> imports that same file and re-exports its readings, so the
+board record's <code>worktreeCount</code> (<code>lib/store.js:326</code>, stamped in <code>publicProject</code> on every
+read) and the capsule a reader presses cannot disagree. That is the pattern <code>lib/collision-book.js</code> already
+uses for the reader's half of a collision record.</p>
+
+<h3>3.2 What the strip draws</h3>
+
+<p><code>chipsHtml</code> now reads the rule, and each count that is not a tree is its own labelled capsule with its own
+sentence (<code>public/board-scaffold.js:329</code>, <code>:347</code>):</p>
+
+<ul>
+  <li><b>"14 worktrees"</b> - title: <i>"14 worktrees git worktree list reports for this project, its own checkout
+    included; last read 4s ago; ...; the number is the rows themselves, so a tree the panel removes or prunes leaves it
+    on the same event that takes its row"</i>.</li>
+  <li><b>"9 turnover branches with no tree"</b> - drawn only when there are any, title naming them as container rows for
+    branches, "not counted here".</li>
+  <li><b>"2 off disk"</b> - the stale rows, drawn only when there are any, title: kept for an agent, "not worktrees and
+    not counted above".</li>
+  <li>the tally bar's sentence now opens with that same number (<code>counts(rows.filter(isWorktree), { worktrees })</code>),
+    and the rows it counts are the worktree rows - which also stops a container row's empty verdict falling through into
+    "unmerged work".</li>
+  <li>the folder header (<code>public/board/project-order.js:254</code>) uses the same rule, so a folder's number is the
+    sum of the numbers under it.</li>
+</ul>
+
+<h3>3.3 Why a stale scan cannot move it</h3>
+
+<p>The number is read from the rows every time the strip is drawn. It is not a total stored on the project record and it
+does not consult <code>lastScanAt</code>; the stamp is used for one thing only, the age the title states ("last read 4s
+ago", from the newest counted row's own <code>scannedAt</code>). The paths that change the row set all repaint the
+strip:</p>
+
+<ul>
+  <li>a removal through the panel's one remover drops its row and broadcasts <code>drop</code> (<code>server.js</code>
+    <code>POST /api/worktree/delete</code>, the <code>dropRow</code> and broadcast after <code>deleteWorktreeRow</code>);
+    the page's handler is <code>public/core/sse.js:371</code> -> <code>removeRow</code> -> <code>refreshChips</code>
+    (<code>public/board/row-order.js:754</code>).</li>
+  <li>a prune of a turnover branch that no longer resolves deletes its container row in
+    <code>applyTurnoverRows</code>; the count never held it, so nothing moves - and when the branch has a tree the
+    placeholder was never created.</li>
+  <li>a tree removed behind the panel's back is dropped by the scheduler's listing reconcile
+    (<code>lib/scheduler-passes.js</code>, <code>store.dropRow</code> at <code>:879</code> and <code>:906</code>), which
+    emits the same <code>drop</code> event.</li>
+</ul>
+
+<h2>4. Evidence taken in this run</h2>
+
+<h3>4.1 The live board, old reading against new, one payload</h3>
+
+<p>One <code>GET /api/board</code> from the running panel (132 projects), read at 16:47 on 2026-12-21, then both readings
+applied to the same rows: the old one is the store's rows plus one row per turnover branch with no standing tree plus
+one orphan group row, which is exactly what the page builds; the new one is the rule above. Six projects still
+overstate:</p>
+
+<table>
+  <tr><th>project</th><th class="num">rows</th><th class="num">container rows</th><th class="num">orphan group</th><th class="num">old capsule</th><th class="num">trees now</th><th class="num">over</th></tr>
+  <tr><td>agent-worktree-gui</td><td class="num">58</td><td class="num">6</td><td class="num">1</td><td class="num">65</td><td class="num">58</td><td class="num">7</td></tr>
+  <tr><td>n8n-kubernetes</td><td class="num">13</td><td class="num">6</td><td class="num">1</td><td class="num">20</td><td class="num">13</td><td class="num">7</td></tr>
+  <tr><td>ai-pipeline-factory</td><td class="num">10</td><td class="num">5</td><td class="num">1</td><td class="num">16</td><td class="num">10</td><td class="num">6</td></tr>
+  <tr><td>ai-development-factory</td><td class="num">34</td><td class="num">4</td><td class="num">1</td><td class="num">39</td><td class="num">34</td><td class="num">5</td></tr>
+  <tr><td>python-ruleset</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">2</td><td class="num">2</td></tr>
+  <tr><td>Menu</td><td class="num">47</td><td class="num">1</td><td class="num">0</td><td class="num">48</td><td class="num">47</td><td class="num">1</td></tr>
+</table>
+
+<p>Over all 132 projects the old capsule would have counted 697 rows where the trees are 669. The other 126 projects read
+the same either way, which is why this defect could live this long: on a project with no unstood turnover branches it is
+invisible.</p>
+
+<p><b>ruleset-multi, the project in the report</b>, reads 15 and 15 today: the sweep that ran before this fix pruned its
+<code>turnoverBranches</code> from 63 to 7 and all seven stand on trees, so nothing is added. Its
+<code>turnoverContainers</code> (102 facts, 95 of them absent from both <code>refs/heads</code> and the remote) are not
+rows at all and never were part of the number - they are the panel's record of branches it has finished with, which is
+why row 1456 could find no field reading 112 and no constant to hunt.</p>
+
+<h3>4.2 Against real git, on a scratch repository</h3>
+
+<p><code>test/worktree-count.test.js</code> builds throwaway repositories under the OS temp dir and drives the real
+modules. Eight cases, 8 passed:</p>
+
+<ol>
+  <li><b>The rule.</b> A checkout and a merged tree count; a container row, the orphan group, a stale row and a row with
+    no path do not. The reading names each of the latter under its own label.</li>
+  <li><b>The 24/14 shape.</b> 1 checkout + 13 trees + 9 container rows + 1 group = 24 rows; the reading says 14 worktrees
+    and 9 container rows.</li>
+  <li><b>The record equals git.</b> A repository with 3 real trees: <code>git worktree list</code> names 4 entries, the
+    store boards 4 rows, <code>publicProject().worktreeCount</code> is 4.</li>
+  <li><b>Removing one takes exactly one off, without a rescan.</b> With <code>lastScanAt</code> set six hours in the
+    past, one tree is removed through <code>lib/worktree-remove.js</code> (the panel's one remover) and its row dropped
+    as the delete route drops it: the number falls 4 -> 3, <code>git worktree list</code> names 3, the rows and the
+    listing are the same set, and the project's <code>lastScanAt</code> is still the six-hour-old stamp.</li>
+  <li><b>A prune that removes nothing moves nothing.</b> <code>git worktree prune</code> with no missing tree leaves
+    git's list unchanged and the number at 3; the scheduler's own reconcile over a listing already on the board drops 0
+    rows and leaves the number and the stamp alone.</li>
+  <li><b>A tree removed behind the panel's back.</b> <code>git worktree remove</code> with no panel route at all: the
+    board still holds the row (and the number still says 4 - the number is the rows, not the disk), and the next listing
+    read takes it to 3, the same number git gives, with <code>lastScanAt</code> still six hours old on both sides.</li>
+  <li><b>A stale row is a row, never a worktree.</b> After <code>markStale</code> the row is still on the board
+    (<code>summary.total</code> 3) and the number is 2.</li>
+  <li><b>One rule, not two.</b> The page's <code>wtWorktreeCount</code> and the server's exports are the same
+    functions.</li>
+</ol>
+
+<pre>node --test test/worktree-count.test.js
+  tests 8   pass 8   fail 0   (70.3 s: five real git fixtures on this host)
+
+node --test test/row-chips.test.js
+  tests 19  pass 19  fail 0
+
+node --test test/worktree-board.test.js test/tree-cache.test.js test/board-lookups.test.js
+  tests 41  pass 41  fail 0</pre>
+
+<h3>4.3 The gates</h3>
+
+<pre>npm run test:changed        TCSENTINEL
+npm run verify:row-chips    RCSENTINEL</pre>
+
+<p>The row-chips gate boots a throwaway panel over a real git fixture in headless Chromium, and it reads the capsule's
+digits against the page's own <code>wtWorktreeCount</code> over the page's own <code>state.rows</code> in the same turn,
+so the tile and the rows cannot pass by agreeing with themselves. It also asserts the capsule's title says what it
+counts.</p>
+
+<h2>5. What changed, file by file</h2>
+
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr><td><code>public/core/worktree-count.js</code></td><td>new: the one rule (<code>isWorktree</code>), the count, and the reading that labels every row it leaves out</td></tr>
+  <tr><td><code>lib/worktree-count.js</code></td><td>new: imports the page's file and re-exports it, so the server and the page share one predicate</td></tr>
+  <tr><td><code>lib/store.js</code></td><td><code>publicProject</code> carries <code>worktreeCount</code>, computed from the rows at read time</td></tr>
+  <tr><td><code>public/board-scaffold.js</code></td><td>the tree capsule reads the rule; a container capsule and an off-disk capsule are drawn and labelled; the tally bar is handed the worktree rows and the same number</td></tr>
+  <tr><td><code>public/core/project-tally.js</code></td><td><code>counts(rows, { worktrees })</code> and <code>barSay</code> state the caller's tree count when it is given one</td></tr>
+  <tr><td><code>public/board/project-order.js</code></td><td>the folder header's capsule uses the same rule</td></tr>
+  <tr><td><code>public/index.html</code></td><td>loads <code>core/worktree-count.js</code> before <code>board-scaffold.js</code></td></tr>
+  <tr><td><code>test/worktree-count.test.js</code></td><td>new: the eight cases above, five of them against real git</td></tr>
+  <tr><td><code>test/row-chips.test.js</code>, <code>tools/row-chips-read.mjs</code>, <code>tools/verify-row-chips.mjs</code></td><td>pin the new capsule, and the gate compares the drawn digits with the page's own reading</td></tr>
+</table>
+
+<h2>6. What this does not claim</h2>
+
+<ul>
+  <li><b>The board's rows are still a reading, not the disk.</b> A tree removed outside the panel keeps its row until the
+    next listing read, and the number says the same thing the rest of the row does. What changed is that a removal
+    <i>through the panel</i> moves the number on the same event, and that a row the panel already knows is gone (stale)
+    or is not a tree (container, group) is no longer counted.</li>
+  <li><b>One pass of grace.</b> The reconcile keeps a row one listing when git stops naming it but its folder still has a
+    <code>.git</code> file, because one listing is not proof of a removal (a git hiccup is not a deletion). During that
+    pass the number counts it. A tree whose folder is gone, or whose folder is there with no <code>.git</code>, is dropped
+    on the first pass.</li>
+  <li><b>Other counts are still row counts, on purpose.</b> <code>summary.total</code> and the chart's own totals count
+    every row the project holds, including stale ones; that is what they measure, and they are not drawn as trees. The
+    one number that is a tree count is now named, labelled and read from one rule.</li>
+  <li><b>ruleset-multi's 24 is not reproducible now.</b> The sweep that ran before this row pruned its container rows, so
+    the same page over the same project reads 15 and 15. The shape is reproduced from the row's own fields and pinned in
+    case 2 of the test rather than replayed from a board state that no longer exists.</li>
+</ul>
+
+<footer>
+  Written in <code>.worktrees/20261221_1114_ASSISTANT-2_worktreeCountTruth</code> on 2026-12-21, for queue row 1457,
+  version 3.43.7. Frozen at this tree's commit: a later main is a new report.
+</footer>
+
+</main>
+</body>
+</html>

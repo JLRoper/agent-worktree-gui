@@ -247,10 +247,15 @@ function rootChips(projects, { scanning = null, total = projects.length } = {}) 
   const gone = rows.filter((r) => String(r.verdict || "") === "STALE").length;
   const dirty = rows.filter((r) => r.dirty || r.untracked).length;
   const full = Number.isFinite(Number(total)) ? Math.max(0, Math.round(Number(total))) : projects.length;
+  // THE FOLDER'S TREE COUNT IS A PROJECT'S OWN COUNT ADDED UP (queue row 1457): public/core/worktree-count.js decides
+  // what a worktree row is, so a folder cannot count container rows (turnover branches with no tree) and the orphan
+  // group as trees while the project headers under it count only trees. `gone` below keeps its own capsule, and the
+  // predicate leaves those rows out, so nothing is counted twice.
+  const trees = wtWorktreeCount.read(rows);
   const out = [
     `<span class="chip">${full} project${full === 1 ? "" : "s"}</span>`,
     rootScanChip(scanning),
-    `<span class="chip">${rows.length} worktrees</span>`,
+    `<span class="chip" title="${esc(trees.say)}">${trees.label}</span>`,
   ].filter(Boolean);
   if (unmerged) out.push(`<span class="chip bad">${unmerged} unmerged</span>`);
   if (gone) out.push(`<span class="chip warn" title="tree rows kept because their folder is gone from disk - their agents stay under them with the reason, instead of falling into the unattached list">${gone} gone</span>`);
