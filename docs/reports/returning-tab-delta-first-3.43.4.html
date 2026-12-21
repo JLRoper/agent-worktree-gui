@@ -229,9 +229,9 @@
 <pre style="background:#1a1e24;border:1px solid #262b33;padding:12px 16px;border-radius:4px;overflow-x:auto"><code>git archive HEAD | tar -x -C /tmp/before        # the build to measure as "before"
 cp tools/measure-stream-bytes.mjs /tmp/before/tools/measure-stream-bytes.mjs
 node /tmp/before/tools/measure-stream-bytes.mjs --root /tmp/before --live ~/.wag/state \
-     --live-config C:/ProjectDevelopment/agent-worktree-gui/config.json --label before --seconds 20
+     --live-config <the main checkout>/config.json --label before --seconds 20
 node tools/measure-stream-bytes.mjs --root . --live ~/.wag/state \
-     --live-config C:/ProjectDevelopment/agent-worktree-gui/config.json --label after --seconds 20
+     --live-config <the main checkout>/config.json --label after --seconds 20
 node --test test/stream-delta.test.js test/stream-resume-seq.test.js
 npm run verify:stream-delta
 npm run verify:row-chips</code></pre>
