@@ -4,16 +4,34 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.7 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.8 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1274 releases from v0.1.0 (2026-10-20) to v3.43.7 (2026-12-21), 4407 commits between the tags. Every release is anchored by an
+1275 releases from v0.1.0 (2026-10-20) to v3.43.8 (2026-12-21), 4412 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.8 — 2026-12-21 · 5 commits
+
+[`d2fab1c`](https://github.com/JLRoper/agent-worktree-gui/commit/d2fab1cc645c53fd46ae4eadb5e20799b21062f1) · [compare v3.43.7...v3.43.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.7...v3.43.8)
+
+### Added
+
+- feat(settle): a run's completion says what happened to its initiative attach (row 1453) ([`992b8b9`](https://github.com/JLRoper/agent-worktree-gui/commit/992b8b958de219ddad8fd9b651e4bca0a9f5f65f))
+- feat(push-guard): the refusal names the sanctioned fallback, and a dead panel ends the park (row 1453) ([`e3eccbb`](https://github.com/JLRoper/agent-worktree-gui/commit/e3eccbbbf201fbf727d42e9ef21f8afc98bd07f8))
+
+### Docs & tests
+
+- docs(reports): the worktree count page states what ran and what did not (row 1457) ([`b3fb895`](https://github.com/JLRoper/agent-worktree-gui/commit/b3fb89527bbef63675d1b575e175932931750ee3))
+- docs: render the changelog - 1274 releases ([`96ea252`](https://github.com/JLRoper/agent-worktree-gui/commit/96ea2521a663b439d6aec754517f2a7ee9de57e2))
+
+### Other
+
+- chore: 3.43.8 - the version this landing carries ([`d2fab1c`](https://github.com/JLRoper/agent-worktree-gui/commit/d2fab1cc645c53fd46ae4eadb5e20799b21062f1))
 
 ## v3.43.7 — 2026-12-21 · 3 commits
 
