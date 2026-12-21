@@ -38,11 +38,11 @@ const RECORD = {
   worktreeSeconds: 45,
   slowSeconds: 180,
   scanMode: "all",
-  scanRoots: ["C:/one"],
-  scanRootsConfigured: ["C:/one"],
+  scanRoots: ["/roots/one"],
+  scanRootsConfigured: ["/roots/one"],
   scanRootsFallback: false,
-  scanRootsFallbackPath: "C:/panel",
-  scanRootsDetail: [{ path: "C:/one", exists: true }],
+  scanRootsFallbackPath: "/panel/own",
+  scanRootsDetail: [{ path: "/roots/one", exists: true }],
 };
 // A frame's settings: the same record as another moment's read, moved in the two fields a settings save touches. A
 // value that differs is what makes "the frame's word wins" observable.
