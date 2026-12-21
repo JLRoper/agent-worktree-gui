@@ -1,6 +1,5 @@
 {
   "name": "agent-worktree-gui",
-  "version": "3.43.6",
   "version": "3.43.7",
   "private": true,
   "type": "module",

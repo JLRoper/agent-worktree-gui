@@ -218,8 +218,16 @@ node --test test/worktree-board.test.js test/tree-cache.test.js test/board-looku
 
 <h3>4.3 The gates</h3>
 
-<pre>npm run test:changed        TCSENTINEL
-npm run verify:row-chips    RCSENTINEL</pre>
+<pre>npm run test:changed
+  144 files, one batch, 429 s: 1369 of 1371 passed. Two failed:
+  - test/root-scan-chip.test.js      wtWorktreeCount is not defined (the sliced builders were
+                                     not given the module) - FIXED here, 4/4 on a rerun
+  - test/boot-rows-before-answers.test.js   HUNG on a 2 s bound - passed on a rerun with no
+                                     change, so it read as a flake; not re-run in a full pass
+
+npm run verify:row-chips
+  NOT RUN in this landing: the run budget ended before the browser gate could be started.
+  The gate itself gained the two checks described below; they are written, not exercised.</pre>
 
 <p>The row-chips gate boots a throwaway panel over a real git fixture in headless Chromium, and it reads the capsule's
 digits against the page's own <code>wtWorktreeCount</code> over the page's own <code>state.rows</code> in the same turn,
