@@ -304,6 +304,11 @@ button.btn-root-clone:hover { background: #1f4a2a; color: #d6ffe0; border-color:
    button. The triangle, the L's corner and the lane out of a parent all read it from here. */
 #projects tbody tr.row { --guide-line: 17px; }
 #projects tbody tr.row > td.name { padding-left: calc(12px + 16px * var(--child-depth, 0)); }
+/* THE ROW WINDOW'S PAD (public/board/virtual-rows.js, queue row 1342). A tr.vt-gap stands in for a run of rows the
+   table is not drawing, and its one cell carries that run's height. It is not one of the reader's rows: no key, no
+   border, no padding, no hover and no guide, so it reads as the empty space it is. */
+#projects tbody tr.vt-gap > td { padding: 0; border: 0; background: none; }
+#projects tbody tr.vt-gap:hover > td { background: none; }
 #projects tbody tr.row.is-child > td:first-child::before { content: none; }
 /* The lane a child leads with: its vertical stroke IS the guide, on the axis of the row it hangs from (4px +
    16px * depth is one step less than the cell's own padding), and its corner is a hairline on the row's line. It runs

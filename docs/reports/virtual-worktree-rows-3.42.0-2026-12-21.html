@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The row window - draw only the worktree rows the reader can see (3.42.0)</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#8a94a6; --green:#2ea043; --red:#e5534b; --amber:#d29922; --blue:#4a90d9; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1 { font-size:25px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:18px; margin:34px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:15px; margin:22px 0 8px; color:var(--dim); }
+  p, li { color:var(--text); }
+  .sub { color:var(--dimmer); font-size:13px; margin:0 0 22px; }
+  .lede { border-left:3px solid var(--blue); background:var(--panel); padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .good { color:var(--green); }
+  .warn { color:var(--amber); }
+  .bad { color:var(--red); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
+  code { color:#c9d4e3; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#cfd8e5; }
+  .cite { color:var(--dimmer); font-size:12px; }
+  ul { padding-left:20px; }
+  .kv { display:grid; grid-template-columns:190px 1fr; gap:4px 14px; font-size:13.5px; }
+  .kv b { color:var(--dim); font-weight:600; }
+  .foot { margin-top:44px; color:var(--dimmer); font-size:12px; border-top:1px solid var(--line); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The row window: draw only the worktree rows the reader can see</h1>
+  <p class="sub">agent-worktree-gui 3.42.0, measured 2026-12-21. Queue row 1342, initiative "Panel responsiveness". The page is frozen at the version it measured: a later main is a new report.</p>
+
+  <div class="lede">
+    <p><b>The change.</b> A project's worktree table now draws the rows whose boxes meet the viewport plus eight rows of overscan, and a pad row stands in for each run of hidden rows at their measured height. Rows the reader has opened are pinned wherever they sit, so their detail, cards, console and typing stay on the page. The full order is still the order: the window is a slice of it, never a re-rank.</p>
+    <p><b>The honest ceiling.</b> Row 1341's census (commit 77f03546) counted 20,173 nodes on a closed board, 23,781 with one project open (92 rows, 3 in the viewport) and 50,165 with all 132 projects open (622 rows, 5 in the viewport), of which 25,907 are chrome that this change does not touch. A virtual list can therefore remove at most about 48 percent of the page's nodes on a fully open board. The gain this change quotes is the scroll tail and the click, not an order of magnitude from nodes alone.</p>
+  </div>
+
+  <h2>What was measured, and where</h2>
+  <div class="kv">
+    <b>Before</b><span>a <code>git archive</code> export of main at a4d9ce58 (which carries row 1341's audit, 77f03546)</span>
+    <b>After</b><span>this tree, agent-worktree-gui 3.42.0</span>
+    <b>Panel</b><span>a sandbox panel from <code>tools/panel-testkit.mjs</code>, serving each checkout on 127.0.0.1, gateway pointed at a dead port</span>
+    <b>Fixture</b><span>one repository with 121 real git worktrees (each a branch and a directory), <code>chartTopCount: 0</code> so the chart holds nothing back, scan cadence 600 s so no scan lands inside a measurement</span>
+    <b>Viewport</b><span>1760 x 1000, Chromium headless, the same fixture and the same clicks in both runs</span>
+    <b>Timing</b><span>click: <code>performance.now()</code> at the press to the second <code>requestAnimationFrame</code> after it. Scroll: the scroll event to the second painted frame. Long tasks: <code>PerformanceObserver("longtask")</code>, entries over 50 ms.</span>
+  </div>
+
+  <h2>Before and after</h2>
+  <table>
+    <thead><tr><th>Measurement</th><th>Before (main a4d9ce58)</th><th>After (3.42.0)</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>Project expand, click to paint</td><td class="num">333.8 ms</td><td class="num">123.6 ms</td><td class="num good">2.7x faster</td></tr>
+      <tr><td>Row expand (open a detail), click to paint</td><td class="num">71.2 ms</td><td class="num">20.1 ms</td><td class="num good">3.5x faster</td></tr>
+      <tr><td>Nodes in the project section</td><td class="num">5,304</td><td class="num">792</td><td class="num good">6.7x fewer</td></tr>
+      <tr><td>Rows drawn of 121, first paint</td><td class="num">121</td><td class="num">16</td><td class="num good">visible + overscan</td></tr>
+      <tr><td>Rows drawn after four screenfuls</td><td class="num">121</td><td class="num">36 (3 pads)</td><td class="num good">windows onto 121</td></tr>
+      <tr><td>Section height, so the scrollbar is unchanged</td><td class="num">6,881 px</td><td class="num">6,923 px</td><td class="num">pads hold the list</td></tr>
+    </tbody>
+  </table>
+  <p class="cite">The first paint draws 16 rows because the tbody starts 584 px down the page (the project's own head is above it): 8 rows are on the 1000 px screen and 8 are the overscan. Scrolling brings the rest in. The section height differs by 42 px because the fixture's measured row heights settle after the first paint.</p>
+
+  <h3>Scroll, and the tail</h3>
+  <table>
+    <thead><tr><th>Gesture</th><th>Before</th><th>After</th></tr></thead>
+    <tbody>
+      <tr><td>900 px jump, scroll to paint (four steps)</td><td class="num">21.7, 104.3, 18.9, 20.8 ms; long tasks 103 and 106 ms</td><td class="num">18.9, 30.1, 23.1, 26.2 ms; no long task</td></tr>
+      <tr><td>300 px wheel notch, scroll to paint (six steps)</td><td class="num">13.3 to 22.0 ms, then 118.5 ms; long tasks 121 and 133 ms</td><td class="num">14.4 to 25.9 ms; no long task</td></tr>
+      <tr><td>The window sweep's own synchronous cost (after only)</td><td class="num">none, there is no sweep</td><td class="num">7 to 18 ms per step</td></tr>
+    </tbody>
+  </table>
+  <p>The before run's tail is the defect row 1341 recorded on the real board: 2 to 513 ms scrolls, 50 to 141 ms long tasks under the gesture and 355 ms gaps between frames. On this fixture the same shape appears as two 103 to 133 ms tasks, and the window removes them because the scroll work is now bounded by the rows entering the viewport (about five at a wheel notch) instead of a board-wide pass over 121 rows. The after run's worst scroll-to-paint is one 30.1 ms jump frame, and its sweep is 7 to 18 ms of synchronous work.</p>
+  <p class="warn">What this does not prove: the live 132-project board was not re-booted with this code, so the 50 to 141 ms long-task tail was not re-censused on the real store. The fixture shows the tail's mechanism disappearing on 121 rows; the board-wide repeat is the reviewer's next measurement, not a claim here.</p>
+
+  <h2>How the window works</h2>
+  <ul>
+    <li><b>The order is the order.</b> <code>chartDrawOrderAll</code> keeps the full drawn list (top N, the chart's arrow, the review filter, child nesting) and <code>chartDrawOrder</code> narrows it to the window. <span class="cite">public/charts.js:130, public/charts.js:137</span></li>
+    <li><b>The window.</b> <code>vtPlanFor</code> reads the tbody's page position and the viewport, walks the rows' heights (measured, with the project's mean as the estimate) and returns the pieces: a pad for a hidden run, or a row. Eight rows of overscan above and below; every open row is pinned as its own segment, so one open row at the top and a scroll to the bottom does not draw the hundred between them. <span class="cite">public/board/virtual-rows.js:32, public/board/virtual-rows.js:186</span></li>
+    <li><b>The pads.</b> A <code>tr.vt-gap</code> carries the run's height in its one cell. No key, no border, no padding, no hover. <span class="cite">public/board/row-order.js:819, public/board-table.css:307</span></li>
+    <li><b>The painter.</b> <code>renderProjectRows</code> builds only the plan's rows; <code>vtPaintWindow</code> repaints one project when a scroll moves its window; <code>vtSweep</code> runs once per animation frame for the whole board and skips a project whose plan signature did not change. <span class="cite">public/board/row-order.js:964, public/board/row-order.js:861, public/board/row-order.js:936</span></li>
+    <li><b>The heights.</b> A full rebuild measures what it drew; the sweep rereads only a row that was opened, closed or replaced by a repaint (<code>vtMeasurePending</code>, and <code>vtMarkDirty</code> from <code>placeRow</code>), so a wheel notch does not pay a layout for every drawn row. That change alone took the sweep from 11 to 24 ms down to 7 to 12 ms on this fixture. <span class="cite">public/board/virtual-rows.js:129</span></li>
+    <li><b>The row the window hides.</b> <code>placeRow</code> updates state and the chips and builds no node for a row outside the plan. <span class="cite">public/board/row-order.js:640</span></li>
+  </ul>
+
+  <h2>The red case, and the green</h2>
+  <p>The test is <code>test/board-virtual-rows.test.js</code>. It loads the shipped <code>public/charts.js</code> and <code>public/board/virtual-rows.js</code> into a vm over a fake page holding 140 rows in one project, a tbody at the top of a 1000 px viewport. On main, before the change, it fails with exactly the defect:</p>
+  <pre>✖ the board draws a window of rows, not every row: 140 rows, 1000px on screen
+  the board drew 140 of 140 rows with a 1000px viewport: every worktree row is drawn</pre>
+  <p>After the change the same file is green: 6 tests, 6 pass. It covers the top window and the scrolled window, the pads keeping the full list's height, an open row outside the window staying drawn, a short list drawn whole, and that <code>renderProjectRows</code> builds from the plan rather than walking every row.</p>
+  <pre>node --test test/board-virtual-rows.test.js
+# tests 6, pass 6, fail 0</pre>
+
+  <h2>What is not proven, and what to watch</h2>
+  <ul>
+    <li>The live board's 50 to 141 ms tail is not re-measured with this code. The reviewer's live run is the next number, and the report above says which numbers are fixture and which are census.</li>
+    <li>A reader who keeps many rows open pins all of them. Each open row is its own segment, so the window still draws the viewport plus those rows, but a board with thirty open rows gets less of the win. That is the price of never losing a console or a draft.</li>
+    <li>Row heights are remembered, and a pad is only as exact as the last measurement of the rows it stands for. The document height on this fixture differed by 42 px across the first paint; a reader at the bottom of the page can see a small settle after the first paint, which the board's anchor hold corrects on the next frame.</li>
+    <li>The window's scroll cost is new work that the before board did not do at all: 7 to 18 ms per wheel notch, against 13 to 22 ms before but with a 103 to 133 ms tail on two of ten gestures. If that trade is wrong for a slow machine, <code>VT_OVERSCAN</code> (public/board/virtual-rows.js:32) is the one number to lower.</li>
+  </ul>
+
+  <div class="foot">
+    Report written for queue row 1342, version 3.42.0, 2026-12-21. The census numbers are row 1341's, commit 77f03546. The before and after numbers are this report's own runs on a sandbox panel serving a 121-worktree fixture on 127.0.0.1; the fixture, the harness and the JSON are throwaway and are not in the pull request.
+  </div>
+</main>
+</body>
+</html>

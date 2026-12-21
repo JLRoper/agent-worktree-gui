@@ -703,12 +703,16 @@ function markUnder(el, key) {
 
 // One pass over a project's drawn rows, so a rebuild, a single-row repaint and a re-rank cannot each draw a
 // different picture of the same tree.
-function syncChildGroups(project) {
+function syncChildGroups(project, drawnKeys = null) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) return;
   const tree = childTreeOf(project);
   const rows = [...tbody.children].filter((el) => el.classList.contains("row"));
-  const drawn = new Set(rows.map((el) => el.dataset.key));
+  // WHICH ROWS ARE ON THE CHART. The caller that knows the whole order passes it, because the row window draws a
+  // slice: a child whose later sibling is hidden below the viewport still has that sibling, and a lane that ended at
+  // the last drawn row would bend the group in the wrong place. With no set passed, the drawn rows themselves answer,
+  // which is exactly what the board did before the window.
+  const drawn = drawnKeys ? new Set(drawnKeys) : new Set(rows.map((el) => el.dataset.key));
   const offers = new Map([...tbody.querySelectorAll("tr.refresh-offer")].map((el) => [el.dataset.refreshOffer, el]));
   // The place of each row in the table, in one pass: the last child of a parent closes the group's lane, and "last"
   // is the DRAWN order's answer. A re-rank moves a child, so reading it off the records would leave the corner on a

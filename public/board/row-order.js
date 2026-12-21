@@ -325,10 +325,15 @@ function reorder(name) {
   // The order if nothing were pinned: our running agents first, then everything by how recently it
   // showed life. This is what "latest movement at the top" means once all the accordions are closed — and the rows
   // below the chart's top N are not in it at all, so a re-rank can never pull one into a drawn row's slot.
-  const ranked = chartDrawOrder(name).map((r) => keyOf(name, r.path));
+  const ranked = chartDrawOrderAll(name).map((r) => keyOf(name, r.path));
   // An open row keeps its exact slot — opening it is you saying "I am reading this". Everything closed
   // sorts into the gaps around it, exactly how closed projects sort around an open one in a folder.
-  const slotKeys = [...tbody.children].filter((el) => el.classList.contains("row")).map((el) => el.dataset.key);
+  // THE SLOTS ARE THE ORDER THE LAST PAINT DREW, not the rows this tbody happens to hold: the row window draws a
+  // slice, so the DOM's own children are a window onto the order, never the order itself.
+  const slotKeys = (
+    vtOrderOf(name) ||
+    [...tbody.children].filter((el) => el.classList.contains("row")).map((el) => el.dataset.key)
+  ).slice();
   const fixed = new Set(slotKeys.filter((k) => state.expanded.has(k)));
   const free = ranked.filter((k) => !fixed.has(k));
   const orderedKeys = [];
@@ -339,8 +344,14 @@ function reorder(name) {
   // A child is drawn under its parent whatever slot the rank handed it: the group is the shape of the board, and an
   // open child that the rank happened to slot above its parent still belongs below it.
   const nestedKeys = nestRowKeys(childTreeOf(name).parentOf, orderedKeys);
+  // THE ROW WINDOW, over the order the re-rank just produced. The plan is what the pieces below are built from, and
+  // it is what the next scroll sweep compares against.
+  vtSetOrder(name, nestedKeys);
+  const plan = typeof vtPlanFor === "function" ? vtPlanFor(name, nestedKeys) : null;
+  if (plan) vtSetPlan(name, plan);
+  else vtSetPlan(name, null);
   const want = [];
-  for (const k of nestedKeys) {
+  const wantRow = (k) => {
     const tr = state.rowEls.get(k);
     if (tr) want.push(tr);
     // The confirmation is a child of its row inside the table, so a re-rank that re-appends only the
@@ -350,6 +361,19 @@ function reorder(name) {
     if (c) want.push(c);
     const d = state.detailEls.get(k);
     if (d) want.push(d);
+  };
+  if (plan) {
+    let padIx = 0;
+    for (const piece of plan.pieces) {
+      if (piece.pad != null) {
+        want.push(vtPadFor(tbody, padIx, piece.pad));
+        padIx += 1;
+        continue;
+      }
+      wantRow(piece.key);
+    }
+  } else {
+    for (const k of nestedKeys) wantRow(k);
   }
   // A confirmation for a row that is gone must not survive its own row.
   for (const [k, c] of [...state.confirmEls]) {
@@ -364,7 +388,7 @@ function reorder(name) {
   if (current.length === want.length && current.every((el, i) => el === want[i])) {
     // Nothing moved, but the grouping still has to be current: a parent's child count changes when a row is held
     // back by the chart or comes back from it, and that is a fact about state, not about the order.
-    syncChildGroups(name);
+    syncChildGroups(name, new Set(nestedKeys));
     return;
   }
   // Same discipline as reorderProjects(): a detail that only slid because a NEIGHBOUR was re-ranked must not take its
@@ -374,10 +398,23 @@ function reorder(name) {
   beginDomMove();
   placeInOrder(tbody, want);
   endDomMove();
+  // THE WINDOW'S OWN CLEANUP. A row the plan no longer draws leaves the document here, and so does a pad the new plan
+  // does not need. Its state entry goes with it, so the next paint starts from the plan rather than from a stale node.
+  for (const [k, tr] of [...state.rowEls]) {
+    if (state.rows.get(k)?.project !== name) continue;
+    if (want.includes(tr)) continue;
+    tr.remove();
+    state.rowEls.delete(k);
+    state.detailEls.get(k)?.remove();
+    state.detailEls.delete(k);
+    state.confirmEls.get(k)?.remove();
+    state.confirmEls.delete(k);
+  }
+  for (const pad of [...tbody.querySelectorAll("tr.vt-gap")]) if (!want.includes(pad)) pad.remove();
   releaseScrolls(heldScrolls);
   // The rows are in their new order, so say where each one now sits in its group: the indent, the fold control and
   // the class that hides a child behind a folded parent are all read from the order that was just painted.
-  syncChildGroups(name);
+  syncChildGroups(name, new Set(nestedKeys));
   if (typing) restoreTyping(tbody, typing);
   restoreAddAgent(tbody);
   // Say which rows moved: the order is the panel's judgement about what to look at first, and a
@@ -600,6 +637,18 @@ function placeRow(project, row, { flash = false } = {}) {
     paintFocusSection(project);
     return;
   }
+  // THE ROW WINDOW (queue row 1342). A row the window is not drawing is kept in state and drawn when the reader
+  // scrolls to it: the chips, the agent badges and the counters read it either way, and only the markup waits. A new
+  // row joins the end of the painted order here, so the next plan can see it even before the next re-rank places it.
+  const windowOrder = vtOrderOf(project);
+  if (windowOrder && !windowOrder.includes(key)) windowOrder.push(key);
+  const windowPlan = vtPlanOf(project);
+  if (windowPlan && !windowPlan.keys.has(key)) {
+    refreshChips(project);
+    if (isNew && typeof vtScheduleSweep === "function") vtScheduleSweep();
+    paintFocusSection(project);
+    return;
+  }
   const old = state.rowEls.get(key);
   // A collapsed section is not on screen: keep the row in state (the chips and counters need it)
   // but spend nothing on its markup. Expanding the project renders it from state. Focus mode force-expands a project
@@ -655,6 +704,9 @@ function placeRow(project, row, { flash = false } = {}) {
   if (old) old.replaceWith(newTr);
   else tbody.appendChild(newTr);
   state.rowEls.set(key, newTr);
+  // The new node may be a different height from the row it replaced (a longer verdict, a chip that appeared). The sweep
+  // measures it next time instead of trusting the old box; the plan's pads for the rows above it stay right.
+  if (typeof vtMarkDirty === "function") vtMarkDirty(key);
   if (rowDrawsOpen(key) && keepDetail) {
     // Nothing the detail draws changed: keep the element — and every console inside it — exactly where it is.
     state.detailEls.set(key, oldDetail);
@@ -737,6 +789,15 @@ function removeRow(project, p) {
   state.detailEls.delete(key);
   state.confirmEls.delete(key);
   state.rows.delete(key);
+  // The window's own book: a key that is gone has no place in the painted order, and the plan that counted it is
+  // stale. The sweep recomputes the plan and its pads from the list that is left.
+  const order = vtOrderOf(project);
+  if (order) {
+    const at = order.indexOf(key);
+    if (at >= 0) order.splice(at, 1);
+  }
+  vtSetPlan(project, null);
+  if (typeof vtScheduleSweep === "function") vtScheduleSweep();
   // A child leaving takes a worktree out of its parent's group: the parent's fold control has one fewer to name, and
   // may have none left at all.
   syncChildGroups(project);
@@ -747,6 +808,156 @@ function removeRow(project, p) {
   refreshChips(project);
   // A row leaving takes its width requirement with it, so the split is measured again - after this tick, not inside it.
   scheduleColumnFit(state.tbodyEls.get(project)?.closest("table"));
+}
+
+// ---- the row window's painting: pads, the sweep and one project's repaint ----------------------
+// The model is public/board/virtual-rows.js; this is the DOM half of it.
+//
+// A pad row stands in for a run of rows the window is not drawing. Its CELL carries the height (a table row's own
+// height is a minimum, the cell's box is what the table lays out), it has no key and no controls, and
+// public/board-table.css takes its borders, padding and hover away so it reads as the empty space it is.
+function vtPadNode(index, h) {
+  const tr = document.createElement("tr");
+  tr.className = "vt-gap";
+  tr.dataset.vtPad = String(index);
+  tr.setAttribute("aria-hidden", "true");
+  tr.innerHTML = `<td colspan="${wtColspan()}"></td>`;
+  if (tr.firstElementChild) tr.firstElementChild.style.height = `${Math.max(0, Math.round(h))}px`;
+  return tr;
+}
+
+// The pad at one position, REUSED when the tbody already holds it: a pad is part of the order the pieces are placed
+// in, and a fresh node every paint would make placeInOrder move every piece around it.
+function vtPadFor(tbody, index, h) {
+  const found = tbody.querySelector(`tr.vt-gap[data-vt-pad="${index}"]`);
+  const node = found || vtPadNode(index, h);
+  if (node.firstElementChild) node.firstElementChild.style.height = `${Math.max(0, Math.round(h))}px`;
+  return node;
+}
+
+// One row's node, built by the same builder a full rebuild uses, so a row that enters the window through a scroll
+// and a row that arrives through a scan cannot read two different ways.
+function vtRowNode(row) {
+  const holder = document.createElement("tbody");
+  holder.innerHTML = rowHtml(row);
+  return holder.firstElementChild;
+}
+
+// Whether the plan's rows are really on the page. A plan's signature can match while a node was taken away by
+// another path (a sweep, a project event, a fold), and a repaint that trusts the signature alone would leave a hole.
+function vtWindowNodesMissing(project, plan) {
+  let drawn = 0;
+  for (const key of plan.keys) {
+    const tr = state.rowEls.get(key);
+    if (tr && tr.isConnected) drawn += 1;
+  }
+  return drawn !== plan.rows.length;
+}
+
+// Repaint one project to the window it should be drawing now, without a full rebuild. Rows that left the window go,
+// rows that entered are built, and each pad takes the height of the run it stands for. Nothing the reader can lose
+// moves: an open row is pinned by the plan, so its detail, its cards, its console and the typing in it stay exactly
+// where they are.
+function vtPaintWindow(project) {
+  const tbody = state.tbodyEls.get(project);
+  if (!tbody || !tbody.isConnected || !projectDrawsOpen(project)) return false;
+  const order = vtOrderOf(project);
+  if (!order || !order.length) return false;
+  const plan = vtPlanFor(project, order);
+  if (!plan) return false; // the whole list is drawn; a full rebuild owns that shape
+  const prev = vtPlanOf(project);
+  if (prev && prev.sig === plan.sig && !vtWindowNodesMissing(project, plan)) return false;
+  const want = [];
+  const entered = [];
+  const held = holdScrolls(tbody);
+  beginDomMove();
+  let padIx = 0;
+  for (const piece of plan.pieces) {
+    if (piece.pad != null) {
+      want.push(vtPadFor(tbody, padIx, piece.pad));
+      padIx += 1;
+      continue;
+    }
+    let tr = state.rowEls.get(piece.key);
+    if (!tr || !tr.isConnected) {
+      const row = state.rows.get(piece.key);
+      if (!row) continue;
+      tr = vtRowNode(row);
+      if (!tr) continue;
+      state.rowEls.set(piece.key, tr);
+      entered.push(piece.key);
+    }
+    want.push(tr);
+    const detail = state.detailEls.get(piece.key);
+    if (detail && detail.isConnected) want.push(detail);
+    const confirm = state.confirmEls.get(piece.key);
+    if (confirm && confirm.isConnected) want.push(confirm);
+  }
+  // A row the window no longer draws leaves the document, and so do its detail and its confirmation.
+  for (const [key, tr] of [...state.rowEls]) {
+    if (state.rows.get(key)?.project !== project) continue;
+    if (want.includes(tr)) continue;
+    tr.remove();
+    state.rowEls.delete(key);
+    state.detailEls.get(key)?.remove();
+    state.detailEls.delete(key);
+    state.confirmEls.get(key)?.remove();
+    state.confirmEls.delete(key);
+  }
+  for (const pad of [...tbody.querySelectorAll("tr.vt-gap")]) if (!want.includes(pad)) pad.remove();
+  placeInOrder(tbody, want);
+  endDomMove();
+  releaseScrolls(held);
+  // Only the rows this paint built are new boxes: measure those, and remember the open state the plan pinned, so the
+  // next sweep knows which rows can have grown without reading a single rect.
+  for (const key of entered) {
+    const tr = state.rowEls.get(key);
+    if (tr) vtMeasureRowNode(project, key, tr);
+    vtOpen.set(key, typeof rowDrawsOpen === "function" ? Boolean(rowDrawsOpen(key)) : false);
+  }
+  vtSetPlan(project, plan);
+  syncChildGroups(project, new Set(order));
+  scheduleColumnFit(tbody.closest("table"));
+  return true;
+}
+
+// The scroll sweep: one animation frame for the whole board, however many scroll events arrive inside it. Only a
+// project whose plan really changed is repainted, and a project the reader has scrolled past is not repainted at all
+// until its own window moves.
+let vtSweepFrame = 0;
+function vtScheduleSweep() {
+  if (vtSweepFrame) return;
+  vtSweepFrame = requestAnimationFrame(() => {
+    vtSweepFrame = 0;
+    vtSweep();
+  });
+}
+
+function vtSweep() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  for (const project of [...state.tbodyEls.keys()]) {
+    const tbody = state.tbodyEls.get(project);
+    if (!tbody || !tbody.isConnected) continue;
+    if (!Boolean(vtOrderOf(project)) || !projectDrawsOpen(project)) continue;
+    // Only the rows whose box can have changed are read: an open or closed row, and one a repaint replaced. Reading
+    // every drawn row here cost 6 to 19 ms of a wheel step (measured on a 121-row project).
+    vtMeasurePending(project, vtOrderOf(project));
+    const prev = vtPlanOf(project);
+    const plan = vtPlanFor(project, vtOrderOf(project));
+    if (!plan) {
+      // The window may have just disappeared (a taller viewport, a shorter list). The table still holds pads and a
+      // slice, and only a full rebuild puts every row back and takes the pads away.
+      if (prev) renderProjectRows(project);
+      continue;
+    }
+    if (prev && prev.sig === plan.sig && !vtWindowNodesMissing(project, plan)) continue;
+    vtPaintWindow(project);
+  }
+}
+
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("scroll", vtScheduleSweep, { passive: true });
+  window.addEventListener("resize", vtScheduleSweep);
 }
 
 // Paint one project's rows into its (possibly just replaced) tbody.
@@ -772,7 +983,9 @@ function renderProjectRows(name, { typing = null } = {}) {
   const heldSubs = holdSubConsoles(tbody);
   const heldSelection = captureCardSelection();
   const anchor = captureBoardAnchor();
-  const prevRowKeys = [...tbody.children].filter((el) => el.classList.contains("row")).map((el) => el.dataset.key);
+  // THE ORDER THE LAST PAINT DREW, not the rows this tbody happens to hold: the window draws a slice, and the held
+  // order below must carry the whole list forward or the slice's rows would be promoted above the rows it hid.
+  const prevRowKeys = (vtOrderOf(name) || []).slice();
   // The cards and the typing inside each open row live in its detail element, and this path replaces the whole
   // tbody. Capture them by row key first: the detail is rebuilt from detailHtml() below, whose agent slots are
   // empty placeholders, so without this the agents block came back as nothing and stayed empty until the next
@@ -806,7 +1019,7 @@ function renderProjectRows(name, { typing = null } = {}) {
         .filter((r) => r.project === name && typeof wtReviewLane !== "undefined" && wtReviewLane && wtReviewLane.awaiting(r))
         .sort((a, b) => wtReviewLane.since(a) - wtReviewLane.since(b))
     : null;
-  let rowsInOrder = laneOrder || chartDrawOrder(name).filter((r) => !focusHidesRow(r));
+  let rowsInOrder = laneOrder || chartDrawOrderAll(name).filter((r) => !focusHidesRow(r));
   // The order is held by the tree list's own hold (public/app.js's rowOrderHold: a cached first paint and the scan that
   // replaces it) exactly as it is held by an open row: the keys on screen are the keys that were painted, and the same
   // rows come back in the same slots.
@@ -822,23 +1035,29 @@ function renderProjectRows(name, { typing = null } = {}) {
     const arrivals = rowsInOrder.filter((r) => !paintedKeys.has(keyOf(name, r.path)));
     rowsInOrder = [...painted, ...arrivals];
   }
+  // THE ROW WINDOW (queue row 1342). The rank says which rows this project draws at all; the window says which of them
+  // the reader can see. It is answered from the FULL order before a single node is built, so the painter spends
+  // nothing on a row it will not draw. `allKeys` stays the project's whole painting order for reorder and for the
+  // next paint, window or no window.
+  let allKeys = [];
+  let plan = null;
+  const nodes = new Map();
   if (expanded) {
     // The rank says which rows are drawn; the grouping says where each one hangs. They are one list here: every child
     // sits directly under its parent, and everything else keeps the rank's order.
     const tree = childTreeOf(name);
-    const order = nestRowKeys(tree.parentOf, rowsInOrder.map((r) => keyOf(name, r.path)));
+    allKeys = nestRowKeys(tree.parentOf, rowsInOrder.map((r) => keyOf(name, r.path)));
+    plan = typeof vtPlanFor === "function" ? vtPlanFor(name, allKeys) : null;
     const byKey = new Map(rowsInOrder.map((r) => [keyOf(name, r.path), r]));
-    for (const k of order) {
+    for (const k of plan ? plan.rows : allKeys) {
       const row = byKey.get(k);
       if (!row) continue;
       const holder = document.createElement("tbody");
       holder.innerHTML = rowHtml(row);
       const tr = holder.firstElementChild;
-      frag.appendChild(tr);
       // An open confirmation belongs to its row, and this path rebuilds every row: carry the live node
       // over so the question survives the repaint (and does not come back at the top of the table).
-      const confirmEl = state.confirmEls.get(k);
-      if (confirmEl) frag.appendChild(confirmEl);
+      const confirmEl = state.confirmEls.get(k) || null;
       let dEl = null;
       if (rowDrawsOpen(k)) {
         const h2 = document.createElement("tbody");
@@ -847,18 +1066,49 @@ function renderProjectRows(name, { typing = null } = {}) {
         // A detail hangs under its row, so it hides with the row's group; saying so here keeps it right even
         // before syncChildGroups() gets its pass over the rebuilt table.
         if (dEl) markUnder(dEl, k);
-        frag.appendChild(dEl);
       }
+      nodes.set(k, { key: k, tr, dEl, confirmEl });
       built.push({ key: k, tr, dEl });
+    }
+    // THE PIECES, in order: a pad row standing in for a run of hidden rows, or a drawn row with its confirmation and
+    // its detail. The pads are what keep the document as tall as the full list, so the scrollbar and every drawn row's
+    // page position stay where they were.
+    if (plan) {
+      let padIx = 0;
+      for (const piece of plan.pieces) {
+        if (piece.pad != null) {
+          frag.appendChild(vtPadNode(padIx, piece.pad));
+          padIx += 1;
+          continue;
+        }
+        const b = nodes.get(piece.key);
+        if (!b) continue;
+        frag.appendChild(b.tr);
+        if (b.confirmEl) frag.appendChild(b.confirmEl);
+        if (b.dEl) frag.appendChild(b.dEl);
+      }
+    } else {
+      for (const b of built) {
+        frag.appendChild(b.tr);
+        if (b.confirmEl) frag.appendChild(b.confirmEl);
+        if (b.dEl) frag.appendChild(b.dEl);
+      }
     }
   }
   // One swap: the old rows leave as the new ones arrive, so the document never lays out half-built.
   beginDomMove();
   tbody.replaceChildren(frag);
+  if (expanded) {
+    vtSetOrder(name, allKeys);
+    if (plan) vtSetPlan(name, plan);
+    else vtSetPlan(name, null);
+  }
   // The grouping is painted into the rebuilt rows before anything measures them: an indent changes how wide the name
-  // cell is, and the cards and the typing below are restored against that layout.
-  syncChildGroups(name);
+  // cell is, and the cards and the typing below are restored against that layout. The grouping is answered from the
+  // WHOLE list, not from the drawn slice: a visible child's lane depends on a sibling the window may be hiding.
+  syncChildGroups(name, expanded ? new Set(allKeys) : null);
   if (!expanded) {
+    vtSetPlan(name, null);
     for (const k of [...state.rowEls.keys()]) if (state.rows.get(k)?.project === name) state.rowEls.delete(k);
     for (const k of [...state.detailEls.keys()]) if (state.rows.get(k)?.project === name) state.detailEls.delete(k);
     endDomMove();
@@ -900,6 +1150,10 @@ function renderProjectRows(name, { typing = null } = {}) {
   // Measured here, before the position below is restored: a new split can re-wrap a chip strip and make a row
   // taller, and a height change after the restore is a clamp the reader keeps.
   fitColumns(tbody.closest("table"));
+  // The window's own memory, read while the rows it just drew are laid out: each row's height (its detail included)
+  // becomes the estimate for the pads of the next paint, so a list measured once keeps its own height as the reader
+  // scrolls, and a row that grows when it is opened is remembered the next time it is measured.
+  if (typeof vtMeasureRows === "function") vtMeasureRows(name);
   // The swap can still change the document's height - a row that really did appear or go away. This whole rebuild is
   // one synchronous step, so a scroll that moved under it is the browser clamping (near the bottom, a shorter page
   // pulls the reader up), never the reader scrolling away: put the page back where it was.
@@ -919,8 +1173,13 @@ function renderProjectRows(name, { typing = null } = {}) {
   refreshAnchorBaseline();
   // This path rebuilds the table in ranked order, which is how a row most often changes place (a
   // project event or a snapshot). Without this the move was silent — the node was new, so nothing
-  // remembered where it used to be.
-  flashMovedByKey(prevRowKeys, [...tbody.children].filter((el) => el.classList.contains("row")), tbody);
+  // remembered where it used to be. The comparison is over the rows the LAST paint drew and the rows this paint drew:
+  // the stored order is the whole list, and a windowed row's index in it is not its index on the page.
+  flashMovedByKey(
+    prevRowKeys.filter((k) => live.has(k)),
+    [...tbody.children].filter((el) => el.classList.contains("row")),
+    tbody,
+  );
   // …and the ⟳'s offer card was a child of this tbody too. It lives in state, so put it back under its row instead of
   // letting a repaint answer the question for the reader.
   paintRefreshOffers(name);

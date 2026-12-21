@@ -1848,6 +1848,11 @@
        (data-copy-value), flashes "copied" beside the cell, and leaves every other selection and copy exactly as the
        browser does it. It declares only, holds no nodes, and nothing waits on boot. -->
   <script src="/core/copy-full-value.js"></script>
+  <!-- The row window (queue row 1342): which worktree rows a project's table draws, and the pads that keep the
+       document as tall as the full list when the rest are hidden. It is arithmetic and remembered heights, no DOM
+       writes; public/charts.js asks it from chartDrawOrder and public/board/row-order.js paints what it answers.
+       Loaded before charts.js, which calls it by bare name at draw time, and it declares only. -->
+  <script src="/board/virtual-rows.js"></script>
   <!-- The worktree chart's own code, cut out of app.js (step 3 of the same order of work): the top-N collapse
        and the arrow that offers the rest, the column list and the header built from it, and the readers and
        painters behind the two chart settings rows. Loaded before app.js, which calls them by bare name and

@@ -121,11 +121,25 @@ function heldRowCount(project) {
 // The rows one project's chart draws, in the order it draws them: the top N in the chart's usual live ranking, then —
 // once the reader has opened the chart — the held-back remainder in chartTopOrder itself, so "show the rest" lists
 // them the way they were chosen (newest activity first, then by name) rather than in scan order.
-function chartDrawOrder(project) {
+//
+// THE ROW WINDOW (queue row 1342). That list is then narrowed to what the reader can see: public/board/virtual-rows.js
+// vtPlanFor answers which of these rows meet the viewport (plus its overscan, plus every open row), and this function
+// hands back exactly those, in this order. A project the window cannot measure (collapsed, no box, a short list)
+// returns the list unchanged, so the pre-window shape is the fallback rather than a second code path. The full order
+// is still here as chartDrawOrderAll, for the painter that has to know every row's place before it narrows.
+function chartDrawOrderAll(project) {
   const mine = [...state.rows.values()].filter((r) => r.project === project);
   const split = chartTopSplit(mine);
   const head = applyRowRank(split.top);
   return state.showOldProjects.has(project) ? [...head, ...split.held] : head;
+}
+
+function chartDrawOrder(project) {
+  const all = chartDrawOrderAll(project);
+  if (typeof vtPlanFor !== "function" || !all.length) return all;
+  const plan = vtPlanFor(project, all.map((r) => keyOf(r.project, r.path)));
+  if (!plan) return all;
+  return all.filter((r) => plan.keys.has(keyOf(r.project, r.path)));
 }
 
 function topToggleTitle(project, count, held, showing) {
