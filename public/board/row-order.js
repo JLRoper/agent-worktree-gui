@@ -818,7 +818,11 @@ function buildProjectRows(name, plan, tbody) {
 }
 
 // Paint one project's rows into its (possibly just replaced) tbody.
-function renderProjectRows(name, { typing = null } = {}) {
+//
+// `band` is the frame's one reading of the scroll band, for a caller that repaints SEVERAL projects in one go
+// (renderAll, and the two focus-mode sweeps). It is passed straight through to rowWindowPlan; omitted, the plan reads
+// the band for itself, which is what a single-project repaint wants.
+function renderProjectRows(name, { typing = null, band = null } = {}) {
   const tbody = state.tbodyEls.get(name);
   if (!tbody) return;
   // A live corner gesture holds a console somewhere on the board, and this rebuild replaces the rows it lives in. It
@@ -902,7 +906,7 @@ function renderProjectRows(name, { typing = null } = {}) {
     // What is built is the slice of that order the viewport covers (see buildProjectRows above).
     const plan =
       typeof rowWindowPlan === "function"
-        ? rowWindowPlan(name, order)
+        ? rowWindowPlan(name, order, band)
         : { total: order.length, drawn: order, start: 0, end: order.length, above: 0, below: 0, keys: order, rowH: 0 };
     const made = buildProjectRows(name, plan, tbody);
     frag = made.frag;

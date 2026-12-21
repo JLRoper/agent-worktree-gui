@@ -86,6 +86,13 @@ function rowWindowRowH(project) {
 
 // The band the reader can see, in document coordinates. `window.scrollY` is layout px and every height in this file is
 // a layout height, so the two are the same space.
+//
+// THIS IS THE READ A FRAME MAKES ONCE. Both properties are a layout read: after the frame's previous table has written
+// its rows the document is dirty, and the read is what flushes it, so asking again per table paid a flush per table
+// for a band that cannot have moved between two tables of one frame. Row 1342 measured a per-table layout read at
+// 29.5 ms on its own fixture; what this fixes is the COUNT, and the frame time before and after is in
+// docs/reports/. The frame reads the band and hands the reading to every table's plan; a plan called on its own still
+// reads it for itself.
 function rowWindowBand() {
   const top = Number(window.scrollY) || 0;
   const h = Number(window.innerHeight) || ROW_WINDOW_BAND_H;
@@ -118,8 +125,6 @@ function rowWindowMustKeep(key) {
   return false;
 }
 
-// Everything the frame needs to draw one project's table: the keys it may build, the slice of them the band covers,
-// and the spacer heights that stand for the rest.
 // Remember the window a paint just worked from. The frame built its rows already, so this only writes the book the
 // scroll, the single-row repaint and the grouping read: the order, the rows it may draw, the band's slice, and the row
 // height this table last measured.
@@ -134,7 +139,15 @@ function setRowWindow(project, plan, keys) {
   });
 }
 
-function rowWindowPlan(project, keys) {
+// Everything the frame needs to draw one project's table: the keys it may build, the slice of them the band covers,
+// and the spacer heights that stand for the rest.
+//
+// `band` is the frame's ONE reading of the scroll band (rowWindowBand). A frame re-plans every table it has drawn, and
+// the band is the same for all of them, so the caller reads it once and passes it in. Omitted - a plan called on its
+// own, by a test or by a single-table path - the plan reads it for itself, which is what this function always did.
+// Nothing else about the decision changes: the slice, the pin, the spacers and the row height come from the same
+// arithmetic whether the band arrived as an argument or was read here.
+function rowWindowPlan(project, keys, band = null) {
   const list = Array.isArray(keys) ? keys : [];
   const drawable = [];
   for (const k of list) {
@@ -144,13 +157,17 @@ function rowWindowPlan(project, keys) {
     drawable.push(k);
   }
   const rowH = rowWindowRowH(project);
-  const band = rowWindowBand();
+  // The frame's reading when it handed one down; otherwise this table reads for itself.
+  const windowBand = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) ? band : rowWindowBand();
   const tbody = state.tbodyEls.get(project);
   let bodyTop = 0;
   if (tbody && typeof tbody.getBoundingClientRect === "function") {
-    bodyTop = tbody.getBoundingClientRect().top + (Number(window.scrollY) || 0);
+    // A viewport rect plus the scroll position, and the scroll position is the band's own `top`: one reading serves
+    // both, so this line no longer takes a second one per table. The arithmetic is the same - rowWindowBand's top IS
+    // `Number(window.scrollY) || 0` - and the two reads were consecutive statements in one synchronous call.
+    bodyTop = tbody.getBoundingClientRect().top + (Number(windowBand.top) || 0);
   }
-  const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop, band, overscan: ROW_WINDOW_OVERSCAN });
+  const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop, band: windowBand, overscan: ROW_WINDOW_OVERSCAN });
   // The rows in use are kept while they are anywhere near the band: one index of reach is a screenful, and a reader
   // who scrolled away from an open row and back finds it still open with everything typed into it.
   let start = bandStart;
@@ -253,12 +270,13 @@ function rowWindowHides(project, key) {
 }
 
 // The reconciler a scroll runs. `keys` is the ordered list the caller just worked from; with no keys it re-plans the
-// list the last paint used. It mounts the rows the new window needs and unmounts the ones it does not, and it never
-// moves a row that is already on the page: the reader's rank (reorder) owns the visible order, so a scroll only puts
-// the newly reached rows where the list says they belong. Every row that is in both windows keeps its node, and the
-// answer says whether anything on the table moved at all - a scroll inside the overscan's slack costs one comparison
-// per key and no write.
-function applyRowWindow(project, { keys = null, force = false } = {}) {
+// list the last paint used. `band` is the frame's one reading of the scroll band, handed on to the plan - a frame
+// re-plans every table it has drawn and the band is the same for all of them (see rowWindowBand). It mounts the rows
+// the new window needs and unmounts the ones it does not, and it never moves a row that is already on the page: the
+// reader's rank (reorder) owns the visible order, so a scroll only puts the newly reached rows where the list says
+// they belong. Every row that is in both windows keeps its node, and the answer says whether anything on the table
+// moved at all - a scroll inside the overscan's slack costs one comparison per key and no write.
+function applyRowWindow(project, { keys = null, force = false, band = null } = {}) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) {
     rowWindows.delete(project);
@@ -268,7 +286,7 @@ function applyRowWindow(project, { keys = null, force = false } = {}) {
   const prev = rowWindows.get(project) || null;
   const list = Array.isArray(keys) ? keys : prev && Array.isArray(prev.keys) ? prev.keys : null;
   if (!list) return false;
-  const plan = rowWindowPlan(project, list);
+  const plan = rowWindowPlan(project, list, band);
   const unchanged = Boolean(
     prev && prev.keys === list && prev.start === plan.start && prev.end === plan.end && prev.drawn && prev.drawn.length === plan.drawn.length,
   );
@@ -349,13 +367,18 @@ function applyRowWindow(project, { keys = null, force = false } = {}) {
 
 // A scroll or a resize asks for one frame, and the frame re-plans every table the board has drawn. A table whose band
 // did not move answers false from applyRowWindow and costs one pass over its keys.
+//
+// THE BAND IS READ HERE, ONCE, because it is the frame's: every table shares one scroll position and one viewport, and
+// each read is a layout flush, so reading it inside the loop cost a flush per table (row 1342 measured one at 29.5 ms
+// on its own fixture). The reading is passed down; nothing about what a table decides changes.
 let rowWindowFrame = 0;
 function scheduleRowWindowSweep() {
   if (rowWindowFrame) return;
   if (typeof requestAnimationFrame !== "function") return;
   rowWindowFrame = requestAnimationFrame(() => {
     rowWindowFrame = 0;
-    for (const project of [...rowWindows.keys()]) applyRowWindow(project);
+    const band = rowWindowBand();
+    for (const project of [...rowWindows.keys()]) applyRowWindow(project, { band });
   });
 }
 
