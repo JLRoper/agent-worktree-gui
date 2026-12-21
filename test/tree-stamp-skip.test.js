@@ -48,7 +48,7 @@ test("the stamp of a quiet tree is the same twice, and a new commit moves it", (
     const first = treeStamp(f.tree);
     assert.ok(first && first.key, "a linked worktree has a stamp");
     assert.equal(treeStamp(f.tree).key, first.key, "nothing happened, so the key did not move");
-    assert.match(first.key, /^h:/, "the key names the HEAD ref first");
+    assert.ok(first.key.startsWith("h:"), "the key names the HEAD ref first");
     writeFileSync(path.join(f.tree, "b.txt"), "two\n");
     git(f.tree, ["add", "b.txt"]);
     git(f.tree, ["commit", "-q", "-m", "second"]);

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1345 - a per-tree key for the scan queue - 2026-12-21</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1345 - a per-tree key for the scan queue: what it cut, and what it did not</h1>
+<p class="sub">agent-worktree-gui 3.41.4, base <code>a4d9ce58</code> (3.41.2) on main, measured 2026-12-21 in the turnover tree <code>20261221_0122_KEY-741984_lastFramePerTreeKeys</code>. This page is frozen at that version: a later main is a new report, never an edit of this one.</p>
+
+<div class="cards">
+  <div class="card"><b>5,187 to 37 ms</b><span>one pass over 12 clean idle trees</span></div>
+  <div class="card"><b>12 to 0</b><span>git reads and frame invalidations per pass, same 12 trees</span></div>
+  <div class="card"><b>384 of 678</b><span>rows on today's board the key can answer (56.6%)</span></div>
+  <div class="card"><b>10,497 to 7,347 ms</b><span>one pass over 6 real live worktrees (1 eligible)</span></div>
+</div>
+
+<div class="note warnbox">
+  <p><b>What this is NOT.</b> It is not a click fix. The audit that settled beside this row (row 1341, commit <code>77f03546</code>) measured the scan as already off the request path: it runs in a worker pool (4,801 spawns, 0 in flight at idle, no git call while a frame builds). The request path defect that audit found is a different one: <b>one changed project rebuilds all 132</b>, 889 ms of construction plus 846 ms of serialisation, a 1.7 s loop hold. That defect is untouched here and still owes a row.</p>
+  <p>What this changes is the SCAN QUEUE. A tree that queues for a pool slot is a tree whose row is read again, and the queue's measured average wait is 4,681 ms. A tree whose own key did not move no longer queues at all.</p>
+</div>
+
+<h2>What moved, and where</h2>
+<table>
+  <tr><th>File</th><th>What it now does</th></tr>
+  <tr><td><code>lib/tree-stamp.js</code> (new)</td><td>The key for one tree, read from the filesystem with no git process: the HEAD ref and the sha it names (loose ref, then <code>packed-refs</code>), the git index mtime and size, and the tree directory's own mtime. <code>treeStamp</code> at <code>lib/tree-stamp.js:110</code>, the refusal at <code>:165</code>, the hold at <code>:31</code>. Null is never "unchanged".</td></tr>
+  <tr><td><code>lib/scheduler-lifecycle.js</code></td><td><code>readRow</code> asks the key before it starts a process (<code>:989</code>) and may be answered from the row's own last read when the caller says <code>reuseIfStamped</code> (<code>:998</code>). A real read stamps <code>gitStamp</code> and <code>gitReadAt</code> (<code>:1024-1028</code>). The hold is <code>treeStampHoldSeconds</code>, default 300 s, <code>:562</code>.</td></tr>
+  <tr><td><code>lib/scheduler-passes.js</code></td><td>The periodic <code>fullPassProject</code> row loop passes <code>reuseIfStamped: !boot</code> (<code>:426</code>): a periodic pass may reuse, a boot reads every row exactly as before.</td></tr>
+  <tr><td><code>lib/scheduler-lifecycle.js</code> <code>scanRow</code></td><td>The cadence tick reuses only in the background; the reader's Refresh now is a person asking and always reads (<code>:801-803</code>).</td></tr>
+  <tr><td><code>lib/store.js</code></td><td><code>scannedAt</code> is the time the row's git facts were read, so a reused row keeps the time of its last real read instead of borrowing the tick's clock (<code>:209-214</code>). That is what the page's "polled ... ago" already draws (<code>public/board/row-order.js:121</code>).</td></tr>
+  <tr><td><code>test/tree-stamp-skip.test.js</code> (new)</td><td>7 cases on real temp repositories: the key is stable on a quiet tree and moves on a commit, a staged change and a branch switch; a path that is not a tree answers no key; the refusal refuses each case it must; a stamped tree is not re-read; a route's read is never skipped; a live or dirty row is re-read.</td></tr>
+</table>
+
+<h2>The refusals, in full</h2>
+<p>A skip can only be taken when every one of these holds: the key is readable, its HEAD ref resolves, the row carries a key from a real read, the key matches, the row has no error, its verdict is not <code>RELEASED</code> or <code>STALE</code>, it is not <code>verdictStale</code>, <code>dirty</code> is 0, <code>untracked</code> is 0, it is not <code>live</code>, no panel agent is running in it, and its last real read is inside the hold.</p>
+<p>The reason for the last one is the honest part of the design: <b>a file edited in place writes no git state</b>. The key cannot see it, so a clean idle tree is answered for at most the hold (5 minutes) and then read anyway. A tree with an agent in it is live or dirty by definition and is read on every pass, which is why the real fleet below skips less than the synthetic one.</p>
+
+<h2>The red, before the green</h2>
+<p>The test was written first and run against main's own code. Exported from <code>a4d9ce58</code> with <code>git archive</code> and given only the new key module, so the failure is the seam and not a missing import:</p>
+<pre>✔ the stamp of a quiet tree is the same twice, and a new commit moves it
+✔ a staged change and a branch switch move the stamp
+✔ a path that is not a tree of its own answers no stamp at all
+✔ the reuse decision refuses every row a skip could make wrong
+✖ a tree whose stamp did not change is not re-scanned
+  AssertionError [ERR_ASSERTION]: the row records the key it was read at
+ℹ pass 6  fail 1</pre>
+<p>On this branch the same file answers <span class="ok">pass 7, fail 0</span>.</p>
+
+<h2>The scan pass, before and after</h2>
+<p>Real <code>Store</code>, real <code>Scheduler</code>, real <code>Pool</code> with 4 worker threads, real git on real trees, read-only; only the project's scan context and the remote decoration are stubbed. Three consecutive passes over the same fleet, so the numbers below are passes 2 and 3 (a cold first read is not what either side is compared on). <code>git</code> is <code>Pool.spawns</code>, the pool's own count of git processes started (<code>lib/pool.js:57-60</code>).</p>
+<table>
+  <tr><th>Fleet</th><th>Pass</th><th>Wall</th><th>git processes</th><th>row reads</th><th>frame invalidations</th><th>skips</th></tr>
+  <tr><td>12 clean idle trees (synthetic, 2 day old commits)</td><td>before</td><td>5,187 ms</td><td>12</td><td>12</td><td>12</td><td>0</td></tr>
+  <tr><td>12 clean idle trees</td><td>after</td><td class="ok">37 ms</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>12</td></tr>
+  <tr><td>12 clean idle trees</td><td>after, again</td><td class="ok">9 ms</td><td class="ok">0</td><td class="ok">0</td><td class="ok">0</td><td>12</td></tr>
+  <tr><td>6 real live worktrees of this repository</td><td>before</td><td>10,497 ms</td><td>31</td><td>6</td><td>6</td><td>0</td></tr>
+  <tr><td>6 real live worktrees</td><td>after</td><td>7,347 ms</td><td>24</td><td>5</td><td>5</td><td>1</td></tr>
+</table>
+<p>Why the real fleet skips so little: of those 6 trees, 4 were dirty (agents working in them), 1 was live, and 1 was clean and idle. The refusal is doing its job on the fleet that needs it most. The share that CAN be answered is what decides the win, and today's board says:</p>
+<div class="cards">
+  <div class="card"><b>678</b><span>rows on /api/state (131 projects)</span></div>
+  <div class="card"><b>384</b><span>clean, idle, not stale, no error: eligible</span></div>
+  <div class="card"><b>17 / 5</b><span>dirty / live rows, read on every pass</span></div>
+  <div class="card"><b>56.6%</b><span>of the board the key answers</span></div>
+</div>
+<p>Each of those 384 rows is a <code>git status</code> that no longer starts on a pass, and a row write that no longer invalidates the frame. <code>server.js:1949-1957</code> invalidates the snapshot on every store event, so a pass that writes 12 rows schedules 12 rebuilds.</p>
+
+<h2>The frame, served while a pass runs</h2>
+<p>The real <code>/api/state</code> route (<code>routes/state.js:37</code>) mounted over the real snapshot cache holding the live panel's own 5.2 MB frame, read the way a boot reads it (<code>lib/snapshot-cache.js:342</code> createSnapshotFile), polled every 40 ms while a pass ran in the same event loop:</p>
+<table>
+  <tr><th>Window</th><th>Pass</th><th>Polls</th><th>Median</th><th>p90</th><th>Max</th></tr>
+  <tr><td>pass, no key (main's behaviour)</td><td>6,240 ms</td><td>98</td><td>16 ms</td><td>26 ms</td><td>36 ms</td></tr>
+  <tr><td>pass, key reused</td><td>25 ms</td><td>6</td><td>13 ms</td><td>18 ms</td><td>18 ms</td></tr>
+  <tr><td>no pass at all</td><td>0 ms</td><td>5</td><td>17 ms</td><td>21 ms</td><td>21 ms</td></tr>
+</table>
+<p>Read that table the way it deserves: the serve itself is a string return and a socket write, and this change does not move it. What moves is that there is no pass holding the loop for 6.2 s and no rebuild queued behind each of its 12 row writes. On the live board the same read measured median 43.1 ms, p90 101 ms, max 486.1 ms over 12 polls of the 5.5 MB frame, which is where a rebuild landing on a poll shows.</p>
+<h3>How old the frame says it is</h3>
+<p>The client is never handed a copy it cannot date. A frame this process built carries <code>generatedAt</code>, and the served sample read 13.1 s old at a quiet moment (the refresh floor is 3 s idle, 10 s while a full scan holds the loop, <code>server.js:1487-1496</code>). The frame the last process assembled carries <code>snapshotFrame: {cached, at, ageMs}</code> as its first key instead (<code>lib/snapshot-cache.js:28-40</code>), and the page draws that age. Neither is a second source of truth: both are a time from a build that really ran.</p>
+<h3>What a rebuild costs, for scale</h3>
+<p>Serialising the real 5.2 MB frame: <code>JSON.stringify</code> 24 to 27 ms, and the panel's own sliced path (<code>lib/json-chunks.js:13</code>, budget 8 ms) 119 to 157 ms of wall time. Construction is the panel's own recorded 300 to 585 ms, and the audit beside this row measured 889 ms construction plus 846 ms serialisation on today's fleet. A pass that writes 12 rows schedules 12 of those; a pass that writes none schedules none.</p>
+
+<h2>What still has to be fixed</h2>
+<ul>
+  <li><b>One changed project rebuilds all 132</b> (row 1341): 889 ms + 846 ms of loop hold, on the request path. This row neither causes nor fixes it.</li>
+  <li><b>The scan queue's 4,681 ms average wait</b> is reduced by fewer enqueues, not by a faster worker. A pool that is busy for another reason still delays a row that IS read.</li>
+  <li><b>An in-place edit in a clean idle tree</b> is invisible to the key by design. It is caught by the hold (5 minutes) or by any git write. If a row ever shows a tree the tree does not say, set <code>treeStampHoldSeconds: 0</code> in config: the whole reuse is off, with no code change.</li>
+</ul>
+
+<h2>The switch and the numbers a reader can re-run</h2>
+<pre>config.json:  "treeStampHoldSeconds": 0     the key is never reused (kill switch)
+              "treeStampHoldSeconds": 300   the default: up to 5 minutes for a clean idle tree
+
+the test:     node --test test/tree-stamp-skip.test.js     (7 cases, real git in a temp repository)</pre>
+
+<footer>
+  Row 1345, wave w5-build-off-the-request-path. Base commit <code>a4d9ce58</code>, package.json 3.41.4 on this branch. The bench harnesses that produced the tables were scratch files outside the repository and are not part of this change; <code>git show --stat</code> on the branch lists every file the pull request touches.
+</footer>
+
+</main>
+</body>
+</html>
