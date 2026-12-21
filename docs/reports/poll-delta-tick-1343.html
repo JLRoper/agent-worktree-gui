@@ -28,9 +28,12 @@
 
 <h1>The poll carries a delta: a 4.81 MB tick becomes 73 bytes quiet, 1.7 KB for one row</h1>
 <div class="prov">
-  agent-worktree-gui, queue row 1343 (W3 of the panel-responsiveness initiative). Measured on 2026-12-21 against
-  <code>origin/main</code> at <code>3.42.0</code> (<code>bfa3542b</code>) and this branch, whose tip is the commit this
-  landing carries. Fixture: the running panel's own <code>/api/state</code> answer, fetched from
+  agent-worktree-gui <b>3.43.0</b> (the release this landing carries), queue row 1343 (W3 of the
+  panel-responsiveness initiative). Measured on 2026-12-21 with the change at <code>8c80aefe</code>, against the base it
+  was cut from, <code>origin/main</code> at <code>3.42.0</code> (<code>bfa3542b</code>). The landing was rebased onto
+  <code>origin/main</code> <code>3.42.1</code> (<code>6bd05cb6</code>), which moved neither the tick's code nor the
+  fixture: what it carried there is the refresh fix named below. Fixture: the running panel's own <code>/api/state</code>
+  answer, fetched from
   <code>127.0.0.1:7331</code> at 07:45 local, <b>4,806,218 bytes, 132 projects, 654 worktree rows</b>. Instrument: two
   arms in ONE node process, the base arm importing the base export's shipped <code>routes/state.js</code> and the branch
   arm running this tree's shipped <code>stateFrameText</code> sliced out of <code>server.js</code> with the real
@@ -98,8 +101,14 @@
   <tr><td><code>GET /api/state?seq=1</code> after one todo item was added through <code>POST /api/todos</code></td><td class="n">12,640</td><td>delta, one row (2,592 bytes) plus the <code>assistant</code> pane (9,952 bytes), which the write moved</td></tr>
   <tr><td><code>GET /api/state?seq=999</code> (a number this process never issued)</td><td class="n">38,310</td><td><b>full frame</b>, <code>seq 2</code></td></tr>
   <tr><td><code>GET /api/state?shape=full</code></td><td class="n">38,318</td><td>full frame, <code>seq 2</code></td></tr>
-  <tr><td><code>GET /api/state?seq=2</code> after a worktree was removed from disk</td><td class="n">33,997</td><td>delta, <code>droppedRows</code> names <code>project-b/.worktrees/three</code></td></tr>
+  <tr><td><code>GET /api/state?seq=2</code> after a worktree was removed from disk</td><td class="n">35,642</td><td>delta, <code>droppedRows</code> names <code>project-b/.worktrees/three</code></td></tr>
 </table>
+<p class="small">
+  The first stamped frame came on the THIRD read, about 1.5 s after the boot pass: the reads before it were answered
+  from an older generation's text (see "An honest stamp" below) and carried no sequence. That is the documented cost of
+  never handing a client a number that would lie about what it holds, and it settles as soon as the refresh the read
+  schedules commits.
+</p>
 <p class="small">
   The 12,640 byte tick is honest about the frame's shape: a write that stamps the assistant pane carries that pane whole
   (9.9 KB), exactly as <code>snapshotDelta</code> has sent a changed pane since row 1277. What the tick no longer carries
@@ -159,19 +168,21 @@
   <li><b>On a busy board a tick can take two polls to establish a sequence.</b> A frame served from an older generation's
     text is stamped with nothing (see above), so the client's first tick after such a read asks again; the refresh that
     read scheduled lands in seconds.</li>
-  <li><b>The reader's own panel still serves 3.42.0.</b> It is hosting live runs, so it was not restarted: the after
-    numbers are the branch's code measured on that panel's own payload, plus a sandbox boot of the branch. The change
-    reaches the live board at the panel's next restart.</li>
+  <li><b>The reader's own panel still serves the build it was started with.</b> It is hosting live runs, so it was not
+    restarted: the after numbers are the branch's code measured on that panel's own payload, plus a sandbox boot of the
+    branch. The change reaches the live board at the panel's next restart.</li>
 </ul>
 
-<h2>An inherited defect found on the way</h2>
+<h2>An inherited defect found on the way, and already fixed</h2>
 <p>
-  Booting the sandbox answered <code>GET /api/state</code> with a 500 while the boot pass ran:
+  The first sandbox boot answered <code>GET /api/state</code> with a 500 while the boot pass ran:
   <code>ReferenceError: immediate is not defined</code> at <code>server.js:1504</code> inside
-  <code>scheduleSnapshotRefresh</code>. It is on <code>origin/main</code>, introduced by the row 1345 landing
-  (<code>c44f4f83</code>): the read that has to schedule a refresh throws instead, so the refresh never arms. It is not
-  this row's file or this row's subject, so it is filed on the row's own list rather than fixed here; the delta work was
-  proved around it (the reads after the boot pass answer normally).
+  <code>scheduleSnapshotRefresh</code>, so the read that has to schedule a refresh threw instead and the refresh never
+  armed. It was on <code>origin/main</code> at <code>3.42.0</code>, introduced by the row 1345 landing
+  (<code>c44f4f83</code>), and it is not this row's file or subject. <code>origin/main</code> has since fixed it
+  (<code>34bd0d22</code>, <code>fix(snapshot): scheduleSnapshotRefresh declares the immediate parameter it reads</code>,
+  PR #1453), and the rebase above carries that fix: the same wire proof re-run on the rebased tree reads <b>0</b> 500s
+  and <b>0</b> occurrences of that error, with every byte count unchanged.
 </p>
 
 <h2>Verification, and what each command answered</h2>
