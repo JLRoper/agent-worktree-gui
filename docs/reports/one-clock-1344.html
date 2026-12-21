@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>One clock for the page - the timers before and after</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>One clock for the page: the timers before and after</h1>
+<p class="sub">agent-worktree-gui 3.43.0 on <code>origin/main</code> (<code>770eb872</code>), measured against this row's own commit <code>02734ab7</code>, 2026-12-21. Both sides were served by a sandbox panel on 127.0.0.1:7396 from two identical copies of the live store (132 projects, 782 rows, 80 jobs, viewport 758x426), scans frozen after boot. Harness: the landed <code>tools/measure-main-loop.mjs</code> (<code>--only idle</code>), plus one inline page-side probe that wraps <code>setInterval</code> and records <code>PerformanceObserver</code> <code>longtask</code> entries, run with the page's stream closed so no frame apply can be mistaken for a timer.</p>
+
+<div class="cards">
+  <div class="card"><b>23 to 11</b><span>timers the page registers</span></div>
+  <div class="card"><b>150 to 59</b><span>timer callbacks in 9 s</span></div>
+  <div class="card"><b>0 to 0</b><span>long tasks caused by a timer callback</span></div>
+  <div class="card"><b>1</b><span>browser interval for all of it (1 s)</span></div>
+  <div class="card"><b>0</b><span>250 ms and 500 ms intervals left</span></div>
+  <div class="card"><b>1 to 2%</b><span>what this change is worth, as the audit said</span></div>
+</div>
+
+<h2>The answer in one paragraph</h2>
+<p>The page's timer tax was never the wakeup: it was the work each timer did on its own schedule, four of them more than once a second, and one of them (the live clocks, the second hand and the question countdowns) three separate callbacks doing the same kind of DOM write on the same document in the same second. This row puts every piece of the page's periodic work on ONE clock (<code>public/core/panel-clock.js</code>), runs the four 1 s clocks inside ONE callback, deletes the 250 ms focus poll and the 500 ms thinking sweep outright, and keeps the two cadences it must not re-time (400 ms console pin, 1200 ms think lids) where they are. Measured: 23 timers to 11, 150 callbacks per 9 s to 59, and no timer callback over 50 ms on either side of the change. Self time barely moves, because the work that dominates it (the liveness re-rank at the reader's reorder period, and the second-hand repaint) is the same work at the same cadence: the honest gain here is the callback count and the removal of the two fast polls, which is the one to two percent the audit predicted, not an order of magnitude.</p>
+
+<h2>1. The census</h2>
+<p>Two independent readings of the same two builds. The first is the landed harness, which wraps <code>setInterval</code> before any page script and times every callback with <code>performance.now()</code>; the number below is the difference between its two 8 s idle windows, so it is steady state and not by age of the page. The second is the inline probe, which also records <code>longtask</code> entries and whether one overlapped a timer callback, with the page's SSE stream closed so the board sends nothing.</p>
+
+<h3>1.1 The harness, 8 s idle window (round 2 minus round 1)</h3>
+<table>
+  <tr><th>reading</th><th class="num">before (<code>770eb872</code>)</th><th class="num">after (<code>02734ab7</code>)</th><th>what it means</th></tr>
+  <tr><td>timers registered</td><td class="num">23</td><td class="num">11</td><td>one clock plus the cadences that belong to the scroll path and to other modules</td></tr>
+  <tr><td>timer callbacks in the window</td><td class="num">137</td><td class="num">57</td><td>2.4 times fewer entries in the task queue per 8 s</td></tr>
+  <tr><td>timer self time in the window</td><td class="num">43.4 ms</td><td class="num">45.8 ms</td><td>a wash: the same painters and the same re-rank, now in one callback</td></tr>
+  <tr><td>largest single callback</td><td class="num">35.0 ms</td><td class="num">13.2 ms</td><td>the 5 s liveness re-rank, whose cost varies with the board and now sits inside the tick</td></tr>
+  <tr><td>timer callbacks of 50 ms or more</td><td class="num">0</td><td class="num">0</td><td>no timer callback is a long task on either side</td></tr>
+  <tr><td>long tasks in the window, any source</td><td class="num">0</td><td class="num">7</td><td>the after window carried 78 board frames; 5 of the 7 start within 120 ms of a frame apply</td></tr>
+</table>
+
+<h3>1.2 The inline PerformanceObserver probe, 9 s, stream closed</h3>
+<table>
+  <tr><th>reading</th><th class="num">before</th><th class="num">after (two samples)</th></tr>
+  <tr><td>timers registered</td><td class="num">23</td><td class="num">11</td></tr>
+  <tr><td>timer callbacks</td><td class="num">150</td><td class="num">59 / 61</td></tr>
+  <tr><td>timer self time</td><td class="num">40.5 ms</td><td class="num">32.1 ms / 56.1 ms</td></tr>
+  <tr><td>largest single callback</td><td class="num">6.6 ms</td><td class="num">13.4 ms / 24.3 ms</td></tr>
+  <tr><td>long tasks in the window</td><td class="num">0</td><td class="num">6 / 1</td></tr>
+  <tr><td>long tasks overlapping a timer callback</td><td class="num">0</td><td class="num">0</td></tr>
+</table>
+<div class="note warnbox">
+<p><b>Read the self time honestly.</b> The two after samples differ by 24 ms on the same build, and the before sample is not far from either. Almost all of that money is two pieces of real work this row does not touch: the liveness re-rank (the 5 s <code>reorder</code> task, 14.3 ms in the before window and 6.6 to 24 ms depending on how many rows moved) and the second-hand repaint (the ages, live pulses and status bar, about 1.4 ms a second). The clock does not make them cheaper; it stops them from being four callbacks, two of which could never have used their own cadence.</p>
+<p>The 7 long tasks in the after harness window are a board-frame storm from the shared machine (78 frames applied in 8 s), not the clock: the largest timer callback in that same window was 13.2 ms. In the stream-closed probe, which is the reading that isolates timers, no long task overlapped a timer callback on either side.</p>
+</div>
+
+<h2>2. What moved where</h2>
+<p>Every registration <code>public/app.js</code> made at load, and where it lives now. The one clock's whole surface is six lines at the end of the file (<code>public/app.js:12958</code>) plus the two the visibility reporter registers (<code>public/app.js:12930</code>) and the one the reorder setting registers (<code>public/app.js:9821</code>).</p>
+<table>
+  <tr><th>before (file:line, period)</th><th>after (task name, period)</th><th>why</th></tr>
+  <tr><td><code>app.js:2476</code> <code>tickLiveClocks</code>, 1000 ms</td><td><code>clocks</code>, 1000 ms</td><td>one of the four painters inside a single tick</td></tr>
+  <tr><td><code>app.js:2480</code> tool-store refresh, 3000 ms</td><td><code>blocks</code>, 3000 ms</td><td>body lifted to <code>refreshOpenBlocks()</code> (<code>app.js:2482</code>)</td></tr>
+  <tr><td><code>app.js:4014</code> <code>refreshSubagentRoster</code>, 5000 ms</td><td><code>roster</code>, 5000 ms</td><td>unchanged cadence</td></tr>
+  <tr><td><code>app.js:4035</code> <code>sweepThinking</code>, 500 ms</td><td><code>thinking</code>, 1000 ms</td><td>the 500 ms tick could never make a read: its own staleness test is 1000 ms</td></tr>
+  <tr><td><code>app.js:5289</code> <code>applyPendingFocus</code>, 250 ms</td><td><b>deleted</b></td><td>the repaint is the event, and <code>fillAgentSlots</code> now applies it too (<code>app.js:5618</code>)</td></tr>
+  <tr><td><code>app.js:9268</code> console pin sweep, 400 ms</td><td><code>sweepConsolePins</code>, 400 ms, own interval</td><td>the scroll path's cadence, frozen by rows 1342 and 1343 (<code>app.js:9306</code>)</td></tr>
+  <tr><td><code>app.js:9648</code> ages, pulses, status bar, 1000 ms</td><td><code>clocks</code>, 1000 ms</td><td>body lifted to <code>paintSecondHand()</code> (<code>app.js:9667</code>), same tick</td></tr>
+  <tr><td><code>app.js:9752</code> anti-entropy and bridge row, 30000 ms</td><td><code>resync</code>, 30000 ms</td><td>body lifted to <code>tickAntiEntropy()</code> (<code>app.js:9771</code>)</td></tr>
+  <tr><td><code>app.js:9799</code> liveness re-rank, <code>reorderSeconds()</code></td><td><code>reorder</code>, the reader's own period</td><td>re-registered when the setting changes, never re-timed (<code>app.js:9814</code>)</td></tr>
+  <tr><td><code>app.js:10469</code> <code>deliverPollTick</code>, 60000 ms</td><td><code>deliver-poll</code>, 60000 ms</td><td>unchanged cadence</td></tr>
+  <tr><td><code>app.js:12773</code> <code>tickQuestionClocks</code>, 1000 ms</td><td><code>clocks</code>, 1000 ms</td><td>one of the four painters inside a single tick</td></tr>
+  <tr><td><code>app.js:12908</code> visibility sample, 3000 ms</td><td><code>visible-sample</code>, 3000 ms</td><td>unchanged cadence</td></tr>
+  <tr><td><code>app.js:12909</code> visibility heartbeat, 5000 ms</td><td><code>visible-heartbeat</code>, 5000 ms</td><td>unchanged cadence, still forcing only past 15 s</td></tr>
+  <tr><td><code>board/approvals.js:1083</code> <code>tickApprovals</code>, 1000 ms</td><td><code>clocks</code>, 1000 ms</td><td>the second heaviest timer in the audit (11 to 18 ms per 8 s), now in the same tick</td></tr>
+</table>
+
+<h3>2.1 The clock itself</h3>
+<p><code>public/core/panel-clock.js</code> is a classic script the shell loads before every script that registers a task (<code>public/index.html:1483</code>). It declares only and starts no timer until the first task registers, so a page that used none would cost nothing.</p>
+<ul>
+  <li><code>createClock({ base, wallNow, monoNow, setTimer, clearTimer, hidden, onError })</code> (<code>panel-clock.js:41</code>) returns a clock a test can drive with a hand-moved wall clock and a recording <code>setInterval</code>.</li>
+  <li><code>add(name, every, run, opts)</code> (<code>panel-clock.js:54</code>) registers a task; the period is checked against the base and a sub-second period is REFUSED, which is the guard that stops a 250 ms task growing back.</li>
+  <li><code>panelClockTick()</code> (<code>panel-clock.js:95</code>) advances each due task's due time BEFORE running it, so a task that throws is late by one period and cannot stall the clock or its neighbours; a hidden page skips the repainters and does not owe them on return; each task's calls, cost, errors and skips are kept for the census.</li>
+  <li><code>wtClock</code> (<code>panel-clock.js:164</code>) is the page's shared clock and the one door every caller uses.</li>
+</ul>
+
+<h2>3. The five behaviours, and how each one is proved</h2>
+<p>House rule for this row: a check per behaviour that goes red if the timer is deleted without its replacement. Where the module allows it the check is a test that drives the shipped function; where it does not, it is an observation on a running page. Both kinds are listed, and the tests were written and proved red before the change (the registration assertions are the ones that were red against <code>770eb872</code>; the body assertions were green there by construction, since they drive the function that already existed).</p>
+<table>
+  <tr><th>behaviour</th><th>kind</th><th>check</th><th>what it shows</th></tr>
+  <tr>
+    <td>the focus applier (was 250 ms, deleted)</td>
+    <td><span class="ok">test</span></td>
+    <td><code>test/panel-clock-behaviours.test.js</code>: "a repaint still puts the caret in the reply box that asked for it, and centres it once"</td>
+    <td>the shipped <code>applyPendingFocus</code> focuses the target, centres the card once, does not scroll a second time, and drops a stale target</td>
+  </tr>
+  <tr>
+    <td>the focus applier</td>
+    <td><span class="warn">browser</span></td>
+    <td>wrap <code>applyPendingFocus</code>, then one <code>renderJobs()</code></td>
+    <td>one repaint is one apply (<code>onRepaint: 1</code>); an idle second with a pending target is zero (<code>idleSecond: 0</code>); no registered timer is named <code>applyPendingFocus</code></td>
+  </tr>
+  <tr>
+    <td>the thinking sweep (500 ms to a 1 s task)</td>
+    <td><span class="ok">test</span></td>
+    <td><code>test/panel-clock-behaviours.test.js</code>: four cases</td>
+    <td>no cache reads at once; a cache younger than 1 s is not re-read; a live cache older than 1 s is; a settled turn holding preview rows is read once and then stops; thinking off reads nothing</td>
+  </tr>
+  <tr>
+    <td>the thinking sweep</td>
+    <td><span class="warn">browser</span></td>
+    <td>seed a settled turn's cache with a preview block, watch the wire</td>
+    <td>one <code>GET /api/thinking</code> within 3.5 s, and the cache replaced by the store's own blocks</td>
+  </tr>
+  <tr>
+    <td>the live run clock (was 1 s)</td>
+    <td><span class="ok">test</span></td>
+    <td><code>test/panel-clock-clocks.test.js</code>: "tickLiveClocks moves the run clock and the gateway wait age on the node that is already there"</td>
+    <td>the slot is written in place to <code> · running 1m05s</code>, the wait line states the silence, the age is rewritten, and the row is not rebuilt</td>
+  </tr>
+  <tr>
+    <td>the live run clock and the question clock, in ONE tick</td>
+    <td><span class="warn">browser</span></td>
+    <td>seed one live clock node and one question card, read 2.2 s later</td>
+    <td><code>""</code> to <code> · running 1m05s</code> and <code>""</code> to <code>~45s left</code>, with the bar at 74.46%, while the clock's own census moved <code>clocks</code> calls 33 to 34 in two ticks</td>
+  </tr>
+  <tr>
+    <td>the question countdown (was 1 s)</td>
+    <td><span class="ok">test</span></td>
+    <td><code>test/panel-clock-clocks.test.js</code>: "tickQuestionClocks moves the countdown, and at zero it takes the answer away"</td>
+    <td>the label, the bar's width, <code>is-low</code> and <code>is-over</code>, the controls disabled at the deadline and the note written once</td>
+  </tr>
+  <tr>
+    <td>the visibility report (was 3 s and 5 s)</td>
+    <td><span class="ok">test</span></td>
+    <td><code>test/panel-clock-behaviours.test.js</code>: the heartbeat and the scan-mode cases</td>
+    <td>a settling list is not posted, the second identical sample is, the forced heartbeat is, and nothing is sent outside visible mode</td>
+  </tr>
+  <tr>
+    <td>the visibility report</td>
+    <td><span class="warn">browser</span></td>
+    <td>hold the page in visible mode and watch <code>POST /api/visible</code> for 22 s</td>
+    <td>two posts 16 s apart on the 5 s task, each carrying the visible project list</td>
+  </tr>
+  <tr>
+    <td>the whole clock</td>
+    <td><span class="ok">test</span></td>
+    <td><code>test/panel-clock.test.js</code>, ten cases</td>
+    <td>one interval for every task, each at its own period, the four 1 s clocks in one callback, a throwing task contained, a hidden page skipped without a burst on return, a sub-second period refused, remove and re-register, and the census</td>
+  </tr>
+</table>
+
+<h2>4. What was deliberately left alone</h2>
+<ul>
+  <li><b>The 400 ms console pin sweep</b> (<code>app.js:9306</code>). It is the one interval <code>public/app.js</code> still registers. Its cadence is the scroll path's, and rows 1342 and 1343 froze that path; folding it into a 1 s clock would re-time scrolling, which this row is not allowed to do.</li>
+  <li><b><code>sweepThinkLids</code> at 1200 ms</b> (<code>public/board/console-stream.js:477</code>). 1.2 s is not a multiple of the base, so carrying it on the clock would re-time it to 2 s. It costs 3 ms per 9 s and stays where it is.</li>
+  <li><b>The popup-scoped timers</b> in <code>clarify-history.js</code>, <code>collision-history.js</code> and <code>permissions-history.js</code>, and the assistant's 15 s pane reads, and <code>update-check.js</code>'s 30 s poll. Each only runs while its popup or tab is open, and each module owns its own lifecycle.</li>
+</ul>
+
+<h2>5. What this is worth, in the audit's own terms</h2>
+<p>Row 1341 measured 23 timers at 126 ms of callback time per 8 s, 1.6 percent of one main thread, and ranked this change last: the honest gain is one to two percent. This measurement agrees, and says where the money is. The timers were never the load; they were a steady tax. What the row buys is that the page now has ONE periodic entry in the task queue instead of up to four in the same second, that the two polls which could never use their own cadence are gone, and that a reader's click now has at most one clock tick a second to wait behind instead of a 250 ms and a 500 ms callback that each walked the whole document. It does not make the board faster; it stops one class of avoidable work from being permanent.</p>
+<div class="note okbox">
+<p><b>What did not change.</b> No cadence that matters moved: the clocks still tick at 1 s, the roster at 5 s, the tool-store block refresh at 3 s, the visibility report at 3 s and 5 s, the anti-entropy read at 30 s, the deliver poll at 60 s, and the liveness re-rank at the reader's own setting. The scroll path's timers are untouched. <code>npm run verify:row-chips</code> passes 170 checks over a real panel and a real browser, which is what proves the page still boots and the board still paints.</p>
+</div>
+
+<h2>6. Reproduce</h2>
+<pre># two copies of the store, one per side, so neither run mutates the other's data
+cp -r ~/.wag/state "$SB/data-before/state"
+cp -r ~/.wag/state "$SB/data-after/state"
+node -e "const c=require('./config.example.json'); c.port=7396; c.dataDir='.../data-before'; c.refreshSeconds=3600; c.worktreeSeconds=3600; c.fetchSeconds=86400; c.matrix.autoStart=false; console.log(JSON.stringify(c))" > "$SB/panel-before.json"
+
+# BEFORE: the base commit's own tree, exported rather than checked out (never a worktree for a comparison)
+git archive 770eb872 | tar -x -C "$SB/base"
+(cd "$SB/base" &amp;&amp; PANEL_CONFIG="$SB/panel-before.json" node server.js) &amp;
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7396 --out "$SB/before.json" --only idle --rounds 2
+
+# AFTER: the same, from this tree and its own data copy (panel-after.json differs only in dataDir)
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7396 --out "$SB/after.json" --only idle --rounds 2
+
+# the timer-attributed long-task reading: inject the probe before the page's scripts, close the stream, wait 9 s
+# (the probe source and the exact read are in section 1.2; it is a page-side wrapper, not a file in this tree)</pre>
+<p>The harness reports cumulative per-timer counters at the end of each window, so the window's own cost is round 2 minus round 1, which is what section 1.1 prints. The probe in section 1.2 records each callback's own span and each <code>longtask</code> entry and tests them for overlap, which is what "long tasks caused by a timer callback" means here.</p>
+
+<footer>
+Measured on agent-worktree-gui 3.43.0 (<code>770eb872</code>) against row 1344's commit <code>02734ab7</code>, 2026-12-21, on a sandbox panel at 127.0.0.1:7396 serving two copies of the live store. No full suite was run: the gates were <code>test/panel-clock*.test.js</code>, <code>test/console-gateway-wait.test.js</code>, <code>test/approvals-tick-guard.test.js</code>, <code>test/row-window.test.js</code>, <code>test/placed-nodes.test.js</code>, <code>test/agent-card-scroll-pin.test.js</code> and <code>npm run verify:row-chips</code>. This row is W4 of the panel-responsiveness initiative.
+</footer>
+
+</main>
+</body>
+</html>
