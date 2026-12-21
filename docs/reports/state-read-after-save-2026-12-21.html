@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1358: the read after a save, before and after the write path commits a text</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1020px; padding: 40px 28px 72px; background: #14161a; color: #dfe3e8;
+         font: 15px/1.65 "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 25px; line-height: 1.3; margin: 0 0 6px; color: #f4f7fa; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f4f7fa; border-bottom: 1px solid #2b3038; padding-bottom: 6px; }
+  p, li { margin: 9px 0; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1d2127; padding: 1px 5px; border-radius: 3px; color: #cfd8e3; }
+  pre { background: #1a1e24; border: 1px solid #2b3038; border-radius: 6px; padding: 14px 16px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #262b33; vertical-align: top; }
+  th { color: #9fb0c4; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lead { color: #a9b6c6; font-size: 15px; }
+  .meta { color: #7f8c9b; font-size: 13px; margin: 14px 0 0; }
+  .verdict { border-left: 3px solid #4b8f6b; background: #171d1c; padding: 12px 16px; margin: 18px 0; }
+  .warn { border-left: 3px solid #b08a3e; background: #1e1b15; padding: 12px 16px; margin: 18px 0; }
+  .box { background: #181c22; border: 1px solid #2b3038; border-radius: 6px; padding: 14px 16px; margin: 16px 0; }
+  .good { color: #7fd1a2; }
+  .bad { color: #e08a8a; }
+  ul { padding-left: 22px; }
+  .small { font-size: 13px; color: #97a4b4; }
+</style>
+</head>
+<body>
+<h1>Row 1358: the read that follows a save, before and after the write path commits a text</h1>
+<p class="lead">The served frame covered the in-flight-rebuild case only. When a write dropped the board text and no
+rebuild was running yet, <code>/api/state</code> built the whole board on the request's own turn. This page is the
+decision, the code, and the measurement of both sides.</p>
+<p class="meta">Measured version: the panel at 3.43.9, <code>origin/main</code> at <code>bda0f64b</code> (the before
+arm) against this branch's tree (the after arm). Board under measurement: 3.91 MB of snapshot text, its own build
+179 to 185 ms (<code>snapshot.lastBuildMs</code>), on a fixture of 4 git projects with 3 linked worktrees each plus a
+seeded job store of 600 cards. Harness: <code>tools/measure-state-read-after-save.mjs</code>. Raw run:
+<code>measure-3.json</code>, 8 measured rounds per arm, one warmup round per arm discarded.</p>
+
+<h2>1. The decision, made before the code</h2>
+<div class="verdict">
+<p><strong>The write path commits a text.</strong> The save-visibility promise does not change: a write that drops the
+board text now commits a text for the generation that change left behind, on its own turn, so the read that follows
+answers the board as it is after the save, and builds nothing.</p>
+</div>
+<p>The promise at stake: a save must be visible to the very next <code>/api/state</code>. Two round-trip tests pin it
+over a real server (<code>test/settings-looks-route.test.js</code>,
+<code>test/initiative-tier-route.test.js</code>), and both were kept green without an edit. The served frame of row 1345
+could not keep it on its own: that frame was built <em>before</em> the save, so answering with it would show the reader
+the value they just replaced. The alternative route in the row, serving the last frame and letting the save appear on a
+later poll, was rejected: it would weaken a user-visible promise as a side effect of a speed change.</p>
+<p>What the decision costs is stated plainly, because it is not free: the board is still built once per change. It is
+built on the save's own turn instead of on a poll that every tab and every worker shares. The counts in section 3 are
+the claim; the milliseconds are what the reader feels.</p>
+
+<h2>2. The change, in three places</h2>
+<div class="box">
+<p><code>server.js:1519</code> <code>commitSnapshotText()</code> builds and commits one text for the current generation.
+It refuses where an answer already exists: a current text, a build in flight, and the frame the last process left on
+disk (the boot's first paint, which a change arriving early must not turn into a synchronous build).</p>
+<p><code>server.js:1532</code> <code>armSnapshotCommit()</code> runs that commit at the end of the write's turn, as a
+microtask. This is the part that matters: a route drops, then broadcasts (which invalidates again) and only then
+answers, so a commit made at the drop would be stamped with a generation the next broadcast has already left, and the
+refresh floor would rebuild the same board three seconds later. A microtask runs after the turn's last synchronous
+statement and before any I/O callback is served, so it sees the final generation and no read can be answered ahead of
+it.</p>
+<p><code>server.js:1471</code> <code>broadcastJobs()</code> and <code>server.js:1483</code> <code>dropBoardText()</code>
+both arm it. Those are the two sites that drop the text, so every write that owes the promise now pays it.</p>
+<p class="small">The compact board frame is deliberately not committed: <code>/api/board</code> is a first paint, not a
+poll, and a save would then pay a second build to spare one read when a tab opens. The inline build in
+<code>snapshotText</code> (<code>server.js:1608</code>) stays as the boot's own fallback, for a process that has
+committed nothing yet.</p>
+</div>
+
+<h2>3. The measurement, both sides</h2>
+<table>
+<tr><th>Round, per arm</th><th class="num">before: the read builds</th><th class="num">after: the write commits</th></tr>
+<tr><td><code>POST /api/settings/looks</code> (the save), p50</td><td class="num">5.9 ms</td><td class="num">525.1 ms</td></tr>
+<tr><td>the same save, min / max</td><td class="num">5.0 / 10.5 ms</td><td class="num">215.0 / 774.8 ms</td></tr>
+<tr><td><code>GET /api/state</code> immediately after, p50</td><td class="num bad">329.2 ms</td><td class="num good">40.8 ms</td></tr>
+<tr><td>the same read, min / max</td><td class="num">171.6 / 410.6 ms</td><td class="num">24.6 / 69.2 ms</td></tr>
+<tr><td>a read of the same frame with nothing built (transport cost), p50</td><td class="num">47.0 ms</td><td class="num">29.9 ms</td></tr>
+<tr><td>the read's own build, over that transport cost</td><td class="num bad">282.2 ms</td><td class="num good">10.9 ms</td></tr>
+<tr><td>texts built on the save's turn, per round</td><td class="num">0</td><td class="num">1</td></tr>
+<tr><td>texts built on the read's turn, per round</td><td class="num bad">1</td><td class="num good">0</td></tr>
+</table>
+<p>The two counts are the noise-free claim and they do not move: the read built a text in every round before, and in
+none of them after; the save built none before and one after. The milliseconds carry the moving board's own noise (83
+and 86 invalidations were seen during the two arms, and the refresh floor rebuilds the board every few seconds while it
+moves), which is why the read is reported against what the same frame costs with nothing to build: 282.2 ms of the
+read's 329.2 ms was the build, and after the change the read is that transport cost plus 10.9 ms, inside the noise of
+the two arms' own hit measurements (47.0 ms against 29.9 ms).</p>
+<p>The save's own number is the other half of the same fact: it moved from 5.9 ms to a p50 of 525.1 ms, whose low end
+(215 ms) is the commit itself and whose high end (774.8 ms) is a save that arrived while the refresh was already
+building the moving board. That queue is the one the read used to sit in.</p>
+
+<h2>4. How it was proved</h2>
+<ul>
+<li><strong>Test first, red before the change.</strong> <code>test/snapshot-commit.test.js</code> drives a real server:
+it quiesces the board, counts the cache's own <code>textMisses</code> across a save and across the read that follows,
+and asserts the saved value is on that read. On the tree before the change it failed at the first count: <code>1 !== 2</code>,
+the save had built no text. After the change all three assertions hold.</li>
+<li><strong>The promise, kept and unedited.</strong> <code>test/settings-looks-route.test.js</code> (11 assertions over
+the same route) and <code>test/initiative-tier-route.test.js</code> both read <code>/api/state</code> straight after a
+save; both are green, and neither file was touched.</li>
+<li><strong>What else was run, and what it said.</strong> <code>test/snapshot-cache.test.js</code>,
+<code>test/snapshot-frame-served.test.js</code>, <code>test/snapshot-push.test.js</code> (27 pass),
+<code>test/job-settle-state-agreement.test.js</code> and <code>test/broadcast-idle.test.js</code> (5 pass), all on this
+tree after the change. No full suite was run: this is not a turnover landing.</li>
+</ul>
+
+<h2>5. What this page does not prove</h2>
+<div class="warn">
+<p>The numbers above are the <em>same instrument on both arms</em>, on a fixture whose board builds in about 180 ms. The
+live panel's own counter, read only (<code>GET /api/stats</code>, <code>snapshot.lastBuildMs</code>), said 1032 ms on
+its 6.0 MB board when row 1345's worker measured it. So the <em>scale</em> on the real board is quoted from the panel's
+own record, not re-measured here: no save was made on the live panel, because a save there writes the reader's own
+config. What is measured, on both sides and with the same two requests, is the shape: the build left the read, and the
+read is now the cost of serving the frame.</p>
+<p>Also unproven: that the save's own extra latency is acceptable to a reader clicking a toggle on the live board. The
+fixture says the commit is 215 ms at the low end there; on the live board the same build is the 1032 ms the panel
+records. That is a judgement for the reader, and it is the trade this route makes on purpose.</p>
+</div>
+
+<h2>6. Reproduce</h2>
+<pre>node tools/measure-state-read-after-save.mjs --rounds 8 --json measure-3.json</pre>
+<p class="small">The harness exports <code>origin/main</code> with <code>git archive</code> (never a worktree), builds
+one fixture, and runs both arms on it: the same save, the same read, the same counters. It asserts each arm's
+<code>server.js</code> carries (or does not carry) <code>function commitSnapshotText</code> before it measures, so a
+mis-pointed arm is a loud failure rather than a plausible table. <code>--arm before</code> or <code>--arm after</code>
+runs one side only.</p>
+</body>
+</html>
