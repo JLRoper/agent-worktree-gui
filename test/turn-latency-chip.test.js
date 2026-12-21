@@ -61,6 +61,7 @@ const signatureOf = new Function(
   "toolGroupsOn",
   "subagentFallback",
   "latencySignature",
+  "steerMarkerOf",
   `${signatureSrc}\n; return conversationSignature;`,
 )(
   {
@@ -78,6 +79,8 @@ const signatureOf = new Function(
   () => false,
   new Map(),
   chip.latencySignature,
+  // The steer chip's marker (queue row 1332): these cases carry no console lines, so no card here was steered.
+  () => null,
 );
 const signature = (conv) => {
   try {

@@ -233,6 +233,40 @@ function latencyChip(turn) {
   return { state: "figures", kind: "", text: `median ${gapWords(median)} · p95 ${gapWords(p95)} ${count}`, title };
 }
 
+// THE STEER THE PANEL SENT INTO THIS RUN (queue row 1332). The record is a console line `lib/assistant/steer.js` pushes
+// on the job, and the card draws it so a reader can see a run was steered WITHOUT opening anything. The two outcomes
+// are different words on purpose and must never collapse into "steered":
+//   DELIVERED    the gateway took the text into the running turn; the worker reads it at its next tool boundary.
+//   PENDING      the run ended first. The text did NOT reach the worker, so the chip says so and the hover names the
+//                remedy (a TO for a new run, or the text written into the queue row).
+//   UNCONFIRMED  accepted by the gateway, but the run could not be read back: delivery is not proved.
+// The line's shape is written once in lib/assistant/steer.js (`STEER_MARK`); this is the reader of it, and the two are
+// edited together because a marker the page cannot parse is a chip nobody sees.
+const STEER_MARK_RE = /^\u21e2 steered by (.+?): (DELIVERED|PENDING|UNCONFIRMED)\b(.*)$/;
+
+function steerMarkerOf(turn) {
+  const lines = Array.isArray(turn?.lines) ? turn.lines : [];
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const hit = STEER_MARK_RE.exec(String(lines[i]?.text || ""));
+    if (hit) return { by: String(hit[1] || "").trim(), outcome: hit[2], detail: String(hit[3] || "").replace(/^\s*-\s*/, "").trim() };
+  }
+  return null;
+}
+
+function steerChipHtml(turn) {
+  const m = steerMarkerOf(turn);
+  if (!m) return "";
+  const pending = m.outcome === "PENDING";
+  const unproved = m.outcome === "UNCONFIRMED";
+  const word = pending ? "steer pending" : unproved ? "steer unproved" : "steered";
+  const title = pending
+    ? `${m.by} steered this run, but it ended before the text was read: the steer did NOT reach the worker. ${m.detail} Send a TO for a new run, or write the text into the run's queue row.`
+    : unproved
+      ? `${m.by} sent a steer to this run and the gateway accepted it, but the run could not be read back, so delivery is not proved. ${m.detail}`
+      : `${m.by} steered this run: the worker reads the text at its next tool boundary. ${m.detail}`;
+  return `<span class="pill steered${pending ? " is-pending" : ""}${unproved ? " is-unproved" : ""}" data-steer-outcome="${esc(m.outcome)}" title="${esc(title)}">${esc(word)}</span>`;
+}
+
 function latencyChipHtml(turn) {
   const chip = latencyChip(turn);
   if (!chip) return "";
@@ -645,6 +679,7 @@ function conversationHtml(conv) {
           )}">${latest.status === "failed" ? "exited" : "not-running"}<span class="pill-again" aria-hidden="true">\u21bb</span></button>`}
       ${livePulseHtml(latest)}
       ${stuckChipHtml(latest)}
+      ${steerChipHtml(latest)}
       ${latencyChipHtml(latest)}
       ${landingBoxChipHtml(latest)}
       ${gatewayProfileChipHtml(latest)}
@@ -1142,6 +1177,9 @@ function conversationSignature(conv) {
   // (`gone`) change the verdict while the card's status word stays `running`, so without this the control the route
   // just refused stayed drawn until some unrelated event forced a rebuild.
   const runSteerable = conv.turns.map((t) => `${t.id}:${t.steerable?.ok ? 1 : 0}:${t.steerable?.why || ""}`).join(",");
+  // The steer marker the card's chip is drawn from: the newest line vanishes out of `lines` on a long turn and a new
+  // steer changes the word, and neither move touches any other field in this signature.
+  const runSteers = conv.turns.map((t) => `${t.id}:${steerMarkerOf(t)?.outcome || ""}`).join(",");
   const open = [...state.turnOpen].map(([k, v]) => `${k}${v ? 1 : 0}`).join(",");
   const approvals = [...state.approvals.values()]
     .filter((a) => a && a.thread === conv.thread)
@@ -1187,6 +1225,7 @@ function conversationSignature(conv) {
     `sc:${storeCards}`,
     runReattach,
     runSteerable,
+    runSteers,
     `dl:${delivered}`,
     l.runId || "",
     l.cwd || "",
