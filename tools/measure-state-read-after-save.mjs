@@ -79,10 +79,10 @@ function exportBase(ref) {
   if (existsSync(path.join(dir, "server.js"))) return { dir, sha, reused: true };
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  // BOTH TAR PATHS STAY RELATIVE, with the work directory as the child's cwd: GNU tar reads a `C:/...` argument as a
-  // remote host name (`tar: Cannot connect to C: resolve failed`), and MSYS does not translate it on the way through.
-  // The archive itself is written from git's stdout rather than with `-o`, so no path is resolved by a process that
-  // changed its own working directory first.
+  // BOTH TAR PATHS STAY RELATIVE, with the work directory as the child's cwd: GNU tar reads a Windows drive path as a
+  // remote host name (`tar: Cannot connect to C: resolve failed`), and this shell does not translate it on the way
+  // through. The archive itself is written from git's stdout rather than with `-o`, so no path is resolved by a process
+  // that changed its own working directory first.
   const tar = `base-${sha}.tar`;
   const body = execFileSync("git", ["-C", rootArg(ROOT), "archive", "--format=tar", ref], {
     maxBuffer: 512 * 1024 * 1024,
