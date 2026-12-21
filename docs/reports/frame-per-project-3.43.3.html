@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The frame per project, measured - row 1352 landed as two PRs</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The frame per project, measured: what row 1352 actually bought</h1>
+<p class="sub">agent-worktree-gui, the two landings of row 1352 (PR #1456 at merge <code>d419859</code>, version 3.43.2; PR #1457 at merge <code>f0d69fe</code>, version 3.43.3), written 2026-12-21. The "before" numbers are this branch's own parent, <code>88906bc3</code> = 3.43.1, the version the audit on row 1341 measured. Nothing here is the audit's number quoted back as mine: every figure below was taken in this run, on this host, and the ones I could not take are listed in section 6.</p>
+
+<div class="cards">
+  <div class="card"><b>135 ms to 15 ms</b><span>one frame's serialisation, same 6.0 MB, same process</span></div>
+  <div class="card"><b>125 of 131</b><span>project blobs reused per build on a live panel</span></div>
+  <div class="card"><b>149.9 to 86.2 ms</b><span>the poll's median latency, two sandboxes (not a controlled A/B: section 3.1)</span></div>
+  <div class="card"><b>2 PRs</b><span>item 1 (server) then item 2 (page), both MERGED</span></div>
+</div>
+
+<h2>1. What was measured, and how</h2>
+
+<p>Two kinds of number, kept apart on purpose.</p>
+
+<p><b>The serialisation, on one captured board.</b> <code>GET /api/state?full=1</code> was taken from the live panel on 3.43.1 at <code>88906bc3</code>: <b>6,012,014 bytes, 132 projects, 701 rows</b>, of which the projects are 4,423,320 bytes (the largest project blob 906,889 bytes, the median 794) and the panes 1,588,370. That text was then driven through the shipped writer and the new parts module in one node process, five runs each, on the same bytes.</p>
+
+<p><b>The builds, on two sandboxes.</b> Two panel processes were booted from two copies of the same store (65 MB, taken from the live state directory), the same fleet (<code>C:/ProjectDevelopment</code>), scans frozen after boot (<code>worktreeSeconds</code> and <code>refreshSeconds</code> 3600, <code>fetchSeconds</code> 86400), on ports 7397 and 7399: 7397 running the shipped code from a <code>git archive</code> of <code>88906bc3</code>, 7399 running this change. A driver polled <code>/api/state?full=1</code> every 2 s for 120 s on each, exactly as the page does, and then read <code>/api/diagnostics</code>. Both were at 131 projects and 271 rows when their window opened, and both grew the same way while the boot pass walked the fleet.</p>
+
+<div class="note warnbox">
+  <p><b>What the sandbox is not.</b> Neither run reached the audit's 701 rows: the boot pass on this host scans the fleet at about 0.9 s per project and had read 271 rows inside the window (a full pass needs roughly ten minutes). So the sandbox numbers are a <i>partial</i> board of 1.6 MB, not the live 6.0 MB one, and the poll medians below are comparable to each other but not to the audit's 4.45 MB figures.</p>
+</div>
+
+<h2>2. Item 1: the text is assembled per project</h2>
+
+<p><code>lib/frame-parts.js</code> (new, 196 lines) keeps one JSON blob per project. A project's blob is reused when the print of its own fields and of every one of its rows is where it was; the print is <code>snapshotRowPrints</code> / <code>rowFingerprint</code> from <code>lib/snapshot-delta.js</code>, the ledger the delta path already keeps. Anything the ledger cannot vouch for (a row with no print, a project with no name, the same name twice, a value that is not a project board, a build with no prints) answers one whole <code>JSON.stringify</code>: the full rebuild is the fallback. <code>lib/snapshot-cache.js</code> gained <code>assemble</code>, the synchronous twin of <code>serialize</code>, so both the write path's <code>text()</code> and the refresh's <code>textAsync()</code> go through the parts; <code>server.js</code> wires both frame caches to it and reports <code>frameParts</code> on <code>/api/diagnostics</code>.</p>
+
+<h3>2.1 The serialise, same bytes, same process</h3>
+
+<table>
+  <tr><th>what</th><th class="num">median</th><th class="num">range</th><th>note</th></tr>
+  <tr><td>shipped, <code>stringifyInChunks(budget 8)</code></td><td class="num">135 ms</td><td class="num">112 to 150</td><td>n=5, the writer the snapshot cache used</td></tr>
+  <tr><td>one plain <code>JSON.stringify</code></td><td class="num">22.6 ms</td><td class="num">19.8 to 29.5</td><td>n=5, a second run read 27 to 37</td></tr>
+  <tr><td>parts, first build (all 132 blobs)</td><td class="num">34 ms</td><td class="num">-</td><td>includes the ledger pass over 701 rows (17.4 ms)</td></tr>
+  <tr><td>parts, one project's rows moved (the largest, 56 rows)</td><td class="num">14.7 ms</td><td class="num">13.4 to 22.4</td><td>n=5</td></tr>
+  <tr><td>parts, one project's rows moved (a 1-row project)</td><td class="num">15.6 ms</td><td class="num">11.1 to 18.2</td><td>n=5, the ledger pass decides it, not the project</td></tr>
+</table>
+
+<p>The assembled text was byte-identical to <code>JSON.stringify</code> of the same value in every run (<code>exact true</code> on the 6.0 MB board), and <code>test/frame-parts.test.js</code> pins that byte identity for every case it drives. The chunked writer left this path: nothing it would write is bigger than one project now, so there is no turn left to yield.</p>
+
+<h3>2.2 The build, on a live panel</h3>
+
+<p>From <code>/api/diagnostics</code> <code>frameParts.snapshot</code> on the new sandbox after the 120 s window: <b>24 builds, each re-making 6 of 131 project blobs and reusing 125</b>, the text build's own <code>lastMs</code> 8 ms, <code>cachedBytes</code> 1,443,937. That is the mechanism working in the product: the builds during a scan of six moving projects write six blobs, not 131.</p>
+
+<h2>3. Item 2: the page repaints what the frame moved</h2>
+
+<p><code>public/board/row-order.js</code> gained <code>projectFrameSig</code> and <code>paintProjectFromFrame</code>, and <code>public/settings.js</code> <code>applySnapshot</code>'s same-projects branch goes through them. The signature covers the project's own fields, the fold (<code>projectDrawsOpen</code>), the review and focus modes, the drawn row order and each drawn row's print (<code>rowDetailSig</code>, which is already the page's rule for two rows that want the same row node). A project it cannot vouch for is painted, so the failure mode is the old cost, never a stale row.</p>
+
+<p>The four carries are untouched: a repainted project is repainted by the same <code>renderProjectRows</code>, which captures and restores the anchor, the caret, the console scroll and the fold. <code>test/project-frame-sig.test.js</code> pins that the guard repaints when a row's content, the drawn order, the fold or the mode moved, and only then.</p>
+
+<h3>3.1 The poll, before and after</h3>
+
+<table>
+  <tr><th>same fleet, 120 s window, 2 s poll</th><th class="num">before (7397, 88906bc3)</th><th class="num">after (7399, this change)</th></tr>
+  <tr><td>polls answered</td><td class="num">48</td><td class="num">51</td></tr>
+  <tr><td>median poll latency</td><td class="num">149.9 ms</td><td class="num">86.2 ms</td></tr>
+  <tr><td>worst poll</td><td class="num">5,193.7 ms</td><td class="num">2,894.1 ms</td></tr>
+  <tr><td>polls over 300 ms</td><td class="num">14</td><td class="num">14</td></tr>
+  <tr><td>frame at the window's open</td><td class="num">660,539 B</td><td class="num">1,607,147 B</td></tr>
+  <tr><td>frame at the window's close</td><td class="num">1,609,152 B</td><td class="num">1,608,052 B</td></tr>
+  <tr><td>floor builds in the window</td><td class="num">15</td><td class="num">23</td></tr>
+</table>
+
+<div class="note badbox">
+  <p><b>This is not a controlled A/B, and it is not presented as one.</b> Both panels were at 131 projects and 271 rows when their window opened, but the before panel was still filling its rows in (660 KB growing to 1.6 MB across the window) while the after panel was already at 1.6 MB and stayed there. The two windows therefore did different amounts of work: the before window carried a board that nearly tripled in size, the after window a steady one. The poll median moved in the direction the change predicts, on a board that was bigger for the after panel, but the number to trust is section 2.1, which drives the same bytes through both writers in one process. A controlled panel A/B needs both sandboxes at the same 6.0 MB board, which section 6 explains I did not reach.</p>
+</div>
+
+<h2>4. What the audit's arithmetic said, and what reproduced</h2>
+
+<table>
+  <tr><th>audit's atom (3.41.2)</th><th>measured here (3.43.1, this host)</th><th>verdict</th></tr>
+  <tr><td>serialisation 846 ms for 4.45 MB = 0.19 MB/ms</td><td>a 6.0 MB frame: 135 ms chunked (0.045 MB/ms), 22.6 ms plain (0.27 MB/ms)</td><td class="warn">the 846 ms sample is not a serialisation</td></tr>
+  <tr><td>a 59 KB delta serialises in about 0.1 ms</td><td>59 KB is 0.3 ms plain, 1.3 ms chunked, on this host</td><td class="bad">not reached</td></tr>
+  <tr><td>construction 889 ms for 132 projects = 6.7 ms per project</td><td>the live panel's own median is 742 ms (n=17, 616 to 946)</td><td class="ok">same order</td></tr>
+  <tr><td>one changed project rebuilds all 132</td><td>true before; after, 6 blobs of 131 per build on a scanning panel</td><td class="ok">confirmed, then removed</td></tr>
+  <tr><td>apply 180 to 213 ms on a closed board, 5,400 ms all open</td><td>not re-measured (section 6)</td><td class="bad">not reached</td></tr>
+  <tr><td>a one-project change becomes 7 to 20 ms</td><td>the text is 15 ms, the build around it is still 742 ms</td><td class="bad">not reached</td></tr>
+</table>
+
+<div class="note">
+  <p><b>Why the 846 ms could not be a serialise.</b> The panel's <code>syncPhases</code> records the phase around <code>snapshotCache.text()</code>, and a text MISS builds the object again inside it. On the live panel the two phases sit 48 ms apart in the same tick (construction 734 ms at 09:55:17.435, serialisation 782 ms at 09:55:17.483), which is one build followed by a second build plus a stringify. The pure stringify of the same bytes, in one process with no store, is 22.6 ms. So the audit's "serialisation" number was a construction it had already counted, and its own derived MB/ms was wrong by roughly an order of magnitude in the pessimistic direction.</p>
+</div>
+
+<h2>5. Files, tests, landings</h2>
+
+<table>
+  <tr><th>PR</th><th>merge</th><th>files it touches</th></tr>
+  <tr><td>#1456, item 1</td><td><code>d419859</code> (3.43.2)</td><td><code>lib/frame-parts.js</code> (new), <code>lib/snapshot-cache.js</code>, <code>server.js</code>, <code>test/frame-parts.test.js</code> (new)</td></tr>
+  <tr><td>#1457, item 2</td><td><code>f0d69fe</code> (3.43.3)</td><td><code>public/settings.js</code>, <code>public/board/row-order.js</code>, <code>test/project-frame-sig.test.js</code> (new)</td></tr>
+  <tr><td>this page</td><td>3.43.4</td><td><code>docs/reports/frame-per-project-3.43.3.html</code></td></tr>
+</table>
+
+<p>No throwaway file in either PR: the harness scripts behind the numbers above (a bench, a frame split, the poll driver, two sandbox configs and a data copy) lived outside the repository, under the run's scratch directory, and were deleted with it.</p>
+
+<p>Targeted sets, never the full suite: <code>test/frame-parts.test.js</code> 8 cases, <code>test/project-frame-sig.test.js</code> 8 cases, and the neighbours they sit beside (<code>snapshot-cache</code>, <code>snapshot-push</code>, <code>poll-delta-sequence</code>, <code>row-window</code>, <code>row-chips</code>, <code>row-chips-settled</code>) - 66 pass and 43 pass in the two runs, 0 fail. <code>npm run verify:row-chips</code> on the real page: 170 checks, 0 failed. The row's own rule was no full suite and no <code>test:changed</code>, and neither was run.</p>
+
+<h2>6. What I could not measure</h2>
+
+<ol>
+  <li><b>The apply's before and after in a browser.</b> Item 2's win is the audit's 180 to 213 ms closed-board apply and the 5,400 ms all-open render. Reproducing it needs a page holding a fully scanned board with 132 projects open; the sandbox boot pass did not finish inside the window (11 projects in the first 150 s, 271 of 701 rows by the end), so the only page-side evidence is <code>verify:row-chips</code>, which drives the real board for 170 checks. The guard's own behaviour is pinned by test rather than by a stopwatch, and this page does not quote the audit's milliseconds as if they were mine.</li>
+  <li><b>A one-project change at 7 to 20 ms.</b> Item 1 split the SERIALISE. The snapshot OBJECT is still built whole in <code>snapshotBody</code>, and that is the 742 ms. The audit's own profile prices it against per-row normalisation (<code>panelTrees</code> 404 ms, <code>normPathKey</code> 98, the collision book 59, the todo path pass 77), which is audit item 3 and is not in this row. A per-project object build would need every decoration source (todos, descriptions, collisions, tree names, locks, reviews, initiatives, owners) to expose a cheap per-project revision, which is a refactor of eight stores and a second invalidation key - the thing the row's risk statement forbids.</li>
+  <li><b>The live 6.0 MB board end to end.</b> The poll comparison above is on a 1.6 MB partial board. A 132-project A/B at full scan needs about ten minutes of boot pass per sandbox; the window in this run was 120 s per panel, and I chose to report the smaller board honestly rather than wait past the run's budget.</li>
+  <li><b>The audit's 0.19 MB/ms and its 0.1 ms delta.</b> Both are derived from the 846 ms sample, which section 4 shows was a second construction. My own atoms give 0.27 MB/ms plain and 0.045 MB/ms chunked.</li>
+</ol>
+
+<div class="note okbox">
+  <p><b>What is solid.</b> The bytes are identical, proven on 6.0 MB and pinned by test. The serialise of one frame fell from 135 ms to 15 ms on that board. A live panel's builds now write 6 blobs of 131 instead of 131 of 131. Both PRs read MERGED and origin/main carries every touched file, by blob sha.</p>
+</div>
+
+<footer>
+  Measured 2026-12-21 on agent-worktree-gui 3.43.1 at <code>88906bc3</code> (the before) and the two landings of row 1352 (the after), on this host, from the live panel on 127.0.0.1:7331 and two sandboxes on 7397 and 7399. Re-running a measurement on a later main is a new page, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
