@@ -342,7 +342,11 @@ function chipsHtml(name) {
   // would put the chart's fold into a number a reader compares with `git worktree list` - the tooltip is where that
   // fact belongs.
   const topCount = chartTopLimit();
-  const held = state.showOldProjects.has(name) ? 0 : chartTopSplit(rows).held.length;
+  // ASKED OF THE CHART, NOT WORKED OUT AGAIN (queue row 1419): the strip and the chart's own arrow print the same
+  // number, and this was the one place that rebuilt the split beside them - a sort inside a rebuild that had already
+  // worked the project's rows out. chartHeldChipCount reads that same answer and applies the reader's "show the rest"
+  // choice, which is the only difference the strip ever had.
+  const held = chartHeldChipCount(name);
   const trees = wtWorktreeCount.read(rows, { at: state.projects.get(name)?.lastScanAt || null, held, topCount });
   // THE FOUR VERDICT COUNTS ARE ONE BAR NOW (public/core/project-tally.js). The reader said he reads none of the
   // four capsules - "N merged", "N no commits", "N unmerged", "N dirty" - and reads only the violet panels one;

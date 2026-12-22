@@ -520,7 +520,17 @@ function flushRowsChunked() {
   if (placed) queueReorderProjects();
 }
 
-function placeRow(project, row, { flash = false } = {}) {
+// ONE ROW'S REPAINT IS ONE CHART PASS (queue row 1419). Placing a row asks its project's chart split four times: the
+// table's drawable filter (tableHidesRow through rowTopHidden), the arrow's label (heldRowCount through topSlotHtml),
+// the row's own chips (chipsHtml) and the frame signature (chartDrawOrder through projectFrameSig). Those four are one
+// answer about a board this call has just written once, so the split is worked out on the first question and the other
+// three read it. The pass is per CALL and not per batch: the next row's own write changes the ranking, so a batch-wide
+// cache would answer a row from a split an earlier row had already invalidated.
+function placeRow(project, row, opts) {
+  return typeof withChartPass === "function" ? withChartPass(() => placeRowBoard(project, row, opts)) : placeRowBoard(project, row, opts);
+}
+
+function placeRowBoard(project, row, { flash = false } = {}) {
   row.project = project;
   const key = keyOf(project, row.path);
   // A LIVE CORNER GESTURE IN THIS ROW'S DETAIL OWNS ITS CARDS. A row repaint moves each card into a fresh slot
@@ -822,7 +832,16 @@ function buildProjectRows(name, plan, tbody) {
 // `band` is the frame's one reading of the scroll band, for a caller that repaints SEVERAL projects in one go
 // (renderAll, and the two focus-mode sweeps). It is passed straight through to rowWindowPlan; omitted, the plan reads
 // the band for itself, which is what a single-project repaint wants.
-function renderProjectRows(name, { typing = null, band = null } = {}) {
+// ONE REBUILD OF A TABLE IS ONE CHART PASS (queue row 1419). A single-project repaint asks the same project's split
+// twice - chartDrawOrder for the rows it keeps, then rowWindowPlan's drawable filter through chartHeldKeys - and a
+// caller that repaints without going through renderAll (the chart's arrow, a settings change, a section reopened)
+// would pay both. The pass covers this function's whole body, and the nested pass rowWindowPlan opens for its filter
+// loop joins it rather than starting a second one.
+function renderProjectRows(name, opts) {
+  return typeof withChartPass === "function" ? withChartPass(() => renderProjectRowsBoard(name, opts)) : renderProjectRowsBoard(name, opts);
+}
+
+function renderProjectRowsBoard(name, { typing = null, band = null } = {}) {
   const tbody = state.tbodyEls.get(name);
   if (!tbody) return;
   // A live corner gesture holds a console somewhere on the board, and this rebuild replaces the rows it lives in. It

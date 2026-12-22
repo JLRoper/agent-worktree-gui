@@ -548,7 +548,8 @@ test("without that place the same built console paints its first line - the fram
 });
 
 test("placeRow takes the cards out of the old detail while it is still on the page", () => {
-  const body = fn("placeRow");
+  // placeRow is a wrapper that opens the row's chart pass (queue row 1419); placeRowBoard is the body it runs.
+  const body = fn("placeRowBoard");
   const fill = body.indexOf("fillAgentSlots(");
   const remove = body.lastIndexOf("oldDetail.remove()");
   assert.ok(fill >= 0, "placeRow() carries the cards with fillAgentSlots");
@@ -557,7 +558,7 @@ test("placeRow takes the cards out of the old detail while it is still on the pa
 });
 
 test("placeRow reads every console's top before the card leaves the detail and restores it after fillAgentSlots", () => {
-  const body = fn("placeRow");
+  const body = fn("placeRowBoard");
   const capture = body.search(/querySelectorAll\("pre\.job-out"\)/);
   const fill = body.indexOf("fillAgentSlots(");
   const restore = body.indexOf("restoreScrolls(");
