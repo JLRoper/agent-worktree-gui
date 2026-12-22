@@ -185,18 +185,22 @@ async function sandbox({ name, root = ROOT }) {
 // nothing - which is exactly the measurement the row asks for (before: one composed string; after: three facts).
 const MEASURE = () => {
   const ids = ["config-line", "stream-state", "stream-rate", "stream-writes", "stream-pace"];
-  const words = (el) => ((el && (el.innerText || el.textContent)) || "").replace(/\s+/g, " ").trim();
+  // `innerText` IS the measurement: it is what the browser says is on the page, so a slot carrying `hidden` (a fact
+  // the reader switched off) contributes NOTHING. The computed display is checked FIRST because `innerText` falls back
+  // to `textContent` on an element that has no box at all - which reported an all-off bar as a full one here once.
+  const words = (el) => {
+    if (!el) return "";
+    if (getComputedStyle(el).display === "none") return "";
+    return String(el.innerText || "").replace(/\s+/g, " ").trim();
+  };
   const parts = ids.map((id) => words(document.getElementById(id))).filter(Boolean);
   const facts = parts.join(" · ");
-  const slots = [...document.querySelectorAll("[data-top-stat]")].map((el) => {
-    const r = el.getBoundingClientRect();
-    return {
-      name: el.getAttribute("data-top-stat"),
-      text: words(el),
-      drawn: !el.hasAttribute("hidden") && r.width > 1 && r.height > 1,
-      title: el.getAttribute("title") || "",
-    };
-  });
+  const slots = [...document.querySelectorAll("[data-top-stat]")].map((el) => ({
+    name: el.getAttribute("data-top-stat"),
+    text: words(el),
+    drawn: getComputedStyle(el).display !== "none",
+    title: el.getAttribute("title") || "",
+  }));
   const bar = document.querySelector("header.topbar");
   const pop = document.getElementById("topstats-pop");
   const btn = document.getElementById("btn-top-stats");
@@ -223,10 +227,18 @@ const POPOVER = () => {
   const pop = document.getElementById("topstats-pop");
   if (!pop) return null;
   const r = pop.getBoundingClientRect();
+  // THE BAR'S OWN SLOTS, READ IN THIS SAME CALL: the popover is a projection of them, and two reads a second apart
+  // would compare a number with itself after a scan moved it (the pool's inFlight did exactly that once).
+  const slots = [...document.querySelectorAll("[data-top-stat]")].map((el) => ({
+    name: el.getAttribute("data-top-stat"),
+    text: getComputedStyle(el).display === "none" ? "" : String(el.innerText || "").replace(/\s+/g, " ").trim(),
+    hidden: el.hasAttribute("hidden"),
+  }));
   return {
     hidden: pop.hasAttribute("hidden"),
     w: +r.width.toFixed(1),
     h: +r.height.toFixed(1),
+    slots,
     groups: [...pop.querySelectorAll("[data-topstats-group]")].map((g) => ({
       name: g.getAttribute("data-topstats-group"),
       rows: [...g.querySelectorAll("[data-pop-stat]")].map((row) => ({
@@ -335,16 +347,32 @@ try {
     ok("...grouped Status, Telemetry, Build, in that order", JSON.stringify(pop.groups.map((g) => g.name)) === JSON.stringify(["Status", "Telemetry", "Build"]));
     ok("...every row has a live value (never a blank row)", rows.every((r) => r.value.length > 0), rows.filter((r) => !r.value.length).map((r) => r.name).join(", "));
     ok("...and no row is hidden, the eight that are off included", rows.every((r) => r.hidden === false));
-    // THE PROJECTION: every value it prints is the words the bar's own slot holds, this instant.
-    const mismatch = rows.filter((r) => {
-      const slot = dflt.slots.concat(two.slots).find((s) => s.name === r.name);
-      return slot && slot.text && slot.text !== r.value;
+    // THE PROJECTION: every value it prints is the words the bar's own slot holds, read in the same call.
+    const mismatch = rows.filter((row) => {
+      const slot = pop.slots.find((s) => s.name === row.name);
+      return slot && slot.text && slot.text !== row.value;
     });
-    ok("...and each value IS the slot's own words, read back rather than recomputed", mismatch.length === 0, mismatch.map((m) => m.name).join(", "));
+    ok("...and each value IS the slot's own words, read back rather than recomputed", mismatch.length === 0, mismatch.map((m) => `${m.name}: "${m.value}"`).join(", "));
     ok("...the row-write rate it shows is the one the bar is drawing", pop.groups.flatMap((g) => g.rows).find((r) => r.name === "rowWrites").value === two.slots.find((s) => s.name === "rowWrites").text);
-    ok("...the frame the board is drawn from rides in its foot", pop.frame.length > 0, pop.frame);
+    // THE FRAME THE NUMBERS REST ON, from the marker shape the stream hands the page: set, painted, read, and left in
+    // place for the photograph - then put back.
+    const frameFoot = await page.evaluate(() => {
+      state.frame = { cached: true, at: new Date(Date.now() - 42_000).toISOString(), ageMs: 42_000 };
+      paintConfigLine();
+      return {
+        foot: (document.getElementById("topstats-frame").textContent || "").trim(),
+        title: (document.getElementById("config-line").title || "").trim(),
+        hidden: document.getElementById("topstats-frame").hasAttribute("hidden"),
+      };
+    });
+    report.cases.frameFoot = frameFoot;
+    ok("...the frame the board is drawn from rides in its foot, and in the bar's own hover", /board frame cached · built 4[0-9]s ago/.test(frameFoot.foot) && frameFoot.hidden === false && /the frame the last panel process assembled/.test(frameFoot.title), frameFoot.foot);
     await page.locator("#topstats-pop").screenshot({ path: path.join(OUT, "03-popover.png") });
     await page.screenshot({ path: path.join(OUT, "04-page-popover.png") });
+    await page.evaluate(() => {
+      state.frame = null;
+      paintConfigLine();
+    });
     // Escape shuts it and leaves the caret on the chevron.
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
