@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The repaint's geometry reads, cut on the read side (queue row 1372)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #15171b; color: #e6e8eb;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1080px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 34px 0 8px; color: #9ecbff; }
+  .sub { color: #9aa4af; margin: 0 0 22px; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 8px; }
+  .kpi { flex: 1 1 200px; background: #1d2026; border: 1px solid #2b3038; border-radius: 10px; padding: 14px 16px; }
+  .kpi .n { font-size: 26px; font-weight: 600; color: #fff; }
+  .kpi .l { color: #9aa4af; font-size: 13px; margin-top: 4px; }
+  .kpi .d { font-size: 12px; margin-top: 6px; color: #7f8a96; }
+  .win { color: #6ee7a8; }
+  .miss { color: #f0b46b; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #2b3038; vertical-align: top; }
+  th { color: #9aa4af; font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code { background: #22262d; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  p { margin: 8px 0; }
+  .note { background: #1d2026; border-left: 3px solid #f0b46b; padding: 10px 14px; margin: 14px 0; }
+  footer { margin-top: 40px; color: #7f8a96; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>The repaint's geometry reads, cut on the read side</h1>
+<p class="sub">Queue row 1372. agent-worktree-gui 3.43.21, tree <code>20261221_2205_KEY-741984_layoutBoundRepaint</code>,
+against base <code>6504b174</code> (origin/main). Measured 2026-12-22 on a sandbox panel. This page is frozen at that
+tree; a later main is a new report.</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="n win">465 &rarr; 253</div><div class="l"><code>getBoundingClientRect</code> calls per repaint</div><div class="d">same instrument, 20 frames per arm, ABBA</div></div>
+  <div class="kpi"><div class="n win">117.4 &rarr; 81.1 ms</div><div class="l">the repaint frame, medians</div><div class="d">four rounds, arms interleaved</div></div>
+  <div class="kpi"><div class="n win">10.1 &rarr; 7.4 ms</div><div class="l">queue write, click to paint</div><div class="d"><code>tools/measure-main-loop.mjs</code>, 1440x1000 applied</div></div>
+  <div class="kpi"><div class="n miss">not met</div><div class="l">the 2 ms first-paint target</div><div class="d">what is left is layout of the board, not reads</div></div>
+</div>
+
+<h2>1. The loop, with its line</h2>
+<p>The repaint path is <code>renderAll()</code> (<code>public/app.js:5974</code>): it walks every project and calls
+<code>renderProjectRows()</code> (<code>public/board/row-order.js:825</code>) per table. Two calls at the end of that
+function ran once per PROJECT, and each of them walked the whole board:</p>
+<table>
+  <tr><th>call</th><th>what it read</th><th class="n">reads in one repaint</th></tr>
+  <tr><td><code>refreshAnchorBaseline()</code> at <code>row-order.js:983</code></td><td><code>readingAnchor()</code>, which scans every <code>.job[data-thread]</code>, every open <code>tr.row</code> and every <code>section.project</code> for the reader's line</td><td class="n">312</td></tr>
+  <tr><td><code>readingTop()</code> at <code>public/board/anchor.js:593</code></td><td>the topbar's rect, again on every one of those refreshes</td><td class="n">39</td></tr>
+  <tr><td><code>rowWindowMeasure()</code> at <code>row-window.js:325</code></td><td>one rect per MOUNTED ROW, per table, to take a median</td><td class="n">16 here, 443 on the audit's board</td></tr>
+  <tr><td><code>captureBoardAnchor()</code> at <code>anchor.js:967</code></td><td>the same scan, before each project's rebuild</td><td class="n">13</td></tr>
+  <tr><td>the plan and the column stick/fit</td><td>the table's own rect, the header's box, <code>applyStickOffset</code></td><td class="n">12 + 24 + 24 + 10</td></tr>
+</table>
+<p>The counts above are one <code>renderAll()</code> with every project open, taken by wrapping
+<code>Element.prototype.getBoundingClientRect</code> and grouping by call site (the probe is beside this report, not
+shipped). 463 reads in total, which is the audit's "about 455" on a board of the same size.</p>
+<p>Every one of those reads follows a table rebuild in the same task, so each is a layout flush. The refresh at the end
+of <code>renderProjectRows</code> is called once per project and only the LAST answer is ever read: the repaint is one
+synchronous task, so nothing between two projects' refreshes can paint or scroll.</p>
+
+<h2>2. What changed</h2>
+<table>
+  <tr><th>file</th><th>change</th></tr>
+  <tr><td><code>public/board/row-order.js:983</code></td><td>the per-project baseline refresh is coalesced into the end of the task it was asked in (<code>scheduleAnchorBaseline()</code>), so the board pays one scan per repaint instead of one per table.</td></tr>
+  <tr><td><code>public/board/anchor.js:593</code></td><td><code>readingTop()</code> reads the topbar once per task and drops the reading before the next task can ask. The top bar does not move inside one synchronous task.</td></tr>
+  <tr><td><code>public/board/row-window.js:325</code></td><td><code>rowWindowMeasure()</code> caches its median on the table's own book, keyed by the row markup (rows, text, chips) and the width the split was fitted at, plus a resize generation. A repaint over the same rows takes no per-row read; a changed row is measured again.</td></tr>
+</table>
+<p>Nothing the pane draws moved. The plan's slice, its spacers, the row height and the anchor the board holds are the
+same values the old path computed; what is gone is the repetition of reads that had already been answered in the same
+task. Two pins were added to <code>test/row-window.test.js</code>: one repaint over the same rows costs at most two
+geometry reads, and a row whose markup changed is measured again.</p>
+
+<h2>3. The numbers, both arms, one instrument</h2>
+<p><code>node tools/measure-band-read.mjs --base 6504b174</code>: one server, one fixture (12 real git projects, 8
+worktrees each, 108 rows in state, 12 tables open), one browser, four rounds in ABBA order, 10 scroll frames and 10
+repaint frames per round. The arms are the base commit's client files against this tree's, served over the same panel
+by request routing, each carrying a marker the page reads back. The instrument now serves
+<code>public/board/anchor.js</code> as an arm file too, because this row changes it.</p>
+<table>
+  <tr><th>per frame</th><th class="n">before (6504b174)</th><th class="n">after (this tree)</th></tr>
+  <tr><td>repaint: <code>getBoundingClientRect</code> calls</td><td class="n">465</td><td class="n">253</td></tr>
+  <tr><td>repaint: <code>window.scrollY</code> reads</td><td class="n">65</td><td class="n">53</td></tr>
+  <tr><td>repaint: band calls</td><td class="n">1</td><td class="n">1</td></tr>
+  <tr><td>repaint frame time, median</td><td class="n">117.4 ms</td><td class="n">81.1 ms</td></tr>
+  <tr><td>scroll frame: <code>getBoundingClientRect</code>, frame time</td><td class="n">35, 8.5 ms</td><td class="n">35, 5.9 ms</td></tr>
+  <tr><td>one rect after one write</td><td class="n">0.04 ms</td><td class="n">0.03 ms</td></tr>
+</table>
+<p>The repaint arm is the page's own <code>renderAll()</code>, which is what a queue write's refresh runs. Its medians
+are over every sampled repaint frame in every round (20 per arm).</p>
+
+<h2>4. Click to paint, the queue write</h2>
+<p><code>node tools/measure-main-loop.mjs --only clicks</code> against one sandbox panel booted from a copy of the live
+state (131 projects, 0 rows drawn, 0 job cards at the time of the run), both arms on the same panel, the base client
+files swapped in for the second run. The instrument reports the viewport it actually applied:
+<code>page.viewportSize()</code> 1440x1000, agreeing with <code>window.innerWidth/innerHeight</code>, in both runs.</p>
+<table>
+  <tr><th>phase, press</th><th class="n">before</th><th class="n">after</th></tr>
+  <tr><td>queue write: press Add task, then save</td><td class="n">10.1 ms</td><td class="n">7.4 ms</td></tr>
+  <tr><td>the same form opening</td><td class="n">13.3 ms</td><td class="n">10.0 ms</td></tr>
+</table>
+<div class="note"><strong>The 2 ms target is not met, and this page says so.</strong> 7.4 ms is 2.6 ms under the 9.8 ms
+the audit published, not 2 ms. The reads this row cut were 27 percent of the click's paint on this board; what is left
+is the layout of 131 rebuilt sections, which no read batching removes. The board this arm ran on had no rows drawn
+(0 in the DOM, 0 expanded projects), so it is a weaker board than the audit's 132-project board with 15 job cards: a
+larger board would show a larger absolute cost in both arms, and this page does not have that run.</div>
+
+<h2>5. What reads remain, and why</h2>
+<p>253 per repaint on the instrument's 12-table board. Named, in order of size:</p>
+<table>
+  <tr><th>read</th><th class="n">per repaint</th><th>why it is still there</th></tr>
+  <tr><td><code>captureBoardAnchor()</code>'s scan</td><td class="n">~150</td><td>it is taken BEFORE each project's rebuild, because holding the reader's place is the one thing that has to know where the reader was while the rows above are still the old ones. On the live board that is one scan per table (131), and cutting it to one per repaint means deciding the anchor once and re-finding it by target after the rebuild, which changes what the board holds when a row under the reader is rebuilt. That is its own row with its own proof.</td></tr>
+  <tr><td>the plan's own table rect</td><td class="n">12</td><td>one per open table, read after that table's rebuild: every table above it may have changed height, so it cannot be handed down from before the loop without drawing a table cut for a viewport it is not in.</td></tr>
+  <tr><td>the column stick and fit</td><td class="n">48</td><td><code>applyStickOffset</code> (24) and the natural-width probe (24) are geometry the split is made of; each already runs once per table, not once per row.</td></tr>
+  <tr><td>the header guard</td><td class="n">10</td><td>read only when a table's slice came back empty, which is the blank-table case row 1364 added the guard for.</td></tr>
+</table>
+
+<h2>6. What this does and does not prove</h2>
+<p>Proven: on one instrument, with arms served from the same panel and marked, a repaint of the same board takes 253
+geometry reads where the base took 465, and the repaint frame median falls from 117.4 ms to 81.1 ms; the queue write's
+click to paint falls from 10.1 ms to 7.4 ms on the same main-loop instrument, at the viewport it reports.</p>
+<p>Not proven: the audit's own 132-project board. The read instrument's fixture is 12 tables and the click instrument's
+board had no rows drawn; neither is the reader's board, and the 455 the card quotes was on a board of 12 tables with 443
+mounted rows, where the row-height cache is worth about 440 reads rather than the 16 this fixture pays. That is the one
+place where this page's numbers are smaller than the reader's board would give.</p>
+
+<footer>tree 20261221_2205_KEY-741984_layoutBoundRepaint, agent-worktree-gui 3.43.21, base 6504b174. Instruments:
+<code>tools/measure-band-read.mjs</code>, <code>tools/measure-main-loop.mjs</code>. Ledgers:
+<code>band-read-final.json</code>, <code>clicks-before.json</code>, <code>clicks-after2.json</code> (scratch of the run,
+not shipped).</footer>
+</body>
+</html>
