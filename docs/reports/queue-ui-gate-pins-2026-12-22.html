@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The queue UI gate's six red pins, judged one by one</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1140px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  .note.bad{ border-left-color:var(--bad); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  .tag{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid var(--rule); color:var(--muted); }
+  .tag.pin{ border-color:#5b4a86; color:var(--accent); }
+  .tag.fix{ border-color:#5c4a24; color:var(--warn); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The queue UI gate's six red pins, judged one by one</h1>
+<p class="sub">agent-worktree-gui <b>3.43.44</b>, measured at <code>origin/main</code> <code>8857e396</code> on 2026-12-22, in the
+turnover tree <code>20261222_0350_KEY-741984_queueUiPins</code>. The subject is
+<code>tools/verify-assistant-queue-ui.mjs</code> and the six checks it had red on the clean tip.</p>
+
+<div class="cards">
+  <div class="card"><b>6 <span class="muted">of 63</span></b><span>checks red on the clean tip, exit 1</span></div>
+  <div class="card"><b>4</b><span>pins stale against a behaviour a later landing changed - re-measured</span></div>
+  <div class="card"><b>2</b><span>pins whose fixture stopped producing the shape - fixture repaired, not re-pinned</span></div>
+  <div class="card"><b>0 <span class="muted">of 64</span></b><span>red after, exit 0, three consecutive runs</span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> None of the six was deleted and none was loosened into a tautology: every one is still named in the output
+and still measures the product. Four were pins that a later landing made stale (a new <code>ready</code> state in the count
+object, the same state added to an explainer sentence, an em dash replaced by a plain hyphen on the STALE note, and a
+1 s route cache between a write and the read that follows it) - those are re-pinned to what the product now does. Two were
+not stale text but a dead fixture: since row 693 a queued row is skipped only by a row a <b>live run</b> is working, and
+since row 1207 a run restored from the job store reads <code>unknown</code> until the gateway answers for it, so the
+gate's only running row could no longer make the SKIP it exists to prove. The fixture now holds a real live holder
+behind a stub gateway, and the SKIP is derived again rather than written into the seed.
+</div>
+
+<h2>1. The six, as they read on the clean tip</h2>
+
+<pre>FAIL  the seed is read back with one row per state, and the closed notice counted apart
+        got  {"total":0,"queued":0,"running":0,"ready":0,"parked":0,"done":0,"notice":0,"stale":0,"conflict":0}
+        want {"total":7,"queued":3,"running":1,"parked":1,"done":1,"notice":1,"stale":1,"conflict":1}
+FAIL  ...and the skipped and held facts are derived, not written
+FAIL  ...and every fact the old paragraph carried is still there, in its own entry - Order /running, parked and done keep their own sections/i
+FAIL  the stale row says STALE where the state is read - STALE - that thread has no live run &mdash; and the row names no run id, so this is the old guess; ...
+FAIL  the skipped row prints the SKIP sentence, at a glance
+FAIL  ...with the whole sentence in title=, because the line is one line - true /  / 
+63 checks, 6 failed        EXIT=1</pre>
+
+<p>Run as <code>node tools/verify-assistant-queue-ui.mjs</code> from the tree, which was 0 commits ahead and 0 behind
+<code>origin/main</code> at the time - so this is the landed tip, not a branch that has drifted from it.</p>
+
+<h2>2. Each pin, its cause, and what it measures now</h2>
+
+<table>
+<tr><th style="width:26%">pin (<code>tools/verify-assistant-queue-ui.mjs</code>)</th><th style="width:14%">verdict</th><th>cause, with the line that carries it</th><th style="width:24%">now measures</th></tr>
+<tr>
+  <td><b>1.</b> the seed is read back with one row per state, and the closed notice counted apart<br><span class="muted">line 310</span></td>
+  <td><span class="tag pin">stale pin</span></td>
+  <td>Two changes. <code>/api/assistant/queue</code> answers once per 1000 ms (<code>server.js:1383</code>, the polled-read
+  cache of row 1287), so a seed written and read back inside that window is answered from the build made <i>before</i>
+  the write - measured in the sandbox: the read straight after the write returned stamp
+  <code>1797929664383.464:46</code> (the 46-byte pre-write file) while the file on disk was 2110 bytes, and the same read
+  1200 ms later returned 7 tasks. Second, <code>queueCounts</code> gained a <code>ready</code> key
+  (<code>lib/assistant/queue-read.js:573</code>, commit <code>df85c82d</code>), so the pin's <code>want</code> object
+  could never equal any real answer again - it lacked the key entirely.</td>
+  <td>The route's own read, once it has caught up: <code>waitFor</code> on the view carrying <code>ROWS</code> tasks, then
+  the whole count object including <code>ready:0</code>.</td>
+</tr>
+<tr>
+  <td><b>2.</b> ...and the skipped and held facts are derived, not written<br><span class="muted">line 312</span></td>
+  <td><span class="tag fix">dead fixture</span></td>
+  <td>Inherited pin 1's empty read, and a real behaviour change underneath it: a queued row is skipped only by a row a
+  <b>live</b> job is working (<code>lib/assistant/queue-read.js:193</code>, <code>liveness: (r) =&gt; r.stale ? { live: false } : ...</code>,
+  landed by row 693 in <code>163bfaab</code>). The gate's only running row is deliberately STALE, so it holds nothing and
+  no SKIP can be derived from it.</td>
+  <td>The digest line for #2, derived from a live holder (#8) and naming the run behind it.</td>
+</tr>
+<tr>
+  <td><b>3.</b> ...and every fact the old paragraph carried is still there, in its own entry<br><span class="muted">line 442</span></td>
+  <td><span class="tag pin">stale pin</span></td>
+  <td>One of 21 facts had moved: the <b>Order</b> entry now reads "running, <b>ready</b>, parked and done keep their own
+  sections" (<code>public/board/queue-detail.js:857</code>, commit <code>df85c82d</code>, the landing that added the READY
+  state). The pin still spelled the nine-word sentence without it.</td>
+  <td>The sentence the product prints. It is accurate: <code>QUEUE_BUCKET</code> gives ready its own bucket
+  (<code>public/board/queue-row.js:335</code>). 21/21 facts.</td>
+</tr>
+<tr>
+  <td><b>4.</b> the stale row says STALE where the state is read<br><span class="muted">line 615</span></td>
+  <td><span class="tag pin">stale pin</span></td>
+  <td>The pin spelled the separator as an em dash. The row prints a plain hyphen since the hyphen sweep:
+  <code>STALE - ${t.staleWhy}</code> at <code>public/board/queue-detail.js:517</code>. The <code>staleWhy</code> text that
+  follows still carries its own em dash, which is the server's sentence and not the row's separator.</td>
+  <td><code>/^STALE - that thread has no live run/</code> - the product's separator, the sentence unchanged.</td>
+</tr>
+<tr>
+  <td><b>5.</b> the skipped row prints the SKIP sentence, at a glance<br><span class="muted">line 617</span></td>
+  <td><span class="tag fix">dead fixture</span></td>
+  <td>Same cause as pin 2: row 2 shared its file with the STALE row, and a stale row is not a holder. The row drew no note
+  at all - the check's receipt was empty.</td>
+  <td>Row 2 skipped behind the live holder #8: <code>SKIPPED &mdash; files in use by #8 (job seed-run-holder on thread
+  seed-thread-holder, running) - #2 also claims lib/queue-files.js ...</code>. The note renders when <code>t.conflict</code>
+  is set (<code>public/board/queue-detail.js:519</code>).</td>
+</tr>
+<tr>
+  <td><b>6.</b> ...with the whole sentence in title=, because the line is one line<br><span class="muted">line 618</span></td>
+  <td><span class="tag fix">moved with 5</span></td>
+  <td>Not wrong on its own - it read the note that pin 5 could no longer produce, so both read <code>true / / </code>.</td>
+  <td>The same contract on the note that is now drawn: <code>noteTitle === note</code>, <code>text-overflow: ellipsis</code>,
+  <code>white-space: nowrap</code>. Reads <code>true / ellipsis / nowrap</code>.</td>
+</tr>
+</table>
+
+<h2>3. The fixture repair, and why a stub gateway</h2>
+
+<p>A SKIP cannot be written into the seed honestly: the check beside it exists precisely to prove the fact is
+<i>derived, not written</i>. It has to come from a live holder, which means a job the panel believes is running. The
+sibling gate <code>tools/verify-queue-cards.mjs</code> solved this on 2026-11-28 by writing a running record into the
+sandbox job store before boot ("the boot reconcile skips a restored run it cannot ask about", comment at
+<code>tools/verify-queue-cards.mjs:162</code>). That device no longer produces a live row: since row 1207
+(<code>2b586362</code>) <code>loadCards</code> stamps any live restored run <code>unknown</code>
+(<code>lib/jobs/restore.js:68</code>) and only <code>reconcileRestored()</code> moves it, by asking the gateway for the
+run (<code>lib/jobs.js:7106</code>, <code>runProbe</code> at <code>lib/jobs.js:7527</code>). With the sandbox's dead
+<code>apiServer</code> port the boot probe fails, the reconcile never runs, and the row stays <code>unknown</code> for
+ever - not live, not a holder.</p>
+
+<p>So this gate starts a two-route stub gateway on its own free port and points <code>apiServer</code> at it:
+<code>GET /v1/capabilities</code> (the boot probe that decides whether the reconcile runs at all) and
+<code>GET /v1/runs/seed-run-holder</code> answering <code>{"status":"running"}</code>, with the run's events stream held
+open so the re-attached card watches instead of polling. The gate then waits for the panel to report that run
+<code>running</code> before it measures anything (<code>tools/verify-assistant-queue-ui.mjs:300</code>), because the
+reconcile runs on its own clock a second or so after the port answers. Nothing else in the sandbox changes: the
+assistant is still disabled and no model can be woken.</p>
+
+<p>The seed grew one row to hold both shapes at once: <b>#1</b> stays STALE (its thread has no job, and the head word is
+what pin 4 reads) and <b>#8</b> is the live holder on <code>lib/queue-files.js</code>, which <b>#2</b> now claims. That
+moves the pinned order and the three id sequences the controls read, which are updated to match - the counts pin's
+<code>conflict:1</code> is once again a derived number rather than a seed field.</p>
+
+<h2>4. What the gate says now</h2>
+
+<pre>PASS  the sandbox holds one LIVE run, so a queued row can be skipped by it: run seed-run-holder
+PASS  the seed is read back with one row per state, and the closed notice counted apart: {"total":8,"queued":3,"running":2,"ready":0,"parked":1,"done":1,"notice":1,"stale":1,"conflict":1}
+PASS  ...and the skipped and held facts are derived, not written: - o #2 queued ... SKIP: files in use by #8 (job seed-run-holder on thread seed-thread-holder, running) ...
+PASS  ...and every fact the old paragraph carried is still there, in its own entry: 21/21 facts
+PASS  the stale row says STALE where the state is read: STALE - that thread has no live run ...
+PASS  the skipped row prints the SKIP sentence, at a glance: SKIPPED &mdash; files in use by #8 ...
+PASS  ...with the whole sentence in title=, because the line is one line: true / ellipsis / nowrap
+
+64 checks, 0 failed        EXIT=0    (three consecutive runs: 64/0, 64/0, 64/0)</pre>
+
+<p>The other gates on the tip: <code>npm run test:changed</code> reports one changed file and <b>no test names or imports
+it</b> - its own words are "that is a sentence, not a pass" - and <code>npm run verify:row-chips</code> answers
+<b>172 checks, 0 failed</b>. The full suite is left to the container, per this project's gate.</p>
+
+<h2>5. Found while measuring, not fixed here</h2>
+
+<ul>
+  <li><b>The pane's own explainer still states the old skip rule.</b> <code>public/board/queue-detail.js:858</code> says "a
+  queued task whose files touch a running task's files is shown skipped with its reason". Since row 693 that is only true
+  when the holding row has a <b>live run</b>; a stale running row skips nothing. The gate proves the new rule while the
+  page tells the reader the old one, in the same pane.</li>
+  <li><b>A write read back inside 1 s is a stale answer.</b> <code>server.js:1383</code> caches the queue read for 1000 ms.
+  That is right for a 20 s poll and wrong for anything that writes then reads - this gate had to wait for the window, and
+  any script doing the same would be told the pre-write truth.</li>
+  <li><b><code>tools/verify-queue-cards.mjs</code> is red on the same tip for the same reason: 48 checks, 7 failed.</b> Its
+  seeded holder now reads <code>STALE - run seed-run-holder ended unknown 09:00</code>, which is row 1207's
+  <code>unknown</code> stamp, not the row's own verdict. It needs the same stub gateway; its SKIP, STALE and seed checks
+  cannot pass without one.</li>
+</ul>
+
+<div class="note warn">
+<b>Left unmeasured, and said rather than deleted.</b> No pin was removed and none was weakened: all six names are still in
+the output and all six are green. The one shape this gate still does not pin is a holder whose run is
+<code>unknown</code> - restored, but not yet answered for. The product deliberately does not skip behind it (it holds no
+tree), and this page records that the gate does not try to measure it rather than letting the absence look like coverage.
+</div>
+
+</main>
+</body>
+</html>
