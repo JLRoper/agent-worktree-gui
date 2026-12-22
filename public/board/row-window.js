@@ -19,7 +19,8 @@
 //                       below and the set the grouping must read (rowWindowDrawnKeys).
 //   the paint           rowWindowGapRow and applyRowWindow: the reconciler a scroll runs, which mounts the keys that
 //                       came in, unmounts the ones that left and leaves every row in both windows the same node.
-//   the scroll          scheduleRowWindowSweep: one frame per scroll burst, over every project the board has drawn.
+//   the scroll          scheduleRowWindowSweep: one reading of the boxes in the scroll event, then one frame per burst
+//                       over every project the board has drawn, so the frame itself reads no layout (row 1385).
 //
 // THE LOAD CONTRACT. public/index.html loads CLASSIC scripts, so the page is one global scope: a top-level `function`
 // here is a window property. This file DECLARES ONLY at load - `rowWindows` is a literal initialiser and the two
@@ -208,7 +209,12 @@ function setRowWindow(project, plan, keys) {
 // this table's own scrollport; otherwise this table reads its own, which is what a plan called on its own always did.
 // Nothing else about the decision changes: the slice, the pin, the spacers and the row height come from the same
 // arithmetic whether the band arrived as an argument or was read here.
-function rowWindowPlan(project, keys, band = null) {
+//
+// `bodyTop` is the table's own top edge in the same viewport px the band is in, and it is part of the SAME snapshot as
+// `band`: a sweep takes both in one reading before its frame (rowWindowReadNow) and hands them down together, so the
+// plan below reads no layout at all. It is used only with the band it came with - a band that does not carry this
+// table's scrollport means the snapshot was taken for a different box, and half a snapshot is worse than a read.
+function rowWindowPlan(project, keys, band = null, bodyTop = null) {
   const list = Array.isArray(keys) ? keys : [];
   const drawable = [];
   for (const k of list) {
@@ -222,11 +228,16 @@ function rowWindowPlan(project, keys, band = null) {
   const port = rowWindowPort(tbody);
   const handed = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) && band.port === port ? band : null;
   const windowBand = handed || rowWindowBand(port);
-  // The table's own box, read once, in the same viewport px the band is in: nothing is added to it, and it is the same
-  // reading the guard below judges the header against.
-  const rect = tbody && typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
-  const bodyTop = rect ? Number(rect.top) || 0 : 0;
-  const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop, band: windowBand, overscan: ROW_WINDOW_OVERSCAN });
+  // The table's own box: handed in when the frame measured it before writing, read here only when it did not. The
+  // read is a layout flush, so the one thing this function must never do is take it after a frame has written to the
+  // DOM - which is why the scroll path reads it in the event, not in the sweep's callback (queue row 1385).
+  const handedTop = handed && typeof bodyTop === "number" && Number.isFinite(bodyTop) ? bodyTop : null;
+  let top = handedTop;
+  if (top === null) {
+    const rect = tbody && typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
+    top = rect ? Number(rect.top) || 0 : 0;
+  }
+  const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop: top, band: windowBand, overscan: ROW_WINDOW_OVERSCAN });
   // The rows in use are kept while they are anywhere near the band: one index of reach is a screenful, and a reader
   // who scrolled away from an open row and back finds it still open with everything typed into it.
   let start = bandStart;
@@ -414,13 +425,14 @@ function rowWindowHides(project, key) {
 }
 
 // The reconciler a scroll runs. `keys` is the ordered list the caller just worked from; with no keys it re-plans the
-// list the last paint used. `band` is the frame's one reading of the scroll band, handed on to the plan - a frame
-// re-plans every table it has drawn and the band is the same for all of them (see rowWindowBand). It mounts the rows
+// list the last paint used. `band` is the frame's one reading of the scroll band and `bodyTop` the table's own top
+// edge from that same reading (rowWindowReadNow), handed on to the plan - a frame re-plans every table it has drawn
+// and the band is the same for all of them (see rowWindowBand). It mounts the rows
 // the new window needs and unmounts the ones it does not, and it never moves a row that is already on the page: the
 // reader's rank (reorder) owns the visible order, so a scroll only puts the newly reached rows where the list says
 // they belong. Every row that is in both windows keeps its node, and the answer says whether anything on the table
 // moved at all - a scroll inside the overscan's slack costs one comparison per key and no write.
-function applyRowWindow(project, { keys = null, force = false, band = null, fromScroll = false } = {}) {
+function applyRowWindow(project, { keys = null, force = false, band = null, bodyTop = null, fromScroll = false } = {}) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) {
     rowWindows.delete(project);
@@ -430,7 +442,7 @@ function applyRowWindow(project, { keys = null, force = false, band = null, from
   const prev = rowWindows.get(project) || null;
   const list = Array.isArray(keys) ? keys : prev && Array.isArray(prev.keys) ? prev.keys : null;
   if (!list) return false;
-  const plan = rowWindowPlan(project, list, band);
+  const plan = rowWindowPlan(project, list, band, bodyTop);
   const unchanged = Boolean(
     prev && prev.keys === list && prev.start === plan.start && prev.end === plan.end && prev.drawn && prev.drawn.length === plan.drawn.length,
   );
@@ -533,17 +545,52 @@ function applyRowWindow(project, { keys = null, force = false, band = null, from
 // A scroll or a resize asks for one frame, and the frame re-plans every table the board has drawn. A table whose band
 // did not move answers false from applyRowWindow and costs one pass over its keys.
 //
-// THE BAND IS READ HERE, ONCE PER SCROLLPORT (queue rows 1357 and 1364). Each read is a layout flush, so a board that
-// read it per table paid a flush per table; the page's box is now 0..innerHeight and needs no read at all, and a pane's
-// box is read once for every table inside it. The reading is passed down, and `rowWindowPlan` takes it only for the
-// tables whose scroller it describes.
+// THE BOXES ARE READ IN THE EVENT, BEFORE THE FRAME (queue rows 1357, 1364 and 1385). Each read is a layout flush,
+// so a board that read the band per table paid a flush per table; the page's box is now 0..innerHeight and needs no
+// read at all, and a pane's box is read once for every table inside it. What was left was the plan's own
+// getBoundingClientRect for the table's top edge, taken from INSIDE the frame: any write that landed before that
+// callback in the same frame (a scan repaint is one) made it a synchronous layout, and the census caught a reconcile
+// frame whose only work was that one read at 22.4 ms. Nothing about the reading needs the frame: the scroll has
+// already fired when this is asked for, both boxes have already moved, and a scroll event is dispatched before any
+// rAF callback of its frame - so the reading is taken HERE, before the frame has written anything, and the frame
+// consumes it instead of reading. A reading is keyed by the tbody it was taken from, so a table rebuilt between the
+// event and the frame has no reading and the plan reads its own (a reading is never applied to a table it did not
+// measure). The reading is also what keeps the two numbers one snapshot: the band and the table's top moved together,
+// and the plan refuses either one when the band does not carry this table's scrollport.
+let rowWindowReading = null;
+
+// One reading of every drawn table's box, plus one band per scrollport. The band is read once per port (two tables in
+// one pane share it); the table's own top is read per table because that is what differs.
+function rowWindowReadNow() {
+  const read = new Map();
+  const bands = new Map();
+  for (const project of [...rowWindows.keys()]) {
+    const tbody = state.tbodyEls.get(project);
+    if (!tbody || !tbody.isConnected) continue;
+    const port = rowWindowPort(tbody);
+    let band = bands.get(port);
+    if (!band) {
+      band = rowWindowBand(port);
+      bands.set(port, band);
+    }
+    const rect = typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
+    read.set(tbody, { band, bodyTop: rect ? Number(rect.top) || 0 : 0 });
+  }
+  return read;
+}
+
 let rowWindowFrame = 0;
 let rowWindowFrameMeasured = false;
 // `measure` is what separates the two asks this one frame answers (queue row 1374). A scroll moves the band and nothing
 // else, so its frame patches the reached rows in without measuring a row; a resize re-fits the columns, so its frame
 // measures. An earlier ask in the same frame wins with the stronger one: a resize swallowed by a pending scroll frame
 // would otherwise leave every row's height at the width it was measured at.
-function scheduleRowWindowSweep({ measure = false } = {}) {
+//
+// `read` is the ask that moves the boxes (a scroll): the reading is taken in the event, before the frame's callbacks.
+// An ask from the page's own repaint paths passes nothing - those run inside the task that just wrote the rows, and a
+// read there would be the flush this path exists to avoid, so their frame reads whatever the reading did not cover.
+function scheduleRowWindowSweep({ measure = false, read = false } = {}) {
+  if (read && typeof requestAnimationFrame === "function") rowWindowReading = rowWindowReadNow();
   if (rowWindowFrame) {
     if (measure) rowWindowFrameMeasured = true;
     return;
@@ -554,15 +601,19 @@ function scheduleRowWindowSweep({ measure = false } = {}) {
     rowWindowFrame = 0;
     const measured = rowWindowFrameMeasured;
     rowWindowFrameMeasured = false;
+    const reading = rowWindowReading;
+    rowWindowReading = null;
     const bands = new Map();
     for (const project of [...rowWindows.keys()]) {
-      const port = rowWindowPort(state.tbodyEls.get(project));
-      let band = bands.get(port);
+      const tbody = state.tbodyEls.get(project);
+      const known = reading && tbody ? reading.get(tbody) || null : null;
+      const port = rowWindowPort(tbody);
+      let band = known ? known.band : bands.get(port);
       if (!band) {
         band = rowWindowBand(port);
         bands.set(port, band);
       }
-      applyRowWindow(project, { band, fromScroll: !measured });
+      applyRowWindow(project, { band, bodyTop: known ? known.bodyTop : null, fromScroll: !measured });
     }
   });
 }
@@ -576,7 +627,10 @@ function onRowWindowResize() {
 }
 
 if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
-  window.addEventListener("scroll", scheduleRowWindowSweep, { passive: true });
+  // A scroll asks for the reading too (queue row 1385): the event is dispatched before that frame's callbacks run, so
+  // the boxes it reads are the ones the frame will slice, and the sweep's own callback reads no layout.
+  const onScroll = () => scheduleRowWindowSweep({ read: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onRowWindowResize, { passive: true });
   // A SCROLL OF A NESTED SCROLLPORT IS A TRIGGER TOO (queue row 1371). A `scroll` event does not bubble, so the
   // window's listener above never hears one from the board's own pane (`#projects > .root-group > .root-body`, and
@@ -589,6 +643,6 @@ if (typeof window !== "undefined" && window && typeof window.addEventListener ==
   // sweep is one frame per burst whatever asks for it, and a table whose band did not move answers false, so a
   // scrollport that holds no drawn table costs one pass and no paint.
   if (typeof document !== "undefined" && document && typeof document.addEventListener === "function") {
-    document.addEventListener("scroll", scheduleRowWindowSweep, { passive: true, capture: true });
+    document.addEventListener("scroll", onScroll, { passive: true, capture: true });
   }
 }
