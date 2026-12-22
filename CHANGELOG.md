@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.47 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.48 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1307 releases from v0.1.0 (2026-10-20) to v3.43.47 (2026-12-22), 4525 commits between the tags. Every release is anchored by an
+1308 releases from v0.1.0 (2026-10-20) to v3.43.48 (2026-12-22), 4532 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.48 — 2026-12-22 · 7 commits
+
+[`6f073ad`](https://github.com/JLRoper/agent-worktree-gui/commit/6f073adc586fdb88798cb90feb581f85b4555a84) · [compare v3.43.47...v3.43.48](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.47...v3.43.48)
+
+### Added
+
+- feat(chrome): the header bar keeps three facts and puts eight behind a chevron (row 1391) ([`dbac5d7`](https://github.com/JLRoper/agent-worktree-gui/commit/dbac5d7a85542334258c00bb1cb3dca27f597005))
+
+### Docs & tests
+
+- docs: render the changelog - 1307 releases ([`f5cfa3c`](https://github.com/JLRoper/agent-worktree-gui/commit/f5cfa3cf0a5497ff4d6bcb48c66ec76a75c26b79))
+- docs(reports): the header bar's eleven facts, photographed and measured (row 1391) ([`54dceeb`](https://github.com/JLRoper/agent-worktree-gui/commit/54dceebbfa26409b14fa285a8cf4ac193e35ffdd))
+- test(header): the bar's two anchors follow the slots, and the report names them (row 1391) ([`d3eccfc`](https://github.com/JLRoper/agent-worktree-gui/commit/d3eccfc489226305c95b10e3931fd82a05b57a47))
+- docs(reports): the page says how its measured number relates to the landing's (row 1391) ([`fbf1ae0`](https://github.com/JLRoper/agent-worktree-gui/commit/fbf1ae0ed7811145ac90f5a36a5d015f3d60aab5))
+- docs(reports): the page does not predict the landing's number (row 1391) ([`c4b4817`](https://github.com/JLRoper/agent-worktree-gui/commit/c4b48179d44d5ef6ac9e2dfd88caaa11dc4b1742))
+
+### Other
+
+- chore: 3.43.48 - the version this landing carries ([`6f073ad`](https://github.com/JLRoper/agent-worktree-gui/commit/6f073adc586fdb88798cb90feb581f85b4555a84))
 
 ## v3.43.47 — 2026-12-22 · 3 commits
 
