@@ -1,0 +1,512 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>public/app.js, mapped again: 13,552 lines, six cuts, none made</title>
+<style>
+:root{ --ink:#191714; --paper:#fbf9f4; --rule:#ded7cb; --muted:#6b645b; --accent:#7a4bd0; --bar:#b79ce8; --warn:#b4453a; --green:#3f7f5f; }
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --bar:#6f4fa8; --warn:#e5534b; --green:#6fbf8f; }
+}
+html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+h2{ font-size:19px; margin:38px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+h3{ font-size:16px; margin:24px 0 8px; }
+.sub{ color:var(--muted); margin:0 0 18px; font-size:16px; }
+.stamp{ font-size:13px; color:var(--muted); margin:0 0 22px; }
+.cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:18px 0 6px; }
+.card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+.card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+.card span{ color:var(--muted); font-size:12.5px; }
+table{ border-collapse:collapse; width:100%; font-size:14px; }
+th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+code{ font:13px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+.note{ border-left:3px solid var(--accent); padding:6px 0 6px 12px; color:var(--muted); margin:14px 0; }
+ol li, ul li{ margin:6px 0; }
+.tag{ font-size:11px; padding:1px 6px; border:1px solid var(--rule); border-radius:10px; color:var(--muted); white-space:nowrap; }
+.tag.cut{ border-color:var(--accent); color:var(--accent); }
+.tag.new{ border-color:var(--green); color:var(--green); }
+.tag.up{ border-color:var(--warn); color:var(--warn); }
+.wrap{ overflow-x:auto; }
+table.grid{ table-layout:fixed; min-width:880px; }
+table.grid td{ overflow-wrap:anywhere; }
+.verdict{ border:1px solid var(--accent); border-radius:12px; padding:16px 18px; margin:22px 0 8px; }
+.verdict h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+.verdict ul{ margin:8px 0 0; padding-left:18px; }
+.verdict li{ margin:8px 0; }
+.cutcard{ border:1px solid var(--rule); border-radius:12px; padding:14px 16px; margin:16px 0; }
+.cutcard h3{ margin:0 0 4px; font-size:15px; }
+.cutcard .meta{ color:var(--muted); font-size:13px; margin:0 0 10px; }
+.cutcard table{ font-size:13px; }
+.cutcard table td:first-child{ width:160px; color:var(--muted); }
+.risk{ font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--rule); }
+.risk.r1{ border-color:var(--green); color:var(--green); }
+.risk.r2{ border-color:#2f6f9f; color:#2f6f9f; }
+.risk.r3{ border-color:#a8642a; color:#a8642a; }
+.risk.r4{ border-color:var(--warn); color:var(--warn); }
+pre.cmd{ background:rgba(127,127,127,.10); border:1px solid var(--rule); border-radius:8px; padding:10px 12px;
+  overflow-x:auto; font:12.5px ui-monospace,Consolas,monospace; line-height:1.5; white-space:pre-wrap; }
+footer{ margin-top:44px; border-top:1px solid var(--rule); padding-top:14px; color:var(--muted); font-size:13px; }
+.kicker{ font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; }
+.mono{ font:12.5px ui-monospace,Consolas,monospace; }
+.grew{ background:rgba(180,69,58,.08); border:1px solid var(--warn); border-radius:10px; padding:12px 14px; margin:16px 0; }
+.grew h3{ margin:0 0 6px; color:var(--warn); font-size:15px; }
+.same{ color:var(--green); }
+.changed{ color:var(--warn); }
+@media print{ main{ max-width:none; } .wrap{ overflow:visible; } table.grid{ min-width:0; font-size:11px; } }
+</style></head><body><main>
+<p class="kicker">agent-worktree-gui, queue row 1440, docs only - no cut, no module moved</p>
+<h1>public/app.js, mapped again</h1>
+<p class="sub">the six cuts from the 2026-12-21 plan, re-read against the 13,552-line file on main, with today's line counts and the one premise that changed</p>
+<p class="stamp">Measured against <code>e03f9ae3</code> on branch <code>20261222_1206_KEY-741984_landModuleMap</code>, 2026-12-22, whose <code>public/app.js</code>, <code>public/index.html</code> and <code>public/board/*.js</code> are identical to <code>origin/main</code> at <code>fc11f167</code>. This page re-reads <code>docs/reports/app-js-module-map-2026-12-21.html</code> (441 lines, commit <code>0616f40e</code> in the worktree <code>wtgui/appJsModuleMap-4f2294</code>), which never landed on main. Every line number and count below is this tree's; the old page's figures appear only in a "was" column.</p>
+
+<div class="verdict">
+<h2>The answer on one screen</h2>
+<ul>
+<li><b>No split has been performed.</b> <code>public/app.js</code> is <b>13,552 lines</b> at <code>e03f9ae3</code>, with <b>0 exports</b> and <b>0 imports</b>, loaded as a classic script at <code>public/index.html:2195</code> beside 111 other classic scripts and no module script at all. The six cut candidates on this page are still a plan.</li>
+<li><b>It grew today: 13,225 lines at <code>4ca8fb22</code>, 13,552 on main (+327).</b> 248 of that is the header bar's named slots (row 1391); 79 is four perf rows that added call sites inside the file (rows 1398, 1399, 1419, 1425); two cosmetic commits are net 0. Nothing left the file, and no module was created from it.</li>
+<li><b>Since the 2026-12-21 map it is +520</b>: 13,032 to 13,552, 592 lines added and 72 removed across 11 commits. The map is 520 lines stale and its first cut still has not been made.</li>
+<li><b>The six blocks total 2,494 lines. 2,436 of them would actually leave</b>, because cut 6 is a split and keeps a 58-line settings-window boot block in <code>app.js</code>. That leaves <b>11,116 lines</b> (82% of the file) in one file.</li>
+<li><b>Five of the six blocks are byte-identical to the 2026-12-21 reading</b>; only their line numbers moved. <b>One premise changed</b>: cut 5 grew by 16 lines and gained three dependencies on the new header block, because the row-write sparkline is now drawn in two places (row 1391).</li>
+<li><b>Row 1361 stays parked.</b> This row lands the map and nothing else: no code cut, no module moved, no change to <code>public/app.js</code> or <code>public/index.html</code>.</li>
+</ul>
+</div>
+
+<div class="cards">
+<div class="card"><b>13,552</b><span>lines, one classic script</span></div>
+<div class="card"><b>636</b><span>top-level names</span></div>
+<div class="card"><b>34</b><span>concerns, 31 declare</span></div>
+<div class="card"><b>2,494</b><span>lines in the six blocks</span></div>
+<div class="card"><b>2,436</b><span>lines that would leave</span></div>
+<div class="card"><b>11,116</b><span>lines left in one file</span></div>
+</div>
+
+<h2 id="file">1. The file as it stands</h2>
+<div class="wrap"><table class="grid"><colgroup><col style="width:30%"><col style="width:14%"><col style="width:14%"><col style="width:42%"></colgroup><thead><tr><th>Measure</th><th class="n">Today</th><th class="n">2026-12-21</th><th>How it was counted</th></tr></thead><tbody>
+<tr><td>Lines</td><td class="n">13,552</td><td class="n">13,032</td><td><code>wc -l public/app.js</code> at <code>e03f9ae3</code> / <code>54e3dd75</code></td></tr>
+<tr><td>Top-level declarations</td><td class="n">636</td><td class="n">609</td><td>451 <code>function</code>, 155 <code>const</code>, 30 <code>let</code>, counted at depth 0 on the source</td></tr>
+<tr><td><code>export</code> statements</td><td class="n">0</td><td class="n">0</td><td><code>grep -cE '^\s*(export|import)\b' public/app.js</code></td></tr>
+<tr><td><code>import</code> statements</td><td class="n">0</td><td class="n">0</td><td>the same grep: this file has no module boundary</td></tr>
+<tr><td>Script tags on the page</td><td class="n">112</td><td class="n">111</td><td><code>grep -c '&lt;script src=' public/index.html</code></td></tr>
+<tr><td><code>type="module"</code> scripts</td><td class="n">0</td><td class="n">0</td><td><code>grep -c 'type="module"' public/index.html</code></td></tr>
+<tr><td><code>app.js</code> line in <code>index.html</code></td><td class="n">2,195</td><td class="n">2,060</td><td>the classic-script tag, now 135 lines lower because the page grew</td></tr>
+<tr><td><code>addEventListener</code> calls</td><td class="n">240</td><td class="n">235</td><td>callee count from the source, not a grep (a call split over two lines still counts)</td></tr>
+<tr><td><code>state</code> keys</td><td class="n">155</td><td class="n">152</td><td>keys in the <code>state</code> literal, 385 lines at 513-897</td></tr>
+<tr><td>References to <code>state</code></td><td class="n">582</td><td class="n">564</td><td>name occurrences with property reads excluded</td></tr>
+<tr><td>The delegated click router</td><td class="n">1,647</td><td class="n">1,638</td><td>one listener, 7,113-8,759, 0 declarations</td></tr>
+<tr><td><code>public/board/*.js</code></td><td class="n">29 files, 22,445</td><td class="n">29 files, 21,799</td><td>per-file line sum; median 737, smallest 49 (<code>replies.js</code>), largest 1,828 (<code>console-stream.js</code>)</td></tr>
+<tr><td><code>public/settings.js</code></td><td class="n">1,219</td><td class="n">1,209</td><td><code>wc -l</code></td></tr>
+<tr><td><code>public/charts.js</code></td><td class="n">857</td><td class="n">-</td><td><code>wc -l</code>; the old page did not count it</td></tr>
+</tbody></table></div>
+<p class="note">One classic script was added to the page since the map: <code>public/core/worktree-count.js</code> (173 lines, row 1457, the number a project row's tree capsule draws). It is a shared count used by the server and the client, not a piece of <code>app.js</code>: <code>app.js</code> has no door for it and lost no line to it.</p>
+
+<h2 id="growth">2. Why it grew</h2>
+<div class="grew">
+<h3>13,225 at 4ca8fb22 to 13,552 on main: +327, and not one line of it was a split</h3>
+<p>The seven commits that touched <code>public/app.js</code> today, with their own line counts. The four perf rows are the ones that added call sites inside the file; the largest single change is a feature, not perf.</p>
+</div>
+<div class="wrap"><table class="grid"><colgroup><col style="width:12%"><col style="width:8%"><col style="width:52%"><col style="width:9%"><col style="width:9%"><col style="width:10%"></colgroup><thead><tr><th>Commit</th><th class="n">Row</th><th>What it did inside app.js</th><th class="n">+</th><th class="n">-</th><th class="n">Net</th></tr></thead><tbody>
+<tr><td class="mono">dbac5d7a</td><td class="n">1391</td><td>the header bar's eleven facts became named slots with one painter each, a popover behind a chevron, and a Settings checkbox per fact: a new ~250-line block, three state keys, and call sites in <code>paintSecondHand</code> and the sparkline</td><td class="n">291</td><td class="n">43</td><td class="n">+248</td></tr>
+<tr><td class="mono">2be99ffc</td><td class="n">1399</td><td>the first detail's layout is warmed off-screen at idle: one call added to the render path, plus the warm-up block</td><td class="n">50</td><td class="n">0</td><td class="n">+50</td></tr>
+<tr><td class="mono">353a7060</td><td class="n">1398</td><td>a rebuild stamps its sections and the frame that follows paints only what moved: <code>renderAll</code> becomes a 3-line door over a 162-line <code>renderAllBoard</code></td><td class="n">16</td><td class="n">4</td><td class="n">+12</td></tr>
+<tr><td class="mono">f04c9f83</td><td class="n">1419</td><td>one chart pass per rebuild, not five: a <code>withChartPass(renderAllBoard)</code> call site in the render door</td><td class="n">10</td><td class="n">0</td><td class="n">+10</td></tr>
+<tr><td class="mono">8dc702d8</td><td class="n">1425</td><td>the column fit reads every table's box in one pass: begin/end fit pass around the rebuild loop</td><td class="n">7</td><td class="n">0</td><td class="n">+7</td></tr>
+<tr><td class="mono">f4432bc2</td><td class="n">1407</td><td>three long dashes became plain hyphens</td><td class="n">1</td><td class="n">1</td><td class="n">0</td></tr>
+<tr><td class="mono">122f74e8</td><td class="n">1389</td><td>the reasoning row's colour value changed</td><td class="n">1</td><td class="n">1</td><td class="n">0</td></tr>
+<tr><td><b>today, total</b></td><td></td><td>7 commits</td><td class="n">376</td><td class="n">49</td><td class="n"><b>+327</b></td></tr>
+</tbody></table></div>
+<p>Before today, four commits took the file from the map's 13,032 to 13,225 (+193):</p>
+<div class="wrap"><table class="grid"><colgroup><col style="width:12%"><col style="width:8%"><col style="width:62%"><col style="width:18%"></colgroup><thead><tr><th>Commit</th><th class="n">Row</th><th>What it did</th><th class="n">Net</th></tr></thead><tbody>
+<tr><td class="mono">e58e9963</td><td class="n">1353</td><td>connect before <code>GET /api/config</code>, let the board frame paint the settings</td><td class="n">+44</td></tr>
+<tr><td class="mono">f5d53f28</td><td class="n">1105</td><td>the console reconciles its buffer with the turn's record, by lid: <code>reconcileJobLines</code>, 103 lines</td><td class="n">+131</td></tr>
+<tr><td class="mono">d7ee5c36</td><td class="n">1357</td><td>one scroll-band read per frame, not one per project table</td><td class="n">+8</td></tr>
+<tr><td class="mono">58303258</td><td class="n">1383</td><td>the turnover bar counts its branches and folds the gone ones into a table</td><td class="n">+10</td></tr>
+<tr><td><b>since the map</b></td><td></td><td>11 commits in all</td><td class="n"><b>+520</b></td></tr>
+</tbody></table></div>
+<p class="note">Read plainly: the file GREW today and grew again since the map, every one of those commits added or edited code inside it, and the only new module on the page is the worktree count. A reader who sees 13,552 and remembers a plan to split it should read that as "the plan was not executed", never as "the split happened".</p>
+
+<h2 id="concerns">3. The map, re-read</h2>
+<p>Thirty-four concerns today: the old page's 32, plus <b>the header bar's facts</b> (259 lines, row 1391) and <b>the first detail, warmed at idle</b> (47 lines, row 1399), both marked new below. One old concern was split: the old page's "Todo write, column widths, the config line" was really two bodies of code, and row 1391 grew the second of them (the header line and its facts) into a block of its own, so this reading separates the todo/column code from the header code.</p>
+<p>The <b>Declarations</b> column is the measured span from a concern's first top-level declaration to the end of its last one, which is what a cut moves. It is not a tiled band: a range on this file that is off by a few comment lines is worse than no range. The <b>Cut block</b> column gives the exact block a cut would take, for the six candidates only.</p>
+<div class="wrap"><table class="grid"><colgroup><col style="width:3%"><col style="width:35%"><col style="width:15%"><col style="width:7%"><col style="width:16%"><col style="width:24%"></colgroup><thead><tr><th>#</th><th>Concern</th><th>Declarations</th><th class="n">Names</th><th>Cut block</th><th>Change since 2026-12-21</th></tr></thead><tbody>
+<tr><td class="n">1</td><td>The page's re-export doors</td><td class="mono">none; 1-460</td><td class="n">0</td><td>-</td><td>same size, 16 <code>window.WMApp</code> doors</td></tr>
+<tr><td class="n">2</td><td>The state the module owns</td><td class="mono">462-897, 436</td><td class="n">24</td><td>-</td><td class="changed">+12 lines, +3 keys</td></tr>
+<tr><td class="n">3</td><td>The reader's stored layout</td><td class="mono">905-1421, 517</td><td class="n">33</td><td>-</td><td class="changed">+131, <code>reconcileJobLines</code> (row 1105)</td></tr>
+<tr><td class="n">4</td><td>Folders and the collapse image</td><td class="mono">1427-2010, 584</td><td class="n">45</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">5</td><td>Clone and new project</td><td class="mono">2016-2163, 148</td><td class="n">5</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">6</td><td>A card's fold and the viewport</td><td class="mono">2165-2249, 85</td><td class="n">5</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">7</td><td>The held turn, its figures and its words</td><td class="mono">2256-2463, 208</td><td class="n">14</td><td class="mono">2,250-2,463, 214</td><td class="same">byte-identical: <b>cut 2</b></td></tr>
+<tr><td class="n">8</td><td>The live pulse and its clocks</td><td class="mono">2482-2636, 155</td><td class="n">10</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">9</td><td>The agent's question</td><td class="mono">2652-3144, 493</td><td class="n">40</td><td class="mono">2,637-3,144, 508</td><td class="same">byte-identical: <b>cut 3</b></td></tr>
+<tr><td class="n">10</td><td>Deliverable popovers and the stats row</td><td class="mono">3152-3547, 396</td><td class="n">24</td><td class="mono">3,145-3,547, 403</td><td class="same">byte-identical: <b>cut 4</b></td></tr>
+<tr><td class="n">11</td><td>The model and context pickers</td><td class="mono">3552-3772, 221</td><td class="n">14</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">12</td><td>Subagents and the thinking sweep</td><td class="mono">3777-4180, 404</td><td class="n">25</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">13</td><td>The reply box grows with its draft</td><td class="mono">4195-4404, 210</td><td class="n">11</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">14</td><td>Rename and refresh agent mode</td><td class="mono">4408-4634, 227</td><td class="n">11</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">15</td><td>Reply focus, history and the add-agent field</td><td class="mono">4641-4877, 237</td><td class="n">17</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">16</td><td>Caret moves, turns, tree filing, console switches</td><td class="mono">4962-5329, 368</td><td class="n">25</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">17</td><td>The node watcher</td><td class="mono">none; 5,384-5,397</td><td class="n">0</td><td>-</td><td>the IIFE and its two-line comment are unchanged; the copy handler and the scroll listeners below it moved with the page</td></tr>
+<tr><td class="n">18</td><td>Spawn, retry and card reveal</td><td class="mono">5445-5763, 319</td><td class="n">17</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">19</td><td>Todo write and column widths</td><td class="mono">5775-5939, 165</td><td class="n">11</td><td>-</td><td>the old band's 12th name, <code>paintConfigLine</code>, is now in the header block</td></tr>
+<tr><td class="n">20</td><td>The header bar's facts <span class="tag new">new</span></td><td class="mono">5955-6198, 244</td><td class="n">19</td><td>-</td><td class="changed">new: row 1391; includes the old <code>paintConfigLine</code></td></tr>
+<tr><td class="n">21</td><td>Stream frames and renderAll</td><td class="mono">6205-6402, 198</td><td class="n">5</td><td>-</td><td class="changed">+36: <code>renderAll</code> split into a 3-line door and <code>renderAllBoard</code> (162)</td></tr>
+<tr><td class="n">22</td><td>The first detail, warmed at idle <span class="tag new">new</span></td><td class="mono">6418-6449, 32</td><td class="n">4</td><td>-</td><td class="changed">new: row 1399</td></tr>
+<tr><td class="n">23</td><td>The banner and the note</td><td class="mono">6456-6663, 208</td><td class="n">17</td><td class="mono">6,450-6,663, 214</td><td class="same">byte-identical: <b>cut 1</b></td></tr>
+<tr><td class="n">24</td><td>Toolbar, console zoom, the small press handlers</td><td class="mono">6795-7101, 307</td><td class="n">14</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">25</td><td>The delegated click router</td><td class="mono">none; 7,113-8,759</td><td class="n">0</td><td>-</td><td class="changed">+9, still one listener and no declarations</td></tr>
+<tr><td class="n">26</td><td>Focus, review and unfiled modes</td><td class="mono">8789-9100, 312</td><td class="n">29</td><td>-</td><td class="changed">+4</td></tr>
+<tr><td class="n">27</td><td>Keyboard, drag, pins, queue cards</td><td class="mono">9290-9838, 549</td><td class="n">10</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">28</td><td>Rate history, reorder clock, page zoom</td><td class="mono">9952-10339, 388</td><td class="n">24</td><td class="mono">9,946-10,353, 408</td><td class="changed">+16, +2 names, +3 outbound: <b>cut 5</b></td></tr>
+<tr><td class="n">29</td><td>Hot agents, header buttons, badges</td><td class="mono">10358-10874, 517</td><td class="n">27</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">30</td><td>The four history wirings</td><td class="mono">10947-11153, 207</td><td class="n">5</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">31</td><td>Settings &gt; Display</td><td class="mono">11208-11808, 601</td><td class="n">61</td><td class="mono">11,190-11,936, 747</td><td class="same">same size; one colour value: <b>cut 6</b></td></tr>
+<tr><td class="n">32</td><td>Settings &gt; General, storage, prompt, caps, push</td><td class="mono">11976-12892, 917</td><td class="n">70</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">33</td><td>Paths, anchor signals, hot agent list</td><td class="mono">12944-13340, 397</td><td class="n">10</td><td>-</td><td class="same">same size</td></tr>
+<tr><td class="n">34</td><td>Visibility, the one clock, boot</td><td class="mono">13377-13488, 112</td><td class="n">10</td><td>-</td><td class="changed">+39: <code>applyBootConfig</code> (row 1353)</td></tr>
+</tbody></table></div>
+
+<h2 id="cuts">4. The six cuts, re-measured</h2>
+<p>The order is the old page's, least risky first. Each card gives the block today, the names that would move, what the block needs from elsewhere, what calls into it, its load-time work, its risk, whether it is still worth doing at 13,552 lines, and what changed since 2026-12-21.</p>
+
+<div class="cutcard" id="cut1">
+<h3>Cut 1. The banner and the note <span class="risk r1">lowest risk</span> <span class="tag same">unchanged</span></h3>
+<p class="meta">public/app.js:6,450-6,663, 214 lines, 17 top-level names, to <code>public/board/banner.js</code></p>
+<table><tbody>
+<tr><td>Seam</td><td><code>placeBanner</code> <code>BANNER_SECONDS_KEY</code> <code>BANNER_SECONDS_DEFAULT</code> <code>BANNER_SECONDS_MAX</code> <code>BANNER_NOTE_MS</code> <code>bannerSeconds</code> <code>noteTimer</code> <code>bannerTimer</code> <code>stopBannerTimer</code> <code>bannerHeld</code> <code>armBannerTimer</code> <code>hideBanner</code> <code>showBanner</code> <code>paintBannerSetting</code> <code>saveBannerSetting</code> <code>showNote</code> <code>readNow</code></td></tr>
+<tr><td>Needs from elsewhere</td><td><span class="tag cut">nothing</span> 0 names, no <code>state</code> read, at load or after</td></tr>
+<tr><td>Called from</td><td>78 references to <code>showBanner</code> outside the block, 4 to <code>showNote</code>, 2 to <code>readNow</code>. The file mentions <code>showBanner</code> 80 times: every one is a call into the block, and not one call site changes when it moves</td></tr>
+<tr><td>Load-time work</td><td>8 listener registrations, one <code>paintBannerSetting()</code> call, one ResizeObserver; none reads <code>state</code></td></tr>
+<tr><td>Risk</td><td>lowest. The block is byte-identical to the 2026-12-21 reading: only its line numbers moved (+465)</td></tr>
+<tr><td>Worth it at 13,552</td><td><b>yes, first.</b> 214 lines for a seam of nothing at all. The block's own note still applies: <code>readNow</code> (6,645-6,663, 19 lines) sits inside the band but is the toolbar's POST helper, so leaving it in <code>app.js</code> makes the module 195 lines</td></tr>
+<tr><td>What must be proved</td><td>P1-P4, then a red failure shows the banner, hovering holds it, it hides itself after the stored seconds, and the seconds input still saves and reloads</td></tr>
+</tbody></table></div>
+
+<div class="cutcard" id="cut2">
+<h3>Cut 2. The held turn, its figures and its words <span class="risk r2">low risk</span> <span class="tag same">unchanged</span></h3>
+<p class="meta">public/app.js:2,250-2,463, 214 lines, 14 top-level names, to <code>public/board/turn-words.js</code></p>
+<table><tbody>
+<tr><td>Seam</td><td><code>isWaiting</code> <code>waitTries</code> <code>waitNext</code> <code>waitNote</code> <code>tokenFigure</code> <code>signedTok</code> <code>turnCallTally</code> <code>callNoun</code> <code>turnCallCount</code> <code>turnTokens</code> <code>turnTokensTitle</code> <code>turnStateText</code> <code>jobStatusWord</code> <code>jobStatusClass</code></td></tr>
+<tr><td>Needs from elsewhere</td><td><code>fmtTok</code> (3 references), which lives in cut 4's band</td></tr>
+<tr><td>Called from</td><td><code>isWaiting</code> 3, <code>jobStatusWord</code> 1, <code>jobStatusClass</code> 1, <code>waitNote</code> 1, <code>turnStateText</code> 1</td></tr>
+<tr><td>Load-time work</td><td>none</td></tr>
+<tr><td>Risk</td><td>low. Textually identical to 2026-12-21 apart from a separator blank line; moved +143</td></tr>
+<tr><td>Worth it at 13,552</td><td><b>yes.</b> One outbound name, called at paint time rather than load, so <code>turn-words.js</code> may sit before or after the file that holds <code>fmtTok</code>. If cut 4 and cut 2 are done together, cut 4 owns that name</td></tr>
+<tr><td>What must be proved</td><td>P1-P4, then a held card counts down, and a running card shows its token figure and its state word</td></tr>
+</tbody></table></div>
+
+<div class="cutcard" id="cut3">
+<h3>Cut 3. The agent's question <span class="risk r2">low to medium risk</span> <span class="tag same">unchanged</span></h3>
+<p class="meta">public/app.js:2,637-3,144, 508 lines, 40 top-level names, to <code>public/board/question.js</code></p>
+<table><tbody>
+<tr><td>Seam</td><td><code>questionPicks</code> <code>questionDrafts</code> <code>questionMoreOpen</code> <code>questionReaskOpen</code> <code>questionFlights</code> <code>questionFlightKey</code> <code>questionInFlight</code> <code>questionHead</code> <code>Q_LOOK_KEY</code> <code>Q_TINTS</code> <code>Q_SIZE_MIN</code> <code>Q_SIZE_MAX</code> <code>Q_SIZE_DEFAULT</code> <code>Q_WIDTH_MIN</code> <code>Q_WIDTH_MAX</code> <code>qLook</code> <code>qLookState</code> <code>questionBrowser</code> <code>browserName</code> <code>questionBase</code> <code>paintBrowserName</code> <code>paintQLook</code> <code>questionLinks</code> <code>questionShape</code> and 16 more</td></tr>
+<tr><td>Needs from elsewhere</td><td><code>showBanner</code> (3 references)</td></tr>
+<tr><td>Called from</td><td><code>answerRunQuestion</code> 3, <code>questionPicks</code> 3, <code>askOwnerQuestion</code>, <code>toggleQuestionBody</code>, <code>toggleQuestionReask</code>, <code>questionDrafts</code>, <code>Q_SIZE_DEFAULT</code>, <code>tickQuestionClocks</code>, <code>questionBrowser</code>, <code>paintBrowserName</code> (1 each)</td></tr>
+<tr><td>Load-time work</td><td>none</td></tr>
+<tr><td>Risk</td><td>low to medium. Byte-identical to 2026-12-21; moved +144. The two <code>state</code> mentions inside the block are a local <code>const state = String(owner.state || "ready")</code>, not the shared object: the block does not read the page's <code>state</code></td></tr>
+<tr><td>Worth it at 13,552</td><td><b>yes, third.</b> 508 lines for one outbound name. The hot surface is why it is third and not second, not the seam</td></tr>
+<tr><td>What must be proved</td><td>P1-P4, then a clarify card draws, its choices pick, an answer posts, and a park and an approval block draw</td></tr>
+</tbody></table></div>
+
+<div class="cutcard" id="cut4">
+<h3>Cut 4. Deliverable popovers and the stats row <span class="risk r3">medium risk</span> <span class="tag same">unchanged</span></h3>
+<p class="meta">public/app.js:3,145-3,547, 403 lines, 24 top-level names, to <code>public/board/artifacts-pop.js</code></p>
+<table><tbody>
+<tr><td>Seam</td><td><code>cardDeliverableSplit</code> <code>artifactsFor</code> <code>baseNameOf</code> <code>closeArtifactPops</code> <code>openArtifact</code> <code>openArtifactUrl</code> <code>openQuestionFile</code> <code>deleteArtifact</code> <code>deliverEntryBySeq</code> <code>openDeliveredLink</code> <code>openDeliveredFile</code> <code>forgetDeliverable</code> <code>artifactRowsHtml</code> <code>artifactsPopHtml</code> <code>renderArtifactsPop</code> <code>fmtTokens</code> <code>fmtTok</code> <code>contextBar</code> <code>modelSegHtml</code> <code>statsRowHtml</code> <code>contextSegHtml</code> <code>fmtUsd</code> <code>usageSegHtml</code> <code>statsLine</code></td></tr>
+<tr><td>Needs from elsewhere</td><td><code>showBanner</code> (18 references), <code>state</code> (1)</td></tr>
+<tr><td>Called from</td><td><code>fmtTokens</code> 5, <code>fmtTok</code> 3, <code>closeArtifactPops</code> 3, <code>baseNameOf</code> 3, <code>openArtifact</code> 2, <code>openQuestionFile</code> 2, and 7 more names at 1 each</td></tr>
+<tr><td>Load-time work</td><td>none</td></tr>
+<tr><td>Risk</td><td>medium. Byte-identical to 2026-12-21; moved +144. Its one <code>state</code> read is the only shared-state touch, and both directions are otherwise calls</td></tr>
+<tr><td>Worth it at 13,552</td><td><b>yes.</b> 403 lines, and it owns <code>fmtTok</code>, the one name cut 2 needs. Doing the pair together closes two seams with one dependency</td></tr>
+<tr><td>What must be proved</td><td>P1-P4, then a card's files button opens the list, a row opens the file, the copy button takes the path, and a link row opens the browser</td></tr>
+</tbody></table></div>
+
+<div class="cutcard" id="cut5">
+<h3>Cut 5. Rate history, reorder clock, page zoom <span class="risk r3">medium risk</span> <span class="tag up">premise changed</span></h3>
+<p class="meta">public/app.js:9,946-10,353, 408 lines (+16), 24 top-level names (+2), to <code>public/board/second-hand.js</code></p>
+<table><tbody>
+<tr><td>Seam</td><td><code>clockOf</code> <code>minutesText</code> <code>epsRateTitle</code> <code>epsSparkTitle</code> <code>paceWords</code> <code>servedMs</code> <code>turnPoolText</code> <code>turnPoolTitle</code> <code>streamRateBits</code> <code>showSpark</code> <code>streamSparkSvgs</code> <code>paintStreamSpark</code> <code>paintSparkInto</code> <code>paintSecondHand</code> <code>tickAntiEntropy</code> <code>REORDER_KEY</code> <code>REORDER_DEFAULT</code> <code>REORDER_MAX</code> <code>reorderSeconds</code> <code>startReorderClock</code> <code>ZOOM_KEY</code> <code>ZOOM_MIN</code> <code>ZOOM_MAX</code> <code>zoomBy</code></td></tr>
+<tr><td>Needs from elsewhere</td><td><code>state</code> (34), <b><code>setTopStat</code> (5)</b>, <b><code>headerStatsOn</code> (1)</b>, <b><code>paintHeaderStatsPopover</code> (1)</b>, <code>paintConfigLine</code> (1), <code>fmtSeconds</code> (1), <code>isWaiting</code> (1), <code>livePulse</code> (1), <code>turnStateText</code> (1), <code>assistantSessionFor</code> (1)</td></tr>
+<tr><td>Called from</td><td><code>zoomBy</code> 2, <code>paintStreamSpark</code> 1, <code>ZOOM_KEY</code> 1, <code>reorderSeconds</code> 1, <code>startReorderClock</code> 1, <code>paintSecondHand</code> 1, <code>tickAntiEntropy</code> 1</td></tr>
+<tr><td>Load-time work</td><td>4 listener registrations (wheel, keydown, visibilitychange, click); no call at load</td></tr>
+<tr><td>Risk</td><td>medium. <b>The one cut whose premise changed.</b> Row 1391 made the header's facts named slots, so <code>paintSecondHand</code> now writes three of them through <code>setTopStat</code> (5 calls), and the row-write sparkline is drawn into two svgs: <code>streamSparkSvgs</code> returns the bar's and the popover's, and <code>paintStreamSpark</code> asks <code>headerStatsOn("rowWrites")</code> whether the bar's copy is shown. That is +16 lines and three new outbound names since the 2026-12-21 reading</td></tr>
+<tr><td>Worth it at 13,552</td><td><b>yes, but last of the easy ones.</b> 408 lines, and it is no longer a leaf that only reads <code>state</code>: it is coupled to the newest block in the file. Do not cut it in the same commit as the header block; if either moves first, the header block should</td></tr>
+<tr><td>What must be proved</td><td>P1-P4, then the second hand and the eps spark move for 10 s, a stalled run shows its pool line, Ctrl+wheel page zoom still steps, and the sparkline behind the chevron matches the one on the bar</td></tr>
+</tbody></table></div>
+
+<div class="cutcard" id="cut6">
+<h3>Cut 6. Settings &gt; Display <span class="risk r4">medium to high risk</span> <span class="tag same">unchanged, and a split</span></h3>
+<p class="meta">public/app.js:11,190-11,936, 747 lines, 61 top-level names, to <code>public/settings-display.js</code></p>
+<table><tbody>
+<tr><td>Seam</td><td><code>UI_FONTS</code> <code>TERM_FONTS</code> <code>FONT_RETIRED</code> <code>fontOptionLabel</code> <code>TERM_SIZES</code> <code>TERM_WEIGHTS</code> <code>EMOJI_FALLBACK</code> <code>withEmojiFallback</code> <code>FONT_SETS</code> <code>currentFontId</code> <code>termSize</code> <code>termWeight</code> <code>CON_ROW_KEY</code> <code>CON_ROW_DEFAULT</code> <code>CON_ROW_LIMITS</code> <code>CON_ROW_VAR</code> <code>conRowSpace</code> <code>clampConRow</code> <code>applyConRowSpace</code> <code>paintConRowSpace</code> <code>resetConRowSpace</code> <code>initConRowSpace</code> <code>TEXT_STYLES</code> <code>TEXT_COLOR_RE</code> and 37 more</td></tr>
+<tr><td>Needs from elsewhere</td><td><code>state</code> (9), <code>showBanner</code> (6), <code>loadPromptBudget</code>, <code>initPromptDocToc</code>, <code>Q_SIZE_DEFAULT</code>, <code>EVENT_FLASH_KEY</code>, <code>saveRefreshAgent</code>, <code>paintConfigLine</code>, <code>reportVisibility</code> (1 each)</td></tr>
+<tr><td>Called from</td><td><code>initConRowSpace</code>, <code>initCommandCardLook</code>, <code>greyFlashOn</code>, <code>contrastSetting</code>, <code>addBarBrightnessSetting</code>, <code>addBarAtTop</code> (1 each)</td></tr>
+<tr><td>Load-time work</td><td>33 listener registrations, and the settings window's own boot block at 11,727-11,784 (58 lines: <code>btn-settings</code>, the tab strip and search, General sweep, Skills, permissions, pipelines, bundles, changelog, prompt budget, window, doc toc) which reads <code>state</code> and cannot move</td></tr>
+<tr><td>Risk</td><td>medium to high. Unchanged in size and shape; one value differs from 2026-12-21: the thinking text's fallback colour is now <code>#9c94b4</code> (row 1389 changed it from <code>#b3a8cc</code>)</td></tr>
+<tr><td>Worth it at 13,552</td><td><b>yes, for 689 lines</b> (747 minus the 58-line boot block), the single biggest cut. <b>This is the correction to the old page's arithmetic:</b> it counted all 747 as leaving, while its own card said the boot block stays</td></tr>
+<tr><td>What must be proved</td><td>P1-P4, then every Display row still applies on its own event, a font change survives a reload, and the settings window still opens on Ctrl+comma</td></tr>
+</tbody></table></div>
+
+<h3>What the six add up to</h3>
+<div class="wrap"><table class="grid"><colgroup><col style="width:6%"><col style="width:40%"><col style="width:12%"><col style="width:12%"><col style="width:30%"></colgroup><thead><tr><th>#</th><th>Cut</th><th class="n">Block</th><th class="n">Moves</th><th>Why the two differ</th></tr></thead><tbody>
+<tr><td class="n">1</td><td>The banner and the note</td><td class="n">214</td><td class="n">214</td><td><code>readNow</code> may stay, which makes it 195</td></tr>
+<tr><td class="n">2</td><td>The held turn, its figures and its words</td><td class="n">214</td><td class="n">214</td><td>-</td></tr>
+<tr><td class="n">3</td><td>The agent's question</td><td class="n">508</td><td class="n">508</td><td>-</td></tr>
+<tr><td class="n">4</td><td>Deliverable popovers and the stats row</td><td class="n">403</td><td class="n">403</td><td>-</td></tr>
+<tr><td class="n">5</td><td>Rate history, reorder clock, page zoom</td><td class="n">408</td><td class="n">408</td><td>+16 on 2026-12-21</td></tr>
+<tr><td class="n">6</td><td>Settings &gt; Display</td><td class="n">747</td><td class="n">689</td><td>58 lines of settings-window boot stay in <code>app.js</code></td></tr>
+<tr><td></td><td><b>six cuts</b></td><td class="n"><b>2,494</b></td><td class="n"><b>2,436</b></td><td><b>leaves 11,116 lines in one file</b></td></tr>
+</tbody></table></div>
+<p class="note">2,436 of 13,552 is 18.0%. The old page said 2,478 and 10,554 left; both of its figures counted cut 6's boot block as leaving. This reading draws that block at 58 lines (11,727-11,784), so 689 of the 747 move; the old card drew it at 77 because it included the title-settings and font/term/text listeners at 11,786-11,798, which call the Display appliers and must travel with the cut. The correction is arithmetic and definition, not growth: the block is the same 747 lines today. The residue is not an accident: it is the state object, the doors, the router, the repaint path, the folders and the keyboard layer, which section 6 shows are spines rather than seams.</p>
+
+<h2 id="changed">5. The one premise that changed</h2>
+<p>Row 1391 gave every header fact a name and a slot of its own (<code>data-top-stat</code>), and the popover behind the chevron is a projection of those same slots. Two consequences reach into cut 5:</p>
+<ul>
+<li><code>paintSecondHand</code> now publishes the pool, the conversation count, the running count, the row-write rate and the turn figures with <code>setTopStat</code> (5 calls). Before the row it wrote two joined strings into <code>#stream-rate</code> and two elements after it.</li>
+<li><code>paintStreamSpark</code> now draws the same series into two svgs (<code>streamSparkSvgs</code> returns <code>#stream-spark</code> and <code>#topstats-spark</code>), and asks <code>headerStatsOn("rowWrites")</code> whether the bar's copy is shown. <code>paintSparkInto</code> (34 lines) is the shared body.</li>
+</ul>
+<p>So cut 5's outbound set grew from seven names to ten, and its block from 392 to 408 lines. This does not raise the risk of the move itself: nothing at load reads <code>state</code> or the header, and every new call is a runtime call into a page global. It does mean the cut and the header block are one piece of work if either is touched, and the header block's own 259 lines are not a cut candidate: they are new code with 5 state keys and a popover, and the old page's tests for a seam (does it carry a dozen globals?) have not been applied to them yet.</p>
+<p>A second, smaller change is worth naming because it looks like a cut and is not: <code>renderAll</code> is now 3 lines and calls <code>renderAllBoard</code> (162), so the "Stream frames and renderAll" band reads 198 lines where the old page read 168. That is a split within the file (row 1398), not a module.</p>
+
+<h2 id="limits">6. What cannot move, re-verified</h2>
+<h3><code>state</code> cannot be lifted on its own</h3>
+<p>The literal at 513-897 is 385 lines, 155 keys, and calls 20 loaders (23 calls) while it is being built. Twelve of them are declared later in this same file: <code>loadCollapsedJobs</code> (1,094), <code>loadOutHeights</code> (1,124), <code>loadOpenDescs</code> (1,178), <code>loadOpenTodos</code> (1,197), <code>loadOpenTodoFacts</code> (1,219), <code>loadExpandedProjects</code> (1,237), <code>loadCollapsedFixed</code> (1,256), <code>loadFixedChosen</code> (1,294), <code>loadCollapsedRoots</code> (1,427), <code>loadRecentRoots</code> (1,445), <code>loadShowOldProjects</code> (1,477), <code>loadFoldedParents</code> (1,495). That works today only because function declarations hoist across the whole file. Put <code>state</code> in a file loaded first and every one of those calls is a ReferenceError at boot, outside any try, before the first draw.</p>
+<h3>The folders band has a load-order floor</h3>
+<p>The same literal calls <code>loadCollapsedRoots</code>, <code>loadRecentRoots</code>, <code>loadShowOldProjects</code> and <code>loadFoldedParents</code>, so that band may be loaded before <code>app.js</code> and never after it. The band registers no listener and calls nothing at load: the move is clean in one direction and broken in the other.</p>
+<h3>The click router cannot be lifted as a seam</h3>
+<p>1,647 lines (7,113-8,759), one anonymous listener, 0 declarations, 47 names from elsewhere at 115 references (57 of them <code>state</code>). As a file it would be a second spine; as a split it is a registry of per-attribute handlers, which changes behaviour because the if-chain's order is what makes a nested click resolve to the inner control.</p>
+<h3>There is no wiring file to cut</h3>
+<p>240 <code>addEventListener</code> calls sit next to the painters they serve. A cut carries its own listeners or it leaves a hole; there is no separate block of wiring to lift out.</p>
+<h3>What should stay</h3>
+<p>The state object and its keys, the 16 doors at the top (they are the index of the modules already cut), <code>renderAll</code> and the frame watcher (the repaint path), the four filters (they read state's Sets directly and the row painters consult them), and the router. That residue is the file's job: it is the page's composition root, and a composition root is allowed to be the last thing that is large.</p>
+
+<h2 id="shape">7. The shape a new file has to match</h2>
+<p>The repository's module convention has not changed: a classic script with a four-part header, page-global declarations, and a re-export door. <code>public/board/</code> holds 29 such files today (22,445 lines, median 737, smallest 49, largest 1,828), and <code>public/settings.js</code> is 1,219 lines of the same shape. A new file that does not match this shape is a second convention, and a second convention is worse than one large file.</p>
+<ol>
+<li>One line naming the file and what it is, and the file it was cut out of.</li>
+<li><b>WHY THIS FILE EXISTS:</b> the report, the step and the row that ordered the cut, and the sentence that it was a move: not one body rewritten, not one call site touched.</li>
+<li><b>WHAT IS HERE:</b> the clusters the file owns, naming the declarations in each.</li>
+<li><b>WHAT IT REACHES OUT FOR (by name, at call time, exactly as before the move):</b> every name it depends on, which is the seam written down where the next reader will find it.</li>
+</ol>
+<p>And the five rules that make it work: no <code>import</code> and no <code>export</code>; one new <code>&lt;script src&gt;</code> in <code>public/index.html</code> above <code>/app.js</code> (now line 2,195) and below <code>/dom.js</code> (now line 1,978); a re-export door in <code>app.js</code>'s top block beside the 16 that are there; nothing that runs at load may read <code>state</code>; and the file's wiring travels with it.</p>
+
+<h2 id="proof">8. The proof each cut needs</h2>
+<h3>P1. Name parity before and after</h3>
+<p>The union of top-level names in <code>app.js</code> plus the new file must equal the names in <code>app.js</code> today. Today that list has 636 names. The move renames nothing, so the sorted lists are identical and <code>diff</code> prints nothing.</p>
+<pre class="cmd">grep -oE '^(async )?function [A-Za-z_$][A-Za-z0-9_$]*|^(const|let|var) [A-Za-z_$][A-Za-z0-9_$]*' public/app.js | awk '{print $NF}' | sort -u &gt; /tmp/names.before
+grep -oE '^(async )?function [A-Za-z_$][A-Za-z0-9_$]*|^(const|let|var) [A-Za-z_$][A-Za-z0-9_$]*' public/app.js public/board/banner.js | awk '{print $NF}' | sort -u &gt; /tmp/names.after
+diff /tmp/names.before /tmp/names.after</pre>
+<h3>P2. The row-chips gate</h3>
+<p><code>npm run verify:row-chips</code> drives a real browser over a fixture board and ends with a page-error count of 0, which is also the cheapest crash detector a move has. At <code>e03f9ae3</code> today it reported <b>178 checks, 0 failed</b>, and a page-error count of 0 (<code>npm run verify:row-chips</code>, 2026-12-22); the 2026-12-21 reading had 170 checks. The check count grew with the board, and the zero is the number that matters.</p>
+<h3>P3. Boot and draw</h3>
+<p>The panel boots, reads <code>/api/config</code>, draws its projects and rows, and the browser reports no page error. <code>npm run verify:panel-boot</code> asserts the first paint.</p>
+<h3>P4. Load order</h3>
+<p>The new file must sit above <code>/app.js</code> in <code>index.html</code>, and its top-level statements must be listener registrations only. A moved band that calls anything at load, or that its callers reach during boot, is a load-order change, not a move.</p>
+<pre class="cmd">grep -n 'board/banner.js\|/app.js' public/index.html</pre>
+<h3>P5. The surface itself</h3>
+<p>One click-through per cut, on the live panel, of the thing the band owns. A gate that never opens the banner cannot tell you the banner still works; the per-cut observation is named on each card above.</p>
+
+<h2 id="method">9. What was measured, what is a judgement, and what was not done</h2>
+<p><b>Measured, not estimated:</b> every line number and line count on this page, from <code>e03f9ae3</code>; the 636 declarations and their kinds; the six cut blocks and their byte-level comparison with <code>54e3dd75</code>; the 2,494 and 2,436 arithmetic; the 58-line boot block in cut 6; the 155 <code>state</code> keys and the 12 hoisted loaders; the references and call sites in each seam table (name occurrences, property reads excluded, comments not counted); the 1,647-line router; the 240 listeners; the per-commit line counts from <code>git show --numstat</code>.</p>
+<p><b>Estimates and judgements, named as such:</b> the risk words on each cut are a judgement from the seam data, not a measurement; "worth it" is a judgement about cost against the 13,552-line file; the sentence that a cluster is "the input layer" or "the spine" is a reading of the call sites, not a count. Nothing in this page is a runtime measurement of the panel's speed.</p>
+<p><b>Not done, on purpose:</b> no product file was edited, no line was moved, <code>public/index.html</code> was not touched, no module was created, and the split row (1361) was not unparked. This row lands the map and nothing else. The old page's file is left where it is: <code>docs/reports/app-js-module-map-2026-12-21.html</code> in <code>wtgui/appJsModuleMap-4f2294</code>, commit <code>0616f40e</code>; this page is the version that is on main.</p>
+<h3>The commands behind the numbers</h3>
+<pre class="cmd">line count               wc -l public/app.js
+growth per commit        git show --numstat --format="" &lt;commit&gt; -- public/app.js
+declarations             node tools (this run): top-level names at depth 0, 451 function / 155 const / 30 let
+exports and imports      grep -cE '^\s*(export|import)\b' public/app.js
+page scripts             grep -c '&lt;script src=' public/index.html; grep -c 'type="module"' public/index.html
+app.js tag               grep -n '&lt;script src="/app.js"' public/index.html
+state keys               the state literal at 513-897, one key a line
+cut blocks               diff of each block against 54e3dd75, line for line
+seam counts              name occurrences in the block, property reads excluded
+gate                     npm run verify:row-chips</pre>
+
+<h2 id="appendix">Appendix A. The six cuts' names, by line today</h2>
+<p>Every name a cut would take, in file order, with the line it is declared at. 180 names in all.</p>
+<div class="wrap"><table class="grid"><colgroup><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:10%"><col style="width:65%"></colgroup><thead><tr><th>Cut</th><th>Line</th><th>Kind</th><th class="n">Lines</th><th>Name</th></tr></thead><tbody>
+<tr><td class="n">1</td><td class="mono">6,456</td><td class="mono">function</td><td class="n">13</td><td><code>placeBanner</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,476</td><td class="mono">const</td><td class="n">1</td><td><code>BANNER_SECONDS_KEY</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,477</td><td class="mono">const</td><td class="n">1</td><td><code>BANNER_SECONDS_DEFAULT</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,478</td><td class="mono">const</td><td class="n">1</td><td><code>BANNER_SECONDS_MAX</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,479</td><td class="mono">const</td><td class="n">1</td><td><code>BANNER_NOTE_MS</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,481</td><td class="mono">function</td><td class="n">15</td><td><code>bannerSeconds</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,497</td><td class="mono">let</td><td class="n">1</td><td><code>noteTimer</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,498</td><td class="mono">let</td><td class="n">1</td><td><code>bannerTimer</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,500</td><td class="mono">function</td><td class="n">4</td><td><code>stopBannerTimer</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,507</td><td class="mono">function</td><td class="n">5</td><td><code>bannerHeld</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,515</td><td class="mono">function</td><td class="n">11</td><td><code>armBannerTimer</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,527</td><td class="mono">function</td><td class="n">9</td><td><code>hideBanner</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,537</td><td class="mono">function</td><td class="n">18</td><td><code>showBanner</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,558</td><td class="mono">function</td><td class="n">12</td><td><code>paintBannerSetting</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,571</td><td class="mono">function</td><td class="n">19</td><td><code>saveBannerSetting</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,615</td><td class="mono">function</td><td class="n">16</td><td><code>showNote</code></td></tr>
+<tr><td class="n">1</td><td class="mono">6,645</td><td class="mono">function</td><td class="n">19</td><td><code>readNow</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,256</td><td class="mono">function</td><td class="n">3</td><td><code>isWaiting</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,262</td><td class="mono">function</td><td class="n">7</td><td><code>waitTries</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,270</td><td class="mono">function</td><td class="n">6</td><td><code>waitNext</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,277</td><td class="mono">function</td><td class="n">4</td><td><code>waitNote</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,300</td><td class="mono">function</td><td class="n">5</td><td><code>tokenFigure</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,308</td><td class="mono">function</td><td class="n">7</td><td><code>signedTok</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,336</td><td class="mono">function</td><td class="n">8</td><td><code>turnCallTally</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,345</td><td class="mono">function</td><td class="n">3</td><td><code>callNoun</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,351</td><td class="mono">function</td><td class="n">5</td><td><code>turnCallCount</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,367</td><td class="mono">function</td><td class="n">10</td><td><code>turnTokens</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,383</td><td class="mono">function</td><td class="n">40</td><td><code>turnTokensTitle</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,426</td><td class="mono">function</td><td class="n">11</td><td><code>turnStateText</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,443</td><td class="mono">function</td><td class="n">10</td><td><code>jobStatusWord</code></td></tr>
+<tr><td class="n">2</td><td class="mono">2,454</td><td class="mono">function</td><td class="n">10</td><td><code>jobStatusClass</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,652</td><td class="mono">const</td><td class="n">1</td><td><code>questionPicks</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,653</td><td class="mono">const</td><td class="n">1</td><td><code>questionDrafts</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,657</td><td class="mono">const</td><td class="n">1</td><td><code>questionMoreOpen</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,661</td><td class="mono">const</td><td class="n">1</td><td><code>questionReaskOpen</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,665</td><td class="mono">const</td><td class="n">1</td><td><code>questionFlights</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,666</td><td class="mono">function</td><td class="n">4</td><td><code>questionFlightKey</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,670</td><td class="mono">function</td><td class="n">3</td><td><code>questionInFlight</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,680</td><td class="mono">function</td><td class="n">5</td><td><code>questionHead</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,691</td><td class="mono">const</td><td class="n">1</td><td><code>Q_LOOK_KEY</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,692</td><td class="mono">const</td><td class="n">1</td><td><code>Q_TINTS</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,693</td><td class="mono">const</td><td class="n">1</td><td><code>Q_SIZE_MIN</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,694</td><td class="mono">const</td><td class="n">1</td><td><code>Q_SIZE_MAX</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,695</td><td class="mono">const</td><td class="n">1</td><td><code>Q_SIZE_DEFAULT</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,697</td><td class="mono">const</td><td class="n">1</td><td><code>Q_WIDTH_MIN</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,698</td><td class="mono">const</td><td class="n">1</td><td><code>Q_WIDTH_MAX</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,700</td><td class="mono">function</td><td class="n">19</td><td><code>qLook</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,721</td><td class="mono">let</td><td class="n">1</td><td><code>qLookState</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,727</td><td class="mono">let</td><td class="n">1</td><td><code>questionBrowser</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,729</td><td class="mono">const</td><td class="n">1</td><td><code>browserName</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,735</td><td class="mono">function</td><td class="n">4</td><td><code>questionBase</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,742</td><td class="mono">function</td><td class="n">3</td><td><code>paintBrowserName</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,746</td><td class="mono">function</td><td class="n">18</td><td><code>paintQLook</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,772</td><td class="mono">function</td><td class="n">24</td><td><code>questionLinks</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,802</td><td class="mono">function</td><td class="n">16</td><td><code>questionShape</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,826</td><td class="mono">function</td><td class="n">20</td><td><code>questionOwner</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,858</td><td class="mono">function</td><td class="n">21</td><td><code>toggleQuestionBody</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,884</td><td class="mono">function</td><td class="n">11</td><td><code>toggleQuestionReask</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,899</td><td class="mono">function</td><td class="n">5</td><td><code>cardWindowOver</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,909</td><td class="mono">function</td><td class="n">3</td><td><code>clockLabel</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,914</td><td class="mono">function</td><td class="n">7</td><td><code>fmtLeft</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,928</td><td class="mono">function</td><td class="n">28</td><td><code>tickQuestionClocks</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,964</td><td class="mono">function</td><td class="n">19</td><td><code>questionCardsFor</code></td></tr>
+<tr><td class="n">3</td><td class="mono">2,987</td><td class="mono">function</td><td class="n">18</td><td><code>paintQuestionFlight</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,006</td><td class="mono">function</td><td class="n">4</td><td><code>forgetQuestionScratch</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,017</td><td class="mono">function</td><td class="n">53</td><td><code>answerRunQuestion</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,074</td><td class="mono">function</td><td class="n">23</td><td><code>askOwnerQuestion</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,111</td><td class="mono">const</td><td class="n">1</td><td><code>parkLanded</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,112</td><td class="mono">function</td><td class="n">17</td><td><code>landParkBlock</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,129</td><td class="mono">function</td><td class="n">3</td><td><code>landClarifyQuestion</code></td></tr>
+<tr><td class="n">3</td><td class="mono">3,136</td><td class="mono">function</td><td class="n">9</td><td><code>landApprovalBlock</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,152</td><td class="mono">function</td><td class="n">4</td><td><code>cardDeliverableSplit</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,159</td><td class="mono">function</td><td class="n">10</td><td><code>artifactsFor</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,170</td><td class="mono">function</td><td class="n">3</td><td><code>baseNameOf</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,174</td><td class="mono">function</td><td class="n">4</td><td><code>closeArtifactPops</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,179</td><td class="mono">function</td><td class="n">13</td><td><code>openArtifact</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,193</td><td class="mono">function</td><td class="n">13</td><td><code>openArtifactUrl</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,207</td><td class="mono">function</td><td class="n">31</td><td><code>openQuestionFile</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,239</td><td class="mono">function</td><td class="n">14</td><td><code>deleteArtifact</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,256</td><td class="mono">function</td><td class="n">5</td><td><code>deliverEntryBySeq</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,265</td><td class="mono">function</td><td class="n">12</td><td><code>openDeliveredLink</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,281</td><td class="mono">function</td><td class="n">37</td><td><code>openDeliveredFile</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,322</td><td class="mono">function</td><td class="n">18</td><td><code>forgetDeliverable</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,346</td><td class="mono">function</td><td class="n">3</td><td><code>artifactRowsHtml</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,350</td><td class="mono">function</td><td class="n">11</td><td><code>artifactsPopHtml</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,363</td><td class="mono">function</td><td class="n">20</td><td><code>renderArtifactsPop</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,389</td><td class="mono">function</td><td class="n">10</td><td><code>fmtTokens</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,403</td><td class="mono">function</td><td class="n">16</td><td><code>fmtTok</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,423</td><td class="mono">function</td><td class="n">8</td><td><code>contextBar</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,433</td><td class="mono">function</td><td class="n">3</td><td><code>modelSegHtml</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,437</td><td class="mono">function</td><td class="n">5</td><td><code>statsRowHtml</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,445</td><td class="mono">function</td><td class="n">12</td><td><code>contextSegHtml</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,461</td><td class="mono">function</td><td class="n">8</td><td><code>fmtUsd</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,475</td><td class="mono">function</td><td class="n">19</td><td><code>usageSegHtml</code></td></tr>
+<tr><td class="n">4</td><td class="mono">3,495</td><td class="mono">function</td><td class="n">53</td><td><code>statsLine</code></td></tr>
+<tr><td class="n">5</td><td class="mono">9,952</td><td class="mono">const</td><td class="n">4</td><td><code>clockOf</code></td></tr>
+<tr><td class="n">5</td><td class="mono">9,956</td><td class="mono">const</td><td class="n">4</td><td><code>minutesText</code></td></tr>
+<tr><td class="n">5</td><td class="mono">9,962</td><td class="mono">function</td><td class="n">22</td><td><code>epsRateTitle</code></td></tr>
+<tr><td class="n">5</td><td class="mono">9,986</td><td class="mono">function</td><td class="n">7</td><td><code>epsSparkTitle</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,007</td><td class="mono">function</td><td class="n">4</td><td><code>paceWords</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,014</td><td class="mono">function</td><td class="n">3</td><td><code>servedMs</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,018</td><td class="mono">function</td><td class="n">11</td><td><code>turnPoolText</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,030</td><td class="mono">function</td><td class="n">27</td><td><code>turnPoolTitle</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,059</td><td class="mono">function</td><td class="n">22</td><td><code>streamRateBits</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,091</td><td class="mono">function</td><td class="n">4</td><td><code>showSpark</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,101</td><td class="mono">function</td><td class="n">3</td><td><code>streamSparkSvgs</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,105</td><td class="mono">function</td><td class="n">22</td><td><code>paintStreamSpark</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,128</td><td class="mono">function</td><td class="n">34</td><td><code>paintSparkInto</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,165</td><td class="mono">function</td><td class="n">98</td><td><code>paintSecondHand</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,264</td><td class="mono">function</td><td class="n">25</td><td><code>tickAntiEntropy</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,294</td><td class="mono">const</td><td class="n">1</td><td><code>REORDER_KEY</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,295</td><td class="mono">const</td><td class="n">1</td><td><code>REORDER_DEFAULT</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,296</td><td class="mono">const</td><td class="n">1</td><td><code>REORDER_MAX</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,298</td><td class="mono">function</td><td class="n">8</td><td><code>reorderSeconds</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,307</td><td class="mono">function</td><td class="n">16</td><td><code>startReorderClock</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,333</td><td class="mono">const</td><td class="n">1</td><td><code>ZOOM_KEY</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,334</td><td class="mono">const</td><td class="n">1</td><td><code>ZOOM_MIN</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,335</td><td class="mono">const</td><td class="n">1</td><td><code>ZOOM_MAX</code></td></tr>
+<tr><td class="n">5</td><td class="mono">10,337</td><td class="mono">function</td><td class="n">3</td><td><code>zoomBy</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,208</td><td class="mono">const</td><td class="n">16</td><td><code>UI_FONTS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,225</td><td class="mono">const</td><td class="n">12</td><td><code>TERM_FONTS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,241</td><td class="mono">const</td><td class="n">4</td><td><code>FONT_RETIRED</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,249</td><td class="mono">function</td><td class="n">6</td><td><code>fontOptionLabel</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,258</td><td class="mono">const</td><td class="n">1</td><td><code>TERM_SIZES</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,259</td><td class="mono">const</td><td class="n">7</td><td><code>TERM_WEIGHTS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,271</td><td class="mono">const</td><td class="n">1</td><td><code>EMOJI_FALLBACK</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,272</td><td class="mono">function</td><td class="n">6</td><td><code>withEmojiFallback</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,279</td><td class="mono">const</td><td class="n">4</td><td><code>FONT_SETS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,284</td><td class="mono">function</td><td class="n">13</td><td><code>currentFontId</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,300</td><td class="mono">function</td><td class="n">9</td><td><code>termSize</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,310</td><td class="mono">function</td><td class="n">9</td><td><code>termWeight</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,330</td><td class="mono">const</td><td class="n">1</td><td><code>CON_ROW_KEY</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,331</td><td class="mono">const</td><td class="n">1</td><td><code>CON_ROW_DEFAULT</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,333</td><td class="mono">const</td><td class="n">1</td><td><code>CON_ROW_LIMITS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,334</td><td class="mono">const</td><td class="n">1</td><td><code>CON_ROW_VAR</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,337</td><td class="mono">function</td><td class="n">10</td><td><code>conRowSpace</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,348</td><td class="mono">function</td><td class="n">5</td><td><code>clampConRow</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,356</td><td class="mono">function</td><td class="n">17</td><td><code>applyConRowSpace</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,376</td><td class="mono">function</td><td class="n">6</td><td><code>paintConRowSpace</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,384</td><td class="mono">function</td><td class="n">3</td><td><code>resetConRowSpace</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,389</td><td class="mono">function</td><td class="n">3</td><td><code>initConRowSpace</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,405</td><td class="mono">const</td><td class="n">5</td><td><code>TEXT_STYLES</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,410</td><td class="mono">const</td><td class="n">1</td><td><code>TEXT_COLOR_RE</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,414</td><td class="mono">function</td><td class="n">9</td><td><code>retireTextStyleSize</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,424</td><td class="mono">function</td><td class="n">9</td><td><code>textStyleColor</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,434</td><td class="mono">function</td><td class="n">10</td><td><code>textStyleSize</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,447</td><td class="mono">function</td><td class="n">4</td><td><code>resetTextStyle</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,458</td><td class="mono">const</td><td class="n">1</td><td><code>CONTRAST_KEY</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,461</td><td class="mono">const</td><td class="n">1</td><td><code>CONTRAST_FLAT</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,462</td><td class="mono">const</td><td class="n">11</td><td><code>CONTRAST_MAX</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,474</td><td class="mono">function</td><td class="n">3</td><td><code>contrastRgb</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,478</td><td class="mono">function</td><td class="n">3</td><td><code>contrastColor</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,490</td><td class="mono">const</td><td class="n">1</td><td><code>CONTRAST_PATH_FLOOR</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,491</td><td class="mono">const</td><td class="n">1</td><td><code>CONTRAST_PATH_INK</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,493</td><td class="mono">function</td><td class="n">4</td><td><code>contrastLinear</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,498</td><td class="mono">function</td><td class="n">3</td><td><code>contrastLuminance</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,502</td><td class="mono">function</td><td class="n">5</td><td><code>contrastRatio</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,508</td><td class="mono">function</td><td class="n">20</td><td><code>contrastPathInk</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,529</td><td class="mono">function</td><td class="n">9</td><td><code>contrastSetting</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,545</td><td class="mono">const</td><td class="n">1</td><td><code>ADDBAR_KEY</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,546</td><td class="mono">const</td><td class="n">1</td><td><code>ADDBAR_DEFAULT</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,547</td><td class="mono">function</td><td class="n">13</td><td><code>addBarColors</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,561</td><td class="mono">function</td><td class="n">9</td><td><code>addBarBrightnessSetting</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,575</td><td class="mono">const</td><td class="n">1</td><td><code>ADDBAR_TOP_KEY</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,576</td><td class="mono">function</td><td class="n">9</td><td><code>addBarAtTop</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,589</td><td class="mono">function</td><td class="n">7</td><td><code>greyFlashOn</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,609</td><td class="mono">const</td><td class="n">1</td><td><code>CMD_LOOK_KEY</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,613</td><td class="mono">const</td><td class="n">1</td><td><code>CMD_LOOK_DEFAULTS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,614</td><td class="mono">const</td><td class="n">1</td><td><code>CMD_LOOK_UNITS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,615</td><td class="mono">const</td><td class="n">9</td><td><code>CMD_LOOK_LIMITS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,624</td><td class="mono">const</td><td class="n">9</td><td><code>CMD_LOOK_VARS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,635</td><td class="mono">const</td><td class="n">9</td><td><code>CMD_LOOK_IDS</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,645</td><td class="mono">function</td><td class="n">16</td><td><code>cmdLook</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,663</td><td class="mono">let</td><td class="n">1</td><td><code>cmdLookState</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,667</td><td class="mono">function</td><td class="n">27</td><td><code>applyCommandCardLook</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,697</td><td class="mono">function</td><td class="n">7</td><td><code>paintCommandCardLook</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,709</td><td class="mono">function</td><td class="n">7</td><td><code>repaintCommandFolds</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,718</td><td class="mono">function</td><td class="n">3</td><td><code>resetCommandCardLook</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,723</td><td class="mono">function</td><td class="n">3</td><td><code>initCommandCardLook</code></td></tr>
+<tr><td class="n">6</td><td class="mono">11,808</td><td class="mono">const</td><td class="n">1</td><td><code>CMD_LOOK_ROWS</code></td></tr>
+</tbody></table></div>
+
+<footer>Built for queue row 1440 in the turnover tree <code>20261222_1206_KEY-741984_landModuleMap</code>, 2026-12-22. Measured against <code>e03f9ae3</code>, the same tree as <code>origin/main</code> at <code>fc11f167</code>. The page is self-contained: no request leaves it, no script runs in it.</footer>
+</main></body></html>
