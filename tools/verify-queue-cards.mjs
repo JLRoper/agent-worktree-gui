@@ -6,8 +6,9 @@
 //
 //   1. a panel of its own (tools/panel-testkit.mjs: throwaway data directory, a scanned repo, a free port) with a
 //      SEEDED queue file written straight to disk - a stale running task with two agents, a queued task whose files
-//      clash with a LIVE running holder (a run seeded into the job store, because the lane rule reads liveness and
-//      not the state word), a parked task with no owner (the record that used to paint "unowned") and a done one;
+//      clash with a LIVE running holder (a run seeded into the job store behind a two-route STUB GATEWAY: the lane
+//      rule reads liveness, and a restored run reads `unknown` until a gateway answers for it), a parked task with
+//      no owner (the record that used to paint "unowned") and a done one;
 //   2. the real pane in headless Chromium, at 1280 then 340 wide: every row renders as a card (a surface, a
 //      non-zero border-radius, a visible gap to the next card), the presses sit in the main row's top-right corner
 //      beside the body, and every fact the row carries is still on it - the head (#id, title, state mark), one
@@ -23,6 +24,7 @@
 // card surface, no body wrapper and an owner label that says "unowned" when the task has no owner. The red run is
 // quoted in the commit and the PR — see the landing note.
 import { execSync, spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -91,7 +93,12 @@ const TASKS = [
     startedAt: at,
     thread: "seed-thread-before",
     threads: ["seed-thread-before", "seed-thread-live"],
-    worktree: "C:/dev/agent-worktree-gui/.worktrees/queue-cards-seed",
+    // FILLED BY THE SANDBOX BELOW, because the folder has to be a real directory. A row whose tree is not on disk
+    // loses its binding on the panel's own pass (`worktree: null`, lib/queue-prune.js:112, which is why the path is
+    // kept in prose), and a card with no tree draws no `tree ...` line in its fold and no project on its agent line -
+    // both are what this gate pins, so a path that does not exist would fail them for the seed's reason and not the
+    // product's. `C:/dev/agent-worktree-gui/.worktrees/queue-cards-seed` was such a path.
+    worktree: "",
     files: ["public/assistant.js", "public/queue.css", "tools/verify-queue-cards.mjs", "test/assistant-queue-ui.test.js", "package.json"],
     attempts: 2,
   },
@@ -148,20 +155,60 @@ const TASKS = [
 
 let panel = null;
 let liveBrowser = null;
+let stub = null;
 try {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-cards-"));
   const repos = path.join(dir, "repos");
-  mkdirSync(repos, { recursive: true });
+  const seedTree = slash(path.join(dir, "trees", "agent-worktree-gui", ".worktrees", "queue-cards-seed"));
+  const cwdDir = path.join(dir, "panel-cwd");
+  for (const d of [repos, seedTree, cwdDir]) mkdirSync(d, { recursive: true });
+  // The seed's one tree, now a directory the panel's own read finds (lib/queue-prune.js `treeDirectoryExists` stats
+  // it). Forward slashes because the path is printed by the card and read by a check against `agent-worktree-gui/`.
+  TASKS[0].worktree = seedTree;
 
   const liveBefore = listenersOn(7331);
   const port = await freePort();
   ok("the sandbox port is not the live one", port !== 7331, `port ${port}`);
   note(`temp root ${dir}`);
 
-  // THE LIVE HOLDER'S RUN. A queued row is skipped only by a row a LIVE job is working (lib/spawn-check.js
-  // `liveRowHolders`), so task 5's run has to exist in the job store. The store is read at boot, the sandbox's
-  // gateway is a dead port, and the boot reconcile skips a restored run it cannot ask about ("a restored turn stays
-  // live and pending") - so one record, written before the panel starts, reads LIVE for the whole gate.
+  // THE STUB GATEWAY, and why this gate needs one (queue row 1412, the same shape row 1404 built next door). Task
+  // 5's run has to be LIVE for the lane rule to skip task 2, and a run restored from the job store no longer reads
+  // `running` on its own: it comes back `unknown` (lib/jobs/restore.js:68, queue row 1207) and only
+  // `reconcileRestored()` moves it, by asking the gateway about the run. A dead port leaves it `unknown` for ever,
+  // which is exactly what this sandbox had: task 5 drew STALE and task 2 drew no SKIP, so two pins failed for the
+  // fixture's reason. Two routes: `/v1/capabilities`, the boot probe that decides the reconcile runs at all, and the
+  // run's own endpoint (its events stream stays open, so the re-attached card watches instead of polling). Nothing
+  // here can wake a model.
+  const stubPort = await freePort();
+  const stubUrl = `http://127.0.0.1:${stubPort}`;
+  const HOLDER_RUN = "seed-run-holder";
+  const HOLDER_THREAD = "seed-thread-holder";
+  const streams = new Set();
+  stub = createServer((req, res) => {
+    const url = String(req.url || "").split("?")[0];
+    const answer = (body) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (url === "/v1/capabilities") {
+      return answer({ version: "stub-gateway", features: { run_submission: true, run_events_sse: true, run_steer: true, run_stop: true, run_approval_response: true, model_options: false } });
+    }
+    if (url === `/v1/runs/${HOLDER_RUN}`) return answer({ id: HOLDER_RUN, status: "running", thread: HOLDER_THREAD, started_at: at });
+    if (url === `/v1/runs/${HOLDER_RUN}/events`) {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+      res.write(`: the stub gateway holds run ${HOLDER_RUN}\n\n`);
+      streams.add(res);
+      req.on("close", () => streams.delete(res));
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: `the stub gateway has no route ${url}` }));
+  });
+  await new Promise((resolve) => stub.listen(stubPort, "127.0.0.1", resolve));
+
+  // THE LIVE HOLDER'S RUN. A queued row is skipped only by a row a LIVE job is working (lib/queue-read.js
+  // `liveRowHolders`), so task 5's run has to exist in the job store. The store is read at boot, the boot reconcile
+  // asks the stub about this run, and the answer is `running`, so the card is re-attached LIVE for the whole gate.
   const jobsFile = path.join(dir, "logs", "jobs.json");
   mkdirSync(path.dirname(jobsFile), { recursive: true });
   writeFileSync(
@@ -172,11 +219,11 @@ try {
         jobs: [
           {
             id: "hold0001",
-            runId: "seed-run-holder",
-            thread: "seed-thread-holder",
+            runId: HOLDER_RUN,
+            thread: HOLDER_THREAD,
             turn: 0,
             prompt: "seed: hold the lane on the split sheets",
-            cwd: path.join(dir, "panel-cwd"),
+            cwd: cwdDir,
             worktreePath: path.join(dir, "holder-tree"),
             status: "running",
             startedAt: at,
@@ -203,12 +250,13 @@ try {
         midSeconds: 8,
         threads: 1,
         scanMode: "all",
-        defaultCwd: path.join(dir, "panel-cwd"),
+        defaultCwd: cwdDir,
         projectsCacheFile: path.join(dir, "logs", "projects.json"),
         // The seeded store above, named explicitly so the gate does not lean on the sandbox layout rule.
         jobsFile,
-        // A dead port and a switched-off sentry: this gate is a store and a pane, and nothing here may wake a model.
-        apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
+        // The stub gateway above, which is what makes the restored run read `running` instead of `unknown`. The
+        // sentry stays switched off: this gate is a store and a pane, and nothing here may wake a model.
+        apiServer: { url: stubUrl, key: "sandbox-key" },
         assistant: { enabled: false, autonomy: "draft", seconds: 3600, maxWakesPerHour: 0 },
       },
       null,
@@ -253,6 +301,16 @@ try {
   note(`panel ${base} (live board 7331 untouched: ${liveBefore} listener(s) before)`);
   ok("the sandbox is bound on its own port", listenersOn(port) >= 1, `${listenersOn(port)} listener(s) on :${port}`);
 
+  // THE HOLDER IS LIVE BEFORE ANYTHING IS MEASURED. The boot probe and the reconcile run on their own clock, a
+  // second or so after the port answers, so the gate waits for the store's own answer instead of assuming it: a row
+  // read while its run is still `unknown` is a row this fixture would call stale, and the SKIP it is here to prove
+  // would silently vanish (queue row 1412).
+  const live = await waitFor(async () => {
+    const jobs = (await (await fetch(`${base}/api/jobs`)).json()).jobs || [];
+    return jobs.some((j) => String(j.runId || "") === HOLDER_RUN && String(j.status) === "running");
+  }, { timeoutMs: 30_000, stepMs: 250, what: "the stub gateway's run to be re-attached as running" });
+  ok("the sandbox holds one LIVE run, so the queued row has a holder to be skipped by", Boolean(live), `run ${HOLDER_RUN}`);
+
   // The boot's branch-parents walk only logs a line when it HAS branches to learn, and an empty sandbox has none. The
   // route reads below are the liveness proof instead: a blocked event loop cannot answer them.
   note("the sandbox is answering its routes (no branch-parents line expected in an empty scan root)");
@@ -265,7 +323,15 @@ try {
   const queueFile = before?.file || "";
   ok("…and names a queue.json on disk", existsSync(queueFile), slash(queueFile));
   writeFileSync(queueFile, `${JSON.stringify({ version: 1, nextId: 6, tasks: TASKS }, null, 2)}\n`, "utf8");
-  const seeded = await view();
+  // THE 1 s WINDOW IS THE ROUTE'S OWN CONTRACT (server.js READ_CACHE_ROUTES: `/api/assistant/queue` answers once per
+  // 1000 ms, the polled-read cache of queue row 1287). A seed written and read back inside that window is answered
+  // from the build made before the write - measured here as an empty `tasks` list, which then failed three checks for
+  // the read's reason and none of them for the product's - so the gate waits for the read to catch up instead of
+  // racing it. The receipt is the view's own two facts: five rows, and the seed's own ids.
+  const seeded = await waitFor(async () => {
+    const q = await view();
+    return q && Array.isArray(q.tasks) && q.tasks.length === 5 ? q : null;
+  }, { timeoutMs: 20_000, stepMs: 250, what: "the route to read the seeded file back" });
   check("the route reads the seed: five tasks, one running pair, every other state once", seeded?.tasks?.map((t) => [t.id, t.state]), [[1, "running"], [2, "queued"], [3, "parked"], [4, "done"], [5, "running"]]);
   ok("…the first running task is stale (no live run behind its threads), so the row has a note to draw", seeded?.tasks?.find((t) => t.id === 1)?.stale === true, String(seeded?.tasks?.find((t) => t.id === 1)?.staleWhy || ""));
   ok("…the second running task is LIVE, its run answered by the seeded store", seeded?.tasks?.find((t) => t.id === 5)?.stale !== true, String(seeded?.tasks?.find((t) => t.id === 5)?.staleWhy || "(live)"));
@@ -375,6 +441,7 @@ try {
               })),
               mainLast: el.querySelector(".as-task-main")?.lastElementChild === actions,
               cardEndsWith: !el.lastElementChild ? "" : el.lastElementChild === more ? "more" : el.lastElementChild === actions ? "actions" : el.lastElementChild.className,
+              bodyEndsWith: !body || !body.lastElementChild ? "" : body.lastElementChild === more ? "more" : body.lastElementChild.className,
               actionsGapToTop: act ? r2(act.top - box.top) : null,
               actionsGapToRight: act ? r2(box.right - act.right) : null,
               actionsGapToBottom: act ? r2(box.bottom - act.bottom) : null,
@@ -427,16 +494,20 @@ try {
     const gaps = wide.rows.slice(1).map((r, i) => Math.round((r.top - wide.rows[i].bottom) * 10) / 10);
     ok("…and a visible gap between consecutive cards", gaps.every((g) => g >= 4), JSON.stringify(gaps));
 
-    // the actions column: the main row's last child, top-right, and the card ends with its fold -----------------
-    // `48f484e4`: `.as-task-main` is a flex row of the body and the presses, and a card that carries a tree or a
-    // file list ends with its `tree · files` disclosure. So the presses are asserted where they now live - last in
-    // the main row, level with the head, right of the body - and the card's own last child is asserted to be the
-    // fold when there is one (and the main row when the row has nothing to fold), so an actions row that drifts back
-    // to the card's bottom edge, or a fold that disappears from under it, fails rather than passes.
+    // the actions column: the main row's last child, top-right, and the card's fold the body's last row -----------
+    // `48f484e4`: `.as-task-main` is a flex row of the body and the presses, so the presses are asserted where they
+    // live - last in the main row, level with the head, right of the body - and never as the card's own last row,
+    // which stays the main row. `7e4603aa` (queue row 1009, 2.11.8) then moved the `reason · tree · files` disclosure
+    // off the meta line and onto the BODY's last child, after the facts, the filed-by line, the note and the reattach
+    // note, so "the card ends with its fold" stopped being true: the fold is the body's last row, inside the main row.
+    // The pin now says that - the actions row still cannot drift back to the card's bottom edge, and a fold that
+    // disappears from the body's end still fails - and it asserts both halves against the DOM the card draws today.
     ok(
-      "the actions row is the main row's last child, never the card's, which ends with its fold",
-      wide.rows.every((r) => r.mainLast && (r.fold ? r.cardEndsWith === "more" : r.cardEndsWith === "as-task-main")),
-      JSON.stringify(wide.rows.map((r) => [r.mainLast, r.cardEndsWith, r.fold ? r.fold.summary : "no fold"])),
+      "the actions row is the main row's last child, and the card's fold is the body's last row",
+      wide.rows.every(
+        (r) => r.mainLast && r.cardEndsWith === "as-task-main" && (r.fold ? r.bodyEndsWith === "more" : r.bodyEndsWith !== "more"),
+      ),
+      JSON.stringify(wide.rows.map((r) => [r.mainLast, r.cardEndsWith, r.bodyEndsWith, r.fold ? r.fold.summary : "no fold"])),
     );
     ok(
       "…and sits in the card's top-right corner",
@@ -496,7 +567,11 @@ try {
       !/package\.json/.test(foldBody) && wide.rows.every((r) => r.fold === null || r.fold.open === false),
       JSON.stringify({ files: foldBody.match(/files [^·]*/)?.[0], closed: wide.rows.map((r) => r.fold?.open ?? "no fold") }),
     );
-    ok("the running row says STALE with its why", /^STALE — that thread has no live run/.test(wide.rows[0]?.note || ""), wide.rows[0]?.note);
+    // THE ROW'S SEPARATOR IS A PLAIN HYPHEN (public/board/queue-detail.js:517, `STALE - ${t.staleWhy}`), while the
+    // sentence that follows still carries the server's own em dash and the SKIPPED note still leads with one
+    // (public/board/queue-detail.js:519). The pin spelled the separator as an em dash and could never pass against
+    // the product; it now reads the character the row prints, and the words after it are unchanged.
+    ok("the running row says STALE with its why", /^STALE - that thread has no live run/.test(wide.rows[0]?.note || ""), wide.rows[0]?.note);
     ok("the live holder row draws no stale or skipped note", !wide.rows[1]?.note, wide.rows[1]?.note || "(none)");
     ok("the queued row says SKIPPED with the clash", /^SKIPPED — files in use by #5/.test(wide.rows[2]?.note || ""), wide.rows[2]?.note);
     ok("the parked row says parked with its reason", /^parked — waiting on the DBA's verify$/.test(wide.rows[3]?.note || ""), wide.rows[3]?.note);
@@ -572,6 +647,17 @@ try {
   if (panel) {
     if (process.env.VERIFY_KEEP === "1") console.log(`VERIFY_KEEP=1 — leaving ${panel.dir} in place`);
     else await panel.stop();
+  }
+  if (stub) {
+    // The events stream is held open for the run's life, so the sockets are cut before the server is closed: a
+    // `close()` that only stops listening would leave this process alive holding them.
+    try {
+      stub.closeAllConnections?.();
+      stub.close();
+    } catch {
+      /* already down */
+    }
+    stub = null;
   }
   clearTimeout(watchdog);
 }

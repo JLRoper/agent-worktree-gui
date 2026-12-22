@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The queue-cards gate's red ten, judged one by one</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1140px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  .note.bad{ border-left-color:var(--bad); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  .tag{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid var(--rule); color:var(--muted); }
+  .tag.pin{ border-color:#5b4a86; color:var(--accent); }
+  .tag.fix{ border-color:#5c4a24; color:var(--warn); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The queue-cards gate's red ten, judged one by one</h1>
+<p class="sub">agent-worktree-gui <b>3.43.54</b>, measured at <code>origin/main</code> <code>86938187</code> on 2026-12-22, in the
+turnover tree <code>20261222_0543_KEY-741984_queueCardsGate</code>. The subject is
+<code>tools/verify-queue-cards.mjs</code> and the checks it had red on the clean tip.</p>
+
+<div class="cards">
+  <div class="card"><b>10 <span class="muted">of 48</span></b><span>checks red on the clean tip, exit 1</span></div>
+  <div class="card"><b>8</b><span>checks red from a dead fixture, in four causes - repaired, not re-pinned</span></div>
+  <div class="card"><b>2</b><span>pins stale against a behaviour a later landing changed - re-measured</span></div>
+  <div class="card"><b>0</b><span>product defects found: nothing this gate pins had moved away from it</span></div>
+  <div class="card"><b>49 / 0</b><span>checks after, exit 0, three consecutive runs</span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> No check was deleted and none was loosened into a tautology: every one of the ten is still named in the
+output and still measures the product. Eight of them failed for one of four fixture reasons, not for the product: the
+sandbox answered a seed written inside the queue route's own 1 s read window, its one seeded tree was a path that does
+not exist on disk (so the panel cleared the binding, as it is supposed to), and its live holder's run read
+<code>unknown</code> because the sandbox pointed at a dead gateway port - which then also removed the SKIP the gate exists
+to prove. The other two were pins that a later landing made stale: the card's fold moved from the card's last row to the
+body's last row, and the STALE note's separator is a plain hyphen. Both are re-pinned to what the product now draws, with
+the commit that moved them named in the code beside the pin.
+</div>
+
+<h2>1. The ten, as they read on the clean tip</h2>
+<p>Run as <code>node tools/verify-queue-cards.mjs</code> from the tree, which was 0 commits ahead and 0 behind
+<code>origin/main</code> at the time, so this is the landed tip and not a drifted branch. The gate prints a long dash
+before a failure's receipt; it is shown as a hyphen here, so this page carries no long dash.</p>
+<pre>FAIL  the route reads the seed: five tasks, one running pair, every other state once
+        got  []
+        want [[1,"running"],[2,"queued"],[3,"parked"],[4,"done"],[5,"running"]]
+FAIL  ...the first running task is stale (no live run behind its threads), so the row has a note to draw
+FAIL  ...the queued task is skipped against the live holder, so the row has its reason - (none)
+FAIL  the actions row is the main row's last child, never the card's, which ends with its fold - [[true,"as-task-main","tree / files / attempts / detail"], ...
+FAIL  one sub-row per agent, leading with project:branch
+        got  [["seed-thread-before","seed-thread-live"],["seed-thread-holder"],...]
+        want [["agent-worktree-gui:seed-thread-before","agent-worktree-gui:seed-thread-live"],...]
+FAIL  the meta line carries no project word, and the tree and the files live in the fold - {"meta":"","summary":"tree / files / attempts / detail","body":"files public/assistant.js, ..."}
+FAIL  ...and the fold's tree line is where the project is named - files public/assistant.js, ...
+FAIL  the running row says STALE with its why - STALE - that thread has no live run ...
+FAIL  the live holder row draws no stale or skipped note - STALE - run seed-run-holder ended unknown 09:00 on thread seed-thread-holderRequeue
+FAIL  the queued row says SKIPPED with the clash
+
+48 checks, 10 failed
+RESULT: FAIL</pre>
+
+<h2>2. Each one, judged</h2>
+<table>
+<tr><th>#</th><th>check</th><th>verdict</th><th>why, with the line that carries it</th><th>what it measures now</th></tr>
+<tr>
+  <td class="n">1</td>
+  <td><code>the route reads the seed</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td><code>/api/assistant/queue</code> answers once per 1000 ms (<code>server.js:1383</code>, the polled-read cache of
+  queue row 1287). The gate wrote the seed and read it back inside that window, so it was answered from the build made
+  before the write: an empty <code>tasks</code> list.</td>
+  <td>the route's read once it has caught up: <code>waitFor</code> on the view carrying five tasks, then the seed's own
+  ids and states.</td>
+</tr>
+<tr>
+  <td class="n">2</td>
+  <td><code>...the first running task is stale</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>Inherited 1's empty read: with no rows in the view there is no row to be stale. The product's verdict is unchanged
+  - task 1 names no run id and has no live job, so it is stale (<code>lib/assistant/queue-read.js</code>, the guessing
+  fallback).</td>
+  <td>row #1's own <code>stale</code> and its <code>staleWhy</code> sentence, read after the view catches up.</td>
+</tr>
+<tr>
+  <td class="n">3</td>
+  <td><code>...the queued task is skipped against the live holder</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>Inherited 1, and the deeper half of 9: a queued row is skipped only by a row a <b>live</b> job is working
+  (<code>lib/assistant/queue-read.js:193</code>, landed by queue row 693). This sandbox had no live holder at all.</td>
+  <td>the SKIP derived from the live holder: <code>files in use by #5</code>, and the stale row (#1) named by no skip.</td>
+</tr>
+<tr>
+  <td class="n">4</td>
+  <td><code>the actions row is the main row's last child, never the card's, which ends with its fold</code></td>
+  <td><span class="tag pin">stale pin</span></td>
+  <td><code>7e4603aa</code> (queue row 1009, 2.11.8, PR #1165) moved the reason/tree/files/attempts/detail disclosure
+  off the meta line onto the <b>body's</b> last child, after the facts, the filed-by line, the note and the reattach note.
+  The card's last child is now always <code>.as-task-main</code> (<code>public/board/queue-detail.js:611-624</code>), so
+  "the card ends with its fold" stopped being true.</td>
+  <td>both halves the card actually draws: the presses are the main row's last child and never the card's, and a row
+  with a fold has that fold as the body's last row.</td>
+</tr>
+<tr>
+  <td class="n">5</td>
+  <td><code>one sub-row per agent, leading with project:branch</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>The seed named a folder under a <code>dev</code> drive that does not exist on this host
+  (<code>agent-worktree-gui/.worktrees/queue-cards-seed</code>, no such directory).
+  A row whose tree is not a directory on disk loses that binding on the panel's own pass
+  (<code>worktree: null</code>, <code>lib/queue-prune.js:112</code>, <code>treeDirectoryExists</code> at
+  <code>lib/queue-prune.js:47</code>). With no tree the card has no project to derive
+  (<code>public/board/queue-row.js:518</code>) and falls back to the bare thread by design.</td>
+  <td>the seed's tree is now a real directory under the sandbox, so the line reads
+  <code>agent-worktree-gui:seed-thread-before</code> and <code>agent-worktree-gui:seed-thread-live</code>.</td>
+</tr>
+<tr>
+  <td class="n">6</td>
+  <td><code>the meta line carries no project word, and the tree and the files live in the fold</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>Same cleared binding as 5: the fold draws its <code>tree ...</code> line only when the row still carries a
+  worktree (<code>public/board/queue-detail.js:490-502</code>). The files, attempts and detail were all there; the tree
+  was the only missing line.</td>
+  <td>the fold's own body: <code>tree &lt;the sandbox's agent-worktree-gui/.worktrees/queue-cards-seed&gt;</code>,
+  the four-file list with its ellipsis, the attempts and the detail.</td>
+</tr>
+<tr>
+  <td class="n">7</td>
+  <td><code>...and the fold's tree line is where the project is named</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>Same cause as 6 - it reads the tree line 6 reads. Not a second fault.</td>
+  <td><code>tree .*agent-worktree-gui/</code> in the fold body.</td>
+</tr>
+<tr>
+  <td class="n">8</td>
+  <td><code>the running row says STALE with its why</code></td>
+  <td><span class="tag pin">stale pin</span></td>
+  <td>The pin spelled the row's separator as a long dash. The row prints
+  <code>STALE - ${t.staleWhy}</code> (<code>public/board/queue-detail.js:517</code>), and the sentence that follows
+  keeps the server's own long dash. The SKIPPED note still leads with one (<code>public/board/queue-detail.js:519</code>),
+  so the two notes are not interchangeable and the pin now says which is which.</td>
+  <td><code>/^STALE - that thread has no live run/</code> - the character the row prints, the words unchanged.</td>
+</tr>
+<tr>
+  <td class="n">9</td>
+  <td><code>the live holder row draws no stale or skipped note</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>The run came back <code>unknown</code>: a restored live run is stamped unknown at load
+  (<code>lib/jobs/restore.js:68</code>, queue row 1207) and only <code>reconcileRestored()</code> moves it, by asking
+  the gateway. The sandbox's gateway was <code>http://127.0.0.1:9</code>, a dead port, so the row read
+  <code>STALE - run seed-run-holder ended unknown 09:00</code> for the whole run.</td>
+  <td>a two-route stub gateway answers <code>/v1/capabilities</code> and the run's own endpoint, the store re-attaches
+  the run as <code>running</code>, and #5 draws no note at all.</td>
+</tr>
+<tr>
+  <td class="n">10</td>
+  <td><code>the queued row says SKIPPED with the clash</code></td>
+  <td><span class="tag fix">fixture</span></td>
+  <td>Same dead holder as 9: with no live run there is nothing to skip behind, so the note was empty. The SKIP is
+  derived from the row's own rule (<code>lib/assistant/queue-read.js:193</code>) and is never written into the seed -
+  the seed carries files and states only.</td>
+  <td><code>SKIPPED - files in use by #5 (job seed-run-holder on thread seed-thread-holder, running) - #2 also claims
+  public/assistant.js ...</code>, at a glance and in <code>title=</code>.</td>
+</tr>
+</table>
+
+<h2>3. The fixture repair</h2>
+<h3>The stub gateway (the same shape row 1404 built next door)</h3>
+<p>The gate now starts a two-route HTTP server before the panel: <code>/v1/capabilities</code>, the boot probe that
+decides the reconcile runs at all, and <code>/v1/runs/seed-run-holder</code>, which answers
+<code>running</code>. Its events stream is held open so the re-attached card watches instead of polling, and nothing in
+the sandbox can wake a model. The config's <code>apiServer</code> points at it. The job store record is written before
+the panel boots, exactly as before; what changed is that the panel can now ask about it.</p>
+<h3>The seeded tree is a real directory</h3>
+<p><code>TASKS[0].worktree</code> is filled by the sandbox with
+<code>&lt;temp&gt;/trees/agent-worktree-gui/.worktrees/queue-cards-seed</code>, created with <code>mkdirSync</code>.
+Forward slashes, because the card prints the path and a check reads <code>agent-worktree-gui/</code> in it. The path
+still sits under <code>agent-worktree-gui</code> so the project name is derived the same way a real tree's is, and it
+stays outside the scanned root so it draws no board row.</p>
+<h3>The read waits for the route</h3>
+<p>The seed is written, then the gate waits for <code>/api/assistant/queue</code> to answer the five rows before it
+measures anything. That is the route's own 1000 ms contract (<code>server.js:1383</code>), not a guess at a sleep.</p>
+<h3>The holder is live before the first check</h3>
+<p>One added check, and it is the fixture's own precondition: the gate waits for <code>/api/jobs</code> to report
+<code>seed-run-holder</code> as <code>running</code> and asserts it. That is why the run now answers 49 checks rather
+than 48. It is a new fact, not a replacement for any old one.</p>
+
+<h2>4. Why ten and not the seven the row named</h2>
+<p>Row 1412 was filed at 09:46Z off row 1404's worker reading of the same gate. Two landings reached main after that:
+<code>bab79e6a</code> (row 1413, the frame a route just wrote) and <code>a128327e</code> (3.43.54) at 10:30Z, plus the
+changelog render <code>86938187</code> at 10:34Z. A run of the unmodified gate at that tip is the 48/10 quoted above,
+so the row's "7" is a count from an earlier main and the three extra are the same read-window fault seen from more
+checks once the seed answered at all. The count was never the subject; the ten names are, and each is judged above.</p>
+
+<h2>5. What was not done</h2>
+<ul>
+  <li><b>No check was removed, renamed away or weakened.</b> Four of the ten were repaired in the fixture, two were
+  re-pinned to the DOM and text the product prints, and the receipts are in the code beside each pin
+  (<code>7e4603aa</code>, <code>public/board/queue-detail.js:517</code>).</li>
+  <li><b>No product file was touched.</b> This landing writes one file, <code>tools/verify-queue-cards.mjs</code>. The
+  four fixture causes are all in the sandbox the gate builds, not in the panel.</li>
+  <li><b>No wave.</b> No <code>w16</code> exists and this row does not create one, as the row said.</li>
+  <li><b>Not measured, and said rather than implied:</b> the gate still does not pin what a holder whose run is
+  <code>unknown</code> draws (restored, not yet answered for). The product deliberately does not skip behind it, and
+  9/10 now measure the answered case instead. Row 1404's report records the same omission for the queue UI gate.</li>
+</ul>
+
+<h2>6. The gates run</h2>
+<pre>node tools/verify-queue-cards.mjs
+  49 checks, 0 failed
+  RESULT: PASS  QUEUE-CARDS-OK          (three consecutive runs, same answer)
+
+npm run test:changed
+  absolute-paths: clean - 3937 tracked files, none new
+  css-split origin: green - 21 sheets, 0 unexplained, 0 lost
+  1 changed file against origin/main: tools/verify-queue-cards.mjs
+  no test names or imports it - a sentence, not a pass: this gate IS the test for that file
+
+npm run verify:row-chips
+  178 checks, 0 failed</pre>
+
+<p class="muted">Measured at agent-worktree-gui 3.43.54, origin/main <code>86938187</code>, 2026-12-22, in
+<code>20261222_0543_KEY-741984_queueCardsGate</code>. This page is frozen at that version: a later main is a new
+measurement, never an edit to this one.</p>
+
+</main>
+</body>
+</html>
