@@ -37,22 +37,24 @@
 <main>
 
 <h1>A released turnover branch: marked where the record is read, kept for its children, and said once</h1>
-<p class="sub">agent-worktree-gui, queue row 1390, measured in the <b>3.43.51</b> tree this landing is built from. The store
-it read is the panel's own <code>config.json</code> on this machine, at its state folder's recorded tips, at 2026-12-22
-10:18 UTC. Every count below was taken in this run; section 7 names the commands, and section 8 says what was not run.</p>
+<p class="sub">agent-worktree-gui, queue row 1390. The work started in the <b>3.43.51</b> tree and the landing is built on
+<b>3.43.55</b>; every figure below was re-taken on that landing tree at 2026-12-22 10:46 UTC, from the panel's own
+<code>config.json</code> on this machine and that state folder's recorded tips. The store moves as this project cuts
+containers, which is why the page names its instant: it counted 171 names when the table below was taken. Section 7 names
+the commands, and section 8 says what was not run.</p>
 
 <div class="cards">
-  <div class="card"><b>100 of 170</b><span>turnover names in this project's store that resolve nowhere</span></div>
+  <div class="card"><b>100 of 171</b><span>turnover names in this project's store that resolve nowhere</span></div>
   <div class="card"><b>94 released</b><span>a merged pull request at the recorded tip; stamped and kept</span></div>
   <div class="card"><b>6 left absent</b><span>the name matches a merge whose head is another commit, so nothing is claimed</span></div>
-  <div class="card"><b>29,281 &rarr; 13,903</b><span>the characters a reader pays for (bar text + chip title)</span></div>
+  <div class="card"><b>29,332 &rarr; 13,954</b><span>the characters a reader pays for (bar text + chip title)</span></div>
 </div>
 
 <h2>1. What the row measured, and what the store says today</h2>
 
 <p>In this repository a turnover branch is what merges into main, and the host deletes a merged pull request's head. So
 the project's <code>turnoverBranches</code> list keeps name after name whose branch git answers nothing for. The row's own
-measurement was 100 of 154 names; the store today names 170 entries, of which 100 resolve nowhere and 70 resolve (all 70
+measurement was 100 of 154 names; the store today names 171 entries, of which 100 resolve nowhere and 71 resolve (all 71
 are offered to a cut, none is released).</p>
 
 <p>Those 100 names cannot be dropped. A name in that list is the record a child tree hangs under: the panel's parent
@@ -118,6 +120,10 @@ under <code>backups/</code>, writes tmp+rename, and reads the FILE back: 94 stam
 released entries. From the landing on, the panel earns the same stamps on its own read, so the tool is for the store the
 running build has already read into memory, not a second writer that has to be run again.</p>
 
+<div class="note warnbox">
+<p><b>The store was written twice, and the first write was wiped.</b> Between 10:18 and 10:46 UTC another tree cut a container in this project, and the panel running here (an older build, 3.43.36) rewrote its <code>config.json</code> row from its own copy and dropped the 94 stamps with it: the re-measure at 10:46 read 71 offered names instead of 70 and 0 released. That is exactly the drift this change removes - the carry-over in <code>setProjectTurnover</code> keeps a stamp a save does not mention, and from the landing on the panel earns and keeps them itself - but a build that predates both cannot be talked to. The stamps were applied again at 10:46 (backups <code>config.json.20261222-0517</code> and <code>-0546</code>), the file was read back at 94, and the numbers below are that second, verified state.</p>
+</div>
+
 <h2>4. The six names that were left absent</h2>
 
 <p>94 of the 100 are stamped. The other six are left exactly as they were, with the sentence they had, because the
@@ -147,13 +153,13 @@ branch. The status line says the count once (<code>:1029</code>), and the chip's
 <table>
   <thead><tr><th>surface</th><th class="num">before (100 absent)</th><th class="num">after (6 absent, 94 released)</th><th>what moved</th></tr></thead>
   <tbody>
-    <tr><td>bar text, folded</td><td class="num">874</td><td class="num">7,319</td><td>94 one-line rows replace <code>100 gone &#9656;</code>; the names are now drawn instead of hidden</td></tr>
-    <tr><td>bar text, gone table open</td><td class="num">8,091</td><td class="num">7,818</td><td>6 table rows instead of 100, and no verdict sentence for any of them</td></tr>
-    <tr><td>bar html, folded</td><td class="num">79,901</td><td class="num">143,769</td><td>94 rows; the open state's 190,594 is gone</td></tr>
-    <tr><td>bar html, table open</td><td class="num">190,594</td><td class="num">150,842</td><td>the 100-row table with a 300-character title per row collapses to 6</td></tr>
-    <tr><td>chip title (the sentences)</td><td class="num">28,407</td><td class="num">6,584</td><td>&minus;21,823 characters: 100 explanations become one count line</td></tr>
-    <tr><td>chip html</td><td class="num">43,309</td><td class="num">18,101</td><td>&minus;25,208: the title is inside the chip's markup</td></tr>
-    <tr><td><b>bar text + chip title</b></td><td class="num"><b>29,281</b></td><td class="num"><b>13,903</b></td><td><b>&minus;15,378, 53 percent of what a reader pays for</b></td></tr>
+    <tr><td>bar text, folded</td><td class="num">876</td><td class="num">7,321</td><td>94 one-line rows replace <code>100 gone &#9656;</code>; the names are now drawn instead of hidden</td></tr>
+    <tr><td>bar text, gone table open</td><td class="num">8,093</td><td class="num">7,820</td><td>6 table rows instead of 100, and no verdict sentence for any of them</td></tr>
+    <tr><td>bar html, folded</td><td class="num">80,982</td><td class="num">144,850</td><td>94 rows; the open state's 191,675 is gone</td></tr>
+    <tr><td>bar html, table open</td><td class="num">191,675</td><td class="num">151,923</td><td>the 100-row table with a 300-character title per row collapses to 6</td></tr>
+    <tr><td>chip title (the sentences)</td><td class="num">28,456</td><td class="num">6,633</td><td>&minus;21,823 characters: 100 explanations become one count line</td></tr>
+    <tr><td>chip html</td><td class="num">43,407</td><td class="num">18,199</td><td>&minus;25,208: the title is inside the chip's markup</td></tr>
+    <tr><td><b>bar text + chip title</b></td><td class="num"><b>29,332</b></td><td class="num"><b>13,954</b></td><td><b>&minus;15,378, 53 percent of what a reader pays for</b></td></tr>
   </tbody>
 </table>
 
@@ -172,7 +178,7 @@ with its verdict sentences) no longer exists for these names. What a reader pays
 <p>The row 1383 tool, <code>tools/measure-turnover-bar.mjs</code>, measures a page source against saved state and read snapshots. This row's tool reads the store itself and derives both sides from it, which is what makes the same command answer before and after the stamps were written.</p>
 
 <p>The status line after the change reads, on this project:
-<code>agent-worktree-gui: 70 turnover branches, 30 keyed, 40 unkeyed; 6 no longer resolve; 94 released</code>.</p>
+<code>agent-worktree-gui: 71 turnover branches, 30 keyed, 41 unkeyed; 6 no longer resolve; 94 released</code>.</p>
 
 <h2>6. The child trees: still hanging under their released container</h2>
 
