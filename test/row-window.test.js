@@ -133,6 +133,9 @@ class El {
   // table starts wherever the fixture puts it. `top` is what a viewport rect reads, so the scroll is subtracted - off
   // the BACKING field, because a real rect does not read the page's scroll position.
   getBoundingClientRect() {
+    // Counted, so a test can say how many geometry reads a frame took (queue row 1372). A real page pays a layout
+    // flush for one of these after any write; the fixture makes the COUNT the fact.
+    this.owner.rectReads = (this.owner.rectReads || 0) + 1;
     const docTop = this.docTop == null ? 0 : this.docTop;
     const scroll = Number(this.owner.window._scrollY) || 0;
     // A pane's box is where the pane sits in the window; a node INSIDE a pane is that box plus the node's own
@@ -170,6 +173,23 @@ class El {
   querySelector(sel) {
     return this.querySelectorAll(sel)[0] || null;
   }
+  // The table a tbody hangs in, its rows, and its width: the three things the row-height cache keys on (queue row
+  // 1372). A real tbody has all three; the fake gives them the same meaning without a layout engine.
+  closest(sel) {
+    const want = String(sel || "").replace(/^\./, "").toUpperCase();
+    let n = this.parentNode;
+    while (n) {
+      if (String(n.tagName || "").toUpperCase() === want) return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+  get rows() {
+    return this.children.filter((c) => String(c.tagName || "").toUpperCase() === "TR");
+  }
+  get clientWidth() {
+    return Number(this.tableWidth) || 0;
+  }
 }
 // `innerHTML = "<tr ...>"` is how the page builds a row, so the fake reads a tag, its class and its data-key out of the
 // markup. Anything else in the string is irrelevant to the window's arithmetic.
@@ -189,6 +209,7 @@ function makeDoc() {
     },
   });
   const doc = {
+    rectReads: 0,
     documentElement: null,
     window: win,
     createElement(tag) {
@@ -284,6 +305,7 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"], pa
     }
     keysByProject.set(project, list);
     const table = doc.createElement("table");
+    table.tableWidth = 960;
     const thead = doc.createElement("thead");
     thead.rowHeight = 24;
     thead.docTop = theadAt == null ? at - 24 : Number(theadAt);
@@ -412,6 +434,33 @@ test("the spacer's height is written on its cell, and it is hidden from assistiv
   assert.equal(gap.getAttribute("aria-hidden"), "true", "a spacer is not a row anyone reads");
   assert.equal(gap.children[0].style.height, `${plan.below}px`, "the cell carries the height");
   assert.equal(gap.children[0].getAttribute("colspan"), "12", "and spans the table");
+});
+
+// ---- 2b. what a repaint costs in geometry reads (queue row 1372) ------------------------------------------------
+test("a repaint measures a table's row height once, not once per mounted row", () => {
+  const h = harness({ rows: 40 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const first = h.doc.rectReads;
+  assert.ok(first > 10, `the first paint reads the rows it just built (${first} rects)`);
+  // A queue write's refresh rebuilds every open table and re-plans it. The rows are the same strings at the same
+  // width, so the height the last pass read is still the height: what is left is the plan's own table rect.
+  h.doc.rectReads = 0;
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  assert.ok(h.doc.rectReads <= 2, `a repaint over the same rows took ${h.doc.rectReads} geometry reads, not ${first}`);
+});
+
+test("a row whose markup changed is measured again", () => {
+  const h = harness({ rows: 40 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const first = h.doc.rectReads;
+  // One more chip in the mounted window is a wrapped strip waiting to happen: the signature moves, the median is
+  // taken again rather than reused.
+  const chip = h.doc.createElement("span");
+  chip.className = "chip";
+  h.tbody.rows[0].appendChild(chip);
+  h.doc.rectReads = 0;
+  h.ctx.rowWindowMeasure("alpha");
+  assert.ok(h.doc.rectReads > 0, `a changed row costs a measurement again (${h.doc.rectReads} rects, the last frame took ${first})`);
 });
 
 // ---- 3 and 4. a scroll is a reconciliation, not a rebuild -----------------------------------------------------

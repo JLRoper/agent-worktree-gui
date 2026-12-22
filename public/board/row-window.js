@@ -117,6 +117,9 @@ function rowWindowRowH(project) {
 // Cached per tbody (a rebuild makes a new one, so a repaint re-resolves once) and dropped on resize, because a rail
 // drag is what turns a card into a scroller without rebuilding its table.
 let rowWindowPorts = new WeakMap();
+// A resize is the one thing that moves a row's height without touching its markup: every cached row measurement is
+// dropped with the resolved scrollport (queue row 1372).
+let rowWindowGeomGen = 0;
 
 function rowWindowPort(tbody) {
   if (!tbody) return null;
@@ -187,6 +190,7 @@ function rowWindowMustKeep(key) {
 function setRowWindow(project, plan, keys) {
   const prev = rowWindows.get(project) || null;
   rowWindows.set(project, {
+    sig: (prev && prev.sig) || "",
     keys: Array.isArray(keys) ? keys : plan.drawn,
     drawn: plan.drawn,
     start: plan.start,
@@ -325,6 +329,20 @@ function rowWindowGapOf(tbody, where, heightPx) {
 function rowWindowMeasure(project) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) return;
+  const e = rowWindows.get(project);
+  if (!e) return;
+  // WHAT A ROW IS TALL IS A FACT ABOUT ITS MARKUP AND ITS SPLIT, NOT ABOUT THE FRAME (queue row 1372). A repaint walks
+  // every mounted row of every open table to take a median it took last time: the rows are rebuilt from the same
+  // strings, at the same width, in the same columns, so the answer cannot have moved between two paints. That loop was
+  // the bulk of the audit's 455 geometry reads per repaint (443 of them: one rect per mounted row), and every read
+  // after a rebuilt table is a layout flush. So the measurement is cached on the three things that can change a row's
+  // height - how many rows there are, how much text is in them, how many chips they carry - plus the width the split
+  // was fitted at. A resize drops the whole cache (onRowWindowResize), and a re-fit writes a split whose rows are
+  // measured again because the signature it moves carries the width.
+  const table = typeof tbody.closest === "function" ? tbody.closest("table") : null;
+  const width = table ? Math.round(Number(table.clientWidth) || 0) : 0;
+  const sig = `${rowWindowGeomGen}:${width}:${rowWindowRowSig(tbody)}`;
+  if (Number(e.rowH) > 0 && e.sig === sig) return;
   const heights = [];
   for (const tr of tbody.querySelectorAll("tr.row")) {
     if (tr.classList.contains("is-fold-hidden")) continue;
@@ -334,11 +352,28 @@ function rowWindowMeasure(project) {
   if (heights.length < 3) return;
   heights.sort((a, b) => a - b);
   const mid = heights[Math.floor(heights.length / 2)];
-  const e = rowWindows.get(project);
-  if (!e) return;
+  // The measurement is a fact about this markup and this split whether or not it moved the number, so the cache is
+  // stamped before the move test below: a height that did not move is still the height this table has.
+  e.sig = sig;
   // Only a real move is a measurement: a half-pixel difference would re-plan every sweep.
   if (!(Math.abs((Number(e.rowH) || 0) - mid) > 0.5)) return;
   e.rowH = mid;
+}
+
+// The row markup's own fingerprint, without a single geometry read: the same three numbers `columnSignature` watches,
+// because those are what a row's height is made of (a wrapped chip strip is a chip count and a text length before it is
+// a taller row). A DOM walk, not a layout flush.
+function rowWindowRowSig(tbody) {
+  let rows = 0;
+  let text = 0;
+  let chips = 0;
+  for (const tr of tbody.rows || []) {
+    if (!tr.classList || !tr.classList.contains("row")) continue;
+    rows += 1;
+    text += (tr.textContent || "").length;
+    chips += tr.querySelectorAll(".sig, .chip").length;
+  }
+  return `${rows}:${text}:${chips}`;
 }
 
 // Is this key outside the window the table is drawn with? `placeRow` asks before it builds: a scan tick that lands on
@@ -374,7 +409,9 @@ function applyRowWindow(project, { keys = null, force = false, band = null } = {
   );
   // The book is written before the DOM is touched: a paint that threw half way cannot leave a table whose entry
   // describes a different slice than its rows do.
-  rowWindows.set(project, { keys: list, drawn: plan.drawn, start: plan.start, end: plan.end, rowH: prev ? prev.rowH || 0 : 0 });
+  // The row-height cache travels with the table's own book: the tbody is rebuilt on every repaint, so a signature
+  // stamped on the NODE would be thrown away with it (queue row 1372).
+  rowWindows.set(project, { keys: list, drawn: plan.drawn, start: plan.start, end: plan.end, rowH: prev ? prev.rowH || 0 : 0, sig: prev ? prev.sig || "" : "" });
   if (unchanged && !force) return false;
 
   // Out with the rows the window no longer draws. A row the reader is using is always inside `plan.keys`
@@ -477,6 +514,7 @@ function scheduleRowWindowSweep() {
 // the resolved scrollport of every table is dropped before the sweep that follows.
 function onRowWindowResize() {
   rowWindowPorts = new WeakMap();
+  rowWindowGeomGen += 1;
   scheduleRowWindowSweep();
 }
 
