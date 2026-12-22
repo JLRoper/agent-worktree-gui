@@ -196,12 +196,13 @@ import { artefactPaths, collectWaveEvidence, prByNumber } from "./lib/wave-evide
 import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
-import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, releasedFields, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses, readTurnoverRefs } from "./lib/turnover-prune.js";
 // THE TURNOVER THE BOARD SHOWS IS CHECKED, NOT REMEMBERED (queue row 1217): resolve each named branch (or its recorded
 // tip) before presenting it, report a vanished one as absent with its sha and reason, follow a renamed one. The tip book
 // is the persisted half git cannot answer for a deleted ref.
-import { reflogRename, resolveTurnoverRefs, shortSha, turnoverAbsenceLine, turnoverView } from "./lib/turnover-ref.js";
+import { reflogRename, resolveTurnoverRefs, shortSha, turnoverAbsenceLine, turnoverReleaseLine, turnoverView } from "./lib/turnover-ref.js";
+import { releaseStamps as releaseStampsFor, withReleaseStamps } from "./lib/turnover-release.js";
 import { TurnoverTips } from "./lib/turnover-tips.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
@@ -3299,6 +3300,19 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   // The LIST is what every save writes, whichever shape the request used. `projectTurnoverRow` deletes the old single
   // key on an array write, so a row an older build stored with `turnoverBranch` loses it the first time it is saved
   // here - the file never carries two answers to one question.
+  //
+  // A SAVE THAT DOES NOT MENTION A RELEASE STAMP KEEPS IT (queue row 1390). The bar's save posts a branch and its key,
+  // and a page loaded before these fields existed posts nothing else: without this carry-over one press of save would
+  // turn a released name back into a lost tip and the stamp would have to be earned again from the host. The stored
+  // answer is read from the FILE being written, never from the live registry, so what survives is what is on disk.
+  if (Array.isArray(entries) && existing) {
+    const stored = new Map(turnoverBranchesOf(existing).map((row) => [String(row.branch).toLowerCase(), row]));
+    entries = entries.map((row) => {
+      if (row.releasedAt || row.releasedPr) return row;
+      const prior = stored.get(String(row.branch).toLowerCase());
+      return prior && (prior.releasedAt || prior.releasedPr) ? { ...row, ...releasedFields(prior) } : row;
+    });
+  }
   const entry = projectTurnoverRow(existing, name, entries, askedKind, { policy });
   if (at >= 0) raw.projects[at] = entry;
   else raw.projects.push(entry);
@@ -3496,6 +3510,30 @@ async function turnoverRefsFor(project, { maxAgeMs = TURNOVER_REF_CACHE_MS } = {
   return out;
 }
 
+// A PROJECT'S PULL REQUESTS, FLATTENED out of the panel's own cached index, for the release stamp (queue row 1390).
+// `prIndex` is the list the PR cell already reads (`gh pr list --state all`, or the host's REST list), memoised for
+// `prCacheSeconds`, so this costs a second read of an answer the board already has rather than a read of its own. The
+// map it returns is keyed by head ref and by tag, and one pull request is in both, so the flatten dedupes by number.
+// A read that fails answers `ok: false` with its reason: the caller stamps nothing, which is the fail-closed direction.
+async function mergedPrRecordsFor(project) {
+  try {
+    const index = await prIndex(project, Number(cfg?.prCacheSeconds) || 300, hosts);
+    const seen = new Set();
+    const prs = [];
+    for (const list of index?.byRef instanceof Map ? index.byRef.values() : []) {
+      for (const pr of Array.isArray(list) ? list : []) {
+        const key = String(pr?.number ?? "").trim();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        prs.push(pr);
+      }
+    }
+    return { ok: true, prs };
+  } catch (error) {
+    return { ok: false, prs: [], why: `the pull-request list could not be read (${String((error && error.message) || error)})` };
+  }
+}
+
 // THE CHECK ITSELF: what every turnover entry the project names resolves to RIGHT NOW, stamped onto the board record
 // where `/api/state` reads it (`project.turnoverRef`) and where `jobs.turnoverBranchFor` asks before a cut.
 //
@@ -3550,19 +3588,45 @@ async function checkTurnoverRefs(project) {
   // THE TIP IS RECORDED BEFORE THE RENAME WRITE: the book is what a LATER read needs to follow the same branch again if
   // the config write is lost or a second rename happens.
   turnoverTips.remember(name, resolution.tips);
-  let renamedWritten = 0;
-  if (resolution.renamed.length) {
-    const wanted = new Map(resolution.renamed.map((row) => [String(row.from).toLowerCase(), String(row.to)]));
-    const next = entries.map((entry) => {
-      const to = wanted.get(String(entry.branch).toLowerCase());
-      const branch = to || entry.branch;
-      return entry.key ? { branch, key: entry.key } : { branch };
-    });
-    const written = await setProjectTurnover(name, next, { by: "the panel (the turnover branch was renamed)" });
-    if (written && written.ok) renamedWritten = resolution.renamed.length;
-    else log(`turnover ref: ${name}: could not follow the rename to ${resolution.renamed.map((r) => r.to).join(", ")} (${String(written?.error || "the write did not answer ok")})`);
+  // THE RELEASE STAMP (queue row 1390). An absent entry whose pull request reads MERGED at the tip the panel recorded is
+  // not a name that vanished: it LANDED, and the merge took its head branch with it. So the entry is marked with the
+  // pull request's number and merge instant and stays in the list - the name is the parent record that hangs child
+  // trees under their container - and the bar stops explaining a lost tip for it.
+  //
+  // WHERE THE RECORD COMES FROM: the panel's own pull-request index (lib/project.js `prIndex`, the same cached list the
+  // PR cell reads), never a tree's landing run. That is what makes the stamp independent of WHICH tree landed: a
+  // landing in another worktree, by another assistant, needs nothing from this one.
+  //
+  // THE READ IS GATED: a project with no unreleased dead name asks for nothing, and the answer is cached for
+  // `prCacheSeconds`, so the ordinary pass - where every name resolves - pays no network at all.
+  const unreleased = resolution.absent.filter((row) => !row.releasedAt && !row.releasedPr);
+  let releaseStamps = [];
+  let notStamped = [];
+  if (unreleased.length) {
+    const prs = await mergedPrRecordsFor(project);
+    if (prs.ok) {
+      const answer = releaseStampsFor({ absent: unreleased, prs: prs.prs, at });
+      releaseStamps = answer.stamps;
+      notStamped = answer.skipped;
+    } else {
+      notStamped = unreleased.map((row) => ({ branch: row.branch, why: prs.why }));
+    }
   }
-  const stamp = { checkedAt: at, byBranch: resolution.byBranch, absent: resolution.absent, renamed: resolution.renamed };
+  // ONE WRITE FOR BOTH KINDS OF FOLLOWING: a rename moves the name and a release marks it, and a pass that does neither
+  // writes nothing at all. Every other field on an entry is carried through untouched.
+  const renamedTo = new Map(resolution.renamed.map((row) => [String(row.from).toLowerCase(), String(row.to)]));
+  const marked = withReleaseStamps({ entries, stamps: releaseStamps });
+  const next = marked.entries.map((entry) => {
+    const to = renamedTo.get(String(entry.branch).toLowerCase());
+    return to ? { ...entry, branch: to } : entry;
+  });
+  let renamedWritten = 0;
+  if (resolution.renamed.length || marked.applied) {
+    const written = await setProjectTurnover(name, next, { by: "the panel (the turnover branch was renamed or released)" });
+    if (written && written.ok) renamedWritten = resolution.renamed.length;
+    else log(`turnover ref: ${name}: could not write the ref answer (${String(written?.error || "the write did not answer ok")})`);
+  }
+  const stamp = { checkedAt: at, byBranch: resolution.byBranch, absent: resolution.absent, released: resolution.released, renamed: resolution.renamed };
   project.turnoverRef = stamp;
   store.patchProject(name, { turnoverRef: stamp });
   // THE TRANSITION IS THE NEWS, not the state: a check every 30 seconds that sees the same absent branch must not write
@@ -3571,10 +3635,13 @@ async function checkTurnoverRefs(project) {
   for (const row of resolution.renamed) {
     if (renamedWritten) log(`turnover ref: ${name}: ${row.from} was renamed - following it to ${row.to} (recorded tip ${shortSha(row.sha)})`);
   }
+  for (const row of releaseStamps) {
+    if (before(row.branch) !== "released") log(`turnover ref: ${name}: ${turnoverReleaseLine(row)}`);
+  }
   for (const row of resolution.absent) {
     if (before(row.branch) !== "absent") log(`turnover ref: ${name}: ${turnoverAbsenceLine(row)}`);
   }
-  return { ok: true, stamp, absent: resolution.absent, renamed: resolution.renamed };
+  return { ok: true, stamp, absent: resolution.absent, released: resolution.released, notStamped, stamps: releaseStamps, renamed: resolution.renamed };
 }
 
 async function pruneTurnoverForProject(project) {
@@ -6698,7 +6765,18 @@ function applyTreeKind(row, project = null) {
 // reason) and `turnoverRenamed` beside it. Applied LAST so the decorators before it still read the raw registry list
 // (a row standing on a branch named by the config is still recognised as a turnover row).
 function withTurnoverRefs(snap) {
-  for (const project of snap.projects || []) Object.assign(project, turnoverView(project));
+  for (const project of snap.projects || []) {
+    Object.assign(project, turnoverView(project));
+    // THE RELEASED ROW'S LINK (queue row 1390): the bar draws the pull request number as a page, because "released" is a
+    // claim a reader checks. Built from the project's host record - the same template machinery the PR cell uses - so a
+    // GitHub `.../pull/<n>` and a Bitbucket Server `.../pull-requests/<n>` both come out right, and an unmapped host
+    // leaves a number with no page rather than a guessed URL.
+    for (const row of Array.isArray(project.turnoverReleased) ? project.turnoverReleased : []) {
+      if (!row || !row.releasedPr) continue;
+      const link = hosts.linkFor(project, "pull", { pr: row.releasedPr, branch: row.branch, main: project.mainBranch });
+      if (link?.url) row.prUrl = link.url;
+    }
+  }
   return snap;
 }
 

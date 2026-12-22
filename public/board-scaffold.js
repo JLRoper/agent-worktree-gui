@@ -742,10 +742,11 @@ function turnoverEntries(name) {
   const add = (entry) => {
     const branch = String(entry && typeof entry === "object" ? entry.branch || "" : entry || "").trim();
     if (!branch || seen.has(branch.toLowerCase())) return;
-    // A BRANCH THE CHECK FOUND ABSENT IS NOT OFFERED (queue row 1217). The snapshot already drops it from the offered
-    // list; this filter is the page's own half, so a raw list copied onto the projection by a route answer cannot make
-    // the chip name a branch a SPAWN would fail to cut from.
-    if (entry && typeof entry === "object" && entry.state === "absent") return;
+    // A BRANCH THE CHECK FOUND ABSENT IS NOT OFFERED (queue row 1217), and neither is one that LANDED (queue row 1390):
+    // both are names git answers nothing for, so a SPAWN cut from either would fail. The snapshot already drops them from
+    // the offered list; this filter is the page's own half, so a raw list copied onto the projection by a route answer
+    // cannot make the chip name a branch a SPAWN would fail to cut from.
+    if (entry && typeof entry === "object" && (entry.state === "absent" || entry.state === "released")) return;
     seen.add(branch.toLowerCase());
     const key = String((entry && typeof entry === "object" && entry.key) || "").trim();
     out.push({ branch, key });
@@ -772,6 +773,28 @@ function turnoverAbsentList(name) {
       verdict: String((row && row.verdict) || "").trim(),
       carrier: String((row && row.carrier) || "").trim(),
       carriers: Array.isArray(row?.carriers) ? row.carriers.map((n) => String(n ?? "").trim()).filter(Boolean) : [],
+    });
+  }
+  return out;
+}
+
+// THE TURNOVER BRANCHES THAT LANDED (queue row 1390): a name whose pull request merged and whose head branch the merge
+// deleted. It is not offered (a cut from it would fail) and it is not gone (it landed). The bar draws ONE grey row per
+// entry - the branch, the word released, the pull request's number - and never a sentence, because the sentence ("its
+// last recorded tip is carried by nothing") explained a LOSS, and this is not a loss.
+function turnoverReleasedList(name) {
+  const p = state.projects.get(name);
+  const out = [];
+  for (const row of Array.isArray(p?.turnoverReleased) ? p.turnoverReleased : []) {
+    const branch = String(row && typeof row === "object" ? row.branch || "" : row || "").trim();
+    if (!branch) continue;
+    out.push({
+      branch,
+      key: String((row && row.key) || "").trim(),
+      sha: String((row && row.sha) || "").trim(),
+      releasedAt: String((row && row.releasedAt) || "").trim(),
+      releasedPr: Number(row?.releasedPr) > 0 ? Math.trunc(Number(row.releasedPr)) : 0,
+      prUrl: String((row && row.prUrl) || "").trim(),
     });
   }
   return out;
@@ -814,11 +837,22 @@ function turnoverEntrySay(entry) {
 
 // EVERY branch with its key, one line each. The chip's tooltip, its aria-label and the bar's line all come from here,
 // so the three surfaces cannot list different branches.
+//
+// THE RELEASED ONES ARE COUNTED, NOT ROLL-CALLED (queue row 1390): 100 of them, one line each, is the list the bar
+// already draws as 100 grey rows, and a tooltip is where a reader asks "what happened", not "name them all again". The
+// count and the one thing it means are the answer here; the names are one press away, in the bar.
 function turnoverListing(name) {
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
-  if (!entries.length && !absent.length) return "no turnover branch";
-  return [...entries.map(turnoverEntrySay), ...absent.map(turnoverAbsentSay)].join("\n");
+  const released = turnoverReleasedList(name);
+  if (!entries.length && !absent.length && !released.length) return "no turnover branch";
+  const said = [...entries.map(turnoverEntrySay), ...absent.map(turnoverAbsentSay)];
+  if (released.length) {
+    said.push(
+      `${released.length} released - ${released.length === 1 ? "its pull request merged" : "their pull requests merged"} and the head branch went with the merge; the bar lists each with its pull request`,
+    );
+  }
+  return said.join("\n");
 }
 
 // Which BASE-REF KIND this project's cuts are made on. The snapshot carries the normalised answer (lib/projects.js
@@ -863,7 +897,7 @@ function turnoverKindShort(name) {
   if (kind === "local-turnover") return "local turnover";
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
-  if (!entries.length) return absent.length ? "absent" : "none";
+  if (!entries.length) return absent.length ? "absent" : turnoverReleasedList(name).length ? "released" : "none";
   if (entries.length === 1) return entries[0].branch;
   return `${entries.length} branches`;
 }
@@ -952,7 +986,8 @@ function turnoverBarOpen(name) {
 function turnoverChipSig(name) {
   const entries = turnoverEntries(name).map((e) => `${e.branch}=${e.key}`).join(",");
   const absent = turnoverAbsentList(name).map((e) => `${e.branch}=${e.sha}`).join(",");
-  return `${entries}|${absent}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
+  const released = turnoverReleasedList(name).map((e) => `${e.branch}=${e.releasedPr}`).join(",");
+  return `${entries}|${absent}|${released}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
 }
 
 function turnoverChipHtml(name) {
@@ -982,20 +1017,25 @@ function refreshTurnoverChip(name) {
 // THE LINE COUNTS, it does not roll-call (queue row 1383). It used to name every branch with its key, which is the
 // list the bar's own rows print one row at a time underneath it: 51 names came to 32,851 characters, twice over with
 // the gone branches' sentences beside them. Counts are the same facts in three numbers, and the rows are the names.
+//
+// A RELEASED BRANCH IS SAID ONCE HERE (queue row 1390): one count, never one clause per branch. The rows underneath say
+// which ones they are and which pull request merged each.
 function turnoverLine(name) {
   const kind = turnoverKindFor(name);
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
+  const released = turnoverReleasedList(name);
   const gone = absent.length ? `; ${absent.length} no longer resolve` : "";
+  const landed = released.length ? `; ${released.length} released` : "";
   if (kind === "local-turnover") return `${name}: cut on ${turnoverKindLabel(kind)}`;
   if (!entries.length) {
-    return absent.length
-      ? `${name}: no turnover branch to cut from${gone}`
+    return absent.length || released.length
+      ? `${name}: no turnover branch to cut from${gone}${landed}`
       : `${name}: no turnover branch - a cut starts where the checkout stands`;
   }
   const keyed = entries.filter((e) => e.key).length;
   const branches = `${entries.length} turnover branch${entries.length === 1 ? "" : "es"}`;
-  return `${name}: ${branches}, ${keyed} keyed, ${entries.length - keyed} unkeyed${gone}`;
+  return `${name}: ${branches}, ${keyed} keyed, ${entries.length - keyed} unkeyed${gone}${landed}`;
 }
 
 // WHICH PROJECTS HAVE THE GONE TABLE OPEN. A Set rather than a flag on `state.turnoverBar`: every save and every policy
@@ -1076,6 +1116,21 @@ function turnoverEntryRowHtml(name, entry, i, busy, local) {
       </span>`;
 }
 
+// ONE RELEASED ENTRY, AS ONE GREY ROW (queue row 1390): the branch, the word, and the pull request's number as a page.
+// Three facts on one line, and never a sentence - the sentences this replaces were 250 characters each and explained a
+// LOST tip, which is the wrong story for a branch that landed. It is not an input: the branch is gone, so there is
+// nothing to edit, and it carries no ✕ - the name is the parent record that hangs child trees under their container and
+// only a human decides to part with it. The save still carries the entry, so its stamp is never lost by pressing save.
+function turnoverReleasedRowHtml(name, row, i) {
+  const said = row.releasedPr ? ` #${row.releasedPr}` : "";
+  const on = row.releasedAt ? ` on ${row.releasedAt.slice(0, 10)}` : "";
+  const title = `${row.releasedPr ? `pull request #${row.releasedPr}` : "its pull request"} merged${on} and its head branch was deleted - the name is kept because the trees cut from it hang under it`;
+  const link = row.prUrl
+    ? `<a class="pr-link" href="${esc(row.prUrl)}" target="_blank" rel="noopener">${esc(said.trim())}</a>`
+    : `<span>${esc(said.trim())}</span>`;
+  return `<span class="turnover-row mono dimmer" data-turnover-released-row="${esc(row.branch)}" data-turnover-released-project="${esc(name)}" data-turnover-released-index="${i >= 0 ? i : ""}" data-turnover-released-key="${esc(row.key)}" data-turnover-released-at="${esc(row.releasedAt)}" data-turnover-released-pr="${row.releasedPr || ""}" title="${esc(title)}"> <span>${esc(row.branch)}</span> <span>released</span> ${link} </span>`;
+}
+
 function turnoverBarHtml(name) {
   if (!turnoverBarOpen(name)) return "";
   const bar = state.turnoverBar?.project === name ? state.turnoverBar : null;
@@ -1095,17 +1150,27 @@ function turnoverBarHtml(name) {
   // list for the one paint between opening the bar and its read.
   const typed = Array.isArray(bar?.entries) ? bar.entries : entries;
   const absent = turnoverAbsentList(name);
+  const released = turnoverReleasedList(name);
   // THE ROWS ARE THE BRANCHES THAT EXIST (queue row 1383). A gone entry gets no row of its own: its row is in the folded
   // table below, one line of facts instead of two inputs and a drop control apiece. That is what makes the folded bar's
   // text the same with 1 gone branch as with 400, and the save still carries every one of them, because
   // turnoverRowsTyped reads the table's rows beside these.
-  const goneNames = new Set(absent.map((row) => row.branch.toLowerCase()));
+  //
+  // A RELEASED ENTRY GETS ITS OWN GREY ROW IN THE SAME LIST (queue row 1390) and is kept OUT of that table: one is a
+  // branch that landed and the other is a name that vanished, and a table that drew them together would answer the
+  // reader's question with the wrong word. Each row carries its position in the stored list, so the save is still the
+  // same list in the same order.
+  const goneNames = new Set([...absent, ...released].map((row) => row.branch.toLowerCase()));
+  const indexIn = (branch) => typed.findIndex((entry) => String(entry?.branch || "").trim().toLowerCase() === String(branch).toLowerCase());
   const liveTyped = typed
     .map((entry, i) => ({ entry, i }))
     .filter(({ entry }) => !goneNames.has(String(entry?.branch || "").trim().toLowerCase()));
   const rows = liveTyped.length
     ? liveTyped.map(({ entry, i }) => turnoverEntryRowHtml(name, entry, i, busy, local)).join("")
     : `<span class="mono dimmer turnover-empty" data-turnover-empty>no turnover branch to cut from for ${esc(name)} - add one below</span>`;
+  const releasedRows = released
+    .map((row) => turnoverReleasedRowHtml(name, row, indexIn(row.branch)))
+    .join("");
   // THE GONE BRANCHES, FOLDED. One button says how many, and the table is drawn only while it is open - so the bar's
   // text is the same with 1 gone branch as with 400, and opening it costs one row per branch.
   const goneNote = absent.length
@@ -1119,7 +1184,7 @@ function turnoverBarHtml(name) {
         <button type="button" data-turnover-add="${esc(name)}" title="add an empty branch row to this save - nothing is written until you press save"${busy}${local ? " disabled" : ""}>add branch</button>
       </span>
       <span class="mono dimmer turnover-hint turnover-pair-hint" data-turnover-pair-line>${esc(turnoverPairSentence(name))}</span>
-      <span class="turnover-list" data-turnover-rows="${esc(name)}">${rows}</span>
+      <span class="turnover-list" data-turnover-rows="${esc(name)}">${rows}${releasedRows}</span>
       ${goneNote}
       <span class="turnover-body">
         <button type="button" data-turnover-save="${esc(name)}" title="store this base and the whole branch list on the project's config.json row - every row is saved with the key it serves, and an empty list clears the branches"${busy}>save</button>
@@ -1190,14 +1255,16 @@ function closeTurnoverBar(name) {
 // send. A refusal keeps what the server holds and says why on the bar's own line, so typed branches are never silently
 // dropped.
 //
-// THE LIST COMES FROM TWO PLACES (queue row 1383): a row for a branch that exists, and a table row for one that no
-// longer resolves. Both carry the entry's position in the stored list, so the save is the same list in the same order -
-// and a gone entry the reader dropped is simply absent from it, which is the whole point of the table's drop control.
+// THE LIST COMES FROM THREE PLACES (queue rows 1383, 1390): a row for a branch that exists, a table row for one that no
+// longer resolves, and a grey row for one that landed. Every one carries the entry's position in the stored list, so the
+// save is the same list in the same order - and a gone entry the reader dropped is simply absent from it, which is the
+// whole point of the table's drop control. A released entry carries its STAMP as well as its name, so a save from this
+// page cannot turn a landed branch back into a lost tip.
 function turnoverRowsTyped(name) {
   const typed = [];
-  const place = (index, branch, key) => {
+  const place = (index, branch, key, released = null) => {
     if (!branch) return;
-    typed.push({ index: Number.isFinite(index) ? index : Number.MAX_SAFE_INTEGER, branch, key });
+    typed.push({ index: Number.isFinite(index) ? index : Number.MAX_SAFE_INTEGER, branch, key, released });
   };
   for (const row of document.querySelectorAll(`[data-turnover-row]`)) {
     const input = row.querySelector(`[data-turnover-branch="${CSS.escape(name)}"]`);
@@ -1218,8 +1285,20 @@ function turnoverRowsTyped(name) {
       String(row.dataset.turnoverGoneKey || "").trim(),
     );
   }
+  for (const row of document.querySelectorAll("[data-turnover-released-row]")) {
+    if (String(row.dataset.turnoverReleasedProject || "") !== name) continue;
+    const index = String(row.dataset.turnoverReleasedIndex || "").trim();
+    const releasedAt = String(row.dataset.turnoverReleasedAt || "").trim();
+    const releasedPr = Number(row.dataset.turnoverReleasedPr);
+    place(
+      index === "" ? Number.MAX_SAFE_INTEGER : Number(index),
+      String(row.dataset.turnoverReleasedRow || "").trim(),
+      String(row.dataset.turnoverReleasedKey || "").trim(),
+      releasedAt || (Number.isInteger(releasedPr) && releasedPr > 0) ? { ...(releasedAt ? { releasedAt } : {}), ...(releasedPr > 0 ? { releasedPr } : {}) } : null,
+    );
+  }
   typed.sort((a, b) => a.index - b.index);
-  return typed.map(({ branch, key }) => (key ? { branch, key } : { branch }));
+  return typed.map(({ branch, key, released }) => ({ branch, ...(key ? { key } : {}), ...(released || {}) }));
 }
 
 async function saveProjectTurnover(name) {
