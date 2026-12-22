@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pane scroll: the row pool is built and measured, and the churn was not the cost - row 1380 - tree 3.43.30</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#181b23; --line:#2a2f3a; --ink:#e6e8ee; --dim:#9aa3b2; --good:#54c08a; --bad:#e06c75; --warn:#d8b062; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .prov { color: var(--dim); font-size: 13px; border-left: 3px solid var(--line); padding-left: 12px; margin: 14px 0 26px; }
+  .verdict { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin: 22px 0; }
+  .verdict b { color: var(--warn); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align:left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 12.5px; }
+  code { background:#1e222c; padding:1px 5px; border-radius:4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  .bad { color: var(--bad); } .good { color: var(--good); } .warn { color: var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 12.5px; }
+  .refusal { border-left: 4px solid var(--warn); padding: 10px 14px; background: #1d1a14; border-radius: 0 8px 8px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The row pool is built, tested and measured - and the churn was not the cost</h1>
+<div class="prov">
+  Queue row 1380 - agent-worktree-gui - turnover tree <code>20261221_2349_KEY-741984_scrollNodePool</code>, cut from
+  origin/main at 78ce6d05 (3.43.30).<br>
+  Before arm: <code>origin/main</code> at <b>28a35390</b> (3.43.31), whose <code>public/board/row-window.js</code> is
+  byte-identical to the tree's cut (33590 bytes) - the same file row 1376 measured at 96 ms. The after arm is the pool
+  this row wrote in the turnover tree (<code>public/board/row-window.js</code>, 40655 bytes), served over the same
+  running panel by request routing (<code>tools/measure-pane-scroll-long-tasks.mjs --arm both</code>). The pool was
+  measured and REFUSED: it is not part of this landing, and the landing is this page.<br>
+  Panel http://127.0.0.1:7331 serving 3.43.30/3.43.31; viewport 1440x900; one card (agent-worktree-gui); one box
+  (<code>.wt-scroll</code> capped at 420 px); scrollTop 0 to 895; 350 ms settle; PerformanceObserver
+  <code>longtask</code>. Measured 2026-12-22 on this host.
+</div>
+
+<div class="verdict">
+  <p><b>The pool does what it says to the elements and does not bring the matched round down.</b> In the file that was
+  measured, a scroll no longer destroys the row elements it leaves behind - they are parked on the table - and the rows
+  that enter are written into them, with the key-to-element map rebuilt from the table on every paint. But
+  the matched round moved <span class="bad">16.1 ms to 19.5 ms</span> (median of the quiet rounds; 23.7 to 32.1 in the
+  first), and the removals and insertions per scroll are <span class="bad">unchanged</span>, because an element that
+  changes position is a removal plus an insertion whatever element it is. The thing the card wanted removed - the
+  table's per-row churn - measures <b>3.7 ms</b> for twenty rows, not the ~55 ms row 1376 attributed to it. The pool is
+  therefore not in this landing: the page is the deliverable and section 4 names where the frame's time actually goes.</p>
+</div>
+
+<h2>1. Both arms, three rounds, the same scroll</h2>
+<p>Every one of the six rounds produced the same drawn set - 33 or 34 rows before the scroll and 45 after, 24 replaced -
+which is the matched shape row 1376 measured. Both arms are the same data, the same box and the same offsets because
+both are routed over the one live panel.</p>
+<table>
+  <thead><tr><th>round</th><th>arm</th><th>long task in the window</th><th>the reconciling frame</th><th>its own work</th><th>style / layout in the window</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>base 28a35390</td><td class="bad">50 ms at +0.2</td><td>23.7 ms</td><td>buildRows 5.1 (rowHtml 2.9, 24 rows), sync 0.9, 1 rect</td><td>RecalcStyle 8.30, Layout 8.59</td></tr>
+    <tr><td>1</td><td>after (pool)</td><td class="bad">62 ms at +0.3</td><td>32.1 ms</td><td>buildRows 7.7 (rowHtml 5.3, 24 rows), sync 1.5, 1 rect</td><td>RecalcStyle 8.10, Layout 9.49</td></tr>
+    <tr><td>2</td><td>base</td><td class="good">none</td><td>16.1 ms</td><td>buildRows 3.3 (rowHtml 2.0), sync 1.0, 1 rect</td><td>RecalcStyle 7.49, Layout 3.37</td></tr>
+    <tr><td>2</td><td>after (pool)</td><td class="good">none</td><td class="bad">19.5 ms</td><td>buildRows 4.0 (rowHtml 2.4), sync 0.9, 1 rect</td><td>RecalcStyle 5.22, Layout 5.69</td></tr>
+    <tr><td>3</td><td>base</td><td class="good">none</td><td>15.7 ms</td><td>buildRows 3.3 (rowHtml 1.7), sync 1.0, 1 rect</td><td>RecalcStyle 4.85, Layout 6.62</td></tr>
+    <tr><td>3</td><td>after (pool)</td><td class="good">none</td><td class="bad">19.1 ms</td><td>buildRows 4.3 (rowHtml 2.6), sync 0.7, 1 rect</td><td>RecalcStyle 7.68, Layout 3.63</td></tr>
+  </tbody>
+</table>
+<p class="small">Median of the two quiet rounds: <b>base 16.1 ms, after 19.5 ms</b>. The long task did not come down in
+round 1 (50 to 62 ms) and both arms were quiet in rounds 2 and 3. A scroll still asks for two reconciling frames per
+burst (one of them answers false), which is the second ask row 1381 owns. The 96 ms row 1376 recorded is not
+reproducible on today's board: the same file, the same box, the same offsets read 15.7 to 23.7 ms here, so the frame
+was already cheaper before this change than the card's baseline.</p>
+
+<h2>2. The removals and insertions per scroll, counted inside the call</h2>
+<p>Counted with a <code>MutationObserver</code> on the tbody read with <code>takeRecords()</code> immediately after
+<code>applyRowWindow</code> returns, so the panel's own repaints cannot be mistaken for the reconcile's work. Same
+panel, same box, three scrolls; tr elements added and removed by the reconcile itself:</p>
+<table>
+  <thead><tr><th>scrollTop</th><th>drawn before to after</th><th>base: tr added / removed</th><th>pool: tr added / removed</th><th>pool: cells added / removed</th><th>call time base / pool</th></tr></thead>
+  <tbody>
+    <tr><td>0 to 300</td><td>21 to 29 (grows)</td><td>8 / 0</td><td>8 / 0</td><td>0 / 0</td><td>12.7 / 18.8 ms</td></tr>
+    <tr><td>300 to 592</td><td>29 to 32 (shifts)</td><td>9 / 5</td><td>9 / 5</td><td>50 / 50</td><td>14.4 / 10.3 ms</td></tr>
+    <tr><td>592 to 893</td><td>32 to 32 (shifts)</td><td>8 / 8</td><td>8 / 8</td><td>80 / 80</td><td>11.4 / 14.7 ms</td></tr>
+  </tbody>
+</table>
+<p><b>The counts do not fall.</b> Reusing an element does not remove the removal and the insertion: a node that changes
+position in the table is taken out and put back, whether it was built a moment ago or parked on the table a moment
+ago. What the pool does remove is the CREATION and the DESTRUCTION of the element and its cells on the way out (the
+cells of the new row are written into the parked element; the old cells are replaced). The only shape that reaches
+zero tr mutations is to keep every slot and rewrite all of them in place, and that shape was built first and measured
+worse: <span class="bad">38.0 ms</span> for the same frame (45 rows parsed and 45 subtrees restyled instead of 24), with
+style recalc at 44.07 ms and layout at 47.68 ms in the window against the base's 7.34 and 7.67. It was replaced by the
+park-and-reuse form this page measures.</p>
+
+<h2>3. What the churn actually costs, measured at the primitive</h2>
+<p>A separate probe on the same panel and the same table (40 drawn rows, 20 removed or rewritten per sample, median of
+five samples, no geometry read inside the timed block):</p>
+<table>
+  <thead><tr><th>operation</th><th>median</th></tr></thead>
+  <tbody>
+    <tr><td>remove 20 rows, then parse 24 rows and insert them (the base path)</td><td>3.7 ms</td></tr>
+    <tr><td>remove 20 rows and append the same 20 elements (a pure move)</td><td>1.3 ms</td></tr>
+    <tr><td>parse 20 rows into a detached holder, no insert</td><td>2.4 ms</td></tr>
+    <tr><td>rewrite 20 connected rows (parse plus replaceChildren)</td><td>3.4 ms</td></tr>
+    <tr><td>rewrite 40 connected rows in place</td><td>6.7 ms</td></tr>
+    <tr><td>write the class of 20 rows</td><td>0.2 ms</td></tr>
+  </tbody>
+</table>
+<p>The 24 removals and 24 insertions row 1376 named as "about 55 ms of a 68.6 ms frame" are about 3.7 ms of this one.
+Row 1376 inferred that figure - its own report says the frame's members were buildRows, rowHtml, sync and one geometry
+read, and that the rest was "not a derived fact and is not script this page owns" - and this run measures the rest:
+what follows any change to the table is a style recalculation and a layout, and the reconciling frame also forces one
+layout flush itself through the plan's single <code>getBoundingClientRect</code>
+(<code>public/board/row-window.js:227</code>).</p>
+
+<h2>4. What the frame still pays for</h2>
+<div class="refusal">
+  <p><b>The frame's own work is the entering rows' markup and the layout that follows the table changing at all.</b> In
+  the quiet matched rounds the base frame is 16 ms: 3.3 ms building the 24 rows that enter (of which 1.7 to 2.0 ms is
+  <code>rowHtml</code>), 1.0 ms of <code>syncChildGroups</code>, and the rest is the renderer's style recalculation
+  (4.85 to 7.49 ms) and layout (3.37 to 6.62 ms) for the rows that arrived and the rows that left, plus the plan's one
+  rect read. The pool does not touch any of those three: it changes which element carries a row, not how much the table
+  has to restyle when its rows change, and writing the cells into a connected element costs a little more than
+  attaching a freshly parsed one (19.5 ms against 16.1 ms).</p>
+  <p><b>What a cheaper frame would have to change:</b> not the number of nodes the scroll makes, but which rows the
+  table has to restyle. The two candidates the numbers point at are the plan's own layout flush (read the band before
+  the previous frame's writes have dirtied the table, or cache it) and the panel's scan repaints that land inside the
+  scroll window (frames of 5.5 to 6.7 ms with 142 to 283 geometry reads each, in the same 350 ms as the scroll). The
+  latter is row 1381's card. Neither is a node pool.</p>
+</div>
+
+<h2>5. The change that was measured, and why it is not in this landing</h2>
+<p>The pool was written in this turnover tree and is not landed, because it does not do what the card needed: it removes
+the creation and destruction of row elements but not the removals and insertions (section 2), and it costs about
+3.4 ms a frame (section 1). What it was, for the card that tries this again: a per-table array of parked elements
+(<code>rowWindowPark</code>, bounded at 128), the rows the window leaves go into it instead of being dropped, and each
+row that enters is built in one parse with the rows around it and then written into a parked element - the class
+replaced, every data attribute the old row carried cleared first, the new key written, and the builder's own cells moved
+into the element rather than cloned. <code>state.rowEls</code> was rebuilt from the rows on the page after every paint,
+never patched, and the table's order was put back to the window's order so a reorder could not leave a key pointing at an
+element that had moved on. The worst of the shape - a recycled element still carrying the old row's classes - is the
+failure it was written against, and the shape that reaches zero tr mutations (rewrite every slot in place) was built
+first and measured worse: <span class="bad">38.0 ms</span> for the same frame, with style recalc at 44.07 ms and layout
+at 47.68 ms in the window against the base's 7.34 and 7.67.</p>
+<p>What was run while the pool was in the tree, so the next card knows the ground is warm:</p>
+<ul>
+  <li><code>test/row-window.test.js</code>: 22 tests, 0 failed, with new tests for exactly the failure mode: a scroll
+  mounts nothing new; a recycled element carries the class and the data key of the row it draws now; a filter that drops
+  rows parks their elements and turning it off reuses them; an open row's detail is the same node and stands under the
+  row it belongs to.</li>
+  <li><code>npm run test:changed</code>: 1 file, 22 tests, exit 0. <code>npm run verify:row-chips</code>: 172 checks, 0
+  failed.</li>
+  <li>On the live board: three scrolls, 0 slots disagreeing with the window, 0 recycled elements carrying a class their
+  row does not build, 0 page errors.</li>
+</ul>
+<p>Those tests and that file are not in main, and this landing does not carry them: the finding is the deliverable, and
+the next card should start from the numbers rather than from the pool.</p>
+
+<h2>6. What was not measured</h2>
+<ul>
+  <li>A scroll back up, where a parked element's row could be put back without a parse: the instrument's scroll is one
+  way. That is the one shape where the pool could win, and it is not measured here.</li>
+  <li>A project whose table is hundreds of rows. The drawn set here is 63 rows and the window 16 to 45, so the 24-row
+  shift is the whole of the churn this table has.</li>
+  <li>The pool's memory: at most 128 parked elements per table (<code>:429</code>), then the oldest is dropped.</li>
+</ul>
+
+<h2>7. Reproduce</h2>
+<pre>node tools/measure-pane-scroll-long-tasks.mjs --arm base --rounds 3 --json out.json</pre>
+<p class="small">Run from this worktree's root against the panel already serving http://127.0.0.1:7331; the base arm is
+origin/main and needs nothing else. The after arm (<code>--arm both</code>) needs the pool's
+<code>public/board/row-window.js</code>, which this landing does not carry: the numbers above are a measurement of a file
+that existed in this turnover tree at the time of the measurement, named in the provenance block, and a later card that
+rebuilds the pool should re-run both arms rather than compare against these figures. The mutation census in section 2
+is the scratch probe <code>probe11.mjs</code> (wraps <code>applyRowWindow</code> and reads the tbody's mutation records
+with <code>takeRecords()</code> straight after the call); the primitive costs in section 3 are <code>probe2.mjs</code>.
+Neither is part of the repository.</p>
+</main>
+</body>
+</html>
