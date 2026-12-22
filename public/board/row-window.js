@@ -302,6 +302,33 @@ function rowWindowBuildRow(key) {
   return holder.firstElementChild || null;
 }
 
+// A frame's reached rows in ONE parse (queue row 1374): the same `rowHtml` strings, joined and assigned once, so the
+// scroll pays one markup parse instead of one per row. The nodes are the builder's own output, and the fallback is the
+// single-row builder when the count does not line up (a row whose markup ever answers more than one element), so the
+// patch can never place a node the list did not name.
+function rowWindowBuildRows(keys) {
+  const out = new Map();
+  const wanted = [];
+  for (const key of keys) {
+    const row = state.rows.get(key);
+    if (!row) continue;
+    wanted.push({ key, html: rowHtml(row) });
+  }
+  if (!wanted.length) return out;
+  const holder = document.createElement("tbody");
+  holder.innerHTML = wanted.map((w) => w.html).join("");
+  const built = [...holder.children];
+  if (built.length !== wanted.length) {
+    for (const w of wanted) {
+      const tr = rowWindowBuildRow(w.key);
+      if (tr) out.set(w.key, tr);
+    }
+    return out;
+  }
+  for (let i = 0; i < wanted.length; i += 1) out.set(wanted[i].key, built[i]);
+  return out;
+}
+
 // The spacer nodes are kept per table, so a scroll rewrites one cell's height instead of replacing the row.
 function rowWindowGapOf(tbody, where, heightPx) {
   if (!tbody._windowGaps) tbody._windowGaps = new Map();
@@ -393,7 +420,7 @@ function rowWindowHides(project, key) {
 // reader's rank (reorder) owns the visible order, so a scroll only puts the newly reached rows where the list says
 // they belong. Every row that is in both windows keeps its node, and the answer says whether anything on the table
 // moved at all - a scroll inside the overscan's slack costs one comparison per key and no write.
-function applyRowWindow(project, { keys = null, force = false, band = null } = {}) {
+function applyRowWindow(project, { keys = null, force = false, band = null, fromScroll = false } = {}) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) {
     rowWindows.delete(project);
@@ -437,6 +464,15 @@ function applyRowWindow(project, { keys = null, force = false, band = null } = {
     if (state.rows.get(tr.dataset.key)?.project !== project) continue;
     nodeOf.set(tr.dataset.key, tr);
   }
+  // ONE PARSE FOR THE ROWS THIS FRAME REACHES (queue row 1374). Every row the scroll brings in used to be its own
+  // `tbody.innerHTML = rowHtml(row)`: 24 rows was 24 parses of a wide `<tr>`, and building them was the whole 73 ms
+  // frame once the height read was gone. The same markup in one assignment is one parse and the same nodes, so the
+  // frame patches the reached rows in instead of rebuilding a table one row at a time.
+  const missing = [];
+  for (const k of plan.keys) if (!nodeOf.has(k)) missing.push(k);
+  if (missing.length) {
+    for (const [k, tr] of rowWindowBuildRows(missing)) nodeOf.set(k, tr);
+  }
   // The two spacers are the table's first and last children; their heights stand for the rows that are not there.
   const above = rowWindowGapOf(tbody, "above", plan.above);
   const below = rowWindowGapOf(tbody, "below", plan.below);
@@ -458,9 +494,12 @@ function applyRowWindow(project, { keys = null, force = false, band = null } = {
       state.rowEls.set(k, here);
       continue;
     }
-    const tr = rowWindowBuildRow(k);
-    if (!tr) continue;
-    nodeOf.set(k, tr);
+    let tr = here;
+    if (!tr) {
+      tr = rowWindowBuildRow(k);
+      if (!tr) continue;
+      nodeOf.set(k, tr);
+    }
     state.rowEls.set(k, tr);
     tbody.insertBefore(tr, after(i));
     // What hangs under a row travels with it: its inline questions and the detail holding the reader's consoles.
@@ -480,7 +519,14 @@ function applyRowWindow(project, { keys = null, force = false, band = null } = {
   // One pass over the mounted rows: the indent, the fold control and the lane a row hangs under are read from the
   // ORDER, which is the window's list rather than the nodes present.
   syncChildGroups(project);
-  rowWindowMeasure(project);
+  // A SCROLL DOES NOT MEASURE A ROW (queue row 1374). `rowWindowMeasure` reads every mounted row's rect, so every read
+  // after the rows above it were mounted is a layout flush, and its answer feeds the spacer heights the NEXT plan
+  // slices from: the median measured over one window moved the band, the moved band reconciled a second time in the
+  // same 350 ms, and that second reconcile built the rows again. A row is as tall as its markup and its split, never as
+  // tall as the slice it was drawn in, and a scroll changes neither the width nor the builder - the resize path drops
+  // the cache (onRowWindowResize) and the repaint measures after a rebuild. So the scroll path patches the rows in and
+  // leaves the height alone.
+  if (!fromScroll) rowWindowMeasure(project);
   return true;
 }
 
@@ -492,11 +538,22 @@ function applyRowWindow(project, { keys = null, force = false, band = null } = {
 // box is read once for every table inside it. The reading is passed down, and `rowWindowPlan` takes it only for the
 // tables whose scroller it describes.
 let rowWindowFrame = 0;
-function scheduleRowWindowSweep() {
-  if (rowWindowFrame) return;
+let rowWindowFrameMeasured = false;
+// `measure` is what separates the two asks this one frame answers (queue row 1374). A scroll moves the band and nothing
+// else, so its frame patches the reached rows in without measuring a row; a resize re-fits the columns, so its frame
+// measures. An earlier ask in the same frame wins with the stronger one: a resize swallowed by a pending scroll frame
+// would otherwise leave every row's height at the width it was measured at.
+function scheduleRowWindowSweep({ measure = false } = {}) {
+  if (rowWindowFrame) {
+    if (measure) rowWindowFrameMeasured = true;
+    return;
+  }
   if (typeof requestAnimationFrame !== "function") return;
+  rowWindowFrameMeasured = measure;
   rowWindowFrame = requestAnimationFrame(() => {
     rowWindowFrame = 0;
+    const measured = rowWindowFrameMeasured;
+    rowWindowFrameMeasured = false;
     const bands = new Map();
     for (const project of [...rowWindows.keys()]) {
       const port = rowWindowPort(state.tbodyEls.get(project));
@@ -505,7 +562,7 @@ function scheduleRowWindowSweep() {
         band = rowWindowBand(port);
         bands.set(port, band);
       }
-      applyRowWindow(project, { band });
+      applyRowWindow(project, { band, fromScroll: !measured });
     }
   });
 }
@@ -515,7 +572,7 @@ function scheduleRowWindowSweep() {
 function onRowWindowResize() {
   rowWindowPorts = new WeakMap();
   rowWindowGeomGen += 1;
-  scheduleRowWindowSweep();
+  scheduleRowWindowSweep({ measure: true });
 }
 
 if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
