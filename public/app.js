@@ -6379,6 +6379,56 @@ function renderAll() {
   // An unfolded TODO strip whose list moved under it is re-read here: the rows were just rebuilt from the newest
   // snapshot, and the items it is drawing came from a read made before that (queue row 1300).
   sweepTodoLists();
+  // ONE DETAIL LAID OUT OFF-SCREEN, ONCE (row 1399): the first real expand should not be the page's first ever detail
+  // layout. See scheduleDetailWarmup.
+  scheduleDetailWarmup();
+}
+
+// ---- the first expand's one-time layout (row 1399) -------------------------------------------------------------
+//
+// THE FIRST REAL EXPAND OF A PAGE WAS PAYING A ONE-TIME COST INSIDE THE CLICK. Measured on the 3.43.61 sandbox: the
+// first detail block a page lays out costs 7.5 ms of forced layout (median of three fresh pages), and the second
+// detail of the same page costs 2.4 ms. The markup is identical and the table is the same kind, so the difference is
+// Blink's own first-time work for this shape - the block's first layout objects, its first line boxes and its first
+// text runs. A page that laid ONE detail-shaped block out off-screen before the click measured 1.6 ms for the first
+// real expand: the warm-up is the whole difference, and it costs nothing the reader sees.
+//
+// So the page lays one out at an idle moment after the board is drawn and throws it away. The block is `position:
+// fixed`, far off to the left, `visibility: hidden` (NOT display:none - a display:none subtree is never laid out and
+// would warm nothing), carries the app's own detailHtml so the warm-up walks the same markup the click will, and is
+// removed in the same task. It changes no board node, no scroll position and no anchor: the one forced read below is
+// the only layout it asks for, and the board is not part of it.
+let detailWarmScheduled = false;
+let detailWarmed = false;
+
+function scheduleDetailWarmup() {
+  if (detailWarmed || detailWarmScheduled) return;
+  detailWarmScheduled = true;
+  const run = () => {
+    detailWarmScheduled = false;
+    warmDetailLayout();
+  };
+  // Idle where the browser has it, so the 6 ms of layout never competes with the paint the reader is waiting for;
+  // a timeout is the fallback for a build without requestIdleCallback.
+  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1200);
+}
+
+function warmDetailLayout() {
+  if (detailWarmed) return;
+  // The markup of a real row, so the warm-up is the shape the click draws. A cached seed row (the tree list) is a
+  // real worktree record too; a placeholder (a turnover branch with no tree) is not, because its detail is never
+  // opened.
+  const row = [...state.rows.values()].find((r) => r && !r.placeholder && r.project);
+  if (!row) return;
+  detailWarmed = true;
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:fixed;left:-20000px;top:0;width:900px;pointer-events:none;visibility:hidden";
+  host.innerHTML = `<table style="width:100%;table-layout:fixed;border-collapse:collapse"><tbody>${detailHtml(row)}</tbody></table>`;
+  document.body.appendChild(host);
+  void host.offsetHeight; // the layout the first expand would otherwise have paid, in the click
+  host.remove();
 }
 
 // The banner FLOATS under the sticky topbar, so a message that appears moves nothing on the board. The layer is
