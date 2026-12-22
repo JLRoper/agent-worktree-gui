@@ -40,6 +40,7 @@
     "verify:reviewed-extra": "node tools/verify-reviewed-extra.mjs",
     "verify:row-chips": "node tools/verify-row-chips.mjs",
     "verify:read-cache": "node tools/verify-read-cache.mjs",
+    "verify:frame-drop-race": "node tools/verify-frame-drop-race.mjs",
     "verify:bugs-slice": "node tools/verify-bugs-slice.mjs",
     "verify:bugs-page-promote": "node tools/verify-bugs-page-promote.mjs",
     "verify:update-chip-force": "node tools/verify-update-chip-force.mjs",
