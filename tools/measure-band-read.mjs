@@ -51,7 +51,7 @@ const VIEWPORT = { width: Number(opt("--width", 1440)), height: Number(opt("--he
 
 // The three client files this row changes. A CHANGED FILE THAT IS NOT LISTED HERE IS AN ARM THAT MEASURES NOTHING, so
 // the list is asserted against the branch's diff below rather than trusted.
-const CLIENT_FILES = ["public/board/row-window.js", "public/board/row-order.js", "public/app.js"];
+const CLIENT_FILES = ["public/board/row-window.js", "public/board/row-order.js", "public/board/anchor.js", "public/app.js"];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
