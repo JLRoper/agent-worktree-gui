@@ -171,14 +171,42 @@ test("the generated-data rule carries the reason it applies, and no path outside
   try {
     const reports = path.join(dir, "docs", "reports");
     const assets = path.join(dir, "docs", "assets");
+    const evidence = path.join(reports, "assets", "brain-three-position");
     await mkdir(reports, { recursive: true });
     await mkdir(assets, { recursive: true });
+    await mkdir(evidence, { recursive: true });
     await writeFile(path.join(reports, "data.json"), "{}\n", "utf8");
     await writeFile(path.join(assets, "data.json"), "{}\n", "utf8");
+    await writeFile(path.join(evidence, "results.json"), "{}\n", "utf8");
     const rule = generatedDataRule(path.join(reports, "data.json"));
     assert.equal(rule?.id, "report-json");
     assert.match(rule.reason, /machine-generated data/, "the rule records why it exempts");
+    // A report's evidence folder is written by the same kind of tool as the report
+    // itself, so the depth in the path was never what made the rule right: the
+    // thinking-stream gate's results.json sits two directories down and was judged
+    // for 66 epoch-millisecond stamps (queue row 1418).
+    assert.equal(generatedDataRule(path.join(evidence, "results.json"))?.id, "report-json", "a nested evidence record is not judged either");
     assert.equal(generatedDataRule(path.join(assets, "data.json")), null, "another docs directory is judged");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a nested JSON record under docs/reports that does not parse is still judged", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "docs-shapes-nested-bad-"));
+  try {
+    const evidence = path.join(dir, "docs", "reports", "assets", "capture");
+    await mkdir(evidence, { recursive: true });
+    const value = longDigits("1234", "5678", "9012", "3456");
+    // The same half-written report, one directory deeper: the parse guard is the rule, not the path alone.
+    await writeFile(path.join(evidence, "results.json"), `{"token": "${value}"\n`, "utf8");
+    const run = spawnSync(process.execPath, [SCANNER, "docs", "--no-baseline", "--check"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 1);
+    assert.match(run.stdout, /docs\/reports\/assets\/capture\/results\.json  address 0  digit-run 1  credential 1  justified 0  new 2/);
+    assert.doesNotMatch(run.stdout, /results\.json  not judged/, "a broken record at depth is still scanned");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
