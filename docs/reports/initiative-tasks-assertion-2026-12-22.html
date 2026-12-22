@@ -29,13 +29,13 @@
 <body>
 <main>
 <h1>Row 1447 - the queue card assertion moves to where the options live</h1>
-<p class="sub">Measured at branch <code>20261222_1704_KEY-741984_pinnedCallShape</code>, test commit <code>75eb4527</code>, cut from origin/main <code>299a950a</code> (version 3.43.87) and rebased onto <code>5900b218</code> (version 3.43.88) at the landing, after main took that number.
+<p class="sub">Measured at branch <code>20261222_1704_KEY-741984_pinnedCallShape</code>, test commit <code>844130c4</code> (the branch's own 75eb4527, re-created by the merge), cut from origin/main <code>299a950a</code> (version 3.43.87) and rebased onto <code>5900b218</code> (version 3.43.88) at the landing, after main took that number.
 This page is frozen at the tree it measured: a later main is a new report.</p>
 
 <div class="cards">
   <div class="card"><b class="bad">1 red</b><span>the only red in the full suite on main (6543 tests)</span></div>
   <div class="card"><b class="bad">17 / 18</b><span>this file on origin/main <code>299a950a</code>, before the edit</span></div>
-  <div class="card"><b class="ok">18 / 18</b><span>this file at <code>75eb4527</code>, after it</span></div>
+  <div class="card"><b class="ok">18 / 18</b><span>this file at <code>844130c4</code>, after it</span></div>
   <div class="card"><b class="ok">1 of 1</b><span>pinned copies of the inline-object shape in the test tree</span></div>
 </div>
 
@@ -168,7 +168,7 @@ queue-card test files together, below.</p>
 is empty at the test commit, and <code>public/board/queue-detail.js</code> is byte-identical to origin/main's.</p>
 
 <h2>8. The full suite at this landing</h2>
-<p>The turnover gate ran the whole suite on this branch at <code>75eb4527</code>, the test commit: <code>npm run test:full</code>,
+<p>The turnover gate ran the whole suite on this branch before the merge, at the test commit (844130c4 as main carries it; the branch's 75eb4527 was re-created by the merge, with an identical tree): <code>npm run test:full</code>,
 one run, no filter. It answered <code>6543 tests, 6534 pass, 1 fail, 8 skipped</code> in <code>19m 06s</code>, and the repaired case passed
 inside it ("the queue and the Initiatives tab call ONE function", 1.98 ms).</p>
 <p>The one red is not this file: it is <code>test/scan-cache.test.js:81</code>, "and the date is the new commit's", where two commits
