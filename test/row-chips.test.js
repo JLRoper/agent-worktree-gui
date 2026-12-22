@@ -251,8 +251,11 @@ test("an open card survives a re-render, and Escape closes it", () => {
   assert.match(scaffold, /const at = rowChipFocusables\(pop\)\.indexOf\(document\.activeElement\);/);
   // Every path that replaces a row's chip nodes calls it: placeRow's chip repaint and the project's full rebuild.
   // The full rebuild's call (refreshChips) is cut 1 of row 530, so it is read from the module that carries it now.
+  // Both calls name the project whose rows were replaced (queue row 1398): the sweep still closes every popup whose
+  // row is gone, but only that project's are re-anchored, so a board repaint does not re-place 132 projects' cards
+  // once per project.
   const order = read("public/board/project-order.js");
-  assert.match(order, /if \(typeof paintRowChipPops === "function"\) paintRowChipPops\(\);/);
+  assert.match(order, /if \(typeof paintRowChipPops === "function"\) paintRowChipPops\(name\);/);
   assert.match(rowFile, /if \(typeof paintRowChipPops === "function"\) paintRowChipPops\(name\);/);
   // Keyboard: Escape closes and hands the caret back, the arrows step the card's own controls.
   const keys = sliceBetween(scaffold, 'document.addEventListener("keydown"', "// The popup is fixed");
