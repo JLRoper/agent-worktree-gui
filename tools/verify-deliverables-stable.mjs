@@ -8,18 +8,21 @@
 // gate pins the fix for both. The popup itself is NOT in scope: it opens, lists 200 rows and closes, and
 // tools/verify-deliverables-ui.mjs already drives that.
 //
-// 1. THE BUTTON WAS A MOVING TARGET. `#stream-rate` is written by a 1 s clock (`public/app.js`, the `stream-rate`
-//    interval). Its text grows a character as the event count passes a power of ten ("97 events" -> "111 events"),
-//    and the whole `.controls` row grows with it: measured 980 -> 986.59 px, which moved `#btn-deliver`'s left edge
-//    654.25 -> 660.84. The first time the pool clause arrives the line grows by a whole clause and the button moved
-//    588.28 -> 660.84 (72.56 px). A control that moves under the reader's cursor is not a control.
-//    The gate samples the button's rect across at least four REAL ticks of that clock, and then across a
-//    deliberately short and a deliberately long status line, and fails on ANY movement of x, y, width or height.
+// 1. THE BUTTON WAS A MOVING TARGET. `#stream-rate` is written by a 1 s clock (`public/app.js`). Its text grows a
+//    character as the event count passes a power of ten ("97 events" -> "111 events"), and the whole `.controls` row
+//    grows with it: measured 980 -> 986.59 px, which moved `#btn-deliver`'s left edge 654.25 -> 660.84. The first time
+//    the pool clause arrives the line grows by a whole clause and the button moved 588.28 -> 660.84 (72.56 px). A
+//    control that moves under the reader's cursor is not a control.
+//    THE LINE IS THREE NAMED SLOTS NOW (queue row 1391): #stream-rate holds #top-stat-pool, #top-stat-conversations
+//    and #top-stat-running, and the clock writes each of them through setTopStat. The gate drives THOSE slots short
+//    and long - never the container, because writing textContent into #stream-rate deletes the slots the clock
+//    paints into (queue row 1405) - and fails on ANY movement of x, y, width or height.
 //
 // 2. THE BADGE WAS A DEAD 0x0 SPAN. `#deliver-badge` shipped in the markup with "0" in it and `hidden` set; the
 //    page only ever toggled `hidden`, so the node stayed in the button with `textContent` "0" — the button read
 //    "DELIVERABLES0" to anything that reads text, and the span measured 0x0 at (0,0). The contract this gate pins:
-//    with nothing unseen there is NO badge node at all and the button's text is exactly "DELIVERABLES"; a row above
+//    with nothing unseen there is NO badge node at all and the button's text is EXACTLY its shipped label (the box
+//    glyph and the word, #deliver-label, which row 1391's bar work left as the one place the words live); a row above
 //    the reader's watermark creates the pill with real geometry, inside the button's own box, carrying the count;
 //    and marking it seen removes the node again (never leaves a hidden zero behind).
 //
@@ -109,53 +112,79 @@ try {
     const cleared = await page.evaluate(() => {
       const btn = document.getElementById("btn-deliver");
       const pill = document.getElementById("deliver-badge");
-      return { present: Boolean(pill), text: btn.textContent.trim(), label: btn.getAttribute("aria-label") || "", cls: btn.classList.contains("has-unseen") };
+      return {
+        present: Boolean(pill),
+        text: btn.textContent.trim(),
+        label: (document.getElementById("deliver-label")?.textContent || "").trim(),
+        cls: btn.classList.contains("has-unseen"),
+      };
     });
     ok("marking seen removes the badge node (never a hidden 0x0 span)", cleared.present === false);
-    eq("…so the button's own text is exactly DELIVERABLES", cleared.text, "DELIVERABLES");
+    // THE WORDS LIVE IN #deliver-label, and the check follows THEM: pinning the literal "DELIVERABLES" here is what
+    // went red when the control was given its box glyph and Title Case (queue row 1405). What the gate is for is the
+    // dead zero, not the wording: the button's text must be its label and nothing else.
+    ok("…so the button's own text is exactly its shipped label, never the label plus a zero", cleared.label.length > 0 && cleared.text === cleared.label, `button reads “${cleared.text}”, label reads “${cleared.label}”`);
     ok("…and the highlight goes with it", cleared.cls === false);
 
     // ---- 3. the clock ticks, and the button does not move ------------------------------------------------------
+    // THE BAR IS NAMED SLOTS NOW (queue row 1391), and on a quiet sandbox none of them changes every second: the
+    // pre-1391 line carried the event counter and drifted by itself, which is why this check used to see four
+    // repaints without being asked. What the gate wants is the CLOCK, so each round writes a sentinel through the
+    // page's own painter - setTopStat, the one function the clock calls for every fact - and waits for a tick to put
+    // the panel's own value back. One round, one observed tick, and the button's rect is read on the same round.
     const ticks = await page.evaluate(async () => {
+      const slot = document.getElementById("top-stat-running");
       const btn = document.getElementById("btn-deliver");
-      const rate = document.getElementById("stream-rate");
       const rect = (el) => { const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) }; };
       const out = [];
-      await new Promise((resolve) => {
-        const obs = new MutationObserver(() => {
-          out.push({ n: out.length + 1, rect: rect(btn), rate: (rate.textContent || "").trim(), rateW: +rate.getBoundingClientRect().width.toFixed(2) });
-          if (out.length >= 4) { obs.disconnect(); resolve(); }
+      if (!slot || typeof setTopStat !== "function") return out;
+      for (let i = 0; i < 4; i += 1) {
+        const sentinel = `gate-tick-${i}`;
+        setTopStat("running", sentinel);
+        const painted = await new Promise((resolve) => {
+          const started = performance.now();
+          const poll = setInterval(() => {
+            const text = (slot.textContent || "").trim();
+            if (text !== sentinel || performance.now() - started > 2_500) {
+              clearInterval(poll);
+              resolve(text);
+            }
+          }, 50);
         });
-        obs.observe(rate, { childList: true, characterData: true, subtree: true });
-        setTimeout(() => { obs.disconnect(); resolve(); }, 10_000);
-      });
+        out.push({ n: i + 1, text: painted, ticked: painted !== sentinel, rect: rect(btn) });
+      }
       return out;
     });
-    ok("the 1 s status clock really ticked (>= 4 repaints observed)", ticks.length >= 4, `${ticks.length} tick(s)`);
+    const ticked = ticks.filter((t) => t.ticked).length;
+    ok("the 1 s status clock repaints the bar's slots (4 repaints observed)", ticked >= 4, `${ticked} of ${ticks.length} sentinel(s) replaced by the clock${ticks.length ? ` - last reads “${ticks[ticks.length - 1].text}”` : ""}`);
     const moves = ticks.filter((t) => !same(t.rect, ticks[0].rect));
     ok("the button did not move across those ticks", ticks.length >= 4 && moves.length === 0, moves.length ? JSON.stringify(moves) : `${ticks[0]?.rect.x},${ticks[0]?.rect.y} held for ${ticks.length} ticks`);
 
     // ---- 4. the layout contract: a longer status line cannot move it -------------------------------------------
-    // The clock's own text may not change length during a quiet minute, so the same span is driven to a short and a
-    // deliberately long line. This is the deterministic half: it is the element that repaints on the timer, and its
-    // content must never reach the action group's position.
+    // The three context facts are the slots the clock writes (#top-stat-pool, #top-stat-conversations,
+    // #top-stat-running), so the probe drives THOSE - each with a short and a deliberately long value - and never the
+    // container: writing textContent into #stream-rate deletes the slots the clock paints into, and the probe would
+    // then be measuring a bar the page no longer draws (queue row 1405).
     const probe = await page.evaluate(async () => {
       const btn = document.getElementById("btn-deliver");
       const rate = document.getElementById("stream-rate");
       const rect = (el) => { const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) }; };
       const paint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const before = rate.textContent;
-      rate.textContent = "12 events · 1.2/s";
-      await paint();
-      const short = rect(btn);
-      rate.textContent = "pool 5/5 · 34 conversations · 4 running · 12345 events · 11.5/s";
-      await paint();
-      const long = rect(btn);
-      rate.textContent = before;
+      const slots = [...rate.querySelectorAll("[data-top-stat]")];
+      const before = slots.map((el) => el.textContent);
+      const set = async (values) => {
+        slots.forEach((el, i) => { el.textContent = values[i] || ""; });
+        await paint();
+        return rect(btn);
+      };
+      const short = await set(["pool 5/5", "4 conversations", "2 running"]);
+      const long = await set(["pool 5/5", "34 conversations", "14 running"]);
+      slots.forEach((el, i) => { el.textContent = before[i] || ""; });
       await paint();
       const restored = rect(btn);
-      return { short, long, restored };
+      return { slots: slots.length, short, long, restored };
     });
+    eq("the status line holds three named slots, the shape the landed bar draws", probe.slots, 3);
     ok("a short status line and a long one put the button in the same place", same(probe.short, probe.long), `${JSON.stringify(probe.short)} vs ${JSON.stringify(probe.long)}`);
     ok("…and putting the line back leaves it there too", same(probe.short, probe.restored), JSON.stringify(probe.restored));
 
@@ -165,10 +194,15 @@ try {
     await page.waitForFunction(() => (document.getElementById("stream-rate")?.textContent || "").trim().length > 0, null, { timeout: 15_000 }).catch(() => {});
     const zero = await page.evaluate(() => {
       const btn = document.getElementById("btn-deliver");
-      return { present: Boolean(document.getElementById("deliver-badge")), text: btn.textContent.trim(), html: btn.innerHTML.replace(/\s+/g, " ").trim() };
+      return {
+        present: Boolean(document.getElementById("deliver-badge")),
+        text: btn.textContent.trim(),
+        label: (document.getElementById("deliver-label")?.textContent || "").trim(),
+        html: btn.innerHTML.replace(/\s+/g, " ").trim(),
+      };
     });
     ok("a page with nothing unseen has NO badge node in the button", zero.present === false, zero.html);
-    eq("…so the control reads DELIVERABLES, never DELIVERABLES0", zero.text, "DELIVERABLES");
+    ok("…so the control reads its label, never the label plus a zero", zero.label.length > 0 && zero.text === zero.label, `button reads “${zero.text}”, label reads “${zero.label}”`);
     const zeroShot = path.join(SHOT_DIR, "deliverables-stable-zero.png");
     await page.screenshot({ path: zeroShot, clip: { x: 0, y: 0, width: 1440, height: 110 } });
     console.log(`SHOT  ${zeroShot}`);
