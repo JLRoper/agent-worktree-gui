@@ -31,6 +31,16 @@
 // `server.js` deserves the whole suite. `--list` prints the set so a turn can say what it ran, and an empty set is a
 // sentence, not a silent pass.
 //
+// A VERSION LINE IS NOT A CHANGE (row 1377). Every landing carries a version bump, and 46 test files in this tree
+// name `package.json`, so the bump alone selected all 46 - a four-file landing paid a gate of about 957 s for a
+// movement no test can observe. The selector now reads WHAT changed: the changed file is set aside from the selection
+// when the base's body and the body being landed are equal once `version` is removed (tools/package-json-change.mjs
+// owns that comparison, and prints the sentence either way). A change to scripts, dependencies, devDependencies,
+// engines, exports, files or bin still selects every reader, and so does any key this tree's tools have never heard
+// of: the comparison is the whole object minus `version`, not a list of fields. Anything the rule cannot interpret -
+// no base commit, an unparseable body, a state it cannot read - is a fallback to the old behaviour, because a false
+// negative here is a hole in the gate.
+//
 // ONE SET, MORE THAN ONE RUN. A wide diff selects more file paths than one command line can hold - 294 files is
 // 42,813 characters on Windows, whose ceiling is 32,767 for the whole line, and node refuses the spawn with
 // ENAMETOOLONG. So the set is packed into runs that each fit (tools/test-runs.mjs) and every run is one
@@ -82,6 +92,7 @@ import { testConcurrency } from "./test-concurrency.mjs";
 import { splitForceExit } from "./test-force-exit.mjs";
 import { isAlive, killTree, reapOrphans } from "./test-processes.mjs";
 import { changedPaths, HUB_FANOUT, selectTests } from "./test-select.mjs";
+import { PACKAGE_JSON, versionOnlyPackageChange } from "./package-json-change.mjs";
 import { ARGV_LIMIT, argvChars, budgetVerdict, CEILING_20_MIN, humanDuration, planRuns, SECONDS_PER_FILE } from "./test-runs.mjs";
 import { landingGates } from "./landing-gates.mjs";
 
@@ -228,9 +239,29 @@ if (leftOut.length) {
   console.log(`test:changed - ${leftOut.length} changed path${leftOut.length === 1 ? "" : "s"} left out by --without: ${leftOut.join(", ")}`);
 }
 
+// A VERSION BUMP IS NOT A CHANGE TO ANYTHING A TEST READS (row 1377). 46 test files in this tree name package.json,
+// and every landing carries a version bump, so the version line alone used to select all 46: a four-file landing paid
+// a gate of about 957 s for a movement no test can observe. The rule (tools/package-json-change.mjs) is that the
+// changed file is the SAME change when the base's body and the body being landed are equal once `version` is removed.
+// Anything it cannot interpret - no base, an unparseable body, a state it cannot read - keeps package.json in the
+// set, because a false negative here is a hole in the gate. A real change to scripts, dependencies, engines,
+// exports, files, bin, or any key this file has never heard of still selects every reader, exactly as it did.
+const packageJson = changed.has(PACKAGE_JSON) ? versionOnlyPackageChange({ root, base: mergeBase, git }) : null;
+const forSelection = [...changed];
+if (packageJson) {
+  if (packageJson.inert) {
+    const at = forSelection.indexOf(PACKAGE_JSON);
+    if (at !== -1) forSelection.splice(at, 1);
+    console.log(`test:changed - ${PACKAGE_JSON} is in the diff but ${packageJson.reason}, so it selects nothing by itself;`);
+    console.log("  a change to scripts, dependencies, engines, exports, files or bin would select every test that names it.");
+  } else {
+    console.log(`test:changed - ${PACKAGE_JSON} changed beyond its version (${packageJson.reason}); every test that names it is selected.`);
+  }
+}
+
 const { picked, cut } = selectTests({
   root,
-  changed: [...changed],
+  changed: forSelection,
   hubLimit: deep ? Number.POSITIVE_INFINITY : HUB_FANOUT,
 });
 
