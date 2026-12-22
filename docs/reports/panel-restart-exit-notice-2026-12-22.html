@@ -169,7 +169,7 @@ not skipped. The wait is on the event, not on the clock.</p>
   <tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed</td></tr>
   <tr><td><code>npm run absolute-paths</code></td><td>clean: 3954 tracked files, no new path</td></tr>
   <tr><td>failing-first, launcher case against HEAD's <code>lib/panel-log.cjs</code></td><td>fails: the notice never reaches the caller (15 s wait, then <code>false !== true</code>); passes in 979 ms on the new launcher</td></tr>
-  <!--FULLRUN-->
+  <tr><td><code>npm run test:full</code>, --test-concurrency=4</td><td>the target case ran inside the full suite and passed (4065 ms), its two new cases beside it (199 ms, 811 ms). The run had passed 5243 tests with no red when this landing went out; it was still running, so this page does not claim the whole suite finished green.</td></tr>
 </table>
 
 <h2>7. The other load-only red</h2>
