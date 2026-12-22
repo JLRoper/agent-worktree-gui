@@ -1,0 +1,1410 @@
+{
+ "row": 1443,
+ "change": {
+  "commit": "a3c27f92",
+  "version": "3.43.83",
+  "main": "8470d18d"
+ },
+ "before": {
+  "commit": "e2f53691",
+  "version": "3.43.82"
+ },
+ "fixture": {
+  "projects": 6,
+  "worktrees": 24,
+  "queueTasks": 200,
+  "parked": 44,
+  "done": 156,
+  "cardsFirstFill": 64
+ },
+ "viewport": {
+  "width": 1440,
+  "height": 1000,
+  "dpr": 1
+ },
+ "instrument": "tools/measure-main-loop.mjs --only clicks --click-rounds 3",
+ "runs": {
+  "before": [
+   {
+    "run": "before-run1",
+    "first": {
+     "ms": 82.5,
+     "layoutMs": 64.4,
+     "taskMs": 84.9,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    },
+    "chat": {
+     "ms": 7.5,
+     "layoutMs": 2.4
+    },
+    "second": {
+     "ms": 39.1,
+     "layoutMs": 21.3,
+     "taskMs": 38,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    }
+   },
+   {
+    "run": "before-r2",
+    "first": {
+     "ms": 69.1,
+     "layoutMs": 53.8,
+     "taskMs": 68.8,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    },
+    "chat": {
+     "ms": 13.3,
+     "layoutMs": 2.1
+    },
+    "second": {
+     "ms": 24.8,
+     "layoutMs": 13.5,
+     "taskMs": 25.6,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    }
+   },
+   {
+    "run": "before-r3",
+    "first": {
+     "ms": 87.3,
+     "layoutMs": 65.6,
+     "taskMs": 86.5,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    },
+    "chat": {
+     "ms": 6.5,
+     "layoutMs": 3.9
+    },
+    "second": {
+     "ms": 32.4,
+     "layoutMs": 15.2,
+     "taskMs": 33,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    }
+   }
+  ],
+  "after": [
+   {
+    "run": "after-run1",
+    "first": {
+     "ms": 50.5,
+     "layoutMs": 40.5,
+     "taskMs": 52.2,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    },
+    "chat": {
+     "ms": 8.4,
+     "layoutMs": 2.2
+    },
+    "second": {
+     "ms": 26.6,
+     "layoutMs": 14.7,
+     "taskMs": 27.1,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    }
+   },
+   {
+    "run": "after-r2",
+    "first": {
+     "ms": 53.9,
+     "layoutMs": 45.1,
+     "taskMs": 54.7,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    },
+    "chat": {
+     "ms": 12.6,
+     "layoutMs": 2.3
+    },
+    "second": {
+     "ms": 27.8,
+     "layoutMs": 15.8,
+     "taskMs": 29.2,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    }
+   },
+   {
+    "run": "after-r3",
+    "first": {
+     "ms": 38.2,
+     "layoutMs": 29.9,
+     "taskMs": 38.8,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    },
+    "chat": {
+     "ms": 8.1,
+     "layoutMs": 2.4
+    },
+    "second": {
+     "ms": 24.3,
+     "layoutMs": 13.6,
+     "taskMs": 24.9,
+     "cards": 64,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 42
+     }
+    }
+   }
+  ]
+ },
+ "stats": {
+  "before": {
+   "first": {
+    "ms": [
+     82.5,
+     69.1,
+     87.3
+    ],
+    "msMedian": 82.5,
+    "msMin": 69.1,
+    "msMax": 87.3,
+    "layout": [
+     64.4,
+     53.8,
+     65.6
+    ],
+    "layoutMedian": 64.4,
+    "share": [
+     78,
+     78,
+     75
+    ]
+   },
+   "second": {
+    "ms": [
+     39.1,
+     24.8,
+     32.4
+    ],
+    "msMedian": 32.4,
+    "msMin": 24.8,
+    "msMax": 39.1,
+    "layout": [
+     21.3,
+     13.5,
+     15.2
+    ],
+    "layoutMedian": 15.2,
+    "share": [
+     54,
+     54,
+     47
+    ]
+   }
+  },
+  "after": {
+   "first": {
+    "ms": [
+     50.5,
+     53.9,
+     38.2
+    ],
+    "msMedian": 50.5,
+    "msMin": 38.2,
+    "msMax": 53.9,
+    "layout": [
+     40.5,
+     45.1,
+     29.9
+    ],
+    "layoutMedian": 40.5,
+    "share": [
+     80,
+     84,
+     78
+    ]
+   },
+   "second": {
+    "ms": [
+     26.6,
+     27.8,
+     24.3
+    ],
+    "msMedian": 26.6,
+    "msMin": 24.3,
+    "msMax": 27.8,
+    "layout": [
+     14.7,
+     15.8,
+     13.6
+    ],
+    "layoutMedian": 14.7,
+    "share": [
+     55,
+     57,
+     56
+    ]
+   }
+  },
+  "paired": {
+   "firstMs": [
+    32.0,
+    15.2,
+    49.1
+   ],
+   "secondMs": [
+    12.5,
+    -3.0,
+    8.1
+   ],
+   "firstLayout": [
+    23.9,
+    8.7,
+    35.7
+   ],
+   "secondLayout": [
+    6.6,
+    -2.3,
+    1.6
+   ],
+   "firstMsMedian": 32.0,
+   "secondMsMedian": 8.1,
+   "firstLayoutMedian": 23.9,
+   "secondLayoutMedian": 1.6
+  },
+  "ratio": {
+   "before": [
+    2.11,
+    2.79,
+    2.69
+   ],
+   "after": [
+    1.9,
+    1.94,
+    1.57
+   ]
+  }
+ },
+ "verify": {
+  "before": {
+   "checks": [
+    {
+     "name": "the queue pane reaches the screen",
+     "ok": true,
+     "detail": {
+      "frames": 98
+     }
+    },
+    {
+     "name": "no blank frame: the first frame that shows the pane carries a card",
+     "ok": true,
+     "detail": {
+      "t": 5785,
+      "cards": 64,
+      "firstH": 90,
+      "pane": true,
+      "first": true,
+      "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+     }
+    },
+    {
+     "name": "the first fill is a slice, not the whole list",
+     "ok": false,
+     "detail": {
+      "firstFrameCards": 64,
+      "settledCards": 64
+     }
+    },
+    {
+     "name": "the fill settles with every card drawn",
+     "ok": true,
+     "detail": {
+      "settledCards": 64,
+      "domCards": 64
+     }
+    },
+    {
+     "name": "every card holds a box once settled",
+     "ok": true,
+     "detail": {
+      "firstH": 90
+     }
+    },
+    {
+     "name": "the second press draws the same cards in the same order",
+     "ok": true,
+     "detail": {
+      "first": "396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103,1106,1107,1112",
+      "second": "396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103,1106,1107,1112",
+      "firstCards": 64,
+      "secondCards": 64
+     }
+    },
+    {
+     "name": "every card names the assistant whose queue it is",
+     "ok": true,
+     "detail": {
+      "own": [
+       "assistant-1"
+      ]
+     }
+    },
+    {
+     "name": "the scan counter was at zero for both presses",
+     "ok": true,
+     "detail": {
+      "first": {
+       "inFlight": 0,
+       "size": 0
+      },
+      "second": {
+       "inFlight": 0,
+       "size": 0
+      }
+     }
+    }
+   ],
+   "firstFrame": {
+    "t": 5785,
+    "cards": 64,
+    "firstH": 90,
+    "pane": true,
+    "first": true,
+    "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+   },
+   "settledCards": 64,
+   "framesAfterClick": 98,
+   "firstFrames": [
+    {
+     "t": 5785,
+     "cards": 64,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    },
+    {
+     "t": 5793,
+     "cards": 64,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    },
+    {
+     "t": 5831,
+     "cards": 64,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    },
+    {
+     "t": 5845,
+     "cards": 64,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    }
+   ],
+   "order": [
+    {
+     "id": "396",
+     "own": "assistant-1",
+     "title": "Pull every PROD Menu Okta app integration value into a local .secret.md and point the reader at it"
+    },
+    {
+     "id": "499",
+     "own": "assistant-1",
+     "title": "Land PictureViewer PR #7 on master: 20261021_0005_DMR-39015_pictureViewerSso at 1af26850 (OPEN, 13 ahead / 2 behind 360aa04c)"
+    },
+    {
+     "id": "500",
+     "own": "assistant-1",
+     "title": "Land oauth2-multi PR #4 on master: 20260710_1338_DMR-39015_authorizationCodeFlowPCKE at e20f1f6 (OPEN, 37 ahead / 0 behind 2f421279)"
+    },
+    {
+     "id": "735",
+     "own": "assistant-1",
+     "title": "oauth2-multi PR 4: report the remaining reviewer items with confidence intervals"
+    },
+    {
+     "id": "737",
+     "own": "assistant-1",
+     "title": "oauth2-multi: return the user to the host they started from (cscvsedev4) instead of dev.sefl.com - design note"
+    },
+    {
+     "id": "776",
+     "own": "assistant-1",
+     "title": "agent-worktree-gui cleanup: apply the plan's 12 drops once the scope is named"
+    },
+    {
+     "id": "785",
+     "own": "assistant-1",
+     "title": "Land picture-manager-web PR #5 on master: 20261021_0005_DMR-39015_pictureManagerSso (reviewer approved 2026-12-01)"
+    },
+    {
+     "id": "803",
+     "own": "assistant-1",
+     "title": "oauth2-multi: copy reports and sql out to the local store, and rename the dated runbook to ops-runbook with a header"
+    },
+    {
+     "id": "822",
+     "own": "assistant-1",
+     "title": "PictureViewer: combined build (DMR-45303 + SSO turnover + one-start fix) deployed to cscvsedev4/7 for the Okta click"
+    },
+    {
+     "id": "834",
+     "own": "assistant-1",
+     "title": "oauth2-multi follow-up: four Confluence twins still state the pre-fix cookie rule, and the JENKINS rationale rests on an unproven mapping"
+    },
+    {
+     "id": "859",
+     "own": "assistant-1",
+     "title": "panel: refuse a SPAWN whose brief asks for a push or a PR on a tree whose landing paragraph is local-only"
+    },
+    {
+     "id": "874",
+     "own": "assistant-1",
+     "title": "Menu: merge origin/master into the SSO turnover on a child, prove Menu locally in Docker with oauth2-web 1.2.1 as a peerWebProject, then fold it into the turnover"
+    },
+    {
+     "id": "883",
+     "own": "assistant-1",
+     "title": "Correct deployment.yml and remove the dead scaffold"
+    },
+    {
+     "id": "899",
+     "own": "assistant-1",
+     "title": "panel: TODO lines are dropped with 'the reconciliation threw spawn is not defined' on every turn"
+    },
+    {
+     "id": "923",
+     "own": "assistant-1",
+     "title": "Menu: move the SSO branch from sefl.auth.userSAMAccountName to the gateway new username + employeeNumber contract"
+    },
+    {
+     "id": "926",
+     "own": "assistant-1",
+     "title": "oauth2-multi: prove one dev login with the Okta Verify CODE factor in a headed browser (no push), then read username/employeeNumber"
+    },
+    {
+     "id": "927",
+     "own": "assistant-1",
+     "title": "PictureViewer: the Login icon does not start SSO by itself - GETAUTHMODE answers sso:false and opens the legacy dialog"
+    },
+    {
+     "id": "936",
+     "own": "assistant-1",
+     "title": "oauth2-multi: make the authorization-code callback survive a login longer than the ~2 minute VIP affinity window"
+    },
+    {
+     "id": "942",
+     "own": "assistant-1",
+     "title": "oauth2-core: a public path does not evaluate session revocation - decide if attachOptionalIdentity should"
+    },
+    {
+     "id": "962",
+     "own": "assistant-1",
+     "title": "SR: deregister the legacy http://localhost:8080/login/oauth2/code/okta from DEV-SHARED 0oa215mlw50fRgSFR1d8"
+    },
+    {
+     "id": "976",
+     "own": "assistant-1",
+     "title": "Okta: ask the administrator to turn off automatic push send for the PictureViewer SSO push factor"
+    },
+    {
+     "id": "982",
+     "own": "assistant-1",
+     "title": "picture-manager-web: read its auth mode from the gateway instead of PictureViewer's servlet, and keep the mint where it is"
+    },
+    {
+     "id": "992",
+     "own": "assistant-1",
+     "title": "Root-level review pages: decide CODE_REVIEW.md in picture-manager-web and any twin in the other repos"
+    },
+    {
+     "id": "997",
+     "own": "assistant-1",
+     "title": "picture-viewer-lib: doc sweep and a one-commit local squash, like the other four repos - it is the fifth SSO repo and the plan never covered it"
+    },
+    {
+     "id": "1039",
+     "own": "assistant-1",
+     "title": "Menu: prospect window.name as a claims carrier"
+    },
+    {
+     "id": "1042",
+     "own": "assistant-1",
+     "title": "Menu: window.name leaks identity across sites"
+    },
+    {
+     "id": "1046",
+     "own": "assistant-1",
+     "title": "Docs clean and reports ignored across the SSO repos"
+    },
+    {
+     "id": "1048",
+     "own": "assistant-1",
+     "title": "Menu: a failed login still mints the identity cookies"
+    },
+    {
+     "id": "1050",
+     "own": "assistant-1",
+     "title": "Menu: main.jsp stays blank without the terminal emulator"
+    },
+    {
+     "id": "1067",
+     "own": "assistant-1",
+     "title": "Menu: the oauth2-core 1.2.2 pin committed in the primary checkout resolves only from this host"
+    },
+    {
+     "id": "1076",
+     "own": "assistant-1",
+     "title": "Menu: decide whether the security scan wants guava forced to 33.4.0-jre above the declared 18.0"
+    },
+    {
+     "id": "1083",
+     "own": "assistant-1",
+     "title": "panel: sweep the string-compare entry guard across about 247 tools, one class of run that exits 0 without doing its work"
+    },
+    {
+     "id": "1088",
+     "own": "assistant-1",
+     "title": "Collision inside your own trees: 20261221_0122_KEY-741984_lastFramePerTreeKeys and 20261221_0122_KEY-741984_worktreeVirtualList overlap on 1 file"
+    },
+    {
+     "id": "1091",
+     "own": "assistant-1",
+     "title": "panel: the queue detail and the waves lane disagree about an abandoned row"
+    },
+    {
+     "id": "1092",
+     "own": "assistant-1",
+     "title": "Menu: clear poore's two required and four suggested findings on PR 12"
+    },
+    {
+     "id": "1095",
+     "own": "assistant-1",
+     "title": "Collision inside your own trees: 20261203_1659_KEY-741984_menuSsoFreshTurnoverOriginMasterCarrying and menuTemporarySnapshotPin-c59760 overlap on a branch"
+    },
+    {
+     "id": "1097",
+     "own": "assistant-1",
+     "title": "Menu: restore the '+' selectors and drop the snapshot pin once oauth2-multi releases the gateway work"
+    },
+    {
+     "id": "1098",
+     "own": "assistant-1",
+     "title": "Menu: obtain branch update permission on IT/Menu master so PR 12 can be merged"
+    },
+    {
+     "id": "1099",
+     "own": "assistant-1",
+     "title": "panel: the protected-instruction gate asked for AGENTS.md once and not the second time, one hour apart in the same tree"
+    },
+    {
+     "id": "1100",
+     "own": "assistant-1",
+     "title": "Collision inside your own trees: DMR-39015-turnover and oauth2MultiProfileDisplay-c4fd88 overlap on a branch"
+    },
+    {
+     "id": "1102",
+     "own": "assistant-1",
+     "title": "oauth2-multi: UnitTest_AppSessionResource.revokedPrecedence_reLoginWithinMarkerTtl_isFalse is a second-granularity clock race"
+    },
+    {
+     "id": "1103",
+     "own": "assistant-1",
+     "title": "Collision with oauth2Pr4Fixes-bab458: a reported overlap with Assistant #2"
+    },
+    {
+     "id": "1106",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_2205_KEY-741984_layoutBoundRepaint: 1 shared file with Assistant #3"
+    },
+    {
+     "id": "1107",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_2238_KEY-741984_paneScrollLongTasks: 1 shared file with Assistant #3"
+    },
+    {
+     "id": "1112",
+     "own": "assistant-1",
+     "title": "SSO PRs: list every open reviewer suggestion with a confidence score, and push the 93 percent plus ones"
+    },
+    {
+     "id": "1111",
+     "own": "assistant-1",
+     "title": "panel: a TODO DROP IN <tree> is resolved against the SPAWN's tree, so a drop into a named tree can never land"
+    },
+    {
+     "id": "1110",
+     "own": "assistant-1",
+     "title": "panel: land the re-measured turnover-released report - it is the only record that a second store write wiped 94 stamps"
+    },
+    {
+     "id": "1109",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261222_0245_KEY-741984_headerStatsSlots goes first over 20261222_0312_KEY-741984_headerStatsChevron"
+    },
+    {
+     "id": "1105",
+     "own": "assistant-1",
+     "title": "panel: reconcile a settled turn console lines from the record when a frame is missed (jobLines guard plus a failing test)"
+    },
+    {
+     "id": "1104",
+     "own": "assistant-1",
+     "title": "panel: a settled assistant turn reply is recorded but not drawn - the reader sees only tool and reasoning lines"
+    },
+    {
+     "id": "1101",
+     "own": "assistant-1",
+     "title": "oauth2-multi: one push of the turnover branch (profile merge plus rows 984/985/995) and report PR 4's new head and build"
+    },
+    {
+     "id": "1096",
+     "own": "assistant-1",
+     "title": "Menu: read Jenkins build 6 for PR 12 at 791d030 and state the remaining merge vetoes"
+    },
+    {
+     "id": "1094",
+     "own": "assistant-1",
+     "title": "Menu: re-apply the oauth2-multi branch pins (oauth2-core snapshot + two WAR labels) so PR 12 builds"
+    },
+    {
+     "id": "1093",
+     "own": "assistant-1",
+     "title": "Menu: retire the old turnover ref 20261020_1624_DMR-39015_menuOAuth2Gateway from origin"
+    },
+    {
+     "id": "1090",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_0207_ASSISTANT-2_pdlExamplesPaths: a reported overlap with Assistant #2"
+    },
+    {
+     "id": "1089",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_0154_ASSISTANT-2_packsBadgeReason: 3 shared files with Assistant #2"
+    },
+    {
+     "id": "1087",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261221_0154_ASSISTANT-2_packsBadgeReason goes first over 20261221_0200_KEY-741984_packsBadgeTruth"
+    },
+    {
+     "id": "1086",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_0116_ASSISTANT-3_w2DrawOnlyWorktreeRowsInsideViewportSo: 1 shared file with Assistant #3"
+    },
+    {
+     "id": "1085",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261221_0116_ASSISTANT-3_w2DrawOnlyWorktreeRowsInsideViewportSo goes first over 20261221_0122_KEY-741984_worktreeVirtualList"
+    },
+    {
+     "id": "1084",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261221_0116_ASSISTANT-3_w5ServeLastBuiltFrameMoveTreeScanOff goes first over 20261221_0122_KEY-741984_lastFramePerTreeKeys"
+    },
+    {
+     "id": "1082",
+     "own": "assistant-1",
+     "title": "panel: npm run land:pr can print nothing and merge nothing while node tools/land-pr.mjs lands the same PR at once"
+    },
+    {
+     "id": "1081",
+     "own": "assistant-1",
+     "title": "panel: make the dial gate interval per host, so git.sefl.com gets 6000 ms while every other host keeps 400 ms"
+    },
+    {
+     "id": "1080",
+     "own": "assistant-1",
+     "title": "panel: gate the ls-remote dial through the same per-host dial gate the fetch uses"
+    },
+    {
+     "id": "1079",
+     "own": "assistant-1",
+     "title": "Collision with 20261218_0854_ASSISTANT-2_pipelinesIndex: 1 shared file with Assistant #2"
+    }
+   ],
+   "scanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanBeforeSecond": {
+    "inFlight": 0,
+    "size": 0
+   }
+  },
+  "after": {
+   "checks": [
+    {
+     "name": "the queue pane reaches the screen",
+     "ok": true,
+     "detail": {
+      "frames": 99
+     }
+    },
+    {
+     "name": "no blank frame: the first frame that shows the pane carries a card",
+     "ok": true,
+     "detail": {
+      "t": 5924,
+      "cards": 10,
+      "firstH": 90,
+      "pane": true,
+      "first": true,
+      "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+     }
+    },
+    {
+     "name": "the first fill is a slice, not the whole list",
+     "ok": true,
+     "detail": {
+      "firstFrameCards": 10,
+      "settledCards": 64
+     }
+    },
+    {
+     "name": "the fill settles with every card drawn",
+     "ok": true,
+     "detail": {
+      "settledCards": 64,
+      "domCards": 64
+     }
+    },
+    {
+     "name": "every card holds a box once settled",
+     "ok": true,
+     "detail": {
+      "firstH": 90
+     }
+    },
+    {
+     "name": "the second press draws the same cards in the same order",
+     "ok": true,
+     "detail": {
+      "first": "396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103,1106,1107,1112",
+      "second": "396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103,1106,1107,1112",
+      "firstCards": 64,
+      "secondCards": 64
+     }
+    },
+    {
+     "name": "every card names the assistant whose queue it is",
+     "ok": true,
+     "detail": {
+      "own": [
+       "assistant-1"
+      ]
+     }
+    },
+    {
+     "name": "the scan counter was at zero for both presses",
+     "ok": true,
+     "detail": {
+      "first": {
+       "inFlight": 0,
+       "size": 0
+      },
+      "second": {
+       "inFlight": 0,
+       "size": 0
+      }
+     }
+    }
+   ],
+   "firstFrame": {
+    "t": 5924,
+    "cards": 10,
+    "firstH": 90,
+    "pane": true,
+    "first": true,
+    "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+   },
+   "settledCards": 64,
+   "framesAfterClick": 99,
+   "firstFrames": [
+    {
+     "t": 5924,
+     "cards": 10,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    },
+    {
+     "t": 5926,
+     "cards": 10,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    },
+    {
+     "t": 5967,
+     "cards": 64,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    },
+    {
+     "t": 5980,
+     "cards": 64,
+     "firstH": 90,
+     "pane": true,
+     "first": true,
+     "state": "0 queued \u00b7 0 running \u00b7 44 parked \u00b7 120 done \u00b7 36 notices closed"
+    }
+   ],
+   "order": [
+    {
+     "id": "396",
+     "own": "assistant-1",
+     "title": "Pull every PROD Menu Okta app integration value into a local .secret.md and point the reader at it"
+    },
+    {
+     "id": "499",
+     "own": "assistant-1",
+     "title": "Land PictureViewer PR #7 on master: 20261021_0005_DMR-39015_pictureViewerSso at 1af26850 (OPEN, 13 ahead / 2 behind 360aa04c)"
+    },
+    {
+     "id": "500",
+     "own": "assistant-1",
+     "title": "Land oauth2-multi PR #4 on master: 20260710_1338_DMR-39015_authorizationCodeFlowPCKE at e20f1f6 (OPEN, 37 ahead / 0 behind 2f421279)"
+    },
+    {
+     "id": "735",
+     "own": "assistant-1",
+     "title": "oauth2-multi PR 4: report the remaining reviewer items with confidence intervals"
+    },
+    {
+     "id": "737",
+     "own": "assistant-1",
+     "title": "oauth2-multi: return the user to the host they started from (cscvsedev4) instead of dev.sefl.com - design note"
+    },
+    {
+     "id": "776",
+     "own": "assistant-1",
+     "title": "agent-worktree-gui cleanup: apply the plan's 12 drops once the scope is named"
+    },
+    {
+     "id": "785",
+     "own": "assistant-1",
+     "title": "Land picture-manager-web PR #5 on master: 20261021_0005_DMR-39015_pictureManagerSso (reviewer approved 2026-12-01)"
+    },
+    {
+     "id": "803",
+     "own": "assistant-1",
+     "title": "oauth2-multi: copy reports and sql out to the local store, and rename the dated runbook to ops-runbook with a header"
+    },
+    {
+     "id": "822",
+     "own": "assistant-1",
+     "title": "PictureViewer: combined build (DMR-45303 + SSO turnover + one-start fix) deployed to cscvsedev4/7 for the Okta click"
+    },
+    {
+     "id": "834",
+     "own": "assistant-1",
+     "title": "oauth2-multi follow-up: four Confluence twins still state the pre-fix cookie rule, and the JENKINS rationale rests on an unproven mapping"
+    },
+    {
+     "id": "859",
+     "own": "assistant-1",
+     "title": "panel: refuse a SPAWN whose brief asks for a push or a PR on a tree whose landing paragraph is local-only"
+    },
+    {
+     "id": "874",
+     "own": "assistant-1",
+     "title": "Menu: merge origin/master into the SSO turnover on a child, prove Menu locally in Docker with oauth2-web 1.2.1 as a peerWebProject, then fold it into the turnover"
+    },
+    {
+     "id": "883",
+     "own": "assistant-1",
+     "title": "Correct deployment.yml and remove the dead scaffold"
+    },
+    {
+     "id": "899",
+     "own": "assistant-1",
+     "title": "panel: TODO lines are dropped with 'the reconciliation threw spawn is not defined' on every turn"
+    },
+    {
+     "id": "923",
+     "own": "assistant-1",
+     "title": "Menu: move the SSO branch from sefl.auth.userSAMAccountName to the gateway new username + employeeNumber contract"
+    },
+    {
+     "id": "926",
+     "own": "assistant-1",
+     "title": "oauth2-multi: prove one dev login with the Okta Verify CODE factor in a headed browser (no push), then read username/employeeNumber"
+    },
+    {
+     "id": "927",
+     "own": "assistant-1",
+     "title": "PictureViewer: the Login icon does not start SSO by itself - GETAUTHMODE answers sso:false and opens the legacy dialog"
+    },
+    {
+     "id": "936",
+     "own": "assistant-1",
+     "title": "oauth2-multi: make the authorization-code callback survive a login longer than the ~2 minute VIP affinity window"
+    },
+    {
+     "id": "942",
+     "own": "assistant-1",
+     "title": "oauth2-core: a public path does not evaluate session revocation - decide if attachOptionalIdentity should"
+    },
+    {
+     "id": "962",
+     "own": "assistant-1",
+     "title": "SR: deregister the legacy http://localhost:8080/login/oauth2/code/okta from DEV-SHARED 0oa215mlw50fRgSFR1d8"
+    },
+    {
+     "id": "976",
+     "own": "assistant-1",
+     "title": "Okta: ask the administrator to turn off automatic push send for the PictureViewer SSO push factor"
+    },
+    {
+     "id": "982",
+     "own": "assistant-1",
+     "title": "picture-manager-web: read its auth mode from the gateway instead of PictureViewer's servlet, and keep the mint where it is"
+    },
+    {
+     "id": "992",
+     "own": "assistant-1",
+     "title": "Root-level review pages: decide CODE_REVIEW.md in picture-manager-web and any twin in the other repos"
+    },
+    {
+     "id": "997",
+     "own": "assistant-1",
+     "title": "picture-viewer-lib: doc sweep and a one-commit local squash, like the other four repos - it is the fifth SSO repo and the plan never covered it"
+    },
+    {
+     "id": "1039",
+     "own": "assistant-1",
+     "title": "Menu: prospect window.name as a claims carrier"
+    },
+    {
+     "id": "1042",
+     "own": "assistant-1",
+     "title": "Menu: window.name leaks identity across sites"
+    },
+    {
+     "id": "1046",
+     "own": "assistant-1",
+     "title": "Docs clean and reports ignored across the SSO repos"
+    },
+    {
+     "id": "1048",
+     "own": "assistant-1",
+     "title": "Menu: a failed login still mints the identity cookies"
+    },
+    {
+     "id": "1050",
+     "own": "assistant-1",
+     "title": "Menu: main.jsp stays blank without the terminal emulator"
+    },
+    {
+     "id": "1067",
+     "own": "assistant-1",
+     "title": "Menu: the oauth2-core 1.2.2 pin committed in the primary checkout resolves only from this host"
+    },
+    {
+     "id": "1076",
+     "own": "assistant-1",
+     "title": "Menu: decide whether the security scan wants guava forced to 33.4.0-jre above the declared 18.0"
+    },
+    {
+     "id": "1083",
+     "own": "assistant-1",
+     "title": "panel: sweep the string-compare entry guard across about 247 tools, one class of run that exits 0 without doing its work"
+    },
+    {
+     "id": "1088",
+     "own": "assistant-1",
+     "title": "Collision inside your own trees: 20261221_0122_KEY-741984_lastFramePerTreeKeys and 20261221_0122_KEY-741984_worktreeVirtualList overlap on 1 file"
+    },
+    {
+     "id": "1091",
+     "own": "assistant-1",
+     "title": "panel: the queue detail and the waves lane disagree about an abandoned row"
+    },
+    {
+     "id": "1092",
+     "own": "assistant-1",
+     "title": "Menu: clear poore's two required and four suggested findings on PR 12"
+    },
+    {
+     "id": "1095",
+     "own": "assistant-1",
+     "title": "Collision inside your own trees: 20261203_1659_KEY-741984_menuSsoFreshTurnoverOriginMasterCarrying and menuTemporarySnapshotPin-c59760 overlap on a branch"
+    },
+    {
+     "id": "1097",
+     "own": "assistant-1",
+     "title": "Menu: restore the '+' selectors and drop the snapshot pin once oauth2-multi releases the gateway work"
+    },
+    {
+     "id": "1098",
+     "own": "assistant-1",
+     "title": "Menu: obtain branch update permission on IT/Menu master so PR 12 can be merged"
+    },
+    {
+     "id": "1099",
+     "own": "assistant-1",
+     "title": "panel: the protected-instruction gate asked for AGENTS.md once and not the second time, one hour apart in the same tree"
+    },
+    {
+     "id": "1100",
+     "own": "assistant-1",
+     "title": "Collision inside your own trees: DMR-39015-turnover and oauth2MultiProfileDisplay-c4fd88 overlap on a branch"
+    },
+    {
+     "id": "1102",
+     "own": "assistant-1",
+     "title": "oauth2-multi: UnitTest_AppSessionResource.revokedPrecedence_reLoginWithinMarkerTtl_isFalse is a second-granularity clock race"
+    },
+    {
+     "id": "1103",
+     "own": "assistant-1",
+     "title": "Collision with oauth2Pr4Fixes-bab458: a reported overlap with Assistant #2"
+    },
+    {
+     "id": "1106",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_2205_KEY-741984_layoutBoundRepaint: 1 shared file with Assistant #3"
+    },
+    {
+     "id": "1107",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_2238_KEY-741984_paneScrollLongTasks: 1 shared file with Assistant #3"
+    },
+    {
+     "id": "1112",
+     "own": "assistant-1",
+     "title": "SSO PRs: list every open reviewer suggestion with a confidence score, and push the 93 percent plus ones"
+    },
+    {
+     "id": "1111",
+     "own": "assistant-1",
+     "title": "panel: a TODO DROP IN <tree> is resolved against the SPAWN's tree, so a drop into a named tree can never land"
+    },
+    {
+     "id": "1110",
+     "own": "assistant-1",
+     "title": "panel: land the re-measured turnover-released report - it is the only record that a second store write wiped 94 stamps"
+    },
+    {
+     "id": "1109",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261222_0245_KEY-741984_headerStatsSlots goes first over 20261222_0312_KEY-741984_headerStatsChevron"
+    },
+    {
+     "id": "1105",
+     "own": "assistant-1",
+     "title": "panel: reconcile a settled turn console lines from the record when a frame is missed (jobLines guard plus a failing test)"
+    },
+    {
+     "id": "1104",
+     "own": "assistant-1",
+     "title": "panel: a settled assistant turn reply is recorded but not drawn - the reader sees only tool and reasoning lines"
+    },
+    {
+     "id": "1101",
+     "own": "assistant-1",
+     "title": "oauth2-multi: one push of the turnover branch (profile merge plus rows 984/985/995) and report PR 4's new head and build"
+    },
+    {
+     "id": "1096",
+     "own": "assistant-1",
+     "title": "Menu: read Jenkins build 6 for PR 12 at 791d030 and state the remaining merge vetoes"
+    },
+    {
+     "id": "1094",
+     "own": "assistant-1",
+     "title": "Menu: re-apply the oauth2-multi branch pins (oauth2-core snapshot + two WAR labels) so PR 12 builds"
+    },
+    {
+     "id": "1093",
+     "own": "assistant-1",
+     "title": "Menu: retire the old turnover ref 20261020_1624_DMR-39015_menuOAuth2Gateway from origin"
+    },
+    {
+     "id": "1090",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_0207_ASSISTANT-2_pdlExamplesPaths: a reported overlap with Assistant #2"
+    },
+    {
+     "id": "1089",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_0154_ASSISTANT-2_packsBadgeReason: 3 shared files with Assistant #2"
+    },
+    {
+     "id": "1087",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261221_0154_ASSISTANT-2_packsBadgeReason goes first over 20261221_0200_KEY-741984_packsBadgeTruth"
+    },
+    {
+     "id": "1086",
+     "own": "assistant-1",
+     "title": "Collision with 20261221_0116_ASSISTANT-3_w2DrawOnlyWorktreeRowsInsideViewportSo: 1 shared file with Assistant #3"
+    },
+    {
+     "id": "1085",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261221_0116_ASSISTANT-3_w2DrawOnlyWorktreeRowsInsideViewportSo goes first over 20261221_0122_KEY-741984_worktreeVirtualList"
+    },
+    {
+     "id": "1084",
+     "own": "assistant-1",
+     "title": "Ruled (automatic): 20261221_0116_ASSISTANT-3_w5ServeLastBuiltFrameMoveTreeScanOff goes first over 20261221_0122_KEY-741984_lastFramePerTreeKeys"
+    },
+    {
+     "id": "1082",
+     "own": "assistant-1",
+     "title": "panel: npm run land:pr can print nothing and merge nothing while node tools/land-pr.mjs lands the same PR at once"
+    },
+    {
+     "id": "1081",
+     "own": "assistant-1",
+     "title": "panel: make the dial gate interval per host, so git.sefl.com gets 6000 ms while every other host keeps 400 ms"
+    },
+    {
+     "id": "1080",
+     "own": "assistant-1",
+     "title": "panel: gate the ls-remote dial through the same per-host dial gate the fetch uses"
+    },
+    {
+     "id": "1079",
+     "own": "assistant-1",
+     "title": "Collision with 20261218_0854_ASSISTANT-2_pipelinesIndex: 1 shared file with Assistant #2"
+    }
+   ],
+   "scanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanBeforeSecond": {
+    "inFlight": 0,
+    "size": 0
+   }
+  }
+ },
+ "frames": {
+  "before": {
+   "rowsInState": 24,
+   "cardsBefore": 0,
+   "firstVisible": {
+    "t": 5900.6,
+    "cards": 64,
+    "firstH": 90,
+    "pane": true
+   },
+   "visibleFrames": 122,
+   "visibleBlankFrames": 0,
+   "settled": {
+    "cards": 64,
+    "dt": 2105
+   },
+   "fullListAtMs": 87.1,
+   "orderMatches": true,
+   "scanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0
+   }
+  },
+  "after": {
+   "rowsInState": 24,
+   "cardsBefore": 0,
+   "firstVisible": {
+    "t": 4913.7,
+    "cards": 10,
+    "firstH": 90,
+    "pane": true
+   },
+   "visibleFrames": 120,
+   "visibleBlankFrames": 0,
+   "settled": {
+    "cards": 64,
+    "dt": 2066.9
+   },
+   "fullListAtMs": 120.4,
+   "orderMatches": true,
+   "scanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0
+   }
+  }
+ },
+ "cast": {
+  "before": [
+   {
+    "i": 0,
+    "file": "cast-before-00.jpg",
+    "dtMs": -412
+   },
+   {
+    "i": 1,
+    "file": "cast-before-01.jpg",
+    "dtMs": 115
+   },
+   {
+    "i": 2,
+    "file": "cast-before-02.jpg",
+    "dtMs": 165
+   },
+   {
+    "i": 3,
+    "file": "cast-before-03.jpg",
+    "dtMs": 482
+   }
+  ],
+  "after": [
+   {
+    "i": 0,
+    "file": "cast-after-00.jpg",
+    "dtMs": -408
+   },
+   {
+    "i": 1,
+    "file": "cast-after-01.jpg",
+    "dtMs": 84
+   },
+   {
+    "i": 2,
+    "file": "cast-after-02.jpg",
+    "dtMs": 101
+   },
+   {
+    "i": 3,
+    "file": "cast-after-03.jpg",
+    "dtMs": 134
+   }
+  ]
+ }
+}
