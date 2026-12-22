@@ -20,8 +20,12 @@
 //              applySnapshotDelta took, with the DOM nodes that apply added and removed.
 //   clicks     click-to-paint per interaction from a CDP trace: the renderer's EventDispatch for the input, then the
 //              first Paint after it. The RunTask the input started, with its largest child calls, is kept beside it.
+//   viewport   the size the context is ASKED for (VIEWPORT, passed to withBrowser) and the size the page reports it has,
+//              read back with page.viewportSize() and window.innerWidth/innerHeight. The JSON's `viewport` is that
+//              measured pair, never the constant, so a run cannot publish a size it never had.
 //
-// Exit code is 0 whatever the numbers say: this is a probe, not a gate.
+// Exit code is 0 whatever the numbers say: this is a probe, not a gate. The one exception is the viewport: a page that
+// did not open at the size asked for is a broken instrument, not a finding, so a disagreement exits 1 (JSON first).
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openPage, withBrowser } from "./browser.mjs";
@@ -30,7 +34,7 @@ const argv = process.argv.slice(2);
 const opt = (name, dflt = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
 const BASE = String(opt("--base", "http://127.0.0.1:7391")).replace(/\/$/, "");
 const OUT = opt("--out", "");
-const VIEWPORT = { width: 1440, height: 1000 };
+const VIEWPORT = { width: 1440, height: 1000 }; // the size this harness asks for, applied at the withBrowser call below
 const IDLE_MS = Number(opt("--idle-ms", 8000));
 const ROUNDS = Number(opt("--rounds", 2));
 const CLICK_ROUNDS = Number(opt("--click-rounds", 3));
@@ -306,6 +310,7 @@ async function census(page) {
       consoleLines: document.querySelectorAll("pre.job-out .line, pre.job-out div").length,
       scrollHeight: document.documentElement.scrollHeight,
       innerHeight: vh,
+      innerWidth: vw,
     };
   });
 }
@@ -350,7 +355,8 @@ async function settleOnRows(page, ms = 4000) {
 }
 
 // ---- main ----------------------------------------------------------------------------------------------------
-const result = { at: new Date().toISOString(), base: BASE, viewport: VIEWPORT, http: [], phases: { errors: [] } };
+// `viewport` stays null until the page has been asked what it actually has; only then is it written.
+const result = { at: new Date().toISOString(), base: BASE, viewport: null, http: [], phases: { errors: [] } };
 const phase = async (name, fn) => {
   try {
     await fn();
@@ -370,6 +376,33 @@ await withBrowser(async ({ browser, page }) => {
 
   const navStart = Date.now();
   await openPage(page, BASE, { pathname: "/?perf=1", selector: "section.project[data-project]" });
+
+  // THE VIEWPORT IS MEASURED, NOT DECLARED. The context was opened at VIEWPORT; the page that produced every other
+  // number here is the one asked what size it got. `viewport` is written from that answer, so the JSON and the page
+  // cannot disagree: if they do, the JSON says agrees:false and the run exits 1 instead of publishing the claim.
+  const askedViewport = page.viewportSize();
+  const seenViewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio }));
+  result.viewport = {
+    width: seenViewport.width,
+    height: seenViewport.height,
+    source: "window.innerWidth x window.innerHeight",
+    viewportSize: askedViewport ? { width: askedViewport.width, height: askedViewport.height } : null,
+    requested: { width: VIEWPORT.width, height: VIEWPORT.height },
+    devicePixelRatio: seenViewport.dpr,
+    agrees:
+      Boolean(askedViewport) &&
+      askedViewport.width === seenViewport.width &&
+      askedViewport.height === seenViewport.height &&
+      seenViewport.width === VIEWPORT.width &&
+      seenViewport.height === VIEWPORT.height,
+  };
+  console.log(
+    `VIEWPORT asked ${VIEWPORT.width}x${VIEWPORT.height} | page.viewportSize ${
+      askedViewport ? `${askedViewport.width}x${askedViewport.height}` : "null"
+    } | page innerWidth x innerHeight ${seenViewport.width}x${seenViewport.height}`,
+  );
+  if (!result.viewport.agrees) console.error("VIEWPORT MISMATCH the page did not open at the size this harness asks for");
+
   result.phases.boot = {
     navMs: Date.now() - navStart,
     ...(await page.evaluate(() => ({
@@ -716,11 +749,12 @@ await withBrowser(async ({ browser, page }) => {
       await sleep(300);
     }
   });
-});
+}, { viewport: VIEWPORT });
 
 mkdirSync(path.dirname(OUT || path.join(process.cwd(), "x.json")), { recursive: true });
 if (OUT) writeFileSync(OUT, JSON.stringify(result, null, 1));
 const brief = {
+  viewport: result.viewport,
   errors: result.phases.errors,
   http: result.http.map((h) => `${h.route}${h.gzip ? " (gzip)" : ""} ${h.status} ${h.ms}ms ${h.bytes}B`),
   boot: {
@@ -757,3 +791,6 @@ const brief = {
   streamAttach: result.phases.streamAttach,
 };
 console.log(JSON.stringify(brief, null, 1));
+// The viewport is the one field this probe may not get wrong: a mismatch means the instrument, not the panel, is
+// broken, so it is the only condition that leaves a non-zero code (the JSON has been written by now).
+if (result.viewport && result.viewport.agrees === false) process.exitCode = 1;
