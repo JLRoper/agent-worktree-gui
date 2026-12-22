@@ -436,6 +436,50 @@ test("a done row and a row in another assistant's queue are refused with their o
   assert.match(foreign.body.remedy, /write the SPAWN on Assistant 2's thread/);
 });
 
+// A CLOSED ROW IN ANOTHER QUEUE CONTENDS FOR NOTHING (queue row 1369). Measured 2026-12-21: #1366, #1367, #1369 and
+// #1370 each existed as a DONE row in Assistant #2's queue and as a live row in Assistant #3's, and the check answered
+// "names a row in more than one other queue" with the finished row printed as a contender. An id is ambiguous only
+// when two OPEN rows would both answer to it; a done row is history, and the asking assistant's own row is what its
+// cut resolves either way.
+test("a closed row in another queue contends for nothing, and only two OPEN rows are ambiguous", async (t) => {
+  const p = fixture(t);
+  const two = { id: "assistant-2", name: "Assistant 2" };
+  const three = { id: "assistant-3", name: "Assistant 3" };
+  p.assistant.assistants.push(two, three);
+
+  writeQueueFile(p.assistant.queuePathOf(two), [{ id: 1366, title: "a rule summary rewrite", state: "done", files: [] }]);
+  writeQueueFile(p.assistant.queuePathOf(three), [{ id: 1366, title: "row window page proof", state: "queued", files: [], worktree: p.free }]);
+
+  const foreign = await ask(p, { task: 1366 });
+  assert.equal(foreign.body.ok, false, "an id in another queue is still not Assistant #1's row");
+  assert.equal(foreign.body.checks[0].code, "task-foreign");
+  assert.match(foreign.body.reason, /task #1366 is in Assistant 3's queue/, "the OPEN row is the one named");
+  assert.doesNotMatch(foreign.body.reason, /more than one other queue/, "one open row is not an ambiguity");
+  assert.doesNotMatch(foreign.body.reason, /Assistant 2/, "and the done row is not printed as a contender");
+
+  // Both closed: nothing contends, so the answer says the row is missing here and that the other copy is finished.
+  writeQueueFile(p.assistant.queuePathOf(three), [{ id: 1366, title: "row window page proof", state: "done", files: [] }]);
+  const bothDone = await ask(p, { task: 1366 });
+  assert.equal(bothDone.body.checks[0].code, "task-missing");
+  assert.match(bothDone.body.reason, /no task #1366 in Assistant #1's queue/);
+  assert.match(bothDone.body.reason, /reads done, so it contends for nothing and is not the row this line means/);
+
+  // Two OPEN rows: the ambiguity is real, and both are named with their trees.
+  writeQueueFile(p.assistant.queuePathOf(two), [{ id: 1366, title: "a rule summary rewrite", state: "queued", files: [] }]);
+  writeQueueFile(p.assistant.queuePathOf(three), [{ id: 1366, title: "row window page proof", state: "queued", files: [] }]);
+  const clash = await ask(p, { task: 1366 });
+  assert.equal(clash.body.checks[0].code, "task-foreign");
+  assert.match(clash.body.reason, /names a row in more than one other queue/);
+  assert.match(clash.body.reason, /Assistant 2's queue/);
+  assert.match(clash.body.reason, /Assistant 3's queue/);
+
+  // The asking assistant's own row is what its cut resolves, whatever the other queues hold.
+  for (const id of ["assistant-2", "assistant-3"]) {
+    const mine = await ask(p, { task: 1366, assistantId: id, tree: p.free });
+    assert.doesNotMatch(String(mine.body.reason || ""), /more than one other queue|is in Assistant \d's queue/, `${id} reads its own row: ${mine.body.reason}`);
+  }
+});
+
 test("the route is read only: it writes nothing, starts nothing and changes no state", async (t) => {
   const p = fixture(t);
   const row = p.assistant.queueMutate("assistant-1", "add", { title: "carry the docs" }).task;
