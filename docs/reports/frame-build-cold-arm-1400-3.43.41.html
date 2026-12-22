@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The cold arm is gone: the frame-build instrument quotes the panel's own log (row 1400)</title>
+<style>  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.b{ border-left:2px solid var(--rule); }
+  th.b{ border-left:2px solid var(--rule); }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  .verdict{ font-weight:600; }
+  .v-no{ color:var(--bad); } .v-yes{ color:var(--ok); } .v-part{ color:var(--warn); }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .small{ font-size:12.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>The cold arm is gone: the frame-build instrument quotes the panel's own log</h1>
+<p class="sub">agent-worktree-gui 3.43.41, queue row 1400. The arm this page retires was measured at <code>79cbe6a4</code> with
+<code>tools/measure-frame-build.mjs</code> as it stood there; the tool that replaces it is the one committed at
+<code>f9fa9d84</code>, and both runs were taken on the same sandbox panel (127.0.0.1:7392, a copy of the live store, 131
+projects) on 2026-12-22. The page is frozen at those runs: a later main is a new report.</p>
+
+<h2>0. The verdict</h2>
+<div class="note okbox">
+<p class="verdict v-yes">The instrument no longer claims a cold build, because on this panel it cannot take one.</p>
+<p>The boot pass builds the board itself a few seconds after the process starts: <code>server.js</code> starts the boot
+slice before it walks the fleet (<code>server.js:11402</code>), the slice's first push falls through to
+<code>broadcastSnapshot</code> when no frame is on disk (<code>server.js:2144</code>), and that function calls
+<code>snapshot()</code> - the board object - even with no tab attached (<code>server.js:1941</code>). On the run below the
+panel had built the board before the tool could see anything: at its first diagnostics look the cache reported
+1 build, 386 ms of construction at 2026-12-22T08:43:53.691Z, and the
+tool's first read came 6.1 min after that build. Every client read after it finds
+an object or a text already built.</p>
+<p>So the tool now records two facts instead of one false one: what its first read DID, decided from the panel's own cache
+counters read either side of the request, and what a build COSTS, quoted from the panel's phase log with the log's shape
+stated. One run, side by side:</p>
+<table>
+  <tr><th>what</th><th class="b">the number</th><th>where it comes from</th></tr>
+  <tr><td>the tool's first read</td><td class="b num">74.2 ms for 4,496,144 bytes</td><td><code>firstRead</code>, kind <span class="warn">serve-stale</span></td></tr>
+  <tr><td>the panel's build</td><td class="b num">684 ms construction</td><td>the panel's phase log, <code>GET /api/diagnostics .syncPhases</code>, last of 4 entries (median 535 ms)</td></tr>
+</table>
+<p class="small">They are different measurements of different things, which is the whole point: 74.2 ms is a
+serve of a text the panel had already built, and 684 ms is the construction of the board object. Neither is
+a cold build, and the page says so rather than adding them up.</p>
+</div>
+
+<h2>1. What the arm did, and what took the cold out of it</h2>
+<p>The arm was three lines. With no persisted frame in the data directory, it made the first <code>GET /api/state</code>
+and called the result the cold read (<code>tools/measure-frame-build.mjs:174-177</code> at <code>79cbe6a4</code>):</p>
+<pre>const coldStart = performance.now();
+const cold = await fetch(`${BASE}/api/state`, { signal: AbortSignal.timeout(180_000) });
+const coldBytes = Buffer.from(await cold.arrayBuffer()).length;
+result.cold = { ms: Math.round((performance.now() - coldStart) * 10) / 10, bytes: coldBytes, status: cold.status };</pre>
+<p>The premise in its own header was that "with the file absent the first read has nothing to answer with and builds the
+frame inline, construction and serialisation in one request". That premise held before the boot pass learned to build.
+It does not hold now, and the path that broke it is four lines long:</p>
+<table>
+  <tr><th>step</th><th>where</th><th>what it does to the cold read</th></tr>
+  <tr><td>the boot slice starts before the scan </td><td><code>server.js:11402-11405</code></td><td><code>bootSlice.start()</code> calls the push immediately, and <code>scheduler.start()</code> only follows it</td></tr>
+  <tr><td>the push has no frame to paint </td><td><code>server.js:2144-2146</code></td><td>with no persisted frame, <code>bootSnapshotPush</code> returns <code>broadcastSnapshot()</code></td></tr>
+  <tr><td>the broadcast builds the object </td><td><code>server.js:1929-1944</code></td><td><code>snapshot()</code> runs before <code>if (!clients.size) return;</code>, so the object is built with nobody attached; only the stringify is skipped</td></tr>
+  <tr><td>the boot pass builds again at its end </td><td><code>server.js:11431-11437</code></td><td>the <code>finally</code> calls <code>broadcastSnapshot()</code> once more, so a settled boot has built the board at least once</td></tr>
+</table>
+<p>A read that arrives after that answers from the cache: <code>snapshotText()</code> takes <code>freshText()</code>,
+then the persisted frame, then <code>lastText()</code>, and only builds when all three are empty
+(<code>server.js:1687-1729</code>). The counters that say which of those happened are all in
+<code>lib/snapshot-cache.js:321-350</code>: <code>misses</code> for object builds, <code>textMisses</code> for text builds,
+<code>textGeneration</code> against <code>generation</code> for whether the text served was current.</p>
+<p>Two published numbers came out of that arm and neither was a build: <b>94.1 ms</b> in
+<code>docs/reports/measure-main-loop-3.43.36.html</code>, described there as "94.1 ms of assembly rather than a build",
+and <b>77 ms</b> on row 1400's own before-run, below.</p>
+
+<h2>2. The before run: what the old arm printed</h2>
+<p>The old tool, on a clean tree at <code>79cbe6a4</code>, sandbox panel on 127.0.0.1:7392 serving a copy of the live
+store. Its settle wait has a 240 s budget and the boot pass on this fleet is longer than that, so the read landed
+mid-pass - the run's own activity label at the end says <code>full scan: n8n-kubernetes</code>.</p>
+<table>
+  <tr><th>what the run recorded</th><th class="b">value</th><th>reading</th></tr>
+  <tr><td>the arm's "cold" read</td><td class="b num">77 ms</td><td>4,073,372 bytes, status 200</td></tr>
+  <tr><td>the repeat read straight after</td><td class="b num">114.2 ms</td><td>the same 4,073,372 bytes; a serve costs about what the "cold" read cost</td></tr>
+  <tr><td>the boot's first construction</td><td class="b num">484 ms</td><td>recorded at 2026-12-22T08:27:06.004Z, 3.3 s after the tool started and about 4.1 min before the read</td></tr>
+  <tr><td>later constructions in the same window</td><td class="b num">259, 723 ms</td><td>2026-12-22T08:27:21.555Z; 2026-12-22T08:29:21.265Z</td></tr>
+  <tr><td>the only text commit above the log's threshold</td><td class="b num">764 ms</td><td>2026-12-22T08:29:21.306Z</td></tr>
+  <tr><td>the frame on disk by the end</td><td class="b num">3 writes</td><td>last at 2026-12-22T08:31:06.182Z, 4,062,893 bytes</td></tr>
+  <tr><td>the cache at the end of the run</td><td class="b num">1536 / 1942</td><td>text generation against board generation: the text the reads answered from described a board 406 generations behind</td></tr>
+  <tr><td>the profile window</td><td class="b num">3400 ms</td><td>idle 1622, app 400, other 1341; the largest single frame is <code>spawn</code> at 410 ms, so the window is the scan, not the frame</td></tr>
+</table>
+<div class="note badbox">
+<p><b>77 ms is not a build, and the old tool recorded nothing that says what it was.</b> The counters were read
+only at the end of the run, so an assembly and a serve look the same in that JSON; the phase log cannot settle it either,
+because a text assembly of this board is tens of milliseconds and the log records only phases at or above 250 ms
+(<code>lib/sync-timing.js:7</code>, <code>lib/sync-timing.js:21</code>). What the log does settle is that the object was
+built 4.1 min before the read, so whatever the arm timed, it was not the board being built.</p>
+</div>
+
+<h2>3. The fix</h2>
+<p>A tool fix, no product change: <code>server.js</code>, <code>lib/</code> and the page are untouched, and the branch
+touches <code>tools/</code> and <code>test/</code> only.</p>
+<h3>3.1 The reading (<code>tools/frame-build-reading.mjs</code>, new)</h3>
+<ul>
+  <li><code>classifyRead</code> (<code>tools/frame-build-reading.mjs:127</code>) decides what the read did from the
+  counters taken before and after it: <code>build</code> when the object moved, <code>assembly</code> when only the text
+  moved, <code>serve-current</code> or <code>serve-stale</code> when nothing moved and the text's generation decides
+  which, and the two <code>snapshotFrame</code> cases when the bytes carry the marker. A read is never called a build
+  because it was first.</li>
+  <li><code>bootBuildMarker</code> (<code>tools/frame-build-reading.mjs:214</code>) reports what the panel had already
+  built when the tool first looked, so "no cold arm" is a claim a reader can check against the run's own JSON.</li>
+  <li><code>readPhaseLog</code> and <code>phaseLogShape</code> (<code>tools/frame-build-reading.mjs:40</code>,
+  <code>tools/frame-build-reading.mjs:80</code>) quote the build from the panel's log with its threshold, its ring
+  capacity, its fields and how many entries were dropped, and say plainly when no frame phase is in the ring at all.</li>
+  <li><code>phasesSince</code> (<code>tools/frame-build-reading.mjs:105</code>) keeps the entries the ring gained while
+  the tool watched apart from the ones that were already there.</li>
+  <li><code>frameCounts</code> (<code>tools/frame-build-reading.mjs:243</code>) counts the frame's own bytes, projects,
+  worktrees and jobs from the bytes served, and reports a parse failure rather than a guess.</li>
+</ul>
+<h3>3.2 The tool (<code>tools/measure-frame-build.mjs</code>)</h3>
+<ul>
+  <li>The <code>cold</code> result field, the <code>coldStart</code> timer and the <code>cold:</code> line in the printed
+  brief are gone; there is no field left that a report can quote as a cold build.</li>
+  <li>The counters are read immediately before and after the one <code>GET /api/state</code>
+  (<code>tools/measure-frame-build.mjs:236-250</code>), and the result carries the classification with its reason
+  sentence.</li>
+  <li>The settle wait is bounded by <code>--settle-seconds</code> and reports <code>settle.settled</code> with a reason
+  when it ran out, so a mid-pass run cannot read as a settled one.</li>
+  <li>The phase log is quoted with its shape and with the entries this run watched arrive, and the panel's own log lines
+  for the same phases are captured from the child's output.</li>
+  <li>The last three printed lines are the two numbers side by side, each named for what it is:
+  <code>first read: ... kind ...</code>, <code>build, panel phase log: ...</code>, <code>log shape: ...</code>.</li>
+</ul>
+<h3>3.3 The gate (<code>test/frame-build-reading.test.js</code>, new)</h3>
+<p>12 tests, <span class="ok">12 pass, 0 fail</span> with <code>node --test test/frame-build-reading.test.js</code>. They pin
+each classification against literal counters, the phase-log shape including the dropped-entry count, the honest "no
+frame phase in the ring" answer, the attribution of entries to the tool's own watch, the frame counts, and - as a claim
+about the file rather than a run - that <code>tools/measure-frame-build.mjs</code> carries no <code>result.cold</code>,
+no <code>coldStart</code> and no <code>cold:</code> arm any more.</p>
+
+<h2>4. One run, side by side</h2>
+<p>The fixed tool, same sandbox, no persisted frame, settle budget 700 s. It settled in
+363.5 s (2 idle reads). The board this run measured: 131
+projects, 662 worktrees, 80 job cards, 4,496,144 bytes in the frame served, panel
+3.43.41, uptime 369 s at the end.</p>
+<table>
+  <tr><th>what</th><th class="b">value</th><th>source</th></tr>
+  <tr><td>the tool's first read</td><td class="b num">74.2 ms</td><td>kind <span class="warn">serve-stale</span> at 2026-12-22T08:49:59.511Z</td></tr>
+  <tr><td>its counters across the read</td><td class="b num">+0 obj, +0 text</td><td><code>lib/snapshot-cache.js</code> stats before and after: object builds 4 to 4, text builds 4 to 4</td></tr>
+  <tr><td>the panel's build</td><td class="b num">684 ms</td><td>snapshot construction, the last of 4 in the ring (min 334, median 535, max 762)</td></tr>
+  <tr><td>the build the tool watched land</td><td class="b num">334, 762, 684 ms</td><td>entries that appeared in the ring while the run watched: 2026-12-22T08:43:56.231Z; 2026-12-22T08:45:41.839Z; 2026-12-22T08:45:49.352Z</td></tr>
+  <tr><td>the boot marker</td><td class="b num">1 build</td><td>the panel had already built the board 1 time(s) before this tool's first look (last construction 386 ms at 2026-12-22T08:43:53.691Z), so no read this tool makes can be the process's first build</td></tr>
+  <tr><td>the frame it served</td><td class="b num">4,496,144 bytes</td><td>generated at 2026-12-22T08:45:48.669Z, 250.8 s before the read; 131 projects, 662 worktrees, 80 jobs</td></tr>
+  <tr><td>the same read again</td><td class="b num">70 ms</td><td>4,496,144 bytes, status 200: a repeat poll costs about what the first did</td></tr>
+  <tr><td>a second client's poll while it ran</td><td class="b num">p50 3.3 ms</td><td>102 samples on <code>/api/build</code> every 25 ms, worst 46.5 ms, 0 over 100 ms</td></tr>
+  <tr><td>the profile window</td><td class="b num">3347 ms</td><td>idle 2865, app 306, other 157: a read of a built frame leaves the loop idle</td></tr>
+</table>
+<p><b>Reading the two numbers.</b> 74.2 ms is one serve: nothing was built by this read; it served the text for generation 1432 while the board was at 3071, so the answer was stale-while-revalidate and a refresh was scheduled behind it. 684 ms is the
+construction of the board object, taken by the panel's own clock, in the same process and the same run. The frame in
+that serve was 250.8 s old at the moment it was answered, so the read also demonstrates the thing the log cannot
+see: a frame that is served does not rebuild anything, however old it is, until a write or the refresh floor replaces
+it.</p>
+<div class="note warnbox">
+<p><b>What is still missing, stated rather than papered over.</b> A cold build has two halves: constructing the object and
+assembling its text. The phase log records the first on this board and the second only when it clears 250 ms, which a
+tens-of-milliseconds assembly does not. So a reader who wants the whole cost has one measured half
+(684 ms construction, median 535 ms) and one named but unmeasured half. Adding the tool's
+serve time to it would be arithmetic on two different things, and this page does not do it.</p>
+</div>
+
+<h2>5. The shape of the phase log, stated</h2>
+<p>Every build number above is quoted from <code>GET /api/diagnostics</code>, field <code>syncPhases</code>, which
+<code>lib/sync-timing.js</code> builds. Its shape is what makes a number read correctly or not:</p>
+<table>
+  <tr><th>property</th><th class="b">value in this run</th><th>what it means for a quoted number</th></tr>
+  <tr><td>threshold</td><td class="b num">250 ms</td><td>a phase faster than this was never recorded, so its absence is not evidence of speed</td></tr>
+  <tr><td>ring</td><td class="b num">20 entries</td><td>only the last 20 phases survive; a boot's first build can be pushed out by later ones</td></tr>
+  <tr><td>fields</td><td class="b num">phase/ms/at</td><td>phase name, milliseconds, wall stamp: a reader can line an entry up against a read by its <code>at</code></td></tr>
+  <tr><td>recorded vs held</td><td class="b num">4 / 4</td><td>0 entries were dropped from the ring by the end of this run</td></tr>
+  <tr><td>the phases this run saw</td><td class="b num">4 constructions</td><td>386 ms at 2026-12-22T08:43:53.691Z; 334 ms at 2026-12-22T08:43:56.231Z; 762 ms at 2026-12-22T08:45:41.839Z; 684 ms at 2026-12-22T08:45:49.352Z</td></tr>
+</table>
+<p>The panel writes the same numbers to its own log as warnings, and the tool captures those lines from the child's output
+beside the ring, so one can be checked against the other:</p>
+<ul>
+      <li><code>08:43:53 warn slow synchronous phase: snapshot construction took 386ms</code></li>
+      <li><code>08:43:56 warn slow synchronous phase: snapshot construction took 334ms</code></li>
+      <li><code>08:45:41 warn slow synchronous phase: snapshot construction took 762ms</code></li>
+      <li><code>08:45:49 warn slow synchronous phase: snapshot construction took 684ms</code></li>
+</ul>
+<p class="small">Both copies are the panel's; neither is the tool's arithmetic. That is the difference between this and the
+arm it replaces.</p>
+
+<h2>6. Reproduce</h2>
+<p>Sandbox: a copy of the live store's <code>state/</code> directory under a scratch data directory, with
+<code>snapshot-cache.json</code> removed (no persisted frame, which is the one precondition the old header named and this
+one keeps), every job record marked settled and every assistant queue row marked done (so a sandbox boot cannot ask the
+gateway to stop a live run), and the scanned fleet left as the shipped config has it:</p>
+<pre>node tools/measure-frame-build.mjs --config &lt;scratch&gt;/panel-b.json --port 7392 \
+  --out &lt;scratch&gt;/framebuild --settle-seconds 700</pre>
+<p>The gates run with the change:</p>
+<pre>node --test test/frame-build-reading.test.js     # 12 pass, 0 fail
+npm run test:changed                             # the changed file's own tests and the ones that import it
+npm run verify:row-chips                         # this project's recorded verify surface</pre>
+
+<h2>7. Limits</h2>
+<ul>
+  <li><b>No cold build is available from a client on this panel.</b> Making the arm cold again would need the boot path to
+  stop building, which is a change to <code>server.js</code> for a measurement's benefit; this row took the other
+  alternative it was given, and says so in the tool's header.</li>
+  <li><b>The sandbox is a copy, and a smaller board than the live one.</b> The frame here is 4,496,144 bytes for
+  131 projects against 5,208,175 bytes for the same 131 projects in
+  <code>docs/reports/measure-main-loop-3.43.36.html</code>, because its job cards are settled records and its queue rows
+  are done.</li>
+  <li><b>One run, one fleet.</b> Construction cost moves with the board and with what the box was doing; the run's own
+  settle wait (363.5 s) and its log shape are quoted beside every number so a later run can be
+  compared like for like.</li>
+  <li><b>What the tool still cannot see.</b> The text assembly below the log's threshold, and any build whose entry was
+  pushed out of the 20-entry ring. Both are stated in the tool's output rather than inferred.</li>
+</ul>
+
+<footer>
+<p>Measured on 2026-12-22 with <code>tools/measure-frame-build.mjs</code> at <code>f9fa9d84</code> and, for the before
+column, the same file at <code>79cbe6a4</code>. The run JSON and CPU profile each run wrote sit beside the
+<code>--out</code> prefix named on the command line; they are not committed. Queue row 1400.</p>
+</footer>
+</main>
+</body>
+</html>
