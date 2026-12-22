@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1449 - the scan-cache date flake, fixed at the fixture - 2026-12-22</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1449 - the scan-cache date flake is gone at its source, 20 of 20 runs green</h1>
+<p class="sub">agent-worktree-gui, measured on branch <code>20261222_1742_KEY-741984_scanCacheDateFlake</code> cut from origin/main <code>ae484f62</code> (package.json 3.43.90), on 2026-12-22, in the turnover tree of the same name. The change is one test file and its own fixture: <code>test/scan-cache.test.js</code>. No product file, no tolerance, no deleted assertion, and <code>test/initiative-tasks.test.js</code> untouched.</p>
+
+<div class="cards">
+  <div class="card"><b>20/20</b><span>consecutive runs of the file, 60 of 60 cases passed</span></div>
+  <div class="card"><b>3/3</b><span>cases in the final whole-file run</span></div>
+  <div class="card"><b>1</b><span>mutation that puts both dates in one second, and the case fails</span></div>
+  <div class="card"><b>0</b><span>product files changed</span></div>
+</div>
+
+<h2>What the row asked for</h2>
+<p>Row 1449: in a 6543-test suite run on row 1447's branch, the one red was <code>test/scan-cache.test.js:81</code>, which compares two fixture commits' <code>%cI</code> committer dates. The case printed an <b>identical</b> actual and expected and passed 3 of 3 when run alone. The row's order: fix the ordering at the fixture by giving every fixture commit an explicit, fixed committer and author date an hour apart, so the assertion tests whether the scan cache tells an older commit from a newer one instead of racing the clock. Do not weaken the assertion to a tolerance and do not delete it. Prove it with at least 20 back-to-back runs of the file plus one whole-file run.</p>
+
+<h2>The flake and its cause</h2>
+<p>The fixture built its repo with two plain <code>git commit</code> calls. <code>%cI</code> on a committer date has one-second resolution, so on a fast host the trunk commit and the feature commit can carry the <b>same</b> timestamp. The case under the red asserted:</p>
+<pre>assert.notEqual(second.lastCommit, first.lastCommit, "and the date is the new commit's");   // test/scan-cache.test.js:81 before the fix</pre>
+<p>Under load, both commits land inside one second, both reads return the same string, and <code>notEqual</code> fails while printing <code>actual</code> and <code>expected</code> that a reader cannot tell apart. Alone, the two commits straddle a second boundary or the signing overhead widens the gap, and the case passes. Nothing was wrong with <code>lib/scan.js</code>: the cache returned the correct dates for both heads, and the two dates were simply equal.</p>
+
+<h2>The fix: the fixture dates its own commits</h2>
+<p>Every fixture commit now runs through a <code>gitAt(date, ...args)</code> helper that sets <code>GIT_AUTHOR_DATE</code> and <code>GIT_COMMITTER_DATE</code> in the child environment (<code>test/scan-cache.test.js:43</code> to <code>:48</code>), and the four fixture commits draw from one <code>AT</code> table (<code>test/scan-cache.test.js:27</code> to <code>:32</code>):</p>
+<table>
+  <thead><tr><th>Fixture commit</th><th>Pinned date</th><th>Where it is made</th><th>What it is for</th></tr></thead>
+  <tbody>
+    <tr><td><code>the trunk</code></td><td><code>2026-01-01T00:00:00+00:00</code></td><td><code>test/scan-cache.test.js:52</code></td><td>main's first commit, the base every case starts from</td></tr>
+    <tr><td><code>the feature's commit</code></td><td><code>2026-01-01T01:00:00+00:00</code></td><td><code>test/scan-cache.test.js:56</code></td><td>the head the first read caches; one hour newer than the trunk</td></tr>
+    <tr><td><code>the base moves</code></td><td><code>2026-01-01T02:00:00+00:00</code></td><td><code>test/scan-cache.test.js:77</code></td><td>main's new commit in the stale-count case; one hour newer again</td></tr>
+    <tr><td><code>the feature moves</code></td><td><code>2026-01-01T02:00:00+00:00</code></td><td><code>test/scan-cache.test.js:97</code></td><td>the new head in its own repo, one hour newer than that repo's feature commit</td></tr>
+  </tbody>
+</table>
+<p>An hour is not a tuned number: it is three orders of magnitude wider than the one-second resolution that caused the race, so no clock skew, no host speed and no commit signing can close it. The ordering is now a property of the fixture rather than a measurement of the machine.</p>
+<p>The assertion itself is unchanged and still strict. In today's file it reads:</p>
+<pre>assert.notEqual(second.lastCommit, first.lastCommit, "and the date is the new commit's");   // test/scan-cache.test.js:101</pre>
+<p>It moved from line 81 to line 101 because the fixture grew by 20 lines; its text, its strictness and its message are the same.</p>
+
+<h2>Proof 1 - the file 20 times back to back</h2>
+<p>Each run is one <code>node --test --test-timeout=120000 test/scan-cache.test.js</code> in this tree, its own process, run consecutively with no edit between them. Every run's full log was kept.</p>
+<pre>runs=20 pass=20 fail=0        (3 cases per run: 60 of 60 case passes, 0 failures)
+per-run case passes: 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3
+run duration:        min 4235 ms, max 5698 ms, mean 4937 ms</pre>
+<p>Every one of the 20 runs named all three cases green:</p>
+<pre>ok 1 a re-read row reuses the commit date and the count, and a moved base is picked up once the cache is forgotten
+ok 2 a new head is a new key, so a commit is never hidden by the cache
+ok 3 a cached head and commit date skip the log spawn</pre>
+
+<h2>Proof 2 - the whole file once</h2>
+<p>A final single run of the whole file after the 20, same command, spec reporter:</p>
+<pre>ok - a re-read row reuses the commit date and the count, and a moved base is picked up once the cache is forgotten (1701 ms)
+ok - a new head is a new key, so a commit is never hidden by the cache (1403 ms)
+ok - a cached head and commit date skip the log spawn (1167 ms)
+tests 3   pass 3   fail 0   cancelled 0   skipped 0   todo 0   duration_ms 4439</pre>
+
+<h2>Proof 3 - the assertion still fails when the dates are equal</h2>
+<p>A weak fix would be one where the assertion can no longer fail. To prove it can, the test file was copied to a scratch directory outside the repo, its two imports were rewritten to reach this tree's <code>lib/scan.js</code> and <code>tools/git-spawn-counter.cjs</code>, and the single change was <code>featureMoves</code> set to <code>2026-01-01T01:00:00+00:00</code> - the feature commit's own second, which is exactly the state a fast host produced. No other line differs from the committed file. Result:</p>
+<pre>ok 1 a re-read row reuses the commit date and the count, and a moved base is picked up once the cache is forgotten
+not ok 2 a new head is a new key, so a commit is never hidden by the cache
+  at TestContext.&lt;anonymous&gt; (scan-cache-mutation-equal-dates.test.js:101:10)
+  actual:   '2026-01-01T01:00:00Z'
+  expected: '2026-01-01T01:00:00Z'
+ok 3 a cached head and commit date skip the log spawn
+pass 2   fail 1</pre>
+<p>That is the reported red reproduced on demand: identical actual and expected, one failing case, the failure at the date assertion and nowhere else. In the committed file the same two reads return <code>01:00</code> and <code>02:00</code> instead, so the assertion passes on ordering rather than on luck.</p>
+<div class="note warnbox">
+  <p>One detail of the mutation harness, said rather than hidden: the first scratch attempt also rewrote the <code>createRequire(import.meta.url)</code> argument to a <code>file://</code> URL, which <code>createRequire</code> does not resolve on Windows, so case 3 failed for a missing module that has nothing to do with the fix. The scratch copy was corrected to a native path and re-run; the output above is that corrected run, where the only failure is the date assertion. The repo's own file was never in that state.</p>
+</div>
+
+<h2>Scope held</h2>
+<table>
+  <thead><tr><th>File</th><th>State</th></tr></thead>
+  <tbody>
+    <tr><td><code>test/scan-cache.test.js</code></td><td>changed: the fixture (a date table, a <code>gitAt</code> helper, four dated commits); the three cases and all assertions unchanged</td></tr>
+    <tr><td><code>lib/scan.js</code> and every other product file</td><td>untouched</td></tr>
+    <tr><td><code>test/initiative-tasks.test.js</code></td><td>untouched, as the row required</td></tr>
+  </tbody>
+</table>
+<p>No tolerance was added and nothing was deleted: the case still asserts that a new head's date is a different string from the old head's, and now the fixture guarantees that it is.</p>
+
+<h2>What this closes</h2>
+<p>The red row 1447's suite run filed as bug 5 is fixed at the fixture. A later full-suite verdict no longer has to carry one flaky red that is not a product defect, which was the noise that let earlier landings skip the suite. The judgement is the row's own acceptance: 20 of 20 consecutive runs green, the assertion still fails when the dates are equal, and the old flake is named with its cause.</p>
+
+<footer>Row 1449, agent-worktree-gui. Every number above comes from a run of this tree's <code>test/scan-cache.test.js</code> on 2026-12-22; the run logs are kept under the run's scratch directory, outside the repo. Line citations are the file as committed on branch <code>20261222_1742_KEY-741984_scanCacheDateFlake</code>.</footer>
+
+</main>
+</body>
+</html>
