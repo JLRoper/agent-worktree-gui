@@ -6,7 +6,7 @@
 // on top of that card: a malformed bracket is not a title, and it never changes what the line is or what the panel
 // does with it.
 //
-//   1. the emoji map: one emoji per kind, eleven kinds, no kind without one;
+//   1. the emoji map: one emoji per kind, twelve kinds, no kind without one;
 //   2. the 80-character rule, named and exported: a title of 80 characters counts, 81 does not - and the line is a
 //      card either way, because the rule decides the TITLE and never whether a readable line is drawn;
 //   3. the header: the kind's emoji, then the recipient, then the title when one parses;
@@ -62,15 +62,17 @@ const EM = M.COMMAND_EMOJI;
 const head = (what) => `<span class="code-what">${what}</span>`;
 
 test("one emoji per kind, and a kind with no emoji is a bug", () => {
-  assert.equal(M.KINDS.length, 11);
+  assert.equal(M.KINDS.length, 12);
   const glyphs = M.KINDS.map((k) => M.COMMAND_EMOJI[k]);
   assert.deepEqual(Object.keys(M.COMMAND_EMOJI).sort(), [...M.KINDS].sort());
   assert.equal(new Set(glyphs).size, glyphs.length, "two kinds share an emoji");
   for (const glyph of glyphs) assert.ok(glyph && glyph.length >= 1, "a kind has no emoji");
-  // The eleven the panel names, in the head's order, and TO leads them: it is the one line a worker receives, and the
-  // card is a second reading of the line - it changes nothing about the send path.
+  // The twelve the panel names, in the head's order, and TO leads them: it is the one line a worker receives, and the
+  // card is a second reading of the line - it changes nothing about the send path. STEER sits beside it: the grammar
+  // lists it there, and it is the other line that reaches a thread directly.
   assert.deepEqual(M.KINDS, [
     "TO",
+    "STEER",
     "QUEUE",
     "MESSAGE",
     "SPAWN",
@@ -234,6 +236,93 @@ test("a TO card does not fold its message, and never shows it behind the two-lin
   assert.match(spawn, /data-code-clamp="2"/);
 });
 
+// ---- a STEER line is a card, its head on the thread whose live run it changes --------------------------------
+// A STEER addresses the run a thread is ALREADY carrying (lib/assistant/steer.js executes it; a TO starts a new
+// turn), and it was the one line of the vocabulary left as bare prose. It gets the same frame, the same emoji, the
+// same fold and the same thread-on-the-head a WATCH has - and a STEER that is not a command (the word in prose, a
+// line with no text, a line with no space after the verb) stays the prose it was, because a card may never be a
+// reading the panel's own grammar does not have.
+
+const STEER_LINE = "STEER wtgui-worker-a: [Steer card] keep the picker, drop the second schema";
+const STEER_PLAIN = "STEER wtgui-worker-a: keep the picker and drop the second schema";
+const STEER_EMPTY = "STEER wtgui-worker-a:";
+const STEER_PROSE = "STEER the run by hand if the panel will not carry the line.";
+const STEER_PROSE_MID = "so the STEER verb changes a run that is already going.";
+const STEER_ECHO = "panel: STEER wtgui-worker-a: DELIVERED - steer DELIVERED at 2026-12-22T14:24:39.899Z: the reader steered run_ab90e48a88694e06bd6f71f4be86f858";
+const STEER_MARK_LINE = "steered by the reader: DELIVERED - the run's own stream shows it placed (run run_ab90e48a88694e06bd6f71f4be86f858)";
+const WATCH_LINE = "WATCH wtgui-worker-a: the deploy finishes | 20";
+
+test("a STEER line is a card with the thread on its head, folded like every other kind", () => {
+  const parsed = M.parseCommandLine(STEER_LINE);
+  assert.ok(parsed, "a STEER line is readable");
+  assert.equal(parsed.kind, "STEER");
+  assert.equal(parsed.recipient, "wtgui-worker-a", "the thread is the recipient");
+  assert.equal(parsed.title, "Steer card");
+  assert.equal(parsed.body, "keep the picker, drop the second schema");
+  assert.equal(M.headerOf(parsed), `${EM.STEER} wtgui-worker-a | Steer card`, "the head is the glyph, the thread and the title");
+  // The executing grammar reads the same fields off the same line, so the card is a second reading and not a new
+  // grammar: the line is not rewritten and the payload is not stripped.
+  const executed = parseActions(STEER_LINE).steer;
+  assert.equal(executed.length, 1, "the panel's own grammar reads one STEER off this line");
+  assert.equal(executed[0].thread, parsed.recipient);
+  // The title is the CARD's reading only: what the panel sends still carries the bracket, exactly as it was written.
+  assert.equal(executed[0].text, "[Steer card] keep the picker, drop the second schema");
+  // The card: the frame the tool result gets, folded to the reader's preview rows, the whole line on `data-ltext`.
+  const card = M.cardHtml(STEER_LINE, { key: "k-steer" });
+  assert.match(card, /class="code-box is-cmd is-clamped"/, "the line is drawn as a card");
+  assert.match(card, /data-code-clamp="2"/, "folded at the reader's line count, like every folded card");
+  assert.match(card, /<button type="button" class="code-head"[^>]*aria-expanded="false"/, "the head is a real button");
+  assert.ok(card.includes(head(`${EM.STEER} wtgui-worker-a | Steer card`)), "the head carries the thread");
+  assert.ok(card.includes(`data-ltext="${STEER_LINE}"`), "the whole line travels on the card, untouched");
+  // Untitled: still a card, the head still the glyph and the thread - the title is never the reason a line is drawn.
+  const plain = M.cardHtml(STEER_PLAIN, { key: "k-steer-plain" });
+  assert.match(plain, /class="code-box is-cmd is-clamped"/);
+  assert.ok(plain.includes(head(`${EM.STEER} wtgui-worker-a`)), "an untitled STEER has the thread on its head");
+  // The first colon after the thread is the only field break: a `file:line` in the correction stays in the text.
+  const colon = M.parseCommandLine("STEER wtgui-worker-a: read docs/reports/steer.html:12 and keep it");
+  assert.equal(colon.recipient, "wtgui-worker-a");
+  assert.equal(colon.body, "read docs/reports/steer.html:12 and keep it");
+  // The fold is the same one a WATCH line gets, and the two heads are the same shape: glyph, thread, title.
+  const watch = M.parseCommandLine(WATCH_LINE);
+  assert.ok(watch, "a WATCH line is readable");
+  assert.equal(watch.recipient, "wtgui-worker-a");
+  assert.match(M.cardHtml(WATCH_LINE, { key: "k-watch" }), /data-code-clamp="2"/, "a WATCH folds at the same line count");
+  assert.ok(M.cardHtml(WATCH_LINE, { key: "k-watch" }).includes(head(`${EM.WATCH} wtgui-worker-a`)));
+  // …and the fold is the reader's number, not a pinned two: the one setting moves both cards.
+  assert.match(M.cardHtml(STEER_LINE, { key: "k8", clamp: 8 }), /data-code-clamp="8"/);
+});
+
+test("a STEER that is not a command stays prose: no text, no space after the verb, or the word in a sentence", () => {
+  for (const line of [STEER_EMPTY, STEER_PROSE, STEER_PROSE_MID, "STEER:foo"]) {
+    assert.equal(M.parseCommandLine(line), null, `not a STEER command: ${line}`);
+    assert.equal(M.cardHtml(line, { key: "k" }), "", `draws no card: ${line}`);
+  }
+  // The grammar and the card agree line for line: where the panel executes nothing, the console draws nothing.
+  assert.equal(parseActions(STEER_EMPTY).steer.length, 0, "`STEER <thread>:` with no text runs nothing");
+  assert.equal(parseActions(STEER_PROSE).steer.length, 0);
+  assert.equal(parseActions(STEER_PROSE_MID).steer.length, 0);
+  // A reply carrying both: one card, and the prose around it is handed back to the caller's own renderer.
+  const reply = [STEER_PROSE, STEER_LINE, STEER_PROSE_MID].join("\n");
+  const block = M.cardsHtml(reply, { scope: "msg|7", open: new Set() });
+  assert.equal((block.match(/class="code-box is-cmd/g) || []).length, 1, "exactly one card");
+  assert.ok(block.includes(`<div class="jl jl-text">${STEER_PROSE}</div>`), "the sentence that opens with the word is still prose");
+  assert.ok(block.includes(`<div class="jl jl-text">${STEER_PROSE_MID}</div>`), "and so is the one that carries it mid-sentence");
+});
+
+test("the panel's own STEER echo is not a card, in either shape the console carries it", () => {
+  // Two writers answer a steer on a run's console, and both are the PANEL speaking: lib/assistant/apply.js's reply
+  // line (the console shows it as `panel: ...`) and lib/assistant/steer.js's `steered by ...` marker, which the run
+  // card's chip is read from. Neither is in the vocabulary, so neither may be drawn as the assistant's command - and
+  // the verdict is already on the run's chip and in the queue row's steer note, not in a second card.
+  for (const line of [STEER_ECHO, STEER_MARK_LINE]) {
+    assert.equal(M.parseCommandLine(line), null, `the echo is not a command: ${line.slice(0, 30)}`);
+    assert.equal(M.cardHtml(line, { key: "k" }), "", "so it draws no card");
+  }
+  // The reply line the assistant wrote is carded; the panel's answer under it is not - in one block, that is one card.
+  const block = M.cardsHtml([STEER_LINE, STEER_ECHO].join("\n"), { scope: "msg|8", open: new Set() });
+  assert.equal((block.match(/class="code-box is-cmd/g) || []).length, 1, "one card: the line, not the answer");
+  assert.ok(block.includes(`<div class="jl jl-text">${STEER_ECHO}</div>`), "the panel's echo is still a prose row");
+});
 test("a reply with a TO, a QUEUE, a SPAWN and a NOTE cards the four and swallows no prose", () => {
   const reply = [
     "here is what I did, and what the worker should do next.",
@@ -720,4 +809,25 @@ test("the INITIATIVE NOTE card's browser proof is wired the way the repo reads a
   assert.match(harness, /--expect prose --root/);
   assert.match(harness, /opt\("--root", TREE\)/);
   assert.match(harness, /check\(!card, "the well-formed line draws NO card on the base/);
+});
+
+// The STEER card's browser proof is named here for the same reason: a verify script no test names is a script nobody
+// runs. It is the one gate that pins the row against the DOM the console really builds rather than against the
+// classifier's return value: the line drawn as the card a WATCH line gets, and both of the lines that only CARRY the
+// word (a sentence, and the panel's own echo) left as the prose they were.
+test("the STEER card's browser proof is wired the way the repo reads a harness", () => {
+  const harness = read("../tools/verify-steer-card.mjs");
+  assert.match(harness.split("\n").slice(0, 40).join("\n"), /^\/\/\s*HARNESS:\s*LIVE GATE\b/m);
+  const pkg = JSON.parse(read("../package.json"));
+  assert.equal(pkg.scripts["verify:steer-card"], "node tools/verify-steer-card.mjs");
+  // Its own throwaway panel and its own browser profile under the OS temp folder, and it reaps the panel.
+  assert.match(harness, /mkdtempSync\(path\.join\(tmpdir\(\), "wtgui-steer-card-"\)\)/);
+  assert.match(harness, /await panel\.stop\(\)/);
+  // The 1440 proof, the evidence page that carries the shots inline (no machine path), and both halves asserted off
+  // the painted transcript: the card, and the two prose rows that must never become one.
+  assert.match(harness, /viewport: \{ width: 1440, height: 900 \}/);
+  assert.match(harness, /data:image\/png;base64/);
+  assert.match(harness, /the STEER line is drawn as a card in the transcript/);
+  assert.match(harness, /the sentence that opens with the word is a plain row of the console/);
+  assert.match(harness, /and it draws no card: the panel's answer is not the assistant's command/);
 });
