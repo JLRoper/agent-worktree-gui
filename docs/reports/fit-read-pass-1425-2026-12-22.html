@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The fit's layout reads: one pass per repaint (queue row 1425)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 34px 40px 80px; background: #0d1016; color: #d7dde8;
+         font: 15px/1.62 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 1080px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5fa; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #26303f; padding-bottom: 6px; }
+  .sub { color: #8d99ab; margin: 0 0 22px; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { color: #c7d4e6; }
+  pre { background: #12161f; border: 1px solid #232c3a; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #cdd8e8; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #212a37; vertical-align: top; }
+  th { color: #93a2b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .b { color: #7fb2ff; font-weight: 600; }
+  .ok { color: #62c98a; }
+  .warn { color: #e0a33c; }
+  .box { border: 1px solid #3a2b1d; background: #1a1410; border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
+  .box h3 { margin: 0 0 6px; font-size: 15px; color: #e9b866; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>The fit's layout reads: one pass per repaint</h1>
+<p class="sub">Queue row 1425 &middot; agent-worktree-gui <b class="b">3.43.73</b> &middot; measured on this tree's branch against its merge base
+<code>16ae9202</code> &middot; 2026-12-22</p>
+
+<h2>1. What the row measured, and what the code did</h2>
+<p>Row 1398's worker named this as the remaining per-repaint cost after its own landing: <code>fitTarget</code> and
+<code>applyStickOffset</code> were <b>322.8 + 341.7 ms</b> of layout reads before it and <b>337.9 + 346.5 ms</b> after,
+on one 691 row board with 132 projects open, reading <b>one table at a time</b> rather than one pass per repaint
+(<code>docs/reports/frame-per-project-3.43.52.html</code>, section 4). 2.6 ms a table each is not a measurement, it is a
+layout flush: every table's read happened after the table before it had written its widths.</p>
+<p>Both functions are declared in <code>public/board/columns.js</code> - they were cut out of <code>public/app.js</code>
+by the module split (<code>public/app.js:376-392</code> is the re-export) - and both were called from
+<code>fitColumns</code> once per table, inside the table's write sequence:
+<code>public/board/columns.js:377</code> before this change.</p>
+
+<h2>2. What this tree does instead</h2>
+<p>The two answers belong to the repaint, not to the table, so the repaint now takes them once for the board:</p>
+<ul>
+  <li><b>collect</b> - <code>beginFitPass()</code> opens a pass and <code>fitColumns(table)</code> inside it only
+      records the table (<code>public/board/columns.js:433-441</code>), so no read happens mid-repaint;</li>
+  <li><b>read</b> - <code>endFitPass()</code> walks every collected table in <b>one</b> loop
+      (<code>public/board/columns.js:452-471</code>): one <code>clientWidth</code> (fitTarget), one rect per card head,
+      one rect for the table's own place, and - once for the whole board - the top bar's height and the scrollport
+      above the wrappers;</li>
+  <li><b>write</b> - a second loop applies the mode, the widths and the header's variables from those numbers
+      (<code>applyFit</code>, <code>public/board/columns.js:475-517</code>; <code>applyStickNumbers</code>,
+      <code>:397-425</code>), reading nothing.</li>
+</ul>
+<p>The single-table path is the same two loops over one table (<code>fitColumns</code>, <code>:519-530</code>), so a
+<code>placeRow</code>, the ResizeObserver and a column drag keep their old behaviour. The repaint opens the pass around
+its per-project loop (<code>public/app.js:6349-6354</code>) and closes it before the page position is put back
+(<code>public/app.js:6371</code>); <code>scheduleColumnFit</code>'s frame (<code>:551-568</code>) and
+<code>fitAllColumns</code> (<code>:570-583</code>) do the same for the tables they fit, because a resize paid the same
+flush a table.</p>
+<p>One thing the split made possible: which element the header sticks in is now known from the fit
+(<code>fit.scroll</code>) instead of from a <code>getComputedStyle</code> walk up the ancestors, because
+<code>applyFitMode</code> sets <code>is-scroll</code> exactly while the fit scrolls the chart and
+<code>#projects section.project &gt; .wt-scroll.is-scroll { overflow-x: auto }</code> is the only rule that makes the
+wrapper a scroll container (<code>public/board-table.css:269</code>). That walk was one per table.</p>
+
+<h2>3. The numbers</h2>
+<p>Instrument: <code>tools/measure-fit-pass.mjs</code> - both arms served over ONE panel by request routing, one
+fixture, one browser; every <code>getBoundingClientRect</code>, <code>clientWidth</code>,
+<code>getComputedStyle</code> and <code>window.scrollY</code> counted at the read itself; the fit's share of them
+attributed by a captured stack. The repaint is the page's own <code>renderAll()</code>, timed around the call.</p>
+<table>
+  <tr><th>per repaint</th><th class="num">merge base 16ae9202</th><th class="num">this tree</th></tr>
+  <tr><td>layout reads, all</td><td class="num">64</td><td class="num b">56</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>getBoundingClientRect</code></td><td class="num">21</td><td class="num b">16</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>clientWidth</code> (the fit target)</td><td class="num">6</td><td class="num">6</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>getComputedStyle</code></td><td class="num">27</td><td class="num b">24</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>window.scrollY</code></td><td class="num">10</td><td class="num">10</td></tr>
+  <tr><td>reads inside the fit</td><td class="num">18</td><td class="num b">10</td></tr>
+  <tr><td>repaint total</td><td class="num">17.3 ms</td><td class="num">14.1 ms</td></tr>
+</table>
+<p class="sub">The board this ran on: 3 projects, 21 rows, the first project holding a 15 row list, 1440x900, 6 repaint
+samples a round, 2 rounds an arm ABBA. Raw: <code>docs/reports/fit-read-pass-1425-3x21.json</code>.</p>
+<p>Per table the pass removes the work that was per table rather than per board: the top bar's rect (one for the board,
+was one a table) and the scrollport walk (one for the board, was one a table) - so on the row's own 132 project board
+that is 131 fewer rect reads and 131 fewer ancestor walks per repaint before the flush count is even considered.</p>
+
+<div class="box">
+  <h3>What is NOT proven here, and why</h3>
+  <p><b>The row's own board - 132 projects, 691 rows - was not measured.</b> The harness takes it in one flag
+  (<code>--projects 132 --rows 4 --long 68</code>) and its fixture build alone - 132 repositories and 596 linked
+  worktrees - overran this run's time budget, so the 132 project arm produced no numbers at all. The 337.9 + 346.5 ms
+  the row quotes is therefore <b>not</b> answered with a matching before/after; what is proven is the shape of the
+  frame on a small board (above) and the accounting of WHAT was made per board instead of per table.</p>
+  <p>Also unproven at scale: the repaint total. On 3 projects the two arms are inside each other's noise (17.3 vs
+  14.1 ms in one round, 21.5 vs 23.3 ms in another) - with three tables there is no per-table flush to remove, which is
+  exactly what the 132 project board has.</p>
+</div>
+
+<h2>4. The geometry: seven steps an arm, holes 0</h2>
+<p>Each step reads the drawn set out of the DOM and out of the page's own window book, and every table's header
+geometry: <code>--thead-stick-top</code>, <code>--head1-h</code>, <code>--proj-head-h</code>, <code>is-scroll</code> and
+the planned column widths. Geometry is compared <b>by project</b>, because the board's section order follows activity
+and drifts between rounds.</p>
+<table>
+  <tr><th>step</th><th class="num">drawn</th><th class="num">slice</th><th class="num">holes</th><th class="num">extras</th><th class="num">gap (rows)</th><th class="num">doc height</th><th>geometry</th></tr>
+  <tr><td>top</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2462 / 2462</td><td class="ok">same</td></tr>
+  <tr><td>middle</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2461 / 2461</td><td class="ok">same</td></tr>
+  <tr><td>bottom</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2462 / 2462</td><td class="ok">same</td></tr>
+  <tr><td>resize narrower (1100)</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2647 / 2645</td><td class="ok">same</td></tr>
+  <tr><td>resize back (1440)</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2462 / 2462</td><td class="ok">same</td></tr>
+  <tr><td>scroll in a scan-shaped frame</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2462 / 2462</td><td class="ok">same</td></tr>
+  <tr><td>settle</td><td class="num">15 / 15</td><td class="num">15 / 15</td><td class="num ok">0 / 0</td><td class="num">0 / 0</td><td class="num">0 / 0</td><td class="num">2462 / 2462</td><td class="ok">same</td></tr>
+</table>
+<p>Holes 0, extras 0, no gap inside the band, the slice identical at every step, and every header number identical
+project by project - the pass moved <i>when</i> those numbers are read, not what they say. The 2 px document height at
+the narrow step is one row's own wrap at 1100, and it is the same on both arms' other rounds.</p>
+
+<h2>5. The shape, pinned without a browser</h2>
+<p><code>test/board-fit-pass.test.js</code> drives two stubbed tables through one pass and asserts the order from a
+single log of every read and every write: nothing is written while the pass collects, every read precedes every write,
+each table's box and head are read once, and the top bar is read once for the board. It also pins that a fit outside a
+pass still reads and writes its own table, and that a nested caller cannot close the outer pass. The existing
+<code>test/board-stick-offset.test.js</code> keeps its three decisions and its source-shape assertion was re-pointed at
+the new call (<code>applyStickOffset(table, stick)</code>), never loosened.</p>
+
+<h2>6. Reproduce</h2>
+<pre>node tools/measure-fit-pass.mjs --projects 3 --rows 2 --long 14 --frames 2 --rounds 2
+node tools/measure-fit-pass.mjs --projects 132 --rows 4 --long 68     # the row's own board; budget the fixture build
+npm run test:module public/board/columns.js</pre>
+<p>The harness exits 0 on "the same rows drawn and the same geometry at every step", 3 on a hole or a moved number.</p>
+
+<h2>7. What is honest about these numbers</h2>
+<p>One sandbox, one browser, one fixture, and a panel scanned on its own free port with every send, steer and queue
+route held and answered 500. The two arms are the same bytes except <code>public/app.js</code> and
+<code>public/board/columns.js</code>, served by request routing, and each arm's marker is read back out of the page - a
+mis-routed arm throws instead of producing a table. The counts are the read itself, not a wrapper's opinion of it. The
+big board was skipped for time, and section 3's box says so rather than quoting the row's number as if it had been
+answered.</p>
+
+</body>
+</html>

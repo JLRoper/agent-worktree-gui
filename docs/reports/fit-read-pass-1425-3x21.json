@@ -1,0 +1,4459 @@
+{
+ "at": "2026-12-22T16:23:48.485Z",
+ "version": "3.43.73",
+ "head": "16ae9202",
+ "base": {
+  "ref": "16ae92020a62735ab6fcfd9a8e4e47271e25877a (the merge base of HEAD and main)",
+  "sha": "16ae9202"
+ },
+ "fixture": {
+  "projects": 3,
+  "worktrees": 2,
+  "longProjectWorktrees": 14,
+  "rows": 21
+ },
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "narrow": {
+  "width": 1100,
+  "height": 900
+ },
+ "changedFiles": [
+  "public/app.js",
+  "public/board/columns.js",
+  "test/board-stick-offset.test.js"
+ ],
+ "arms": {
+  "after": {
+   "rounds": [
+    {
+     "at": "2026-12-22T16:23:48.485Z",
+     "served": [
+      "branch:public/board/columns.js",
+      "branch:public/app.js"
+     ],
+     "page": {
+      "projects": 3,
+      "rows": 21,
+      "tables": 3,
+      "drawnRows": 6,
+      "expanded": 3,
+      "docHeight": 2063,
+      "visibility": "visible"
+     },
+     "repaint": [
+      {
+       "ms": 21.600000001490116,
+       "gbcr": 16,
+       "cw": 6,
+       "gcs": 24,
+       "scrollY": 10,
+       "fit": 0,
+       "other": 0,
+       "calls": {
+        "fitTarget": 3,
+        "stickReadings": 3,
+        "applyStickOffset": 3
+       },
+       "total": 56,
+       "scrollYError": null
+      },
+      {
+       "ms": 23.30000000447035,
+       "gbcr": 16,
+       "cw": 6,
+       "gcs": 24,
+       "scrollY": 10,
+       "fit": 0,
+       "other": 0,
+       "calls": {
+        "fitTarget": 3,
+        "stickReadings": 3,
+        "applyStickOffset": 3
+       },
+       "total": 56,
+       "scrollYError": null
+      }
+     ],
+     "steps": [
+      {
+       "name": "top",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1163,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "middle",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1282,
+       "innerH": 900,
+       "docH": 2461,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "bottom",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1561,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "resize-narrow",
+       "viewport": {
+        "w": 1100,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1561,
+       "innerH": 900,
+       "docH": 2645,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "resize-wide",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1561,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "scroll-during-scan",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1562,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "settle",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1562,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      }
+     ],
+     "errors": [],
+     "wrapped": {
+      "fitTarget": true,
+      "stickReadings": true,
+      "applyStickOffset": true
+     },
+     "waitedMs": 9289,
+     "attrib": {
+      "ms": 23.69999999552965,
+      "gbcr": 16,
+      "cw": 6,
+      "gcs": 24,
+      "scrollY": 10,
+      "fit": 10,
+      "other": 36,
+      "calls": {
+       "fitTarget": 3,
+       "stickReadings": 3,
+       "applyStickOffset": 3
+      },
+      "total": 56,
+      "scrollYError": null
+     }
+    }
+   ],
+   "repaint": [
+    {
+     "ms": 21.600000001490116,
+     "gbcr": 16,
+     "cw": 6,
+     "gcs": 24,
+     "scrollY": 10,
+     "fit": 0,
+     "other": 0,
+     "calls": {
+      "fitTarget": 3,
+      "stickReadings": 3,
+      "applyStickOffset": 3
+     },
+     "total": 56,
+     "scrollYError": null
+    },
+    {
+     "ms": 23.30000000447035,
+     "gbcr": 16,
+     "cw": 6,
+     "gcs": 24,
+     "scrollY": 10,
+     "fit": 0,
+     "other": 0,
+     "calls": {
+      "fitTarget": 3,
+      "stickReadings": 3,
+      "applyStickOffset": 3
+     },
+     "total": 56,
+     "scrollYError": null
+    }
+   ],
+   "attrib": {
+    "ms": 23.69999999552965,
+    "gbcr": 16,
+    "cw": 6,
+    "gcs": 24,
+    "scrollY": 10,
+    "fit": 10,
+    "other": 36,
+    "calls": {
+     "fitTarget": 3,
+     "stickReadings": 3,
+     "applyStickOffset": 3
+    },
+    "total": 56,
+    "scrollYError": null
+   },
+   "steps": [
+    {
+     "name": "top",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1163,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "middle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1282,
+     "innerH": 900,
+     "docH": 2461,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "bottom",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-narrow",
+     "viewport": {
+      "w": 1100,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2645,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-wide",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "scroll-during-scan",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "settle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    }
+   ]
+  },
+  "before": {
+   "rounds": [
+    {
+     "at": "2026-12-22T16:24:07.382Z",
+     "served": [
+      "base:public/board/columns.js",
+      "base:public/app.js"
+     ],
+     "page": {
+      "projects": 3,
+      "rows": 21,
+      "tables": 3,
+      "drawnRows": 6,
+      "expanded": 3,
+      "docHeight": 2063,
+      "visibility": "visible"
+     },
+     "repaint": [
+      {
+       "ms": 21.5,
+       "gbcr": 21,
+       "cw": 6,
+       "gcs": 27,
+       "scrollY": 10,
+       "fit": 0,
+       "other": 0,
+       "calls": {
+        "fitTarget": 3,
+        "stickReadings": 0,
+        "applyStickOffset": 3
+       },
+       "total": 64,
+       "scrollYError": null
+      },
+      {
+       "ms": 17.899999998509884,
+       "gbcr": 21,
+       "cw": 6,
+       "gcs": 27,
+       "scrollY": 10,
+       "fit": 0,
+       "other": 0,
+       "calls": {
+        "fitTarget": 3,
+        "stickReadings": 0,
+        "applyStickOffset": 3
+       },
+       "total": 64,
+       "scrollYError": null
+      }
+     ],
+     "steps": [
+      {
+       "name": "top",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1163,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "middle",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1282,
+       "innerH": 900,
+       "docH": 2461,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "bottom",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1561,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "resize-narrow",
+       "viewport": {
+        "w": 1100,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1561,
+       "innerH": 900,
+       "docH": 2647,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "resize-wide",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1561,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "scroll-during-scan",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1562,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      },
+      {
+       "name": "settle",
+       "viewport": {
+        "w": 1440,
+        "h": 900
+       },
+       "project": "proj-001",
+       "domKeys": [
+        "proj-001::<workdir>/fixture/repos/proj-001",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+        "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+       ],
+       "count": 15,
+       "drawnTotal": 15,
+       "start": 0,
+       "end": 15,
+       "sliceCount": 15,
+       "holes": [],
+       "extras": [],
+       "scrollY": 1562,
+       "innerH": 900,
+       "docH": 2462,
+       "rowH": 55.6,
+       "maxGap": 0,
+       "gapRows": 0,
+       "tables": 3,
+       "geometry": [
+        {
+         "project": "proj-003",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-002",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        },
+        {
+         "project": "proj-001",
+         "stick": "0px",
+         "head1": "47.0px",
+         "head": "109.6px",
+         "scroll": true,
+         "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+        }
+       ]
+      }
+     ],
+     "errors": [],
+     "wrapped": {
+      "fitTarget": true,
+      "stickReadings": false,
+      "applyStickOffset": true
+     },
+     "waitedMs": 573,
+     "attrib": {
+      "ms": 18.899999998509884,
+      "gbcr": 21,
+      "cw": 6,
+      "gcs": 27,
+      "scrollY": 10,
+      "fit": 18,
+      "other": 36,
+      "calls": {
+       "fitTarget": 3,
+       "stickReadings": 0,
+       "applyStickOffset": 3
+      },
+      "total": 64,
+      "scrollYError": null
+     }
+    }
+   ],
+   "repaint": [
+    {
+     "ms": 21.5,
+     "gbcr": 21,
+     "cw": 6,
+     "gcs": 27,
+     "scrollY": 10,
+     "fit": 0,
+     "other": 0,
+     "calls": {
+      "fitTarget": 3,
+      "stickReadings": 0,
+      "applyStickOffset": 3
+     },
+     "total": 64,
+     "scrollYError": null
+    },
+    {
+     "ms": 17.899999998509884,
+     "gbcr": 21,
+     "cw": 6,
+     "gcs": 27,
+     "scrollY": 10,
+     "fit": 0,
+     "other": 0,
+     "calls": {
+      "fitTarget": 3,
+      "stickReadings": 0,
+      "applyStickOffset": 3
+     },
+     "total": 64,
+     "scrollYError": null
+    }
+   ],
+   "attrib": {
+    "ms": 18.899999998509884,
+    "gbcr": 21,
+    "cw": 6,
+    "gcs": 27,
+    "scrollY": 10,
+    "fit": 18,
+    "other": 36,
+    "calls": {
+     "fitTarget": 3,
+     "stickReadings": 0,
+     "applyStickOffset": 3
+    },
+    "total": 64,
+    "scrollYError": null
+   },
+   "steps": [
+    {
+     "name": "top",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1163,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "middle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1282,
+     "innerH": 900,
+     "docH": 2461,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "bottom",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-narrow",
+     "viewport": {
+      "w": 1100,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2647,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-wide",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "scroll-during-scan",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "settle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "steps": {},
+ "compare": {
+  "steps": [
+   {
+    "name": "top",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2462,
+     "after": 2462
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "middle",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2461,
+     "after": 2461
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "bottom",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2462,
+     "after": 2462
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "resize-narrow",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2647,
+     "after": 2645
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "resize-wide",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2462,
+     "after": 2462
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "scroll-during-scan",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2462,
+     "after": 2462
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "settle",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 15,
+     "after": 15
+    },
+    "slice": {
+     "before": 15,
+     "after": 15
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 15,
+     "after": 15
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 2462,
+     "after": 2462
+    },
+    "tables": {
+     "before": 3,
+     "after": 3
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   }
+  ],
+  "holes": 0,
+  "geometrySame": true,
+  "minOverlap": 1,
+  "repaint": {
+   "before": {
+    "n": 2,
+    "p50": 21.5,
+    "min": 17.9,
+    "max": 21.5
+   },
+   "after": {
+    "n": 2,
+    "p50": 23.3,
+    "min": 21.6,
+    "max": 23.3
+   }
+  },
+  "reads": {
+   "before": {
+    "n": 2,
+    "p50": 64,
+    "min": 64,
+    "max": 64
+   },
+   "after": {
+    "n": 2,
+    "p50": 56,
+    "min": 56,
+    "max": 56
+   }
+  },
+  "fitReads": {
+   "before": 18,
+   "after": 10
+  }
+ },
+ "errors": [],
+ "order": [
+  "after",
+  "before"
+ ],
+ "before": {
+  "rounds": 1,
+  "rows": 21,
+  "tables": 3,
+  "projects": 3,
+  "docHeight": 2063,
+  "repaint": {
+   "samples": 2,
+   "ms": {
+    "n": 2,
+    "p50": 21.5,
+    "min": 17.9,
+    "max": 21.5
+   },
+   "reads": {
+    "n": 2,
+    "p50": 64,
+    "min": 64,
+    "max": 64
+   },
+   "rect": {
+    "n": 2,
+    "p50": 21,
+    "min": 21,
+    "max": 21
+   },
+   "clientWidth": {
+    "n": 2,
+    "p50": 6,
+    "min": 6,
+    "max": 6
+   },
+   "computedStyle": {
+    "n": 2,
+    "p50": 27,
+    "min": 27,
+    "max": 27
+   },
+   "scrollY": {
+    "n": 2,
+    "p50": 10,
+    "min": 10,
+    "max": 10
+   },
+   "calls": {
+    "fitTarget": 3,
+    "stickReadings": 0,
+    "applyStickOffset": 3
+   },
+   "scrollYError": null
+  },
+  "attrib": {
+   "fitReads": 18,
+   "otherReads": 36,
+   "total": 64,
+   "calls": {
+    "fitTarget": 3,
+    "stickReadings": 0,
+    "applyStickOffset": 3
+   }
+  },
+  "steps": [
+   {
+    "name": "top",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1163,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "middle",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1282,
+    "innerH": 900,
+    "docH": 2461,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "bottom",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1561,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "resize-narrow",
+    "viewport": {
+     "w": 1100,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1561,
+    "innerH": 900,
+    "docH": 2647,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "resize-wide",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1561,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "scroll-during-scan",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1562,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "settle",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1562,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   }
+  ],
+  "stepsRounds": [
+   [
+    {
+     "name": "top",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1163,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "middle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1282,
+     "innerH": 900,
+     "docH": 2461,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "bottom",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-narrow",
+     "viewport": {
+      "w": 1100,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2647,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-wide",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "scroll-during-scan",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "settle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    }
+   ]
+  ],
+  "raw": [
+   {
+    "served": [
+     "base:public/board/columns.js",
+     "base:public/app.js"
+    ],
+    "wrapped": {
+     "fitTarget": true,
+     "stickReadings": false,
+     "applyStickOffset": true
+    },
+    "page": {
+     "projects": 3,
+     "rows": 21,
+     "tables": 3,
+     "drawnRows": 6,
+     "expanded": 3,
+     "docHeight": 2063,
+     "visibility": "visible"
+    },
+    "repaintMs": [
+     21.5,
+     17.9
+    ],
+    "reads": [
+     64,
+     64
+    ],
+    "attrib": {
+     "fit": 18,
+     "other": 36,
+     "total": 64,
+     "ms": 18.9
+    }
+   }
+  ]
+ },
+ "after": {
+  "rounds": 1,
+  "rows": 21,
+  "tables": 3,
+  "projects": 3,
+  "docHeight": 2063,
+  "repaint": {
+   "samples": 2,
+   "ms": {
+    "n": 2,
+    "p50": 23.3,
+    "min": 21.6,
+    "max": 23.3
+   },
+   "reads": {
+    "n": 2,
+    "p50": 56,
+    "min": 56,
+    "max": 56
+   },
+   "rect": {
+    "n": 2,
+    "p50": 16,
+    "min": 16,
+    "max": 16
+   },
+   "clientWidth": {
+    "n": 2,
+    "p50": 6,
+    "min": 6,
+    "max": 6
+   },
+   "computedStyle": {
+    "n": 2,
+    "p50": 24,
+    "min": 24,
+    "max": 24
+   },
+   "scrollY": {
+    "n": 2,
+    "p50": 10,
+    "min": 10,
+    "max": 10
+   },
+   "calls": {
+    "fitTarget": 3,
+    "stickReadings": 3,
+    "applyStickOffset": 3
+   },
+   "scrollYError": null
+  },
+  "attrib": {
+   "fitReads": 10,
+   "otherReads": 36,
+   "total": 56,
+   "calls": {
+    "fitTarget": 3,
+    "stickReadings": 3,
+    "applyStickOffset": 3
+   }
+  },
+  "steps": [
+   {
+    "name": "top",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1163,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "middle",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1282,
+    "innerH": 900,
+    "docH": 2461,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "bottom",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1561,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "resize-narrow",
+    "viewport": {
+     "w": 1100,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1561,
+    "innerH": 900,
+    "docH": 2645,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "resize-wide",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1561,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "scroll-during-scan",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1562,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   },
+   {
+    "name": "settle",
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "project": "proj-001",
+    "domKeys": [
+     "proj-001::<workdir>/fixture/repos/proj-001",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+     "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+    ],
+    "count": 15,
+    "drawnTotal": 15,
+    "start": 0,
+    "end": 15,
+    "sliceCount": 15,
+    "holes": [],
+    "extras": [],
+    "scrollY": 1562,
+    "innerH": 900,
+    "docH": 2462,
+    "rowH": 55.6,
+    "maxGap": 0,
+    "gapRows": 0,
+    "tables": 3,
+    "geometry": [
+     {
+      "project": "proj-003",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-002",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     },
+     {
+      "project": "proj-001",
+      "stick": "0px",
+      "head1": "47.0px",
+      "head": "109.6px",
+      "scroll": true,
+      "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+     }
+    ]
+   }
+  ],
+  "stepsRounds": [
+   [
+    {
+     "name": "top",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1163,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "middle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1282,
+     "innerH": 900,
+     "docH": 2461,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "bottom",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-narrow",
+     "viewport": {
+      "w": 1100,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2645,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "resize-wide",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1561,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "scroll-during-scan",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    },
+    {
+     "name": "settle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     },
+     "project": "proj-001",
+     "domKeys": [
+      "proj-001::<workdir>/fixture/repos/proj-001",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w1",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w10",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w11",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w12",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w13",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w14",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w2",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w3",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w4",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w5",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w6",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w7",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w8",
+      "proj-001::<workdir>/fixture/repos/proj-001/.worktrees/w9"
+     ],
+     "count": 15,
+     "drawnTotal": 15,
+     "start": 0,
+     "end": 15,
+     "sliceCount": 15,
+     "holes": [],
+     "extras": [],
+     "scrollY": 1562,
+     "innerH": 900,
+     "docH": 2462,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 3,
+     "geometry": [
+      {
+       "project": "proj-003",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-002",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      },
+      {
+       "project": "proj-001",
+       "stick": "0px",
+       "head1": "47.0px",
+       "head": "109.6px",
+       "scroll": true,
+       "widths": "322px,120px,110px,78px,70px,112px,64px,62px,64px,76px,82px,50px,186px,136px"
+      }
+     ]
+    }
+   ]
+  ],
+  "raw": [
+   {
+    "served": [
+     "branch:public/board/columns.js",
+     "branch:public/app.js"
+    ],
+    "wrapped": {
+     "fitTarget": true,
+     "stickReadings": true,
+     "applyStickOffset": true
+    },
+    "page": {
+     "projects": 3,
+     "rows": 21,
+     "tables": 3,
+     "drawnRows": 6,
+     "expanded": 3,
+     "docHeight": 2063,
+     "visibility": "visible"
+    },
+    "repaintMs": [
+     21.6,
+     23.3
+    ],
+    "reads": [
+     56,
+     56
+    ],
+    "attrib": {
+     "fit": 10,
+     "other": 36,
+     "total": 56,
+     "ms": 23.7
+    }
+   }
+  ]
+ },
+ "note": "paths are scrubbed to <workdir>: the raw artifact named this machine's fixture folders, which the repo's absolute-paths gate refuses in a pushed commit."
+}

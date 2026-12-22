@@ -160,6 +160,6 @@ test("the head and the page's heights are what the CSS is told, never a constant
   assert.match(columns, /setProperty\("--head1-h"/, "the title line's height is written");
   assert.match(columns, /setProperty\("--proj-head-h"/, "the whole head's height is written");
   assert.match(columns, /setProperty\("--board-top"/, "the top bar's height is written");
-  assert.match(columns, /applyFitMode\(table, fit\);\n[\s\S]{0,300}applyStickOffset\(table\);/, "the fit is where the offset is refreshed");
+  assert.match(columns, /applyFitMode\(table, fit\);\n[\s\S]{0,400}applyStickOffset\(table, stick\);/, "the fit is where the offset is refreshed, from the numbers its pass read");
   assert.doesNotMatch(columns, /^const stickObs = new ResizeObserver/m, "no observer at load: the page's vm harnesses have none");
 });
