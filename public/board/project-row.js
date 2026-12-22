@@ -61,18 +61,82 @@ const TURNOVER_ROW_PREFIX = "turnover:";
 const turnoverRowPath = (branch) => `${TURNOVER_ROW_PREFIX}${String(branch || "").trim()}`;
 const isTurnoverRowPath = (p) => String(p || "").startsWith(TURNOVER_ROW_PREFIX);
 
+// ---- ONE PROJECT'S DERIVED FACTS, ANSWERED ONCE PER TABLE ------------------------------------------
+// turnoverBranchNames, childTreeOf and turnoverKeptKeys answer the SAME thing for every row of one table, but the row
+// builder asks for them once per built row: a scroll that patches in 24 rows walked the project's rows 24 times
+// (queue row 1376 - childTreeOf 28.2 ms self, turnoverBranchNames 15.0, turnoverKeptKeys 6.6 in one 350 ms window).
+//
+// THE KEY IS THE FACTS, NEVER THE SLICE. Queue row 1374's own attempt counted the drawn window in its key, so every
+// scroll was a miss (slow) and a project whose rows moved under a stale key was answered from the old set (wrong).
+// The signature below is built only from what these three answers READ - the project's mainBranch, its turnover list,
+// the container facts the server stamped, and every row's identity and parent edge - so a scroll leaves it unchanged
+// and any change to the facts behind an answer invalidates it. A test that changes a project's turnover list or its
+// rows between two builds (test/turnover-container-rows.test.js, test/row-actions-cell.test.js do exactly that)
+// therefore sees a miss rather than a stale indent: there is no version counter to forget to bump.
+function projectRowFactsSig(project) {
+  const p = state.projects?.get?.(project);
+  const parts = [String(p?.mainBranch || "")];
+  for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) {
+    const isObj = entry && typeof entry === "object";
+    parts.push(`T${String(isObj ? entry.branch || "" : entry || "").trim()}\u0001${String((isObj && entry.key) || "")}`);
+  }
+  for (const c of Array.isArray(p?.turnoverContainers) ? p.turnoverContainers : []) {
+    const flag = (v) => (v === true ? "1" : v === false ? "0" : "-");
+    parts.push(`C${String(c?.branch || "").trim().toLowerCase()}\u0001${flag(c?.tree)}${flag(c?.local)}${flag(c?.remote)}${flag(c?.run)}${flag(c?.dirty)}`);
+  }
+  for (const r of state.rows.values()) {
+    if (r.project !== project) continue;
+    parts.push(
+      `R${r.path}\u0001${String(r.branch || "")}\u0001${String(r.branchKind || "")}\u0001${r.placeholder ? 1 : 0}${r.orphanGroup ? 1 : 0}` +
+        `\u0001${String(r.parent || "")}\u0001${String(r.parentSource || "")}\u0001${String(r.round?.parentPath || "")}` +
+        `\u0001${String(r.parentLine?.kind || "")}\u0001${String(r.parentLine?.parent || "")}`,
+    );
+  }
+  return parts.join("\u0002");
+}
+
+const rowFactsByProject = new Map();
+// The entry being computed, so a helper reached from inside it (isTurnoverBranchRow, one row at a time) reads the
+// same facts instead of re-walking the project to rebuild the signature it is already standing on.
+let rowFactsInFlight = null;
+
+function projectRowFacts(project) {
+  if (rowFactsInFlight && rowFactsInFlight.project === project) return rowFactsInFlight.entry;
+  const sig = projectRowFactsSig(project);
+  const hit = rowFactsByProject.get(project);
+  if (hit && hit.sig === sig) return hit;
+  const entry = { sig, names: null, tree: null, kept: null };
+  rowFactsByProject.set(project, entry);
+  return entry;
+}
+
+function inRowFacts(project, fn) {
+  const entry = projectRowFacts(project);
+  const prev = rowFactsInFlight;
+  rowFactsInFlight = { project, entry };
+  try {
+    return fn(entry);
+  } finally {
+    rowFactsInFlight = prev;
+  }
+}
+
 // Every turnover branch the project names, lowercased -> its own spelling. The list is `project.turnoverBranches`
 // (lib/project-turnover.js `turnoverBranchesOf`, merged onto the record by lib/projects.js); the old single key is read
 // once, at the config-file boundary, and arrives here as one entry of that list. The page does not read the singular.
 function turnoverBranchNames(project) {
-  const p = state.projects?.get?.(project);
-  const out = new Map();
-  const add = (entry) => {
-    const name = String(entry && typeof entry === "object" ? entry.branch || "" : entry || "").trim();
-    if (name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), name);
-  };
-  for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(entry);
-  return out;
+  return inRowFacts(project, (entry) => {
+    if (entry.names) return entry.names;
+    const p = state.projects?.get?.(project);
+    const out = new Map();
+    const add = (entry0) => {
+      const name = String(entry0 && typeof entry0 === "object" ? entry0.branch || "" : entry0 || "").trim();
+      if (name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), name);
+    };
+    for (const e of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(e);
+    entry.names = out;
+    return out;
+  });
 }
 
 // The feature key a named turnover branch carries, when the project's list records one. Used by the start press, so
@@ -425,28 +489,35 @@ function parentGapOf(row, tree = null) {
 // group, and a held container would leave its own children floating at the top level. Built from ONE childTreeOf per
 // call, so a caller that needs the whole set (the chart's split) does not build the tree once per row.
 function turnoverKeptKeys(project) {
-  const containers = new Set();
-  for (const [k, r] of state.rows) {
-    if (r.project !== project) continue;
-    // AN ORPHAN GROUP IS A CONTAINER FOR THIS RULE TOO: its members must not be separated from it by the chart's top
-    // N, or the group would count rows the chart is not drawing.
-    if (r.placeholder || r.orphanGroup || isTurnoverBranchRow(r)) containers.add(k);
-  }
-  if (!containers.size) return containers;
-  const kept = new Set(containers);
-  const tree = childTreeOf(project);
-  for (const k of tree.parentOf.keys()) {
-    const seen = new Set([k]);
-    for (let cur = tree.parentOf.get(k); cur; cur = tree.parentOf.get(cur)) {
-      if (seen.has(cur)) break;
-      seen.add(cur);
-      if (containers.has(cur)) {
-        kept.add(k);
-        break;
+  return inRowFacts(project, (entry) => {
+    if (entry.kept) return entry.kept;
+    const containers = new Set();
+    for (const [k, r] of state.rows) {
+      if (r.project !== project) continue;
+      // AN ORPHAN GROUP IS A CONTAINER FOR THIS RULE TOO: its members must not be separated from it by the chart's top
+      // N, or the group would count rows the chart is not drawing.
+      if (r.placeholder || r.orphanGroup || isTurnoverBranchRow(r)) containers.add(k);
+    }
+    if (!containers.size) {
+      entry.kept = containers;
+      return containers;
+    }
+    const kept = new Set(containers);
+    const tree = childTreeOf(project);
+    for (const k of tree.parentOf.keys()) {
+      const seen = new Set([k]);
+      for (let cur = tree.parentOf.get(k); cur; cur = tree.parentOf.get(cur)) {
+        if (seen.has(cur)) break;
+        seen.add(cur);
+        if (containers.has(cur)) {
+          kept.add(k);
+          break;
+        }
       }
     }
-  }
-  return kept;
+    entry.kept = kept;
+    return kept;
+  });
 }
 
 // The same answer for one row, for a caller that already holds the row.
@@ -456,55 +527,59 @@ function turnoverKeepsRow(row) {
 }
 
 function childTreeOf(project) {
-  const byBranch = new Map();
-  const byPath = new Map();
-  for (const r of state.rows.values()) {
-    if (r.project !== project) continue;
-    const k = keyOf(project, r.path);
-    const p = normPath(r.path).toLowerCase();
-    if (p && !isTurnoverRowPath(r.path) && !byPath.has(p)) byPath.set(p, k);
-    const b = String(r.branch || "").trim();
-    if (!b) continue;
-    if (!byBranch.has(b)) byBranch.set(b, k);
-  }
-  // The project's own main branch, and the names every project calls it. `state.projects` carries `mainBranch` from
-  // the scan (a repo whose main is `dev` says so); the four literal names are the floor under a project the page has
-  // not seen yet.
-  const mainBranch = String(state.projects?.get?.(project)?.mainBranch || "").trim();
-  const parentOf = new Map();
-  // The orphan group, when the chart has one: the group row's own key, and the member keys that hang under it.
-  const orphanGroupKey = keyOf(project, orphanGroupPath(project));
-  const orphanGroup = state.rows.has(orphanGroupKey) ? orphanGroupKey : null;
-  const orphans = new Set();
-  if (orphanGroup) {
+  return inRowFacts(project, (entry) => {
+    if (entry.tree) return entry.tree;
+    const byBranch = new Map();
+    const byPath = new Map();
     for (const r of state.rows.values()) {
       if (r.project !== project) continue;
-      if (isOrphanContainer(r)) orphans.add(keyOf(project, r.path));
+      const k = keyOf(project, r.path);
+      const p = normPath(r.path).toLowerCase();
+      if (p && !isTurnoverRowPath(r.path) && !byPath.has(p)) byPath.set(p, k);
+      const b = String(r.branch || "").trim();
+      if (!b) continue;
+      if (!byBranch.has(b)) byBranch.set(b, k);
     }
-  }
-  for (const r of state.rows.values()) {
-    if (r.project !== project) continue;
-    const k = keyOf(project, r.path);
-    const pk = chartParentKeyOf(r, { byBranch, byPath, mainBranch, orphanGroup, orphans });
-    if (pk && pk !== k) parentOf.set(k, pk);
-  }
-  for (const k of [...parentOf.keys()]) {
-    const seen = new Set([k]);
-    for (let cur = parentOf.get(k); cur; cur = parentOf.get(cur)) {
-      if (seen.has(cur)) {
-        parentOf.delete(k);
-        break;
+    // The project's own main branch, and the names every project calls it. `state.projects` carries `mainBranch` from
+    // the scan (a repo whose main is `dev` says so); the four literal names are the floor under a project the page has
+    // not seen yet.
+    const mainBranch = String(state.projects?.get?.(project)?.mainBranch || "").trim();
+    const parentOf = new Map();
+    // The orphan group, when the chart has one: the group row's own key, and the member keys that hang under it.
+    const orphanGroupKey = keyOf(project, orphanGroupPath(project));
+    const orphanGroup = state.rows.has(orphanGroupKey) ? orphanGroupKey : null;
+    const orphans = new Set();
+    if (orphanGroup) {
+      for (const r of state.rows.values()) {
+        if (r.project !== project) continue;
+        if (isOrphanContainer(r)) orphans.add(keyOf(project, r.path));
       }
-      seen.add(cur);
     }
-  }
-  const childrenOf = new Map();
-  for (const [k, pk] of parentOf) {
-    const kids = childrenOf.get(pk) || [];
-    kids.push(k);
-    childrenOf.set(pk, kids);
-  }
-  return { parentOf, childrenOf };
+    for (const r of state.rows.values()) {
+      if (r.project !== project) continue;
+      const k = keyOf(project, r.path);
+      const pk = chartParentKeyOf(r, { byBranch, byPath, mainBranch, orphanGroup, orphans });
+      if (pk && pk !== k) parentOf.set(k, pk);
+    }
+    for (const k of [...parentOf.keys()]) {
+      const seen = new Set([k]);
+      for (let cur = parentOf.get(k); cur; cur = parentOf.get(cur)) {
+        if (seen.has(cur)) {
+          parentOf.delete(k);
+          break;
+        }
+        seen.add(cur);
+      }
+    }
+    const childrenOf = new Map();
+    for (const [k, pk] of parentOf) {
+      const kids = childrenOf.get(pk) || [];
+      kids.push(k);
+      childrenOf.set(pk, kids);
+    }
+    entry.tree = { parentOf, childrenOf };
+    return entry.tree;
+  });
 }
 
 // What one row needs to know about its place: the row it hangs under (only while that row is drawn), how deep it is,
