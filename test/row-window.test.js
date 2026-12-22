@@ -412,6 +412,34 @@ test("the plan's spacers stand for every row that is not drawn", () => {
   assert.equal(plan.above + plan.keys.length * HEIGHT + plan.below, 400 * HEIGHT, "the three add up to the whole table");
 });
 
+// ---- 1b. the drawable filter is one pass, not one split per key (queue row 1395) --------------------------------
+// The filter asks the page's one answer per key (app.js tableHidesRow), and for a row that answer is the whole
+// project's chart split. The plan therefore opens ONE chart pass around its loop, so the chart sorts the project's
+// rows once for the table instead of once per key. What the pass must never do is change which rows are drawable.
+test("the plan opens one chart pass around its drawable filter, and closes it even when the filter throws", () => {
+  const h = harness({ rows: 69 });
+  const log = [];
+  h.ctx.beginChartHeldPass = () => log.push("open");
+  h.ctx.endChartHeldPass = () => log.push("close");
+  h.ctx.tableHidesRow = (row) => {
+    log.push(`ask:${row.path}`);
+    return row.path.endsWith("5"); // a row the chart really holds back
+  };
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(log[0], "open", "the pass is opened before the first question");
+  assert.equal(log[log.length - 1], "close", "and closed after the last");
+  assert.equal(log.filter((e) => e === "open").length, 1, "one pass for the whole table");
+  assert.equal(log.filter((e) => e === "close").length, 1);
+  assert.equal(log.filter((e) => e.startsWith("ask:")).length, 69, "the filter still asks about every key");
+  assert.equal(plan.drawn.length, 69 - h.keys.filter((k) => k.endsWith("5")).length, "and the pass changes no verdict");
+  // A filter that throws must not leave the pass open for every later paint on the page.
+  h.ctx.tableHidesRow = () => {
+    throw new Error("scan-shaped failure");
+  };
+  assert.throws(() => h.ctx.rowWindowPlan("alpha", h.keys), /scan-shaped failure/);
+  assert.equal(log[log.length - 1], "close", "the pass is closed on the way out of a throw");
+});
+
 // ---- 2. a frame draws the window ------------------------------------------------------------------------------
 test("a frame over 400 rows builds the window plus the overscan, never the whole table", () => {
   const h = harness();

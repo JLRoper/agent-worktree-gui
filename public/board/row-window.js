@@ -217,11 +217,22 @@ function setRowWindow(project, plan, keys) {
 function rowWindowPlan(project, keys, band = null, bodyTop = null) {
   const list = Array.isArray(keys) ? keys : [];
   const drawable = [];
-  for (const k of list) {
-    const row = state.rows.get(k);
-    if (!row) continue;
-    if (typeof tableHidesRow === "function" && tableHidesRow(row)) continue;
-    drawable.push(k);
+  // ONE PASS FOR THE WHOLE TABLE (queue row 1395). The drawable filter is the page's one answer per row
+  // (public/app.js tableHidesRow), and for a row that answer is the WHOLE project's chart split - so asking it once
+  // per key worked the split out once per key: 69 keys, 69 sorts, 14.4 to 22.9 ms of a 14.8 to 26.3 ms reconcile.
+  // The pass below lets the chart work its split out once for this table and answer every key from it (charts.js
+  // chartHeldKeys). Nothing in this loop writes, so the set cannot go stale inside it, and a page whose charts module
+  // is not loaded (a fixture, a test) plans exactly as before through the guards.
+  if (typeof beginChartHeldPass === "function") beginChartHeldPass();
+  try {
+    for (const k of list) {
+      const row = state.rows.get(k);
+      if (!row) continue;
+      if (typeof tableHidesRow === "function" && tableHidesRow(row)) continue;
+      drawable.push(k);
+    }
+  } finally {
+    if (typeof endChartHeldPass === "function") endChartHeldPass();
   }
   const rowH = rowWindowRowH(project);
   const tbody = state.tbodyEls.get(project);
