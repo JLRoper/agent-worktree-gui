@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The drawable filter is one chart split per table, not 69 - a 69 row reconcile falls from 15.2 to 1.1 ms - row 1395 - tree 3.43.48</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#181b23; --line:#2a2f3a; --ink:#e6e8ee; --dim:#9aa3b2; --good:#54c08a; --bad:#e06c75; --warn:#d8b062; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .prov { color: var(--dim); font-size: 13px; border-left: 3px solid var(--line); padding-left: 12px; margin: 14px 0 26px; }
+  .verdict { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin: 22px 0; }
+  .verdict b { color: var(--warn); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align:left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 12.5px; }
+  code { background:#1e222c; padding:1px 5px; border-radius:4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  .bad { color: var(--bad); } .good { color: var(--good); } .warn { color: var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 12.5px; }
+  .refusal { border-left: 4px solid var(--warn); padding: 10px 14px; background: #1d1a14; border-radius: 0 8px 8px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The drawable filter is one chart split per table, not 69</h1>
+<div class="prov">
+  Queue row 1395 - agent-worktree-gui - turnover tree <code>20261222_0420_KEY-741984_drawableFilter</code>, cut from
+  <code>0b934c88</code> and landing at branch head <b>edbcff30</b> (<b>3.43.48</b> - the version this page measured).<br>
+  Before arm: <code>0b934c88</code>, the merge base of HEAD and <code>main</code>, serving its own
+  <code>public/charts.js</code> and <code>public/board/row-window.js</code>. After arm: the same two files in this tree.
+  Both arms ride the one running panel through request routing, so the page, the data, the box and the offsets are
+  identical and only the bytes under test differ.<br>
+  Instrument: <code>tools/measure-drawable-filter.mjs</code>. Fixture: one real git project with 68 linked worktrees -
+  a <b>69 row</b> table (the checkout plus 68). Viewport 1440x900 (1100 wide for the resize step). Chart top N off
+  (<code>chartTopCount: 0</code>), so every row is drawn and the filter is asked about all 69. Four rounds, ABBA
+  (after, before, before, after), 12 reconciles per round and seven DOM steps per round. Measured 2026-12-22 on this
+  host; the numbers are in <code>docs/reports/drawable-filter-pass-3.43.48.json</code>.<br>
+  <code>main</code> had moved to <code>731fe1e7</code> (3.43.49) by the time of the run; it does not touch either file
+  under test (<code>git diff --name-only 0b934c88..main</code> is CHANGELOG.md, a report page, package.json and
+  tools/verify-assistant-queue-ui.mjs), so the before arm is exactly the code this branch cut from.
+</div>
+
+<div class="verdict">
+  <p><b>The reconcile's drawable filter was rebuilding the project's chart split once per row, and now it builds it once
+  per table.</b> On the same 69 row fixture the reconcile's median goes <span class="bad">15.2 ms</span> (10.6 to 19.7)
+  to <span class="good">1.1 ms</span> (0.5 to 1.9) - <b>13.8 times cheaper</b>, 0.22 ms per key down to 0.016 ms.
+  <code>tableHidesRow</code> is still asked <b>69 times per reconcile in both arms</b>: what changed is what that
+  answer costs. The chart split behind it runs <b>69 times before and 1 time after</b>, and <code>rowActivityAt</code> -
+  which is where the work is, once per row per sort - runs <b>4761 times before and 69 after</b> (69 x 69).</p>
+  <p>The drawn set did not move. Seven DOM steps per arm - top, middle and bottom of the 69 row list, a resize each
+  way, a scroll written in the same frame as a scan-shaped write, and its settle - draw <b>the same 69 rows</b>, the
+  same window of them, in the same order, with <b>0 holes</b>, 0 extra keys, a 0 row maximum gap inside the band and
+  0 rows of blank band in every one of them; a second round of the same seven repeats it, and each arm's own two
+  rounds agree with themselves on all seven.</p>
+</div>
+
+<h2>1. What the filter was paying for</h2>
+<p>One answer, asked once per key by the windowed plan:</p>
+<pre>public/board/row-window.js:223   if (typeof tableHidesRow === "function" &amp;&amp; tableHidesRow(row)) continue;
+public/app.js:8846              function tableHidesRow(row) { ... return rowTopHidden(row) || focusHidesRow(row); }
+public/charts.js:114            function rowTopHidden(row) {   (before this row)
+                                  const mine = [...state.rows.values()].filter((r) =&gt; r.project === row.project);
+                                  const key = keyOf(row.project, row.path);
+                                  return chartTopSplit(mine).held.some((r) =&gt; keyOf(r.project, r.path) === key);
+                                }
+public/charts.js:100            chartTopSplit -&gt; chartTopOrder (public/charts.js:75)
+                                -&gt; rowActivityAt (public/charts.js:55) once per row, then a sort</pre>
+<p>So one row's answer was the whole project's chart split: a spread of <code>state.rows</code>, a filter, a
+<code>Date.parse</code> pair per row, a sort with two <code>localeCompare</code>s per comparison, and a
+<code>.some()</code> that built every held key again. 69 keys meant 69 of those. Counting from outside the page, the
+base arm makes <b>69 <code>chartTopSplit</code> calls and 4761 <code>rowActivityAt</code> calls per reconcile</b> - the
+second number is the first multiplied by the 69 rows each sort reads, and it is the cost.</p>
+<p class="small">This is the cost row 1385's worker found and named but did not own
+(<code>docs/reports/pane-scroll-plan-layout-3.43.36.html</code>, section 5: 14.4 to 22.9 ms of a 14.8 to 26.3 ms
+reconcile on a card in a pane). The absolute numbers here differ a little because the fixture is different - the page's
+own board table with 69 rows rather than one card's <code>.wt-scroll</code> - but the shape and the share are the
+same: the filter was the reconcile.</p>
+
+<h2>2. What changed: one pass, one split</h2>
+<p>public/charts.js keeps the held-key set for the length of one pass and drops it when the pass closes:</p>
+<pre>public/charts.js:119  // ---- one pass's answer, worked out once (queue row 1395) ----
+public/charts.js:127  let chartHeldPassDepth = 0;
+public/charts.js:128  let chartHeldPass = null;
+public/charts.js:132  function beginChartHeldPass() { chartHeldPassDepth += 1; if (!chartHeldPass) chartHeldPass = new Map(); }
+public/charts.js:137  function endChartHeldPass() { ... if (!chartHeldPassDepth) chartHeldPass = null; }
+public/charts.js:145  function chartHeldKeys(project) {
+                        const open = chartHeldPassDepth &gt; 0 ? chartHeldPass : null;
+                        if (open &amp;&amp; open.has(project)) return open.get(project);
+                        const mine = [...state.rows.values()].filter((r) =&gt; r.project === project);
+                        const held = new Set(chartTopSplit(mine).held.map((r) =&gt; keyOf(r.project, r.path)));
+                        if (open) open.set(project, held);
+                        return held;
+                      }
+public/charts.js:114  function rowTopHidden(row) {
+                        if (!row?.project || state.showOldProjects.has(row.project)) return false;
+                        return chartHeldKeys(row.project).has(keyOf(row.project, row.path));
+                      }</pre>
+<p>and the one caller that asks about every key of a table opens the pass around its loop:</p>
+<pre>public/board/row-window.js:217  function rowWindowPlan(project, keys, band = null, bodyTop = null) {
+public/board/row-window.js:226    if (typeof beginChartHeldPass === "function") beginChartHeldPass();
+                                  try {
+                                    for (const k of list) { ... if (tableHidesRow(row)) continue; drawable.push(k); }
+                                  } finally {
+public/board/row-window.js:235      if (typeof endChartHeldPass === "function") endChartHeldPass();
+                                  }</pre>
+<p><b>Why this is the same answer and not a cache that can go stale.</b> The split is a pure function of
+<code>state.rows</code> and the chart's settings, and a pass is one synchronous step in which nothing writes: the plan's
+loop reads <code>state.rows</code> and the DOM-free settings only. The set is built from the same
+<code>chartTopSplit</code> every other caller reads, so the rows it holds back cannot differ - only how often it is
+worked out. <b>Outside a pass nothing is cached</b>: a single-row paint (<code>placeRow</code>), a chart's own arrow,
+<code>heldRowCount</code> and a test asking once all work the split out for themselves, exactly as before. The pass is
+depth-counted so a plan reached from inside another pass cannot close the outer one, and the <code>finally</code>
+closes it on the way out of a throw, so a filter that fails cannot leave every later paint reading a stale set.</p>
+
+<h2>3. The reconcile, both arms</h2>
+<p>Median over every sampled scroll in every round (12 per round, 2 rounds per arm - 24 samples each). A "sample" is
+the sweep frame's <code>applyRowWindow</code> that answered true, timed around the call; the counts are that call's own,
+taken by wrapping <code>tableHidesRow</code>, <code>chartTopSplit</code> and <code>rowActivityAt</code> on the page.</p>
+<table>
+  <thead><tr><th>per reconcile</th><th class="n">before (0b934c88)</th><th class="n">after (edbcff30)</th><th>what it is</th></tr></thead>
+  <tbody>
+    <tr><td>reconcile median</td><td class="n bad">15.2 ms</td><td class="n good">1.1 ms</td><td><code>applyRowWindow</code> that moved the table</td></tr>
+    <tr><td>reconcile min / max</td><td class="n">10.6 / 19.7 ms</td><td class="n">0.5 / 1.9 ms</td><td>the spread over the same 24 samples</td></tr>
+    <tr><td>per key</td><td class="n">0.22 ms</td><td class="n">0.016 ms</td><td>median / 69 keys</td></tr>
+    <tr><td>sweep frame</td><td class="n">15.2 ms</td><td class="n">1.1 ms</td><td>the rAF callback that reconciled (one table)</td></tr>
+    <tr><td><code>tableHidesRow</code> calls</td><td class="n">69</td><td class="n">69</td><td>the filter is still asked once per key</td></tr>
+    <tr><td><code>chartTopSplit</code> calls</td><td class="n bad">69</td><td class="n good">1</td><td>the split behind those 69 answers</td></tr>
+    <tr><td><code>rowActivityAt</code> calls</td><td class="n bad">4761</td><td class="n good">69</td><td>69 rows x 69 sorts</td></tr>
+  </tbody>
+</table>
+<p>Round by round, the reconcile's own samples read before: 19.5, 18.1, 19.6, 12.9, 19.7, 17.7, 18.4, 16.4, 17.0,
+13.0, 16.5, 14.7 ms, and after: 1.0, 0.5, 1.1, 0.7, 1.3, 1.1, 1.3, 1.0, 1.2, 0.8, 1.2, 1.1 ms. The per-round medians
+(17.7 and 13.3 before; 1.1 and 1.1 after) are what the ABBA order is there to show: the change is the arm, not the
+moment. The <code>chartTopSplit</code> and <code>rowActivityAt</code> counters read exactly 69 and 4761 in every single
+base sample and exactly 1 and 69 in every after sample - a counter that ever read 0 would mean the wrapper never saw the
+page's own calls, and the harness refuses that run rather than reporting a free filter.</p>
+
+<h2>4. The drawn set, seven steps per arm</h2>
+<p>Each step is a real gesture on the running page, then a read of the DOM: the keys in the table, the slice the page's
+own window book names, the holes between them, the largest vertical gap inside the band, and how much of the band the
+table's own box leaves blank. The steps:</p>
+<ol>
+  <li><b>top</b> - scroll to 0.</li>
+  <li><b>middle</b> - scroll to half the document.</li>
+  <li><b>bottom</b> - scroll to the end.</li>
+  <li><b>resize-narrow</b> - viewport 1440 to 1100 wide (the rows re-wrap and the height cache is dropped).</li>
+  <li><b>resize-wide</b> - back to 1440.</li>
+  <li><b>scroll-during-scan</b> - the page's own <code>placeRow</code> on three rows inside a rAF, then the scroll
+    written in the same task, so the sweep reconciles a table whose document the write has just dirtied.</li>
+  <li><b>settle</b> - the frame after that collision.</li>
+</ol>
+<table>
+  <thead><tr><th>step</th><th class="n">scroll / doc</th><th class="n">rows in DOM [window)</th><th class="n">drawn set</th><th class="n">holes</th><th class="n">extra</th><th class="n">max gap</th><th class="n">blank</th><th>before vs after</th></tr></thead>
+  <tbody>
+    <tr><td>top</td><td class="n">0 / 4732</td><td class="n">16 [0,16)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+    <tr><td>middle</td><td class="n">1916 / 4732</td><td class="n">38 [13,51)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+    <tr><td>bottom</td><td class="n">3832 / 4733</td><td class="n">21 [48,69)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+    <tr><td>resize-narrow</td><td class="n">3832 / 4918 (before) 4916 (after)</td><td class="n">24 [45,69)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+    <tr><td>resize-wide</td><td class="n">3832 / 4733</td><td class="n">21 [48,69)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+    <tr><td>scroll-during-scan</td><td class="n">3833 / 4733</td><td class="n">21 [48,69)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+    <tr><td>settle</td><td class="n">3833 / 4733</td><td class="n">21 [48,69)</td><td class="n">69</td><td class="n good">0</td><td class="n">0</td><td class="n">0 rows</td><td class="n">0 rows</td><td class="good">same keys, same window, same order</td></tr>
+  </tbody>
+</table>
+<p class="small">"Drawn set" is the page's own book - every key the table draws at all, 69 of them, which is what the
+filter decides. "Rows in DOM [window)" is the viewport slice, which is the window's answer and depends on a measured
+row height; both arms land on the same slice at every step here, and the harness compares it by overlap as well as
+exactly, so a one-row difference from a one-pixel row height would be reported rather than hidden.</p>
+<p><b>The repeat and the control.</b> A second round of the same seven steps in each arm repeats the result: same drawn
+set, same slice, same window, same order, 0 holes, 0 blank rows. And each arm against <i>itself</i> - round 1's seven
+steps against round 2's - agrees on all seven, which is the point of the control: the drawn order and the measured row
+height are the board's own noise between two loads, so nothing in this proof rests on either being stable.</p>
+
+<h2>5. What the tests pin</h2>
+<ul>
+  <li><code>test/chart-held-pass.test.js</code> (new) drives the shipped <code>public/charts.js</code> over a 69 row
+    board and counts the sort's real cost (<code>lifeAtFor</code>, once per row per split): <b>69 questions outside a
+    pass are 69 sorts (4761 reads); the same 69 inside one pass are one sort (69)</b>, and every row's answer inside
+    the pass is the answer outside it. It also pins that the cache ends with the pass, that a pass holding two projects
+    keeps one set per project, that a nested pass does not close the outer one, and that a chart showing everything
+    works out no split at all.</li>
+  <li><code>test/row-window.test.js</code> gains the plan's side of it: <b>one</b> pass is opened before the first key
+    and closed after the last, the filter is still asked about all 69, the pass changes no verdict, and a filter that
+    throws still closes the pass on the way out.</li>
+  <li>The existing source pins are untouched: <code>tableHidesRow</code> is not edited (its body, and
+    <code>review-lane.test.js</code>'s slice of it, are as they were), and <code>placeRow</code>'s call is where it
+    was.</li>
+</ul>
+
+<h2>6. What was not measured</h2>
+<ul>
+  <li>A table of hundreds of rows: this one draws 69, which is the row's own list. A bigger table multiplies the base
+    arm's cost and leaves the fixed part alone, so the ratio should grow - untested.</li>
+  <li>The <b>second</b> split a full rebuild still pays: <code>renderProjectRows</code> calls
+    <code>chartDrawOrder</code> (one split) and then the plan (one more, now cached for its own loop). Two per rebuild,
+    down from about 70, and not attributed here.</li>
+  <li><code>placeRow</code>'s single call per scan tick still works its project's split out for itself - one split per
+    changed row, as before. It is not in a loop and was not measured.</li>
+  <li>A chart with the top N on, and rows actually held back: the fixture runs with the count off so the table is the
+    69 row list; the held set is empty in both arms, so "the same drawn set" here means "all 69, in both".</li>
+  <li>The frame after the scroll on a board with many projects open: one table here, as in the row.</li>
+</ul>
+
+<p class="small">Reproduce: <code>node tools/measure-drawable-filter.mjs --rows 68 --frames 12 --rounds 4 --json docs/reports/drawable-filter-pass-3.43.48.json</code>.
+The base arm defaults to the branch's merge base with <code>main</code>; <code>--base &lt;ref&gt;</code> pins it. A run
+whose base arm counts zero splits, or whose fixture draws other than 69 rows, exits 3 with the reason instead of
+reporting a number.</p>
+</main>
+</body>
+</html>
