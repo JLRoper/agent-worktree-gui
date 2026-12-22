@@ -2,7 +2,8 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3810, split sheets 19, split rules 3719
+# sheets 21, rules 3830, split sheets 19, split rules 3739
+# re-pin: 3.43.42, row 1391 - the header bar's facts are SLOTS, and the strip behind the chevron is new. TWENTY rules added in chrome.css and none edited or removed: the slot rule `[data-top-stat][hidden]` (a switched-off fact is absent, not empty), the separator that belongs to the pair of facts beside it rather than to a joined string (`#config-line` and `#stream-rate`, both `:not([hidden])` on either side), the chevron's own four faces plus its inline-flex box, and the popover's eleven (wrap, head, group, group-head, row, label, value, spark, foot and their two [hidden] rules). Every one arrived after the split, so the ORIGIN half reads them as added since and ACCEPTED_EDITS needs no receipt for them; the pin moves 3810 to 3830 and the 19 split sheets hold 3719 to 3739
 # re-pin: 3.43.36, row 1389 - the reasoning row stops looking like a document: THREE rules edited and none added or removed of this row's own. `.jl-think` loses its `font-style: italic` and takes #9c94b4 as the --think-color fallback, `.jl-think .think-text` gains `max-width: 68ch` above its unchanged four-row max-height, and the Settings preview `.settings-preview.sample-think` follows both (its `font:` shortcut drops the italic and its fallback takes the same violet). All three are recorded in ACCEPTED_EDITS. The re-measure also absorbs TWELVE board-table.css rules that row 1383 landed without a re-pin (the turnover form's gone-branches table and its toggle), which is why the pin moves 3798 to 3810 and the 19 split sheets hold 3707 to 3719 rather than standing still
 # re-pin: 3.43.34, row 1386 - the strip beside an initiative title is a LEDGER: ONE HORIZONTAL BAR PER WAVE, 58px wide at every count, its rows min(8, max(1.5, 64 / waves)) tall, parked at half height. TEN rules removed (`.init-glyph i` and its nine per-dot state rules - the one-dot route mark they drew) and SIX added (`.init-bar`, its segment rule and its five state rules). The token block `#as-initiatives` (a 27px slot becomes 58px, the title gutter 45px becomes 76px) and the `.init-glyph` rule (a row of dots becomes a column of bars) are edited, both recorded in ACCEPTED_EDITS. The pin moves 3800 to 3798 and the 19 split sheets hold 3709 to 3707
 # re-pin: row 1308 - the reasoning rows' own side margin, a setting beside the console's: ONE rule added in console.css, `.jl-think.think-row` with margin-left and margin-right written as the DIFFERENCE between the row's own --con-thought-side and the console's --con-side, so an unset property draws the 0px the row has always had and the number is counted from the console's edge like every other console margin. The pin moves 3799 to 3800 and the 19 split sheets hold 3708 to 3709. Nothing was edited or removed, and the rule is one of the added-since rules, so ACCEPTED_EDITS needs no receipt for it
@@ -52,6 +53,7 @@
 |#btn-hot[hidden]|display:none;
 |#bugs-badge[hidden]|display:none;
 |#bugs-badge|display:inline-block;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#d29922;color:#1a1408;font:700 10.5px/17px var(--ui);text-align:center;box-shadow:0 0 0 1px #d2992255;
+|#config-line>[data-top-stat]:not([hidden])~[data-top-stat]:not([hidden])::before,#stream-rate>[data-top-stat]:not([hidden])~[data-top-stat]:not([hidden])::before|content:" · ";
 |#deliver-badge|display:inline-block;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#2f7d54;color:#fff;cursor:pointer;font:700 10.5px/17px var(--ui);text-align:center;box-shadow:0 0 0 1px #2f7d5455;
 |#hot-badge[hidden]|display:none;
 |#hot-badge|display:inline-block;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--amber);color:#1a1408;font:700 10.5px/17px var(--ui);text-align:center;box-shadow:0 0 0 1px #d2992255;
@@ -65,6 +67,11 @@
 |.banner.ok|background:var(--green-bg);border-color:#1f4a2a;color:#b7f7c1;
 |.banner|flex:1 1 auto;min-width:0;display:flex;align-items:flex-start;gap:10px;margin:10px 16px 0;padding:8px 12px;border-radius:6px;background:var(--red-bg);border:1px solid #57262a;color:#ffb4ae;font-size:13px;box-shadow:0 8px 20px #0007;pointer-events:auto;animation:banner-in 140ms ease-out;
 |.brand h1|font-size:15px;margin:0;letter-spacing:.02em;
+|.btn-top-stats svg|display:block;
+|.btn-top-stats:focus-visible|outline:1px solid #3b6ea8;outline-offset:1px;
+|.btn-top-stats:hover|color:var(--text);border-color:var(--dim);
+|.btn-top-stats[aria-expanded="true"]|color:var(--text);border-color:var(--dim);background:#232936;
+|.btn-top-stats|display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;color:var(--dim);
 |.controls|display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1 1 auto;min-width:0;justify-content:flex-end;
 |.copy-flash|position:fixed;z-index:90;pointer-events:none;user-select:none;padding:2px 7px 3px;border:1px solid #1f4a2a;border-radius:4px;background:var(--green-bg);color:#b7f7c1;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;white-space:nowrap;animation:copy-flash 1.1s ease-out both;
 |.dot.bad|background:var(--red);box-shadow:0 0 8px #e5534b80;
@@ -85,6 +92,19 @@
 |.topbar .controls>[hidden]|display:none !important;
 |.topbar,.spawn-strip-head,.ap-dock-head,thead th,.settings-tabs,.as-tabs button,.as-subtabs button,.chips,.chip|user-select:none;
 |.topbar|position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(180deg,#12161c,#0f1115);border-bottom:1px solid var(--line);
+|.topstats-foot[hidden]|display:none;
+|.topstats-foot|padding:6px 0 0;border-top:1px solid var(--line);color:var(--dim);font-size:10.5px;
+|.topstats-group-head|padding:2px 0 3px;color:var(--dim);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+|.topstats-group|padding:5px 0 3px;border-top:1px solid var(--line);
+|.topstats-head|display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:1px 0 6px;color:var(--dim);font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+|.topstats-label|flex:0 0 104px;color:var(--dim);
+|.topstats-pop[hidden]|display:none;
+|.topstats-pop|position:absolute;top:calc(100%+6px);right:0;z-index:12;width:360px;max-width:calc(100vw - 24px);padding:8px 10px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 28px #00000099;font-family:var(--mono);font-size:11.5px;color:var(--text);
+|.topstats-row|display:flex;align-items:baseline;gap:8px;padding:1.5px 0;
+|.topstats-spark[hidden]|display:none;
+|.topstats-spark|flex:0 0 auto;display:block;width:96px;height:14px;color:var(--dim);
+|.topstats-value|flex:1 1 auto;min-width:0;overflow-wrap:anywhere;
+|.topstats-wrap|position:relative;display:inline-flex;align-items:center;
 |.uc-holds-draft|outline:2px solid var(--amber);outline-offset:1px;
 |.update-chip .uc-empty:not(:empty)|margin-top:7px;color:var(--dimmer);font-size:11px;
 |.update-chip .uc-force|color:var(--amber);border-color:#6b4d16;
@@ -111,6 +131,7 @@
 |.zoom button:hover|background:var(--panel-2);color:var(--text);
 |.zoom button|padding:2px 7px;font-size:13px;line-height:1.15;border:none;background:transparent;color:var(--dim);
 |.zoom|display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:6px;padding:1px;
+|[data-top-stat][hidden]|display:none !important;
 |body.focus-mode .topbar|border-bottom-color:var(--violet);box-shadow:inset 0 -1px 0 0 var(--violet);
 |body.modal-open|overflow:hidden;
 |button.primary:hover|background:#24466a;

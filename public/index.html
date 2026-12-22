@@ -71,28 +71,77 @@
     <div class="brand">
       <span class="dot" id="health"></span>
       <h1 id="title-settings" title="click for settings (fonts)">Worktree Agent Monitor</h1>
-      <span class="sub" id="config-line">connecting…</span>
+      <span class="sub" id="config-line"><span class="top-stat" id="top-stat-version" data-top-stat="version"></span><span class="top-stat" id="top-stat-projects" data-top-stat="projects">connecting…</span><span class="top-stat" id="top-stat-cadence" data-top-stat="cadence"></span><span class="top-stat" id="top-stat-threads" data-top-stat="threads"></span><span class="top-stat" id="top-stat-host" data-top-stat="host"></span></span>
+      <!-- THE BAR'S FACTS ARE SLOTS, ONE PER NAME (queue row 1391). Each fact the header can print has its own
+           span, `data-top-stat` names it, and the painter for that fact writes THIS node's text instead of
+           appending to one string: version, the project count, both scan cadences, the scan thread count and the
+           host live here under the title, and the five on the right of the bar (stream state, scan pool,
+           conversations, running, row writes, turn gaps) are .controls' own slots. Which of the eleven are DRAWN is
+           the reader's own choice (Settings > Display > Header bar, saved in this browser); the painters write
+           every slot whether it is on or off, so switching one on never shows a stale number, and the popover
+           behind the chevron lists all eleven with the same words at the same instant. "connecting…" is the one
+           placeholder: paintConfigLine replaces it the moment the settings record arrives. -->
     </div>
     <div class="controls">
-      <span class="meta" id="stream-state">—</span>
-      <span class="meta" id="stream-rate"></span>
+      <!-- THE LIVE FACT, AND THE THREE CONTEXT FACTS BESIDE IT (queue row 1391). Each is a slot named by
+           `data-top-stat`; #stream-rate is the one line that ellipsizes when the bar is narrow, and it now HOLDS
+           three slots instead of one joined string, so a reader can keep the conversation count and drop the pool.
+           The ids are the ones the panel has always used (#stream-state is written by public/core/sse.js), because a
+           slot is the same element it always was - only its text is now written by name. -->
+      <span class="meta top-stat" id="stream-state" data-top-stat="live">—</span>
+      <span class="meta" id="stream-rate"><span class="top-stat" id="top-stat-pool" data-top-stat="pool"></span><span class="top-stat" id="top-stat-conversations" data-top-stat="conversations"></span><span class="top-stat" id="top-stat-running" data-top-stat="running"></span></span>
       <!-- THE NUMBER THAT IS THE PANEL'S OWN (queue row 1286): the row-write rate, said in those words IN the chip.
            It counts store.stats.rowEvents - this panel scanning and rewriting its own rows - and a reader used to take
            the bare "0.1/s" for model throughput. Fixed box, no flex growth: a crowded bar ellipsizes the context line
            beside it rather than cutting this figure, and the hover carries the window, the since-boot total and the
-           sentence that says what it counts. Painted by public/app.js. -->
-      <span class="meta" id="stream-writes"></span>
+           sentence that says what it counts. Painted by public/app.js, into the slot named rowWrites. -->
+      <span class="meta top-stat" id="stream-writes" data-top-stat="rowWrites"></span>
       <!-- THE RATE'S HISTORY (queue row 1227): the served events-per-second series drawn as a short line beside the
            number it belongs to, so a dip is a shape rather than an argument. public/app.js paints it from
            /api/state stats.eps; a break in the line is a stretch the panel did not measure (it was down), and the
            tooltip names the window, the sample count and that stretch. Hidden until the panel has two samples: one
-           point is not a shape. -->
+           point is not a shape. It MOVES WITH THE rowWrites SLOT (queue row 1391): switched off in the bar, the same
+           line is drawn in the popover's row-writes row instead. -->
       <svg id="stream-spark" class="stream-spark" viewBox="0 0 96 14" width="96" height="14" aria-hidden="true" focusable="false" hidden></svg>
       <!-- THE NUMBER THAT IS THE PROVIDER'S OWN (queue row 1286): median and p95 of the completed turn gaps, pooled
            over the LIVE runs by lib/turn-latency.js and served beside the jobs (turnLatencyPool). It says how many
            turns it rests on, and with nothing measurable it says "no completed turns in the window yet" rather than
            printing a zero, which reads as fast. Fixed box like the number it sits beside, so neither is ever cut. -->
-      <span class="meta" id="stream-pace"></span>
+      <span class="meta top-stat" id="stream-pace" data-top-stat="turns"></span>
+      <!-- THE CHEVRON, AFTER THE LAST FACT (queue row 1391): one press opens the popover that lists all eleven with
+           the words the bar is drawing this instant, grouped Status / Telemetry / Build - including the ones the
+           reader has switched off, which is where a fact goes to be read without being put back on the bar. The
+           wrapper is what anchors the popover under the button, so no measurement is needed to place it. -->
+      <span class="topstats-wrap">
+        <button id="btn-top-stats" type="button" class="btn-top-stats" aria-haspopup="dialog" aria-expanded="false" aria-controls="topstats-pop" title="The header bar's eleven facts - every one this panel can print, with the number it is drawing right now, grouped Status, Telemetry and Build. Three are on the bar by default (live, running, the project count); the other eight are off and are read here, one press away. Which of them the bar draws is one checkbox each in Settings &gt; Display &gt; Header bar, saved in this browser. A reader who turns every one off gets an empty bar and this button, which is a legal state."><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4 6.2 8 10.2 12 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div id="topstats-pop" class="topstats-pop" role="dialog" aria-label="The header bar's facts" hidden>
+          <div class="topstats-head"><span>Header bar</span><span>11 facts · Display &gt; Header bar</span></div>
+          <div class="topstats-group" data-topstats-group="Status">
+            <div class="topstats-group-head">Status</div>
+            <div class="topstats-row" data-pop-stat="live"><span class="topstats-label">Stream</span><span class="topstats-value" data-pop-value="live"></span></div>
+            <div class="topstats-row" data-pop-stat="running"><span class="topstats-label">Running</span><span class="topstats-value" data-pop-value="running"></span></div>
+            <div class="topstats-row" data-pop-stat="projects"><span class="topstats-label">Projects</span><span class="topstats-value" data-pop-value="projects"></span></div>
+          </div>
+          <div class="topstats-group" data-topstats-group="Telemetry">
+            <div class="topstats-group-head">Telemetry</div>
+            <div class="topstats-row" data-pop-stat="pool"><span class="topstats-label">Scan pool</span><span class="topstats-value" data-pop-value="pool"></span></div>
+            <div class="topstats-row" data-pop-stat="conversations"><span class="topstats-label">Conversations</span><span class="topstats-value" data-pop-value="conversations"></span></div>
+            <div class="topstats-row" data-pop-stat="rowWrites"><span class="topstats-label">Row writes</span><span class="topstats-value" data-pop-value="rowWrites"></span><svg id="topstats-spark" class="topstats-spark" viewBox="0 0 96 14" width="96" height="14" aria-hidden="true" focusable="false" hidden></svg></div>
+            <div class="topstats-row" data-pop-stat="turns"><span class="topstats-label">Turn gaps</span><span class="topstats-value" data-pop-value="turns"></span></div>
+            <div class="topstats-row" data-pop-stat="cadence"><span class="topstats-label">Scan cadence</span><span class="topstats-value" data-pop-value="cadence"></span></div>
+          </div>
+          <div class="topstats-group" data-topstats-group="Build">
+            <div class="topstats-group-head">Build</div>
+            <div class="topstats-row" data-pop-stat="version"><span class="topstats-label">Version</span><span class="topstats-value" data-pop-value="version"></span></div>
+            <div class="topstats-row" data-pop-stat="threads"><span class="topstats-label">Scan threads</span><span class="topstats-value" data-pop-value="threads"></span></div>
+            <div class="topstats-row" data-pop-stat="host"><span class="topstats-label">Host</span><span class="topstats-value" data-pop-value="host"></span></div>
+          </div>
+          <!-- THE FRAME THE NUMBERS REST ON (queue row 1326's own fact, kept): the bar no longer prints it - it is
+               not one of the eleven - but a stale board must never read as a fresh one, so the sentence rides here,
+               in #config-line's title and in this line's own hover. -->
+          <div class="topstats-foot" id="topstats-frame" hidden></div>
+        </div>
+      </span>
       <button id="btn-assistant" type="button" class="btn-assistant" title="assistant - watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)">✧ Assistant<span id="assistant-spawn-badge" class="as-spawn-badge" hidden>0</span></button>
       <button id="btn-hot" type="button" hidden title="Active agents - the agents on this board that are working right now. This button is drawn only while one is, and only when Settings &gt; General &gt; Show the Active agents button in the floating header is on: click it to land on the next one, whose row opens and whose card flashes. A turn parked on a permission or a clarify question is not active - the Permissions or Clarify count is where that is counted. It is not the Hot Agent pen search on its left, which is a different control."><span id="hot-label">⚡ Active</span><span id="hot-badge" hidden>0</span></button>
       <!-- The Hot Agent search: the turns the reader wrote to worker agents, opened by this button or by
@@ -463,6 +512,86 @@
             <button id="btn-zoom-in" type="button" title="zoom in (Ctrl +)">+</button>
           </span>
         </div>
+
+        <!-- THE HEADER BAR'S OWN GROUP (queue row 1391). Eleven facts, one checkbox each, and the ONE place the
+             reader says which of them the bar draws. The header bar keeps three by default - live, running and the
+             project count - and the other eight are one press away behind the bar's chevron; switching one on here
+             also puts it on the bar, and switching one off never removes it from the popover (a fact that is off is
+             a fact you read there). Saved in this browser as ONE key holding the OFF set, which is what makes a fact
+             a later row adds appear by default: it is not in the stored set, so it draws until the reader says
+             otherwise. The defaults button writes the same three back and forgets the key. -->
+        <div class="settings-row settings-gap" id="header-stats-head" title="Which of the header bar's eleven facts are ON the bar. Every fact the bar can print has a name here and one slot on the bar; the painters write all eleven whether they are drawn or not, so a fact switched on shows its number at once rather than a blank waiting for the next scan. The bar keeps three by default - live, the running count and the project count - and the other eight are read behind the chevron at the end of the bar, which always lists ALL eleven with the number each is drawing right now, grouped Status, Telemetry and Build. Turning every one off is a legal state: the bar is then its title and the chevron, with nothing special-cased. The frame age the board is drawn from is not one of the eleven and never disappears: it rides in the bar's own hover and in the popover's foot. Saved in this browser, like the other rows on this tab.">
+          <span>Header bar <span class="settings-info">ⓘ</span></span>
+          <span class="settings-unit mono">11 facts · 3 on by default</span>
+        </div>
+
+        <label class="settings-row" for="header-stat-live" title="The stream's own state: live while this page is attached to the panel, reconnecting while the EventSource is retrying. ON the bar by default, with the health dot at the far left of the header. It is the fact that says whether anything below it is being kept current, so switching it off leaves the popover as the only place it can be read.">
+          <span>Live <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-live" type="checkbox" data-header-stat="live">
+          <span class="settings-unit mono">Status</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-running" title="How many of the board's conversations have a turn running right now. ON the bar by default. A turn parked on a permission request or a clarify question is not running and is not counted here - the Permissions and Clarify counts in the header are where those are. Prints nothing while nothing runs.">
+          <span>Running <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-running" type="checkbox" data-header-stat="running">
+          <span class="settings-unit mono">Status</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-projects" title="The live project count - what the table is actually showing, never the configured list the server reports before discovery has run. ON the bar by default, under the panel's title.">
+          <span>Projects <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-projects" type="checkbox" data-header-stat="projects">
+          <span class="settings-unit mono">Status</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-pool" title="The panel's scan pool: the turns holding a worker slot, out of the threads this panel is configured with. A turn waiting for a free slot is not counted here. OFF the bar by default.">
+          <span>Scan pool <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-pool" type="checkbox" data-header-stat="pool">
+          <span class="settings-unit mono">Telemetry</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-conversations" title="The board's conversations - one per thread with a card - not counting the assistant's own pane, which is a conversation but not a board agent. OFF the bar by default.">
+          <span>Conversations <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-conversations" type="checkbox" data-header-stat="conversations">
+          <span class="settings-unit mono">Telemetry</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-rowWrites" title="The panel writing its OWN rows - store.stats.rowEvents per second over the last sample's window - with the sparkline of the served series beside it. It is not the model's speed and not the provider's pace; the words travel with the number so no hover is needed to know which figure it is, and a sample older than its window says when it was taken. OFF the bar by default; with it off, the same line and sparkline are drawn in the popover's row-writes row.">
+          <span>Row writes <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-rowWrites" type="checkbox" data-header-stat="rowWrites">
+          <span class="settings-unit mono">Telemetry</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-turns" title="The provider's own pace: median and p95 of the completed turn gaps, pooled over the live runs by lib/turn-latency.js and served beside the jobs, with the number of gaps and turns it rests on. It never prints a zero - with nothing measurable it says so in words. OFF the bar by default.">
+          <span>Turn gaps <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-turns" type="checkbox" data-header-stat="turns">
+          <span class="settings-unit mono">Telemetry</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-cadence" title="Both scan cadences the panel runs at: how often a worktree row's cheap fields are re-read, and how often its verdict and pull request are. The two numbers the General tab sets, printed where they are in force. OFF the bar by default.">
+          <span>Scan cadence <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-cadence" type="checkbox" data-header-stat="cadence">
+          <span class="settings-unit mono">Telemetry</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-version" title="The build this page is served by, as package.json declares it. OFF the bar by default, and the first thing the popover's Build group shows.">
+          <span>Version <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-version" type="checkbox" data-header-stat="version">
+          <span class="settings-unit mono">Build</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-threads" title="How many git scans this panel runs at once - the scan workers the General tab sets. OFF the bar by default.">
+          <span>Scan threads <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-threads" type="checkbox" data-header-stat="threads">
+          <span class="settings-unit mono">Build</span>
+        </label>
+
+        <label class="settings-row" for="header-stat-host" title="The host this panel is served from, and whether it refreshes only what is on screen. OFF the bar by default.">
+          <span>Host <span class="settings-info">ⓘ</span></span>
+          <input id="header-stat-host" type="checkbox" data-header-stat="host">
+          <span class="settings-unit mono">Build</span>
+        </label>
+
+        <div class="settings-presets"><button type="button" id="header-stats-defaults" title="back to the three the bar keeps by default: live, running and the project count. The other eight go behind the chevron, where they are still read with their live numbers.">use defaults</button></div>
 
         <label class="settings-row" title="The panel's own typeface: headings, labels, buttons, and the text you type (the prompt you sent, the reply box, a queued reply). Saved in this browser.">
           <span>Panel font <span class="settings-info">ⓘ</span></span>
