@@ -211,7 +211,7 @@
 .settings-row input[type="color"] { flex: none; width: 34px; height: 26px; padding: 1px 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .settings-row select.settings-size { flex: 0 0 96px; }
 /* The three text styles' previews are drawn FROM the variables the console reads, so each one IS the setting. */
-.settings-preview.sample-think { font: italic var(--term-size)/1.5 var(--term); font-weight: var(--term-weight); color: var(--think-color, #b3a8cc); }
+.settings-preview.sample-think { font: var(--term-size)/1.5 var(--term); font-weight: var(--term-weight); color: var(--think-color, #9c94b4); }
 .settings-preview.sample-skill { font: var(--skill-font-size, var(--term-size))/1.5 var(--term); font-weight: var(--term-weight); color: var(--skill-color, var(--con-color, var(--dim))); }
 .settings-preview.sample-console { font: var(--term-size)/1.5 var(--term); font-weight: var(--term-weight); color: var(--con-color, #e6e9ef); }
 /* The console's row spacing, drawn on the row that sets it: three lines of console text at the reader's own size,

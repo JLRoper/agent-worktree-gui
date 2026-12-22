@@ -134,7 +134,7 @@ test("the Display group's tooltip does not promise Thinking text a size of its o
 });
 
 test("the stylesheet reads each style's colour with a fallback, and one size for all three kinds of text", () => {
-  assert.match(css, /\.jl-think\s*\{[^}]*color:\s*var\(--think-color,\s*#b3a8cc\)/, "the reasoning rows keep their lavender");
+  assert.match(css, /\.jl-think\s*\{[^}]*color:\s*var\(--think-color,\s*#9c94b4\)/, "the reasoning rows keep their violet, one step quieter");
   assert.match(css, /\.jl-text\s*\{\s*color:\s*var\(--con-color,\s*#e6e9ef\)/);
   assert.match(css, /\.jl-tool-out\s*\{[^}]*color:\s*var\(--con-color,\s*var\(--dim\)\)/);
   assert.match(css, /\.jl-store\s*\{[^}]*color:\s*var\(--con-color,\s*var\(--dim\)\)/);
@@ -148,6 +148,30 @@ test("the stylesheet reads each style's colour with a fallback, and one size for
   }
   // There is no second console size left anywhere in the sheet: no per-kind var, no per-kind fallback.
   assert.doesNotMatch(css, /--out-size|--think-size\b|--think-font-size/, "one size variable, and no retired ones");
+});
+
+// The reasoning row's FACE (row 1389): upright, measured at about 68 characters, one step quieter in the same violet.
+// The row is read at length, so the slant and the full-width measure made it the hardest thing on the pane. Nothing
+// in the turn sheet may slant it back: the only italic there is a folded turn's one-line tool peek, which never holds
+// a thought row, and the console body owns the line-height the four-row lid is counted at.
+test("the reasoning row is upright and measured at 68 characters, and nothing in the turn sheet slants it", () => {
+  const think = css.match(/\.jl-think\s*\{([^}]*)\}/)[1];
+  assert.doesNotMatch(think, /font-style\s*:/, "the reasoning row sets no slant of its own");
+  assert.match(think, /color:\s*var\(--think-color,\s*#9c94b4\)/, "and a reader's --think-color still wins");
+  const box = css.match(/\.jl-think \.think-text\s*\{([^}]*)\}/)[1];
+  assert.match(box, /max-width:\s*68ch/, "the thought is capped at about 68 characters");
+  assert.match(box, /max-height:\s*calc\(1em \* var\(--con-row-space, 1\.5\) \* 4\)/, "the four-row lid is unchanged");
+  // The sibling sheet is checked at the source: no rule there may slant a container the thought row sits in.
+  const turns = read("public/console-turns.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const slanted = [...turns.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    .filter(([, , body]) => /font-style:\s*italic/.test(body))
+    .map(([, sel]) => sel.trim());
+  assert.deepEqual(slanted, [".turn-peek.is-tool"], "the only slant in the turn sheet is the folded tool peek, which holds no thought row");
+  assert.equal(fontSizeOf(".jl-think"), "var(--term-size)", "the row keeps the console's one size");
+  // The preview in Settings is the same face and colour, or it is a picture of a row that no longer exists.
+  const preview = css.match(/\.settings-preview\.sample-think\s*\{([^}]*)\}/)[1];
+  assert.doesNotMatch(preview, /italic/, "the preview cannot show a slant the row does not have");
+  assert.match(preview, /var\(--think-color,\s*#9c94b4\)/, "and shows the colour the row really draws");
 });
 
 test("the three kinds of console text compute the SAME font-size, at the default and at a card's zoom", () => {
@@ -207,7 +231,7 @@ test("a reasoning colour sets a variable on the root, shows in its control and i
   assert.equal(p.vars.has("--think-color"), false, "defaults is the property removed, not the old value written back");
   assert.equal(p.store.has("wtgui.thinkColor"), false);
   assert.equal(p.controls.get("think-color-state").textContent, "default");
-  assert.equal(p.controls.get("think-color").value, "#b3a8cc", "the picker shows the colour the default really is");
+  assert.equal(p.controls.get("think-color").value, "#9c94b4", "the picker shows the colour the default really is");
 });
 
 test("the three colours are independent, and a saved choice comes back on the next load", () => {
