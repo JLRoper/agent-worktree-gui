@@ -1,0 +1,2032 @@
+{
+ "at": "2026-12-22T19:54:51.194Z",
+ "fixture": {
+  "total": 200,
+  "parked": 44,
+  "running": 3,
+  "done": 153,
+  "doneNotice": 36,
+  "cards": 67
+ },
+ "builds": {
+  "before": "3.43.85",
+  "after": "3.43.85"
+ },
+ "runs": [
+  {
+   "pair": 1,
+   "arm": "before",
+   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/before",
+   "build": "3.43.85",
+   "first": {
+    "round": 1,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 6,
+    "ms": 47,
+    "layoutMs": 37.8,
+    "taskMs": 48.2,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10284,
+      "ms": 5.6
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10355,
+      "ms": 0.7
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 7113,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 1.8,
+     "styleMs": 2.7,
+     "layoutMs": 35.1,
+     "paintMs": 1.8,
+     "taskWorkMs": 6.7,
+     "afterTaskMs": 0.6,
+     "spanMs": 47,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10284,
+       "ms": 5.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10355,
+       "ms": 0.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 11378,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 5391,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "second": {
+    "round": 3,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 4,
+    "ms": 36,
+    "layoutMs": 20.8,
+    "taskMs": 36.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10284,
+      "ms": 8.1
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.3
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 7113,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 1.5,
+     "styleMs": 8.1,
+     "layoutMs": 12.7,
+     "paintMs": 5.8,
+     "taskWorkMs": 8.2,
+     "afterTaskMs": 1.2,
+     "spanMs": 36,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10284,
+       "ms": 8.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 5391,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board/console-rows.js?v=b1656cb03e73",
+       "line": 1394,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "cards1": 67,
+   "click1": 47,
+   "layout1": 37.8,
+   "task1": 48.2,
+   "task2": 36.4,
+   "share1": 80,
+   "click2": 36,
+   "layout2": 20.8,
+   "share2": 58,
+   "scanBefore1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanBefore2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "errors": [],
+   "domBoot": {
+    "nodes": 4551,
+    "rowsInDom": 8,
+    "rowsInViewport": 4,
+    "projectsInDom": 6,
+    "projectsInState": 6,
+    "rowsInState": 24,
+    "expandedProjects": 6,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 2817,
+    "innerHeight": 1000,
+    "innerWidth": 1440
+   },
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "queueTasks": 200,
+   "queueCounts": {
+    "total": 200,
+    "queued": 0,
+    "running": 3,
+    "ready": 0,
+    "parked": 44,
+    "done": 117,
+    "notice": 36,
+    "stale": 3,
+    "conflict": 0
+   },
+   "queueHist": {
+    "parked": 38,
+    "done": 117,
+    "done+notice": 36,
+    "parked+notice": 6,
+    "running+stale": 3
+   },
+   "version": "measure"
+  },
+  {
+   "pair": 1,
+   "arm": "after",
+   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/after",
+   "build": "3.43.85",
+   "first": {
+    "round": 1,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 5,
+    "ms": 22.6,
+    "layoutMs": 13.3,
+    "taskMs": 23.7,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10284,
+      "ms": 5.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10355,
+      "ms": 0.9
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.3
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 1.7,
+     "styleMs": 2.5,
+     "layoutMs": 10.8,
+     "paintMs": 2.3,
+     "taskWorkMs": 6.4,
+     "afterTaskMs": 0.6,
+     "spanMs": 22.6,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10284,
+       "ms": 5.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10355,
+       "ms": 0.9
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 11378,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 5391,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "second": {
+    "round": 3,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 2,
+    "ms": 27.6,
+    "layoutMs": 16.1,
+    "taskMs": 28.7,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10284,
+      "ms": 6.4
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 7113,
+      "ms": 0.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 5391,
+      "ms": 0.1
+     }
+    ],
+    "phases": {
+     "queueMs": 1.8,
+     "styleMs": 6.1,
+     "layoutMs": 10,
+     "paintMs": 4.2,
+     "taskWorkMs": 6.6,
+     "afterTaskMs": 0.7,
+     "spanMs": 27.6,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10284,
+       "ms": 6.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 5391,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board/console-rows.js?v=37926c45bbd5",
+       "line": 1394,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "cards1": 67,
+   "click1": 22.6,
+   "layout1": 13.3,
+   "task1": 23.7,
+   "task2": 28.7,
+   "share1": 59,
+   "click2": 27.6,
+   "layout2": 16.1,
+   "share2": 58,
+   "scanBefore1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanBefore2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "errors": [],
+   "domBoot": {
+    "nodes": 4551,
+    "rowsInDom": 8,
+    "rowsInViewport": 4,
+    "projectsInDom": 6,
+    "projectsInState": 6,
+    "rowsInState": 24,
+    "expandedProjects": 6,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 2817,
+    "innerHeight": 1000,
+    "innerWidth": 1440
+   },
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "queueTasks": 200,
+   "queueCounts": {
+    "total": 200,
+    "queued": 0,
+    "running": 3,
+    "ready": 0,
+    "parked": 44,
+    "done": 117,
+    "notice": 36,
+    "stale": 3,
+    "conflict": 0
+   },
+   "queueHist": {
+    "parked": 38,
+    "done": 117,
+    "done+notice": 36,
+    "parked+notice": 6,
+    "running+stale": 3
+   },
+   "version": "measure"
+  },
+  {
+   "pair": 2,
+   "arm": "before",
+   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/before",
+   "build": "3.43.85",
+   "first": {
+    "round": 1,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 9,
+    "ms": 46.2,
+    "layoutMs": 37.4,
+    "taskMs": 47.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10284,
+      "ms": 5.5
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10355,
+      "ms": 0.6
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 7113,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 1.7,
+     "styleMs": 2.5,
+     "layoutMs": 34.9,
+     "paintMs": 1.7,
+     "taskWorkMs": 6.5,
+     "afterTaskMs": 0.5,
+     "spanMs": 46.2,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10284,
+       "ms": 5.5
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10355,
+       "ms": 0.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 11378,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board/console-rows.js?v=b1656cb03e73",
+       "line": 1394,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "second": {
+    "round": 3,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 2,
+    "ms": 31,
+    "layoutMs": 19.1,
+    "taskMs": 30.6,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10284,
+      "ms": 6.9
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 7113,
+      "ms": 0.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 5391,
+      "ms": 0.1
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+      "line": 4218,
+      "ms": 0.1
+     }
+    ],
+    "phases": {
+     "queueMs": 0.2,
+     "styleMs": 6.5,
+     "layoutMs": 12.5,
+     "paintMs": 4.1,
+     "taskWorkMs": 7.1,
+     "afterTaskMs": 0.7,
+     "spanMs": 31,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10284,
+       "ms": 6.9
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 5391,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board/console-rows.js?v=b1656cb03e73",
+       "line": 1394,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "cards1": 67,
+   "click1": 46.2,
+   "layout1": 37.4,
+   "task1": 47.4,
+   "task2": 30.6,
+   "share1": 81,
+   "click2": 31,
+   "layout2": 19.1,
+   "share2": 62,
+   "scanBefore1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanBefore2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "errors": [],
+   "domBoot": {
+    "nodes": 4551,
+    "rowsInDom": 8,
+    "rowsInViewport": 4,
+    "projectsInDom": 6,
+    "projectsInState": 6,
+    "rowsInState": 24,
+    "expandedProjects": 6,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 2817,
+    "innerHeight": 1000,
+    "innerWidth": 1440
+   },
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "queueTasks": 200,
+   "queueCounts": {
+    "total": 200,
+    "queued": 0,
+    "running": 3,
+    "ready": 0,
+    "parked": 44,
+    "done": 117,
+    "notice": 36,
+    "stale": 3,
+    "conflict": 0
+   },
+   "queueHist": {
+    "parked": 38,
+    "done": 117,
+    "done+notice": 36,
+    "parked+notice": 6,
+    "running+stale": 3
+   },
+   "version": "measure"
+  },
+  {
+   "pair": 2,
+   "arm": "after",
+   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/after",
+   "build": "3.43.85",
+   "first": {
+    "round": 1,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 7,
+    "ms": 21.1,
+    "layoutMs": 12.6,
+    "taskMs": 22.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10284,
+      "ms": 4.3
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10355,
+      "ms": 0.8
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 7113,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 2.1,
+     "styleMs": 2.4,
+     "layoutMs": 10.1,
+     "paintMs": 2.5,
+     "taskWorkMs": 5.2,
+     "afterTaskMs": 0.8,
+     "spanMs": 21.1,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10284,
+       "ms": 4.3
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10355,
+       "ms": 0.8
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 11378,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 5391,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "second": {
+    "round": 3,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 4,
+    "ms": 42.1,
+    "layoutMs": 23.7,
+    "taskMs": 40.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10284,
+      "ms": 8.4
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 7113,
+      "ms": 0.6
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 5391,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+      "line": 4218,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 0.3,
+     "styleMs": 9.5,
+     "layoutMs": 14.3,
+     "paintMs": 5,
+     "taskWorkMs": 11.4,
+     "afterTaskMs": 1.9,
+     "spanMs": 42.1,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10284,
+       "ms": 8.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 7113,
+       "ms": 0.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 5391,
+       "ms": 0.3
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+       "line": 4218,
+       "ms": 0.2
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board/console-rows.js?v=37926c45bbd5",
+       "line": 1394,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "cards1": 67,
+   "click1": 21.1,
+   "layout1": 12.6,
+   "task1": 22.4,
+   "task2": 40.4,
+   "share1": 60,
+   "click2": 42.1,
+   "layout2": 23.7,
+   "share2": 56,
+   "scanBefore1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanBefore2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "errors": [],
+   "domBoot": {
+    "nodes": 4551,
+    "rowsInDom": 8,
+    "rowsInViewport": 4,
+    "projectsInDom": 6,
+    "projectsInState": 6,
+    "rowsInState": 24,
+    "expandedProjects": 6,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 2817,
+    "innerHeight": 1000,
+    "innerWidth": 1440
+   },
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "queueTasks": 200,
+   "queueCounts": {
+    "total": 200,
+    "queued": 0,
+    "running": 3,
+    "ready": 0,
+    "parked": 44,
+    "done": 117,
+    "notice": 36,
+    "stale": 3,
+    "conflict": 0
+   },
+   "queueHist": {
+    "parked": 38,
+    "done": 117,
+    "done+notice": 36,
+    "parked+notice": 6,
+    "running+stale": 3
+   },
+   "version": "measure"
+  },
+  {
+   "pair": 3,
+   "arm": "before",
+   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/before",
+   "build": "3.43.85",
+   "first": {
+    "round": 1,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 10,
+    "ms": 46.6,
+    "layoutMs": 38,
+    "taskMs": 47.2,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10284,
+      "ms": 5.5
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10355,
+      "ms": 0.7
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 7113,
+      "ms": 0.2
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.1
+     }
+    ],
+    "phases": {
+     "queueMs": 1.1,
+     "styleMs": 3.6,
+     "layoutMs": 34.4,
+     "paintMs": 1.7,
+     "taskWorkMs": 6.4,
+     "afterTaskMs": 0.5,
+     "spanMs": 46.6,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10284,
+       "ms": 5.5
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10355,
+       "ms": 0.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 11378,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10219,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "second": {
+    "round": 3,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 4,
+    "ms": 30.6,
+    "layoutMs": 18.6,
+    "taskMs": 31.6,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+      "line": 10284,
+      "ms": 7.1
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.4
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+      "line": 7113,
+      "ms": 0.3
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7403/board/anchor.js?v=b1656cb03e73",
+      "line": 919,
+      "ms": 0.3
+     }
+    ],
+    "phases": {
+     "queueMs": 1.6,
+     "styleMs": 7.2,
+     "layoutMs": 11.4,
+     "paintMs": 4.7,
+     "taskWorkMs": 6.8,
+     "afterTaskMs": 0.5,
+     "spanMs": 30.6,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/assistant.js?v=b1656cb03e73",
+       "line": 10284,
+       "ms": 7.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 7113,
+       "ms": 0.3
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/app.js?v=b1656cb03e73",
+       "line": 5391,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board-scaffold.js?v=b1656cb03e73",
+       "line": 4218,
+       "ms": 0.2
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7403/board/console-rows.js?v=b1656cb03e73",
+       "line": 1394,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "cards1": 67,
+   "click1": 46.6,
+   "layout1": 38,
+   "task1": 47.2,
+   "task2": 31.6,
+   "share1": 82,
+   "click2": 30.6,
+   "layout2": 18.6,
+   "share2": 61,
+   "scanBefore1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanBefore2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "errors": [],
+   "domBoot": {
+    "nodes": 4551,
+    "rowsInDom": 8,
+    "rowsInViewport": 4,
+    "projectsInDom": 6,
+    "projectsInState": 6,
+    "rowsInState": 24,
+    "expandedProjects": 6,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 2817,
+    "innerHeight": 1000,
+    "innerWidth": 1440
+   },
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "queueTasks": 200,
+   "queueCounts": {
+    "total": 200,
+    "queued": 0,
+    "running": 3,
+    "ready": 0,
+    "parked": 44,
+    "done": 117,
+    "notice": 36,
+    "stale": 3,
+    "conflict": 0
+   },
+   "queueHist": {
+    "parked": 38,
+    "done": 117,
+    "done+notice": 36,
+    "parked+notice": 6,
+    "running+stale": 3
+   },
+   "version": "measure"
+  },
+  {
+   "pair": 3,
+   "arm": "after",
+   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/after",
+   "build": "3.43.85",
+   "first": {
+    "round": 1,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 7,
+    "ms": 20.9,
+    "layoutMs": 12,
+    "taskMs": 21.9,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10284,
+      "ms": 5.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10355,
+      "ms": 0.7
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 7113,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 1.5,
+     "styleMs": 2.2,
+     "layoutMs": 9.8,
+     "paintMs": 1.8,
+     "taskWorkMs": 6.4,
+     "afterTaskMs": 0.6,
+     "spanMs": 20.9,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10284,
+       "ms": 5.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10355,
+       "ms": 0.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 7113,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 11378,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+       "line": 4218,
+       "ms": 0.1
+      },
+      {
+       "fn": "queueCardClickGuard",
+       "url": "http://127.0.0.1:7404/board/queue-drag.js?v=37926c45bbd5",
+       "line": 239,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "second": {
+    "round": 3,
+    "to": "queue",
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 42
+    },
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 4,
+    "ms": 35.4,
+    "layoutMs": 20.9,
+    "taskMs": 35.9,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+      "line": 10284,
+      "ms": 7.1
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.3
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+      "line": 7113,
+      "ms": 0.3
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7404/board/anchor.js?v=37926c45bbd5",
+      "line": 919,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 1.5,
+     "styleMs": 7.7,
+     "layoutMs": 13.1,
+     "paintMs": 5.2,
+     "taskWorkMs": 8.3,
+     "afterTaskMs": 1,
+     "spanMs": 35.4,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/assistant.js?v=37926c45bbd5",
+       "line": 10284,
+       "ms": 7.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 7113,
+       "ms": 0.3
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/app.js?v=37926c45bbd5",
+       "line": 5391,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board-scaffold.js?v=37926c45bbd5",
+       "line": 4218,
+       "ms": 0.2
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7404/board/console-rows.js?v=37926c45bbd5",
+       "line": 1394,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 67
+   },
+   "cards1": 67,
+   "click1": 20.9,
+   "layout1": 12,
+   "task1": 21.9,
+   "task2": 35.9,
+   "share1": 57,
+   "click2": 35.4,
+   "layout2": 20.9,
+   "share2": 59,
+   "scanBefore1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter1": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanBefore2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "scanAfter2": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "errors": [],
+   "domBoot": {
+    "nodes": 4551,
+    "rowsInDom": 8,
+    "rowsInViewport": 4,
+    "projectsInDom": 6,
+    "projectsInState": 6,
+    "rowsInState": 24,
+    "expandedProjects": 6,
+    "expandedRows": 0,
+    "jobCardsInDom": 0,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 2817,
+    "innerHeight": 1000,
+    "innerWidth": 1440
+   },
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "queueTasks": 200,
+   "queueCounts": {
+    "total": 200,
+    "queued": 0,
+    "running": 3,
+    "ready": 0,
+    "parked": 44,
+    "done": 117,
+    "notice": 36,
+    "stale": 3,
+    "conflict": 0
+   },
+   "queueHist": {
+    "parked": 38,
+    "done": 117,
+    "done+notice": 36,
+    "parked+notice": 6,
+    "running+stale": 3
+   },
+   "version": "measure"
+  }
+ ],
+ "verify": {
+  "before": {
+   "checks": [
+    {
+     "name": "the queue pane reaches the screen",
+     "ok": true,
+     "detail": {
+      "frames": 98
+     }
+    },
+    {
+     "name": "no blank frame: the first frame that shows the pane carries a card",
+     "ok": true,
+     "detail": {
+      "t": 5693,
+      "cards": 10,
+      "firstH": 140.6,
+      "pane": true,
+      "first": true,
+      "state": "0 queued · 3 running, 3 stale · 44 parked · 117 done · 36 notices closed"
+     }
+    },
+    {
+     "name": "the first fill is a slice, not the whole list",
+     "ok": true,
+     "detail": {
+      "firstFrameCards": 10,
+      "settledCards": 67
+     }
+    },
+    {
+     "name": "the fill settles with every card drawn",
+     "ok": true,
+     "detail": {
+      "settledCards": 67,
+      "domCards": 67
+     }
+    },
+    {
+     "name": "every card holds a box once settled",
+     "ok": true,
+     "detail": {
+      "firstH": 140.6
+     }
+    },
+    {
+     "name": "the second press draws the same cards in the same order",
+     "ok": true,
+     "detail": {
+      "first": "1113,1114,1115,396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103",
+      "second": "1113,1114,1115,396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103",
+      "firstCards": 67,
+      "secondCards": 67
+     }
+    },
+    {
+     "name": "every card names the assistant whose queue it is",
+     "ok": true,
+     "detail": {
+      "own": [
+       "assistant-1"
+      ]
+     }
+    },
+    {
+     "name": "the scan counter was at zero for both presses",
+     "ok": true,
+     "detail": {
+      "first": {
+       "inFlight": 0,
+       "size": 0
+      },
+      "second": {
+       "inFlight": 0,
+       "size": 0
+      }
+     }
+    }
+   ],
+   "firstFrame": {
+    "t": 5693,
+    "cards": 10,
+    "firstH": 140.6,
+    "pane": true,
+    "first": true,
+    "state": "0 queued · 3 running, 3 stale · 44 parked · 117 done · 36 notices closed"
+   },
+   "settledCards": 67,
+   "framesAfterClick": 98,
+   "scanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "secondScanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "secondCards": 67,
+   "orderIds": [
+    "1113",
+    "1114",
+    "1115",
+    "396",
+    "499",
+    "500",
+    "735",
+    "737",
+    "776",
+    "785",
+    "803",
+    "822",
+    "834",
+    "859",
+    "874",
+    "883",
+    "899",
+    "923",
+    "926",
+    "927",
+    "936",
+    "942",
+    "962",
+    "976",
+    "982",
+    "992",
+    "997",
+    "1039",
+    "1042",
+    "1046",
+    "1048",
+    "1050",
+    "1067",
+    "1076",
+    "1083",
+    "1088",
+    "1091",
+    "1092",
+    "1095",
+    "1097",
+    "1098",
+    "1099",
+    "1100",
+    "1102",
+    "1103",
+    "1106",
+    "1107",
+    "1112",
+    "1111",
+    "1110",
+    "1109",
+    "1105",
+    "1104",
+    "1101",
+    "1096",
+    "1094",
+    "1093",
+    "1090",
+    "1089",
+    "1087",
+    "1086",
+    "1085",
+    "1084",
+    "1082",
+    "1081",
+    "1080",
+    "1079"
+   ],
+   "failures": [],
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "build": "3.43.85"
+  },
+  "after": {
+   "checks": [
+    {
+     "name": "the queue pane reaches the screen",
+     "ok": true,
+     "detail": {
+      "frames": 98
+     }
+    },
+    {
+     "name": "no blank frame: the first frame that shows the pane carries a card",
+     "ok": true,
+     "detail": {
+      "t": 5291,
+      "cards": 10,
+      "firstH": 140.6,
+      "pane": true,
+      "first": true,
+      "state": "0 queued · 3 running, 3 stale · 44 parked · 117 done · 36 notices closed"
+     }
+    },
+    {
+     "name": "the first fill is a slice, not the whole list",
+     "ok": true,
+     "detail": {
+      "firstFrameCards": 10,
+      "settledCards": 67
+     }
+    },
+    {
+     "name": "the fill settles with every card drawn",
+     "ok": true,
+     "detail": {
+      "settledCards": 67,
+      "domCards": 67
+     }
+    },
+    {
+     "name": "every card holds a box once settled",
+     "ok": true,
+     "detail": {
+      "firstH": 140.6
+     }
+    },
+    {
+     "name": "the second press draws the same cards in the same order",
+     "ok": true,
+     "detail": {
+      "first": "1113,1114,1115,396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103",
+      "second": "1113,1114,1115,396,499,500,735,737,776,785,803,822,834,859,874,883,899,923,926,927,936,942,962,976,982,992,997,1039,1042,1046,1048,1050,1067,1076,1083,1088,1091,1092,1095,1097,1098,1099,1100,1102,1103",
+      "firstCards": 67,
+      "secondCards": 67
+     }
+    },
+    {
+     "name": "every card names the assistant whose queue it is",
+     "ok": true,
+     "detail": {
+      "own": [
+       "assistant-1"
+      ]
+     }
+    },
+    {
+     "name": "the scan counter was at zero for both presses",
+     "ok": true,
+     "detail": {
+      "first": {
+       "inFlight": 0,
+       "size": 0
+      },
+      "second": {
+       "inFlight": 0,
+       "size": 0
+      }
+     }
+    }
+   ],
+   "firstFrame": {
+    "t": 5291,
+    "cards": 10,
+    "firstH": 140.6,
+    "pane": true,
+    "first": true,
+    "state": "0 queued · 3 running, 3 stale · 44 parked · 117 done · 36 notices closed"
+   },
+   "settledCards": 67,
+   "framesAfterClick": 98,
+   "scanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "secondScanBefore": {
+    "inFlight": 0,
+    "size": 0
+   },
+   "secondCards": 67,
+   "orderIds": [
+    "1113",
+    "1114",
+    "1115",
+    "396",
+    "499",
+    "500",
+    "735",
+    "737",
+    "776",
+    "785",
+    "803",
+    "822",
+    "834",
+    "859",
+    "874",
+    "883",
+    "899",
+    "923",
+    "926",
+    "927",
+    "936",
+    "942",
+    "962",
+    "976",
+    "982",
+    "992",
+    "997",
+    "1039",
+    "1042",
+    "1046",
+    "1048",
+    "1050",
+    "1067",
+    "1076",
+    "1083",
+    "1088",
+    "1091",
+    "1092",
+    "1095",
+    "1097",
+    "1098",
+    "1099",
+    "1100",
+    "1102",
+    "1103",
+    "1106",
+    "1107",
+    "1112",
+    "1111",
+    "1110",
+    "1109",
+    "1105",
+    "1104",
+    "1101",
+    "1096",
+    "1094",
+    "1093",
+    "1090",
+    "1089",
+    "1087",
+    "1086",
+    "1085",
+    "1084",
+    "1082",
+    "1081",
+    "1080",
+    "1079"
+   ],
+   "failures": [],
+   "readiness": {
+    "projects": 6,
+    "rows": 24,
+    "inFlight": 0,
+    "size": 0,
+    "completed": 42
+   },
+   "build": "3.43.85"
+  }
+ },
+ "firstSwitch": {
+  "before": {
+   "click": 46.6,
+   "layout": 37.8,
+   "task": 47.4,
+   "share": 81
+  },
+  "after": {
+   "click": 21.1,
+   "layout": 12.6,
+   "task": 22.4,
+   "share": 59
+  },
+  "pairedClick": [
+   -24.4,
+   -25.1,
+   -25.7
+  ],
+  "pairedLayout": [
+   -24.5,
+   -24.8,
+   -26
+  ],
+  "pairedShare": [
+   -21,
+   -21,
+   -25
+  ]
+ },
+ "secondSwitch": {
+  "before": {
+   "click": 31,
+   "layout": 19.1,
+   "share": 61
+  },
+  "after": {
+   "click": 35.4,
+   "layout": 20.9,
+   "share": 58
+  },
+  "pairedClick": [
+   -8.4,
+   11.1,
+   4.8
+  ],
+  "pairedLayout": [
+   -4.7,
+   4.6,
+   2.3
+  ]
+ }
+}

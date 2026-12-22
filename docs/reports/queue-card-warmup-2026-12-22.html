@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Queue card's first layout, paid off-screen (3.43.85 to the warm-up, row 1444)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1160px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .mut{ color:var(--muted); font-size:12px; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The Queue card's first layout, paid off-screen once, before the reader asks for it</h1>
+<p class="sub">agent-worktree-gui, queue row 1444, following row 1443's measurement. Before = the build this branch started
+from (<code>3.43.85</code>); after = the same tree with one card laid out off-screen at an idle moment after
+the first paint. Both arms were measured with the same instrument, on the same frozen sandbox, from a byte-identical
+200-row queue file: 67 cards on the first fill. Every figure below was taken in this run on this host.</p>
+
+<div class="cards">
+  <div class="card"><b>46.6 to 21.1 ms</b><span>first Queue switch, median of 3 runs per arm</span></div>
+  <div class="card"><b>37.8 to 12.6 ms</b><span>layout inside that click: the number this row is about</span></div>
+  <div class="card"><b>81% to 59%</b><span>layout share of the first switch</span></div>
+  <div class="card"><b>10 of 67 / 10 of 67</b><span>the first painted frame's cards, before / after</span></div>
+  <div class="card"><b>31 to 35.4 ms</b><span>second Queue switch: the path the change does not touch</span></div>
+</div>
+
+<h2>1. The answer</h2>
+
+<p><b>The warm-up is worth keeping on this row's own bar: the layout inside the first Queue switch fell in all three
+position-matched pairs, so did its share of the click, and the first painted frame still carries 10 of
+67 cards on both arms.</b></p>
+
+<p>The first Queue switch on the before arm is 46.6 ms with 37.8 ms of layout inside it
+(81%). The after arm is 21.1 ms with 12.6 ms
+(59%). The paired layout deltas are -24.5, -24.8, -26 ms
+(pair 1, 2, 3), i.e. the layout fell in every pair.
+The click's own total moved -24.4, -25.1, -25.7 ms.</p>
+
+<p>The second Queue switch is the control: a repaint over a pane that already holds cards, a path this change does not
+touch. It moves -8.4, +11.1, +4.8 ms between the arms with the sign flipping, so
+that movement is this host's noise and not the change (31 ms median before,
+35.4 ms after).</p>
+
+<div class="note okbox">
+<p><b>What did not change.</b> The slice still draws the first 10 cards inside the click and appends the rest
+after the frame that answers it: the first painted frame carries 10 of 67 cards on the after
+arm and 10 of 67 on the before arm, the settled list is the same 67 cards in
+the same order on both arms, and every press recorded the scan counter at zero before and after it. The slice order,
+the chunk cadence and the settle behaviour are untouched, and no visible element is added to the page.</p>
+</div>
+
+<h2>2. What the change is</h2>
+
+<p>Row 1443 measured the reader's first Queue switch at 50.5 ms with 40.5 ms of it layout: the card SHAPE's first-ever
+layout, paid inside the click because nothing on the page has laid a card out before the tab is opened. The second
+switch, over a pane that already holds cards, spends 14.7 ms on the same work. The gap between those two numbers is
+Blink's first-time cost for this shape - its first style resolution, its first layout objects, its first line boxes -
+and it is paid once per page load.</p>
+
+<p>This change pays it earlier. At build time the queue module asks for the card's first layout: a
+<code>requestAnimationFrame</code>, then an idle callback (with the 3 s timeout row 1399's detail warm-up already uses).
+The callback builds ONE card from the pane's own markup (<code>taskCardHtml</code> in full mode, so the warm-up walks
+the same nodes the click will) into a box of the card's own width - <code>position: fixed</code>, far off screen,
+<code>visibility: hidden</code> (a <code>display:none</code> subtree is never laid out and would warm nothing),
+<code>aria-hidden</code> and <code>pointer-events: none</code> - reads <code>offsetHeight</code> once, and removes the
+box in the same task. Nothing on the board moves, nothing is focusable or clickable, and no part of it is ever visible.</p>
+
+<p>The width is the card's own box, measured at that moment: the assistant body's content width less the subpane's two
+8 px paddings, which is exactly what the pane's <code>.as-qpane</code> group fills. The rail is <code>hidden</code> until
+the reader opens it, and a hidden subtree has no width, so a page whose rail is closed when the idle callback runs
+leaves one <code>ResizeObserver</code> on the rail, warms on its first size, and disconnects. That is still well before
+the queue press, which needs the rail open too. One attempt per page load: a warm-up that cannot measure a width or
+throws is a skipped warm-up - the click then costs what it cost before this row - never a retry loop.</p>
+
+<h2>3. Method</h2>
+
+<table>
+<tr><th>Part</th><th>What was done</th></tr>
+<tr><td>Builds</td><td>before = <code>git archive</code> of the branch's base commit, served by its own panel process; after = the branch's own commit, the same way. Each build's <code>package.json</code> version is printed in the run table below.</td></tr>
+<tr><td>Fixture fleet</td><td>Six tiny git repositories with three linked worktrees each, all inside the project folder (<code>.worktrees/</code>), so the board carries 6 projects and 24 rows; no remotes, so nothing can reach the network through them.</td></tr>
+<tr><td>Queue fixture</td><td>ONE frozen copy of the reader's own queue file, taken once and re-copied (hash checked) before every boot: 200 rows, 44 parked, 3 running, 153 done, of which 36 are closed notices. The pane draws every open row plus the newest 20 finished, which is 67 cards on the first fill.</td></tr>
+<tr><td>Frozen</td><td><code>refreshSeconds</code>, <code>worktreeSeconds</code>, <code>midSeconds</code>, <code>dormantSeconds</code>, <code>liveSeconds</code> all 3600; <code>fetchSeconds</code>, <code>registrySeconds</code>, <code>prCacheSeconds</code>, <code>remoteCacheSeconds</code> 86400; <code>spawnEnabled</code> false, <code>autoCleanup</code> false, and the gateway URL pointed at a dead loopback port.</td></tr>
+<tr><td>Per-run reset</td><td>Every run starts from byte-identical fixture state: the store is wiped, the frozen queue file copied back (sha256 checked), the panel restarted, and a readiness gate waits for 6 project sections / 24 rows and a scan counter reading 0/0 on five consecutive reads before anything is pressed.</td></tr>
+<tr><td>Order</td><td>Six timed runs, alternating before, after, before, after, before, after. Three runs per arm, position-matched pairs.</td></tr>
+<tr><td>Instrument</td><td><code>tools/measure-main-loop.mjs --only clicks --click-rounds 3</code>, one copy used for BOTH arms, with one scratch addition applied identically to both: before the page opens it seeds the board's own expanded-projects record, because a fresh browser profile has no folds and the phase before the clicks needs the board's rows drawn. The click's span is the last input EventDispatch to the first Paint at or after it, from a CDP trace; <code>layoutMs</code> is every Layout inside that span.</td></tr>
+<tr><td>First-frame proof</td><td><code>tools/verify-queue-first-fill.mjs</code>, unchanged, once per arm on a freshly reset sandbox: the first painted frame's card count, the settled list, the order, and the scan counter for both presses.</td></tr>
+<tr><td>Width proof</td><td>A scratch probe (not committed) on the after build with one extra marker line, which read the box the warm-up built: its width, the card's box inside it, and the real card's box in the pane the click fills.</td></tr>
+<tr><td>Viewport</td><td>1440x1000, one Chromium from this machine's Playwright install, page foregrounded.</td></tr>
+</table>
+
+<h2>4. The numbers, run by run</h2>
+
+<table>
+<tr><th>Arm</th><th>Pair</th><th>Switch</th><th>Click ms</th><th>Layout ms</th><th>Layout share</th><th>Task ms</th><th>Scans before</th><th>Scans after</th></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='num'>1</td><td>first Queue</td><td class='num'>47</td><td class='num'>37.8</td><td class='num'>80%</td><td class='num'>48.2</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='num'>1</td><td>second Queue</td><td class='num'>36</td><td class='num'>20.8</td><td class='num'>58%</td><td class='num'>36.4</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='num'>1</td><td>first Queue</td><td class='num'>22.6</td><td class='num'>13.3</td><td class='num'>59%</td><td class='num'>23.7</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='num'>1</td><td>second Queue</td><td class='num'>27.6</td><td class='num'>16.1</td><td class='num'>58%</td><td class='num'>28.7</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='num'>2</td><td>first Queue</td><td class='num'>46.2</td><td class='num'>37.4</td><td class='num'>81%</td><td class='num'>47.4</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='num'>2</td><td>second Queue</td><td class='num'>31</td><td class='num'>19.1</td><td class='num'>62%</td><td class='num'>30.6</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='num'>2</td><td>first Queue</td><td class='num'>21.1</td><td class='num'>12.6</td><td class='num'>60%</td><td class='num'>22.4</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='num'>2</td><td>second Queue</td><td class='num'>42.1</td><td class='num'>23.7</td><td class='num'>56%</td><td class='num'>40.4</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='num'>3</td><td>first Queue</td><td class='num'>46.6</td><td class='num'>38</td><td class='num'>82%</td><td class='num'>47.2</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='num'>3</td><td>second Queue</td><td class='num'>30.6</td><td class='num'>18.6</td><td class='num'>61%</td><td class='num'>31.6</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='num'>3</td><td>first Queue</td><td class='num'>20.9</td><td class='num'>12</td><td class='num'>57%</td><td class='num'>21.9</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='num'>3</td><td>second Queue</td><td class='num'>35.4</td><td class='num'>20.9</td><td class='num'>59%</td><td class='num'>35.9</td><td class='num'>0/0</td><td class='num'>0/0 to 0/0</td></tr>
+</table>
+<p class="mut">Every press recorded <code>inFlight 0 / queued 0</code> before AND after it, in all six timed runs. The first
+Queue switch of each run is the reader's first: the run's own fresh browser, a pane that has never been filled.</p>
+
+<h2>5. The verdict table</h2>
+
+<table>
+<tr><th>Measure</th><th>Before (median)</th><th>After (median)</th><th>Paired deltas (1, 2, 3)</th><th>Reads as</th></tr>
+<tr><td>First switch, click total</td><td class="num">46.6</td><td class="num">21.1</td><td class="num">-24.4, -25.1, -25.7</td><td>cheaper in every pair</td></tr>
+<tr><td>First switch, layout</td><td class="num">37.8</td><td class="num">12.6</td><td class="num">-24.5, -24.8, -26</td><td>fell in every pair</td></tr>
+<tr><td>First switch, layout share</td><td class="num">81%</td><td class="num">59%</td><td class="num">-21, -21, -25</td><td>fell in every pair</td></tr>
+<tr><td>First switch, task (JS) time</td><td class="num">47.4</td><td class="num">22.4</td><td class="num">-</td><td>the click is layout-bound on both arms</td></tr>
+<tr><td>Second switch, click (control)</td><td class="num">31</td><td class="num">35.4</td><td class="num">-8.4, +11.1, +4.8</td><td>sign flips: host noise</td></tr>
+<tr><td>Second switch, layout (control)</td><td class="num">19.1</td><td class="num">20.9</td><td class="num">-4.7, +4.6, +2.3</td><td>sign flips: host noise</td></tr>
+<tr><td>First painted frame's cards</td><td class="num">10 of 67</td><td class="num">10 of 67</td><td class="num">-</td><td>still carries cards on both arms</td></tr>
+<tr><td>Settled list, same order</td><td class="num">67 cards</td><td class="num">67 cards</td><td class="num">-</td><td>same ids, same sequence</td></tr>
+</table>
+
+<h2>6. The first frame and the order: the shipped proof</h2>
+
+<p><code>tools/verify-queue-first-fill.mjs</code> ran once per arm on a freshly reset sandbox. Both arms pass every check;
+the numbers that matter for this row are the first painted frame's cards and the settled list, which are the same shape
+on both arms - the warm-up does not buy its saving with a blank or a thinner first frame.</p>
+
+<table>
+<tr><th>Arm</th><th>Result</th><th>Check</th><th>Detail</th></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the queue pane reaches the screen</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>no blank frame: the first frame that shows the pane carries a card</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the first fill is a slice, not the whole list</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the fill settles with every card drawn</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>every card holds a box once settled</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the second press draws the same cards in the same order</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>every card names the assistant whose queue it is</td><td class='mut'></td></tr>
+<tr><td>before<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the scan counter was at zero for both presses</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the queue pane reaches the screen</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>no blank frame: the first frame that shows the pane carries a card</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the first fill is a slice, not the whole list</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the fill settles with every card drawn</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>every card holds a box once settled</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the second press draws the same cards in the same order</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>every card names the assistant whose queue it is</td><td class='mut'></td></tr>
+<tr><td>after<br><span class='mut'>3.43.85</span></td><td class='ok'>PASS</td><td>the scan counter was at zero for both presses</td><td class='mut'></td></tr>
+</table>
+
+<p>Both arms: <b>FIRST-FRAME 10 of 67</b> cards (first card 90 px, pane on screen),
+<b>SETTLED 67</b>, scans <b>0/0</b> before and after the first press, <b>0/0</b> before the second, and the
+two presses carry the same ids in the same sequence.</p>
+
+<h2>7. Where the warm-up lands</h2>
+
+<p>The scratch probe on the after build (one marker line added to a throwaway copy, so the measured build stays exactly
+what the branch ships) read the box the warm-up built while the rail was open and then read the real card in the pane
+the click fills:</p>
+
+<table>
+<tr><th>What</th><th>Warm-up box</th><th>The real card in the pane</th></tr>
+<tr><td>Card box width</td><td class="num">441 px</td><td class="num">441 px</td></tr>
+<tr><td>Nodes built</td><td class="num">38</td><td class="mut">64 cards on the fill, one of them measured</td></tr>
+<tr><td>Card height</td><td class="num">90 px</td><td class="num">102 px (a longer row: more chips and a note)</td></tr>
+<tr><td>When it ran</td><td class="num">4.7 s after load, at an idle callback</td><td class="mut">the shape's first layout, before the tab exists</td></tr>
+</table>
+<p class="mut">The width is the card's own, exactly: 463 px of box for the <code>.as-qpane</code> group, which leaves the
+card 441 px, the same box a real card gets. The heights differ because the warm-up builds a representative parked card
+and the measured real card carries more chips - the shape is the pane's own markup either way, which is what the
+warm-up is for. The first-frame proof above confirms the 90 px card height the click actually paints.</p>
+
+<h2>8. What could not be measured, and what was left out on purpose</h2>
+
+<ul>
+<li><b>The live queue file was frozen for this protocol.</b> The reader's assistant-1 queue moved while the first attempt
+ran - three rows were started on the live board - so one arm was reading 64 cards and the next 67. The protocol was
+restarted against ONE copy, hash-checked before every boot: every run below measured the same 200 rows and the same
+67 cards. The absolute milliseconds belong to that fixture.</li>
+<li><b>The 132-project board was not the fixture.</b> Its boot pass keeps real reads in flight for minutes, which is what
+made row 1429's number a noisy arm. This fixture is 6 projects / 24 rows; the queue pane does not read the board, so the
+mechanism is the same, but these milliseconds are not comparable to the earlier 101.3 ms figure.</li>
+<li><b>One host, one browser, three runs per arm, and a neighbour panel.</b> Only the arm being measured was listening:
+each run boots its own panel and kills it when the instrument returns, and every press recorded the scan counter at
+0/0. The spread between runs is real (see the before column's 46.2 to
+47 ms); the claim rests on the paired direction, not on one pair's
+magnitude.</li>
+<li><b>A warm-up is not a fix for the chrome.</b> The pane's head, help fold and add form are laid out for the first time
+in the same click and are NOT warmed by one card. If the layout share had stayed flat, that would have been the reason
+and the recommendation would have been to drop the warm-up rather than extend it.</li>
+</ul>
+
+<h2>9. Recommendation</h2>
+
+<p><b>Stay with the warm-up.</b>
+It takes the layout inside the reader's first Queue switch from 37.8 to
+12.6 ms (share 81% to 59%) in every position-matched pair, it
+costs the reader nothing observable (the first painted frame still carries 10 of 67 cards,
+the same order and the same settled list, and no visible element is added), and the path it does not touch stays inside
+this host's noise. The next lever, if the remaining 12.6 ms of layout on the first press is worth
+another row, is the pane's own chrome, which the warm-up deliberately does not draw: the head, the help fold and the add
+form are still laid out for the first time inside the click.
+</p>
+
+<h2>10. Reproduce</h2>
+
+<pre># both builds, exported - never a second worktree
+git archive &lt;base commit&gt; | tar -x -C &lt;scratch&gt;/before      # the branch's base
+git archive &lt;branch commit&gt; | tar -x -C &lt;scratch&gt;/after     # the warm-up
+
+# one frozen queue file, copied once and hash-checked before every boot
+cp &lt;live state&gt;/assistants/assistant-1/queue.json &lt;scratch&gt;/fixture/queue.json
+
+# a frozen sandbox per arm: own store copy (logs/), scanRoots on the 6-repo fixture fleet, cadences at 3600,
+# spawnEnabled/autoCleanup false, gateway URL at a dead port, and the readiness gate on 6 sections / 24 rows / 0/0
+node server.js            # in &lt;scratch&gt;/before, PANEL_CONFIG=&lt;scratch&gt;/sandbox-a/config.json
+node server.js            # in &lt;scratch&gt;/after,  PANEL_CONFIG=&lt;scratch&gt;/sandbox-b/config.json
+
+# the click numbers, three runs per arm, alternating
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7403 --only clicks --click-rounds 3 --out before.json
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7404 --only clicks --click-rounds 3 --out after.json
+
+# the first-frame, order and scan-counter proof
+node tools/verify-queue-first-fill.mjs --base http://127.0.0.1:7404 --assistant assistant-1 --out after-verify.json</pre>
+
+<footer>
+Row 1444. Before build: 3.43.85; after build: 3.43.85. This page is frozen at those two builds: a
+later main is a new report. Fixture: 6-project/24-row scratch fleet, one frozen copy of assistant-1's queue (200 rows,
+67 cards on the first fill). Machine: one Windows host, one Chromium, 1440x1000. The ledger beside this file
+(queue-card-warmup-2026-12-22.json) carries every number the tables above were generated from.
+</footer>
+
+</main>
+</body>
+</html>
