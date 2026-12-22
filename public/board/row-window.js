@@ -483,4 +483,17 @@ function onRowWindowResize() {
 if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
   window.addEventListener("scroll", scheduleRowWindowSweep, { passive: true });
   window.addEventListener("resize", onRowWindowResize, { passive: true });
+  // A SCROLL OF A NESTED SCROLLPORT IS A TRIGGER TOO (queue row 1371). A `scroll` event does not bubble, so the
+  // window's listener above never hears one from the board's own pane (`#projects > .root-group > .root-body`, and
+  // the card's `.wt-scroll` in the layout where that one scrolls): the pane moved, no frame was asked for, and the
+  // pane painted the slice the previous position had drawn - the reader's blank table. The listener is delegated in
+  // the CAPTURE phase on `document`, which every descendant scrollport's event passes through, rather than bound to
+  // each pane: `rowWindowPort` is resolved per table and dropped on resize (a rail drag turns a card into a scroller
+  // without rebuilding it), so a per-element binding would have to be re-made on the same edges the cache is. The
+  // window listener stays for the page's own scroll, which is dispatched at the root and never captured here. The
+  // sweep is one frame per burst whatever asks for it, and a table whose band did not move answers false, so a
+  // scrollport that holds no drawn table costs one pass and no paint.
+  if (typeof document !== "undefined" && document && typeof document.addEventListener === "function") {
+    document.addEventListener("scroll", scheduleRowWindowSweep, { passive: true, capture: true });
+  }
 }
