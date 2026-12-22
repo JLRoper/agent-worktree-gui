@@ -243,25 +243,63 @@ test("every *File / *Dir / *Log config key the panel reads is derived by lib/pat
   assert.deepEqual([...missing], [], "a config path nothing derives: add it to statePaths() and, if it is a file the panel writes, to STATE_FILE_NAMES");
 });
 
+// ---- what counts as a state path spelled the old way ---------------------------------------------------------------
+// The only places the old spelling is allowed: the legacy folder the migration reads FROM, and the documented fallback
+// of a lib that the server always overrides.
+const STATE_PATH_ALLOWED = [
+  /legacyDir:\s*path\.join\(CONFIG_DIR,\s*"logs"\)/,
+  /const CONFIG_DIR\s*=\s*path\.dirname\(CONFIG_PATH\)/,
+  /DEFAULT_HOSTS_FILE\s*=\s*"logs\/hosts\.json"/,
+];
+// git keeps its reflog INSIDE the repository metadata, at `<gitdir>/logs/refs/heads/<branch>`, and that file is git's
+// own bookkeeping rather than a panel state path: nothing about it belongs to lib/paths.js. The scan reads that layout
+// for what it is - `logs`, then `refs`, then one of git's ref namespaces - so a reflog read stops being reported as a
+// state path. The exemption is the layout, not the variable in front of it, and it is deliberately narrow: a join to
+// any other `logs` segment, or to `logs/refs` followed by a name git keeps no reflog for, is still an offender.
+const GIT_REFLOG_JOIN = /path\.join\((?:[^()]|\([^()]*\))*["']logs["']\s*,\s*["']refs["']\s*,\s*["'](?:heads|remotes|tags)["']/;
+// Why a line builds a state path from the checkout or from a literal logs/ folder, or null when it does not.
+function statePathProblem(text) {
+  if (STATE_PATH_ALLOWED.some((re) => re.test(text))) return null;
+  if (GIT_REFLOG_JOIN.test(text)) return null;
+  // `dirname(CONFIG_PATH)` and `"logs"` / `logs/` as a path segment are how a state file ended up in the repository.
+  if (/path\.dirname\(CONFIG_PATH\)/.test(text) && !/legacyDir|configDir/.test(text)) return "dirname(CONFIG_PATH) names the checkout";
+  if (/path\.join\([^)]*["']logs["']/.test(text)) return "a literal logs/ segment inside path.join";
+  if (/["'`]logs[\\/]\w/.test(text) && !/^\s*(\/\/)/.test(text) && !/why:|\$\{/.test(text)) return "a literal logs/ path";
+  return null;
+}
+
 test("no code builds a state path from the checkout or from a literal logs/ folder", () => {
-  // The only places the old spelling is allowed: the legacy folder the migration reads FROM, and the documented fallback
-  // of a lib that the server always overrides.
-  const allowed = [
-    /legacyDir:\s*path\.join\(CONFIG_DIR,\s*"logs"\)/,
-    /const CONFIG_DIR\s*=\s*path\.dirname\(CONFIG_PATH\)/,
-    /DEFAULT_HOSTS_FILE\s*=\s*"logs\/hosts\.json"/,
-  ];
   const offenders = [];
   for (const file of sourceFiles()) {
     for (const { text, n } of codeLines(file)) {
-      if (allowed.some((re) => re.test(text))) continue;
-      // `dirname(CONFIG_PATH)` and `"logs"` / `logs/` as a path segment are how a state file ended up in the repository.
-      if (/path\.dirname\(CONFIG_PATH\)/.test(text) && !/legacyDir|configDir/.test(text)) offenders.push(`${path.relative(REPO, file)}:${n}  ${text.trim()}`);
-      if (/path\.join\([^)]*["']logs["']/.test(text)) offenders.push(`${path.relative(REPO, file)}:${n}  ${text.trim()}`);
-      if (/["'`]logs[\\/]\w/.test(text) && !/^\s*(\/\/)/.test(text) && !/why:|\$\{/.test(text)) offenders.push(`${path.relative(REPO, file)}:${n}  ${text.trim()}`);
+      if (statePathProblem(text)) offenders.push(`${path.relative(REPO, file)}:${n}  ${text.trim()}`);
     }
   }
   assert.deepEqual(offenders, [], "state paths are lib/paths.js's job");
+});
+
+test("the state-path scan reads git's reflog for what it is, and still fails a state path spelled with logs/", () => {
+  // The case this row was red on: lib/worktrees.js stats the reflog mtime to notice a commit that moved the tree
+  // without touching the index, and that file is git's, inside the repository metadata.
+  assert.equal(
+    statePathProblem('const logStat = branch ? statOrNull(path.join(commonDir, "logs", "refs", "heads", ...branch.split("/")), stat) : null;'),
+    null,
+    "git's reflog is not a panel state path",
+  );
+  assert.equal(statePathProblem('const remoteLog = path.join(gitdir, "logs", "refs", "remotes", "origin", "main");'), null, "nor is a remote's reflog");
+  assert.equal(statePathProblem('const tagLog = path.join(dotGit, "logs", "refs", "tags", "v1.0.0");'), null, "nor a tag's reflog");
+  // The rule the scan exists to enforce: a state path spelled from a literal logs/ folder, from the checkout, or from a
+  // git directory it has no business naming, still fails. `logs/refs` is not a shield on its own.
+  const offenders = {
+    'const jobsFile = path.join(cfgDir, "logs", "jobs.json");': "a state file in a literal logs/ folder",
+    'const dataFile = path.join(dataDir, "logs");': "the logs folder itself",
+    'const hosts = "logs/hosts.json";': "a bare logs/ literal",
+    'const store = path.join(commonDir, "logs", "refs", "jobs.json");': "logs/refs followed by a name git keeps no reflog for",
+    'cfg.jobsFile = path.join(path.dirname(CONFIG_PATH), "jobs.json");': "the checkout itself",
+  };
+  for (const [text, why] of Object.entries(offenders)) assert.ok(statePathProblem(text), why);
+  // ...and the whole-file guard cannot pass by reading nothing.
+  assert.ok(sourceFiles().length > 0, "the scan has source files to read");
 });
 
 // ---- the spend store, named where it is written -------------------------------------------------
