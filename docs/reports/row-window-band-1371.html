@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sweep did not hear the pane (queue row 1371)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1040px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  code,kbd{ font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--sunk); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table{ border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:14px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; }
+  td.num{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .verdict{ border-left:3px solid var(--bad); background:#1d1618; padding:12px 16px; border-radius:6px; }
+  .ok{ border-left:3px solid var(--ok); background:#141d18; padding:12px 16px; border-radius:6px; }
+  .note{ color:var(--muted); font-size:13px; }
+  .bad{ color:var(--bad); } .good{ color:var(--ok); } .warn{ color:var(--warn); }
+</style>
+</head>
+<body>
+<main>
+<h1>The sweep did not hear the pane</h1>
+<p class="sub">agent-worktree-gui, queue row 1371. Branch arm: the fix that lands as this row, measured on the working tree that became <code>ee9ab048</code> (version 3.43.18). Base arm: <code>origin/main 120e28b5</code>. Panel booted from a copy of the live store at <code>http://127.0.0.1:7331</code>: 132 table bodies, 443 worktrees. This page is frozen at that pair of trees. A later main is a new report.</p>
+
+<h2>The mechanism, with its line</h2>
+<p>Row 1366 fixed the band's SOURCE (the scrollport the rows live in, <code>public/board/row-window.js:121 rowWindowPort</code>, <code>:146 rowWindowBand</code>) and left the band's TRIGGER as it was:</p>
+<pre>484:  window.addEventListener("scroll", scheduleRowWindowSweep, { passive: true });</pre>
+<p>A <code>scroll</code> event does not bubble, so a scroll of the board's nested pane (<code>#projects &gt; .root-group &gt; .root-body</code>, <code>overflow-y:auto</code>) never reaches a non-capture listener on <code>window</code>. <code>scheduleRowWindowSweep</code> (<code>:458-473</code>) is the only place a frame re-reads the band (<code>:468</code>) and calls <code>applyRowWindow</code> (<code>:471</code>), so scrolling the pane scheduled no frame: the pane kept the slice the previous position had drawn and painted its headers with no rows under them.</p>
+
+<h2>The fix</h2>
+<p>The sweep is delegated in the CAPTURE phase on <code>document</code>, which every descendant scrollport's event passes through, and the window listener is kept for the page's own scroll, which is dispatched at the root and never captured here (<code>public/board/row-window.js:496-497</code>):</p>
+<pre>496:  if (typeof document !== "undefined" &amp;&amp; document &amp;&amp; typeof document.addEventListener === "function") {
+497:    document.addEventListener("scroll", scheduleRowWindowSweep, { passive: true, capture: true });</pre>
+<p>Delegation rather than a listener per pane, because <code>rowWindowPort</code> is resolved per table and dropped on resize (a rail drag turns a card into a scroller without rebuilding it), so a per-element binding would have to be re-made on exactly the edges that cache is. The sweep is still one frame per burst and a table whose band did not move still answers false, so a scrollport holding no drawn table costs one pass and no paint. The band's arithmetic was not touched.</p>
+
+<h2>The arm on a real board: <code>nested@top</code>, <code>nested@middle</code>, <code>nested@bottom</code></h2>
+<p><code>tools/verify-row-window-band.mjs</code> drove the sliver layout (1900 x 157, the <code>max-height:300px</code> rules that give each folder's list its own scroller), scrolled the window onto the pane, then moved the pane's own <code>scrollTop</code>. Before each scroll the page's <code>rowWindowBand</code> and <code>applyRowWindow</code> were wrapped and the counters reset, so "band reads" is the number of band readings the sweep's frame(s) made after that scroll, and "applies" the number of tables the frame replanned. "Rows drawn" is every <code>tr.row</code> mounted in the pane's tables after the scroll.</p>
+
+<div class="verdict">
+<p><b>Base arm (<code>origin/main 120e28b5</code>): <span class="bad">FAILED</span>, exit 1.</b> The pane moved 26,803 px with the window still at 166, the sweep read the band <b>0</b> times and ran <code>applyRowWindow</code> <b>0</b> times. 7 rows stayed drawn, all of them the stale top slice (<code>agent-worktree-gui 0..7/66</code>), and the table the pane was actually showing, <code>ai-pipeline-factory.citdev-2026-12-09</code>, drew <b>0 of its 14 rows</b> for rows 8..13 meeting the pane's box.</p>
+</div>
+
+<table>
+<tr><th>case</th><th>pane scrollTop</th><th>band reads / applies</th><th>rows drawn after</th><th>the table that met the pane's box</th></tr>
+<tr><td>base nested@top</td><td class="num">53438 -&gt; 0 of 53605</td><td class="num">3 / 132</td><td class="num">7</td><td><code>agent-worktree-gui 0..7/66</code></td></tr>
+<tr><td><b>base nested@middle</b></td><td class="num">0 -&gt; 26803 of 53605</td><td class="num bad">0 / 0</td><td class="num bad">7 (stale)</td><td class="bad"><code>ai-pipeline-factory 0..0/14</code>, drew 0 for rows 8..13</td></tr>
+<tr><td>base nested@bottom</td><td class="num">26803 -&gt; 53605</td><td class="num">3 / 132</td><td class="num">0</td><td class="note">no table's rows met the box (not judged)</td></tr>
+</table>
+
+<div class="ok">
+<p><b>Fix arm (<code>ee9ab048</code>): <span class="good">PASS</span>, exit 0.</b> The same pane scroll moved 26,866 px, the sweep read the band <b>4</b> times and replanned tables <b>264</b> times (two frames in the burst), and the pane drew <b>14</b> rows: <code>ai-pipeline-factory.citdev-2026-12-09 0..14/14</code>. The before/after of the drawn-row count is <b>7 stale rows, 0 of the rows the pane showed, before; 14 rows, all 14 of the table the pane showed, after.</b></p>
+</div>
+
+<table>
+<tr><th>case</th><th>pane scrollTop</th><th>band reads / applies</th><th>rows drawn after</th><th>the table that met the pane's box</th></tr>
+<tr><td>fix nested@top</td><td class="num">53727 -&gt; 0 of 53727</td><td class="num">2 / 132</td><td class="num">7</td><td><code>agent-worktree-gui 0..7/66</code></td></tr>
+<tr><td><b>fix nested@middle</b></td><td class="num">0 -&gt; 26866 of 53727</td><td class="num good">4 / 264</td><td class="num good">14</td><td class="good"><code>ai-pipeline-factory 0..14/14</code></td></tr>
+<tr><td>fix nested@bottom</td><td class="num">26866 -&gt; 53727</td><td class="num">2 / 132</td><td class="num">0</td><td class="note">no table's rows met the box (not judged)</td></tr>
+</table>
+
+<h2>Why the earlier green run could not see this</h2>
+<p>The tool's existing pane cases recorded the failure without deciding it, and <code>judge</code> decides a table by its HEADER's box: once the pane is scrolled, the table the reader is looking at has its header above the pane and was skipped as "not on screen", so a pane painting nothing passed. The new case judges the ROWS' boxes against the pane's box and fails when a table whose rows meet that box drew none of them, and it fails when a pane scroll scheduled no frame at all.</p>
+
+<h2>What was not measured, and why</h2>
+<p><code>nested@bottom</code> is recorded and not judged on either arm: at the very bottom of the pane no table's row box meets the pane's box (the last 136 px carry no row), so there is no row to require and no figure is quoted for it. <code>nested@top</code> is not the decisive position either: the window has just been scrolled onto the pane to put it on screen, and a frame from that settle can land inside the top case (3 reads on base, 2 on the fix). <code>nested@middle</code> is the position where the pane's own scroll is the only thing that happened, and it is the before/after above.</p>
+
+<h2>Reproduce</h2>
+<pre>node tools/verify-row-window-band.mjs --panel http://127.0.0.1:7331 --min-rows 400 --arm base --json base.json
+node tools/verify-row-window-band.mjs --panel http://127.0.0.1:7331 --min-rows 400 --arm branch --json branch.json</pre>
+<p class="note">Targeted tests while the change was made: <code>npm run test:module public/board/row-window.js</code> (18 tests, 0 failures). Both arm runs above used the real page and the real server; nothing was stubbed but the file under test, which is served per arm by request routing with a marker read back from the page.</p>
+</main>
+</body>
+</html>
