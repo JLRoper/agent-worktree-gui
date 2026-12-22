@@ -74,6 +74,23 @@ async function httpSample(route, { gzip = false } = {}) {
   };
 }
 
+// THE PANEL'S SCAN COUNTER, AT THE MOMENT A CLICK IS MEASURED (queue row 1429). The same build read 74.6, 85.5 and
+// 54.2 ms of layout for the first Queue switch across runs, and the difference was scans landing while the click ran:
+// a scan's apply is synchronous on the page's one loop. /api/diagnostics carries the scheduler's own queue
+// (lib/scan-queue.js stats), so a click row now says how many scans were in flight and queued when it was taken. A
+// quiet arm is `inFlight: 0, size: 0`; a run with scans in flight is a number nobody can compare.
+async function scanCounter() {
+  try {
+    const res = await fetch(`${BASE}/api/diagnostics`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return { error: `HTTP ${res.status}` };
+    const d = await res.json();
+    const q = d.scanQueue || {};
+    return { inFlight: q.inFlight ?? null, size: q.size ?? null, completed: q.completed ?? null };
+  } catch (err) {
+    return { error: String((err && err.message) || err) };
+  }
+}
+
 async function measureHttp() {
   const routes = ["/api/state", "/api/board", "/api/jobs", "/api/assistant", "/api/collisions", "/api/deliverables", "/api/config", "/"];
   const out = [];
@@ -737,6 +754,7 @@ await withBrowser(async ({ browser, page }) => {
     await sleep(1500);
     for (let i = 0; i < CLICK_ROUNDS; i++) {
       const to = i % 2 === 0 ? "queue" : "chat";
+      const scanBefore = await scanCounter();
       const ev = await withTrace(cdp, async () => {
         await click(page, `[data-as-subtab="${to}"]`);
         await sleep(1000);
@@ -744,6 +762,10 @@ await withBrowser(async ({ browser, page }) => {
       result.phases.tabSwitch.push({
         round: i + 1,
         to,
+        // The counter BEFORE the press and AFTER its frame: a scan that landed inside the click is the one thing this
+        // arm cannot see from the trace alone, and it is what made the same build read 74.6 and 54.2 ms.
+        scanBefore,
+        scanAfter: await scanCounter(),
         ...clickToPaint(ev),
         cards: await page.evaluate(() => document.querySelectorAll("#as-queue .as-task").length),
       });
@@ -878,7 +900,7 @@ const brief = {
   applyFrame: (result.phases.applyFrame || []).map((r) => ({ round: r.round, roundMs: r.roundMs, applies: r.applies, longTasks: r.longTasks.map((l) => l.dur), frames: r.frames, churn: r.churn, dom: r.dom })),
   idleTrace: result.phases.idleTrace,
   rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, phases: r.phases, detailRows: r.detailRows })),
-  tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside, phases: r.phases })),
+  tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside, phases: r.phases, scanBefore: r.scanBefore, scanAfter: r.scanAfter })),
   queueEdit: result.phases.queueEdit,
   scroll: (result.phases.scroll || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, windowMs: r.windowMs, scrollY: r.scrollY, longTasks: r.longTasks, gaps: r.gaps })),
   renderAll: result.phases.renderAll,

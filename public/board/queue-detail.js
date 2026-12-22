@@ -759,6 +759,28 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     return { kind: "ready" };
   }
 
+  // ---- the first fill's slice (queue row 1429) -------------------------------------------------------
+  //
+  // A Queue tab switch used to build every card and let the click's own frame lay the whole list out, so the click paid
+  // for the list. The fill now draws the pane's chrome and the cards that fill the pane, then appends the rest from a
+  // task that runs AFTER that frame's paint: requestAnimationFrame, then setTimeout. The rAF callback alone is not
+  // enough, and that is the trap row 1399 hit - it runs BEFORE the frame's paint, so a list appended there is still
+  // laid out inside the click.
+  //
+  // WHY THE FIRST SLICE STAYS IN THE CLICK. Deferring the whole list answers the press with an EMPTY pane for a frame,
+  // which is the trade this row forbids: a slow click must not become a blank one. The first cards are what the reader
+  // sees the press do; the rest arrive in the next frames, in the same order, in chunks small enough that no one
+  // frame pays for the whole list.
+  const QUEUE_FIRST_SLICE = 10;
+  const QUEUE_FILL_CHUNK = 16;
+  // Which fill owns each pane. A repaint replaces the owner, and a chunk that outlived its fill would append a second
+  // copy of the list under the one the repaint drew.
+  const queueFillOwner = new WeakMap();
+  let queueFillSeq = 0;
+  // rAF first, then a task: the animation frame's callback runs before that frame's paint, and the timeout it schedules
+  // runs after it. That pair is the whole point of this helper - see the paragraph above.
+  const afterPaint = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
+
   // The one line a pane with nothing (or nothing readable) to list draws. Its own function so all four cases can be
   // driven without a DOM, and so a pane that has rows AND an error still says the error above them.
   function queueStateHtml(pane, { id, n, view, rows }) {
@@ -836,6 +858,25 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     // control under the list appends from, and it retires when it reaches zero.
     const visible = queueWindowRows(sorted, queueWindowOf(id));
     const hidden = sorted.length - visible.length;
+    // A FIRST FILL IS A PANE WITH NO CARD ON SCREEN: the reader's first Queue switch, or the first paint after an error
+    // that left the pane empty. A REPAINT over a list already drawn keeps the synchronous path it has always had, so
+    // the pane a board tick redraws is drawn whole and nothing here changes what a repaint costs.
+    //
+    // A pane that is not a DOM node is a unit test's stub, and a runtime with no frame clock is not a browser: both take
+    // the synchronous path, which is the only one they can observe.
+    const canSlice =
+      typeof host.querySelectorAll === "function" &&
+      typeof host.querySelector === "function" &&
+      typeof document !== "undefined" &&
+      typeof requestAnimationFrame === "function";
+    const firstFill = canSlice && host.querySelectorAll(".as-task").length === 0 && visible.length > QUEUE_FIRST_SLICE;
+    const drawnNow = firstFill ? QUEUE_FIRST_SLICE : visible.length;
+    // The fill that owns this paint: scheduling one replaces the owner, so a chunk still waiting from an earlier paint
+    // finds itself superseded and stops instead of appending under the new list.
+    const fillOwner = { seq: ++queueFillSeq };
+    queueFillOwner.set(host, fillOwner);
+    const cardOpts = { own: id, jobs: queueJobs.byThread, byId, alerts: state.assistant?.alerts || [] };
+    const cardHtml = (t) => taskCardHtml(t, "full", cardOpts);
     const dropNote = queueDropNotes.get(id) || "";
     host.innerHTML = `
       <div class="as-group as-qpane">
@@ -873,9 +914,33 @@ window.WMApp.queueDetail = function queueDetail(deps) {
         </details>
         ${queueStateHtml(pane, { id, n, view, rows: sorted })}
         ${dropNote ? `<div class="as-qdrop" data-as-qdrop="${esc(id)}" role="status">${esc(dropNote)}</div>` : ""}
-        ${visible.map((t) => taskCardHtml(t, "full", { own: id, jobs: queueJobs.byThread, byId, alerts: state.assistant?.alerts || [] })).join("")}
+        ${visible.slice(0, drawnNow).map(cardHtml).join("")}
         ${queueMoreHtml(id, hidden, visible.length, sorted.length)}
       </div>`;
+    // The rest of the list, after this frame has painted. Nothing is appended when the first fill drew every card.
+    if (drawnNow < visible.length) scheduleQueueFill(host, fillOwner, visible, drawnNow, cardOpts);
+  }
+
+  // The deferred half of a first fill: chunks in the list's own order, each placed before the one control under the
+  // list, each scheduled after the previous frame's paint. A chunk that finds its fill superseded, its pane replaced or
+  // its control gone stops rather than appending to a pane another paint owns.
+  function scheduleQueueFill(host, owner, rows, from, opts) {
+    let at = from;
+    const alive = () => queueFillOwner.get(host) === owner && host.isConnected;
+    const chunk = () => {
+      if (!alive()) return;
+      const pane = host.querySelector(".as-qpane");
+      if (!pane) return;
+      const end = Math.min(rows.length, at + QUEUE_FILL_CHUNK);
+      const tpl = document.createElement("template");
+      tpl.innerHTML = rows.slice(at, end).map((t) => taskCardHtml(t, "full", opts)).join("");
+      // The same order the synchronous fill would have drawn: every deferred card lands above the "Load N more"
+      // control, never after it.
+      pane.insertBefore(tpl.content, pane.querySelector(":scope > .as-qmore"));
+      at = end;
+      if (at < rows.length) afterPaint(chunk);
+    };
+    afterPaint(chunk);
   }
 
   function loadQueue(id = activeSessionId()) {
