@@ -17,11 +17,11 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ## v3.43.86 — 2026-12-22 · 4 commits
 
-[`89bb290`](https://github.com/JLRoper/agent-worktree-gui/commit/89bb290b111ee62e41cc881cee099d4c96be8836) · [compare v3.43.85...v3.43.86](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.85...v3.43.86)
+[`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435) · [compare v3.43.85...v3.43.86](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.85...v3.43.86)
 
 ### Performance
 
-- perf(queue): lay one card out off-screen once, before the reader opens the tab (row 1444) ([`8b80257`](https://github.com/JLRoper/agent-worktree-gui/commit/8b8025777fcf8e52686078a3082fedf77bc16f71))
+- perf(queue): lay one card out off-screen once, before the reader opens the tab (row 1444) ([`46b8e05`](https://github.com/JLRoper/agent-worktree-gui/commit/46b8e0590f7482f60f42689d299c8300a2aaa261))
 
 ### Docs & tests
 
@@ -29,8 +29,8 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 ### Other
 
-- test, docs(reports): the card warm-up, measured on a frozen sandbox in pairs against the current build (row 1444) ([`82ff6de`](https://github.com/JLRoper/agent-worktree-gui/commit/82ff6de663bb97a0900c0e329a4f3471b2e59d54))
-- chore: 3.43.86 - the version this landing carries ([`89bb290`](https://github.com/JLRoper/agent-worktree-gui/commit/89bb290b111ee62e41cc881cee099d4c96be8836))
+- test, docs(reports): the card warm-up, measured on a frozen sandbox in pairs against the current build (row 1444) ([`01364f8`](https://github.com/JLRoper/agent-worktree-gui/commit/01364f8a48d0992fed1cb058e9bc6532456b14b6))
+- chore: 3.43.86 - the version this landing carries ([`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435))
 
 ## v3.43.85 — 2026-12-22 · 3 commits
 
