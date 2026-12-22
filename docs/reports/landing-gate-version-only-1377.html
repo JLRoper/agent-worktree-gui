@@ -107,6 +107,21 @@ test:changed - package.json changed beyond its version (the working-tree package
 </table>
 <p>What is left is the fixed cost the gate had all along, so the saving is the whole test-process half: <b>about 950 s returned to every landing that only moves the version line</b>.</p>
 
+<h2>Proof four: this landing's own diff</h2>
+<p>After the rebase onto <code>origin/main</code> at <span class="sha">238d019c</span>, this branch's diff is five files: the two tools, the new test, this report, and the version bump the landing tool wrote (3.43.28 to 3.43.29). The text rule this branch replaces selects <b>49 tests</b> for that diff. The selector this branch carries selects <b>8</b>.</p>
+<pre>node tools/test-changed.mjs --list
+
+test:changed - package.json is in the diff but only "version" moved (3.43.28 -&gt; 3.43.29), so it selects nothing by itself;
+  a change to scripts, dependencies, engines, exports, files or bin would select every test that names it.
+test:changed - 5 changed files against origin/main:
+  docs/reports/landing-gate-version-only-1377.html
+  package.json
+  test/package-json-change.test.js
+  tools/package-json-change.mjs
+  tools/test-changed.mjs
+test:changed - 8 test files selected (1 is the diff's own test, 7 by name, 0 by import)</pre>
+<p>The old number is the same selector run on the same five paths, not an estimate: <code>tools/test-select.mjs</code> is untouched by this row, so its answer is yesterday's selection for this diff. 49 tests, 41 of them for the version line alone: about 14 minutes at the 20.8 s/file the baseline measured, on the landing that carries the fix.</p>
+
 <h2>What is not weakened</h2>
 <ul>
   <li>A change to <code>scripts</code>, <code>dependencies</code>, <code>devDependencies</code>, <code>engines</code>, <code>exports</code>, <code>files</code> or <code>bin</code> still selects every reader: each one is asserted in <code>test/package-json-change.test.js</code>, one case per key, and proven end to end above for two of them.</li>
