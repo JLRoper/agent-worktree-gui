@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1379 - the version gate moves to the landing, and the pre-push hook says so</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1379 - the version gate moves to the landing, and the pre-push hook says so</h1>
+<p class="sub">Measured on the turnover branch <code>20261221_2339_KEY-741984_versionGateOwner</code>, cut from <code>origin/main</code> at <span class="sha">78ce6d05</span>, tree version <b>3.43.30</b>. This page is frozen at that tree: a later main is a new report, not an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">5</b><span>proofs, each run for this page and pasted here as it printed</span></div>
+  <div class="card"><b>2</b><span>files the behaviour lives in: <code>.githooks/pre-push</code> and <code>tools/version.mjs</code></span></div>
+  <div class="card"><b>3.43.30</b><span>the version a throwaway branch carried, equal to main's, and the number the landing wrote above it</span></div>
+  <div class="card"><b class="ok">0</b><span>long dashes in this file (the captured output has its own rendered as hyphens, see the footer)</span></div>
+</div>
+
+<h2>What changed, in one table</h2>
+<table>
+  <tr><th>where</th><th>before</th><th>now</th></tr>
+  <tr>
+    <td><code>.githooks/pre-push</code></td>
+    <td>ran <code>check</code> on every push: a branch whose number was not above <code>origin/main</code>'s was refused</td>
+    <td>picks the policy from the ref git hands it: <code>check</code> for a push to <code>main</code>/<code>master</code>, <code>check --advise</code> for any other branch, and prints the advisory line</td>
+  </tr>
+  <tr>
+    <td><code>tools/version.mjs check</code></td>
+    <td>one policy: below the base is a refusal</td>
+    <td><code>--advise</code> is the work-branch policy: the same comparison, the commit list and the level advice, and a pass. It still refuses when it cannot compare the two numbers at all</td>
+  </tr>
+  <tr>
+    <td><code>docs/versioning.md</code></td>
+    <td>the hook "makes forgetting impossible"</td>
+    <td>a new section, "Where the number is enforced: the landing, not the push": carry, move, the patch default, and the one path it does not protect</td>
+  </tr>
+  <tr>
+    <td><code>lib/merge-prompt.js</code>, <code>docs/pushing-to-a-remote.md</code>, <code>docs/architecture.md</code></td>
+    <td>told the landing agent a missing bump is refused at push time</td>
+    <td>says the landing writes the number, and that a minor or major must still be bumped by the worker</td>
+  </tr>
+</table>
+<p>The enforcement point is <code>npm run land:pr</code>, through <code>landingBump()</code>: it <b>carries</b> a number already above the base and <b>moves</b> one the base has caught up with, computing the next free number above the base from <code>inferLevel</code> and the remote's <code>v*</code> tags, writing it into the branch and pushing that commit to the PR head before the merge. That is proof 4, below, run end to end.</p>
+
+<h2>Proof 1 - a work branch with no version edit pushes clean, and prints the advice</h2>
+<p>This is the card's own branch, pushed for real: <code>git push -u origin 20261221_2339_KEY-741984_versionGateOwner</code>, from a tree whose <code>package.json</code> still reads main's old <b>3.43.29</b> while <code>origin/main</code> had moved to <b>3.43.30</b>. Under the old hook this was a refusal ("this branch's version is behind origin/main's"); it is now the line the worker is meant to read.</p>
+<pre>
+version check: advised - this branch's version is behind origin/main's, and a work-branch push is not gated on it
+
+  branch  3.43.29  (HEAD's package.json)
+  base    origin/main  3.43.30  (78ce6d05)
+
+  commits this branch adds:
+    80e367f6  patch fix(gate): a branch push is advised, and the landing writes the vers
+
+  the tool would suggest: patch  (advice - the level is the landing agent's judgement)
+
+  Nothing is refused here. The number is decided at the landing: npm run land:pr reads this branch's number
+  against origin/main's at merge time and, when it is not above it, computes the next free one, writes it into this
+  branch and pushes that commit to the PR head before it merges. A branch carrying no bump lands at the level
+  the landing infers, which is a PATCH when the two numbers are equal - so if this diff earns a minor or a
+  major, say so by bumping it here:
+
+    node tools/version.mjs apply patch
+
+  A push to the base keeps every refusal this check has: a base whose number is not above its own is refused,
+  and so is a base push whose CHANGELOG.md is stale. The scale is docs/versioning.md.
+(git push --no-verify bypasses this check, and a local hook only ever binds its own author.)
+remote: 
+remote: Create a pull request for '20261221_2339_KEY-741984_versionGateOwner' on GitHub by visiting:        
+remote:      https://github.com/JLRoper/agent-worktree-gui/pull/new/20261221_2339_KEY-741984_versionGateOwner        
+remote: 
+To github.com:JLRoper/agent-worktree-gui.git
+ * [new branch]        20261221_2339_KEY-741984_versionGateOwner -&gt; 20261221_2339_KEY-741984_versionGateOwner
+branch '20261221_2339_KEY-741984_versionGateOwner' set up to track 'origin/20261221_2339_KEY-741984_versionGateOwner'.</pre>
+
+<h2>Proof 2 - a push to main whose number equals the base's still refuses, naming both</h2>
+<p>Run in a throwaway fixture, because a real push of this shape onto main is exactly what the gate exists to stop. The fixture is a bare clone of this checkout at <span class="sha">78ce6d05</span> (<b>3.43.30</b>) plus a clone of it, with the shipped <code>.githooks/pre-push</code> and <code>tools/version.mjs</code> copied in, <code>core.hooksPath</code> pointed at <code>.githooks</code>, and one commit on main that changes two files and does not bump. A <code>github</code> remote was added so <code>tools/land.mjs</code> can build its links offline; no network was used and the push went to the fixture's own bare repo.</p>
+<pre>pre-push: refused - a push to the base cannot carry a version the base has not moved past (main)
+
+version check: refused - 1 commit is about to land with no version bump
+
+  branch  3.43.30  (HEAD's package.json)
+  base    origin/main  3.43.30  (78ce6d05)
+
+  commits this branch adds:
+    970cc18e  patch docs: the gate this card changes, copied onto main with no bump
+
+  the tool would suggest: patch  (advice - the level is the landing agent's judgement)
+
+  a version that does not move with its change tells a reader nothing moved, and the squash merge puts
+  this branch's own subjects into main's history. Fix it in the same PR as the change:
+
+    node tools/version.mjs apply patch
+
+  apply writes the number, commits it as its own commit and tags that commit. State the level and the reason
+  in the PR body. The scale is docs/versioning.md.
+  (git push --no-verify bypasses this check, and a local hook only ever binds its own author.)
+Nothing was pushed. The check above names what it compared and what it could not prove.
+A base push must carry a number above the base's own; a work-branch push is refused only when the
+two numbers cannot be compared at all.
+  node tools/version.mjs apply &lt;patch|minor|major&gt;    (writes the number, commits it, tags the commit)
+  git push --no-verify                                (deliberate bypass of this hook)
+
+error: failed to push some refs to '&lt;scratch&gt;/origin.git'</pre>
+
+<h2>Proof 3 - a push to main with a stale changelog still refuses</h2>
+<p>Same fixture, one commit later: the version is bumped to <b>3.43.31</b> and the changelog is not rendered. The version gate passes (it prints so when run on its own), and the changelog gate is what stops the push. The second half of the output is the literal stale reading, taken after a push that bypassed the hook, which is the state a hand <code>gh pr merge --admin</code> leaves behind: the base carries the bump and the file is behind it.</p>
+<pre>pre-push: refused - this push would land a base whose CHANGELOG.md is stale
+land: refused - this render names 2 commits main does not carry (2afce04 v3.43.31, 3fe25b7 v3.43.31) - a section written on the branch lists shas the merge re-creates; merge first, then render
+Nothing was pushed. The render is the base's last step, and one command does the whole step:
+  npm run land                                        (render, commit only CHANGELOG.md, push, prove)
+  npm run land:check                                  (the gate on its own: writes nothing)
+  git push --no-verify                                (deliberate bypass of this hook)
+
+error: failed to push some refs to '&lt;scratch&gt;/origin.git'
+
+--- the same tree, after a push that bypassed the hook (what a hand admin merge leaves behind) ---
+land: CHANGELOG.md is stale - it would add v3.43.30, v3.43.31
+land: run npm run land on main after the merge, then commit the render - never by hand.</pre>
+<div class="note">
+  <p><b>Why the first refusal is worded that way.</b> On a base push the bump commit is not on <code>origin/main</code> yet, so <code>land.mjs --check</code> judges the render it would write by the shas the base does not carry. That is the same gate, on the shape a base push actually has; the "CHANGELOG.md is stale" line below it is the same tool on the shape a bypassed merge leaves. Both exit 1, and the hook refuses on exit 1 only.</p>
+</div>
+
+<h2>Proof 4 - a throwaway branch whose package.json equals main's lands through npm run land:pr</h2>
+<p>PR <b>#1482</b>, cut from <span class="sha">78ce6d05</span> at <b>3.43.30</b> with <code>package.json</code> untouched on purpose, carrying one doc commit. The first run moved the number and pushed it to the PR head, then stopped because GitHub had not finished computing mergeability (that is the tool's refusal by design); the second run landed it. Both runs are below, unedited.</p>
+<pre>
+&gt; agent-worktree-gui@3.43.30 land:pr
+&gt; node tools/land-pr-command.mjs 1482
+
+land-pr: the bump PR #1482 carried (3.43.30) is already on origin/main (3.43.30) - the merge would re-create it as a no-op, so the number moved to 3.43.31 (commit f9c9063 pushed to 20261222_0005_row1379LandingProof)
+land-pr: the number moved to 3.43.31 and was pushed, but the landing stopped - GitHub has not finished computing whether PR #1482 can merge (mergeable UNKNOWN, mergeStateStatus UNKNOWN) - that is not a no and not a yes, so this command will not guess; re-read it in a moment
+
+&gt; agent-worktree-gui@3.43.31 land:pr
+&gt; node tools/land-pr-command.mjs 1482
+
+land-pr: merged - PR #1482 is MERGED at 3c52566 (merge commit 3c52566ba701fcf49e139ae94e097443596aea80)
+land-pr: the merged tree 6bd1a02 is byte-identical to the branch tip f9c9063
+land-pr: &lt;primary checkout&gt; fast-forwarded 78ce6d0 -&gt; 3c52566
+  land: committed 28a3539 - docs: render the changelog - 1293 releases (CHANGELOG.md)
+  land: pushed main to origin with --no-verify - every commit sent touches only CHANGELOG.md, and a render spends no version (docs/versioning.md)
+  land: origin/main is at 28a3539
+  land: created at 3c52566ba7 on origin - the commit that first declared 3.43.31
+  changelog: CHANGELOG.md is current - 1293 releases
+land-pr: step the changelog render: done - it committed 28a3539 (docs: render the changelog - 1293 releases) and pushed it to the base
+land-pr: v3.43.31 is already at 3c52566ba7 on origin - the commit that first declared it
+land-pr: step the release tag move: done - v3.43.31 is an annotated tag at 3c52566 on origin, the commit that first declared it
+  changelog: CHANGELOG.md is current - 1293 releases
+land-pr: step the changelog check: done - CHANGELOG.md is current - 1293 releases
+land-pr: done - PR #1482 landed at 3c52566, changelog --check reads current - 1293 releases, tag v3.43.31 at 3c52566
+land-pr: the npm route landed - PR #1482 is MERGED at 3c52566</pre>
+<p>The read back from GitHub and from origin, after the landing:</p>
+<pre>--- PR #1482 ---
+#1482 MERGED merge commit 3c52566ba701fcf49e139ae94e097443596aea80 20261222_0005_row1379LandingProof -&gt; main
+--- origin/main ---
+28a35390
+package.json on origin/main: 3.43.31
+--- the commit the landing pushed to the PR head ---
+f9c9063b chore: 3.43.31 - the version this landing carries
+f9c9063b26746052803813b3b6ac2a330f0891bc chore: 3.43.31 - the version this landing carries
+
+ package.json | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+--- the tag ---
+tag 4c177c2c 3c52566b refs/tags/v3.43.31
+--- origin's tag ---
+4c177c2c3613fc480e6b714b84c59ee51dcfc91a	refs/tags/v3.43.31</pre>
+
+<h2>Proof 5 - the rendered changelog lists that landing's change under the number it wrote</h2>
+<p>Read from <code>origin/main</code>'s <code>CHANGELOG.md</code>, not from the branch: the doc commit the landing carried is listed under <b>v3.43.31</b>, and the bump commit the landing wrote is listed as the release's own commit. The v3.43.30 section is the previous release and does not carry it.</p>
+<pre>--- CHANGELOG.md on origin/main, the v3.43.31 section ---
+## v3.43.31 - 2026-12-22 · 3 commits
+
+[`3c52566`](https://github.com/JLRoper/agent-worktree-gui/commit/3c52566ba701fcf49e139ae94e097443596aea80) · [compare v3.43.30...v3.43.31](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.30...v3.43.31)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1292 releases ([`78ce6d0`](https://github.com/JLRoper/agent-worktree-gui/commit/78ce6d0585931ae58cd12fcf27af070c67a10c2e))
+- docs: the architecture line says where the version gate now sits ([`b7a04f8`](https://github.com/JLRoper/agent-worktree-gui/commit/b7a04f88f72bbf23b25d154cab80325debe544ba))
+
+### Other
+
+- chore: 3.43.31 - the version this landing carries ([`3c52566`](https://github.com/JLRoper/agent-worktree-gui/commit/3c52566ba701fcf49e139ae94e097443596aea80))
+
+## v3.43.30 - 2026-12-21 · 5 commits
+--- and the header ---
+1293 releases from v0.1.0 (2026-10-20) to v3.43.31 (2026-12-22), 4474 commits between the tags. Every release is anchored by an
+annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
+bump has no tag, or when a version tag names a commit main never carried.</pre>
+
+<h2>The patch default, and the one path this does not protect</h2>
+<p>A branch carrying no bump lands at the level the landing infers, and two equal numbers infer a <b>patch</b>. <code>landingBump</code> reads the two numbers and the remote's tags, never the PR body, so a worker who judges the change a minor or a major must still say so by bumping it on the branch (<code>node tools/version.mjs apply minor</code>). This page's own change was landed as a patch for that reason: a doc line, nothing a reader outside the PR depends on.</p>
+<div class="note warnbox">
+  <p><b>What is not protected.</b> A hand <code>gh pr merge --rebase --admin</code> that does not run <code>npm run land:pr</code> bypasses both halves: no number is written and nothing is rendered, so main can carry a stale number and a stale <code>CHANGELOG.md</code> until the next landing's <code>landingBump</code> moves the number and the next <code>npm run land</code> renders the file. That is a recovery path, not a gate, and the repo has no server-side status checks that could make it one. Proof 3's second half is what that state reads as.</p>
+</div>
+
+<h2>What was run, and what it answered</h2>
+<table>
+  <tr><th>command</th><th>result</th></tr>
+  <tr><td><code>npm run test:changed</code></td><td>23 test files, 242 tests, <b class="ok">241 pass</b>, 1 fail: <code>test/push-permissions.test.js</code> "POST /api/settings/push-project names a project the file does not know" (a <code>TypeError</code> on the settings payload). It fails identically in a <code>git archive</code> extraction of <code>origin/main</code> at <span class="sha">78ce6d05</span>, so it is red on the base and not on this change.</td></tr>
+  <tr><td><code>node --test test/version-gate.test.js</code></td><td><b class="ok">2 pass</b>: the advisory pass and the base refusal, through the shipped hook and a real bare remote, plus the case where <code>--advise</code> cannot compare and still refuses</td></tr>
+  <tr><td><code>node --test test/version-check.test.js test/push-guard.test.js</code></td><td><b class="ok">10 pass</b>: the strict gate unchanged, and the guard's chain proving the chained hook prints the pushing tree's own number</td></tr>
+  <tr><td><code>node tools/verify-version-bump.mjs</code></td><td><b class="ok">45 of 45 steps pass</b>, including a real branch push that now passes with the advice and a real base push that still refuses</td></tr>
+</table>
+<p>The three tests that pinned the old policy now prove the split instead: <code>test/push-guard.test.js</code>'s chained-hook case, <code>tools/verify-version-bump.mjs</code>'s two push steps, and the new <code>test/version-gate.test.js</code>. <code>tools/test-changed.mjs</code> and <code>tools/test-select.mjs</code> were not touched.</p>
+
+<footer>Row 1379 - the version gate. Every block above is captured output from this turn, run against this tree or the fixture it names; the fixture, the throwaway landing tree and their bare remotes lived outside the repository, under the host's temp directory, and are not part of the landing. Two substitutions are made so the page can be committed at all: the scratch root is shown as <code>&lt;scratch&gt;</code> and the primary checkout as <code>&lt;primary checkout&gt;</code>, because <code>tools/absolute-paths.mjs</code> refuses a commit that names a folder on this machine. Long dashes in the captured text are rendered as plain hyphens so this file counts zero. Nothing else in it was altered.</footer>
+</main>
+</body>
+</html>
