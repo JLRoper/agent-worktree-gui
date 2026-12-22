@@ -993,7 +993,33 @@ let boardSweepQueued = false;
 // to jump out from under the reader when that happened.
 let boardAnchor = null;
 
+// ONE CAPTURE PER TASK (queue row 1381).
+//
+// `captureBoardAnchor` is asked ONCE PER PLACED ROW (public/board/row-order.js's placeRow) and finds the reader's line
+// by walking every job card, every open row and every project section - 142 geometry reads on the instrument's board,
+// each one a layout flush once this task has written anything. A scan that queues three rows therefore paid 424 reads
+// for ONE answer, and the answer only the LAST of them would have kept was the worst of the three: a capture taken
+// after two rows had already been written describes a page the reader has not seen yet.
+//
+// So the capture is taken on the first ask of a task and handed to every later ask in the same task, exactly as
+// `readingTop` remembers the bar and `scheduleAnchorBaseline` coalesces the baseline: nothing between two asks of one
+// synchronous task can paint or scroll, so the page the first ask measured is still the page the reader is on. The
+// answer is dropped at the end of the task, so the next task measures again.
+let boardAnchorTaken = false;
+let boardAnchorTakenValue = null;
+
 function captureBoardAnchor() {
+  if (boardAnchorTaken) return boardAnchorTakenValue;
+  boardAnchorTaken = true;
+  boardAnchorTakenValue = captureBoardAnchorNow();
+  queueMicrotask(() => {
+    boardAnchorTaken = false;
+    boardAnchorTakenValue = null;
+  });
+  return boardAnchorTakenValue;
+}
+
+function captureBoardAnchorNow() {
   if (window.scrollY <= 0) return null; // at the top of the page: nothing to hold
   const top = readingTop();
   // The same chain the anchor uses - pinned, then the card under the pointer or the thing last clicked, then the
