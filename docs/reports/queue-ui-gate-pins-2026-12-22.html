@@ -87,7 +87,7 @@ FAIL  ...with the whole sentence in title=, because the line is one line - true 
   <td>Two changes. <code>/api/assistant/queue</code> answers once per 1000 ms (<code>server.js:1383</code>, the polled-read
   cache of row 1287), so a seed written and read back inside that window is answered from the build made <i>before</i>
   the write - measured in the sandbox: the read straight after the write returned stamp
-  <code>1797929664383.464:46</code> (the 46-byte pre-write file) while the file on disk was 2110 bytes, and the same read
+  <code>1 797 929 664 383.464:46</code> (the 46-byte pre-write file) while the file on disk was 2110 bytes, and the same read
   1200 ms later returned 7 tasks. Second, <code>queueCounts</code> gained a <code>ready</code> key
   (<code>lib/assistant/queue-read.js:573</code>, commit <code>df85c82d</code>), so the pin's <code>want</code> object
   could never equal any real answer again - it lacked the key entirely.</td>

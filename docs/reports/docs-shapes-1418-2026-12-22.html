@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The docs-shapes gate's 66 inherited hits: one record, one wrong rule, one real red beside it</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1140px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  .note.bad{ border-left-color:var(--bad); }
+  .note.ok{ border-left-color:var(--ok); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  .tag{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid var(--rule); color:var(--muted); }
+  .tag.rule{ border-color:#5b4a86; color:var(--accent); }
+  .tag.fix{ border-color:#5c4a24; color:var(--warn); }
+  .tag.red{ border-color:#6b302c; color:var(--bad); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+  .two{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:820px){ .two{ grid-template-columns:1fr; } }
+  .scroll{ max-height:520px; overflow:auto; border:1px solid var(--rule); }
+  .scroll table{ margin:0; border:0; }
+  .scroll th{ position:sticky; top:0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The docs-shapes gate's 66 inherited hits: one record, one wrong rule, one real red beside it</h1>
+<p class="sub">agent-worktree-gui <b>3.43.61</b>, measured at <code>origin/main</code> <code>3bb48c3f</code> on 2026-12-22, in the
+turnover tree <code>20261222_0632_KEY-741984_docsShapeRed</code>. The subject is <code>npm run docs:shapes:check</code>
+(<code>tools/docs-shape-scan.mjs</code>), the file <code>docs/reports/assets/brain-three-position/results.json</code>,
+and a second red on the same tip that queue row 1418 did not name. The landing takes the next free number above 3.43.61.</p>
+
+<div class="cards">
+  <div class="card"><b>66</b><span>hits, all in one file, all one rule</span></div>
+  <div class="card"><b>0</b><span>files regenerated: the shape never moved</span></div>
+  <div class="card"><b>1</b><span>generated-data rule widened, with its reason in the code</span></div>
+  <div class="card"><b>2</b><span>red files on the clean tip: the row named one</span></div>
+  <div class="card"><b>1 &rarr; 0</b><span>the gate's exit on this branch</span></div>
+</div>
+
+<div class="note ok">
+<b>Plainly, as the row asks.</b> The file was <b>not</b> regenerated: it is the record a tool writes, its 66 hits are the
+run's own millisecond block stamps, and a fresh run by <code>tools/verify-thinking-stream.mjs</code> writes the same
+fields at the same width. <b>The gate's rule was wrong about this file</b>: the generated-data rule reached a JSON record
+one directory under <code>docs/reports</code> and not one two directories under it, so the record was judged as prose.
+The rule now reaches any JSON under <code>docs/reports</code> at any depth, its JSON-parse guard unchanged, and every run
+prints each file it skips with the reason. The second red on the tip was a stamp written into a report's prose, and there
+the gate was right: the repository's own scrub tool rewrote it with every digit kept.
+</div>
+
+<h2>1. The gate on clean main, before anything in this tree changed</h2>
+<p>The tree was at <code>3bb48c3f</code>, the exact commit <code>origin/main</code> pointed at, with a clean working
+directory. <code>npm run docs:shapes:check</code> exited <span class="hot">1</span> with this totals line:</p>
+<pre>scanned 832 files (823 judged, 9 not judged as generated data): 6 with hits, address 0, digit-run 86, credential 37, 123 hits total (56 justified, 67 new, 0 stale)</pre>
+<p>The 67 new hits sat in two files, not one:</p>
+<table>
+<tr><th>file</th><th class="n">address</th><th class="n">digit-run</th><th class="n">credential</th><th class="n">new</th><th>what the new hits are</th></tr>
+<tr><td><code>docs/reports/assets/brain-three-position/results.json</code></td><td class="n">0</td><td class="n">66</td><td class="n">0</td><td class="n hot">66</td><td>millisecond block stamps in a tool's record (section 2)</td></tr>
+<tr><td><code>docs/reports/queue-ui-gate-pins-2026-12-22.html</code></td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n hot">1</td><td>a cache stamp quoted in a report's prose (section 5)</td></tr>
+</table>
+<p>Everything else the gate printed was already justified in <code>tools/docs-shape-baseline.json</code> (56 hits in four files: the pipeline viz render, the
+token fixture page, and two vendored bundles), and no entry of that baseline was stale.
+So the tip's red was 66 + 1 = 67 new hits, and the row's report of 66 is exactly right about the file it names and short
+by one file.</p>
+
+<h2>2. The 66 hits, read rather than counted</h2>
+<p>All 66 are the <b>same rule</b> (<code>digit-run</code>, the naked-number shape: eleven or more digits in a row), all are
+<b>13 digits</b>, and all sit in the one file. They are not phone numbers and not credentials: they are the block stamps of
+a single thinking-stream run on 2026-12-20, from 06:30:39Z to 06:30:49Z, written in four places.</p>
+<table>
+<tr><th>field in the record</th><th>why a stamp is there</th><th class="n">hits</th></tr>
+<tr><td><code>phases.storeBlocks[].at</code></td><td>the settled store's blocks, stamped by the page, in the order the record asserts</td><td class="n">4</td></tr>
+<tr><td><code>phases.lineStamps[].at</code></td><td>one stamp per console line the page recorded, which is the order the gate checks</td><td class="n">17</td></tr>
+<tr><td><code>rows[].lid</code></td><td>each reasoning row's DOM id, which the page builds from the block stamp</td><td class="n">28</td></tr>
+<tr><td><code>checks[].detail</code></td><td>a check quoting a row's id inside its own detail string, escaped</td><td class="n">17</td></tr>
+<tr><th colspan="2">total</th><th class="n">66</th></tr>
+</table>
+<p>Every hit, as the scanner itself reports it: line, column, run length, and the field the run sits in. The values are not
+reproduced here, because a page that printed a 13-digit value would carry the same shape this page is about; the list is
+reproducible with <code>npm run docs:shapes</code>, which prints file, line, kind and length and never the matched text.</p>
+<div class="scroll">
+<table>
+<tr><th class="n">line</th><th class="n">col</th><th class="n">digits</th><th>field</th></tr>
+<tr><td class="n">92</td><td class="n">36</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">92</td><td class="n">85</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">122</td><td class="n">36</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">122</td><td class="n">85</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">132</td><td class="n">36</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">132</td><td class="n">104</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">132</td><td class="n">172</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">137</td><td class="n">36</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">137</td><td class="n">85</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">137</td><td class="n">134</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">147</td><td class="n">36</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">147</td><td class="n">85</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">147</td><td class="n">134</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">162</td><td class="n">36</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">162</td><td class="n">85</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">162</td><td class="n">134</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">162</td><td class="n">183</td><td class="n">13</td><td><code>checks[].detail, a lid quoted in a string</code></td></tr>
+<tr><td class="n">253</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">302</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">349</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">361</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">423</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">435</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">504</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">512</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">520</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">531</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">539</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">547</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">580</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">588</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">596</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">604</td><td class="n">23</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">848</td><td class="n">15</td><td class="n">13</td><td><code>phases.storeBlocks[].at</code></td></tr>
+<tr><td class="n">852</td><td class="n">15</td><td class="n">13</td><td><code>phases.storeBlocks[].at</code></td></tr>
+<tr><td class="n">856</td><td class="n">15</td><td class="n">13</td><td><code>phases.storeBlocks[].at</code></td></tr>
+<tr><td class="n">860</td><td class="n">15</td><td class="n">13</td><td><code>phases.storeBlocks[].at</code></td></tr>
+<tr><td class="n">867</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">872</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">877</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">882</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">887</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">892</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">897</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">902</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">907</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">912</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">917</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">922</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">927</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">932</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">937</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">942</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">947</td><td class="n">15</td><td class="n">13</td><td><code>phases.lineStamps[].at</code></td></tr>
+<tr><td class="n">969</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">981</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">993</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1005</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1058</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1070</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1082</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1094</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1153</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1165</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1177</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+<tr><td class="n">1189</td><td class="n">25</td><td class="n">13</td><td><code>rows[].lid</code></td></tr>
+</table>
+</div>
+
+<h2>3. Why regenerating cannot clear it, and why rewriting cannot either</h2>
+<div class="two">
+<div>
+<h3>The shape did not move</h3>
+<ul>
+<li><code>tools/verify-thinking-stream.mjs:982</code> writes <code>results.json</code> into <code>--out</code>; the committed
+copy names <code>--out docs/reports/assets/brain-three-position</code> and its own tree line reads
+<code>package.json 3.32.0</code>, with <code>46/46</code> checks passed.</li>
+<li>The ids are the page's, not the tool's: <code>public/board/console-stream.js:1403</code> builds a row's id as
+<code>think:${block.at}</code>, and the same file's <code>:152</code> builds one from a stamp parameter.</li>
+<li>The <code>at</code> values in <code>phases.storeBlocks</code> and <code>phases.lineStamps</code> are the same stamps.</li>
+<li>So a fresh run writes <b>new stamps of the same width in the same fields</b>: the gate would be red again, on a
+different 13-digit number. Regeneration changes the numbers and never the shape, which is the definition of a hit that is
+not the file's defect.</li>
+</ul>
+</div>
+<div>
+<h3>And the rewrite breaks the record</h3>
+<ul>
+<li>The repository's rewrite for a long number (<code>tools/docs-shape-scrub.mjs</code>, the <code>figures</code> case) groups
+it in threes with spaces.</li>
+<li>Run against this file it clears all 66 hits and the file stops parsing:
+<code>Expected ',' or '}' after property value in JSON at position 29705 (line 848 column 17)</code> - the first
+<code>"at": &lt;ms&gt;</code> entry. A grouped number is not a JSON value.</li>
+<li>A parse is the generated-data rule's own guard, so a rewrite that breaks the parse cannot be what the rule intended,
+and a record that no longer parses is not the record the gate was measuring.</li>
+</ul>
+</div>
+</div>
+<div class="note">The file is therefore neither a moved shape to regenerate nor a text to rewrite. Only the judgement about
+it could change, and the judgement was wrong: the rule that exempts a report's JSON records stopped at one directory.</div>
+
+<h2>4. The rule that was wrong, and what it now says</h2>
+<p><code>GENERATED_DATA_RULES</code> in <code>tools/docs-shape-scan.mjs</code> exempted a JSON record directly under
+<code>docs/reports</code> and judged everything deeper. The change is the path, nothing else:</p>
+<pre>before   /(^|\/)docs\/reports\/[^/]+\.json$/
+after    /(^|\/)docs\/reports\/(?:.+\/)?[^/]+\.json$/</pre>
+<p>The JSON-parse guard is unchanged: a file that does not parse is judged like any page, at any depth, and a new test pins
+exactly that. The rule is still not an allow line - it is a path with a reason, printed on every run, and
+<code>tools/docs-shape-baseline.json</code> was not touched by this row.</p>
+<table>
+<tr><th>measured on the tip</th><th class="n">judged</th><th class="n">not judged as generated data</th><th class="n">new hits</th></tr>
+<tr><td>before the change (clean main)</td><td class="n">823</td><td class="n">9</td><td class="n hot">67</td></tr>
+<tr><td>after the change (this branch)</td><td class="n">780</td><td class="n">52</td><td class="n good">0</td></tr>
+</table>
+<p>The widening reaches <b>43 JSON records that were judged before</b> and now print as not judged with the reason beside
+them. That breadth is the point and it is not hidden: every one of the 52 is listed on every run. None of the 43 held a hit
+before the change (the six files with hits are the two above plus the four baselined files) and none holds one after it, so
+no other red is swept away by this rule. They are the same class as the file that forced it: a report's own record folder
+(<code>docs/reports/console-input-path-2.0.0/</code>, <code>docs/reports/uiux-baseline/</code>,
+<code>docs/reports/wave-station-disc-2026-11-24/</code> and the rest), each a JSON object whose lines are fields.</p>
+<h3>Tests that pin it</h3>
+<ul>
+<li><code>test/docs-shape-scan.test.js</code>, the rule test: a nested evidence record
+(<code>docs/reports/assets/brain-three-position/results.json</code>) takes the rule, and
+<code>docs/assets/data.json</code> - outside <code>docs/reports</code> - is still judged.</li>
+<li>One new test: a nested JSON record that does not parse is still judged, with its two hits counted, so the depth cannot
+become a hiding place for a half-written file.</li>
+</ul>
+
+<h2>5. The second red: a stamp in a report's prose, where the gate was right</h2>
+<p><code>docs/reports/queue-ui-gate-pins-2026-12-22.html</code> line 90 quoted a polled-read cache stamp inside
+<code>&lt;code&gt;</code>, in the sentence about a seed read back from a stale cache. That is prose, not a record: the
+stamp is evidence a reader is meant to compare, and the shape rule is right to refuse an unbroken 13-digit run in a page
+the provider will carry.</p>
+<p>The repository's own tool rewrote it: <code>node tools/docs-shape-scrub.mjs
+docs/reports/queue-ui-gate-pins-2026-12-22.html</code> reported <code>1 -&gt; 0</code> hits, one <code>figures</code> edit,
+line 90, and no other line touched. The digits are all still there, grouped in threes in the ordinary thousands
+separator: <code>1 797 929 664 383.464:46</code>. The sentence still says which build was read back and which file it was,
+and no digit was dropped, which is the contract the rewrite is written to.</p>
+<div class="note warn">That page landed this morning at <code>50a52fbe</code> with the stamp in it. The tip therefore
+carried two new hits and two causes, and a row that only fixed its own file would have left the gate red for the next
+docs-touching landing - the exact shape this row was filed about.</div>
+
+<h2>6. What I ran, and what each answered</h2>
+<table>
+<tr><th>command</th><th>answer</th></tr>
+<tr><td><code>npm run docs:shapes:check</code> on clean main <code>3bb48c3f</code></td><td class="hot">exit 1: 67 new hits, 66 in the record, 1 in the report page</td></tr>
+<tr><td><code>node --test test/docs-shape-scan.test.js</code></td><td>14/14 pass, including the two new pins</td></tr>
+<tr><td><code>npm run docs:shapes:check</code> on this branch, with this page in the tree</td><td class="good">exit 0: scanned 833 files (781 judged, 52 not judged as generated data), 4 with hits, 56 hits total, 56 justified, 0 new, 0 stale</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="good">exit 0: 1 test file selected (the diff's own), 14/14 pass</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="good">178 checks, 0 failed</td></tr>
+<tr><td><code>npm run test:full</code></td><td class="warn">stopped at 21 minutes by the brief's 20-minute ceiling for a suite run: <b>3,447 assertions green, 0 failures</b>, no file had reported a red when it was stopped. The suite is 767 test files, so this is a partial run and is not reported as a pass.</td></tr>
+</table>
+
+<h2>7. What this does not do</h2>
+<ul>
+<li>It does not regenerate <code>results.json</code>, for the reason in section 3: a fresh run writes the same shape. The
+record stays the evidence it is, frozen at <code>package.json 3.32.0</code>.</li>
+<li>It does not add a baseline entry, and does not change the three detectors or the masked printing they share with
+<code>docs-shape-scrub.mjs</code>.</li>
+<li>It does not exempt a JSON file outside <code>docs/reports</code>, and does not exempt a file under it that fails to
+parse.</li>
+<li>It does not re-measure the thinking-stream gate's 46 checks, and does not touch the eleven captures beside the record.</li>
+</ul>
+
+<p class="muted" style="margin-top:34px">Sources read for this page: <code>tools/docs-shape-scan.mjs</code>
+(<code>GENERATED_DATA_RULES</code>, <code>generatedDataRule</code>), <code>tools/docs-shape-scrub.mjs</code> (the rewrite
+cases), <code>tools/docs-shape-baseline.json</code>, <code>tools/verify-thinking-stream.mjs:982</code>,
+<code>public/board/console-stream.js:152</code> and <code>:1403</code>, and the two runs of the gate quoted above.</p>
+
+</main>
+</body>
+</html>

@@ -92,12 +92,23 @@ const SKIP_DIRS = new Set([".git", "node_modules", ".worktrees", "coverage", "di
  *
  * The path alone does not decide it - the file must also parse as JSON - so a
  * prose file wearing the name, or a half-written report, is still judged.
+ *
+ * The rule reaches EVERY JSON file under docs/reports, at any depth, because a
+ * report's evidence folder is written by the same kind of tool as the report
+ * itself: docs/reports/assets/brain-three-position/results.json is what
+ * tools/verify-thinking-stream.mjs writes (46 checks, then results.json), and a
+ * one-level pattern left it judged and the gate red on main for 66 digit-runs -
+ * every one an epoch-millisecond stamp in a `"at"` field or a `think:<ms>` row id,
+ * none of them prose, and none of them scrubbable: the figures rewrite groups a
+ * long number in threes, which inside a JSON value stops the file parsing, and a
+ * parse is this rule's own guard. A deeper directory is not a different kind of file, so the depth in
+ * the path was never what made the rule right.
  */
 const GENERATED_DATA_RULES = [
   {
     id: "report-json",
-    // docs/reports/<name>.json, whether the scan was handed a relative or an absolute path.
-    pattern: /(^|\/)docs\/reports\/[^/]+\.json$/,
+    // docs/reports/<name>.json and docs/reports/<anything>/<name>.json, whether the scan was handed a relative or an absolute path.
+    pattern: /(^|\/)docs\/reports\/(?:.+\/)?[^/]+\.json$/,
     reason:
       "machine-generated data: a tool writes JSON records here, so its lines are fields and not the prose the three shapes describe",
   },
