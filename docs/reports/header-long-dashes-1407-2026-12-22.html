@@ -32,8 +32,9 @@
 
 <h1>Row 1407: the three long dashes the header landing left, now plain hyphens</h1>
 <p class="sub">Measured on the turnover tree <code>20261222_0817_KEY-741984_dashHyphenFix</code>, base
-<code>c9f37420</code> (the merge of PR #1512), version 3.43.64, 2026-12-22. Three files changed:
-<code>public/app.js</code>, <code>public/index.html</code>, <code>test/header-stats.test.js</code>.</p>
+<code>c9f37420</code> (the merge of PR #1512), version 3.43.64, 2026-12-22; landed as PR #1514 in version 3.43.65.
+Three files changed: <code>public/app.js</code>, <code>public/index.html</code>,
+<code>test/header-stats.test.js</code>.</p>
 
 <div class="verdict">
 <p><strong>Verdict.</strong> The header landing <code>dbac5d7a</code> ("feat(chrome): the header bar keeps three facts
@@ -88,14 +89,16 @@ together, and the test that reads <code>paintHeaderStatsPopover</code> is the on
 <p>The count is taken over the added lines of this branch against its base, with the diff and the counting in one
 command so a reader can re-run it against the landed commit:</p>
 <pre>node -e "const{execSync}=require('child_process');const d=execSync('git diff -U0 c9f37420..HEAD',{encoding:'utf8'});const a=d.split('\n').filter(l=>l.startsWith('+')&&!l.startsWith('+++'));const s=a.join('\n');console.log('added lines',a.length,'U+2014',(s.match(/\u2014/g)||[]).length,'U+2013',(s.match(/\u2013/g)||[]).length)"</pre>
-<p>Its answer on this branch, over the tip this pull request lands (the fix, the landing's own version bump, and this
-page):</p>
+<p>Its answer over the range this row's landing spans on main, <code>c9f37420..7c6def6f</code> (the fix, the landing's
+own version bump, and this page):</p>
 <pre>added lines 145 U+2014 0 U+2013 0</pre>
-<p>The fix commit alone, <code>ab0d2afc</code>, reads 141 added lines with 0 and 0. The version bump the lander added on
-top, and the revision of this page that states the tip's own count, bring the branch to 145; none of those lines
-carries a dash either. Zero on both over every added line the branch carries, the report included: this page had to
-be written with plain hyphens for the number to hold, which is the rule applied to itself rather than quoted at
-it.</p>
+<p>The fix commit alone, the one whose subject is "fix(header): the three long dashes row 1391 added are plain
+hyphens (row 1407)", reads 141 added lines with 0 and 0; the version bump the lander added on top and the revision of
+this page that states the range's own count bring it to 145, and none of those lines carries a dash either. That
+commit is named by its subject on purpose: this landing was rebased onto main, so the sha it carried on the branch
+(<code>ab0d2afc</code>) no longer resolves to any ref, and a page that quoted only that sha would send a reader
+nowhere. Zero on both over every added line the range carries, the report included: this page had to be written with
+plain hyphens for the number to hold, which is the rule applied to itself rather than quoted at it.</p>
 
 <h2>What was checked</h2>
 <table>
@@ -131,11 +134,22 @@ wrote the placeholder, so it needed no change and got none.</li>
 definition. That is older CSS this row did not add and did not measure.</li>
 </ul>
 
-<h2>Landing</h2>
-<p>The branch <code>20261222_0817_KEY-741984_dashHyphenFix</code> carries one commit of its own for this row, plus the
-version bump the lander adds on top of it. It lands through the repository's own <code>npm run land:pr</code>, which
-merges the pull request as the signed-in user; the row closes when that pull request reads MERGED and
-<code>origin/main</code> carries the three files. No push to <code>main</code> is made by hand.</p>
+<h2>The landing record</h2>
+<table>
+<tr><th>What</th><th>Read back</th></tr>
+<tr><td>the pull request</td><td>#1514, <span class="green">MERGED</span> at 2026-12-22T13:58:45Z, rebased onto <code>main</code> at <code>7c6def6f</code></td></tr>
+<tr><td><code>origin/main</code></td><td><code>9ed9942c</code> (the changelog render that follows the merge) carries <code>public/app.js:6080</code>,
+<code>public/index.html:91</code> and <code>test/header-stats.test.js:205</code> with the ASCII hyphen; all three lines were read out of <code>origin/main</code> with <code>git show</code>, not out of this tree</td></tr>
+<tr><td>the tag</td><td><code>v3.43.65</code> names <code>6301d33e</code>, the commit that first declared the number on main</td></tr>
+<tr><td>the changelog</td><td>rendered at the merged tip: 1322 releases from v0.1.0 to v3.43.65. Its v3.43.65 entry lists the five commits between the two tags, and the fix is first under Fixed: "fix(header): the three long dashes row 1391 added are plain hyphens (row 1407)" at <code>f4432bc</code>, the rebased sha of the commit whose branch sha was <code>ab0d2afc</code></td></tr>
+<tr><td>the primary checkout</td><td>fast-forwarded to <code>9ed9942c</code></td></tr>
+</table>
+<p>One caveat about the evidence, because the page is about reading rather than asserting: the <code>npm run land:pr --
+1514</code> call was cut at the tool's own 600 second bound while its later steps were still printing, so its exit code is
+not the proof here. The merge, the three landed lines, the tag and the changelog above were each read back from
+<code>origin</code> afterwards, which is the reading the row needs and the one this page cites. The branch's version
+number had also already been taken by main, so the lander moved it from 3.43.64 to 3.43.65 on its own before the
+merge, which is why this landing carries a bump commit it did not write by hand.</p>
 
 </body>
 </html>
