@@ -24,6 +24,9 @@
 //   the pane's four states      queuePaneState, queueStateHtml and queueMoreHtml: error, missing, loading, idle, and
 //                               the one control under the list that appends the next slice of finished history.
 //   the paint                   renderAssistantQueue: what is drawn, from the cache, on the file's own stamp.
+//   the shape's warm-up         warmQueueCardLayout: one card laid out in a hidden box of its own width, once per page
+//                               load at an idle moment after the first paint, so the first Queue switch does not pay
+//                               the card shape's first-ever layout inside the press (queue row 1444).
 //   the reads and the write     loadQueue, loadQueueJobs and queueAct: the two reads and the one POST every press on
 //                               a row goes through.
 //   the picker                  paintQueueMove, closeQueueMove and toggleQueueMove over the one open-Move record.
@@ -943,6 +946,122 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     afterPaint(chunk);
   }
 
+  // ---- the card SHAPE's first layout, paid once off-screen (queue row 1444) ---------------------------
+  //
+  // WHAT THIS IS FOR. Row 1443 measured the reader's first Queue switch at 50.5 ms on the landed slice, and 40.5 of
+  // those milliseconds were LAYOUT inside the click: 80% of the press. The second switch - the same 64 cards, a pane
+  // that already holds them - is 14.7 ms of layout. The slice made the first fill draw 10 cards instead of 64 and
+  // still paid 40.5 ms; the difference between the two presses is Blink's first-time work for this SHAPE (the card's
+  // first style resolution, its first layout objects, its first line boxes), and it is paid once per page load
+  // because nothing has ever laid a card out before the reader opens the tab.
+  //
+  // SO THE PAGE PAYS IT EARLIER. One card, built from the pane's OWN markup (taskCardHtml in full mode, so the
+  // warm-up walks the same nodes the click will) into a box of the card's own width, laid out by one forced read and
+  // thrown away in the same task. The box is `position: fixed` far off screen and `visibility: hidden` - NOT
+  // display:none, because a display:none subtree is never laid out and would warm nothing - with `aria-hidden="true"`
+  // and `pointer-events: none`, so nothing on the board moves, nothing is visible, focusable or clickable, and the
+  // page scrolls exactly as it did.
+  //
+  // WHEN. After the page has painted, at an idle moment (requestIdleCallback, with the 3 s timeout row 1399's detail
+  // warm-up uses; a timeout where the browser has no idle callback). One attempt per page load: a warm-up that finds
+  // nothing to measure or throws is a SKIPPED warm-up, and the click then costs what it cost before this row - never a
+  // retry loop and never a broken page.
+  //
+  // THE WIDTH IS THE CARD'S OWN BOX. The rail is `hidden` until the reader opens it (public/index.html, assistant.js
+  // toggleAssistant), and a hidden subtree has no width, so a page whose rail is closed when the idle callback runs
+  // waits for the rail's first size - one ResizeObserver on #assistant, disconnected the moment the warm-up lands -
+  // and warms then. That is still before the queue press, which needs the rail open too. The width is `.as-body`'s
+  // content box less `.as-subpane`'s two 8 px paddings: the `.as-qpane` group the pane paints fills exactly that box,
+  // so the warm card's box is the same width as a real one and its text breaks at the same place.
+  //
+  // WHAT IT MUST NOT TOUCH. The slice order, the chunk cadence and the settle behaviour are untouched: this builds
+  // one node in a box of its own, and the pane's first-fill check (`host.querySelectorAll(".as-task")`) never sees it.
+  const QUEUE_WARM_TASK = {
+    id: 0,
+    title: "one card laid out off-screen so the first Queue switch does not pay the shape's first layout",
+    state: "parked",
+    at: Date.now() - 90 * 60 * 1000,
+    reason: "warmed: this card's shape was laid out once off-screen before the tab was opened",
+    files: ["public/board/queue-detail.js", "public/app.js"],
+    detail: "one card, one width, one layout, then thrown away",
+    threads: ["warmup"],
+    attempts: 1,
+  };
+  let queueCardWarmed = false;
+  let queueCardWarmScheduled = false;
+  let queueCardWarmObserver = null;
+
+  // The card's own content width, in the pane's own box: see the paragraph above. 0 is "the rail has no box yet".
+  function queueCardWarmWidth() {
+    const rail = document.getElementById("assistant");
+    if (!rail || rail.hidden) return 0;
+    const body = rail.querySelector(".as-body");
+    const w = body && Number(body.clientWidth) > 0 ? Number(body.clientWidth) - 16 : 0;
+    return w > 32 ? w : 0;
+  }
+
+  function scheduleQueueCardWarmup() {
+    if (queueCardWarmed || queueCardWarmScheduled) return;
+    queueCardWarmScheduled = true;
+    const run = () => {
+      queueCardWarmScheduled = false;
+      warmQueueCardLayout();
+    };
+    // rAF first, then idle: the idle callback alone can fire before the page's first paint on a fast load, and the
+    // point is that this work lands AFTER what the reader is waiting for, never inside it.
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+    else setTimeout(run, 0);
+  }
+
+  function warmQueueCardLayout() {
+    if (queueCardWarmed) return;
+    const idle = (fn) => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout: 3000 });
+      else setTimeout(fn, 300);
+    };
+    const width = queueCardWarmWidth();
+    if (!width) {
+      // The rail is closed: nothing has a box to measure. Warm on the first size it gets, once.
+      if (queueCardWarmObserver || typeof ResizeObserver !== "function") return;
+      const rail = document.getElementById("assistant");
+      if (!rail) return;
+      queueCardWarmObserver = new ResizeObserver(() => {
+        if (!queueCardWarmWidth()) return;
+        queueCardWarmObserver?.disconnect();
+        queueCardWarmObserver = null;
+        scheduleQueueCardWarmup();
+      });
+      queueCardWarmObserver.observe(rail);
+      return;
+    }
+    // One attempt, then done - whatever the outcome. The measured cost of a skipped warm-up is the click as it was
+    // before this row, which is a cheaper failure than a page that retries layout work it cannot do.
+    queueCardWarmed = true;
+    idle(() => {
+      let host = null;
+      try {
+        const own = activeSessionId();
+        host = document.createElement("div");
+        host.setAttribute("aria-hidden", "true");
+        host.style.cssText = `position:fixed;left:-20000px;top:0;width:${width}px;pointer-events:none;visibility:hidden`;
+        host.innerHTML = `<div class="as-group as-qpane">${taskCardHtml(QUEUE_WARM_TASK, "full", {
+          own: isAssistant(own) ? own : "",
+          jobs: null,
+          byId: new Map(),
+          alerts: [],
+        })}</div>`;
+        document.body.appendChild(host);
+        // The layout the first Queue switch would otherwise have paid inside the press. Nothing reads it: the value
+        // is asked for so the engine lays the box out, then the box goes away in this same task.
+        void host.offsetHeight;
+      } catch {
+        /* a warm-up that cannot run changes nothing: the click costs what it cost before this row */
+      } finally {
+        host?.remove();
+      }
+    });
+  }
+
   function loadQueue(id = activeSessionId()) {
     // ONE read per assistant at a time. A paint that arrives while a read is in flight joins that read instead of
     // starting a second: the pane is repainted by the board poll and by the read's own completion, so without this
@@ -1070,6 +1189,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     }
   }
   // ---- end the queue sub-tab --------------------------------------------------------------------
+
+  // THE PAGE ASKS FOR THE CARD'S FIRST LAYOUT HERE, once, at build time (queue row 1444). The scheduling is rAF then
+  // idle, so the work lands after the first paint, and it does nothing at all until the rail has a width to warm at.
+  // It is called OUTSIDE the queue sub-tab region on purpose: the region is the unit the pane's own tests evaluate in a
+  // stub page, and a warm-up must never be something those tests have to run or stub.
+  scheduleQueueCardWarmup();
 
   // What the entry point hands on: the paint and its two reads, the one write path, the re-attach press, the
   // picker's record and the one card (taskCardHtml), which the Initiatives tab calls in its compact mode - plus the
