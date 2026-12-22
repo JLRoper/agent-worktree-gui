@@ -10,7 +10,8 @@
 //      LEAVES the source queue file for the target's under an id of its own (`adoptTask`) — a task handed to Assistant
 //      #2 that still sits in Assistant #1's file is the defect this pins;
 //   4. stale: a running task whose thread has no live run reads stale, with the sentence that says why;
-//   5. conflict: a queued task whose files intersect a running task's files is skipped, and the reason names the blocker;
+//   5. conflict: a queued task whose files intersect those of a row a live job is working is skipped, and the reason
+//      names the live holder;
 //   6. panel-completed: a settled thread whose PR reads MERGED is marked done by "panel"; a failed settle goes back to
 //      queued with attempts+1 and the reason;
 //   7. the digest: the top N queued, every running task with its thread, every stale one, and nothing at all when the
@@ -609,7 +610,7 @@ test("the settle leaves a pipeline row alone while its round is live, even thoug
 
 // ---- conflict --------------------------------------------------------------------------------------------
 
-test("a queued task whose files touch a running task's files is skipped with the blocker named", () => {
+test("a queued task whose files touch those of a row a live job is working is skipped with the live holder named", () => {
   const a = addTask([], { title: "running one", thread: "T1", files: ["lib/assistant.js", "public/style.css"] });
   const b = addTask(a.tasks, { title: "queued one", files: ["lib/assistant.js", "test/x.test.js"] }, { nextId: a.nextId });
   const running = setTaskState(b.tasks, 1, "running", { by: "assistant-1" });
@@ -629,7 +630,7 @@ test("a queued task with disjoint files is not a conflict, and a directory clash
   assert.equal(clean.conflict, undefined);
 
   // A directory clashes with a file inside it: "lib" claims everything under it, so a queued task that names the
-  // directory cannot start while a running task holds a file in it. The boundary matters — "lib/a.js" and "lib/ab.js"
+  // directory cannot start while a row a live job is working holds a file in it. The boundary matters — "lib/a.js" and "lib/ab.js"
   // are two files, not a clash (the next test pins that).
   const c = addTask(running.tasks, { title: "c", files: ["lib"] }, { nextId: a.nextId });
   const clash = decorateTasks(c.tasks, { isLive: (t) => t === "T1" }).find((t) => t.id === 3);
