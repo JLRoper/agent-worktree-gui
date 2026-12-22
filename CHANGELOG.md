@@ -4,16 +4,36 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.43 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.44 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1304 releases from v0.1.0 (2026-10-20) to v3.43.43 (2026-12-22), 4510 commits between the tags. Every release is anchored by an
+1305 releases from v0.1.0 (2026-10-20) to v3.43.44 (2026-12-22), 4517 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.44 — 2026-12-22 · 7 commits
+
+[`38a8aaf`](https://github.com/JLRoper/agent-worktree-gui/commit/38a8aaf9a02c4ae8a6c59804cbf6deb6a9dfaf0d) · [compare v3.43.43...v3.43.44](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.43...v3.43.44)
+
+### Fixed
+
+- fix(queue): a filed notice closes as a notice, and the done count keeps to landed work (row 1387) ([`c299dac`](https://github.com/JLRoper/agent-worktree-gui/commit/c299dac01230e581c08b247eea9fea282fee1cd4))
+
+### Docs & tests
+
+- docs: render the changelog - 1304 releases ([`28a746b`](https://github.com/JLRoper/agent-worktree-gui/commit/28a746b4328da3e06fd2e4541bc62228d702568b))
+- docs: the notices the live store already held, and the rows the done count included (row 1387) ([`8d7d2a4`](https://github.com/JLRoper/agent-worktree-gui/commit/8d7d2a41231c984271148dbe5ef4559ae518a280))
+- docs: the report names the rebased commits it measured (row 1387) ([`6396891`](https://github.com/JLRoper/agent-worktree-gui/commit/63968919590f40182cd6e6a5d877e646069dafe1))
+- docs: the report names the base it compared the live gate against (row 1387) ([`03f3663`](https://github.com/JLRoper/agent-worktree-gui/commit/03f366303e0f9c4c90a980b492bf6d8cc5c2e716))
+
+### Other
+
+- chore(test): the verify seed comment uses a plain hyphen (row 1387) ([`bc17edc`](https://github.com/JLRoper/agent-worktree-gui/commit/bc17edcedb30381954c51f8fb147bb06a7468eba))
+- chore: 3.43.44 - the version this landing carries ([`38a8aaf`](https://github.com/JLRoper/agent-worktree-gui/commit/38a8aaf9a02c4ae8a6c59804cbf6deb6a9dfaf0d))
 
 ## v3.43.43 — 2026-12-22 · 3 commits
 
