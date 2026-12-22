@@ -6077,7 +6077,7 @@ function paintHeaderStatsPopover() {
     if (!name || !value) continue;
     const slot = topStatSlot(name);
     const text = slot ? String(slot.textContent || "").trim() : "";
-    const next = text || "—";
+    const next = text || "-";
     if (value.textContent !== next) value.textContent = next;
     const title = slot && typeof slot.getAttribute === "function" ? slot.getAttribute("title") || "" : "";
     const had = typeof value.getAttribute === "function" ? value.getAttribute("title") || "" : value.title || "";
