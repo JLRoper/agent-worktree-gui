@@ -502,7 +502,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     }
     if (Array.isArray(t.files) && t.files.length)
       fold.push(
-        `<span title="the files this task claims — a queued task that touches a running task's files is skipped">files ${esc(t.files.slice(0, 4).join(", "))}${t.files.length > 4 ? "…" : ""}</span>`,
+        `<span title="the files this task claims - a queued row is skipped only by a row a live job is working">files ${esc(t.files.slice(0, 4).join(", "))}${t.files.length > 4 ? "…" : ""}</span>`,
       );
     if (Number(t.attempts) > 0) fold.push(`<span title="how many times this task has been started">${Number(t.attempts)} attempt${Number(t.attempts) === 1 ? "" : "s"}</span>`);
     if (t.detail) fold.push(`<span class="as-task-detail" title="the detail written when the task was filed">${esc(t.detail)}</span>`);
@@ -855,7 +855,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
               <div><dt>Add task</dt><dd>files work into THIS assistant's queue, the one this page belongs to, so a task cannot be created into a queue nobody is watching.</dd></div>
               <div><dt>Move</dt><dd>the control on an existing row: the task leaves this queue, arrives in that assistant's with an id of its own, recorded as <code>movedFrom</code>.</dd></div>
               <div><dt>Order</dt><dd>drag a queued card - the order is written to the file and survives the next read; running, ready, parked and done keep their own sections, and a card with a <code>held by #N</code> badge cannot go above that row.</dd></div>
-              <div><dt>Waiting and STALE</dt><dd>a queued task whose files touch a running task's files is shown skipped with its reason; a running task whose thread has no live run reads STALE, not phantom progress.</dd></div>
+              <div><dt>Waiting and STALE</dt><dd>a queued row is skipped only by a row a live job is working; a restored run reads <code>unknown</code> until the gateway answers, and holds nothing; a running task whose thread has no live run reads STALE, not phantom progress.</dd></div>
               <div><dt>Where it lives</dt><dd><code>state/assistants/${esc(id)}/queue.json</code> beside the charter, read on every wake before the board; the digest names each task's state, thread, worktree, PR and why it is not going (LIVE, STALE or PARKED).</dd></div>
             </dl>
           </div>
@@ -865,7 +865,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
           <div class="as-line"><label class="as-grow" title="what has to happen — one line is enough">title <input type="text" id="as-qtitle-${esc(n)}" class="as-grow" spellcheck="false" maxlength="200" placeholder="e.g. land the queue sub-tab's PR"></label></div>
           <div class="as-line"><label class="as-grow" title="optional: the detail an assistant needs to do it without asking">detail <input type="text" id="as-qdetail-${esc(n)}" class="as-grow" spellcheck="false" maxlength="400" placeholder="optional"></label></div>
           <div class="as-line"><label title="optional: the run's wall-clock budget in seconds - the SPAWN that carries this row sends it as run_budget, and the reap judges the run's age by it; blank takes the panel's default">budget s <input type="text" id="as-qbudget-${esc(n)}" inputmode="numeric" spellcheck="false" maxlength="7" placeholder="1800 default"></label></div>
-          <div class="as-line"><label title="optional: comma-separated paths this task will touch — a queued task that overlaps a running task's files is skipped with the reason">files <input type="text" id="as-qfiles-${esc(n)}" spellcheck="false" maxlength="300" placeholder="lib/assistant/queue.js, public/assistant.js"></label>
+          <div class="as-line"><label title="optional: comma-separated paths this task will touch - a queued row is skipped only by a row a live job is working">files <input type="text" id="as-qfiles-${esc(n)}" spellcheck="false" maxlength="300" placeholder="lib/assistant/queue.js, public/assistant.js"></label>
             <button type="button" class="primary" data-as-qact="add" data-as-qown="${esc(id)}" title="add this task to ${esc(rec?.name || "this assistant")}'s own queue">Add task</button>
             <span class="as-err" id="as-qerr-${esc(n)}">${cached?.error ? esc(cached.error) : ""}</span>
           </div>
