@@ -32,6 +32,7 @@
 // can spawn a run. The live board on 7331 is never touched (its listener count is compared before and after).
 import { execSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ROOT, freePort, waitFor } from "./panel-testkit.mjs";
@@ -80,16 +81,25 @@ const listenersOn = (port) => {
   return out.split(/\r?\n/).filter((l) => l.includes(`:${port} `) && l.includes("LISTENING")).length;
 };
 
-// The seed. Seven rows: one in every state, three queued (one skipped by the running row, one held by it, one free),
-// one closed NOTICE the panel filed itself (queue row 1387: no thread, no tree, no run), and `order` digits that
-// disagree with the ids so the QUEUED bucket's order is a fact about `order` and not about insertion. The running
-// row's thread has no job in this sandbox, so it is genuinely STALE - the state the word in the head exists to say.
+// The seed. Eight rows: one in every state, three queued (one skipped by the LIVE holder below, one held by the stale
+// row, one free), one closed NOTICE the panel filed itself (queue row 1387: no thread, no tree, no run), and `order`
+// digits that disagree with the ids so the QUEUED bucket's order is a fact about `order` and not about insertion.
+//
+// TWO RUNNING ROWS, and the pair is the point. Row 1's thread has no job in this sandbox, so it is genuinely STALE -
+// the state the word in the head exists to say. Row 8's run is HELD BY THE STUB GATEWAY below, so it is LIVE, and row
+// 2 (same file) is skipped behind it. A queued row is skipped only by a row a live job is working
+// (lib/spawn-check.js `liveRowHolders`), so one stale row cannot carry both notes: before row 1207 landed a restored
+// run read `running` on its own, and this gate could use a single running row for both; a restored run now comes back
+// `unknown` until the gateway answers for it, which is why the stub exists.
 const now = Date.now();
 const iso = (min) => new Date(now - min * 60_000).toISOString();
+const HOLDER_RUN = "seed-run-holder";
+const HOLDER_THREAD = "seed-thread-holder";
 const SEED = [
   { id: 1, title: "Land the queue row's facts-first redesign", state: "running", files: ["public/assistant.js", "public/queue.css"], project: "agent-worktree-gui", worktree: "C:/ProjectDevelopment/agent-worktree-gui/.worktrees/queue-row-facts-3f2a19", thread: "wtgui-land-queue-facts-3f2a19", threads: ["wtgui-land-queue-facts-3f2a19"], attempts: 2, detail: "The row reads what it is, its state and what it is waiting on; everything else is folded." },
+  { id: 8, title: "Hold the lane on the shared sheet", state: "running", runId: HOLDER_RUN, thread: HOLDER_THREAD, threads: [HOLDER_THREAD], startedAt: iso(12), files: ["lib/queue-files.js"], attempts: 1, project: "agent-worktree-gui", detail: "The live holder a queued row waits behind." },
   { id: 6, title: "Prove the folded row in a real browser", state: "queued", files: ["tools/verify-assistant-queue-ui.mjs"], order: 1, project: "agent-worktree-gui", detail: "The harness drives this page, not jsdom." },
-  { id: 2, title: "Re-skin the queue's row and its chrome", state: "queued", files: ["public/assistant.js"], order: 2, project: "agent-worktree-gui" },
+  { id: 2, title: "Re-skin the queue's row and its chrome", state: "queued", files: ["lib/queue-files.js"], order: 2, project: "agent-worktree-gui" },
   { id: 3, title: "Tighten the queue rail's spacing", state: "queued", files: ["tools/verify-assistant-queue-ui.mjs"], order: 3, hold: { kind: "task", value: "#1", since: iso(80) } },
   { id: 4, title: "SQL verify for the queue store", state: "parked", reason: "waiting on the DBA's verify", hold: { kind: "manual", since: iso(65) }, files: ["db/queue.sql"], project: "agent-worktree-gui" },
   { id: 5, title: "Split the queue row's meta line", state: "done", files: ["public/queue.css"], doneAt: iso(30), doneBy: "panel", project: "agent-worktree-gui" },
@@ -102,18 +112,79 @@ const ROWS = SEED.length;
 
 let panel = null;
 let liveBrowser = null;
+let stub = null;
 try {
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-queue-ui-"));
   const repos = path.join(dir, "repos");
   const home = path.join(dir, "hermes-home");
   const configDir = path.join(dir, "panel");
   const cwdDir = path.join(dir, "panel-cwd");
-  for (const d of [repos, home, configDir, path.join(configDir, "logs"), cwdDir]) mkdirSync(d, { recursive: true });
+  for (const d of [repos, home, configDir, path.join(configDir, "logs"), path.join(dir, "logs"), cwdDir]) mkdirSync(d, { recursive: true });
 
   const liveBefore = listenersOn(7331);
   const port = await freePort();
   ok("the sandbox port is not the live one", port !== 7331, `port ${port}`);
   note(`temp root ${dir}`);
+
+  // THE STUB GATEWAY, and why this gate has one. Row 8's run has to be LIVE for the lane rule to skip row 2, and a
+  // restored run no longer reads `running` on its own: `loadCards` stamps it `unknown` and only `reconcileRestored()`
+  // moves it, which asks the gateway for the run (lib/jobs/restore.js, queue row 1207). A dead port leaves it
+  // unresolved for ever, so the sandbox is given a two-route gateway: `/v1/capabilities` (the boot probe that decides
+  // whether the reconcile runs at all) and the run's own endpoint. Its events stream stays open, so the re-attached
+  // card watches instead of polling, and nothing here can wake a model.
+  const stubPort = await freePort();
+  const stubUrl = `http://127.0.0.1:${stubPort}`;
+  const streams = new Set();
+  stub = createServer((req, res) => {
+    const url = String(req.url || "").split("?")[0];
+    const answer = (body) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (url === "/v1/capabilities") {
+      return answer({ version: "stub-gateway", features: { run_submission: true, run_events_sse: true, run_steer: true, run_stop: true, run_approval_response: true, model_options: false } });
+    }
+    if (url === `/v1/runs/${HOLDER_RUN}`) return answer({ id: HOLDER_RUN, status: "running", thread: HOLDER_THREAD, started_at: iso(12) });
+    if (url === `/v1/runs/${HOLDER_RUN}/events`) {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+      res.write(`: the stub gateway holds run ${HOLDER_RUN}\n\n`);
+      streams.add(res);
+      req.on("close", () => streams.delete(res));
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: `the stub gateway has no route ${url}` }));
+  });
+  await new Promise((resolve) => stub.listen(stubPort, "127.0.0.1", resolve));
+
+  // THE HOLDER'S RUN IN THE JOB STORE, written before the panel boots: the boot probe finds the stub reachable, the
+  // reconcile asks it about this run, and the answer is `running`, so the card is re-attached LIVE for the whole gate.
+  const jobsFile = path.join(dir, "logs", "jobs.json");
+  writeFileSync(
+    jobsFile,
+    `${JSON.stringify(
+      {
+        savedAt: iso(1),
+        jobs: [
+          {
+            id: "hold0001",
+            runId: HOLDER_RUN,
+            thread: HOLDER_THREAD,
+            turn: 0,
+            prompt: "seed: hold the lane on the shared sheet",
+            cwd: cwdDir,
+            worktreePath: path.join(dir, "holder-tree"),
+            status: "running",
+            startedAt: iso(12),
+            lines: [{ kind: "out", text: "holding the lane", lid: 1, at: now - 12 * 60_000 }],
+          },
+        ],
+      },
+      null,
+      1,
+    )}\n`,
+    "utf8",
+  );
 
   // THE BUNDLE the add form's two pickers are drawn from. Two pipelines with DIFFERENT stage ids, so a picker that
   // ignored which pipeline was chosen would offer a stage that pipeline does not hold - and the route refuses that pair
@@ -164,7 +235,9 @@ try {
         defaultCwd: cwdDir,
         projectsCacheFile: path.join(configDir, "logs", "projects.json"),
         pipelineBundleFile: bundleFile,
-        apiServer: { url: "http://127.0.0.1:9", key: "sandbox-key" },
+        // The seeded store above, named explicitly so the gate does not lean on the sandbox layout rule.
+        jobsFile,
+        apiServer: { url: stubUrl, key: "sandbox-key" },
         assistant: { enabled: false, autonomy: "draft", seconds: 3600, maxWakesPerHour: 0 },
       },
       null,
@@ -217,10 +290,29 @@ try {
   const first = await GET("/api/assistant/queue?assistantId=assistant-1");
   const file = first.body?.queue?.file;
   ok("the route names the queue file it will read", Boolean(file) && existsSync(file), slash(file));
-  writeFileSync(file, `${JSON.stringify({ version: 1, nextId: 7, tasks: SEED }, null, 1)}\n`, "utf8");
-  const seeded = await queueOf();
-  check("the seed is read back with one row per state, and the closed notice counted apart", seeded?.counts, { total: 7, queued: 3, running: 1, parked: 1, done: 1, notice: 1, stale: 1, conflict: 1 });
-  ok("…and the skipped and held facts are derived, not written", Array.isArray(seeded?.digest) && seeded.digest.some((l) => /SKIP: files in use by #1/.test(l)), seeded?.digest?.find((l) => l.includes("#2")));
+  // THE HOLDER IS LIVE BEFORE ANYTHING IS MEASURED. The boot probe and the reconcile run on their own clock, a second
+  // or so after the port answers, so the gate waits for the answer rather than assuming it: a row read while its run
+  // is still `unknown` is a row this fixture would call stale, and the SKIP it is here to prove would silently vanish.
+  const live = await waitFor(async () => {
+    const jobs = (await GET("/api/jobs")).body?.jobs || [];
+    return jobs.some((j) => String(j.runId || "") === HOLDER_RUN && String(j.status) === "running") ? jobs : null;
+  }, { timeoutMs: 30_000, stepMs: 250, what: "the stub gateway's run to be re-attached as running" });
+  ok("the sandbox holds one LIVE run, so a queued row can be skipped by it", Boolean(live), `run ${HOLDER_RUN}`);
+  writeFileSync(file, `${JSON.stringify({ version: 1, nextId: 8, tasks: SEED }, null, 1)}\n`, "utf8");
+  // THE 1 s WINDOW IS THE ROUTE'S OWN CONTRACT (server.js READ_CACHE_ROUTES: `/api/assistant/queue` answers once per
+  // 1000 ms, and the page polls it on a 20 s clock). A seed written and read back inside that window is answered from
+  // the pre-write build, which is not a defect and not a fact about the seed, so the gate waits for the read to catch
+  // up instead of racing it. The receipt is the view's own two facts: eight rows, and the seed's own ids.
+  const seeded = await waitFor(async () => {
+    const q = await queueOf();
+    return q && Array.isArray(q.tasks) && q.tasks.length === ROWS && q.counts?.total === ROWS ? q : null;
+  }, { timeoutMs: 20_000, stepMs: 250, what: "the route to read the seeded file back" });
+  check("the seed is read back with one row per state, and the closed notice counted apart", seeded?.counts, { total: 8, queued: 3, running: 2, ready: 0, parked: 1, done: 1, notice: 1, stale: 1, conflict: 1 });
+  ok(
+    "…and the skipped and held facts are derived, not written",
+    Array.isArray(seeded?.digest) && seeded.digest.some((l) => /SKIP: files in use by #8/.test(l)),
+    seeded?.digest?.find((l) => l.includes("#2")),
+  );
   const made = await POST("/api/assistant/assistants", {});
   ok("a second assistant exists, so Move is a real control", made.status === 201, `HTTP ${made.status}`);
   const dock = await POST("/api/settings/general", { dockMode: "floating" });
@@ -347,7 +439,7 @@ try {
     ["Order", /drag a queued card/i],
     ["Order", /written to the file/],
     ["Order", /survives the next read/],
-    ["Order", /running, parked and done keep their own sections/i],
+    ["Order", /running, ready, parked and done keep their own sections/i],
     ["Order", /held by #N/],
     ["Order", /cannot go above that row/],
     ["Waiting and STALE", /touch a running task's files/],
@@ -463,6 +555,7 @@ try {
   const row = (id) => painted.find((r) => r.id === id) || null;
   check("every row says its state in a word", painted.map((r) => [r.id, r.word]), [
     [1, "stale"],
+    [8, "running"],
     [6, "queued"],
     [2, "queued"],
     [3, "queued"],
@@ -519,9 +612,9 @@ try {
     `heights ${painted.map((r) => `${r.id}:${r.rowH}`).join(", ")}`,
   );
   note(`rows 1 and 4 carry a note (${painted.filter((r) => !noNote(r)).map((r) => `${r.id}:${r.rowH}`).join(", ")}); T2.3 owns that sentence`);
-  ok("the stale row says STALE where the state is read", /^STALE — that thread has no live run/.test(row(1)?.note || ""), row(1)?.note);
+  ok("the stale row says STALE where the state is read", /^STALE - that thread has no live run/.test(row(1)?.note || ""), row(1)?.note);
   ok("…and its state word explains itself on hover", /^stale — the file still says running/.test(row(1)?.stateTitle || ""), row(1)?.stateTitle);
-  ok("the skipped row prints the SKIP sentence, at a glance", /^SKIPPED — files in use by #1/.test(row(2)?.note || ""), row(2)?.note);
+  ok("the skipped row prints the SKIP sentence, at a glance", /^SKIPPED \u2014 files in use by #8/.test(row(2)?.note || ""), row(2)?.note);
   ok("…with the whole sentence in title=, because the line is one line", row(2)?.noteTitle === row(2)?.note && row(2)?.noteOverflow === "ellipsis" && row(2)?.noteWhiteSpace === "nowrap", `${row(2)?.noteTitle === row(2)?.note} / ${row(2)?.noteOverflow} / ${row(2)?.noteWhiteSpace}`);
   ok("the held row names the row it waits on", row(3)?.hold === "held by #1", row(3)?.hold);
   check(
@@ -544,7 +637,7 @@ try {
 
   // ---- 4. the order --------------------------------------------------------------------------------
   console.log("\n== 3. the order: state buckets, then the reader's own order ==");
-  check("the pane draws running, then queued by `order`, then parked, then done (finished newest first)", await ids(), [1, 6, 2, 3, 4, 7, 5]);
+  check("the pane draws running, then queued by `order`, then parked, then done (finished newest first)", await ids(), [1, 8, 6, 2, 3, 4, 7, 5]);
 
   // ---- 5. the controls -----------------------------------------------------------------------------
   console.log("\n== 4. every control still fires ==");
@@ -555,7 +648,7 @@ try {
     return t?.state === "done" ? t : null;
   }, { timeoutMs: 10_000, stepMs: 200, what: "the route to record #6 done" });
   ok("pressing ✓ Done writes the state through the route", Boolean(flipped), JSON.stringify({ state: flipped?.state, by: flipped?.doneBy }));
-  const moved = await waitFor(async () => (await ids()).join() === [1, 2, 3, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the done row to move into the done bucket" });
+  const moved = await waitFor(async () => (await ids()).join() === [1, 8, 2, 3, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the done row to move into the done bucket" });
   ok("…and the row moves to the done bucket without a reload", moved && (await page.evaluate(() => window.__probeBoot)) === "same-document", (await ids()).join(","));
 
   // A pointer drag of a queued card above another. Both boxes are read in ONE evaluate — a repaint between two awaits
@@ -580,7 +673,7 @@ try {
     await page.mouse.up();
   };
   await dragQueued(3, 2);
-  const dragged = await waitFor(async () => (await ids()).join() === [1, 3, 2, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the drag to land #3 above #2" });
+  const dragged = await waitFor(async () => (await ids()).join() === [1, 8, 3, 2, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the drag to land #3 above #2" });
   ok("dragging #3 above #2 reorders the queued bucket", dragged, (await ids()).join(","));
   const reordered = (await queueOf())?.tasks || [];
   ok("…and the route stored the reader's order", Number(reordered.find((t) => t.id === 3)?.order) < Number(reordered.find((t) => t.id === 2)?.order), JSON.stringify(reordered.filter((t) => [2, 3].includes(t.id)).map((t) => [t.id, t.order])));
@@ -603,7 +696,7 @@ try {
     return q?.tasks?.find((t) => t.title === "A task filed after the redesign") || null;
   }, { timeoutMs: 10_000, stepMs: 200, what: "the add route to file the task" });
   ok("the folded Add-task form still files a task", Boolean(added) && added.state === "queued", JSON.stringify({ id: added?.id, state: added?.state }));
-  const afterIds = await waitFor(async () => (await ids()).join() === [1, 3, added?.id, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the new row at the end of the queued bucket" });
+  const afterIds = await waitFor(async () => (await ids()).join() === [1, 8, 3, added?.id, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the new row at the end of the queued bucket" });
   ok("…and its row is painted in the queued bucket", afterIds, (await ids()).join(","));
 
   // ROW 877: the same form files the row AND its stage in one act. The pipeline picker is empty until the form is
@@ -659,12 +752,24 @@ try {
     liveBrowser = null;
   }
   if (panel) await panel.stop();
+  if (stub) {
+    // The events stream is held open for the run's life, so the sockets are cut before the server is closed: a
+    // `close()` that only stops listening would leave this process alive holding them.
+    try {
+      stub.closeAllConnections?.();
+      stub.close();
+    } catch {
+      /* already down */
+    }
+    stub = null;
+  }
   clearTimeout(watchdog);
 }
 
 console.log("\n== summary ==");
 console.log(`${checks} checks, ${failures} failed`);
-console.log("WHAT WAS DRIVEN: a real panel process over its own data directory and a seeded seven-row queue (one of them a");
+console.log("WHAT WAS DRIVEN: a real panel process over its own data directory, a stub gateway holding one run LIVE, and a");
+console.log("seeded eight-row queue (one of them a");
 console.log("closed notice the panel filed itself), then headless Chromium on the real float: the closed explainer and add form,");
 console.log("its lead and five labelled lines (each at most two lines, every old fact kept), the Pipeline button landing Settings");
 console.log("on its own tab from closed AND from another tab, the counts' hover text, one head line per row with its state word");
