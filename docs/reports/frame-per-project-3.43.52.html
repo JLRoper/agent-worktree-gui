@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>A rebuild is not a moved board: renderAll's per-project bookkeeping and the frame after a rebuild, 3.43.52</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num,th.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.b{ border-left:2px solid var(--rule); }
+  th.b{ border-left:2px solid var(--rule); }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .small{ font-size:12.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A rebuild is not a moved board</h1>
+<p class="sub">agent-worktree-gui 3.43.52. Before: branch <code>20261222_0502_KEY-741984_repaintBookkeeping</code> at commit <code>31ea9baa</code>. After: the same tree at commit <code>a1b43c6e</code>, which is the change this page measures (queue row 1398). One sandbox panel on <code>127.0.0.1:7391</code> serving a copy of the reader's store, 132 projects, 653 worktrees, 691 to 692 rows in the frame, 80 job cards, viewport 1440x900, every project open. Instruments: <code>tools/measure-render-ledger.mjs</code> (the repaint's seams), <code>tools/measure-frame-apply.mjs</code> (new: one full frame, per project).</p>
+
+<div class="cards">
+  <div class="card"><b>2,826.8 &rarr; 1,582.7 ms</b><span>renderAll, 132 projects open</span></div>
+  <div class="card"><b>499.0 &rarr; 183.1 ms</b><span>the frame that follows a rebuild</span></div>
+  <div class="card"><b>132 &rarr; 5</b><span>projects repainted by that frame</span></div>
+  <div class="card"><b>502.3 &rarr; 0 ms</b><span>refreshChips, per project, in a repaint</span></div>
+  <div class="card"><b>423.2 &rarr; 0 ms</b><span>natural-column measure, per project, in a repaint</span></div>
+  <div class="card"><b>1 chip</b><span>a moved fact still repaints its own chip</span></div>
+</div>
+
+<h2>1. The verdict, in one paragraph</h2>
+<p>Queue row 1398 measured two costs on 3.43.36: renderAll at 1,714 ms with 1,055 ms of per-project bookkeeping outside the row build, and a full frame that spent 226 ms refreshing every project's chips for a frame that moved one. Both are reproduced here on today's base and both are cut. A repaint now builds its rows and nothing else per project: the chip strip is no longer re-derived from markup the section was just built with (502.3 ms), a rebuilt table re-applies its column plan instead of measuring a clone of itself (423.2 ms of natural measurement, and 1,110.8 to 704.3 ms for <code>fitColumns</code> as a whole), and the row-chip popups are swept once per project rather than once per project for the whole board (124.1 to 78.7 ms). The frame half was the same defect one level up: the skip key existed (<code>projectFrameSig</code>, rows 1352) but only the frame path ever wrote it, so a board that had just been rebuilt carried no stamps and the very next frame repainted all 132 projects. The paint stamps it now. RenderAll's total falls <b>44 percent</b>, the frame after a rebuild falls <b>63 percent</b> and paints <b>5 projects instead of 132</b>, and a frame that moves nothing paints nothing while a frame that moves one project paints exactly one, chip included.</p>
+
+<h2>2. renderAll: the total, and the slice that was bookkeeping</h2>
+<p>Four rounds each, the last three quoted, on the same board, back to back, one arm stashed and the other restored. The wrappers count calls and time only <code>renderProjectRows</code> and <code>refreshChips</code>, so their own overhead stays off the per-project numbers.</p>
+<table>
+  <tr><th>round</th><th class="num">before: renderAll</th><th class="num b">after: renderAll</th><th class="num">before: renderProjectRows</th><th class="num b">after: renderProjectRows</th><th class="num">before: refreshChips</th><th class="num b">after</th></tr>
+  <tr><td>2</td><td class="num">2,820.6</td><td class="num b ok">1,353.0</td><td class="num">2,259.8</td><td class="num b">1,208.8</td><td class="num">475.4 (132 calls)</td><td class="num b ok">0 calls</td></tr>
+  <tr><td>3</td><td class="num">3,017.6</td><td class="num b ok">1,657.0</td><td class="num">2,363.6</td><td class="num b">1,487.0</td><td class="num">564.0 (132 calls)</td><td class="num b ok">0 calls</td></tr>
+  <tr><td>4</td><td class="num">2,826.8</td><td class="num b ok">1,582.7</td><td class="num">2,237.0</td><td class="num b">1,415.3</td><td class="num">502.3 (132 calls)</td><td class="num b ok">0 calls</td></tr>
+  <tr><td>median</td><td class="num">2,826.8</td><td class="num b ok">1,582.7</td><td class="num">2,259.8</td><td class="num b">1,415.3</td><td class="num">502.3</td><td class="num b ok">0</td></tr>
+</table>
+<p class="small">Board, as each arm saw it: 26,129 nodes before, 26,798 after; 132 projects and 17 rows in the DOM in both. The after arm's node count is higher because the sandbox's own scans had added rows between the two runs.</p>
+
+<p>The bookkeeping slice, named seam by seam, from a wrapped ledger on the same board shape (132 projects, every one open). A wrapper prices a call INCLUSIVE and the rows nest, so each line is read inside its parent and the lines are not added together.</p>
+<table>
+  <tr><th>seam</th><th class="num">before</th><th class="num b">after</th><th>what it is</th></tr>
+  <tr><td><code>renderProjectRows</code></td><td class="num">2,010.0 ms x132</td><td class="num b">1,449.8 ms x132</td><td><code>public/board/row-order.js:825</code>, one project's tbody, the row build included</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>fitColumns</code></td><td class="num">1,110.8 ms x132</td><td class="num b ok">704.3 ms x132</td><td><code>public/board/columns.js:374</code>, one project's column plan</td></tr>
+  <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;<code>naturalColumnWidths</code></td><td class="num">423.2 ms x132</td><td class="num b ok">not called</td><td><code>columns.js:99</code>: a clone of the table, inserted and read cell by cell</td></tr>
+  <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;<code>fitTarget</code> / <code>applyStickOffset</code></td><td class="num">322.8 + 341.7</td><td class="num b">337.9 + 346.5</td><td>the room a table has, and where its header pins: still read per table, unchanged</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>refreshChips</code></td><td class="num">414.5 ms x132</td><td class="num b ok">not called</td><td><code>public/board/project-order.js:672</code>, the strip and the seven head-line chips</td></tr>
+  <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;<code>projectNode</code></td><td class="num">367.0 ms x1,452</td><td class="num b ok">122.4 ms x264</td><td><code>public/dom.js:202</code>: one attribute lookup per chip, eleven per project</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>paintRowChipPops</code></td><td class="num">124.1 ms x264</td><td class="num b ok">78.7 ms x132</td><td><code>public/board-scaffold.js:4089</code>, the two body-level chips' popups</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>refreshTopToggle</code></td><td class="num">65.5 ms x132</td><td class="num b">79.3 ms x132</td><td><code>public/charts.js:220</code>: kept, it BUILDS the chart's arrow in an empty legend slot</td></tr>
+  <tr><td>&nbsp;&nbsp;<code>paintFocusSection</code></td><td class="num">61.9 ms x132</td><td class="num b">58.4 ms x132</td><td>kept: focus mode is decided per section</td></tr>
+  <tr><td>the stamp (new)</td><td class="num">0</td><td class="num b warn">32.4 ms x132</td><td><code>projectFrameSig</code> once per painted section, 0.25 ms a project; five runs 29.2 to 35.0</td></tr>
+</table>
+<p>So the 1,244 ms the repaint lost is: 502.3 of chip refresh, 423.2 of clone measurement, 45.4 of a duplicated popup sweep, plus the strip rebuild inside <code>refreshChips</code> that no longer happens at all. The stamp costs 32.4 ms back, and it buys the next section of this page.</p>
+
+<h3>What each cut is, in the code</h3>
+<ul>
+  <li><b>No chip refresh after a rebuild</b> (<code>public/app.js</code>, renderAll's per-project loop). <code>projectSection</code> builds the strip from <code>chipsHtml</code> and the second head line from <code>projectChipLineHtml</code> from the same state a statement earlier, and every refresh function is a signature compare against markup it would write identically (<code>refreshRulesChip</code>, <code>refreshBoardChip</code> and the rest at <code>public/board-scaffold.js:1980</code> and below). The two things the markup does NOT carry are done once: the chart's arrow, into the legend's empty <code>data-age-slot</code>, and one <code>loadBugCounts</code> for the board, whose answer repaints every bug chip itself.</li>
+  <li><b>The column plan keyed by project</b> (<code>public/board/columns.js</code>, <code>columnPlans</code>). A rebuild replaces every table node, and the existing signature cache is a <code>WeakMap</code> keyed on that node, so a rebuilt table always looked new and always measured. The plan is now a fact about the project's rows, room, column set and hand-set widths, so a rebuilt table that equals the last one re-applies the widths. <code>fitAllColumns</code> clears the map, which is what a resize, a zoom, a hidden column and a drag all call.</li>
+  <li><b>The popup sweep, scoped</b> (<code>public/board/project-order.js:696</code>). <code>paintRowChipPops(name)</code> still closes every popup whose row is gone, but only re-anchors the project that was just repainted, instead of re-placing every project's open card once per project.</li>
+</ul>
+
+<h2>3. The frame: the skip key, and what it costs</h2>
+<p><code>tools/measure-frame-apply.mjs</code> drives the door a resync no longer uses. Since row 1343 a resync is a DELTA, so the ledger's <code>applySnapshot</code> is the delta door and the full-frame door is never exercised; this tool fetches <code>/api/state</code>, applies it through the page's own <code>applySnapshot</code>, and records every project the page repaints (on <code>refreshChips</code> and <code>renderProjectRows</code> themselves, with their arguments) and every node the apply adds, removes or rewrites (a <code>MutationObserver</code>).</p>
+<p><b>The skip key is <code>projectFrameSig</code></b> (<code>public/board/row-order.js:1043</code>), stored on the section as <code>section._frameSig</code>: the project's own fields except <code>worktrees</code>, the fold the section is drawn with, the review and focus modes, the drawn row keys in their drawn order, and each drawn row's <code>rowDetailSig</code>. It is the page's existing rule for "two sections want the same node", so a field that moves on its own clock is not a repaint.</p>
+<p>What was wrong was not the key but who wrote it. <code>paintProjectFromFrame</code> wrote it after a frame-painted section; <code>renderAll</code> wrote nothing. A rebuilt board therefore had 132 sections with no stamp, and <code>paintProjectFromFrame</code>'s answer for a missing stamp is the old path: paint. Measured on the base, with a rebuild immediately followed by the frame the panel serves next:</p>
+<table>
+  <tr><th>arm</th><th class="num">before</th><th class="num b">after</th><th>what it means</th></tr>
+  <tr><td>the frame after a rebuild</td><td class="num bad">499.0 ms, 132 of 132 projects painted</td><td class="num b ok">183.1 ms, 5 of 132 painted</td><td>the 5 are rows the sandbox's own scans moved while the rebuild ran; the frame really did move them</td></tr>
+  <tr><td>the same frame again</td><td class="num">80.7 ms, 2 painted</td><td class="num b ok">72.7 ms, 0 painted</td><td>a board that has caught up paints nothing</td></tr>
+  <tr><td>a frame that moves ONE project</td><td class="num">78.3 ms, 1 painted</td><td class="num b">83.2 ms, 1 painted</td><td>unchanged by design: one project in, one project out</td></tr>
+  <tr><td>a full frame with its 80 job cards</td><td class="num">156.6 ms</td><td class="num b warn">210.1 ms</td><td>the cards' own cost (<code>renderJobs</code>), not per project, and not this row's slice; the two runs are 10 minutes apart on a busier board</td></tr>
+</table>
+<p>The before arm's first line is the row's 226 ms reproduced at today's board size: 499.0 ms, 132 chip strips, 132 tbody rebuilds, 132 column measures and 0 replaced nodes for a frame that moved five. After the change it paints the five.</p>
+
+<h3>The chip whose fact DID change still repaints</h3>
+<p>Driven on the same board: one project's <code>board.live</code> is given a claim that did not exist, the frame is applied, and the chip is read back in the same task (a live frame would revert the claim within a second, which is why the first version of this proof read "board: 0" twice).</p>
+<table>
+  <tr><th>project</th><th>before</th><th class="num b">after</th></tr>
+  <tr><td><code>sales-citdev-POC-build-1</code> (moved)</td><td><code>board: 0</code>, title "board: no live entries (0 stale)"</td><td class="num b ok"><code>board: 1</code>, title "board: 1 claim in this repo's .agentboard name a PID that is alive right now"</td></tr>
+  <tr><td><code>ai-development-factory</code> (untouched)</td><td><code>board: 0</code></td><td class="num b"><code>board: 0</code>, byte-identical markup</td></tr>
+</table>
+<p>The same apply painted five projects (the injected one plus the four the scans had moved), one <code>refreshChips</code> and one <code>renderProjectRows</code> each, and nothing else. A stamp that stopped a moved chip from repainting would fail this page's own arm.</p>
+
+<h2>4. What is left, and what it belongs to</h2>
+<table>
+  <tr><th>what is left</th><th class="num">cost</th><th>why it is not in this row</th></tr>
+  <tr><td><code>fitTarget</code> and <code>applyStickOffset</code>, per table per repaint</td><td class="num">337.9 + 346.5 ms</td><td>they are layout READS whose answers are per table (the room a table has, where its header pins). Batching them into one frame is a read/write reorder of <code>renderProjectRows</code>, not a memo, and it deserves its own card</td></tr>
+  <tr><td>the signature sweep on every frame</td><td class="num">29.2 to 35.0 ms for 132 projects</td><td>one string a project is the price of not painting it. It is <code>chartDrawOrder</code> that is O(all rows) per project; a rows-by-project index built once per frame is the next 20 ms and a second card's worth of risk</td></tr>
+  <tr><td>the job cards on a full frame</td><td class="num">156 to 210 ms</td><td><code>renderJobs</code> over 80 cards, no per-project work in it</td></tr>
+  <tr><td><code>renderJobs</code> 3x in one repaint</td><td class="num">388.5 ms (round 2, earlier run)</td><td>a repaint calls it from three paths; it is the job list's own cost and no row carries it</td></tr>
+</table>
+
+<h2>5. Reproduce</h2>
+<pre>
+node -e "const c=require('./config.json'); c.port=7391; c.dataDir='&lt;scratch&gt;/store-a';
+  c.refreshSeconds=60; c.worktreeSeconds=20; c.fetchSeconds=86400; c.spawnEnabled=false; c.autoCleanup=false;
+  console.log(JSON.stringify(c))" &gt; &lt;scratch&gt;/panel-a.json
+PANEL_CONFIG=&lt;scratch&gt;/panel-a.json node server.js &amp;
+
+node tools/measure-render-ledger.mjs --base http://127.0.0.1:7391 --viewport 1440x900 --out &lt;scratch&gt;/ledger.json
+node tools/measure-frame-apply.mjs  --base http://127.0.0.1:7391 --viewport 1440x900 --out &lt;scratch&gt;/apply.json
+</pre>
+<p class="small"><code>&lt;scratch&gt;/store-a/state</code> is a copy of the reader's state directory with <code>snapshot-cache.json</code> removed, its assistant queues emptied and <code>worktree-removals.json</code> deleted, so the sandbox cannot cut or remove anything on the real fleet. The before arm is the same tree with the four public files reverted (<code>git stash push -- public/app.js public/board/row-order.js public/board/columns.js public/board/project-order.js</code>), measured minutes apart on the same store.</p>
+
+<h2>6. What is honest about these numbers</h2>
+<ul>
+  <li><b>One box, one sandbox, and it was not quiet.</b> The store's own cadence scanned 132 projects every 20 s while every arm ran, which is why the "moved" counts differ between arms (5 in one, 2 in another) and why a repaint's total moves 10 to 20 percent between rounds. The before and after arms were taken back to back for the repaint (section 2) and 10 minutes apart for the frame (section 3); the census of each is quoted on the row it belongs to.</li>
+  <li><b>A wrapped call is not free.</b> The ledger's per-seam table prices nested functions, and a function called 100,000 times picks up more instrumentation overhead than its work: <code>stableStringify</code> reads 162.2 ms over 100,588 calls there, while the same sweep timed unwrapped, 132 signatures, is 29.2 to 35.0 ms. That is why the stamp is quoted from the unwrapped measurement and not from the ledger row.</li>
+  <li><b>The 226 ms of the original row is a smaller board.</b> 3.43.36's sandbox had 131 projects and 886 rows; this one has 132 and 692. The apply's per-project cost is quoted per project where it can be, and the totals carry the census.</li>
+  <li><b>No full suite was run for this page.</b> The gates that ran are <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>, the project's recorded fast and verify gates.</li>
+</ul>
+
+<footer>
+Measured on agent-worktree-gui 3.43.52 at commits <code>31ea9baa</code> (before) and <code>a1b43c6e</code> (after) on 2026-12-22, on 127.0.0.1:7391 (sandbox, own data directory copied from the live store), at 1440x900. The instrument this page adds is <code>tools/measure-frame-apply.mjs</code>; the repaint's own ledger is <code>tools/measure-render-ledger.mjs</code>, unchanged. No product file READ by the measurement was changed by it, the reader's own panel and store were never pointed at, and the sandbox's container was stopped when the run ended.
+</footer>
+
+</main>
+</body>
+</html>
