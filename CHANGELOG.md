@@ -4,16 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.90 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.91 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1346 releases from v0.1.0 (2026-10-20) to v3.43.90 (2026-12-22), 4663 commits between the tags. Every release is anchored by an
+1347 releases from v0.1.0 (2026-10-20) to v3.43.91 (2026-12-22), 4667 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.91 — 2026-12-22 · 4 commits
+
+[`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d) · [compare v3.43.90...v3.43.91](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.90...v3.43.91)
+
+### Docs & tests
+
+- docs: render the changelog - 1346 releases ([`ae484f6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae484f62be70d7485a3aaaf8aff218fe0ebbbe46))
+- test(row 1449): date the scan-cache fixture's commits an hour apart ([`e07709b`](https://github.com/JLRoper/agent-worktree-gui/commit/e07709b5d81afa7b8b9c135fb52a58b0fa1c3325))
+- docs(row 1449): the report names the date flake, the pinned fixture dates and the 20-run proof ([`2c96d53`](https://github.com/JLRoper/agent-worktree-gui/commit/2c96d53382ffe0d05c7c8d1c976f3f7a0dc8a22b))
+
+### Other
+
+- chore: 3.43.91 - the version this landing carries ([`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d))
 
 ## v3.43.90 — 2026-12-22 · 3 commits
 
