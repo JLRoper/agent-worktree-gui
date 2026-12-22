@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The row window's trigger is the wrong scroller (queue row 1366)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1040px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  code,kbd{ font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--sunk); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  table{ border-collapse:collapse; width:100%; margin:8px 0 4px; font-size:14px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; }
+  td.num{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .verdict{ border-left:3px solid var(--bad); background:#1d1618; padding:12px 16px; border-radius:6px; }
+  .ok{ border-left:3px solid var(--ok); background:#141d18; padding:12px 16px; border-radius:6px; }
+  .note{ color:var(--muted); font-size:13px; }
+  .bad{ color:var(--bad); } .good{ color:var(--ok); } .warn{ color:var(--warn); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The row window's trigger is the wrong scroller</h1>
+<p class="sub">agent-worktree-gui, measured at tree <code>4bec7400</code> (3.43.14) against base <code>origin/main ae377e60</code>.
+Queue row 1366, measured 2026-12-22 on a panel booted from a copy of the live store: 132 projects, 443 worktrees, version 3.43.14.
+This page is frozen at that tree. A later main is a new report.</p>
+
+<h2>The mechanism, with its line</h2>
+<div class="verdict">
+<p><strong>Of the three candidates, it is the wrong-element one, but the wrong element is the one the sweep LISTENS to, not the one the band is READ from.</strong>
+The band's source was fixed by row 1364 (<code>public/board/row-window.js:121</code> <code>rowWindowPort</code>, <code>:146</code> <code>rowWindowBand</code>);
+the trigger was not. <code>public/board/row-window.js:484</code> binds the sweep to the window's own scroll and to nothing else:</p>
+<pre>484:  window.addEventListener("scroll", scheduleRowWindowSweep, { passive: true });</pre>
+<p>A <code>scroll</code> event from a nested scrollport does not reach a non-capture listener on <code>window</code>.
+The board's folder list (<code>#projects &gt; .root-group &gt; .root-body</code>) is exactly such a scrollport, so scrolling it schedules no frame, and
+<code>scheduleRowWindowSweep</code> (<code>:458-473</code>) is the only place a frame re-reads the band (<code>:468</code>) and calls
+<code>applyRowWindow</code> (<code>:471</code>). The drawn slice therefore stays where the previous scroll position put it, and the rows the pane now
+shows are drawn by nothing.</p>
+</div>
+
+<h2>What the numbers say</h2>
+<p><code>tools/verify-row-window-band.mjs --panel &lt;url&gt; --min-rows 400 --arm branch</code>, exit 0, PASS. 132 tables. Band reads are
+counted in the page by wrapping <code>rowWindowBand</code> and <code>applyRowWindow</code> immediately before each scroll; the counter is reset per case.</p>
+<table>
+<thead><tr><th>case</th><th>page scrollY</th><th>rows drawn</th><th>pane scrollTop before -&gt; after</th><th>band reads</th><th>applyRowWindow</th></tr></thead>
+<tbody>
+<tr><td>page@0</td><td class="num">0</td><td class="num">15</td><td class="num">-</td><td class="num">-</td><td class="num">-</td></tr>
+<tr><td>page@600</td><td class="num">600</td><td class="num">26</td><td class="num">-</td><td class="num">-</td><td class="num">-</td></tr>
+<tr><td>page@middle</td><td class="num">24306</td><td class="num">22</td><td class="num">-</td><td class="num">-</td><td class="num">-</td></tr>
+<tr><td>w2-first-card</td><td class="num">458</td><td class="num">23 of 70</td><td class="num">-</td><td class="num">-</td><td class="num">-</td></tr>
+<tr><td>rail-focused</td><td class="num">458</td><td class="num">23</td><td class="num">-</td><td class="num">-</td><td class="num">-</td></tr>
+<tr><td>pane@top</td><td class="num">0</td><td class="num">10</td><td class="num">0 -&gt; 0 of 57451</td><td class="num bad">0</td><td class="num bad">0</td></tr>
+<tr><td>pane@middle</td><td class="num">0</td><td class="num">10</td><td class="num">0 -&gt; 28726 of 57451</td><td class="num bad">0</td><td class="num bad">0</td></tr>
+<tr><td>pane@bottom</td><td class="num">0</td><td class="num">10</td><td class="num">28726 -&gt; 57451</td><td class="num bad">0</td><td class="num bad">0</td></tr>
+<tr><td>control: window +1 px</td><td class="num">458 -&gt; 459</td><td class="num">23</td><td class="num">-</td><td class="num good">1</td><td class="num good">132</td></tr>
+</tbody>
+</table>
+
+<h3>Reading the pane rows</h3>
+<p>The pane is <code>#projects &gt; .root-group &gt; .root-body</code>, <code>overflow-y: auto</code>, <code>clientHeight 136</code>, <code>scrollHeight 57587</code>.
+Its own <code>scrollTop</code> moved 28,726 px and then 28,725 px more. After both, the drawn slice was byte for byte the one at the top:
+<code>oauth2-multi 0..9/70</code> and <code>hermes-agent 0..1/1</code>, 10 rows out of a 57,451 px scroller. The frame that should have followed those
+two scrolls read the band 0 times and called <code>applyRowWindow</code> 0 times.</p>
+<p>The control is the same board one pixel of <em>window</em> scroll later: the band read once and all 132 tables were re-applied. So the probe works and
+the missing frame is the pane's, not the instrument's.</p>
+
+<h2>The other two candidates, ruled out</h2>
+<p><strong>A scroller reporting zero height before layout.</strong> <code>rowWindowPort</code> accepts a box only when it declares a scroller, has
+<code>clientHeight &gt; 0</code> and <code>scrollHeight &gt; clientHeight + 1</code> (<code>public/board/row-window.js:132-134</code>), and
+<code>rowWindowBand</code> falls back to the page band when the height is not positive (<code>:150-155</code>). A zero-height scroller is never the band's
+source, so it cannot produce a stale slice. The pane case below read <code>clientHeight 136</code>, not zero.</p>
+<p><strong>A wider rail pushing the card's table body out of the clip.</strong> The rail case opened the agents pane, put the focus inside it and moved its
+own scrollers: the board drew the same 23 rows and the same keys as before the rail opened (<code>railSameKeys true</code>), and the sliver case's tables
+keep their full card height through the spacer rows, so a table body is not clipped away by the rail.</p>
+
+<h2>What this does and does not prove</h2>
+<div class="ok">
+<p><strong>Proven:</strong> a scroll of the board's own pane leaves the row window stale, with the line named (<code>row-window.js:484</code>) and the
+frame counts as evidence. That is a real defect, and this card does not fix it.</p>
+</div>
+<p><strong>Not rendered:</strong> on this board, at the sliver layout the pane's 136 px box did not contain a project table's header at its top or middle
+offset, so the run could not paint the reader's exact "header and no rows" frame; only one empty project's header (0 of 0 rows) met the pane's box at
+the bottom. The reader's card geometry is what a follow-up reproduction has to drive, and the measurement above says what to expect when it does: the
+slice will not move unless something asks for a frame for that scrollport.</p>
+
+<h2>Reproduction path</h2>
+<pre># 1. a panel on a COPY of the live store (never the reader's own state):
+#    dataDir = a copy of the panel's state folder, scanRoots = the live roots, fetchSeconds -1,
+#    assistant disabled. The run's own launcher lives beside its scratch dir and is not committed;
+#    it prints the panel's base URL when the board is up.
+# 2. the proof, against that panel (replace BASE and SCRATCH with the run's own):
+node tools/verify-row-window-band.mjs --panel BASE --min-rows 400 --arm branch \
+  --workdir SCRATCH/rwb --json SCRATCH/row-window-band.json
+# 3. the assertion, by hand, in the page
+#    const body = document.querySelector("#projects > .root-group > .root-body");
+#    body.scrollTop = 28726;            # the pane moves
+#    # no window scroll event fires: rowWindowBand and applyRowWindow stay at 0 calls</pre>
+<p class="note">The ledger this page quotes is <code>row-window-band.json</code>, written by the run above. Both arms carry the same
+<code>row-window.js</code> in this tree (the tool prints that warning), so the run measures the shipped 3.43.14 build once and the arm split proves
+nothing but itself: this card has no product change, by design.</p>
+
+<h2>The follow-up this page files</h2>
+<p><strong>The sweep is bound to the window's scroll, not to the scrollport the band is read from.</strong> The fix is one listener on the scrollport
+<code>rowWindowPort</code> resolves (plus the document-capture path for scroll events that do not bubble), not a change to the band's arithmetic, and it
+belongs to its own row with the reader's card geometry as its reproduction. Named here, not fixed here.</p>
+
+</main>
+</body>
+</html>

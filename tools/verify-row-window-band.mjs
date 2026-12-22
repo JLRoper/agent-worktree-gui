@@ -5,6 +5,9 @@
 //   node tools/verify-row-window-band.mjs --arm branch           # one arm
 //   node tools/verify-row-window-band.mjs --base origin/main     # the build to compare against
 //   node tools/verify-row-window-band.mjs --json out.json        # keep the ledger
+//   node tools/verify-row-window-band.mjs --panel http://127.0.0.1:7391 --min-rows 200
+//                                                                # the real board on an already-running
+//                                                                # panel (a live store copy), no fixture
 //
 // WHY. Queue row 1364. The reader reported a project card that painted its table header and no rows at all with two
 // panes side by side and the focus in the agents pane. The band the row window slices with was a property of the
@@ -48,6 +51,8 @@ const PROJECTS = Number(opt("--projects", 4));
 const ROWS = Number(opt("--rows", 100));
 const BASE = opt("--base", "origin/main");
 const ONLY = opt("--arm", "");
+const PANEL = opt("--panel", "");
+const MIN_ROWS = Number(opt("--min-rows", PROJECTS * (ROWS + 1)));
 const WORKDIR = path.resolve(opt("--workdir", path.join(process.env.TEMP || "/tmp", "wag-row-window-band")));
 const JSON_OUT = opt("--json", "");
 const KEEP = flag("--keep");
@@ -153,6 +158,7 @@ function readCase() {
       above: Math.round(start * rowH),
       below: Math.round((total - end) * rowH),
       headerInBox: headRect ? Math.round(headRect.height) > 0 && headRect.bottom > portRect.top && headRect.top < portRect.top + portH : false,
+      boxVisible: portRect.top < Number(window.innerHeight) && portRect.top + portH > 0,
       headerTop: headRect ? Math.round(headRect.top) : null,
       boxTop: Math.round(portRect.top),
       boxH: Math.round(portH),
@@ -166,22 +172,39 @@ function readCase() {
 }
 
 // One case's verdict, from its own numbers.
-function judge(c, label) {
+function judge(c, label, note = "") {
   const bad = [];
   for (const t of c.tables) {
     if (!t.headerInBox) continue;
-    if (t.drawn === 0) bad.push(`${label}: ${t.project}'s header is at ${t.headerTop} inside the box ${t.boxTop}..${t.boxTop + t.boxH} and it drew 0 of ${t.total} rows`);
-    if (t.firstVisible <= t.lastVisible && !(t.start <= t.firstVisible && t.end > t.lastVisible)) {
-      bad.push(`${label}: ${t.project} shows rows ${t.firstVisible}..${t.lastVisible} in the box and drew ${t.start}..${t.end}`);
+    // A table whose box is off the viewport cannot be judged: its header may be "inside" a box the reader cannot see.
+    if (t.boxVisible === false) continue;
+    // An empty project legitimately draws 0 of 0.
+    if (t.drawn === 0 && t.total > 0) bad.push(`${label}: ${t.project}'s header is at ${t.headerTop} inside the box ${t.boxTop}..${t.boxTop + t.boxH} and it drew 0 of ${t.total} rows${note}`);
+    if (t.total > 0 && t.firstVisible <= t.lastVisible && !(t.start <= t.firstVisible && t.end > t.lastVisible)) {
+      bad.push(`${label}: ${t.project} shows rows ${t.firstVisible}..${t.lastVisible} in the box and drew ${t.start}..${t.end}${note}`);
     }
-    if (t.total > 40 && t.drawn >= t.total) bad.push(`${label}: ${t.project} drew all ${t.total} rows - the window is off`);
+    if (t.total > 40 && t.drawn >= t.total) bad.push(`${label}: ${t.project} drew all ${t.total} rows - the window is off${note}`);
   }
   return bad;
 }
 
 // ---- main ------------------------------------------------------------------------------------------------------
-const fixture = buildFixture(path.join(WORKDIR, "fixture"), PROJECTS, ROWS);
-console.log(fixture.built ? `fixture: ${PROJECTS} projects x ${ROWS} worktrees built in ${Math.round(fixture.buildMs / 1000)} s` : `fixture: ${PROJECTS} projects x ${ROWS} worktrees, reused`);
+let fixture;
+let panel;
+const runDir = path.join(WORKDIR, "panel");
+mkdirSync(path.join(runDir, "logs"), { recursive: true });
+if (PANEL) {
+  // THE REAL BOARD, NOT A FIXTURE (queue row 1366). The row that wrote this tool never ran it, and a fixture board
+  // is not the board the reader photographed. `--panel` drives a panel that is already up (this run used a copy of
+  // the live store), so the same four cases run over the reader's own 132 projects and their real rows. Nothing is
+  // started and nothing is written: the page is read-only and every POST that could send, queue or steer is held.
+  fixture = { live: true, repos: null, repo: null };
+  panel = { base: PANEL.replace(/\/$/, "") };
+  console.log(`fixture: none - driving the live board at ${panel.base}`);
+} else {
+  fixture = buildFixture(path.join(WORKDIR, "fixture"), PROJECTS, ROWS);
+  console.log(fixture.built ? `fixture: ${PROJECTS} projects x ${ROWS} worktrees built in ${Math.round(fixture.buildMs / 1000)} s` : `fixture: ${PROJECTS} projects x ${ROWS} worktrees, reused`);
+}
 
 const arms = {};
 for (const name of ONLY ? [ONLY] : ["base", "branch"]) arms[name] = armFiles(name);
@@ -191,39 +214,39 @@ const touched = [...new Set([...changed, ...dirty])];
 const missing = CLIENT_FILES.filter((rel) => !touched.includes(rel));
 if (missing.length) console.log(`WARNING  the tree does not differ from ${BASE} in ${missing.join(", ")} - an arm cannot differ there`);
 
-const runDir = path.join(WORKDIR, "panel");
-mkdirSync(path.join(runDir, "logs"), { recursive: true });
-const { startPanel } = await import(pathToFileURL(path.join(ROOT, "tools/panel-testkit.mjs")).href);
+if (!PANEL) {
+  const { startPanel } = await import(pathToFileURL(path.join(ROOT, "tools/panel-testkit.mjs")).href);
+  panel = await startPanel({
+    dir: runDir,
+    keep: KEEP,
+    root: ROOT,
+    config: {
+      scanRoots: [fixture.repos],
+      threads: 2,
+      worktreeSeconds: 3600,
+      liveSeconds: 3600,
+      midSeconds: 3600,
+      dormantSeconds: 3600,
+      slowSeconds: 3600,
+      registrySeconds: 3600,
+      refreshSeconds: 3600,
+      fetchSeconds: -1,
+      assistant: { enabled: false },
+      dataDir: path.join(runDir, "data"),
+      scratchDir: path.join(runDir, "scratch"),
+      assistantsFile: path.join(runDir, "logs", "assistants.json"),
+      defaultCwd: fixture.repo,
+      remoteBranchPolicy: "local-only",
+    },
+  });
+}
 const { withBrowser } = await import(pathToFileURL(path.join(ROOT, "tools/browser.mjs")).href);
-const panel = await startPanel({
-  dir: runDir,
-  keep: KEEP,
-  root: ROOT,
-  config: {
-    scanRoots: [fixture.repos],
-    threads: 2,
-    worktreeSeconds: 3600,
-    liveSeconds: 3600,
-    midSeconds: 3600,
-    dormantSeconds: 3600,
-    slowSeconds: 3600,
-    registrySeconds: 3600,
-    refreshSeconds: 3600,
-    fetchSeconds: -1,
-    assistant: { enabled: false },
-    dataDir: path.join(runDir, "data"),
-    scratchDir: path.join(runDir, "scratch"),
-    assistantsFile: path.join(runDir, "logs", "assistants.json"),
-    defaultCwd: fixture.repo,
-    remoteBranchPolicy: "local-only",
-  },
-});
 const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 const head = gitOut(["rev-parse", "--short=8", "HEAD"]);
 const baseSha = gitOut(["rev-parse", "--short=8", BASE]);
-const result = { at: new Date().toISOString(), version, head, base: { ref: BASE, sha: baseSha }, fixture: { projects: PROJECTS, worktreesPerProject: ROWS, rows: PROJECTS * (ROWS + 1) }, viewport: VIEWPORT, sliver: SLIVER, arms: {}, failures: [], errors: [] };
+const result = { at: new Date().toISOString(), version, head, base: { ref: BASE, sha: baseSha }, fixture: PANEL ? { live: true, panel: panel.base } : { projects: PROJECTS, worktreesPerProject: ROWS, rows: PROJECTS * (ROWS + 1) }, viewport: VIEWPORT, sliver: SLIVER, arms: {}, failures: [], errors: [] };
 console.log(`panel: ${panel.base}  tree ${head}  base ${BASE} ${baseSha}  version ${version}`);
-console.log(`board: ${PROJECTS} projects x ${ROWS} worktrees = ${result.fixture.rows} rows`);
+console.log(`board: ${PANEL ? `live board, at least ${MIN_ROWS} rows` : `${PROJECTS} projects x ${ROWS} worktrees = ${result.fixture.rows} rows`}`);
 
 async function runArm(page, arm) {
   for (const { rel, file } of arm.files) {
@@ -235,8 +258,8 @@ async function runArm(page, arm) {
   for (const p of ["**/api/agents/reply", "**/api/assistant/say", "**/api/jobs/steer", "**/api/held-replies", "**/api/agents"]) {
     await page.route(p, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "held by verify-row-window-band" }) }));
   }
-  await page.goto(panel.base + "/", { waitUntil: "domcontentloaded", timeout: 120_000 });
-  const wantRows = PROJECTS * (ROWS + 1);
+  await page.goto(panel.base + "/", { waitUntil: "domcontentloaded", timeout: 180_000 });
+  const wantRows = MIN_ROWS;
   await page.waitForFunction((want) => (typeof state !== "undefined" ? state.rows.size >= want : false), wantRows, { timeout: 420_000 });
   await page.evaluate(() => {
     for (const name of state.projects.keys()) if (!state.expandedProjects.has(name)) toggleProject(name);
@@ -326,6 +349,10 @@ await withBrowser(
       // P: the board's own scrollport - the 300 px layout, where each folder's list scrolls inside its own card.
       await page.setViewportSize(SLIVER).catch(() => {});
       await settle(page, 700);
+      // THE PANE MUST BE ON SCREEN FOR ITS OWN SCROLL TO BE THE CASE. At the sliver layout the board page still
+      // scrolls, and a folder list left above the viewport would be judged from its own negative rect.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page, 400);
       const pane = await page.evaluate(() => {
         const body = document.querySelector("#projects > .root-group > .root-body");
         if (!body) return { found: false };
@@ -333,21 +360,66 @@ await withBrowser(
         return { found: true, overflowY: cs.overflowY, clientH: body.clientHeight, scrollH: body.scrollHeight, scrollTop: body.scrollTop };
       });
       armOut.pane = pane;
+      const readPane = () => page.evaluate(() => {
+        const body = document.querySelector("#projects > .root-group > .root-body");
+        return body ? { scrollTop: Math.round(body.scrollTop), max: Math.round(body.scrollHeight - body.clientHeight) } : null;
+      });
+      // HOW OFTEN THE FRAME READS THE BAND (queue row 1366). The band is read once per scrollport per sweep frame
+      // (row-window.js:461-467), so a case whose scroll schedules no frame reads it zero times and leaves the drawn
+      // slice where the old scroll position put it. Counted, not inferred: rowWindowBand and applyRowWindow are
+      // classic-script globals and are wrapped in the page, and the counter is reset immediately before the scroll.
+      await page.evaluate(() => {
+        if (!window.__bandProbeWrapped) {
+          window.__bandProbeWrapped = true;
+          const band = window.rowWindowBand;
+          const apply = window.applyRowWindow;
+          window.rowWindowBand = function (...a) { window.__bandProbe.reads += 1; return band.apply(this, a); };
+          window.applyRowWindow = function (...a) { window.__bandProbe.applies += 1; return apply.apply(this, a); };
+        }
+      });
+      const probeReset = () => page.evaluate(() => {
+        window.__bandProbe = { reads: 0, applies: 0 };
+        return true;
+      });
+      const probeRead = () => page.evaluate(() => ({ reads: window.__bandProbe.reads, applies: window.__bandProbe.applies }));
       if (pane.found && pane.scrollH > pane.clientH + 1) {
         for (const [label, at] of [
           ["pane@top", 0],
           ["pane@middle", 0.5],
           ["pane@bottom", 1],
         ]) {
+          // THE PANE'S OWN SCROLL POSITION, BEFORE AND AFTER (queue row 1366). The case is a scroll of the rows'
+          // OWN scrollport, so the number that decides it is this element's scrollTop, not the window's.
+          const before = await readPane();
+          await probeReset();
           await page.evaluate((frac) => {
             const body = document.querySelector("#projects > .root-group > .root-body");
             body.scrollTop = Math.round(frac * (body.scrollHeight - body.clientHeight));
           }, at);
           await settle(page, 400);
+          const after = await readPane();
+          const counts = await probeRead();
           const c = await page.evaluate(readCase);
+          const moved = before && after ? after.scrollTop - before.scrollTop : 0;
+          c.paneScroll = { before: before && before.scrollTop, after: after && after.scrollTop, moved, max: after && after.max };
+          c.paneBand = counts;
+          const note = moved
+            ? ` after the pane's own scrollTop moved ${moved} px with the window still at ${c.scrollY}; that frame read the band ${counts.reads} times and ran applyRowWindow ${counts.applies} times (the sweep listens on the window only, public/board/row-window.js:484)`
+            : "";
           armOut.cases[label] = c;
-          result.failures.push(...judge(c, `${name} ${label}`));
+          result.failures.push(...judge(c, `${name} ${label}`, note));
         }
+        // THE CONTROL: the same board, one pixel of the WINDOW's scroll, in the layout where the window really
+        // scrolls. If this reads the band and the pane's scroll did not, the missing frame is the pane's, not the
+        // probe's. It runs after the viewport is restored, and it reports the scroll it actually got.
+        await page.setViewportSize(VIEWPORT).catch(() => {});
+        await settle(page, 700);
+        const windowBefore = await page.evaluate(() => Math.round(window.scrollY));
+        await probeReset();
+        await page.evaluate(() => window.scrollBy(0, 1));
+        await settle(page, 400);
+        const windowAfter = await page.evaluate(() => Math.round(window.scrollY));
+        armOut.paneControl = { label: "window@+1px", moved: windowAfter - windowBefore, ...(await probeRead()) };
       } else {
         result.errors.push(`${name}: the sliver layout has no folder scroller to drive (${JSON.stringify(pane)})`);
       }
@@ -368,8 +440,11 @@ for (const [name, a] of Object.entries(result.arms)) {
   console.log(`\n== ${name} (${a.served.tables} tables)`);
   for (const [label, c] of Object.entries(a.cases)) {
     const rows = c.tables.filter((t) => t.drawn > 0).map((t) => `${t.project} ${t.start}..${t.end}/${t.total} (${t.drawn})`).join(", ");
-    console.log(`  ${label.padEnd(16)} page@${String(c.scrollY).padEnd(6)} drawn ${String(c.drawnAll).padEnd(4)} box ${c.band ? `${c.band.top}..${c.band.bottom} via ${c.band.port}` : "-"}  ${rows || "no rows"}`);
+    const pane = c.paneScroll ? ` pane ${c.paneScroll.before}->${c.paneScroll.after} of ${c.paneScroll.max}` : "";
+    const reads = c.paneBand ? ` bandReads ${c.paneBand.reads} apply ${c.paneBand.applies}` : "";
+    console.log(`  ${label.padEnd(16)} page@${String(c.scrollY).padEnd(6)} drawn ${String(c.drawnAll).padEnd(4)} box ${c.band ? `${c.band.top}..${c.band.bottom} via ${c.band.port}` : "-"}${pane}${reads}  ${rows || "no rows"}`);
   }
+  if (a.paneControl) console.log(`  control ${a.paneControl.label}  windowMoved ${a.paneControl.moved}  bandReads ${a.paneControl.reads} apply ${a.paneControl.applies}`);
   if (a.w2) console.log(`  W2 first card     ${a.w2.project}: ${a.w2.drawn} of ${a.w2.total} rows drawn (rowH ${n(a.w2.rowH)})`);
   if (a.rail) console.log(`  rail              hidden=${a.rail.hidden} focusInside=${a.rail.focusInside} scrollers moved=${a.rail.scrolled}`);
   if (a.pane) console.log(`  pane              ${JSON.stringify(a.pane)}`);
