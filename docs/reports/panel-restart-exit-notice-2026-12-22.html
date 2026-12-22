@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The panel restart's exit notice: the load-only red in test:full (row 1424)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1160px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The panel restart's exit notice: the load-only red in test:full</h1>
+<p class="sub">agent-worktree-gui, queue row 1424, measured on <b>3.43.64</b> in the turnover tree
+<code>20261222_0817_KEY-741984_panelRestartLoad</code>, cut at <code>c9f37420</code>. Every number below was taken
+in this run on this host; the one I could not take is named as such.</p>
+
+<div class="cards">
+  <div class="card"><b>6 of 48</b><span>red at 6-way concurrency on the old code (12.5%)</span></div>
+  <div class="card"><b>0 of 24</b><span>red alone on the same code</span></div>
+  <div class="card"><b>12 of 12</b><span>still red with the wait alone, old launcher</span></div>
+  <div class="card"><b>10 of 60</b><span>still red with the launcher alone, no wait</span></div>
+  <div class="card"><b>60 of 60</b><span>green with both halves</span></div>
+</div>
+
+<h2>1. The red this page is about</h2>
+
+<p>Row 1390's worker ran <code>test:full</code> for 76 minutes and got one red: panel-restart's case
+<i>a replacement that dies before it binds leaves a failed record naming its exit code and its stderr</i>
+(<code>test/panel-restart.test.js:452</code>). The same case passes alone, every time. That made it the second
+load-only red named that day, beside <code>test/absolute-paths.test.js</code>, and together they meant a full-suite
+red could not be read as either a regression or a flake.</p>
+
+<p>The case drives the real restart helper (<code>lib/panel-restart.cjs</code>) with a replacement that writes to
+stderr and exits 1 before it binds. It then asserts the handover record beside the pid file: state
+<code>failed</code>, <code>code: 1</code>, and a reason that reads
+<code>pid N exited (code 1) before it bound port P</code>. Under load, that last part is what came apart.</p>
+
+<h2>2. Reproduced under the suite's condition, not a bare run</h2>
+
+<p>The case was driven outside the test runner so it could be repeated cheaply, with the same argv and the same
+environment the case builds (<code>test/panel-restart.test.js:53-101</code>): a fresh temp folder, a port from
+<code>freePort()</code>, <code>HERMES_PANEL_RESTART_WAIT_MS=1200</code>,
+<code>HERMES_PANEL_RESTART_BIND_MS=15000</code>, and <code>dies.cjs</code> as the replacement. K copies ran at
+once, which is the shape of <code>--test-concurrency=4</code> plus the CPU load the rest of the file puts on the
+box.</p>
+
+<table>
+  <tr><th>run</th><th>code under test</th><th>concurrency</th><th>runs</th><th>bad</th><th>elapsed, median</th></tr>
+  <tr><td>alone</td><td>HEAD (c9f37420)</td><td class="num">1</td><td class="num">24</td><td class="num ok">0</td><td class="num">939 ms</td></tr>
+  <tr><td>under load</td><td>HEAD (c9f37420)</td><td class="num">6</td><td class="num">48</td><td class="num bad">6</td><td class="num">1270 ms</td></tr>
+  <tr><td>under load</td><td>HEAD + debug lines</td><td class="num">6</td><td class="num">60</td><td class="num bad">6</td><td class="num">1282 ms</td></tr>
+</table>
+
+<p>A bad run is not a crash and not a timeout. The helper still exits 1, still writes state <code>failed</code>,
+and still names the pid and the port. What it loses is the code:</p>
+
+<pre>{"state":"failed","code":null,
+ "reason":"pid 37008 exited before it bound port 49193 - the previous listener is still serving; see ...server.err.log"}</pre>
+
+<p>Expected: <code>pid 37008 exited (code 1) before it bound port 49193</code>. The assertion at
+<code>test/panel-restart.test.js:464</code> matches that text, and <code>rec.code === 1</code> at line 463 fails
+with it. This is exactly the class of record the incident of 2026-12-16 left behind: a replacement that died and
+a record that cannot say how.</p>
+
+<h2>3. What the case shares: two clocks, one verdict</h2>
+
+<p>Not a fixed port, not a pid file, not a socket path. The port comes from <code>freePort()</code> and the folder
+from <code>mkdtempSync</code>; both are the case's own. What the case shares with every other run on the machine
+is <b>the supervisor's IPC channel</b>, and the verdict it feeds is built from two different clocks:</p>
+
+<ul>
+  <li><b>The OS clock.</b> <code>waitForBind</code> asks <code>pidAlive(pid)</code> first on every pass
+      (<code>lib/panel-restart.cjs:130</code>, <code>process.kill(pid, 0)</code> in
+      <code>lib/port-holder.js:25</code>). The pid is gone the instant the process object is signalled.</li>
+  <li><b>The channel clock.</b> The exit CODE is not in the pid; the supervisor sends it as a message,
+      <code>process.send({ exit: { pid, code, signal } })</code>
+      (<code>lib/panel-log-supervisor.cjs:266</code>), and the helper reads it in an event handler.</li>
+</ul>
+
+<p>On an idle machine the message lands before the next look at the pid. Under load it does not, and the helper
+writes the verdict on the first clock alone. The debug run shows the shape of a bad one: the launch resolved at
+363 ms, the pid was seen gone at 590 ms, and <b>no message event was ever dispatched</b> to the helper before it
+exited:</p>
+
+<pre>DEBUG launched-resolved 363ms | DEBUG dead-seen 590ms</pre>
+
+<p>There is a second, narrower hole behind the same symptom. <code>launchSupervisor</code> used
+<code>child.once("message")</code> to learn the pid and then returned. Every later message, including the exit
+notice, was emitted on a channel with no listener until the caller attached one - the old
+<code>child.once("message")</code> at <code>lib/panel-log.cjs:228</code>, before this change. A notice that arrives in that window is dropped - node
+does not replay a message to a listener that did not exist. Both holes lose the same fact, which is why the case
+was red only sometimes: which of the two a given run hits depends on how the two processes are scheduled.</p>
+
+<div class="note warnbox">
+<p><b>The sleep that assumed an idle machine</b> is <code>bindStepMs = 200</code>
+(<code>lib/panel-restart.cjs:53</code>). It is not a timeout that is too short - the bind deadline is 15 s and the
+case never approaches it. It is the step between looks: the first look happens before the notice is dispatched, and
+the verdict does not come back for a second one. The fix is not a wider step.</p>
+</div>
+
+<h2>4. The change</h2>
+
+<table>
+  <tr><th>file</th><th>what it does now</th></tr>
+  <tr><td><code>lib/exit-notice.cjs</code> (new)</td><td>the book the verdict waits on: <code>notice()</code>
+      records what the channel delivered, <code>close()</code> says it will never speak again, and
+      <code>waitFor(pid)</code> returns the moment either fact covers the pid. The ceiling is an input, so the
+      wait can be proved without racing a real supervisor.</td></tr>
+  <tr><td><code>lib/panel-log.cjs:222</code> (the listener at <code>:236</code>)</td><td><code>launchSupervisor</code> installs ONE listener at
+      spawn and hands every later <code>exit</code> message to the caller's new <code>onExit</code>, so no notice
+      can land between the resolve and the handler that wants it.</td></tr>
+  <tr><td><code>lib/panel-restart.cjs:100, :239</code></td><td>the dead verdict waits on the notice
+      (<code>await exits.waitFor(child.pid)</code>) before it computes the code; the channel's close ends the wait
+      early; <code>HERMES_PANEL_RESTART_EXIT_MS</code> bounds a channel that is alive and silent.</td></tr>
+  <tr><td><code>test/panel-restart.test.js:476, :510</code></td><td>two cases: the wait as a condition (early
+      notice, a notice after the wait began, a closed channel, the ceiling), and the launcher handing the notice
+      over when the child dies at once.</td></tr>
+</table>
+
+<p>No timeout was widened: <code>bindStepMs</code> is still 200, the bind deadline is still 15 s, and the case is
+not skipped. The wait is on the event, not on the clock.</p>
+
+<h2>5. Attribution: each half is necessary, neither is enough</h2>
+
+<p>Each half was run on its own against the same 6-way load, with the other half left as it was on HEAD.</p>
+
+<table>
+  <tr><th>variant</th><th>runs</th><th>bad</th><th>what it shows</th></tr>
+  <tr><td>HEAD (neither half)</td><td class="num">48</td><td class="num bad">6</td><td>the red as filed</td></tr>
+  <tr><td>launcher only (one listener, no wait)</td><td class="num">60</td><td class="num bad">10</td><td>the notice is delivered, but the verdict still runs on the pid clock; the message can lose a race it cannot win</td></tr>
+  <tr><td>wait only (old launcher)</td><td class="num">12</td><td class="num bad">12</td><td>nothing ever calls the book: the notice was dropped, so every run sits the 4 s ceiling out (measured 4232-5629 ms) and still has no code</td></tr>
+  <tr><td>both</td><td class="num">60</td><td class="num ok">0</td><td>green, median 1807 ms</td></tr>
+  <tr><td>both, after the book was made its own module</td><td class="num">48</td><td class="num ok">0</td><td>green, median 2024 ms, max 3654 ms</td></tr>
+</table>
+
+<h2>6. The gates</h2>
+
+<table>
+  <tr><th>gate</th><th>what it answered</th></tr>
+  <tr><td><code>node --test test/panel-restart.test.js</code></td><td>17 of 17 pass, alone, 78 s</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>3 files, 34 tests, all pass, exit 0 (panel-restart, panel-log, panel-supervisor-respawn)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed</td></tr>
+  <tr><td><code>npm run absolute-paths</code></td><td>clean: 3954 tracked files, no new path</td></tr>
+  <tr><td>failing-first, launcher case against HEAD's <code>lib/panel-log.cjs</code></td><td>fails: the notice never reaches the caller (15 s wait, then <code>false !== true</code>); passes in 979 ms on the new launcher</td></tr>
+  <!--FULLRUN-->
+</table>
+
+<h2>7. The other load-only red</h2>
+
+<p>Row 1424 was filed beside row 1422, the same failure in <code>test/absolute-paths.test.js</code> under the
+suite's four-way concurrency. Row 1422 was superseded by row <b>#1430</b> rather than done: its first container
+was cut, never committed, and could not be cut again. #1430 is live as this page is written, in the sibling tree
+<code>20261222_0817_KEY-741984_pathsRaceFlake</code>. Its work
+and this one touch no common file: this change is <code>lib/panel-log.cjs</code>,
+<code>lib/panel-restart.cjs</code>, the new <code>lib/exit-notice.cjs</code> and
+<code>test/panel-restart.test.js</code>; #1430 owns <code>test/absolute-paths.test.js</code>. The pair still has to
+be read together: a full-suite red can be believed only when both are green in the same run.</p>
+
+<h2>8. What this page does not claim</h2>
+
+<ul>
+  <li>It does not claim the port-collision hole is closed. A stranger that answers on the case's ephemeral port
+      while its child is alive would still be read as a bind. No run in this measurement produced one (0 of 312),
+      the port is the case's own for the length of the case, and it is not what failed here - but the helper's
+      "bound" is "the port answers", not "my child is the listener".</li>
+  <li>It does not claim the 200 ms step is wrong for the bound path. A live replacement is polled until it answers
+      or the deadline passes; only the dead verdict needed the second clock.</li>
+  <li>It does not touch the port, the pid file, the record's shape or the supervisor's respawn ladder.</li>
+</ul>
+
+<footer>
+Measured on 3.43.64, tree <code>20261222_0817_KEY-741984_panelRestartLoad</code> at <code>c9f37420</code>, on
+the Windows host that runs this panel. The stress driver is a throwaway outside the repository: it spawns the
+helper directly with the case's own argv, which is what lets it be repeated 60 times in a minute. A later main is a
+new measurement, not an edit to this page.
+</footer>
+
+</main>
+</body>
+</html>
