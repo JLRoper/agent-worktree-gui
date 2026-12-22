@@ -4,7 +4,7 @@
 // refused all three with `no TODO list exists for the tree the SPAWN above names` - on turns carrying no SPAWN line
 // at all. The directory was on every line; the parser was the only thing not reading it. `parseTodoLines` read the
 // `IN <tree> |` clause only at the HEAD of the body (`TODO IN <tree> | DROP 55`), so the spelling agents write -
-// the op word first, the IN after it - became `TODO DROP needs an item id (got “IN C:/… | 55”)`, with no target on
+// the op word first, the IN after it - became `TODO DROP needs an item id (got “IN <path> | 55”)`, with no target on
 // the line. The audit then had no tree of its own to name, fell back to `parsed.spawn` (null on those turns) and
 // printed the SPAWN sentence, which named a tree that did not exist.
 //

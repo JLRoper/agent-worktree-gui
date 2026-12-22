@@ -4,16 +4,44 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.76 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.78 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1332 releases from v0.1.0 (2026-10-20) to v3.43.76 (2026-12-22), 4616 commits between the tags. Every release is anchored by an
+1334 releases from v0.1.0 (2026-10-20) to v3.43.78 (2026-12-22), 4621 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.78 — 2026-12-22 · 2 commits
+
+[`44bbae8`](https://github.com/JLRoper/agent-worktree-gui/commit/44bbae87dc6774aa71f52f89e5ba9168c7b0d79a) · [compare v3.43.77...v3.43.78](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.77...v3.43.78)
+
+### Docs & tests
+
+- docs: render the changelog - 1333 releases ([`fc11f16`](https://github.com/JLRoper/agent-worktree-gui/commit/fc11f1677d3deeeeca1f1d1002e78e11ea0ec562))
+
+### Other
+
+- Ask the listener-table read again before calling the port free (row 1436) (#1525) ([`44bbae8`](https://github.com/JLRoper/agent-worktree-gui/commit/44bbae87dc6774aa71f52f89e5ba9168c7b0d79a))
+
+## v3.43.77 — 2026-12-22 · 3 commits
+
+[`2d57ddd`](https://github.com/JLRoper/agent-worktree-gui/commit/2d57dddf9db438c36b470dcf93622fd3b13db12c) · [compare v3.43.76...v3.43.77](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.76...v3.43.77)
+
+### Performance
+
+- perf(board): the fit reads every table's box in one pass per repaint, not one flush a table (row 1425) ([`8dc702d`](https://github.com/JLRoper/agent-worktree-gui/commit/8dc702d875296b1102efbf05bf27d9393829702d))
+
+### Docs & tests
+
+- docs: render the changelog - 1332 releases ([`4249d6f`](https://github.com/JLRoper/agent-worktree-gui/commit/4249d6f941dbbb6fda650a532de1c81c8bce755e))
+
+### Other
+
+- chore: 3.43.77 - the version this landing carries ([`2d57ddd`](https://github.com/JLRoper/agent-worktree-gui/commit/2d57dddf9db438c36b470dcf93622fd3b13db12c))
 
 ## v3.43.76 — 2026-12-22 · 3 commits
 

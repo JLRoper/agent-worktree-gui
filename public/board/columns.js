@@ -320,15 +320,60 @@ function stickPortOf(table) {
   return null;
 }
 
-function applyStickOffset(table) {
-  if (!table || !table.isConnected) return;
+// The same walk, started ABOVE a wrapper: a card whose chart fits its own box is not a scrollport, so the one its
+// header sticks in is whatever scrolls above it. Every card's wrapper sits in the same #projects column, so that
+// answer is above all of them and a read pass asks it once for the board (queue row 1425).
+function stickPortAbove(wrap, pass = null) {
+  if (pass && pass.port !== undefined) return pass.port;
+  let port = null;
+  for (let n = wrap.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+      port = n;
+      break;
+    }
+  }
+  if (pass) pass.port = port;
+  return port;
+}
+
+// WHAT THE HEADER'S PIN IS MADE OF, read in one go: the card's head, the top bar, the scrollport and the table's own
+// place in it. Reads only - applyStickNumbers is the write half - so a repaint can read every table's numbers in ONE
+// loop and write them after (queue row 1425).
+//
+// `fit` is the table's own fitTarget answer where the caller has one, and it is what decides which element the header
+// sticks in without a walk and without the write that used to come first: applyFitMode puts the wrapper into
+// `is-scroll` exactly while the fit scrolls the chart inside it, and that class is the only rule that makes the
+// wrapper a scroll container (#projects section.project > .wt-scroll.is-scroll { overflow-x: auto }).
+function stickReadings(table, fit = null, pass = null) {
   const sec = table.closest("section.project");
   const heads = sec ? [...sec.querySelectorAll(":scope > .project-head")] : [];
-  const headH = heads.reduce((sum, h) => sum + h.getBoundingClientRect().height, 0);
+  // One rect per head, and the title line's height taken from the same read: the two numbers are what the card is
+  // told, and the second read of the first head only ever repeated the first.
+  let head1 = 0;
+  let headH = 0;
+  for (let i = 0; i < heads.length; i += 1) {
+    const h = heads[i].getBoundingClientRect().height;
+    if (i === 0) head1 = h;
+    headH += h;
+  }
   if (!stickBarCache || !stickBarCache.isConnected) stickBarCache = document.querySelector(".topbar");
-  const barH = stickBarCache ? stickBarCache.getBoundingClientRect().height : 0;
-  const port = stickPortOf(table);
-  const inWrap = port === table.parentElement;
+  // The top bar is one element for the whole board, so a pass reads it once rather than once a table.
+  let barH;
+  if (pass && pass.barH != null) barH = pass.barH;
+  else {
+    barH = stickBarCache ? stickBarCache.getBoundingClientRect().height : 0;
+    if (pass) pass.barH = barH;
+  }
+  let inWrap;
+  let port = null;
+  if (fit && fit.wrap) {
+    inWrap = fit.scroll === true;
+    if (!inWrap) port = stickPortAbove(fit.wrap, pass);
+  } else {
+    port = stickPortOf(table);
+    inWrap = port === table.parentElement;
+  }
   let top = 0;
   if (!inWrap) {
     // Page coordinates on both sides: the page's own scroll moves the two rects together in the
@@ -337,26 +382,40 @@ function applyStickOffset(table) {
     const natural = table.getBoundingClientRect().top + window.scrollY - portTop;
     top = Math.max(0, Math.round(Math.min(barH + headH, natural)));
   }
-  const want = `${top}px`;
+  return { sec, heads, head1, headH, barH, top };
+}
+
+// The write half: nothing here reads the layout, so a pass that took every table's numbers in one loop writes them
+// all without flushing once.
+function applyStickNumbers(table, r) {
+  if (!table || !table.isConnected) return;
+  const want = `${r.top}px`;
   if (table.style.getPropertyValue("--thead-stick-top") !== want) table.style.setProperty("--thead-stick-top", want);
-  const boardTop = `${Math.round(barH)}px`;
+  const boardTop = `${Math.round(r.barH)}px`;
   const root = document.documentElement;
   if (root.style.getPropertyValue("--board-top") !== boardTop) root.style.setProperty("--board-top", boardTop);
-  if (sec) {
-    const h1 = `${heads.length ? heads[0].getBoundingClientRect().height.toFixed(1) : 0}px`;
-    const hAll = `${headH.toFixed(1)}px`;
-    if (sec.style.getPropertyValue("--head1-h") !== h1) sec.style.setProperty("--head1-h", h1);
-    if (sec.style.getPropertyValue("--proj-head-h") !== hAll) sec.style.setProperty("--proj-head-h", hAll);
+  if (r.sec) {
+    const h1 = `${r.heads.length ? r.head1.toFixed(1) : 0}px`;
+    const hAll = `${r.headH.toFixed(1)}px`;
+    if (r.sec.style.getPropertyValue("--head1-h") !== h1) r.sec.style.setProperty("--head1-h", h1);
+    if (r.sec.style.getPropertyValue("--proj-head-h") !== hAll) r.sec.style.setProperty("--proj-head-h", hAll);
     // The head, and the bars under it, decide every number above. They change when a chip strip wraps or a bar
     // opens, which is not a row repaint, so they are watched rather than waited for.
     const obs = stickObserver();
     if (obs) {
-      for (const el of heads) obs.observe(el);
-      const bars = sec.querySelector(":scope > .proj-bars");
+      for (const el of r.heads) obs.observe(el);
+      const bars = r.sec.querySelector(":scope > .proj-bars");
       if (bars) obs.observe(bars);
     }
   }
   stickTables.add(table);
+}
+
+// One table's own answer: the reads, then the writes. The ResizeObserver, and any caller outside a fit pass, takes
+// this door; a pass hands the readings it already took in instead (the second argument).
+function applyStickOffset(table, read = null) {
+  if (!table || !table.isConnected) return;
+  applyStickNumbers(table, read || stickReadings(table));
 }
 
 // One observer for the page, not one per card: a head that changes size is a head whose height the
@@ -374,27 +433,66 @@ function stickObserver() {
   return stickObs;
 }
 
-function fitColumns(table) {
-  // A scan landing mid-drag must not fight the pointer for the pair being sized.
-  if (colDrag) return;
-  const ths = headerCells(table);
-  // The header and the rows are built from the same shown set, so a table whose header does not match it is a stale
-  // node (a settings change between the header paint and this fit): skip rather than measure a split for a table that
-  // is about to be replaced.
+// ---- one read pass per repaint (queue row 1425) ---------------------------------------------------------------
+//
+// WHAT WAS HAPPENING. fitTarget reads the room a table has (one clientWidth) and applyStickOffset reads where its
+// header pins (its card's head, the top bar, the scrollport, and the table's own place in it). Both ran per table,
+// with the table before it already written: after a repaint replaces the board the first read flushes the whole
+// layout, and every table after it flushes again, because the table before wrote its widths. Measured on one 691 row
+// board with 132 projects open: 337.9 ms in fitTarget and 346.5 ms in applyStickOffset, 2.6 ms a table each, which is
+// a layout flush and not a measurement.
+//
+// WHAT THIS IS. Those answers belong to the repaint, not to the table: a repaint collects every table it fits, READS
+// all their boxes in one loop with nothing written in between (one flush for the board), and writes after. The two
+// loops are also what a single fit runs - a pass over one table - so this file keeps one shape of the code.
+let fitPass = null;
+
+function beginFitPass() {
+  if (fitPass) return null; // a nested caller joins the pass that is already open
+  fitPass = { order: [], seen: new Set(), barH: null, port: undefined };
+  return fitPass;
+}
+
+function collectFit(table) {
+  if (!fitPass || !table || !table.isConnected || fitPass.seen.has(table)) return;
+  fitPass.seen.add(table);
+  fitPass.order.push(table);
+}
+
+function endFitPass(pass) {
+  if (!pass || pass !== fitPass) return;
+  fitPass = null;
+  if (!pass.order.length) return;
   const cols = shownColumns();
-  if (ths.length !== cols.length) return;
+  // ---- READ: every box this pass fits, in one loop, before a single write ----
+  const reads = [];
+  for (const table of pass.order) {
+    if (!table.isConnected) continue;
+    const ths = headerCells(table);
+    // The header and the rows are built from the same shown set, so a table whose header does not match it is a stale
+    // node (a settings change between the header paint and this fit): skip rather than measure a split for a table
+    // that is about to be replaced.
+    if (ths.length !== cols.length) continue;
+    const tbody = table.tBodies[0];
+    const fit = fitTarget(table, cols);
+    if (!fit.total || !tbody) continue;
+    // The signature is text, not geometry, so it costs nothing beside the box reads.
+    reads.push({ table, ths, cols, tbody, fit, sig: columnSignature(tbody), stick: stickReadings(table, fit, pass) });
+  }
+  // ---- WRITE: everything read above, in the same order, with nothing read in between ----
+  for (const r of reads) applyFit(r);
+}
+
+// One table's fit, written from the numbers the pass already read.
+function applyFit({ table, ths, cols, tbody, fit, sig, stick }) {
   installColumnGrips(table);
-  const tbody = table.tBodies[0];
-  const fit = fitTarget(table, cols);
-  if (!fit.total || !tbody) return;
   // Applied BEFORE the "nothing changed" return below: whether the chart scrolls is not a fact about the rows, and
   // a phone rotating changes the answer with every cell staying exactly as it was.
   applyFitMode(table, fit);
   // After the mode, because `is-scroll` is what decides which element the header sticks in, and before the
   // "nothing changed" return, because a width-only change (a rail drag, a window resize) moves the head's height
   // with every cell exactly as it was.
-  applyStickOffset(table);
-  const sig = columnSignature(tbody);
+  applyStickOffset(table, stick);
   if (columnSigs.get(table) === sig && ths[0].style.width) return;
   columnSigs.set(table, sig);
   // A REBUILT TABLE IS NOT A CHANGED CHART (queue row 1398). Every board rebuild replaces each project's table node,
@@ -419,6 +517,19 @@ function fitColumns(table) {
   if (project) columnPlans.set(project, { key: planKey, widths });
 }
 
+function fitColumns(table) {
+  // A scan landing mid-drag must not fight the pointer for the pair being sized.
+  if (colDrag) return;
+  // A repaint fits every table it rebuilds at once: inside its pass a fit only says which table it is (queue row 1425).
+  if (fitPass) {
+    collectFit(table);
+    return;
+  }
+  const pass = beginFitPass();
+  collectFit(table);
+  endFitPass(pass);
+}
+
 // The project a table belongs to, or null for a table that is not one project's chart (a test stub, a detached node).
 function projectNameOf(table) {
   const sec = table && typeof table.closest === "function" ? table.closest("section.project") : null;
@@ -441,7 +552,10 @@ function scheduleColumnFit(table) {
     // A new split can re-wrap a chip strip and make a row taller. Near the bottom of the page that shortens (or
     // lengthens) the document under the reader, so the position is held across the measurement like any rebuild.
     const pageY = window.scrollY;
+    // Every table that arrived in this tick is fitted in ONE read pass, not one flush each (queue row 1425).
+    const pass = beginFitPass();
     for (const t of tables) if (t.isConnected) fitColumns(t);
+    if (pass) endFitPass(pass);
     if (window.scrollY !== pageY) {
       const maxY = Math.max(0, document.scrollingElement.scrollHeight - window.innerHeight);
       window.scrollTo({ top: Math.min(pageY, maxY) });
@@ -455,10 +569,14 @@ function fitAllColumns() {
   // Every table is measured again, so the per-project plan that lets a rebuilt table skip the measure is dropped with
   // the per-node signature: a resize, a zoom, a visible column set or a drag all arrive through this door.
   columnPlans.clear();
+  // A resize fits the whole board in one frame, so it is one read pass over every table (queue row 1425): reading each
+  // table after the previous one's widths were written was one flush a table here too.
+  const pass = beginFitPass();
   for (const table of slot.querySelectorAll("section.project > .wt-scroll > table")) {
     columnSigs.delete(table);
     fitColumns(table);
   }
+  if (pass) endFitPass(pass);
 }
 
 // ---- dragging a column edge ------------------------------------------------------------------
