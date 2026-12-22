@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.37 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.38 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1299 releases from v0.1.0 (2026-10-20) to v3.43.37 (2026-12-22), 4495 commits between the tags. Every release is anchored by an
+1300 releases from v0.1.0 (2026-10-20) to v3.43.38 (2026-12-22), 4498 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.38 — 2026-12-22 · 3 commits
+
+[`338d775`](https://github.com/JLRoper/agent-worktree-gui/commit/338d7756106af87c3f4c415f28657cc7f454cb87) · [compare v3.43.37...v3.43.38](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.37...v3.43.38)
+
+### Docs & tests
+
+- docs: render the changelog - 1299 releases ([`4552d40`](https://github.com/JLRoper/agent-worktree-gui/commit/4552d40be3bea99d1a02e0e0459747f550b3a725))
+
+### Other
+
+- Stop the scroll plan reading layout from inside its frame (row 1385) ([`275fae5`](https://github.com/JLRoper/agent-worktree-gui/commit/275fae5315411708a015b8dd5e636e506498b82d))
+- chore: 3.43.38 - the version this landing carries ([`338d775`](https://github.com/JLRoper/agent-worktree-gui/commit/338d7756106af87c3f4c415f28657cc7f454cb87))
 
 ## v3.43.37 — 2026-12-22 · 3 commits
 
