@@ -346,6 +346,104 @@
     };
   }
 
+  // ---- the ledger: one horizontal bar per wave -------------------------------------------------------
+  // THE MARK BESIDE AN INITIATIVE'S TITLE is a small ledger (row 1386, the shape the reader chose in three
+  // rounds of cards: the taller-bars mock, wave-stack-taller-bars-2026-12-22.html, in the reader's reports
+  // folder). One horizontal bar per wave, wave one on top, each bar split in proportion to that wave's OWN
+  // cards by state - done, running, not started, parked. The five rules, and what each one protects:
+  //
+  //   1. BAR LENGTH IS ABSOLUTE against the busiest wave on the initiative, with a 60 percent floor
+  //      (`LEDGER_FLOOR`). Pure absolute makes the column ragged at 58px and the raggedness reads as noise;
+  //      the floor holds every row wide enough to scan while a busy wave still outruns a quiet one.
+  //   2. ROW HEIGHT IS min(8, max(1.5, 64 / waves)) (`ledgerRow`): taller bars while the initiative is short,
+  //      and the block never grows past `LEDGER_MAX` however many waves are added.
+  //   3. ROWS SIT FLUSH with a 1px dark line inside each row's top edge (the stylesheet's inset shadow). That
+  //      is the separator, and it costs no height - which is why the height rule has no gap term.
+  //   4. A PARKED SEGMENT IS DRAWN AT HALF HEIGHT (the stylesheet), the one second channel a dot cannot
+  //      carry. It has to survive an 8px row and a 2px one; tools/verify-wave-ledger.mjs measures both.
+  //   5. THE RUNNING SEGMENT CARRIES A 1PX LIGHTER OUTLINE (the stylesheet).
+  //
+  // THE COUNTS COME FROM THE SNAPSHOT THE EXPANDED CARD ALREADY BUILDS. `init.waves[].members` is folded on
+  // the read (lib/waves.js `waveLane`) for every initiative, open or folded, so nothing here opens a card,
+  // fetches anything or reads a second store: the counts are one reduce over members. That reduce is
+  // memoised on the waves array itself (`ledgerCounts`), so a repaint pays it once per initiative per
+  // snapshot - the array is replaced when the snapshot is - and a closed card costs nothing after the first
+  // paint. tools/verify-wave-ledger.mjs measures what the uncached path would add per paint.
+  const LEDGER_WIDTH = 58;
+  const LEDGER_MAX = 64;
+  const LEDGER_ROW_MAX = 8;
+  const LEDGER_ROW_MIN = 1.5;
+  const LEDGER_FLOOR = 0.6;
+  const LEDGER_STATES = ["done", "running", "queued", "parked"];
+  const ledgerCounts = new WeakMap();
+
+  /** The height of one bar at `waves` waves: min(8, max(1.5, 64 / waves)). */
+  function ledgerRow(waves) {
+    const n = Math.max(1, Number(waves) || 0);
+    return Math.min(LEDGER_ROW_MAX, Math.max(LEDGER_ROW_MIN, LEDGER_MAX / n));
+  }
+
+  /** One bar's width: absolute against the busiest wave, never below 60 percent of the 58px box. */
+  function ledgerBarWidth(total, busiest) {
+    const share = Math.max(0, Number(total) || 0) / Math.max(1, Number(busiest) || 0);
+    return Math.round(LEDGER_WIDTH * Math.max(LEDGER_FLOOR, share));
+  }
+
+  // A wave's own cards in the four channels the ledger draws. A NAMED ABANDONMENT IS CLOSED WORK - the lane
+  // draws it in place of a state word for the same reason - so it counts as done, never as the state the row
+  // happened to be in when it was abandoned.
+  function ledgerCount(wave) {
+    const counts = { done: 0, running: 0, queued: 0, parked: 0 };
+    for (const m of Array.isArray(wave && wave.members) ? wave.members : []) {
+      if (!m || m.abandoned || m.state === "done") counts.done += 1;
+      else if (m.state === "running") counts.running += 1;
+      else if (m.state === "parked") counts.parked += 1;
+      else counts.queued += 1;
+    }
+    return counts;
+  }
+
+  /**
+   * The ledger for one initiative: `{ bars, waves, rowH, height, width, label, tone, title }`.
+   *
+   * `bars` is one entry per wave in position order, each `{ id, position, total, width, segs }` where a
+   * segment is `{ key, n, cls }` and `cls` is the state's own class. `label`, `tone` and `title` are the
+   * route mark's - the status word beside the ledger still says where the work has got to, and the title
+   * still names every wave, so the block is never colour alone.
+   */
+  function waveLedger(init, waveStatus = null) {
+    const route = routeGlyph(init, waveStatus);
+    const waves = Array.isArray(init && init.waves) ? init.waves : [];
+    const rowH = ledgerRow(waves.length);
+    let bars = waves.length ? ledgerCounts.get(waves) : null;
+    if (!bars && waves.length) {
+      const counted = waves.map((wave) => ({ wave, counts: ledgerCount(wave) }));
+      const totalOf = (c) => LEDGER_STATES.reduce((sum, k) => sum + c[k], 0);
+      const busiest = counted.reduce((max, c) => Math.max(max, totalOf(c.counts)), 0);
+      bars = counted.map(({ wave, counts }) => {
+        const total = totalOf(counts);
+        return {
+          id: String((wave && wave.id) || ""),
+          position: Number(wave && wave.position) > 0 ? Number(wave.position) : null,
+          total,
+          width: ledgerBarWidth(total, busiest),
+          segs: LEDGER_STATES.filter((k) => counts[k] > 0).map((k) => ({ key: k, n: counts[k], cls: `is-${k}` })),
+        };
+      });
+      ledgerCounts.set(waves, bars);
+    }
+    const n = waves.length;
+    return {
+      ...route,
+      bars: bars || [],
+      waves: n,
+      rowH: n ? rowH : 0,
+      // The arithmetic height, for a test and a tooltip; the DOM is what proves it (the rows are what lay out).
+      height: n ? Math.min(LEDGER_MAX, rowH * n) : 0,
+      width: LEDGER_WIDTH,
+    };
+  }
+
   // ---- the board's tags: the chips a card draws, the filter, and its URL record ---------------------
   // THE CHIP CAP IS THREE. An initiative may carry as many tags as it wants, but a card's facts row is a summary and
   // a seventh chip would push the waves chip off a narrow rail: the card draws the FIRST THREE in the registry's order
@@ -435,6 +533,7 @@
     DOTS, PREVIEW_LINES, KINDS, COUNT_CHIPS, TASK_STATE_INFO, TASK_CARD_BUCKET, TASK_CARD_FIRST, TASK_CARD_MORE,
     TAG_CHIP_FIRST,
     press, cut, countChips, historyLine, taskChip, taskFoldKey, taskCardOrder, taskCardWindow, routeGlyph,
+    waveLedger, ledgerRow, ledgerBarWidth, LEDGER_WIDTH, LEDGER_MAX, LEDGER_ROW_MAX, LEDGER_ROW_MIN, LEDGER_FLOOR,
     tagChips, tagFilterMatch, tagFilterParse, tagFilterQuery, tagFilterFromUrl,
   };
 })(globalThis);
