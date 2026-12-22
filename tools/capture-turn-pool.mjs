@@ -13,15 +13,25 @@
 // reconcile turns them live when the stub answers. Nothing is pasted into the DOM.
 //
 // WHAT IT PROVES, in order:
+//   0. THE BAR IS THE ONE QUEUE ROW 1391 LANDED, said out loud before anything is photographed: eleven NAMED slots,
+//      with rowWrites in #stream-writes and turns in #stream-pace, and a chevron whose popover projects the same
+//      nodes. That bar draws three of the eleven by default (live, running, the project count), so BOTH of this
+//      capture's figures are off it - the run reads them in the popover first, then switches them on through the
+//      reader's own setting (Settings > Display > Header bar) before it measures or photographs a single box.
 //   1. BOTH FIGURES ARE DRAWN while several runs are live, each said in its own words, and the turn figure carries
 //      the median, the p95 and the count of turns it rests on ("turns median 9s · p95 8m20s (9 gaps, 3 turns)").
 //   2. THE FIGURE MOVES WHEN A SLOW TURN COMPLETES: one run is stopped through POST /api/jobs/stop, and the header
 //      is read again - it must carry the NEW pooled figures, which are computed here from the served pool, not typed
 //      into the harness.
-//   3. NEITHER FIGURE IS CLIPPED at the widths the panel is read at: #stream-writes and #stream-pace are fixed boxes,
-//      the context line beside them is the one that ellipsizes, and the header stays one row.
+//   3. NEITHER FIGURE IS CLIPPED at the widths the panel is read at: #stream-writes and #stream-pace are the fixed
+//      boxes they always were, the context line beside them is the one that ellipsizes, and the header stays one row.
 //   4. WITH NOTHING MEASURABLE the header prints "turns: no completed turns in the window yet", never a blank and
 //      never a zero. A second sandbox has live runs that have closed no gap.
+//
+// A RUN THAT CANNOT SEE THAT BAR REFUSES BY NAME. Every wait here is bounded and says what it waited for, and the
+// page's shape is read before anything is measured: a checkout that predates row 1391, or a page that stopped
+// painting a slot, answers "this is not the bar this capture is of" on the run's own clock instead of timing out
+// twice with no sentence (queue row 1405).
 //
 //   node tools/capture-turn-pool.mjs                          # docs/assets/turn-pool/*.png
 //   node tools/capture-turn-pool.mjs --out <dir> --json <f>   # elsewhere, and the readback for a report to cite
@@ -33,7 +43,8 @@
 // they replaced, so `--before` boots the same seeded store on an older checkout, asserts that bar carried ONE unnamed
 // rate ("0.1/s over 75s", no turn figure at all), and photographs it at the widths the after half is measured at. It is
 // skipped, and said to be skipped, when no --before is given - a pair of pictures with only an after in it is not a
-// comparison.
+// comparison. The checkout is checked before it is photographed: a tree that already carries row 1391's named slots is
+// REFUSED by name, because a picture of the new bar labelled as the old one is worse than no picture.
 //
 // Exits 2 when there is no Playwright on the machine, so "not photographed" can never read as green.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -227,6 +238,81 @@ const READ_HEADER = () => {
   };
 };
 
+// ---- the bar's own shape (queue row 1405) ----------------------------------------------------------------------
+// THE TWO FIGURES ARE BEHIND THE CHEVRON ON THE BAR QUEUE ROW 1391 LANDED. rowWrites and turns are two of eleven NAMED
+// facts - the slot is chosen by `data-top-stat` - and the bar draws only live, running and the project count by
+// default, so a capture that just loads the page reads two painted-but-hidden slots (0x0 wide) and photographs a bar
+// carrying neither figure. The setting is the reader's own: Settings > Display > Header bar is one checkbox per fact,
+// so this drives the CHECKBOXES - the page's public door - and never a slot's text or the stored key.
+const BAR_FACTS = ["live", "running", "projects", "rowWrites", "turns"];
+const BAR_READS = ["rowWrites", "turns"];
+
+const READ_BAR_SHAPE = () => ({
+  named: [...document.querySelectorAll("[data-top-stat]")].map((el) => el.getAttribute("data-top-stat")).filter(Boolean),
+  boxes: [...document.querySelectorAll("[data-header-stat]")].map((el) => el.getAttribute("data-header-stat")).filter(Boolean),
+  chevron: Boolean(document.getElementById("btn-top-stats")),
+  popover: Boolean(document.getElementById("topstats-pop")),
+  writes: Boolean(document.getElementById("stream-writes")),
+  pace: Boolean(document.getElementById("stream-pace")),
+  context: Boolean(document.getElementById("stream-rate")),
+});
+
+// One press per fact, exactly as a reader makes it: the page listens for `change` on each checkbox and writes the
+// hidden attribute from the OFF set, so this is the setting itself and not a paint.
+const PUT_FACTS_ON_BAR = (want) => {
+  const moved = [];
+  for (const box of document.querySelectorAll("[data-header-stat]")) {
+    const name = box.getAttribute("data-header-stat");
+    const on = want.includes(name);
+    if (box.checked !== on) {
+      box.checked = on;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      moved.push(`${name} ${on ? "on" : "off"}`);
+    }
+  }
+  return moved;
+};
+
+// A WAIT IS BOUNDED AND IT SAYS WHAT IT WAITED FOR. A bare waitForFunction on a slot the page does not paint ends as a
+// protocol timeout with no sentence naming the slot - the shape row 1405 was filed about - so every wait in this file
+// runs through here: it fails on this run's own clock, in this run's own words, and the case says which wait it lost.
+async function settle(page, what, fn, { timeoutMs = 25_000 } = {}) {
+  try {
+    await page.waitForFunction(fn, null, { timeout: timeoutMs });
+    return true;
+  } catch (e) {
+    ok(`waited ${timeoutMs} ms for ${what} and it never arrived`, false, String((e && e.message) || e).split("\n")[0]);
+    return false;
+  }
+}
+
+// THE BAR THIS RUN IS OF, printed before anything is measured, and REFUSED BY NAME when the page is not it: a capture
+// that photographs the wrong bar and then waits out a timeout teaches nothing. The shape is read only - which facts
+// are on the bar is the reader's setting, and `putFiguresOn` is what turns this capture's two on.
+async function readBarShape(page, { label, version }) {
+  const shape = await page.evaluate(READ_BAR_SHAPE);
+  if (!shape.named.length || !shape.writes || !shape.pace || !shape.context) {
+    ok(
+      `the ${label} is the bar this capture measures`,
+      false,
+      `no [data-top-stat] slots on the page (${shape.named.length} found), so this checkout's bar predates queue row 1391 - photograph it as the pair's --before control, not as the landed bar`,
+    );
+    return null;
+  }
+  console.log(`photograph  the ${label} on ${version || "this checkout"}: ${shape.named.length} named fact slots, rowWrites in #stream-writes, turns in #stream-pace, and the chevron's popover projecting the same nodes`);
+  ok(`the ${label} has the chevron and the popover that project its slots`, shape.chevron && shape.popover, `chevron ${shape.chevron ? "present" : "missing"}, popover ${shape.popover ? "present" : "missing"}`);
+  return shape;
+}
+
+// The reader's own two presses, announced in the run's output: rowWrites and turns ON the bar, every other fact left as
+// the reader keeps it (off). Nothing is pasted into a slot - the page's checkbox listener is what writes `hidden`.
+async function putFiguresOn(page, shape) {
+  const off = shape.named.filter((n) => !BAR_FACTS.includes(n));
+  const moved = await page.evaluate(PUT_FACTS_ON_BAR, BAR_FACTS);
+  console.log(`facts       ${BAR_READS.join(" and ")} put ON the bar through Settings > Display > Header bar${off.length ? `; ${off.length} other fact${off.length === 1 ? "" : "s"} left off (${off.join(", ")})` : ""}${moved.length ? ` - ${moved.join(", ")}` : " - already as this capture needs them"}`);
+  return moved;
+}
+
 // WHAT THE READBACK MAY SAY ABOUT A TREE. The version a checkout carries is a label a reader can compare with the one
 // printed in each picture's own title line; the FOLDER on this machine is not a thing a reader can open, and
 // tools/absolute-paths.mjs refuses a drive-letter path in a new landing (an allow entry is for frozen records, never the
@@ -262,33 +348,50 @@ try {
       const pageErrors = [];
       page.on("pageerror", (e) => pageErrors.push(String(e)));
       await page.goto(box0.panel.base, { waitUntil: "domcontentloaded", timeout: 60_000 });
-      // The old page has no pool and no #stream-writes, so the thing to wait for is its one served rate.
-      await page.waitForFunction(
-        () => typeof state !== "undefined" && Boolean(state.stats && state.stats.eps && state.stats.eps.current),
-        null,
-        { timeout: 45_000 },
-      );
-      await page.waitForTimeout(700);
-      const before0 = await page.evaluate(READ_HEADER);
-      report.cases.before = { vw: before0.vw, context: before0.context, state: before0.state, spark: before0.spark, controlsRows: before0.controlsRows, controlsH: before0.controlsH, barH: before0.barH, version: await page.evaluate(() => (document.getElementById("config-line")?.textContent || "").trim()) };
-      console.log(JSON.stringify({ version: report.cases.before.version, context: before0.context?.text }, null, 2));
-      // 1. ONE RATE, UNNAMED: the number a reader took for model speed, with nothing in the bar saying what it counts.
-      ok("the old bar printed one rate and never said what it counts", /\/s over \d+s/.test(before0.context?.text || "") && !/row writes/i.test(before0.context?.text || ""), before0.context?.text || "no line");
-      // 2. NO PROVIDER FIGURE AT ALL: the element this landing adds did not exist on that page.
-      ok("...and the old bar carried no turn figure", before0.pace === null && before0.writes === null, before0.pace ? before0.pace.text : "neither element exists");
-      // 3. THE PICTURES THE PAIR IS READ FROM, at the width the after half is measured at, and at the narrow one.
-      await page.locator(".controls").screenshot({ path: path.join(OUT, "00-before-controls-1920.png") });
-      for (const w of [1760, 1600, 1440]) {
-        await page.setViewportSize({ width: w, height: 1000 });
-        await page.waitForTimeout(400);
-        const h = await page.evaluate(READ_HEADER);
-        report.cases.before[`w${w}`] = { context: h.context, controlsRows: h.controlsRows, controlsWrapped: h.controlsWrapped, barH: h.barH, vw: h.vw };
-        ok(`at ${w}px the old line says what it said at 1920`, /\/s over \d+s/.test(h.context?.text || ""), h.context?.text || "no line");
-        if (w === 1440) await page.locator(".controls").screenshot({ path: path.join(OUT, "00-before-controls-1440.png") });
+      // WHAT THIS HALF PHOTOGRAPHS, AND A REFUSAL WHEN IT IS NOT THAT BAR (queue row 1405). The three bars are told
+      // apart by what they carry, and the run says which one it is looking at rather than photographing it and
+      // calling it the control:
+      //   no #stream-writes and no #stream-pace  ->  the bar this half is of (before the two figures were added)
+      //   those ids, no named slots              ->  it already carries this capture's two figures
+      //   named fact slots                       ->  the bar queue row 1391 landed
+      const shape0 = await page.evaluate(READ_BAR_SHAPE);
+      const isOldBar = shape0.named.length === 0 && !shape0.writes && !shape0.pace;
+      const whichBar = shape0.named.length
+        ? `it carries ${shape0.named.length} named fact slot${shape0.named.length === 1 ? "" : "s"}, so it is the bar queue row 1391 landed`
+        : shape0.writes || shape0.pace
+          ? `it already carries ${[shape0.writes ? "#stream-writes" : "", shape0.pace ? "#stream-pace" : ""].filter(Boolean).join(" and ")}, so it is the bar the two figures landed on - this half would be a second after`
+          : "no named fact slots and neither figure: the bar before the two figures were added";
+      console.log(`photograph  the pair's BEFORE half on ${report.before?.version || "the --before checkout"}: the bar before the two figures - one unnamed rate in #stream-rate and no #stream-writes or #stream-pace`);
+      ok("the --before checkout is the bar this half photographs", isOldBar, whichBar);
+      if (!isOldBar) {
+        console.log("skip  the before half was NOT photographed: that checkout is not the old bar, so its picture would be the after half twice");
+        report.cases.before = { skipped: "the --before checkout is not the bar this half photographs", shape: { named: shape0.named, writes: shape0.writes, pace: shape0.pace } };
+        await page.close();
+      } else {
+        // The old page has no pool and no #stream-writes, so the thing to wait for is its one served rate.
+        await settle(page, "the old bar's served rate", () => typeof state !== "undefined" && Boolean(state.stats && state.stats.eps && state.stats.eps.current), { timeoutMs: 45_000 });
+        await page.waitForTimeout(700);
+        const before0 = await page.evaluate(READ_HEADER);
+        report.cases.before = { vw: before0.vw, context: before0.context, state: before0.state, spark: before0.spark, controlsRows: before0.controlsRows, controlsH: before0.controlsH, barH: before0.barH, version: await page.evaluate(() => (document.getElementById("config-line")?.textContent || "").trim()) };
+        console.log(JSON.stringify({ version: report.cases.before.version, context: before0.context?.text }, null, 2));
+        // 1. ONE RATE, UNNAMED: the number a reader took for model speed, with nothing in the bar saying what it counts.
+        ok("the old bar printed one rate and never said what it counts", /\/s over \d+s/.test(before0.context?.text || "") && !/row writes/i.test(before0.context?.text || ""), before0.context?.text || "no line");
+        // 2. NO PROVIDER FIGURE AT ALL: the element this landing adds did not exist on that page.
+        ok("...and the old bar carried no turn figure", before0.pace === null && before0.writes === null, before0.pace ? before0.pace.text : "neither element exists");
+        // 3. THE PICTURES THE PAIR IS READ FROM, at the width the after half is measured at, and at the narrow one.
+        await page.locator(".controls").screenshot({ path: path.join(OUT, "00-before-controls-1920.png") });
+        for (const w of [1760, 1600, 1440]) {
+          await page.setViewportSize({ width: w, height: 1000 });
+          await page.waitForTimeout(400);
+          const h = await page.evaluate(READ_HEADER);
+          report.cases.before[`w${w}`] = { context: h.context, controlsRows: h.controlsRows, controlsWrapped: h.controlsWrapped, barH: h.barH, vw: h.vw };
+          ok(`at ${w}px the old line says what it said at 1920`, /\/s over \d+s/.test(h.context?.text || ""), h.context?.text || "no line");
+          if (w === 1440) await page.locator(".controls").screenshot({ path: path.join(OUT, "00-before-controls-1440.png") });
+        }
+        ok("no page errors on the old bar", pageErrors.length === 0, pageErrors.join(" | "));
+        report.cases.before.pageErrors = pageErrors;
+        await page.close();
       }
-      ok("no page errors on the old bar", pageErrors.length === 0, pageErrors.join(" | "));
-      report.cases.before.pageErrors = pageErrors;
-      await page.close();
     } finally {
       await box0.stop();
     }
@@ -324,20 +427,56 @@ try {
     const pageErrors = [];
     page.on("pageerror", (e) => pageErrors.push(String(e)));
     await page.goto(boxA.panel.base, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    // WHAT THIS HALF IS OF, printed in the run's own output, and refused by name when the page is not that bar.
+    const barA = await readBarShape(page, { label: "bar the landing left (queue row 1391)", version: report.root.version });
+    if (!barA) throw new Error("SKIP-CASE");
     // THE HEADER IS READY WHEN THE PANEL HAS SENT ITS FIRST SNAPSHOT, not when the one-second clock has written
     // something: the first tick paints before any snapshot can arrive, so "the box has words" proves nothing (it was
-    // "waiting for the panel's pool" and "no changes yet" the first time this harness ran).
-    await page.waitForFunction(
-      () => {
-        if (typeof state === "undefined") return false;
-        const eps = state.stats && state.stats.eps ? state.stats.eps.current : null;
-        const writes = (document.getElementById("stream-writes")?.textContent || "").trim();
-        return Boolean(state.turnLatencyPool) && Boolean(eps) && writes.startsWith("row writes ");
-      },
-      null,
-      { timeout: 45_000 },
-    );
+    // "waiting for the panel's pool" and "no changes yet" the first time this harness ran). Both figures are PAINTED
+    // into their slots while they are off the bar (the landed bar writes every fact on every tick), so this waits on
+    // their words and not on their boxes.
+    const readyA = await settle(page, "the panel's first snapshot, with both figures painted into their slots", () => {
+      if (typeof state === "undefined") return false;
+      const eps = state.stats && state.stats.eps ? state.stats.eps.current : null;
+      const writes = (document.getElementById("stream-writes")?.textContent || "").trim();
+      const pace = (document.getElementById("stream-pace")?.textContent || "").trim();
+      return Boolean(state.turnLatencyPool) && Boolean(eps) && writes.startsWith("row writes ") && pace.length > 0;
+    }, { timeoutMs: 45_000 });
+    if (!readyA) throw new Error("SKIP-CASE");
     await page.waitForTimeout(700);
+
+    // 0. THE DEFAULT BAR FIRST (queue row 1391): the two figures are OFF it, and the chevron's popover carries the
+    // same numbers, because the popover is a projection of the same slots. This is the bar a reader meets, and a
+    // capture that skipped it would be photographing a bar nobody is shown.
+    const offBar = await page.evaluate(READ_HEADER);
+    report.cases.barDefault = { offBar };
+    ok("by default neither figure is drawn on the bar", offBar.writes?.hidden === true && offBar.pace?.hidden === true, `rowWrites ${offBar.writes?.hidden ? "off" : "on"} (${offBar.writes?.w}px), turns ${offBar.pace?.hidden ? "off" : "on"} (${offBar.pace?.w}px)`);
+    ok("...though both slots are painted while they are off it, so switching one on shows a number", /^row writes \d/.test(offBar.writes?.text || "") && (offBar.pace?.text || "").length > 0, `${offBar.writes?.text} | ${offBar.pace?.text}`);
+    const pop = await page.evaluate(() => {
+      document.getElementById("btn-top-stats").click();
+      const value = (name) => (document.querySelector(`[data-pop-value="${name}"]`)?.textContent || "").trim();
+      return { hidden: document.getElementById("topstats-pop").hidden, rowWrites: value("rowWrites"), turns: value("turns"), rows: document.querySelectorAll("[data-pop-stat]").length };
+    });
+    ok("the chevron's popover prints both figures while they are off the bar", pop.hidden === false && pop.rowWrites === (offBar.writes?.text || "") && pop.turns === (offBar.pace?.text || ""), `${pop.rows} rows; rowWrites “${pop.rowWrites}”, turns “${pop.turns}”`);
+    report.cases.barDefault.pop = pop;
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+
+    // 1. AND NOW BOTH FIGURES ON THE BAR, through the reader's own setting - the bar this capture is of, measured and
+    // photographed at the widths the panel is read at.
+    await putFiguresOn(page, barA);
+    const drawnA = await settle(page, "both figures drawn on the bar after the two presses", () => {
+      const box = (id) => {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { w: r.width, hidden: el.hasAttribute("hidden") };
+      };
+      const w = box("stream-writes");
+      const p = box("stream-pace");
+      return Boolean(w && p) && !w.hidden && !p.hidden && w.w > 0 && p.w > 0;
+    }, { timeoutMs: 15_000 });
+    if (!drawnA) throw new Error("SKIP-CASE");
 
     const before = await page.evaluate(READ_HEADER);
     report.cases.moves = { before };
@@ -404,16 +543,24 @@ try {
     await page.waitForTimeout(300);
     await page.locator("header.topbar").screenshot({ path: path.join(OUT, "03-header-after-slow-turn-1920.png") });
 
-    // A RELOAD IS THE CLAIM: both figures come from the payload, so a second page paints them too.
+    // A RELOAD IS THE CLAIM: both figures come from the payload, so a second page paints them too - and the reader's
+    // two presses are kept in this browser, so the bar comes back with both figures still on it.
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => (document.getElementById("stream-pace")?.textContent || "").trim().length > 0, null, { timeout: 30_000 });
+    const reloadedReady = await settle(page, "the turn figure painted again after a reload", () => (document.getElementById("stream-pace")?.textContent || "").trim().length > 0, { timeoutMs: 30_000 });
+    if (!reloadedReady) throw new Error("SKIP-CASE");
     await page.waitForTimeout(500);
     const reloaded = await page.evaluate(READ_HEADER);
     ok("both figures survive a reload, so they came from the payload", reloaded.pace?.text === after.pace?.text && /^row writes /.test(reloaded.writes?.text || ""), reloaded.pace?.text || "no figure");
+    ok("…and the reader's setting survives it, so both are still drawn on the bar", reloaded.writes?.hidden === false && reloaded.pace?.hidden === false, `rowWrites ${reloaded.writes?.hidden ? "off" : "on"}, turns ${reloaded.pace?.hidden ? "off" : "on"}`);
     ok("no page errors", pageErrors.length === 0, pageErrors.join(" | "));
     report.cases.moves.reloaded = reloaded;
     report.cases.moves.pageErrors = pageErrors;
     await page.close();
+  } catch (e) {
+    // A SKIP-CASE is thrown only AFTER settle() has already printed the FAIL and the sentence naming what it waited
+    // for, so the run is red either way; this is what keeps one unmeasurable case from taking the other case with it.
+    if (!/SKIP-CASE/.test(String((e && e.message) || e))) throw e;
+    console.log("skip  the rest of the landed-bar case was not measured");
   } finally {
     await boxA.stop();
   }
@@ -441,14 +588,21 @@ try {
     const pageErrors = [];
     page.on("pageerror", (e) => pageErrors.push(String(e)));
     await page.goto(boxB.panel.base, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    // WAIT FOR THE POOL, NOT FOR TEXT: the first tick of the one-second clock paints before any snapshot can have
-    // arrived, so "the box has words in it" is satisfied by the cold-boot line. The claim is about what the panel sent.
-    await page.waitForFunction(
-      () => typeof state !== "undefined" && Boolean(state.turnLatencyPool) && (document.getElementById("stream-pace")?.textContent || "").trim().length > 0,
-      null,
-      { timeout: 30_000 },
-    );
-    await page.waitForTimeout(700);
+    // WHAT THIS HALF IS OF, printed and checked, then the two figures on the bar as the reader would have them.
+    const barB = await readBarShape(page, { label: "bar the landing left (queue row 1391), nothing measurable", version: report.root.version });
+    if (!barB) throw new Error("SKIP-CASE");
+    await putFiguresOn(page, barB);
+    // WAIT FOR THE WORDS THE BAR DRAWS FROM THE POOL, NOT FOR ANY TEXT IN THE SLOT: before the first snapshot the slot
+    // says "turns: waiting for the panel's pool", which is a non-empty string and satisfies a length check - this case
+    // read exactly that cold-boot line and then failed its own assertion by one word. The wait is the page's own
+    // rendering of the pool it was served, compared with turnPoolText, the function the tick paints from.
+    const readyB = await settle(page, "the bar to print the pool the panel served, once a snapshot had arrived", () => {
+      if (typeof state === "undefined" || typeof turnPoolText !== "function" || !state.turnLatencyPool) return false;
+      const drawn = (document.getElementById("stream-pace")?.textContent || "").trim();
+      return drawn.length > 0 && drawn === String(turnPoolText(state.turnLatencyPool)).trim();
+    }, { timeoutMs: 30_000 });
+    if (!readyB) throw new Error("SKIP-CASE");
+    await page.waitForTimeout(300);
     const none = await page.evaluate(READ_HEADER);
     report.cases.none = none;
     console.log(JSON.stringify({ writes: none.writes?.text, pace: none.pace?.text, pool: none.pool }, null, 2));
@@ -459,6 +613,9 @@ try {
     ok("no page errors in the empty case", pageErrors.length === 0, pageErrors.join(" | "));
     report.cases.none.pageErrors = pageErrors;
     await page.close();
+  } catch (e) {
+    if (!/SKIP-CASE/.test(String((e && e.message) || e))) throw e;
+    console.log("skip  the rest of the no-turns case was not measured");
   } finally {
     await boxB.stop();
   }

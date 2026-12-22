@@ -340,7 +340,12 @@ try {
     const perms = header.ids.indexOf("btn-permissions");
     const deliver = header.ids.indexOf("btn-deliver");
     const review = header.ids.indexOf("btn-review");
-    ok("the header button sits between Permissions and the Review count", perms >= 0 && deliver === perms + 1 && review === deliver + 1, header.ids.join(" "));
+    // THE BUTTON'S PLACE IS BETWEEN THEM, not immediately before the count (queue row 1405): the header carries ten
+    // controls and a later landing put the Bugs door between Deliverables and the Review count, so the neighbouring
+    // ids are the bar's business, not this control's. What IS this control's: it sits first after Permissions and
+    // before the Review count - and the check prints what stands between them, so a real reorder still shows.
+    const between = deliver >= 0 && review > deliver ? header.ids.slice(deliver + 1, review) : [];
+    ok("the header button sits between Permissions and the Review count", perms >= 0 && deliver === perms + 1 && review > deliver, `${header.ids.join(" ")}${between.length ? ` (between Deliverables and Review: ${between.join(", ")})` : ""}`);
     eq("the removed Human control is not in the header", header.ids.includes("btn-human"), false);
     eq("the label is Title Case with its leading glyph, the way ✧ Assistant is", header.label, "📦 Deliverables");
     eq("the button says it is closed", header.expanded, "false");
