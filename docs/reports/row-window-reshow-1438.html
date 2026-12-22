@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The band the reader is not looking at - queue row 1438</title>
+<style>
+  :root { --bg:#0d1117; --panel:#151b23; --line:#232c38; --text:#dfe6ef; --dim:#96a3b4; --dimmer:#6d7a8a; --bad:#e5534b; --good:#3fb950; --warn:#d29922; --mono:ui-monospace,Consolas,"Cascadia Mono",monospace; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,"Segoe UI",system-ui,sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 34px 22px 80px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 34px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: var(--text); }
+  p, li { color: var(--text); }
+  .lede { color: var(--dim); font-size: 14.5px; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 4px; font:11.5px var(--mono); color:var(--dimmer); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0; }
+  .card.bad { border-color: rgba(229,83,75,.55); }
+  .card.good { border-color: rgba(63,185,80,.5); }
+  .card.warn { border-color: rgba(210,153,34,.5); }
+  .tag { font:10.5px var(--mono); letter-spacing:.06em; text-transform:uppercase; padding:1px 6px; border-radius:4px; border:1px solid var(--line); color:var(--dimmer); }
+  .tag.bad { color:var(--bad); border-color:rgba(229,83,75,.5); }
+  .tag.good { color:var(--good); border-color:rgba(63,185,80,.5); }
+  .tag.warn { color:var(--warn); border-color:rgba(210,153,34,.5); }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background:#0f151d; border:1px solid var(--line); border-radius:4px; padding:1px 4px; }
+  pre { background:#0f151d; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; font:12px/1.5 var(--mono); color:#c9d4e2; }
+  table { width:100%; border-collapse:collapse; margin:10px 0 4px; font:12px var(--mono); }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  td.num { text-align:right; white-space:nowrap; }
+  .ok { color:var(--good); } .no { color:var(--bad); }
+  ul { margin:8px 0 8px 18px; padding:0; } li { margin:4px 0; }
+  .small { font-size:12.5px; color:var(--dim); }
+  footer { margin-top:36px; border-top:1px solid var(--line); padding-top:12px; font:11.5px var(--mono); color:var(--dimmer); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The band the reader is not looking at</h1>
+  <p class="lede">Queue row 1438: an expanded project row draws its head and its column header, then no worktree rows, and the
+  pane on that side will not scroll. This page freezes the measurement of the pair of trees the fix was proved on: base <code>origin/main 4249d6f9</code>
+  (3.43.76) and the branch <code>20261222_1143_KEY-741984_blankRowBand</code>. The landing takes the next free number at
+  merge time. A later main is a new report.</p>
+  <div class="meta">
+    <span>tree .worktrees/20261222_1143_KEY-741984_blankRowBand</span>
+    <span>row 1438, assistant-3</span>
+    <span>reader's screenshot 2026-12-22T16-15-13-image.png (2872x1485, DPR 2 = 1436x742 CSS)</span>
+  </div>
+
+  <h2>1. What the two landed rows had already fixed, and what they left open</h2>
+  <p>This class has landed twice. Both are in the tree this page measures, and neither is being re-fixed here.</p>
+  <table>
+    <thead><tr><th>row</th><th>what it fixed</th><th>the lines</th></tr></thead>
+    <tbody>
+      <tr><td>1364</td><td>the band's <b>source</b>: the scrollport the rows live in, not the window; plus a guard that draws the first window when the slice is empty but the table's own header is inside the band</td><td class="mono">rowWindowPort :137, rowWindowBand :168, guard :308</td></tr>
+      <tr><td>1371</td><td>the band's <b>trigger</b> for a pane: the sweep is delegated in the capture phase on <code>document</code>, so a nested scrollport's scroll asks for a frame</td><td class="mono">listeners :783-804</td></tr>
+      <tr><td>1373</td><td>a duplicate of 1371, closed with nothing owed</td><td class="mono">-</td></tr>
+    </tbody>
+  </table>
+
+  <div class="card warn">
+    <p><span class="tag warn">left open</span> <b>a re-show that does not re-plan.</b> The module had exactly two triggers - a
+    scroll and a window resize - and it remembers the scrollport it resolved for a table for the life of that tbody.</p>
+    <ul>
+      <li><code>rowWindowPort</code> (:137-160) caches its answer in <code>rowWindowPorts</code>, and the ONLY thing that drops
+      that cache is <code>onRowWindowResize</code> (:699-703), which a window resize calls. A pane answered
+      <code>clientHeight 0</code> while it was <code>display:none</code>, the walk skipped it, and the answer "the page" was
+      written down as that table's scrollport - permanently.</li>
+      <li>Nothing else asks for a frame: the listeners at :783-804 cover <code>scroll</code> (window and capture) and
+      <code>resize</code>. A folder's list being unfolded, the assistant rail opening (it is a flex item beside
+      <code>main</code>, so the board narrows by up to 480 px and every card re-flows), the 140 ms column re-fit that
+      follows, a card folded above a table, a section appearing - each moves rows against the reader's viewport with
+      neither event.</li>
+      <li>The snapshot a scroll takes (:638-654, <code>rowWindowReadNow</code>) was consumed by the next frame whatever had
+      happened in between, so a paint that rebuilt rows and moved every table below them could still be sliced from the
+      layout the snapshot described.</li>
+    </ul>
+    <p class="small">The other candidate in the row - "a band planned while the pane is hidden" - is the same defect's
+    input, not a second cause: it is what puts a wrong answer into the cache that the missing trigger then keeps for ever.</p>
+  </div>
+
+  <h2>2. What was measured</h2>
+
+  <h3>2a. The reader's own sequence, on the live board, at his geometry</h3>
+  <p>A real browser (Playwright, 1436x742 at DPR 2 - the screenshot's own geometry, and the board's width is 956 px with the
+  rail open at 480, which is what his screenshot shows), the live panel at <code>127.0.0.1:7331</code>, every non-GET
+  request held. Steps: the project expanded, the assistant rail opened, the reply box focused, the rail closed, the page
+  brought to his view, a wheel over the board.</p>
+  <table>
+    <thead><tr><th>step</th><th>drawn rows</th><th>table slice</th><th>scrollport</th><th>window</th></tr></thead>
+    <tbody>
+      <tr><td>board, expanded</td><td class="num">14</td><td class="num">0..14 / 69</td><td>page</td><td class="num">1436x742, y=0</td></tr>
+      <tr><td>rail open (main 956)</td><td class="num">8</td><td class="num">0..8 / 69</td><td>page</td><td class="num">1436x742, y=0</td></tr>
+      <tr><td>reply box focused</td><td class="num">8</td><td class="num">0..8 / 69</td><td>page</td><td class="num">1436x742, y=0</td></tr>
+      <tr><td>rail closed</td><td class="num">8</td><td class="num">0..8 / 69</td><td>page</td><td class="num">1436x742, y=0</td></tr>
+      <tr><td>page at his view (y=320)</td><td class="num">17</td><td class="num">0..17 / 69</td><td>page</td><td class="num">1436x742, y=320</td></tr>
+      <tr><td>wheel 600 down</td><td class="num">37</td><td class="num">0..37 / 68</td><td>page</td><td class="num">1436x742, y=920</td></tr>
+    </tbody>
+  </table>
+  <p class="small">A 70 s watch at that view (140 samples, every 500 ms, with the rail open and the reply box focused)
+  recorded <b>0 samples with 0 rows drawn</b> and 0 zero-slice plans. At this geometry the board's scrollport IS the page,
+  and the page's own scroll re-plans everything, so the reader's frame did not reappear for me. That is why the defect
+  below is proved where it is provable rather than claimed from his screenshot.</p>
+
+  <h3>2b. The same page at the geometry where the board owns a pane (1900x260, the sliver layout)</h3>
+  <p>Two arms over the same live page, <code>public/board/row-window.js</code> routed per arm by request path (base =
+  <code>git archive origin/main</code> unpacked in scratch; branch = this tree), everything else identical. The pane is
+  hidden with a full paint while it is hidden, then shown again with no scroll of its own and no window resize.</p>
+  <table>
+    <thead><tr><th>case</th><th>arm</th><th>drawn</th><th>port after the re-show</th><th>band</th><th>pane box</th></tr></thead>
+    <tbody>
+      <tr><td>on screen</td><td>base</td><td class="num">8 / 72</td><td>root-body</td><td class="num">123..253</td><td class="num">top 123, h 130</td></tr>
+      <tr><td>hidden, repainted</td><td>base</td><td class="num">17 / 72</td><td>page</td><td class="num">0..260</td><td class="num">h 0</td></tr>
+      <tr><td><b>re-shown</b></td><td><b>base</b></td><td class="num">17 / 72</td><td class="no">page - the cached answer</td><td class="no num">0..260</td><td class="num">top 123, h 130</td></tr>
+      <tr><td>on screen</td><td>branch</td><td class="num">8 / 72</td><td>root-body</td><td class="num">123..253</td><td class="num">top 123, h 130</td></tr>
+      <tr><td>hidden, repainted</td><td>branch</td><td class="num">17 / 72</td><td>page</td><td class="num">0..260</td><td class="num">h 0</td></tr>
+      <tr><td><b>re-shown</b></td><td><b>branch</b></td><td class="num">17 / 72</td><td class="ok">root-body - re-resolved</td><td class="ok num">123..253</td><td class="num">top 123, h 130</td></tr>
+    </tbody>
+  </table>
+  <p class="small">The red is the port column: on base the pane is back (130 px tall, 11,726 px of room) and the table it
+  holds is still being sliced against the page's 0..260 box, for ever - 0 of 1 re-shown panes resolve to their own
+  scrollport. On the branch the answer is re-resolved and the band is the box the reader is looking at. The re-show also
+  asked the sweep for a frame on the branch (one band read) where base only had the frame my own scroll asked for.</p>
+
+  <h3>2c. The module, red first, on both trees</h3>
+  <p><code>test/row-window.test.js</code> drives the shipped file whole in a vm. The same test file was run against
+  <code>git archive origin/main</code> unpacked in scratch and against this tree:</p>
+  <table>
+    <thead><tr><th>test</th><th>origin/main</th><th>branch</th></tr></thead>
+    <tbody>
+      <tr><td>a table the page cannot measure is not planned into an empty slice, and the rows it had stay</td><td class="no">fail</td><td class="ok">pass</td></tr>
+      <tr><td>a pane that could not be measured is asked again, not answered with the page</td><td class="no">fail</td><td class="ok">pass</td></tr>
+      <tr><td>a paint since the snapshot makes the frame measure the table again</td><td class="no">fail</td><td class="ok">pass</td></tr>
+      <tr><td>a drawn table entering the viewport asks for a frame with no scroll and no resize</td><td class="no">fail</td><td class="ok">pass</td></tr>
+      <tr><td>a re-shown pane drops the port answer and asks for a measuring frame</td><td class="no">fail</td><td class="ok">pass</td></tr>
+      <tr><td>the 24 tests the two earlier rows left</td><td class="ok">24 pass</td><td class="ok">24 pass</td></tr>
+    </tbody>
+  </table>
+  <p class="mono small">base: tests 29, pass 24, fail 5 &nbsp;|&nbsp; branch: tests 29, pass 29, fail 0</p>
+
+  <h2>3. One cause, or two?</h2>
+  <div class="card good">
+    <p><b>One.</b> Both symptoms are the same number: the drawn slice was cut for a viewport that is not the reader's.
+    Rows are missing because the slice is empty where he is looking; the scroll is dead because that slice is not a
+    function of what he scrolls - the plan keeps answering from a box measured somewhere else (a hidden pane's
+    predecessor, a snapshot from before a paint), so no amount of scrolling moves it. Nothing about the scrollport's
+    own machinery is broken: on base the pane is 130 px tall with 11,726 px of content and <code>scrollTop</code>
+    moves; it is the slice that does not follow.</p>
+    <p class="small">A separate scroll defect would show as a pane that cannot move at all (clientHeight 0, or
+    scrollHeight == clientHeight). That shape was not present in any run: every pane in these measurements had room.</p>
+  </div>
+
+  <h2>4. The fix, in one file</h2>
+  <p><code>public/board/row-window.js</code> only. No line of the board's main app script is touched.</p>
+  <ul>
+    <li><b>A pane that could not be measured is not an answer</b> (:137-160). The port walk remembers that it passed a
+    scroller with no box, and keeps no answer for that table, so the next plan asks again.</li>
+    <li><b>A table that has rows but no box has no window</b> (:280-291). The plan returns <code>deferred</code> instead of
+    an empty slice; the book keeps the order and the DOM is left alone, so a re-show re-plans from it rather than
+    inheriting a blank table. An EMPTY tbody is not this case - it is the state the plan is about to fill.</li>
+    <li><b>A paint invalidates the snapshot</b> (:680). <code>rowWindowReadNow</code> stamps the reading with the paint
+    generation, and the frame refuses a reading taken before the last paint, measuring the boxes itself.</li>
+    <li><b>The boxes are a trigger</b> (:705-799). One <code>IntersectionObserver</code> over the drawn tables (a table
+    entering or leaving what the reader can see asks for the same frame a scroll does) and one
+    <code>ResizeObserver</code> over the resolved scrollports (a pane shown or re-fitted drops the port cache and asks for
+    a measuring frame). Every watched node is released when the table it belonged to is replaced, so a repaint does not
+    leave an observer holding it.</li>
+  </ul>
+
+  <h2>5. What this page does not claim</h2>
+  <ul>
+    <li>The reader's exact frame was not painted again on the live board at 1436x742 in 140 samples over 70 s. What is
+    proved is the class the row names: a plan cut for a box that is not the reader's, and no trigger to re-cut it.</li>
+    <li>Whether his particular frame came from the hidden pane, from a snapshot older than a paint, or from a box that
+    moved under a fold cannot be settled from a screenshot. The fix removes all three roads to it, which is why it is
+    written as three safeguards and not as a fourth fix of the same shape.</li>
+    <li>His pane geometry is not the sliver layout his screenshot shows (1436x742 is not <code>max-height: 300px</code>).
+    The pane measurements in 2b are therefore taken where this board really gives a table its own scroller, which is the
+    only geometry in which the port cache can hold a pane at all.</li>
+  </ul>
+
+  <h2>6. Reproduce</h2>
+<pre>node --test test/row-window.test.js                              # 29 tests, 29 pass on the branch
+git archive origin/main | tar -x -C $SCRATCH/base                 # base arm, with the same test file copied in
+node tools/verify-row-window-band.mjs --panel http://127.0.0.1:7331 --min-rows 400 --arm base
+node tools/verify-row-window-band.mjs --panel http://127.0.0.1:7331 --min-rows 400 --arm branch</pre>
+  <p class="small">Gates run for this landing: <code>npm run test:changed</code> (2 files, 34 tests, 0 failed) and
+  <code>npm run verify:row-chips</code> (178 checks, 0 failed, 0 page errors).</p>
+
+  <footer>row 1438 &middot; agent-worktree-gui 3.43.76 &middot; base origin/main 4249d6f9 &middot; frozen at the pair of trees measured</footer>
+</main>
+</body>
+</html>
