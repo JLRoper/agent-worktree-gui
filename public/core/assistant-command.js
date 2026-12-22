@@ -32,6 +32,23 @@
 // break is its own too - a TO splits on the FIRST colon after the thread, never a pipe - because a TO's text may
 // carry a colon of its own (a `file:line`, a drive letter) and none of those is a second field.
 //
+// A STEER'S HEAD IS THE THREAD, AND SO IS ITS FIELD BREAK. `STEER <thread>: <correction>` is the one line that changes
+// the course of the run a thread is ALREADY carrying (lib/assistant/steer.js executes it; a TO starts a new turn and a
+// STEER cannot start anything), so its head is the thread the way a WATCH's is, and its field break is TO's - the FIRST
+// colon after the thread, because lib/assistant/actions.js reads the line that way and a card never invents a reading
+// the panel does not have. Its text is REQUIRED by that grammar: `STEER <thread>:` with nothing after it is not a line
+// the panel runs, so it stays prose. It folds like every other kind - only a TO's message is opened whole.
+//
+// THE PANEL'S OWN ECHO IS NOT A CARD, and that is a decision with a reason. A steer is answered on a run's console
+// twice: lib/assistant/steer.js's `steered by <sender>: <OUTCOME>` marker (the line the run card's chip is read from)
+// and lib/assistant/apply.js's reply line, which the console shows as `panel: STEER <thread>: DELIVERED - ...`. Both
+// are the PANEL speaking, not the assistant: neither is in this vocabulary, and this card is the frame for a line an
+// assistant wrote AS a command. Carding the echo would put the panel's answer in the same visual class as an
+// instruction, would need a second verbal shape taught to KIND_RE (the row forbids inventing one), and would render
+// one verdict a third time - the run's own steered chip and the queue row's steer note already carry it, and a dim
+// row is exactly the weight an answer deserves. So both shapes stay prose, and test/assistant-command-card.test.js
+// pins that they draw no card at all.
+//
 // THE TITLE. A line's payload may lead with `[Title]`. The title counts only when its closing bracket arrives
 // within the rule below (`COMMAND_TITLE_MAX`): a longer one, or one that never closes, is not a title, and it stays
 // in the body as the payload it is. That is deliberate - a title is a display nicety, and a model writing
@@ -39,9 +56,9 @@
 //
 // THE HEADER. One emoji for the kind, then the recipient, then the title when there is one: `assistant-3 |
 // Playwright test`. The recipient is the field the kind addresses - the thread for TO, the assistant for QUEUE/MESSAGE,
-// the tree or project for SPAWN, the initiative id or title for INITIATIVE NOTE, the thread for WATCH, `gateway`/`panel`
-// for RESTART - and a kind that addresses nobody (RULE, NOTE, CHARTER) draws the emoji and the title alone, or the
-// kind's own name when it has no title either, so a head is never a bare glyph.
+// the tree or project for SPAWN, the initiative id or title for INITIATIVE NOTE, the thread for WATCH and for STEER,
+// `gateway`/`panel` for RESTART - and a kind that addresses nobody (RULE, NOTE, CHARTER) draws the emoji and the title
+// alone, or the kind's own name when it has no title either, so a head is never a bare glyph.
 //
 // WHERE IT IS DRAWN. public/turns.js paints the board's tail with it (a folded turn's peek, and the compact card a
 // turn freezes to), public/assistant.js paints the transcript's entries with it, and the agent card's own transcript
@@ -58,6 +75,7 @@
   // glyph here is a bug (the test counts them), not a line drawn without one.
   const COMMAND_EMOJI = Object.freeze({
     TO: "\u{1F4E8}",
+    STEER: "\u{1F9ED}",
     QUEUE: "\u{1F9FE}",
     MESSAGE: "\u2709\uFE0F",
     SPAWN: "\u{1F331}",
@@ -107,10 +125,12 @@
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  // The eleven kinds, in the order the vocabulary lists them. TO leads because it is the one line a worker receives -
+  // The twelve kinds, in the order the vocabulary lists them. TO leads because it is the one line a worker receives -
   // the grammar says so, and the panel's own action reader (lib/assistant/actions.js) reads it with its own shape.
-  // Giving it a card changes nothing about that: the card is a second, display-only reading of the same string.
-  const KINDS = ["TO", "QUEUE", "MESSAGE", "SPAWN", "TODO", "RULE", "NOTE", "INITIATIVE NOTE", "WATCH", "CHARTER", "RESTART"];
+  // STEER sits beside it because the grammar lists it there and because it is the one other line that reaches a
+  // THREAD directly: a TO addresses the turn that thread will get, a STEER the run it is carrying already. Giving
+  // either a card changes nothing about that: the card is a second, display-only reading of the same string.
+  const KINDS = ["TO", "STEER", "QUEUE", "MESSAGE", "SPAWN", "TODO", "RULE", "NOTE", "INITIATIVE NOTE", "WATCH", "CHARTER", "RESTART"];
   const KIND_RE = new RegExp(`^\\s*(${KINDS.join("|")})\\b([\\s\\S]*)$`, "i");
 
   const QUOTES = /^["']|["']$/g;
@@ -134,6 +154,17 @@
       const recipient = m[1].trim().replace(QUOTES, "");
       if (!recipient) return null;
       return { recipient, payload: m[2] };
+    }
+    if (kind === "STEER") {
+      // `STEER <thread>: <correction>` - lib/assistant/actions.js's own shape, mirrored here field for field: the
+      // verb is followed by WHITESPACE, the thread is one token of letters, digits and `. _ : -` (git-thread ids carry
+      // no quote and no space), the field break is the FIRST colon after it, and the text is REQUIRED. A line with no
+      // text is not a STEER the panel runs, so it is not a card either; a line with no space after the verb is not one
+      // either, and drawing `STEER:foo` as a card would be a reading the panel does not have.
+      const m = /^\s+([A-Za-z0-9._:-]+)\s*:\s*([\s\S]*)$/.exec(rest);
+      if (!m) return null;
+      if (!m[2].trim()) return null;
+      return { recipient: m[1], payload: m[2] };
     }
     if (kind === "QUEUE" || kind === "MESSAGE" || kind === "SPAWN") {
       // The pipe is the field break for all three: the text may contain anything, a Windows path's colon included.
