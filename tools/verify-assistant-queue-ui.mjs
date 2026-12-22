@@ -83,7 +83,7 @@ const listenersOn = (port) => {
 // The seed. Seven rows: one in every state, three queued (one skipped by the running row, one held by it, one free),
 // one closed NOTICE the panel filed itself (queue row 1387: no thread, no tree, no run), and `order` digits that
 // disagree with the ids so the QUEUED bucket's order is a fact about `order` and not about insertion. The running
-// row's thread has no job in this sandbox, so it is genuinely STALE — the state the word in the head exists to say.
+// row's thread has no job in this sandbox, so it is genuinely STALE - the state the word in the head exists to say.
 const now = Date.now();
 const iso = (min) => new Date(now - min * 60_000).toISOString();
 const SEED = [
