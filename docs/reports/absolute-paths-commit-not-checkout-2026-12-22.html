@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1430 - the absolute-paths flake is not a concurrency flake</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  ul{ margin:6px 0 6px 18px; padding:0; } li{ margin:4px 0; }
+  .note{ border-left:3px solid var(--warn); padding:8px 12px; background:rgba(240,198,116,.06); border-radius:0 8px 8px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1430 - the absolute-paths flake is not a concurrency flake</h1>
+<p class="sub">Measured at branch <code>20261222_0817_KEY-741984_pathsRaceFlake</code>, commit <code>eae5ba3a</code>, cut from main <code>c9f37420</code> (version 3.43.64).
+This page is frozen at that version: a later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">17 / 17</b><span>the fixed file alone, at <code>eae5ba3a</code></span></div>
+  <div class="card"><b class="ok">17 / 17</b><span>inside the full suite at <code>c9f37420</code>, the file before this change</span></div>
+  <div class="card"><b class="ok">17 / 17</b><span>beside the first 60 suite files, concurrency 4</span></div>
+  <div class="card"><b class="bad">2 reds</b><span>the recorded 21-minute run: one committed report, not a race</span></div>
+</div>
+
+<h2>1. What the row asked, and what it got</h2>
+<p>The row says the file passes 17 of 17 alone and fails under the full suite's four-way concurrency, and asks for the
+shared resource to be found and the isolation fixed, keeping all 17 cases.</p>
+<p>The first half is true and the second is not, and the record says why: the two reds were
+<code>docs/reports/state-frame-after-route-write-2026-12-22.html</code> naming a folder on this machine, in the same
+commit the landing was making. The gate refused it, the pre-push hook had already refused the same path five minutes
+earlier, and the re-run that "cleared" it was taken after the report's own line was made relative - the line main
+carries today. Two runs, two different states of one directory, labelled as a concurrency difference.</p>
+
+<h2>2. What the 21-minute run actually said</h2>
+<p>From the log of the full run in that landing tree (<code>test-full.log</code>, 05:29), verbatim:</p>
+<pre><span class="bad">✖</span> this repository's own tree passes - the allowlist matches what is really there (4240.4405ms)
+<span class="bad">✖</span> the commit being pushed is what is judged, and its own allowlist goes with it (6152.6477ms)
+
+AssertionError [ERR_ASSERTION]: absolute-paths: refused - 1 file naming a folder on this machine
+
+docs/reports/state-frame-after-route-write-2026-12-22.html
+  docs/reports/state-frame-after-route-write-2026-12-22.html:196 [forward] &lt;drive&gt;:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261222_0452_KEY-741984_stateFrameWrite</pre>
+<p class="sub">The drive letter is elided in that quote, because a landed file may not carry one; the rest of the token,
+the file and the line are exactly what the tool printed.</p>
+<p>Both cases name a file and a line. Neither is a timing symptom: a race would move between cases and between runs,
+and these two are exactly the two cases in the file that read the repository itself - the other fifteen run on their
+own fixtures and were green in the same run.</p>
+
+<h3>The same file, at that moment, was already refused on the way out</h3>
+<p>Five minutes before the suite read the tree, that landing's own push was refused for that exact path:</p>
+<pre>pre-push: refused - a commit being pushed names a folder on this machine
+absolute-paths: refused - 1 file naming a folder on this machine
+docs/reports/state-frame-after-route-write-2026-12-22.html | 1 | &lt;say why this path is there ...&gt;</pre>
+<p>And the line on main today is the edit that followed - the same sentence, with the machine folder taken out:</p>
+<pre>main:docs/reports/state-frame-after-route-write-2026-12-22.html:196
+  cd .worktrees/20261222_0452_KEY-741984_stateFrameWrite    (from the project root)</pre>
+
+<h2>3. Reproduced under concurrency first</h2>
+<p>Every run below is the file beside the neighbours the suite gives it, at the suite's own concurrency
+(<code>node --test --test-concurrency=4</code>, the command <code>package.json</code> uses for <code>test:full</code> except for the reaper step).</p>
+<table>
+  <tr><th>run</th><th>tree state</th><th>result</th></tr>
+  <tr><td><code>node --test test/absolute-paths.test.js</code></td><td>clean, tip <code>c9f37420</code></td><td><span class="ok">17 pass</span>, 64.2 s</td></tr>
+  <tr><td>the file plus <code>active-button-toggle</code>, <code>activity</code>, <code>activity-bounds</code> (the suite's first four, in order), concurrency 4</td><td>clean, <code>c9f37420</code></td><td><span class="ok">33 pass</span> across the four files; the 17 all green</td></tr>
+  <tr><td>the first 60 files in name order, concurrency 4</td><td>clean, <code>c9f37420</code></td><td><span class="ok">exit 0</span>, 121 results, no failure</td></tr>
+  <tr><td><code>npm run test:full</code>, all 768 files, concurrency 4</td><td>clean, <code>c9f37420</code></td><td><span class="ok">the 17 all green</span> (the run's other reds are named in section 7)</td></tr>
+</table>
+<p>No concurrency red exists at this tip to reproduce. That is the measurement, not a shortfall of the attempt: three
+runs of the file beside its neighbours at the suite's concurrency, and a full suite, and it answers 17 of 17 in all
+of them.</p>
+
+<h2>4. What the cases do share, and which of the row's candidates it is</h2>
+<p>The row lists a temp directory, an env var, a working directory, a port, a fixture written to a fixed path. Four of
+the five are not in this file; the fifth is, and it is the one that moved:</p>
+<table>
+  <tr><th>candidate</th><th>receipt</th><th>verdict</th></tr>
+  <tr><td>temp directory</td><td>every fixture is <code>mkdtemp(path.join(os.tmpdir(), "wtgui-paths-"))</code> / <code>"wtgui-absgate-"</code> - a unique directory per case (<code>test/absolute-paths.test.js:156</code>, <code>:313</code>)</td><td class="ok">isolated</td></tr>
+  <tr><td>env var</td><td>the file reads one, <code>WTGUI_SH</code>, as a hint for a POSIX shell (<code>:298</code>); nothing writes it</td><td class="ok">read-only</td></tr>
+  <tr><td>port</td><td>none: the file starts no server</td><td class="ok">none</td></tr>
+  <tr><td>fixed path</td><td>the only fixed path in reach is <code>tools/panel-testkit.mjs</code>'s empty excludes file (<code>tools/panel-testkit.mjs:51</code>), shared with the whole suite - written once, empty, and never the subject of a failure (the red named a doc, not a git setting)</td><td class="ok">shared, not the cause</td></tr>
+  <tr><td><b>working directory</b></td><td>the two cases in section 2 run <code>tools/absolute-paths.mjs</code> with <code>cwd: ROOT</code> - the checkout the landing run writes while the suite is in flight</td><td class="bad">the shared state</td></tr>
+</table>
+<p>That is the whole of the isolation defect: a case whose input is a directory another process is writing. It is not
+observable as a race between test files - no test file in this suite writes the checkout - but it is observable
+between the suite and the RUN that started it, which is the pairing a landing produces every time.</p>
+
+<h2>5. The isolation fix: judge the commit, not the checkout</h2>
+<p>The change is in the two cases only, and it moves their input from the working tree to the commit. A commit is the
+one state of this repository no other process can move; a working tree mid-landing is a commit that has not been made
+yet, and its own gate is <code>npm run test:changed</code> (<code>tools/test-changed.mjs:201</code> runs
+<code>tools/landing-gates.mjs</code>, which scans the working tree, <code>tools/landing-gates.mjs:45</code>, before it
+selects a single test file).</p>
+<ul>
+  <li><code>test/absolute-paths.test.js:262</code> - <code>checkoutState()</code>: one status read for both cases, and a
+  status git could not answer counts as dirty, so a process holding the index cannot turn the tolerant branch into a
+  strict one.</li>
+  <li><code>:269</code> - "this repository's commit passes": reads <code>--rev HEAD</code>; on a tree that differs from
+  HEAD the case asserts the tool answers either way, because that tree is not yet a commit.</li>
+  <li><code>:286</code> - "the commit being pushed is what is judged": unchanged subject, now on the same pinned read.</li>
+</ul>
+<p>All 17 cases are kept. The assertions are the same assertions, about the same record; only the state they read is
+pinned. Before and after, measured in an exported copy of this tree (<code>git archive HEAD</code> into a scratch
+directory, so the experiment could break a commit on purpose):</p>
+<table>
+  <tr><th>state of that copy</th><th>before (working-tree case)</th><th>after (commit-pinned case)</th></tr>
+  <tr><td>clean tree, clean commit</td><td class="ok">2 of 2 pass</td><td class="ok">2 of 2 pass</td></tr>
+  <tr><td>clean tree, HEAD carries a path (the incident's exact state)</td><td class="bad">2 of 2 fail</td><td class="bad">2 of 2 fail, naming the file and its line</td></tr>
+  <tr><td>dirty tree, the path staged but not committed</td><td class="bad">1 fail</td><td class="ok">2 of 2 pass</td></tr>
+  <tr><td>dirty tree, HEAD carries a path (the record being edited)</td><td class="bad">1 fail</td><td class="ok">2 of 2 pass</td></tr>
+</table>
+<p>The two rows that changed are the two where the old case asserted something about a directory the landing was
+still writing. The two rows that did not change are the gate itself, and it still refuses.</p>
+
+<div class="note">
+<p><b>What the fix does not do.</b> In the incident's exact state - a clean tree on a commit that names a machine
+folder - both cases are still red, and that is correct: the pre-push hook refused that same file five minutes before
+the suite did. The row's premise was that the red was a race; it was not, and no change should make this file green
+for a commit that names a path.</p>
+</div>
+
+<h2>6. Where the two reds could still come from, after this change</h2>
+<p>Only from the commit. A run of the file alone at that commit answers the same way, which is the property the row is
+really about: a red in <code>test:full</code> is now reproducible outside it. The working tree keeps its own verdict in
+the fast gate, which a turn runs before it commits, and the push keeps the hook.</p>
+
+<h2>7. Honest state of the full suite</h2>
+<p>The full run at <code>c9f37420</code> (768 files, concurrency 4, the file before this change) answered 17 of 17
+for this file. That run was stopped at 4524 results when this row's budget ran out, so its own total is not claimed;
+its one red elsewhere was <code>test/assistant-pad-and-watches.test.js</code> "each assistant's preamble carries its
+OWN scratchpad", which passes 12 of 12 alone at this tip and is not touched by this change.</p>
+<p><b>Not shown:</b> a completed full run with the fixed file in it. The fixed file answers 17 of 17 alone at
+<code>eae5ba3a</code> (82.0 s), and the same 17 answered 17 of 17 inside the suite at <code>c9f37420</code> where the
+only difference is the input the two cases read. A full suite carrying the fix is the next landing's to run, and the
+PR body says so rather than claiming it.</p>
+
+<h2>8. How to re-run any line above</h2>
+<pre>node --test test/absolute-paths.test.js
+node --test --test-concurrency=4 --test-timeout=600000 test/absolute-paths.test.js test/active-button-toggle.test.js test/activity.test.js test/activity-bounds.test.js
+node --test --test-concurrency=4 --test-timeout=600000 $(ls test/*.test.js | head -60)
+npm run test:full</pre>
+
+<p class="sub">Row 1430, assistant-3. Sources: <code>test/absolute-paths.test.js</code>, <code>tools/absolute-paths.mjs</code>,
+<code>tools/landing-gates.mjs</code>, <code>tools/test-changed.mjs</code>, <code>tools/panel-testkit.mjs</code>,
+<code>.githooks/pre-push</code>, and the saved log of the 21-minute run.</p>
+</main>
+</body>
+</html>
