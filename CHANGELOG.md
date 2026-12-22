@@ -4,16 +4,42 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.57 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.60 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1315 releases from v0.1.0 (2026-10-20) to v3.43.57 (2026-12-22), 4559 commits between the tags. Every release is anchored by an
+1317 releases from v0.1.0 (2026-10-20) to v3.43.60 (2026-12-22), 4565 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.60 — 2026-12-22 · 1 commit
+
+[`d7c3d26`](https://github.com/JLRoper/agent-worktree-gui/commit/d7c3d268f53d805809568d8d1ddd7aa2c846e2b5) · [compare v3.43.58...v3.43.60](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.58...v3.43.60)
+
+### Other
+
+- chore: 3.43.60 - the version this landing carries ([`d7c3d26`](https://github.com/JLRoper/agent-worktree-gui/commit/d7c3d268f53d805809568d8d1ddd7aa2c846e2b5))
+
+## v3.43.58 — 2026-12-22 · 5 commits
+
+[`c09c8fb`](https://github.com/JLRoper/agent-worktree-gui/commit/c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2) · [compare v3.43.57...v3.43.58](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.57...v3.43.58)
+
+### Performance
+
+- perf(board): a rebuild stamps its sections, and the frame that follows paints only what moved (row 1398) ([`353a706`](https://github.com/JLRoper/agent-worktree-gui/commit/353a706076a33f6206c8a9253adbf26619f75829))
+
+### Docs & tests
+
+- docs: render the changelog - 1315 releases ([`80ec531`](https://github.com/JLRoper/agent-worktree-gui/commit/80ec531b62fa60a233163eab2f519918a0b011ba))
+- docs(reports): the frame's per-project cost, before and after, with the chip that did move (row 1398) ([`87b114c`](https://github.com/JLRoper/agent-worktree-gui/commit/87b114ce2bad5ce1c40dd6f7fa4f94675b171849))
+- test(row-chips): the popup sweep's pin follows the project it is scoped to (row 1398) ([`8c8e35a`](https://github.com/JLRoper/agent-worktree-gui/commit/8c8e35a212e1cf82a3696a3a33d5dd5b33493537))
+
+### Other
+
+- chore: 3.43.58 - the version this landing carries ([`c09c8fb`](https://github.com/JLRoper/agent-worktree-gui/commit/c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2))
 
 ## v3.43.57 — 2026-12-22 · 4 commits
 
