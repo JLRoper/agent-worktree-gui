@@ -366,6 +366,7 @@ test("a notice whose reason names a live job stops asking for the line to be wri
   assert.match(said, /do not write it again/, "it says the opposite, in words an author can act on");
   assert.match(said, /job 2ff3cdf9 on thread wtgui-read-queue-row-1366-in-full-0a2417/, "and names the live run to wait for or steer");
   assert.match(said, /would put a second worker on the same files/, "with the reason the instruction changed");
+  assert.doesNotMatch(said, /the window is closed with nothing behind this line/, "and it drops the read-back line that said the store held nothing, which a live job contradicts");
 
   // The door: a LIVE reason on an OPEN row wakes its author, and the text carries no re-issue sentence.
   const wake = assistant.wakeDroppedSpawn({ rawLine: "SPAWN KIND turnover ROW 1366 agent-worktree-gui | read", reason, rowId: null, turnId: "turn-live", who: PRIMARY_ASSISTANT });
