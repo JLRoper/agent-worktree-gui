@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Two route tests red on clean main: the write reached the store, not the frame</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1140px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  .note.bad{ border-left-color:var(--bad); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  .tag{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid var(--rule); color:var(--muted); }
+  .tag.fix{ border-color:#5c4a24; color:var(--warn); }
+  .tag.pin{ border-color:#5b4a86; color:var(--accent); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Two route tests red on clean main: the write reached the store, not the frame</h1>
+<p class="sub">agent-worktree-gui <b>3.43.52</b>, measured at <code>origin/main</code> <code>31ea9baa</code> on 2026-12-22, in the
+turnover tree <code>20261222_0452_KEY-741984_stateFrameWrite</code>. The subject is queue row 1413: two route test files that
+fail alone on a clean export of main, and the cause row 1388's worker named for them.</p>
+
+<div class="cards">
+  <div class="card"><b>2 <span class="muted">of 2</span></b><span>files red on the clean tip before the fix, exit 1</span></div>
+  <div class="card"><b>2</b><span>judged product-wrong: the route's write never reached the frame the read answers</span></div>
+  <div class="card"><b>0</b><span>assertions re-pinned, loosened, skipped or deleted</span></div>
+  <div class="card"><b>0 <span class="muted">of 2</span></b><span>red after the fix, exit 0, two files and three extra runs</span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> Neither failure was stale text. In both files the assertion is right and the product was wrong, and the
+wrongness is one defect in one place: a route writes state, the write reaches the <b>store</b>, and the text
+<code>/api/state</code> answers is the one built <b>before</b> the write. The panel already has the answer to that class -
+<code>dropBoardText()</code>, which drops both memoised texts and arms a commit so the read after the write answers a text
+built after it (queue rows 1358 and 1365), and which row 1384 wired into the two push-settings setters. These two routes
+were never brought along: one broadcast a row frame and nothing else, the other started a background promotion whose row
+writes only bump the snapshot's generation. Both now drop the text before they broadcast. No test file was touched.
+</div>
+
+<h2>1. What each file said, before and after</h2>
+
+<table>
+<tr><th>File</th><th>Case</th><th>Assertion</th><th class="n">Before</th><th class="n">After</th></tr>
+<tr>
+  <td><code>test/project-open-route.test.js</code></td>
+  <td>discovery gives the old repo its tier and the route promotes it once</td>
+  <td><code>:82</code> <code>ok(old.worktrees.length &gt;= 1, "its row is on the board")</code></td>
+  <td class="n hot">1 pass, 1 fail<br><span class="muted">22891.6 ms to the assertion</span></td>
+  <td class="n good">2 pass, 0 fail<br><span class="muted">50218.1 ms, exit 0</span></td>
+</tr>
+<tr>
+  <td><code>test/refresh-row-route.test.js</code></td>
+  <td>the reconcile depth proposes and journals; the cheap read is still a row and nothing else</td>
+  <td><code>:100</code> <code>ok(Array.isArray(live?.refreshJournal) &amp;&amp; live.refreshJournal.length, "the snapshot carries them too")</code></td>
+  <td class="n hot">0 pass, 1 fail<br><span class="muted">4921.1 ms to the assertion</span></td>
+  <td class="n good">1 pass, 0 fail<br><span class="muted">5254.6 ms, exit 0, three consecutive runs</span></td>
+</tr>
+</table>
+
+<p class="muted">Both were run in this worktree at its base commit <code>31ea9baa</code>, which is the tip of
+<code>origin/main</code> and a descendant of <code>8857e396</code>, the commit row 1413 measured the reds at, so the before
+column is a clean tree with nothing of this row in it.</p>
+
+<h2>2. Where the frame is built, and why the write did not reach it</h2>
+
+<p>The read has one path. <code>routes/state.js:91</code> hands the request to <code>stateFrameText</code>
+(<code>server.js:1768</code>), which asks the cache for a text that belongs to the <b>current</b> generation
+(<code>lib/snapshot-cache.js:186</code> <code>freshText</code>). After any write that generation has moved, so
+<code>freshText</code> answers <code>null</code> and the read falls to <code>snapshotText()</code>
+(<code>server.js:1687</code>), whose second branch is <code>lastText()</code> (<code>lib/snapshot-cache.js:242</code>) - the
+last text this process built, whatever state it describes - with a rebuild only <b>scheduled</b>, behind
+<code>SNAPSHOT_REFRESH_FLOOR_MS</code> of 3000 (<code>server.js:1641</code>). That is the stale-while design of queue row
+1345, and it is why a read can be a second or three behind a write by construction.</p>
+
+<p>The panel's answer to that for a <b>write</b> is <code>dropBoardText()</code> (<code>server.js:1489</code>): it drops
+both memoised texts, so <code>lastText()</code> is gone too, and arms <code>commitSnapshotText()</code>
+(<code>server.js:1532</code>) on a microtask, which builds (or splices) the board for the generation the write left and
+leaves it as the read's answer. Every settings route does that before it broadcasts
+(<code>routes/settings.js:677</code>, <code>:711</code>, <code>:747</code>, <code>:798</code>), and row 1384 added exactly the
+same call to the two push setters (<code>server.js:3061</code>, <code>:3116</code>) after
+<code>POST /api/settings/push-project</code> was caught answering <code>/api/config</code> with a project the state frame did
+not have.</p>
+
+<p>These two routes were outside that discipline, and each in a slightly different way:</p>
+
+<ul>
+<li><b><code>POST /api/refresh/row</code> with <code>reconcile: true</code></b> (the row's circular-arrow control) ends at
+<code>server.js:10547</code> with <code>broadcast({type: "row", ...})</code>. <code>broadcast</code>
+(<code>server.js:2222</code>) calls <code>invalidateSnapshot()</code> and stops there: it marks the board's text due and
+leaves the old text answerable. The journal the route had just written rides that row frame to attached tabs, and the very
+next <code>/api/state</code> - the poll every open page makes - described the row without it.</li>
+<li><b><code>POST /api/project/open</code></b> (<code>server.js:10012</code>) starts <code>scheduler.openProject</code> and
+answers at once. The promotion re-reads the repo's rows in the background, and those writes land through the store's own
+event (<code>server.js:2267</code>), which invalidates and broadcasts per row. A drop per row write there is the build storm the
+refresh floor exists to prevent (<code>server.js:1637</code>: 48 back-to-back builds of 458 to 2004 ms), so that path
+deliberately does <b>not</b> drop. Nothing dropped for the promotion as a whole either, so a read taken the moment its
+counter rose still drew the project with the rows it had before the reader opened it - none, for a repo nothing had read
+yet.</li>
+</ul>
+
+<h3>The measurement, on the clean tip</h3>
+
+<p>A probe against the shipped server (the row's own sandbox, one old repo and one recent repo) read
+<code>/api/diagnostics</code> before and after the write. Before the fix, opening the old project promoted it and counted
+it, and the state read answered:</p>
+
+<pre>AFTER open (immediate): new-repo/recent/1 old-repo/old/0
+snapshot: generation 32, textGeneration 11, textDrops 2</pre>
+
+<p>The board was at generation 32 and the text being answered described generation 11: the text built before the promotion,
+not a frame that was merely missing a decorator. Four seconds later the same read answered
+<code>old-repo/old/1</code>. The reconcile showed the same shape without the clock: the route's own answer carried three
+journal lines, <code>/api/state</code>'s row for the same tree had <code>refreshJournal: undefined</code>, and so did
+<code>/api/board</code>'s - and the same read four seconds later carried all three lines.</p>
+
+<h2>3. The fix, and what it is not</h2>
+
+<pre>server.js:10027  void scheduler
+server.js:10028    .openProject(name)
+server.js:10029    .then((out) =&gt; { if (out?.promoted) dropBoardText(); })
+server.js:10031    .catch(...)
+
+server.js:10547  dropBoardText();
+server.js:10549  broadcast({ type: "row", project: project.name, row: rowExtras(project.name, out), changed: true });</pre>
+
+<ul>
+<li><b>The promotion drops when it reports one.</b> <code>openProject</code> answers
+<code>{ ok, promoted, tier }</code>; a recent project promotes nothing and writes nothing, so it costs no build. When a
+promotion ran, its rows are all in the store by the time that promise resolves, and the drop arms the commit for them.</li>
+<li><b>The reconcile drops before its broadcast</b>, in the order row 1384 used: drop, then broadcast (which invalidates
+again), then answer. The commit microtask sees the final generation, builds once, and the read after the click answers it.
+Both texts are dropped, so <code>/api/board</code> - the first paint a reload reads - carries the journal too.</li>
+<li><b>The cheap depth of <code>/api/refresh/row</code> is deliberately unchanged.</b> It is the next-read ring's read: a row
+and nothing else, pressed for many rows at a time, and a board build per press is the cost rows 1358 and 1365 exist to
+avoid. Its contract is asserted in the same test file and still passes.</li>
+<li><b>No assertion moved.</b> <code>git diff --stat</code> for this row is <code>server.js</code> and this page: both test
+files are byte-identical to the tip, and both now exit 0 against the fixed route.</li>
+</ul>
+
+<h3>Proof on the fixed tree</h3>
+
+<pre>node --test test/project-open-route.test.js    2 pass, 0 fail  (50218.1 ms, exit 0)
+node --test test/refresh-row-route.test.js     1 pass, 0 fail  (5254.6 ms, exit 0)
+  repeated three times                          1 pass, 0 fail, 1 pass, 0 fail, 1 pass, 0 fail
+
+probe, after the fix:
+  AFTER open (immediate): new-repo/recent/1 old-repo/old/1
+  snapshot: generation 37, textGeneration 37, textDrops 3        (the route dropped, the commit built)
+
+  refresh row: textDrops 4 -&gt; 5, textGeneration 22 == generation 22
+  /api/state row refreshJournal: 3 lines, present on the first read
+  /api/board row refreshJournal: the same 3 lines</pre>
+
+<h2>4. What is left, named</h2>
+
+<ul>
+<li><b>One window in the commit path, not in these two routes.</b> <code>commitSnapshotText</code> returns early when a
+chunked build is already in flight (<code>server.js:1538</code>), and a build that started before a drop refuses to commit
+across it (<code>lib/snapshot-cache.js:174</code>, the epoch check), so in the rare case where a write's drop lands inside a
+build the read after it answers <code>lastFrame()</code>, a pre-write frame marked cached with its age. Every
+<code>dropBoardText</code> caller shares that window, including the settings saves of row 1358 and the push setters of row
+1384, so it is named here and left where it belongs - a change to the commit path with its own proof - rather than widened
+into this row.</li>
+<li><b>The cheap read's staleness is unchanged by design:</b> up to the 3 s refresh floor between a ring press and the poll
+that sees it. The row frame the store emits is what draws it on an attached tab.</li>
+<li><b>Nothing was re-pinned,</b> so there is no landing to name for a moved behaviour: the behaviour these two files assert
+is the behaviour main already intended, and the routes now produce it.</li>
+</ul>
+
+<h2>5. Reproduce</h2>
+
+<pre>cd .worktrees/20261222_0452_KEY-741984_stateFrameWrite    (from the project root)
+node --test test/project-open-route.test.js
+node --test test/refresh-row-route.test.js
+npm run test:changed</pre>
+
+<p class="muted">Frozen at this tree's tip. A later main is a new measurement, never an edit to this page.</p>
+
+</main>
+</body>
+</html>

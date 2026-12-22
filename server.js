@@ -10017,8 +10017,18 @@ const server = createServer(async (req, res) => {
       if (!project) return sendJson(res, 404, { error: `no project called '${name}'` });
       const tier = scheduler.projectTier(project);
       if (tier === "recent") return sendJson(res, 200, { ok: true, project: name, tier, promoting: false });
+      // THE PROMOTION'S ROWS REACH THE FRAME THE NEXT READ ANSWERS (queue row 1413). `openProject` re-probes the repo
+      // and re-reads every one of its rows, and each of those writes only bumps the snapshot's generation: a bare
+      // broadcast leaves the last built text answerable as the read's stale-while answer, so a GET /api/state taken the
+      // moment the promotion lands still draws the project with the rows it had before the reader opened it - none at
+      // all, for a repo nothing had read yet. That is the same hole row 1384 closed for the push setters, one write
+      // class over. Dropping the text when the promotion reports one leaves the read after it a text that carries those
+      // rows: the armed commit builds it on the promotion's own turn (server.js commitSnapshotText).
       void scheduler
         .openProject(name)
+        .then((out) => {
+          if (out?.promoted) dropBoardText();
+        })
         .catch((e) => log(`tier: opening ${name} failed: ${String((e && e.message) || e)}`));
       return sendJson(res, 200, { ok: true, project: name, tier, promoting: true });
     }
@@ -10527,6 +10537,14 @@ const server = createServer(async (req, res) => {
       if (descRec?.text) out.description = { text: descRec.text, from: descRec.from || null, at: descRec.at || null, by: descRec.by || null };
       else delete out.description;
       out.refreshJournal = refreshLog.recent(rowKey, REFRESH_LINES_SHOWN);
+      // THE ROW THIS CLICK WROTE IS IN THE FRAME THE NEXT READ ANSWERS (queue row 1413). The journal, the re-read facts
+      // and the proposal all ride the row frame below, and a bare broadcast only marks the board's text due: /api/state
+      // taken right after the click answered the text built before it, so the row's own refreshJournal was missing from
+      // the snapshot while the route's answer carried it (test/refresh-row-route.test.js, "the snapshot carries them
+      // too"). Same drop a save makes, for the same reason (queue rows 1358, 1365 and 1384). The CHEAP depth above is
+      // left alone on purpose: it is the next-read ring's read, it answers its row and nothing else, and a board build
+      // per ring press is the cost row 1358 exists to avoid.
+      dropBoardText();
       // Every open board agrees with the click, not only the tab that made it.
       broadcast({ type: "row", project: project.name, row: rowExtras(project.name, out), changed: true });
 
