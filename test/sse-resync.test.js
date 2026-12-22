@@ -1,9 +1,54 @@
+// THE STREAM PATH'S SAFETY NET AND ITS BOOT, IN THE TWO SHAPES TWO LATER LANDINGS LEFT (row 1408).
+//
+// WHAT THIS PINS, and it is still what it always pinned: a heartbeat is transport health and not snapshot freshness,
+// so a quiet-but-open stream is re-read on a bounded clock; a stream that is down, that reopened without its first
+// snapshot, or whose helper failed to load still gets that read; a failed read does not reset freshness; a paused
+// board neither applies a pending automatic read nor starts another; and the boot waits for the stream's first
+// snapshot before it decides whether to fetch over HTTP.
+//
+// WHAT MOVED UNDER IT, twice, and why neither is a product change to the behaviour above:
+//   - 2ba0ae1e (row 1344, "one clock for the page") folded this page's periodic work onto public/core/panel-clock.js.
+//     The 30 s safety net stopped being an interval of its own, so its body is now the named top-level
+//     tickAntiEntropy() and its cadence is the 30 000 on `wtClock.add("resync", 30000, tickAntiEntropy)`.
+//   - e58e9963 (row 1353, "connect before GET /api/config") moved the boot's await on connect() out of its `if` and
+//     named the answer `framed`, so the config answer could land between the two statements. The fallback read is
+//     still issued only when the stream never sent its first snapshot.
+//
+// So the fixture cuts the shipped body out by NAME and reads the cadence off the registration, and the boot case cuts
+// out the two shipped statements in order. Every case is the same case: nothing here is skipped, deleted or loosened.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 
 const source = (file) => readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8");
+const appSource = () => source("app.js").replace(/\r\n/g, "\n");
+
+// The shipped body of one top-level function, cut out of the file it is defined in.
+function grab(source, name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name}() is still declared`);
+  const end = source.indexOf("\n}\n", start);
+  assert.ok(end > start, `${name}() is still a top-level function`);
+  return source.slice(start, end + 3);
+}
+
+// The boot's decision, as two shipped statements in the order the boot runs them: the await that answers whether the
+// stream sent its first snapshot, and the fallback read that reads that answer. What is pinned is the pair - a boot
+// that stops waiting for the stream, or that reads without reading its own answer, is red.
+function bootSnippet(source) {
+  const lines = source.split(/\r?\n/);
+  const awaited = lines.findIndex((line) => line.includes("const framed = await connect({ waitForSnapshot: true });"));
+  assert.ok(awaited >= 0, "boot waits for the stream before deciding whether to fetch");
+  const fallback = lines.findIndex((line) =>
+    line.includes("if (!framed && !state.paused && state.awaitingStreamSnapshot) await resync({ automatic: true });"));
+  assert.ok(fallback > awaited, "the fallback read is issued on the stream's own answer");
+  // Comments in the boot name connect() in prose; only a CODE line would be a second stream connect between the two.
+  const between = lines.slice(awaited + 1, fallback);
+  assert.ok(!between.some((line) => /^\s*[^/\s]/.test(line) && line.includes("connect(")),
+    "nothing between the await and the fallback is a second stream connect");
+  return `${lines[awaited]}\n${lines[fallback]}`;
+}
 
 function fixture() {
   let now = 1_800_000_000_000;
@@ -35,13 +80,16 @@ function fixture() {
     fetch: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
   });
   for (const file of ["core/liveness.js", "core/transport.js", "core/sse.js"]) vm.runInContext(source(file), context);
-  const app = source("app.js").replace(/\r\n/g, "\n");
-  const start = app.indexOf('setInterval(() => {\n  if (state.paused) return;\n  // The Gateway tab');
-  const end = app.indexOf("}, 30000);", start);
-  assert.ok(start >= 0 && end > start, "the actual safety-net interval is present");
+  const app = appSource();
+  // ONE CLOCK, 30 s (2ba0ae1e, row 1344): the safety net is a task on public/core/panel-clock.js at 30000 ms, and its
+  // body is the named top-level tickAntiEntropy(). This asserts the registration and the period - a body that is
+  // unregistered, or registered at another cadence, is red here rather than silently testing nothing.
+  const registration = app.match(/wtClock\.add\("resync", (\d+), tickAntiEntropy\)/);
+  assert.ok(registration, "the safety net is registered on the page clock");
+  assert.equal(Number(registration[1]), 30000, "the safety net keeps its 30 s cadence");
   context.matrixSettingsShowing = () => false;
-  context.setInterval = (fn, ms) => { assert.equal(ms, 30000); context.tick = fn; };
-  vm.runInContext(app.slice(start, end + "}, 30000);".length), context);
+  vm.runInContext(grab(app, "tickAntiEntropy"), context);
+  context.tick = context.tickAntiEntropy;
   return { context, state, requests, snapshots, banners, advance: (ms) => { now += ms; }, now: () => now,
     respond: (index, snapshot, ok = true) => requests[index].resolve({ ok, status: ok ? 200 : 503, json: async () => snapshot }) };
 }
@@ -91,8 +139,9 @@ test("safety net still works when the liveness helper failed to load", async () 
 });
 
 test("boot uses the first stream snapshot, with HTTP fallback on error or timeout", async () => {
-  const bootLine = source("app.js").split(/\r?\n/).find((line) => line.includes("if (!(await connect({ waitForSnapshot: true }))"));
-  assert.ok(bootLine, "boot waits for the stream before deciding whether to fetch");
+  // e58e9963 (row 1353): the boot's await on connect() is its own statement and the fallback read reads `framed`, so
+  // the case drives BOTH shipped statements, in the order the boot runs them, rather than one rewritten line.
+  const bootLine = bootSnippet(appSource());
   const healthy = fixture();
   const boot = vm.runInContext(`(async () => { ${bootLine} })()`, healthy.context);
   healthy.state.es.readyState = 1;
