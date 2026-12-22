@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>A drop that lands inside a build: the generation a build started in</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1140px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  .note.bad{ border-left-color:var(--bad); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  td.n,th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  .tag{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid var(--rule); color:var(--muted); }
+  .tag.fix{ border-color:#5c4a24; color:var(--warn); }
+  .tag.pin{ border-color:#5b4a86; color:var(--accent); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A drop that lands inside a build: the generation a build started in</h1>
+<p class="sub">agent-worktree-gui <b>3.43.62</b>, measured against <code>origin/main</code> <code>3bb48c3f</code> (<b>3.43.61</b>) on
+2026-12-22, on the turnover tree <code>20261222_0626_KEY-741984_frameDropRace2</code>. The subject is queue row 1423, which
+row 1413's worker named as it landed the second instance of the drop-the-text fix.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>window reproduced, with the read's generation on the record</span></div>
+  <div class="card"><b>2 <span class="muted">of 4</span></b><span>scripted cases red before the fix, 0 after</span></div>
+  <div class="card"><b>0</b><span>builds the live board ever overtook (<code>textDiscarded</code> 0 after a save)</span></div>
+  <div class="card"><b>1</b><span>ordering left open by design, named, and unreachable from the panel</span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> The row's literal case - a drop that lands while an <b>async</b> build is already in flight - is already
+closed, and this report proves it with generations rather than with a wait: the drop ends that build
+(<code>lib/snapshot-cache.js:355</code>, <code>textPending = null</code>), the drop's own turn commits a text for the
+generation it left (<code>server.js:1533</code>), and a build that started before the drop cannot commit across it
+(<code>lib/snapshot-cache.js:218</code>, the epoch). What was <b>not</b> closed is the same window one layer in, on the path
+the panel actually builds through: <code>text()</code>, the <b>synchronous</b> build that the write's own commit
+(<code>server.js:1542</code>), the write's full-frame push (<code>server.js:1730</code>) and the read's own fallback
+(<code>server.js:1722</code>) all take, stamped <b>nothing</b>. Its assembly reads the live stores, so a store write that
+reaches the cache from inside it drops the text on the way through, and the build then finished and committed as the
+<b>current</b> text for the generation the drop had just left. The read after that write answered a board from before it,
+marked current, and <code>stateFrameText</code> gave it a sequence number because <code>freshText()</code> said so. That
+path now carries the stamp <code>textAsync</code> has had since row 1345, and the overtaken build is rebuilt instead of
+committed.
+</div>
+
+<h2>1. The window, and the three things that were supposed to close it</h2>
+
+<table>
+<tr><th>Mechanism</th><th>Where</th><th>What it does</th><th>Holds?</th></tr>
+<tr>
+  <td>The drop ends the build in flight</td>
+  <td><code>lib/snapshot-cache.js:355</code></td>
+  <td><code>dropText()</code> clears <code>textPending</code>, so the pending build is no longer what <code>textBuilding</code>
+      reports and the write's commit is not deferred to it</td>
+  <td class="good">yes</td>
+</tr>
+<tr>
+  <td>The write's own turn commits a text</td>
+  <td><code>server.js:1497</code>, <code>server.js:1533</code></td>
+  <td><code>armSnapshotCommit</code> queues a microtask that splices the write's part (<code>adoptPatched</code>) or builds the
+      board for the generation the drop left, so the read after the write answers that text</td>
+  <td class="good">yes</td>
+</tr>
+<tr>
+  <td>The build that a drop overtook cannot commit</td>
+  <td><code>lib/snapshot-cache.js:218</code></td>
+  <td><code>textAsync</code> captures <code>gen</code> and <code>epoch</code> before it starts and commits only when both are
+      still current</td>
+  <td class="good">yes, for the async path</td>
+</tr>
+<tr>
+  <td>The same stamp on the <b>synchronous</b> path</td>
+  <td><code>lib/snapshot-cache.js:173</code> before this row</td>
+  <td><code>text()</code> committed whatever it had assembled under the <b>live</b> generation, so a build that started before
+      a drop was stamped with the generation the drop left</td>
+  <td class="hot">no - this row</td>
+</tr>
+</table>
+
+<p>The row's own words are "that build finishes and becomes the frame the next read answers". For <code>textAsync</code> that
+is false, and the script below shows the read answering the commit's build. For <code>text()</code> it was literally true,
+and the two paths differ by exactly one thing: a stamp. That is the whole of the defect - not a second cache, not a second
+store, and not a missing drop.</p>
+
+<h2>2. The reproduction, before and after</h2>
+
+<p><code>tools/verify-frame-drop-race.mjs</code> drives the real <code>lib/snapshot-cache.js</code> and mirrors the
+composition's three steps beside it, each line citing the one it copies: the write (<code>server.js:1490</code> drop, then
+<code>server.js:1602</code> arm), the commit (<code>server.js:1533</code>), and the read (<code>server.js:1688</code>
+<code>snapshotText</code>, branch and all). Every build stamps the text it produces with the <b>generation it started in</b>
+and the <b>store version it read</b>, so "the read answered a board from before the write" is a printed comparison.</p>
+
+<table>
+<tr><th>Case</th><th>Before this row</th><th>After this row</th></tr>
+<tr>
+  <td>A drop with no build in flight (the control)</td>
+  <td class="good">PASS - read answers generation 1, store 1</td>
+  <td class="good">PASS - the same</td>
+</tr>
+<tr>
+  <td><b>A drop lands inside a build already in flight</b> (the row's literal case, async serializer)</td>
+  <td class="good">PASS - the write's commit answers generation 2, store 1, both before and after the in-flight build finishes</td>
+  <td class="good">PASS - the same</td>
+</tr>
+<tr>
+  <td><b>A drop lands inside a synchronous build</b></td>
+  <td class="hot">FAIL - the build answers generation <b>0</b>, store <b>0/1</b>, and the read after it is answered from
+      <code>freshText</code> - the text the drop had just taken away, committed as current for generation 1</td>
+  <td class="good">PASS - generation <b>1</b>, store <b>1/1</b>, <code>textDiscarded</code> 1, and the read after it answers
+      that rebuilt text</td>
+</tr>
+<tr>
+  <td>A bare drop that arms no commit (row 1345's last-built-frame fallback)</td>
+  <td>NAMED - the read answers <code>lastFrame</code>, a pre-write frame marked cached with its age</td>
+  <td>NAMED - the same, and unreachable from the panel (section 4)</td>
+</tr>
+</table>
+
+<p>The two runs, verbatim (the left-hand numbers are the same script pointed at <code>HEAD:lib/snapshot-cache.js</code>):</p>
+
+<pre>BEFORE  FAIL  a drop lands inside a synchronous build
+        the write left generation 1, store version 1
+        the text the build answered with: text()     generation 0 store 0/1 build 1
+        read after the build the write overtook: freshText  generation 0 store 0/1 build 1
+
+AFTER   PASS  a drop lands inside a synchronous build
+        the write left generation 1, store version 1
+        the text the build answered with: text()     generation 1 store 1/1 build 2
+        read after the build the write overtook: freshText  generation 1 store 1/1 build 2</pre>
+
+<p>Two details in that pair matter more than the verdict. <b>store 0/1</b> is a torn board: the fields the assembly had read
+before the write say 0 and the ones it read after say 1, and the whole of it was committed as current. And the generation the
+text <i>carried</i> (0) disagreed with the generation the cache had (1) while <code>freshText()</code> still answered it -
+which is why the read served it with no <code>snapshotFrame</code> marker and why <code>stateFrameText</code>
+(<code>server.js:1798</code>) put a <code>seq</code> on it: the client was told it held a numbered, current board.</p>
+
+<h3>The same rule on a running panel</h3>
+
+<p><code>node tools/verify-frame-drop-race.mjs --panel</code> boots the real server (a throwaway config and fixture repos) and
+does what the page does: save a drawn value, then read <code>/api/state</code> the moment the save answers.</p>
+
+<pre>PASS  a live panel: save, then the read the page makes the moment it answers
+        the save dropped the text (2 -> 3) and left generation 6;
+        the answerable text is generation 4, splices 0 -> 1
+        the read carried termSize 15 and built 0 text(s);
+        overtaken builds: 0 text, 0 object</pre>
+
+<p>Three things are being said there, and only one of them is a pass. The save dropped the text and left generation 6; the
+answerable text is generation 4 <b>plus a splice</b>, which is row 1365's deliberate stale-while frame - it carries the change
+with the dropped generation on it, so a generation equality alone is not the right test and the script accepts either a build
+for the generation the write left or a splice (section 4). The read carried the saved value and <b>built nothing</b>. And
+<code>textDiscarded</code> and <code>buildDiscarded</code> are both <b>0</b>: on the shipped board no build is overtaken,
+because no decorator in <code>snapshotBody</code> writes today - the stamp is what makes the answer right on the day one
+does, and it costs nothing while none does.</p>
+
+<h2>3. The fix: stamp the build, discard what a drop overtook - and why waiting is worse</h2>
+
+<div class="note">
+<b>Chosen: stamp, then discard (the row's first option).</b> A build now carries the generation and the epoch it <b>started
+in</b>, and a build either of them moved under is refused and rebuilt: <code>lib/snapshot-cache.js:173</code> (the retry loop,
+<code>TEXT_BUILD_ATTEMPTS = 3</code>), <code>lib/snapshot-cache.js:184</code> (the stamp check), and the same rule one layer
+down for the object the assembly produced (<code>lib/snapshot-cache.js:137</code>, never kept unless its generation held).
+A build that can never finish answers the newest text it made and <b>claims nothing</b> (<code>freshText()</code> stays null,
+so the read is not stamped with a sequence) rather than claiming the wrong thing.
+</div>
+
+<p><b>Why the other option is worse.</b> "Invalidate the in-flight build on a drop so the next read waits for the newer one"
+would make a <b>poll wait on a build</b>. That is the cost rows 1345 and 1358 spent two landings removing, and it is measured:
+a read that had to build the whole board cost <b>1032 ms</b> on the live panel (<code>GET /api/stats</code>,
+<code>snapshot.lastBuildMs</code>, row 1345), and moving that build to the save's turn made the save <b>525.1 ms</b> from
+5.9 ms (row 1358) before row 1365 spliced the part instead. Worse for this row specifically: on a busy fleet an invalidation
+lands during <b>every</b> build - 43,000 in 85 minutes, the measurement that made <code>textAsync</code> keep a build that
+raced a change - so "wait for the newer one" would put the poll behind whichever build is newest, on the one event loop the
+panel has. And it would still not make the read correct: with the build cancelled the read has <i>nothing</i> to answer, so it
+builds on the request's own turn, which is the 1032 ms again. Stamping keeps the answer the write's own turn already builds
+and only refuses a text that is already wrong.</p>
+
+<p>The stamp also fixes the ordering the row did not name: a <b>tier promotion</b> drops from a <code>.then</code>
+(<code>server.js:10108</code>), and a build that was running when it landed used to commit under the promotion's generation
+with the projects list from before it. Same stamp, same refusal, no second mechanism.</p>
+
+<h2>4. What is left, named</h2>
+
+<ul>
+<li><b>One ordering still answers a pre-write frame, and no caller produces it.</b> A drop that arms <b>no</b> commit leaves
+the read <code>lastFrame()</code> (<code>server.js:1716</code>): the last board this process built, marked
+<code>snapshotFrame: {cached, at, ageMs}</code>. That is row 1345's deliberate fallback, and it is unreachable from the panel
+because every <code>dropBoardText</code> caller (<code>server.js:1497</code>) and <code>broadcastJobs</code>
+(<code>server.js:1474</code>) arms a commit in the same turn. Closing it means putting a whole build back on the read's turn
+for an ordering nothing in <code>server.js</code> reaches - the 1032 ms - so it is pinned in
+<code>test/frame-drop-race.test.js</code> with that reason instead of changed.</li>
+<li><b>The splice keeps a stale generation on purpose.</b> <code>adoptPatched</code>
+(<code>lib/snapshot-cache.js:303</code>) places a write's spliced frame at the <b>dropped</b> generation, which is what makes
+it stale-while rather than current. A reader proving this row from <code>/api/stats</code> alone must accept either
+<code>textGeneration === generation</code> or <code>textPatches</code> having moved; the live run above is exactly that case.</li>
+<li><b>The compact board frame is still built on the read that follows a write.</b> <code>commitSnapshotText</code> commits the
+full snapshot and not <code>boardCache</code> (<code>server.js:1518</code>), so <code>/api/board</code> pays its own assembly
+after a drop. It answers a post-write board - the stamp covers it - but the cost is row 1358's shape, one cache over, and it
+belongs to its own row.</li>
+<li><b>No test file was re-pinned.</b> <code>test/frame-drop-race.test.js</code> is new and <code>test/snapshot-cache.test.js</code>,
+<code>test/snapshot-commit.test.js</code>, <code>test/snapshot-part-commit.test.js</code> and
+<code>test/snapshot-frame-served.test.js</code> are untouched: the behaviour they pin is the behaviour this row keeps.</li>
+</ul>
+
+<h2>5. Reproduce</h2>
+
+<pre>cd .worktrees/20261222_0626_KEY-741984_frameDropRace2     (from the project root)
+node tools/verify-frame-drop-race.mjs            # the four cache cases, generations printed
+node tools/verify-frame-drop-race.mjs --panel    # plus the live panel's save-then-read
+node --test test/frame-drop-race.test.js         # the same rule pinned as tests
+npm run test:changed
+npm run verify:row-chips</pre>
+
+<p>The before/after pair in section 2 comes from the same script pointed at the previous module:
+<code>git show HEAD:lib/snapshot-cache.js &gt; /tmp/base.js</code> and the one import line changed. That is how the numbers
+above were taken, not remembered.</p>
+
+<p class="muted">Frozen at this tree's tip at version 3.43.62, measured against the 3.43.61 it was cut from. A later main is a new
+measurement, never an edit to this page.</p>
+
+</main>
+</body>
+</html>
