@@ -594,10 +594,16 @@ RELEASE <worktree path or slug> | <why it is finished>
 CHECKED <path> | <one word>
 ```
 
-In the id forms the id is the **leading integer**; a trailing reason (`TODO DROP 7 — obsolete`) is ignored rather
+In the id forms the id is the **leading integer**; a trailing reason (`TODO DROP 7 - obsolete`) is ignored rather
 than read as part of the id, and a line with no leading integer is still refused with what it got. Reading the whole
-argument as the id refused such a line whole while the writer was already telling the reader the item was dropped —
+argument as the id refused such a line whole while the writer was already telling the reader the item was dropped -
 the list and the prose disagreed, and the next turn's block still offered the item.
+
+The `IN <tree> |` clause of a TODO line is read in **either position** - `TODO IN <tree> | DROP 7` and
+`TODO DROP IN <tree> | 7` are one line. An explicit `IN` is the tree the line means and wins over any tree named
+elsewhere in the turn; a line that names none falls back to the tree of the SPAWN above it (`lib/assistant/actions.js`
+carries that index, the audit resolves it); and a line whose tree has no list is refused **by name**, quoting the
+directory it tried - only an add creates a list, so a drop never invents the one it was refused on.
 
 The grammar has four properties, and together they are the most distinctive architectural
 decision in the repo:
