@@ -33,6 +33,11 @@ import {
   waitForPidGone,
 } from "../lib/port-holder.js";
 import { boot, freePort, readSource, stopBootedPanels, stopSandboxPanelProcesses, waitFor } from "../tools/panel-testkit.mjs";
+import exitNotice from "../lib/exit-notice.cjs";
+import panelLog from "../lib/panel-log.cjs";
+
+const { createExitBook } = exitNotice;
+const { launchSupervisor } = panelLog;
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -437,7 +442,12 @@ test("the one-pid kill the helper uses omits /T, and the default still takes the
 // ---- a replacement that dies must say so ---------------------------------------------------------------
 // On 2026-12-16 a queued restart launched pid 57804, the panel exited, and the replacement died before it bound
 // the port: no listener, no server.js, and an EMPTY err log, because the launcher's stdio was `ignore` and
-// "launched" had been treated as "started". The two cases below are that failure and its control.
+// "launched" had been treated as "started". The cases below are that failure and its control.
+//
+// ROW 1424: the failure case below passed alone and failed under test:full's concurrency, and the lost fact was
+// the exit code. Two clocks are read for one verdict - `pidAlive` (the OS) and the supervisor's exit notice (an
+// IPC message) - and on a loaded machine the pid is gone before the message lands. `lib/exit-notice.cjs` is the
+// wait that closes it, and the launcher hands the notice to one listener installed at spawn.
 
 test("a replacement that dies before it binds leaves a failed record naming its exit code and its stderr", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "panel-restart-dies-"));
@@ -459,6 +469,74 @@ test("a replacement that dies before it binds leaves a failed record naming its 
     await stopSandboxPanelProcesses(dir);
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* the supervisor may still hold a file */ }
   }
+});
+
+// The one place this case can be proved without load: the wait the verdict rests on. The ceiling is an input, so
+// the test says when the notice arrives instead of hoping a loaded machine loses a race on cue.
+test("the dead verdict waits for the exit notice as a condition, and reports an absence as an absence", async () => {
+  // Already in hand: no waiting at all.
+  const early = createExitBook({ ceilingMs: 60_000 });
+  early.notice({ pid: 4242, code: 3, signal: null });
+  assert.deepEqual(early.seen(4242), { pid: 4242, code: 3, signal: null }, "a notice already in hand is read without waiting");
+  const earlyAt = Date.now();
+  assert.equal((await early.waitFor(4242)).code, 3);
+  assert.ok(Date.now() - earlyAt < 1000, `a recorded notice is not sat out (${Date.now() - earlyAt}ms)`);
+
+  // The load shape: the pid is gone first, the notice lands a moment later, and the wait ends ON THE NOTICE.
+  const late = createExitBook({ ceilingMs: 60_000 });
+  setTimeout(() => late.notice({ pid: 77, code: 1, signal: null }), 60);
+  const waitAt = Date.now();
+  const notice = await late.waitFor(77);
+  const waited = Date.now() - waitAt;
+  assert.equal(notice.code, 1, "the notice that arrives after the wait began is the answer");
+  assert.ok(waited >= 50 && waited < 5000, `it waited for the notice, not for the ceiling (${waited}ms)`);
+
+  // A supervisor that is gone will never speak: the wait must not sit the ceiling out.
+  const closed = createExitBook({ ceilingMs: 60_000 });
+  closed.close();
+  const closedAt = Date.now();
+  assert.equal(await closed.waitFor(78), null, "a channel that closed reports no notice");
+  assert.ok(Date.now() - closedAt < 1000, "and says so at once");
+
+  // A channel alive and silent is bounded, and no code is invented for it.
+  const silent = createExitBook({ ceilingMs: 120 });
+  const silentAt = Date.now();
+  assert.equal(await silent.waitFor(79), null, "a notice that never comes is null, never a made-up code");
+  assert.ok(Date.now() - silentAt >= 100, "after the ceiling, not before it");
+});
+
+// The launcher's half: `once("message")` resolved the launch and left a window in which the exit notice was emitted
+// with nobody listening and dropped. The child here exits the instant it starts, which is the shape that loses.
+test("the launcher hands the exit notice to its caller even when the replacement dies at once", async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "panel-restart-notice-"));
+  const dies = path.join(dir, "dies.cjs");
+  writeFileSync(dies, "process.exit(1);\n");
+  const prev = process.env.PANEL_SUPERVISOR_RESPAWN_MAX;
+  process.env.PANEL_SUPERVISOR_RESPAWN_MAX = "0";
+  t.after(() => {
+    if (prev === undefined) delete process.env.PANEL_SUPERVISOR_RESPAWN_MAX;
+    else process.env.PANEL_SUPERVISOR_RESPAWN_MAX = prev;
+  });
+  const notices = [];
+  let supervisor = null;
+  let pid = 0;
+  t.after(async () => {
+    if (supervisor) {
+      try { if (supervisor.connected) supervisor.disconnect(); } catch { /* already gone */ }
+      try { process.kill(supervisor.pid); } catch { /* already gone */ }
+    }
+    try { if (pid) process.kill(pid); } catch { /* already gone */ }
+    try { rmSync(dir, { recursive: true, force: true }); } catch { /* the supervisor may still hold a file */ }
+  });
+  const launched = await launchSupervisor(dies, path.join(dir, "server.pid"), path.join(dir, "server.out.log"), path.join(dir, "server.err.log"), {
+    onExit: (exit) => notices.push(exit),
+  });
+  supervisor = launched.supervisor;
+  pid = launched.pid;
+  assert.ok(pid > 0, "the supervisor named the pid it started");
+  assert.equal(await waitFor(() => notices.length > 0, { timeoutMs: 15_000, what: "the exit notice" }), true, "the notice reaches the caller");
+  assert.equal(Number(notices[0].pid), pid, "and it names the child that died");
+  assert.equal(notices[0].code, 1, "with the exit code the record has to carry");
 });
 
 // The controller is the one link no test can drive end to end (a bounce exits the process doing the asserting).
