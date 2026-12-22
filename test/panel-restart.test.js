@@ -35,9 +35,11 @@ import {
 import { boot, freePort, readSource, stopBootedPanels, stopSandboxPanelProcesses, waitFor } from "../tools/panel-testkit.mjs";
 import exitNotice from "../lib/exit-notice.cjs";
 import panelLog from "../lib/panel-log.cjs";
+import restartHelper from "../lib/panel-restart.cjs";
 
 const { createExitBook } = exitNotice;
 const { launchSupervisor } = panelLog;
+const { patientReads, releaseForReplacement } = restartHelper;
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -191,6 +193,18 @@ test("with no graceful shutdown asked for, a bounce takes the port at once inste
 test("a stray server.js on the port is stopped even when the pid the helper waited for is already gone", async () => {
   const stray = await boot({ keep: true });
   const dead = await gonePid();
+  // THE BIND THIS CASE NEEDS, WAITED FOR AS A FACT (row 1436). The subject is the release step that runs before
+  // the bind verdict, so the stray has to be a LISTENER the OS itself names before the helper starts: otherwise
+  // "the stop found nothing" and "there was nothing to find" read the same, and a green run would prove only that
+  // /api/health answered. This waits for that fact - it is not a sleep and it is not a wider window.
+  assert.equal(
+    await waitFor(async () => (await listeningPids(stray.port, { host: "127.0.0.1" })).includes(stray.pid), {
+      timeoutMs: 15_000,
+      what: `the OS to name pid ${stray.pid} as the listener on ${stray.port}`,
+    }),
+    true,
+    `the stray (pid ${stray.pid}) is LISTENING on ${stray.port} before the helper is started`,
+  );
   const helper = runHelper({ parentPid: dead, port: stray.port, dir: stray.dir });
   let replacement = 0;
   try {
@@ -203,6 +217,11 @@ test("a stray server.js on the port is stopped even when the pid the helper wait
     assert.equal((await fetch(`${stray.base}/api/health`)).ok, true, "the port answers again");
     assert.deepEqual(await listenerPids(stray.port), [replacement], "the stray is not listening any more — only the replacement is");
     assert.match(helper.out(), new RegExp(`port ${stray.port}: stopped pid ${stray.pid} \\((server\\.js|node \\(no command line to read\\))\\)`), "and the log names the stray it stopped, with the evidence the OS gave");
+    // The release FOUND it (row 1436). A run whose release looked at the port and saw nobody is not a weaker proof
+    // of the same thing - it proves nothing about the path this case exists for - so it fails here, by name,
+    // instead of three assertions later as a stray that is unexpectedly alive.
+    assert.doesNotMatch(helper.out(), /no process reports as LISTENING|which does not read as this panel/,
+      "the release met a listener it could name and stop, not an empty port");
   } finally {
     if (replacement) await stopPid(replacement);
     await stray.stop();
@@ -443,6 +462,56 @@ test("releasePort stops a server.js holder, and leaves a stranger alone", async 
   });
   assert.equal(quiet.freed, true);
   assert.equal(asked, 1, "one probe, no netstat, no kill");
+});
+
+// ROW 1436: THE RELEASE'S READ IS PATIENT. Who holds the port comes from `netstat -ano`, a subprocess that walks
+// the whole TCP table: 2.1 s on this host idle, 0.5 to 16.2 s under a saturated one (16 reads measured
+// 2026-12-22), and one of those was killed by `run`'s own 15 s bound and returned NOTHING. lib/port-holder.js
+// drops the command's error, so a read that did not finish reaches releasePort as `[]` - the same list as a port
+// nobody is listening on - and the release reports "answered on 127.0.0.1 but no process reports as LISTENING ...
+// left alone" while a stray server.js is serving there. The measured red: 2 of 24 file runs at 6-way in row
+// 1433's landing, and this run captured the same shape once in 12 stray-case runs on a saturated box and once in
+// 24 file runs at 12-way. The read is asked again; the stub drives the failed read instead of a loaded machine.
+test("a read of the OS listener table that did not come back is asked again, not read as nobody listening", async () => {
+  const answers = [
+    { ok: false, out: "", error: "Command failed: netstat -ano", stderr: "" },
+    { ok: true, out: "  TCP    127.0.0.1:7331         0.0.0.0:0              LISTENING       4242", error: null, stderr: "" },
+  ];
+  const calls = [];
+  const reads = patientReads(async (bin, args) => {
+    calls.push([bin, args]);
+    return answers[Math.min(calls.length - 1, 1)];
+  });
+  const out = await reads.exec("netstat", ["-ano"], { windowsHide: true });
+  assert.equal(out.ok, true, "the second ask is the answer the release acts on");
+  assert.equal(calls.length, 2, "the read that did not come back was asked once more, not accepted as an answer");
+  assert.deepEqual(reads.seen, { asked: 2, unanswered: 1 }, "and the helper can say how many asks went unanswered");
+
+  const once = patientReads(async () => ({ ok: true, out: "", error: null, stderr: "" }));
+  await once.exec("netstat", ["-ano"]);
+  assert.deepEqual(once.seen, { asked: 1, unanswered: 0 }, "a read that came back is never asked twice");
+});
+
+// The wiring, driven through the exported unit because the call itself sits inside main(), which exits the process.
+// The rule that decides who is ours stays where it lives (lib/port-holder.js `releasePort`); what this pins is that
+// the helper hands it the patient read, keeps the caller's window, and keeps the one-pid stop.
+test("the release the helper runs asks through the patient read", async () => {
+  const handed = [];
+  const holder = {
+    run: async () => ({ ok: false, out: "", error: "netstat did not run", stderr: "" }),
+    releasePort: async (options) => {
+      handed.push(options);
+      const read = await options.exec("netstat", ["-ano"], { windowsHide: true });
+      return { freed: false, killed: [], holders: [], readOk: read.ok };
+    },
+  };
+  const out = await releaseForReplacement({ holder, port: 7331, host: "127.0.0.1", serverPath: "srv/repo/server.js", waitMs: 1200, onLog: () => {} });
+  assert.equal(handed.length, 1, "the release ran once");
+  assert.equal(handed[0].tree, false, "one pid per stop - this helper is a child of the panel it is replacing");
+  assert.equal(handed[0].waitMs, 1200, "and the caller's own window is what the release waits");
+  assert.equal(typeof handed[0].exec, "function", "with the patient read in place of the one lib/port-holder.js defaults to");
+  assert.equal(out.released.readOk, false, "a read that never answers stays a failed read - never a false 'nobody'");
+  assert.deepEqual(out.reads, { asked: 2, unanswered: 1 }, "after being asked again, which the helper reports");
 });
 
 test("the wait for a pid that will not leave is bounded, and says so", async () => {

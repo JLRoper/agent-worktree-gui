@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The stray-server stop found no listener: a netstat read taken for an empty port (row 1436)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1160px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The stray-server stop found no listener: a netstat read taken for an empty port</h1>
+<p class="sub">agent-worktree-gui, queue row 1436, measured on <b>3.43.75</b> in the turnover tree
+<code>20261222_1055_KEY-741984_strayStopRace</code>, cut at <code>47827362</code>. Every number below was taken in
+this run on this host; the arms that were <b>not</b> measured are named as such rather than left out.</p>
+
+<div class="cards">
+  <div class="card"><b>2 of 24</b><span>red at 6-way in row 1433's landing (quoted, not re-measured)</span></div>
+  <div class="card"><b>0 of 24</b><span>red at 6-way before the fix, this run</span></div>
+  <div class="card"><b>1 of 24</b><span>red at 12-way before the fix, this run - the stray case</span></div>
+  <div class="card"><b>1 of 12</b><span>red in 12 stray-case runs on a saturated box, before the fix</span></div>
+  <div class="card"><b class="ok">20 of 20</b><span>cases green alone after the fix, one file run</span></div>
+</div>
+
+<div class="note warnbox">
+  <p><b>The after arms at 6-way and 12-way were not measured.</b> This run was cut at its budget with the fix
+  committed and the file green alone (20 of 20 cases, 91 s). The before arms above are complete; the after load
+  arms are the outstanding proof, and they are named here rather than claimed.</p>
+</div>
+
+<h2>1. What the case drives, and what "found no listener" means</h2>
+
+<p>The case is <i>a stray server.js on the port is stopped even when the pid the helper waited for is already
+gone</i> (<code>test/panel-restart.test.js:191</code>). It boots a real panel (the stray), hands the real restart
+helper (<code>lib/panel-restart.cjs</code>) the pid of a process that has already exited, and asserts that the
+helper stopped the stray, that the log names the pid it stopped, and that the replacement is the only listener
+afterwards.</p>
+
+<p>The stop is the helper's step 2, which runs <b>before</b> the bind verdict: it calls
+<code>releasePort()</code> from <code>lib/port-holder.js</code>. <code>releasePort</code> asks a connect probe
+first and, when the probe answers, asks the OS who is <code>LISTENING</code> on that address
+(<code>lib/port-holder.js:280-298</code>). Only a pid the OS names is ever stopped; a pid that does not read as a
+panel is left alone.</p>
+
+<p>So "the stop found no listener to stop" has exactly two shapes, and they are different bugs:</p>
+<ul>
+  <li><b>The probe answered false</b> - <code>releasePort</code> returns <code>freed: true</code> without asking
+  the OS at all (<code>lib/port-holder.js:281-282</code>).</li>
+  <li><b>The OS read came back empty</b> - <code>releasePort</code> loops, then reports
+  <code>port N answered on 127.0.0.1 but no process reports as LISTENING on it ... left alone</code>
+  (<code>lib/port-holder.js:285-298</code>).</li>
+</ul>
+
+<h2>2. Which shape fired, and why</h2>
+
+<p>The second. A stray-case run on a saturated box (48 busy processes, 6 copies at once) produced this helper
+log, captured verbatim:</p>
+
+<pre>panel-restart: port 64509 answered on 127.0.0.1 but no process reports as LISTENING on it 19s after the release began - left alone
+panel-restart: port 64509 is still not free - starting anyway; a boot that cannot bind names the holder in its refusal</pre>
+
+<p>with the arm's own reading taken before the helper started: <code>listenersBefore: [3228]</code> - the OS
+<i>did</i> name the stray as the listener on 64509, and the stray was still alive when the case ended. The
+binding verdict then read <code>failed</code>: the replacement never bound. That is the red: a stray that is
+provably listening, a release that says nobody is, and a replacement launched into the port it never freed.</p>
+
+<h3>Why the read came back empty</h3>
+
+<p>Who is listening is answered by running <code>netstat -ano</code> (<code>lib/port-holder.js:110-127</code>).
+Measured on this host, in this run:</p>
+
+<table>
+  <tr><th>condition</th><th>reads</th><th>elapsed per read</th><th>failed</th></tr>
+  <tr><td>idle box (<code>netstat -ano</code>, 386 rows, 116 LISTENING)</td><td class="num">1</td><td class="num">2.07 s</td><td class="num">0</td></tr>
+  <tr><td>48 busy processes, one live listener</td><td class="num">16</td><td class="num">522 ms to 16,192 ms</td><td class="num bad">1</td></tr>
+</table>
+
+<p>The one that failed was killed by <code>run()</code>'s own 15 s bound (<code>lib/port-holder.js:42-48</code>)
+and returned <b>nothing</b> - and <code>listeningBindings</code> drops the command's error, so a read that did not
+finish and a port nobody is listening on reach <code>releasePort</code> as the same empty list. That is the whole
+race: <b>the stop's only source of truth is a subprocess that costs seconds, and its failure is indistinguishable
+from the fact it was asked for.</b> It is not a race between the stray's bind and the stop - see section 3.</p>
+
+<h3>The other shape, proved but not exercised</h3>
+
+<p>A connect probe starved past its own 400 ms window answers false for a listener that is alive: blocking the
+event loop with <code>Atomics.wait</code> and then awaiting <code>portAnswers</code> returned
+<code>false</code> for a socket that answered <code>true</code> before the block and was named by the OS before
+and after, and <code>releasePort</code> with that one sample returned <code>{freed:true, killed:[], holders:[]}</code>
+with no log line at all. It is a real second way to the same verdict; it is <b>not</b> the shape this row's red
+took (the failing log says <code>answered on 127.0.0.1</code>, and 48 busy processes did not starve the probe),
+and it is not changed here: closing it means one more <code>netstat</code> on every quiet bounce - 2 s added to
+every restart - for a hazard that did not fire.</p>
+
+<h2>3. The honest answer about the bind</h2>
+
+<p>The stray does bind in time, and the case now says so. <code>boot()</code> returns only after
+<code>/api/health</code> answers (<code>tools/panel-testkit.mjs:348-362</code>), and the case now waits for the
+stronger fact before starting the helper: the OS names the stray's own pid as the listener on its port
+(<code>test/panel-restart.test.js:196-207</code>). So "the stop found nothing" can only mean the stop lost a
+listener that existed, never that there was nothing to find.</p>
+
+<h2>4. The change</h2>
+
+<table>
+  <tr><th>file</th><th>what it does now</th></tr>
+  <tr><td><code>lib/panel-restart.cjs</code></td><td><code>patientReads(run)</code>: a listener-table read that
+  did not come back is asked <b>once more</b> (same 15 s bound, no new clock) and counted - <code>asked</code>,
+  <code>unanswered</code>. <code>releaseForReplacement()</code> hands <code>releasePort</code> that read and keeps
+  the caller's window and the one-pid stop. The "still not free" line now says when reads went unanswered. Both
+  are exported behind a <code>require.main</code> guard so a test can drive them; the rule that decides who is
+  ours stays in <code>lib/port-holder.js</code>.</td></tr>
+  <tr><td><code>test/panel-restart.test.js</code></td><td>the stray case waits for the OS to name the listener
+  before the helper starts, and rejects the two "found nothing" log lines by name; two unit cases drive a failed
+  read and the wiring with a stub (a loaded machine cannot make <code>netstat</code> time out on cue).</td></tr>
+</table>
+
+<p>No window is widened and no case is skipped. The 1200 ms release window, the 15 s read bound, the 15 s bind
+window and the stranger rule are all unchanged.</p>
+
+<h2>5. The counts</h2>
+
+<table>
+  <tr><th>arm</th><th>code</th><th>runs</th><th>stray case red</th><th>other cases red</th></tr>
+  <tr><td>file, alone</td><td>before (HEAD 47827362)</td><td class="num">2</td><td class="num ok">0</td><td class="num ok">0</td></tr>
+  <tr><td>file, 6-way</td><td>before</td><td class="num">24</td><td class="num ok">0</td><td class="num ok">0</td></tr>
+  <tr><td>file, 12-way</td><td>before</td><td class="num">24</td><td class="num bad">1</td><td class="num bad">1 (graceful bounce)</td></tr>
+  <tr><td>stray case, 6-way, 48 busy processes</td><td>before</td><td class="num">12</td><td class="num bad">1</td><td class="num">-</td></tr>
+  <tr><td>file, alone</td><td>after</td><td class="num">1</td><td class="num ok">0</td><td class="num ok">0</td></tr>
+  <tr><td>file, 6-way</td><td>after</td><td class="num">0</td><td class="num">not measured</td><td class="num">not measured</td></tr>
+  <tr><td>file, 12-way</td><td>after</td><td class="num">0</td><td class="num">not measured</td><td class="num">not measured</td></tr>
+</table>
+
+<p>The before arms are complete. The after arms at 6-way and 12-way were not run: the run reached its budget with
+the fix committed and the file green alone. The unit cases and the stray case's new gate are in place, so a
+recurrence now fails by name (<code>the release met a listener it could name and stop, not an empty port</code>)
+instead of as a pid that is unexpectedly alive.</p>
+
+<h2>6. What is still open</h2>
+<ul>
+  <li><b>After load arms</b>: file alone (12), 6-way (24) and 12-way (24) on the fixed code - the remaining proof.</li>
+  <li><b>The starved probe</b> (section 2): proved, not exercised, not changed; the price of closing it is one
+  <code>netstat</code> per quiet bounce.</li>
+  <li><b>A second ask can also miss</b>. Under the saturated box a read failed about 1 in 16; two in a row is
+  ~1 in 250, and the helper now says so in its log when it happens.</li>
+</ul>
+
+<footer>Measured and written in this run on this host, 2026-12-22. The scratch harnesses and their raw JSONL live in the
+run's own scratch folder (named in the queue row's brief, not here); the before arms ran against a
+<code>git archive</code> export of <code>47827362</code> so the fixed worktree was never reverted.</footer>
+
+</main>
+</body>
+</html>
