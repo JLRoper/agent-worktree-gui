@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>The chart-top gate's click phase counted painted rows, on a chart that is a virtual window - row 1416</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .tag{ display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--rule); white-space:nowrap; }
+  .tag.fix{ color:var(--ok); border-color:var(--ok); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The chart-top gate's click phase counted painted rows, on a chart that is a virtual window</h1>
+<p class="sub">agent-worktree-gui <b>3.43.61</b>, measured at <code>origin/main</code> <code>3bb48c3f</code> on 2026-12-22, in
+the turnover tree <code>20261222_0605_KEY-741984_chartTopWindow</code>. The subject is <code>tools/verify-chart-top-count.mjs</code>,
+its phase <i>one click lists the rest, in the order they were chosen</i>, and the two page modules that phase now asks:
+<code>public/charts.js</code> (the fold) and <code>public/board/row-window.js</code> (the window).</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1</b><span>red on the clean tip, before anything was touched: the click phase timed out after 60 s</span></div>
+  <div class="card"><b class="ok">124</b><span>checks, 0 failed, <code>CHART-TOP-VERIFY-OK</code>, exit 0, after the change</span></div>
+  <div class="card"><b>19 <span class="muted">of 26</span></b><span>rows the document holds at the head of a released 26-row chart (row 55.59 px, viewport 1100 px)</span></div>
+  <div class="card"><b>16 <span class="muted">then 0</span></b><span>rows the chart's own fold holds back at rest, and after one press of the arrow</span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> The phase asked the document a question the document cannot answer any more. Since the scroll work
+(queue row 1342) every chart is a virtual window: <code>public/board/row-window.js</code> mounts the band of rows the
+scrollport covers plus <code>ROW_WINDOW_OVERSCAN</code> rows past each edge
+(<code>public/board/row-window.js:38</code>, sliced in <code>rowWindowSlice</code> at <code>public/board/row-window.js:166</code>,
+planned at <code>public/board/row-window.js:217</code>) and stands two spacer rows in for the rest
+(<code>rowWindowGapRow</code>, <code>public/board/row-window.js:303</code>). A 26-row chart therefore has 19 to 25
+<code>tr.row</code> nodes at one viewport and never 26, so a wait for <code>drawn().length === 26</code> could only ever
+time out, and a viewport tall enough to paint all 26 would have measured the wrong set instead. The phase now reads the
+chart's own fold and the table's own window, and it fails on the same product defects it failed on before: the count
+<b>16 held back</b>, the count <b>0 after one press</b>, and the 16 released rows <b>in the order they were chosen</b>.
+The gate's question is untouched; only its instrument changed.
+</div>
+
+<h2>What the phase used to measure</h2>
+<p>One wait, one number, and the number was a DOM row count:</p>
+<pre>if (!(await waitFor(async () =&gt; (await drawn()).length === 26, { what: "the click to draw every row" }))) throw new Error("the held-back rows never came back");
+const expanded = await drawn();
+check("the held-back remainder is appended in the same order it was chosen in", expanded.slice(10), EXPECTED_ALL.slice(10));</pre>
+<p>with <code>drawn()</code> a <code>page.$$eval</code> over <code>tbody[data-tbody] tr.row</code>. Two things follow from
+that line. A table whose rows are windowed cannot satisfy it, whatever the chart does. And the order assertion read
+<code>expanded.slice(10)</code>, which is the tail of the window rather than the tail of the chart, so on a viewport that
+did paint 26 rows it would have compared the wrong slice the moment the window moved.</p>
+
+<h3>The red, reproduced on the clean tip</h3>
+<p>The gate was run unmodified at <code>80ec531b</code> (the tree's base before the rebase onto <code>3bb48c3f</code>).
+The API half and every at-rest browser check passed; the click phase then waited its full timeout:</p>
+<pre>== one click lists the rest, in the order they were chosen ==
+      (timed out after 60000ms waiting for the click to draw every row)
+FAIL  the run threw: Error: the held-back rows never came back
+    at browserPhase (tools/verify-chart-top-count.mjs:353:115)</pre>
+<p>Nothing was wrong with the chart: the fold had released all 16 rows it was asked for, and the document was holding
+the window it should. The phase was measuring the wrong object.</p>
+
+<h2>What it measures now</h2>
+<p>Two readers, both the page's own answers, and neither of them a node count. They are small functions beside the
+existing probes in the phase (the reader block begins at <code>tools/verify-chart-top-count.mjs:293</code> for the fold
+and <code>tools/verify-chart-top-count.mjs:307</code> for the window).</p>
+<table>
+  <tr><th>Reading</th><th>Where it comes from</th><th>The question it answers</th></tr>
+  <tr><td><b>held</b></td><td><code>rowTopHidden</code> over the project's rows (<code>public/charts.js:114</code>), the same
+    predicate <code>tableHidesRow</code> asks before a row is painted (<code>public/app.js:8861</code>)</td>
+    <td>how many rows the chart is holding back <i>right now</i>: 16 at rest, 0 after the press</td></tr>
+  <tr><td><b>belowTop</b></td><td><code>heldRowCount</code> (<code>public/charts.js:155</code>)</td>
+    <td>how many rows are below the top N whether or not the chart shows them: 16 while the chart is open, which is what
+    the arrow's label and the capsule's last clause print</td></tr>
+  <tr><td><b>order</b></td><td><code>chartDrawOrder</code> (<code>public/charts.js:163</code>)</td>
+    <td>the rows the chart draws now, in its order: the top N in the live ranking, then the released rows in
+    <code>chartTopOrder</code></td></tr>
+  <tr><td><b>window</b></td><td><code>rowWindowEntry</code> (<code>public/board/row-window.js:71</code>)</td>
+    <td>the drawn order, and the slice <code>start..end</code> the band covers</td></tr>
+  <tr><td><b>mounted</b></td><td><code>tbody tr.row</code>, and its <code>data-key</code></td>
+    <td>the rows really in the document, which must be exactly the window's slice</td></tr>
+  <tr><td><b>visible</b></td><td>the scrollport's rect against the table's rect, divided by the measured row height</td>
+    <td>which indices meet the scrollport: geometry, not the book, so the expectation is independent of what the table
+    claims about itself</td></tr>
+  <tr><td><b>spacers</b></td><td><code>tr.row-window-gap[data-window-gap="above"|"below"]</code> cell heights</td>
+    <td>the rows that are not mounted, accounted for by height: <code>start * rowH</code> above,
+    <code>(total - end) * rowH</code> below</td></tr>
+</table>
+<p>Every phase is judged by the same four checks (<code>windowChecks</code>, <code>tools/verify-chart-top-count.mjs:348</code>):
+the table is windowing the chart's list, the mounted nodes are exactly the window's slice, the slice covers every row whose
+box meets the scrollport, and the spacers stand for exactly the rows that are not mounted. A phase that does not reach
+its state prints what it saw (<code>diagnose</code>, <code>tools/verify-chart-top-count.mjs:366</code>) instead of only
+naming the line that waited.</p>
+
+<h2>The phases, and what each one printed</h2>
+<p>One green run, the numbers as the gate printed them. The window column is the phase's own line
+(<code>window start..end of total rows - mounted, spacers, row height, viewport</code>).</p>
+<table>
+  <tr><th>Phase</th><th>Chart's fold</th><th>Table's window</th></tr>
+  <tr><td>at rest, default 10</td><td>10 drawn, 16 held, 16 below the top</td><td>0..10 of 10, 10 mounted, 0 px of spacers</td></tr>
+  <tr><td>after one press of the arrow</td><td>26 drawn, 0 held, 16 below the top</td><td>1..26 of 26 at the scroll the press left (scrollY 1261), 25 mounted, 56 px above</td></tr>
+  <tr><td>the head of the page</td><td>26 drawn, 0 held</td><td>0..19 of 26, 19 mounted, 389 px below</td></tr>
+  <tr><td>the bottom of the page</td><td>26 drawn, 0 held</td><td>1..26 of 26: the row that sorts last (the project's own checkout) is mounted</td></tr>
+  <tr><td>after a reload</td><td>26 drawn, 0 held</td><td>0..19 of 26, 19 mounted, 389 px below</td></tr>
+  <tr><td>count 3</td><td>3 drawn, 23 held</td><td>0..3 of 3</td></tr>
+  <tr><td>count 3, arrow pressed</td><td>26 drawn, 0 held, 23 below the top</td><td>0..19 of 26, 19 mounted, 389 px below</td></tr>
+  <tr><td>Enter, count 12</td><td>12 drawn, 14 held</td><td>0..12 of 12</td></tr>
+  <tr><td>count 50 (past the list)</td><td>26 drawn, 0 held, 0 below the top</td><td>0..19 of 26</td></tr>
+  <tr><td>count 0 (no limit)</td><td>26 drawn, 0 held, limit 0</td><td>0..19 of 26</td></tr>
+</table>
+<div class="note warnbox">
+<b>The arithmetic that matters.</b> At the head of the page the document holds <b>19</b> of 26 rows and a 389 px spacer
+stands for the other 7. After the press, the page sits at the scroll the click left and the window covers <b>25</b> of 26,
+so the same list is 19 rows on one scroll position and 25 on another: a painted count is a property of where the reader is
+looking, and that is exactly why it cannot be the gate's number.
+</div>
+
+<h2>The mutation that makes it bite</h2>
+<p>A checker that stops failing is worse than the bug it was written for, so the new phase was run against a product
+defect. One line was removed from <code>toggleShowOld</code> (<code>public/charts.js:234</code>), the
+<code>state.showOldProjects.add(project)</code> branch, so pressing the arrow can only ever close a fold and never open
+one. The gate went red at once, and said what it saw:</p>
+<pre>== one click lists the rest, in the order they were chosen ==
+      (timed out after 60000ms waiting for the click to release the rows and the table to window them)
+      after the click: chart fold limit 10, holding 16 back now, 16 below the top, drawing 10 rows; window 0..10 of 10, 10 mounted, 10 wanted
+FAIL  the run threw: Error: the held-back rows never came back</pre>
+<p>The diagnostic names the defect in one line: the fold is still holding 16 and the chart is still drawing 10. The product
+file was restored immediately after that run (<code>git checkout -- public/charts.js</code>), and the green run below was
+taken with a clean tree.</p>
+
+<h2>What did not change</h2>
+<ul>
+  <li>The gate's question: does the chart hold back the right number (16 of 26), and does the arrow list the rest in the
+    order it chose them. The 26-row fixture, the scrambled activity ages, the boundary tie between tree-10 and tree-25, the
+    hand-written <code>EXPECTED_ALL</code> and the ten-row expectation set are all the same.</li>
+  <li>The product. No page code was changed to make the count readable: <code>rowTopHidden</code>, <code>heldRowCount</code>,
+    <code>chartDrawOrder</code> and <code>rowWindowEntry</code> were already page functions (classic scripts share one global
+    scope, so a top-level function is a window property), and the gate reads them the way
+    <code>tools/verify-row-window-band.mjs</code> already reads the window book.</li>
+  <li>The isolation. A throwaway repo with 25 hand-cut worktrees, a throwaway <code>HERMES_HOME</code>, its own
+    <code>PANEL_CONFIG</code> on its own port, and an <code>apiServer</code> pointed at a dead port: the live panel and the
+    live gateway are never touched, and the temp root is deleted at the end.</li>
+</ul>
+
+<h2>Running it</h2>
+<pre>npm run verify:chart-top-count
+PANEL_PLAYWRIGHT_ROOT=&lt;a directory holding node_modules/playwright&gt; node tools/verify-chart-top-count.mjs</pre>
+<p>Without a Playwright install the script prints <code>BROWSER-HALF-NOT-RUN</code> and exits 2 rather than passing a half
+that never ran, which is unchanged. The green run above printed <b>124 checks, 0 failed</b> and
+<code>CHART-TOP-VERIFY-OK</code>. The full run takes about eight minutes, most of it building the 25-worktree fixture on
+Windows; the browser half itself is a few seconds.</p>
+
+<footer>
+  Frozen at 3.43.61, <code>origin/main</code> <code>3bb48c3f</code>, tree <code>20261222_0605_KEY-741984_chartTopWindow</code>,
+  measured 2026-12-22. A later main is a new report, not an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
