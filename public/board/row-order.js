@@ -980,7 +980,10 @@ function renderProjectRows(name, { typing = null, band = null } = {}) {
   settleScrolls(tbody);
   restoreCardSelection(heldSelection);
   scheduleBoardSweep(anchor);
-  refreshAnchorBaseline();
+  // The baseline is coalesced to the end of this task: a repaint calls this once per project, and the answer only the
+  // last call would have written is the one anything reads (queue row 1372).
+  if (typeof scheduleAnchorBaseline === "function") scheduleAnchorBaseline();
+  else refreshAnchorBaseline();
   // This path rebuilds the table in ranked order, which is how a row most often changes place (a
   // project event or a snapshot). Without this the move was silent — the node was new, so nothing
   // remembered where it used to be.
