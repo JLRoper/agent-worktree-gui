@@ -13,8 +13,12 @@
 //   2. a list save answers `legacy: false` and leaves config.json holding `turnoverBranches` and NO `turnoverBranch`;
 //   3. the cut's own read (/api/branch-kinds) resolves a key to its branch, and with no key answers NO branch and says
 //      why instead of pinning the first one;
-//   4. a REAL cut through /api/worktree/child, naming an initiative id and asking for main, cuts the initiative's
-//      branch as the container and the child from it - and the cut book records that parent;
+//   4. a REAL cut, in the two presses the product makes: the initiative's turnover branch is STARTED as the feature
+//      container (POST /api/worktree/turnover-start, recorded `turnover`, local only), and an implementation is cut
+//      FROM that container (POST /api/worktree/child) - and the cut book records the container as its parent. The
+//      one press this check used to ask for - an implementation named with a main parent and a turnover key - is
+//      refused by design (lib/branch-kind.js `implementationAtRootRefusal`) and /api/worktree/child never read a
+//      turnoverKey at all, so the QUESTION was rewritten, not the answer;
 //   5. the chip lists every branch with its key (text, aria-label, title) and its bar draws one row per branch that
 //      EXISTS, with a screenshot at 1440x900;
 //   6. a branch DELETED while the panel runs is reported gone with its tip and a verdict, and the bar counts it instead
@@ -30,7 +34,6 @@ import { startPanel, git, configureRepo, waitFor, waitForState } from "./panel-t
 import { loadPlaywright, openPage } from "./browser.mjs";
 
 const PROJECT = "turnover-keyed-demo";
-const SOURCE = { dir: "cut-source-aaaa11", branch: "wtgui/cut-source-aaaa11" };
 // The shapes the reader's own record uses: a legacy release branch keyed by its task, and seven initiative branches.
 const ENTRIES = [
   { branch: "20261127_2134_TASK-405_the-module-separation", key: "task 405" },
@@ -72,10 +75,8 @@ function fixture(dir) {
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-q", "-m", "the work on the branch that is going to be deleted"]);
   git(repo, ["checkout", "-q", "main"]);
-  const source = path.join(repo, ".worktrees", SOURCE.dir);
-  mkdirSync(path.join(repo, ".worktrees"), { recursive: true });
-  git(repo, ["worktree", "add", "-q", "-b", SOURCE.branch, source, "main"]);
-  return { repo, source };
+  // NO SOURCE TREE: the cut below is made from the container it starts, and a row nothing reads is fixture drift.
+  return { repo };
 }
 
 const dir = mkdtempSync(path.join(os.tmpdir(), "wag-turnover-branches-"));
@@ -126,16 +127,8 @@ try {
     { timeout: 120_000 },
   );
   // The row's fast pass lands before its branch read does. /api/worktree/child refuses a row with no branch, so the cut
-  // waits for the row to SAY its branch rather than for a timer.
-  await waitForState(
-    panel.base,
-    (s) => {
-      const p = (s.projects || []).find((x) => x.name === PROJECT);
-      const source = (p?.worktrees || []).find((r) => String(r.path || "").replace(/\\/g, "/").toLowerCase().endsWith(SOURCE.dir));
-      return source && source.branch === SOURCE.branch ? source : null;
-    },
-    "the cut source's branch",
-  );
+  // below waits for the CONTAINER's row to say its branch and its kind (section 4) rather than for a timer. The old
+  // source tree this fixture cut from is gone with the press it served: the question it was set up for is refused.
 
   // ---- 1: the read answers the list, and the singular is its first entry ----------------------------------------
   const read = await (await fetch(`${panel.base}/api/project-turnover?project=${PROJECT}`)).json();
@@ -165,25 +158,63 @@ try {
   check(noKey.turnoverBranch === null, "branch-kinds answers NO branch when the cut names no initiative", String(noKey.turnoverBranch));
   check(/one turnover branch per initiative/.test(String(noKey.note || "")), "and says why instead of pinning the first entry", String(noKey.note || ""));
 
-  // ---- 4: a real cut, end to end -------------------------------------------------------------------------------
-  const parentBefore = git(fx.repo, ["rev-parse", CUT_PARENT]).trim();
+  // ---- 4: a real cut, in the two presses the product makes -------------------------------------------------------
+  // THE QUESTION IS THE PRODUCT'S, NOT THE FIXTURE'S. The single press this check used to send - `kind:
+  // "implementation"` with `parent: "main"` and a turnover key - is refused before anything is cut (lib/branch-kind.js
+  // `implementationAtRootRefusal`: an implementation is landing work and must be cut from the branch it merges into),
+  // and /api/worktree/child does not read `.turnoverKey` at all (the SPAWN path does), so it measured a shape nobody
+  // can reach. What the product does is two presses, and both are checked here: the branch the panel resolved from the
+  // initiative key is STARTED as the feature container (`KIND turnover`, its own cut), and an implementation is cut
+  // FROM that container.
+  const containerBranch = byKey.turnoverBranch;
+  const parentBefore = git(fx.repo, ["rev-parse", containerBranch]).trim();
+  const started = await (
+    await fetch(`${panel.base}/api/worktree/turnover-start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: PROJECT, branch: containerBranch, key: CUT_KEY }),
+    })
+  ).json();
+  check(started.ok === true && started.branch === containerBranch, "the initiative's branch was started as the container", String(started.error || started.branch || ""));
+  check(
+    Boolean(started.path) && started.checkout !== true && started.pushed === false && started.landed === false && started.pr === null,
+    "the container start is a local tree that pushes, lands and opens nothing",
+    `${started.path || "(no path)"} pushed=${started.pushed} landed=${started.landed} pr=${JSON.stringify(started.pr)}`,
+  );
+  // The board's row for that tree is where the kind is read: a turnover branch's tree IS the feature container.
+  const containerPath = String(started.path || "").replace(/\\/g, "/").toLowerCase();
+  const containerState = await waitForState(
+    panel.base,
+    (s) => {
+      const p = (s.projects || []).find((x) => x.name === PROJECT);
+      const row = (p?.worktrees || []).find((r) => String(r.path || "").replace(/\\/g, "/").toLowerCase() === containerPath);
+      return row && row.branchKind === "turnover" ? row : null;
+    },
+    "the container's row, stamped turnover",
+    { timeout: 60_000 },
+  );
+  const containerRow =
+    ((containerState.projects || []).find((x) => x.name === PROJECT)?.worktrees || []).find(
+      (r) => String(r.path || "").replace(/\\/g, "/").toLowerCase() === containerPath,
+    ) || {};
+  check(containerRow.branchKind === "turnover", "the container's row is recorded as the turnover tree", String(containerRow.branchKind));
+
   const cut = await (
     await fetch(`${panel.base}/api/worktree/child`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project: PROJECT, path: fx.source.replace(/\\/g, "/"), parent: "main", kind: "implementation", turnoverKey: CUT_KEY, name: "cut-by-initiative" }),
+      body: JSON.stringify({ project: PROJECT, path: String(started.path || "").replace(/\\/g, "/"), parent: containerBranch, kind: "implementation", name: "cut-by-initiative" }),
     })
   ).json();
   check(cut.ok === true, "the real cut was made", String(cut.error || ""));
-  check(cut.container?.branch === CUT_PARENT, "the cut's container is the initiative's parent branch", String(cut.container?.branch));
-  check(cut.parent === CUT_PARENT, "the child was cut FROM that parent", String(cut.parent));
+  check(cut.parent === containerBranch, "the child was cut FROM the initiative's container", String(cut.parent));
   check(cut.kind === "implementation", "the cut is the implementation tree the request named", String(cut.kind));
   if (cut.branch) {
-    const base = git(fx.repo, ["merge-base", CUT_PARENT, cut.branch]).trim();
+    const base = git(fx.repo, ["merge-base", containerBranch, cut.branch]).trim();
     check(base === parentBefore, "the child's base commit is the parent's tip, untouched", `${base.slice(0, 8)} vs ${parentBefore.slice(0, 8)}`);
     const book = JSON.parse(readFileSync(bookFile, "utf8"));
     const rec = Object.values(book).find((r) => r && r.branch === cut.branch) || null;
-    check(rec?.parent === CUT_PARENT, "the cut book records the initiative's branch as the parent", String(rec?.parent));
+    check(rec?.parent === containerBranch, "the cut book records the container as the parent", String(rec?.parent));
     check(rec?.kind === "implementation", "and the kind the request stated", String(rec?.kind));
   } else {
     check(false, "the cut named a branch", "no branch in the answer");
@@ -337,10 +368,23 @@ try {
     check(writeCount(STORED.length), "a save with the table untouched keeps every gone name in the file", `${STORED.length} entries; line: ${lineAfterSave.slice(0, 90)}; payload: ${JSON.stringify(payload)}`);
     const storedAfter = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf8"));
     const storedBranches = ((storedAfter.projects || []).find((p) => p.name === PROJECT) || {}).turnoverBranches || [];
+    // THE FILE IS THE PAYLOAD THE ORDER CHECK READS, and the shapes in it are the panel's own: a keyed entry is
+    // `{ branch, key }` and a keyless one is a bare string (lib/project-turnover.js `projectTurnoverRow` stores
+    // `entry.key ? { branch, key } : entry.branch`). The mix is COUNTED before the order check runs, so the assertion
+    // is known to have read both shapes rather than objects alone - reading `entry.branch` on the string was the
+    // defect that made it fail (row 1393), and a hand-built payload could not have caught it.
+    const branchOf = (e) => (typeof e === "string" ? e : String((e && e.branch) || ""));
+    const keyedObjects = storedBranches.filter((e) => e && typeof e === "object" && !Array.isArray(e) && Boolean(e.key));
+    const bareStrings = storedBranches.filter((e) => typeof e === "string");
     check(
-      storedBranches.length === STORED.length && storedBranches.every((e, i) => (typeof e === "string" ? e : e.branch) === STORED[i].branch),
+      keyedObjects.length === ENTRIES.length && bareStrings.length === STORED.length - ENTRIES.length && bareStrings[0] === GONE,
+      "the saved file carries both shapes the panel stores: the keyed entries as {branch, key}, the keyless one as a bare string",
+      `${keyedObjects.length} keyed objects, ${bareStrings.length} bare string(s) [${bareStrings.join(", ")}]`,
+    );
+    check(
+      storedBranches.length === STORED.length && storedBranches.every((e, i) => branchOf(e) === STORED[i].branch),
       "and keeps the whole list in its own order",
-      JSON.stringify(storedBranches.map((e) => (typeof e === "string" ? e : e.branch))),
+      JSON.stringify(storedBranches.map((e) => `${branchOf(e)}${typeof e === "string" ? " (string)" : " (object)"}`)),
     );
 
     await page.locator(`[data-turnover-gone="${PROJECT}"] [data-turnover-gone-row="${GONE}"] [data-turnover-drop]`).click();
