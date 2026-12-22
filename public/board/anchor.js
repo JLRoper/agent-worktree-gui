@@ -590,9 +590,21 @@ function toggleAnchorPin(thread) {
   setAnchorThread(state.anchorThread === thread ? null : thread);
 }
 
+// The bar's own box, read ONCE per task (queue row 1372). `refreshAnchorBaseline` runs many times inside one repaint,
+// and each run asked the topbar where it ends: 39 rects of a 463-read repaint, every one of them a flush because the
+// board had just written the table above it. The top bar does not move inside one synchronous task - it is the sticky
+// head of the page, and nothing a repaint writes is above it - so the answer is remembered for the rest of that task
+// and dropped before the next one can ask.
+let readingTopMemo = null;
 function readingTop() {
-  const bar = document.querySelector(".topbar");
-  return bar ? Math.round(bar.getBoundingClientRect().bottom) : 0;
+  if (readingTopMemo === null) {
+    const bar = document.querySelector(".topbar");
+    readingTopMemo = bar ? Math.round(bar.getBoundingClientRect().bottom) : 0;
+    queueMicrotask(() => {
+      readingTopMemo = null;
+    });
+  }
+  return readingTopMemo;
 }
 
 // The element the reading line sits on: a card straddling it first, then the first one below it.
