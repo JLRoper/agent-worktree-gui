@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.88 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.89 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1344 releases from v0.1.0 (2026-10-20) to v3.43.88 (2026-12-22), 4654 commits between the tags. Every release is anchored by an
+1345 releases from v0.1.0 (2026-10-20) to v3.43.89 (2026-12-22), 4660 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.89 — 2026-12-22 · 6 commits
+
+[`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641) · [compare v3.43.88...v3.43.89](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.88...v3.43.89)
+
+### Docs & tests
+
+- docs(reports): the blank body under the header, measured at the reader's frame (row 1446) ([`4bfb487`](https://github.com/JLRoper/agent-worktree-gui/commit/4bfb487214cb6192e59feba02052acec7abc91e3))
+- docs: render the changelog - 1344 releases ([`5900b21`](https://github.com/JLRoper/agent-worktree-gui/commit/5900b218e9c5f8a950ec929b20683e7133d92eae))
+- test(initiative-tasks): pin the queue's full mode where the card options now live (row 1447) ([`844130c`](https://github.com/JLRoper/agent-worktree-gui/commit/844130c41af6e060c5bc7c4d3cba934623567ea5))
+- docs(reports): the queue card assertion, re-pointed - the red on main, the hoist, and what still bites (row 1447) ([`feefffe`](https://github.com/JLRoper/agent-worktree-gui/commit/feefffe944a6fdd005e4a00c74c317e8cd972047))
+- docs(reports): the turnover suite's answer, and the sha of the rebased test commit it measured (row 1447) ([`c77b697`](https://github.com/JLRoper/agent-worktree-gui/commit/c77b697cf914ccd4243424488491bcbd3f03e0d6))
+
+### Other
+
+- chore: 3.43.89 - the version this landing carries ([`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641))
 
 ## v3.43.88 — 2026-12-22 · 3 commits
 
