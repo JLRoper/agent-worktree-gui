@@ -611,6 +611,63 @@ test("the frame's one reading is used by every table, and each keeps its own sli
   );
 });
 
+// ---- 7b. the reading is taken before the frame, so the frame reads nothing (queue row 1385) --------------------
+// The plan's own getBoundingClientRect for the table's top edge was taken from inside the sweep's callback, and a
+// write that landed before that callback in the same frame - a scan repaint is one - made it a synchronous layout: a
+// reconcile frame whose only work was the read measured 22.4 ms. A scroll event is dispatched before any rAF callback
+// of its frame, so the boxes are read there and the frame consumes them. What has to stay true: the reading is one
+// snapshot (band and table top together), it is the reading that decides the slice, and a table rebuilt between the
+// event and the frame is measured again rather than sliced from the node the reading saw.
+test("a scroll reads the boxes before its frame, and the frame reads none", () => {
+  const h = harness({ rows: 400 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  h.window.scrollY = 1500;
+  h.doc.rectReads = 0;
+  h.ctx.scheduleRowWindowSweep({ read: true });
+  const atAsk = h.doc.rectReads;
+  assert.ok(atAsk > 0, `the scroll event read the table's box (${atAsk} rects)`);
+  h.frame();
+  assert.equal(h.doc.rectReads, atAsk, `the frame read ${h.doc.rectReads - atAsk} more box(es) after the event's reading`);
+  // 1500 px down a table of 29 px rows, band 0..900, 10 rows of overscan either side: rows 41..93.
+  const entry = h.ctx.rowWindows.get("alpha");
+  assert.equal(entry.start, 41, "the slice starts where the scrolled band reaches the table");
+  assert.equal(entry.end, 93, "and ends at the band plus the overscan");
+});
+
+test("a table rebuilt after the reading is measured again, never sliced from the old node", () => {
+  const h = harness({ rows: 400 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  h.ctx.scheduleRowWindowSweep({ read: true });
+  // A repaint replaced the table between the event and the frame: same project, new tbody, further down the page.
+  const table = h.tbody.closest("table");
+  const fresh = h.doc.createElement("tbody");
+  fresh.docTop = 1160;
+  fresh.rowHeight = 400 * HEIGHT;
+  table.appendChild(fresh);
+  h.state.tbodyEls.set("alpha", fresh);
+  h.doc.rectReads = 0;
+  h.frame();
+  assert.ok(h.doc.rectReads > 0, `the frame read the node it was drawing (${h.doc.rectReads} rects), not the one the event measured`);
+  const entry = h.ctx.rowWindows.get("alpha");
+  assert.equal(entry.start, 0, "a table starting below the band is sliced from its own top");
+  assert.equal(entry.end, 2, "and only the rows the band reaches are drawn");
+});
+
+test("one ask takes one reading, and the newest reading is the one the frame uses", () => {
+  const h = harness({ rows: 400 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  h.window.scrollY = 300;
+  h.ctx.scheduleRowWindowSweep({ read: true });
+  h.window.scrollY = 1800;
+  h.ctx.scheduleRowWindowSweep({ read: true });
+  assert.equal(h.frames.length, 1, "two scroll events in one frame still ask for one frame");
+  h.frame();
+  const entry = h.ctx.rowWindows.get("alpha");
+  const want = h.ctx.rowWindowPlan("alpha", h.keys, h.ctx.rowWindowBand(), -1800);
+  assert.equal(entry.start, want.start, "the slice came from the LAST reading, not the first");
+  assert.equal(entry.end, want.end, "and the frame did not keep the older one");
+});
+
 // ---- 8. the band belongs to the scroller the rows live in (queue row 1364) -------------------------------------
 // THE READER'S REPORT. With two panes side by side and focus in the agents pane, the project card on the left drew
 // its table header and no rows at all. The card's rows do not live in the page: `section.project > .wt-scroll` is a

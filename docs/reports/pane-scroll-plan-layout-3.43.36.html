@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pane scroll: the plan's read is 0.1 ms, and the reconcile's 15 to 26 ms is the drawable filter - row 1385 - tree 3.43.36</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#181b23; --line:#2a2f3a; --ink:#e6e8ee; --dim:#9aa3b2; --good:#54c08a; --bad:#e06c75; --warn:#d8b062; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .prov { color: var(--dim); font-size: 13px; border-left: 3px solid var(--line); padding-left: 12px; margin: 14px 0 26px; }
+  .verdict { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin: 22px 0; }
+  .verdict b { color: var(--warn); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align:left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 12.5px; }
+  code { background:#1e222c; padding:1px 5px; border-radius:4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  .bad { color: var(--bad); } .good { color: var(--good); } .warn { color: var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 12.5px; }
+  .refusal { border-left: 4px solid var(--warn); padding: 10px 14px; background: #1d1a14; border-radius: 0 8px 8px 0; }
+  figure { margin: 18px 0 6px; }
+  figure img { width:100%; border:1px solid var(--line); border-radius:8px; display:block; }
+  figcaption { color: var(--dim); font-size: 12.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The plan's read is 0.1 ms, and the reconcile's 15 to 26 ms is the drawable filter</h1>
+<div class="prov">
+  Queue row 1385 - agent-worktree-gui - turnover tree <code>20261222_0204_KEY-741984_scrollPlanLayout</code>, cut from
+  origin/main at <b>4ca8fb22</b> (3.43.36).<br>
+  Before arm: <code>origin/main</code> at <b>4ca8fb22</b> (3.43.36), <code>public/board/row-window.js</code> 33591 bytes.
+  After arm: the same file in this tree, 38013 bytes. Both arms are served over the one running panel by request
+  routing (<code>tools/measure-pane-scroll-long-tasks.mjs</code>), so the page, the data, the box and the offsets are
+  identical and only the bytes under test differ.<br>
+  Panel http://127.0.0.1:7331; viewport 1440x900; one card (agent-worktree-gui); one box (<code>.wt-scroll</code>
+  capped at 420 px); scrollTop 0 to 895; 350 ms settle; PerformanceObserver <code>longtask</code>. Measured 2026-12-22
+  on this host. Three rounds per arm for the instrument, three per arm for the forced-layout census, and a seven-step
+  DOM proof per arm (section 5).
+</div>
+
+<div class="verdict">
+  <p><b>The read the card points at is not where the frame's time goes, and that is the finding.</b> The plan's
+  <code>getBoundingClientRect</code> for the table's top edge costs <b>0.0 to 0.1 ms</b> in every one of the eight reconcile
+  calls whose read was timed, and a CDP trace of every round in both arms shows <b>no layout nested under
+  row-window.js</b>. The reconcile's <span class="bad">14.8 to 26.3 ms</span> is its drawable filter:
+  <code>tableHidesRow</code> runs once per key (69 calls per reconcile) and each call rebuilds the project's chart
+  split, so <b>14.4 to 22.9 ms of every reconcile is that filter</b> (0.21 to 0.33 ms per key).</p>
+  <p>The read was removed anyway, because it is the one thing the plan could pay after a write and the card's rule is
+  that it must not: the sweep frame's geometry reads go <b>1 to 0</b> in all of its frames, and the reading is now
+  taken in the scroll event, before the frame's callbacks. The number that moved is the read's, not the frame's: the
+  sweep frame median reads 26.4 ms before and 25.8 ms after, and the long-task count is unchanged.</p>
+</div>
+
+<h2>1. What the read is for, and why scrollTop cannot answer it</h2>
+<p>The plan needs one number besides the band: the table's own top edge in viewport px (<code>bodyTop</code>). The slice
+turns the gap between the band's top and the table's top into a row index -
+<code>floor((band.top - pad - bodyTop) / rowH)</code> at <code>public/board/row-window.js:240</code> - so it is the
+position of the table, not a distance the scroller travelled.</p>
+<p><code>scrollTop</code> is a displacement, and the table's offset inside its scrollport is a layout fact: the header
+row sits above the tbody and its height comes from its content, so "where the table is" cannot be derived from
+<code>scrollTop</code> and <code>rowH</code> alone. The only exact arithmetic is a carry - where the table was, minus
+how far the scroller moved since - and a carry is unsound on this board, provably: the module caches its scrollport
+resolution per tbody (<code>public/board/row-window.js:119</code> to <code>:142</code>), and this instrument's own
+protocol is the counterexample. It sizes <code>.wt-scroll</code> after the table exists, so the cached port is the page
+while the table scrolls inside the box; a carry from <code>window.scrollY</code> would leave <code>bodyTop</code> still
+while the table moved, and the window would stop following the scroll. The behaviour is covered by
+<code>test/row-window.test.js:715</code> ("the page's own scroll moves a pane's table with the pane").</p>
+<p>So the value needs exactly one measurement per move; the card's question is <i>when</i>. It is taken in the scroll
+event now, before any rAF callback of that frame has written (<code>public/board/row-window.js:592</code> to
+<code>:620</code>, listeners at <code>:628</code> to <code>:646</code>), keyed by the tbody it measured, so a table
+rebuilt between the event and the frame has no reading and the plan reads its own (<code>:234</code> to
+<code>:240</code>). The band and the table's top are one snapshot: a band that does not carry this table's scrollport
+refuses both numbers.</p>
+
+<h2>2. Before and after, three rounds, the same scroll</h2>
+<p>Every scroll burst asks for two or three frames on this board (the second ask is row 1381's card). They are all the
+sweep's reconcile: the first draws the 23 or 24 rows that entered, the second mounts one row, and the third answers
+false and writes nothing. The three are listed per round, because the no-op frame is the cleanest place to see what the
+frame is paying for: no markup, no mutations, 5.3 to 9.8 ms of plan, and a frame of 18.1 to 26.6 ms.</p>
+<table>
+  <thead><tr><th>round</th><th>arm</th><th>frame (mutations)</th><th>frame ms</th><th>rects</th><th>plan ms</th><th>buildRows ms</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>base 4ca8fb22</td><td>F1 (+28 / -13)</td><td>26.9</td><td class="bad">1</td><td>15.0</td><td>5.0</td></tr>
+    <tr><td>1</td><td>base</td><td>F3 (+1 / -1)</td><td>23.3</td><td class="bad">1</td><td>10.0</td><td>0.5</td></tr>
+    <tr><td>1</td><td>base</td><td>F5 (none)</td><td>19.1</td><td class="bad">1</td><td>7.6</td><td>-</td></tr>
+    <tr><td>1</td><td>after (this tree)</td><td>F1 (+26 / -12)</td><td>28.6</td><td class="good">0</td><td>14.8</td><td>5.5</td></tr>
+    <tr><td>1</td><td>after</td><td>F3 (+1 / -1)</td><td>20.2</td><td class="good">0</td><td>7.1</td><td>0.5</td></tr>
+    <tr><td>1</td><td>after</td><td>F5 (none)</td><td>19.8</td><td class="good">0</td><td>5.3</td><td>-</td></tr>
+    <tr><td>2</td><td>base</td><td>F1 (+30 / -14)</td><td>37.2</td><td class="bad">1</td><td>19.0</td><td>5.9</td></tr>
+    <tr><td>2</td><td>base</td><td>F3 (+1 / -1)</td><td>26.6</td><td class="bad">1</td><td>12.2</td><td>1.9</td></tr>
+    <tr><td>2</td><td>base</td><td>F5 (none)</td><td>25.4</td><td class="bad">1</td><td>9.8</td><td>-</td></tr>
+    <tr><td>2</td><td>after</td><td>F1 (+26 / -12)</td><td>29.6</td><td class="good">0</td><td>15.4</td><td>5.1</td></tr>
+    <tr><td>2</td><td>after</td><td>F3 (+1 / -1)</td><td>19.9</td><td class="good">0</td><td>7.7</td><td>0.5</td></tr>
+    <tr><td>2</td><td>after</td><td>F5 (none)</td><td>25.0</td><td class="good">0</td><td>8.2</td><td>-</td></tr>
+    <tr><td>3</td><td>base</td><td>F1 (+28 / -13)</td><td>29.8</td><td class="bad">1</td><td>16.5</td><td>5.9</td></tr>
+    <tr><td>3</td><td>base</td><td>F3 (+1 / -1)</td><td>26.4</td><td class="bad">1</td><td>10.2</td><td>0.3</td></tr>
+    <tr><td>3</td><td>base</td><td>F5 (none)</td><td>18.1</td><td class="bad">1</td><td>6.9</td><td>-</td></tr>
+    <tr><td>3</td><td>after</td><td>F1 (+26 / -11)</td><td>31.8</td><td class="good">0</td><td>15.4</td><td>5.3</td></tr>
+    <tr><td>3</td><td>after</td><td>F3 (none)</td><td>26.6</td><td class="good">0</td><td>9.6</td><td>-</td></tr>
+  </tbody>
+</table>
+<p class="small">Frame ms is the rAF callback; plan ms is the sum of the page functions the instrument times inside
+it; buildRows is the single-parse build of the rows that entered. The geometry reads are the instrument's own
+<code>rects</code> column.</p>
+<table>
+  <thead><tr><th>measure</th><th>base 4ca8fb22</th><th>after (this tree)</th></tr></thead>
+  <tbody>
+    <tr><td>reconcile frames</td><td>9</td><td>8</td></tr>
+    <tr><td>geometry reads in those frames</td><td class="bad">9 (one each)</td><td class="good">0</td></tr>
+    <tr><td>sweep frame median</td><td>26.4 ms</td><td>25.8 ms</td></tr>
+    <tr><td>plan median</td><td>10.2 ms</td><td>9.6 ms</td></tr>
+    <tr><td>long tasks in the 350 ms window</td><td>none / 60 ms / 59 ms</td><td>58 ms / none / 63 ms</td></tr>
+    <tr><td>drawn rows before, after (replaced)</td><td>34, 45 (23) / 34, 45 (24) / 34, 45 (23)</td><td>34, 45 (22) / 34, 45 (22) / 32, 45 (24)</td></tr>
+  </tbody>
+</table>
+<p>The drawn sets are the same shape in both arms. The long tasks are the scan's own frames, not the reconcile: a
+reconcile frame of 26 to 37 ms is under the 50 ms threshold in every round of both arms.</p>
+
+<h2>3. The read costs 0.1 ms, and the synchronous layouts are somebody else's</h2>
+<p>The instrument counts rects and their readers; it does not count what a read cost, so this section is a scratch
+probe over the same panel and box: it wraps <code>Element.prototype.getBoundingClientRect</code> and times each call,
+wraps <code>applyRowWindow</code>, <code>rowWindowPlan</code> and <code>tableHidesRow</code>, and attaches a CDP trace
+where a <code>Layout</code> whose parent chain is inside script (a <code>FunctionCall</code>, an
+<code>EventDispatch</code>, a rAF or timer fire) is a synchronous layout. Each round places the collision the card
+describes: a scan-shaped write (the page's own <code>placeRow</code> on three rows) in an rAF queued before the
+scroll is written, so the sweep runs in the same frame as the write.</p>
+<table>
+  <thead><tr><th>round</th><th>arm</th><th>reconcile calls</th><th>plan ms</th><th>tableHidesRow</th><th>reads</th><th>read ms</th><th>synchronous layouts in the window</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>base</td><td>26.3, 14.8</td><td>21.2, 14.7</td><td>21.0, 14.4 (69 calls each)</td><td>1, 1</td><td>0.0, 0.0</td><td>3 (job-line 1.06, anchor 0.89, flushRowsChunked 0.67)</td></tr>
+    <tr><td>2</td><td>base</td><td>22.2</td><td>16.8</td><td>16.7 (69)</td><td>1</td><td>0.0</td><td>29 (five columns.js:416 at 7.48, 5.35, 3.50, 3.38, 3.25)</td></tr>
+    <tr><td>3</td><td>base</td><td>22.0</td><td>16.6</td><td>16.2 (69)</td><td>1</td><td>0.0</td><td>0</td></tr>
+    <tr><td>1</td><td>after</td><td>30.0</td><td>23.0</td><td>22.9 (69)</td><td class="good">0</td><td>0.0</td><td>0</td></tr>
+    <tr><td>2</td><td>after</td><td>21.8</td><td>16.3</td><td>16.3 (69)</td><td class="good">0</td><td>0.0</td><td>0</td></tr>
+    <tr><td>3</td><td>after</td><td>22.9, 15.5</td><td>17.6, 15.5</td><td>17.6, 15.3 (69)</td><td class="good">0, 0</td><td>0.0, 0.0</td><td>5 (flushRowsChunked 1.44, 0.61, 0.47; job-line 1.11; anchor 0.83)</td></tr>
+  </tbody>
+</table>
+<p class="small">The one read in the after arm's third round is the fallback working: the table was rebuilt between the
+scroll event and the frame, so its new tbody had no reading and the plan measured the node it was drawing.</p>
+<div class="refusal">
+  <p><b>No synchronous layout in any round is under row-window.js.</b> In the six traced windows here (three rounds per arm) and the three of
+  an earlier pass, the parents were <code>board/columns.js:416</code> (the column fitter, the largest single layout at
+  7.48 ms), <code>board/anchor.js:1078</code>, <code>board/row-order.js:494</code>
+  (<code>flushRowsChunked</code>) and <code>board/job-line.js:20</code>. The plan's read is answered from a clean
+  layout because the board's own writers clean up after themselves: <code>placeRow</code> ends by capturing the
+  board anchor, which reads 142 rects, so by the time it returns the layout it dirtied has been computed.</p>
+</div>
+<p>What the reconcile does spend its time on is one call per key: <code>tableHidesRow</code>
+(<code>public/app.js:8613</code>) to <code>rowTopHidden</code> (<code>public/charts.js:114</code>) to
+<code>chartTopSplit</code> (<code>public/charts.js:100</code>) to <code>chartTopOrder</code>
+(<code>public/charts.js:75</code>) to <code>rowActivityAt</code> (<code>public/charts.js:55</code>). The project's
+rows are re-scanned and re-sorted on every call, so 69 keys cost 69 of those: 14.4 to 22.9 ms, which is 98 to 100 per
+cent of the plan and 74 to 99 per cent of the whole reconcile.</p>
+
+<h2>4. What landed</h2>
+<p>One file of page code, one test file, this page and its screenshot. The plan no longer reads layout; the frame
+consumes a reading taken before its callbacks, and a table rebuilt in between is measured again. The band arithmetic,
+the overscan, the pin reach and the drawn set are untouched.</p>
+<ul>
+  <li><code>public/board/row-window.js</code>: <code>rowWindowPlan</code> takes the table's top edge with its band
+  (<code>:217</code>, <code>:229</code> to <code>:240</code>); <code>rowWindowReadNow</code> takes the one reading
+  (<code>:564</code>); <code>scheduleRowWindowSweep</code> reads on the ask and consumes the reading in its frame
+  (<code>:592</code> to <code>:620</code>); the scroll listeners ask for it (<code>:628</code> to <code>:646</code>).</li>
+  <li><code>test/row-window.test.js</code>: three new tests, 23 in the file, 0 failed. The first is red against
+  <code>origin/main</code>'s file (it asserts the event read a box and the frame read none: the base answers 0 reads at
+  the ask), the other two pin the snapshot: a table rebuilt after the reading is measured again, and the newest
+  reading is the one the frame uses.</li>
+  <li><code>npm run verify:row-chips</code>: 172 checks, 0 failed, no page error while driving the board.</li>
+</ul>
+
+<h2>5. The drawn set, proved from the DOM at the top, the middle and the bottom</h2>
+<p>The invariant does not use the module's arithmetic: every pixel of the reader's visible box that the table covers
+must be covered by a mounted <code>tr.row</code>. A hole is a row the reader can see missing. The box is the card's
+own <code>.wt-scroll</code> (420 px) with the page scrolled so the whole box is on screen, and the proof walks the
+mounted rows' own rects.</p>
+<figure>
+  <img src="pane-scroll-plan-layout-3.43.36.png" alt="The agent-worktree-gui card, scrolled 1100 px into a 69-row table, with rows drawn to the card's edges">
+  <figcaption>The after arm at scrollTop 1100 of a 69-row table: 45 rows drawn, no gap inside the card's box. The
+  card's own rows are the window's, not a spacer standing for them.</figcaption>
+</figure>
+<table>
+  <thead><tr><th>step</th><th>after: scrollTop, drawn, slice, band</th><th>after holes</th><th>base: slice</th><th>base holes</th></tr></thead>
+  <tbody>
+    <tr><td>top</td><td>0, 34 of 69, [0..34), 29..420</td><td class="good">0</td><td>[0..34)</td><td class="good">0</td></tr>
+    <tr><td>middle</td><td>1090, 45 of 69, [17..62), 19..439</td><td class="good">0</td><td>[18..63)</td><td class="good">0</td></tr>
+    <tr><td>bottom</td><td>1843, 32 of 69, [37..69), 1..421</td><td class="good">0</td><td>[38..69)</td><td class="good">0</td></tr>
+    <tr><td>resized to 1100x700</td><td>1104, 32 of 69, [18..50), 0..420</td><td class="good">0</td><td>[18..50)</td><td class="good">0</td></tr>
+    <tr><td>resize back to 1440x900</td><td>1104, 32 of 69, [18..50), 0..420</td><td class="good">0</td><td>[18..50)</td><td class="good">0</td></tr>
+    <tr><td>scroll with a scan repaint in the same frame</td><td>1557, 32 of 69, [29..61), 0..420</td><td class="good">0</td><td>[30..62)</td><td class="good">0</td></tr>
+    <tr><td>back to top</td><td>0, 21 of 69, [0..21), 29..420</td><td class="good">0</td><td>[0..21)</td><td class="good">0</td></tr>
+  </tbody>
+</table>
+<p>Both arms answer the same shape and neither has a hole. The slices differ by at most one row between arms, which is
+the live board: the two arms ran minutes apart and the row heights move with the data. 0 page errors on both.</p>
+<p class="small">A known approximation the proof covers for: the spacers assume one row height (the median the table
+last measured). Real rows vary with their chip strips, so the spacers add up to 13 px more or 318 px less than
+<code>total * rowH</code> depending on where the band is. That is the window's design, not this change, and the DOM
+proof is what stands between the approximation and a visible gap.</p>
+
+<h2>6. What the instrument would need, and how to reproduce</h2>
+<p>The instrument can count rects and name their readers, but it cannot say what a read cost, which is why this row
+needed a scratch probe. Two additions would make it a forced-layout census: a duration per read (a read that waited on
+layout is milliseconds; a clean one is microseconds, and this run's clean ones were 0.0 to 0.1 ms), and a per-frame
+<code>Layout</code> count either from <code>Performance.getMetrics</code> read around the frame or from a CDP
+<code>Tracing</code> session where a <code>Layout</code> under a script scope is the synchronous one. With those two,
+the census's own column would answer "does this frame force a layout" without a second harness.</p>
+<pre>node tools/measure-pane-scroll-long-tasks.mjs --arm base --rounds 3 --json out-base.json
+node tools/measure-pane-scroll-long-tasks.mjs --arm after --rounds 3 --json out-after.json</pre>
+<p>Run from this tree's root against the panel already serving http://127.0.0.1:7331. The base arm is
+<code>origin/main</code> and needs nothing else. The forced-layout census, the collision probe and the DOM proof are
+scratch files (they wrap <code>getBoundingClientRect</code> and <code>applyRowWindow</code> in the page and drive one
+scroll); they are not part of this landing, and section 3 says exactly what they measured.</p>
+
+<h2>7. What was not measured</h2>
+<p>The scan's own frames (row 1381's card): they are the long tasks in both arms. A scroll back up. A table of
+hundreds of rows: this one draws 69. And the plan's filter cost is measured here but not attributed to a fix: making
+<code>tableHidesRow</code> cheap is a change in <code>public/charts.js</code> and <code>public/app.js</code>, which is
+the next card this page points at.</p>
+</main>
+</body>
+</html>
