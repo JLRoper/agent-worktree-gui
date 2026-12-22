@@ -18,6 +18,27 @@
 // this fixture; the expectations are written out by hand below rather than computed with the page's own comparator,
 // so the script cannot agree with a bug it shares.
 //
+// WHY THE CLICK PHASE COUNTS A WINDOW AND NOT PAINTED ROWS (queue row 1416). The scroll work (queue row 1342) made
+// every chart a VIRTUAL WINDOW: public/board/row-window.js mounts the band of rows the scrollport covers, plus
+// ROW_WINDOW_OVERSCAN rows past each edge, and stands two spacer rows in for the rest - so a 26-row chart has about 24
+// `tr.row` nodes in the document at one viewport and never 26. A phase that waited for 26 painted rows therefore timed
+// out on a chart that had released every row it was asked to release (reproduced: "timed out after 60000ms waiting for
+// the click to draw every row"), and would have measured the wrong set if the viewport had ever been tall enough to
+// paint them all. The phase asks two questions now, and neither is a DOM row count:
+//
+//   the CHART's own fold   heldRowCount() and chartDrawOrder() - the same two answers the arrow's label and the table's
+//                          draw order are made of. Zero held after the click, 16 before it, and the 26 in the order
+//                          they were chosen in.
+//   the TABLE's own window rowWindowEntry()'s drawn order and slice against the `tr.row` nodes really in the document,
+//                          the indices whose boxes meet the scrollport (read off rects, not off the book), and the two
+//                          spacers' heights against the rows they stand for. Scrolling to the tail then paints the
+//                          last row, so "the rest came back" is proved in the document too - as reachable rows, which
+//                          is what a window means - while the count itself is the chart's.
+//
+// The original question is unchanged: does the chart hold back the right number, and does the arrow put the rest back
+// in the order it chose them. Only the instrument is. Where the whole list fits the window (a 3-row chart, a 10-row
+// chart) the same checks run unchanged and are simply less interesting.
+//
 // Everything happens in a sandbox of its own: a throwaway repo with 25 hand-cut worktrees whose activity ages are
 // known to the day, a throwaway HERMES_HOME, its own PANEL_CONFIG with its own port and logs, and an apiServer pointed
 // at a dead port so nothing can reach the live gateway. The live panel and the live gateway are never touched, and
@@ -31,9 +52,11 @@
 //                 compared around it), the answer and /api/config agree, an unreadable value falls back to the
 //                 default rather than to "off", an absurd one is clamped, and 0 is accepted as "no limit"
 //   driven        the browser (Playwright, headless Chromium): 10 rows at the default and the 10 newest by activity
-//                 (tree-10 in, tree-25 held — the boundary tie broken by name); the arrow's label says "show 16 more";
+//                 (tree-10 in, tree-25 held - the boundary tie broken by name); the arrow's label says "show 16 more";
 //                 hovering brings it up and its computed shape is a labelled pill, not the console chip's circle; one
-//                 click draws the rest in the SAME order they were chosen; the choice is remembered in localStorage
+//                 click releases the rest in the SAME order they were chosen, read off the chart's own fold and the
+//                 table's virtual window (see below), and scrolling to the tail of that window paints the last row; the
+//                 choice is remembered in localStorage
 //                 and survives a reload; the Settings control reads 10, writes 3 and the chart drops to 3 rows, Enter
 //                 writes 12 and gives the field up, and the "all" preset writes 0, draws every row and takes the arrow
 //                 away; a count larger than the list draws the whole list
@@ -257,6 +280,98 @@ async function browserPhase(pw) {
     return file;
   };
   const drawn = () => page.$$eval(`tbody[data-tbody="${PROJECT}"] tr.row`, (els) => els.map((tr) => tr.querySelector(".row-name")?.textContent || tr.dataset.key));
+  // THE CHART'S OWN FOLD (queue row 1416). Two different numbers, and the phase needs both:
+  //   held      how many rows the chart is holding back RIGHT NOW - rowTopHidden, the page's own predicate, the same
+  //             one public/app.js tableHidesRow asks before a row is painted, so it is also the table's own answer.
+  //             Zero once the arrow is pressed, 16 before it.
+  //   belowTop  heldRowCount(): how many rows sit below the top N whether or not the chart is showing them. That is the
+  //             arrow's label and the capsule's clause, and it stays 16 while the chart is open.
+  //   order     chartDrawOrder(): the rows the chart draws now, in the order it draws them (the top N in the live
+  //             ranking, then the released rows in chartTopOrder).
+  // None of the three is a DOM row count, which is the point: since the scroll work (queue row 1342) a chart is a
+  // VIRTUAL WINDOW (public/board/row-window.js) and one viewport mounts a band plus overscan, never the whole list.
+  const fold = () =>
+    page.evaluate((project) => {
+      const names = (list) => (Array.isArray(list) ? list : []).map((r) => String((r && r.name) || "").trim());
+      const mine = [...state.rows.values()].filter((r) => r.project === project);
+      return {
+        limit: typeof chartTopLimit === "function" ? chartTopLimit() : null,
+        held: typeof rowTopHidden === "function" ? mine.filter((r) => rowTopHidden(r)).length : null,
+        belowTop: typeof heldRowCount === "function" ? heldRowCount(project) : null,
+        order: typeof chartDrawOrder === "function" ? names(chartDrawOrder(project)) : null,
+      };
+    }, PROJECT);
+  // THE TABLE'S OWN WINDOW: the ordered keys it draws, the slice of them its band covers, the nodes really in the
+  // document, the indices whose boxes meet the scrollport (read off rects, so the expectation is geometry and not the
+  // book), and the two spacers that stand for the rows that are not mounted.
+  const windowRead = () =>
+    page.evaluate((project) => {
+      const tbody = document.querySelector(`tbody[data-tbody="${project}"]`);
+      if (!tbody) return null;
+      const entry = typeof rowWindowEntry === "function" ? rowWindowEntry(project) : null;
+      const rowH = entry && Number(entry.rowH) > 0 ? Number(entry.rowH) : 29;
+      const total = entry && Array.isArray(entry.drawn) ? entry.drawn.length : 0;
+      const start = entry ? Number(entry.start) || 0 : 0;
+      const end = entry ? Number(entry.end) || 0 : 0;
+      const port = typeof rowWindowPort === "function" ? rowWindowPort(tbody) : null;
+      const box = port ? port.getBoundingClientRect() : { top: 0, bottom: Number(window.innerHeight) || 0 };
+      const table = tbody.getBoundingClientRect();
+      const rows = [...tbody.querySelectorAll("tr.row")];
+      const gap = (where) => {
+        const tr = tbody.querySelector(`tr.row-window-gap[data-window-gap="${where}"]`);
+        const td = tr ? tr.firstElementChild : null;
+        return Math.round(Number.parseFloat((td && td.style.height) || "0") || 0);
+      };
+      return {
+        total,
+        start,
+        end,
+        rowH: Math.round(rowH * 100) / 100,
+        drawn: entry && Array.isArray(entry.drawn) ? entry.drawn : null,
+        want: entry && Array.isArray(entry.drawn) ? entry.drawn.slice(start, end) : null,
+        painted: rows.map((tr) => String(tr.dataset.key || "")),
+        names: rows.map((tr) => String(tr.querySelector(".row-name")?.textContent || "").trim()),
+        firstVisible: Math.max(0, Math.floor((Number(box.top) - Number(table.top)) / rowH)),
+        lastVisible: Math.min(Math.max(0, total - 1), Math.ceil((Number(box.bottom) - Number(table.top)) / rowH) - 1),
+        above: gap("above"),
+        below: gap("below"),
+        aboveWant: Math.round(start * rowH),
+        belowWant: Math.round((total - end) * rowH),
+        scrollY: Math.round(Number(window.scrollY) || 0),
+        innerH: Math.round(Number(window.innerHeight) || 0),
+      };
+    }, PROJECT);
+  // The window's verdict, in one place so every phase is judged the same way: the book and the document agree on the
+  // slice, the slice covers every row whose box meets the scrollport, and the spacers are as tall as the rows they
+  // stand for (so every row of the order is either mounted or accounted for by height). `wantStart` pins the scroll
+  // position when a case knows where it left the page.
+  const windowChecks = (label, w, { total, wantStart = null } = {}) => {
+    ok(`${label}: the table is windowing the chart's list`, Boolean(w) && w.total === total, w ? `${w.total} rows in the window's order` : "no window book");
+    check(`${label}: the nodes in the document are exactly the window's own slice`, w?.painted, w?.want);
+    if (wantStart !== null) check(`${label}: the window starts where the scroll left it`, w ? [w.start, w.scrollY] : null, [wantStart, w?.scrollY]);
+    ok(
+      `${label}: the slice covers every row whose box meets the scrollport`,
+      Boolean(w) && (w.end <= w.start ? w.end === w.start : w.start <= w.firstVisible && w.end > w.lastVisible),
+      w ? `drew ${w.start}..${w.end} for visible ${w.firstVisible}..${w.lastVisible} of ${w.total}, ${w.painted.length} in the document` : "no window book",
+    );
+    ok(
+      `${label}: the two spacers stand for exactly the rows that are not mounted`,
+      Boolean(w) && Math.abs(w.above - w.aboveWant) <= 1 && Math.abs(w.below - w.belowWant) <= 1,
+      w ? `above ${w.above}px of ${w.aboveWant}px, below ${w.below}px of ${w.belowWant}px` : "no window book",
+    );
+    if (w) note(`${label}: window ${w.start}..${w.end} of ${w.total} rows - ${w.painted.length} mounted, ${w.above + w.below}px of spacers, row ${w.rowH}px, viewport ${w.innerH}px`);
+  };
+  // A phase that does not reach its state says what it saw, so a red run names the two numbers instead of only the line
+  // that waited: the chart's fold and the table's window, compactly.
+  const diagnose = async (label) => {
+    const f = await fold();
+    const w = await windowRead();
+    note(
+      `${label}: chart fold limit ${f.limit}, holding ${f.held} back now, ${f.belowTop} below the top, drawing ${f.order?.length ?? "?"} rows; ` +
+        (w ? `window ${w.start}..${w.end} of ${w.total}, ${w.painted.length} mounted, ${w.want?.length ?? "?"} wanted` : "no window book"),
+    );
+    if (w) note(`${label}: drawn head ${JSON.stringify((f.order || []).slice(0, 3))} tail ${JSON.stringify((f.order || []).slice(-3))}; mounted head ${JSON.stringify(w.names.slice(0, 3))} tail ${JSON.stringify(w.names.slice(-3))}`);
+  };
   const chips = () => page.$$eval(`[data-chips="${PROJECT}"] .chip`, (els) => els.map((e) => e.textContent.trim()));
   // THE TREE CAPSULE ITSELF: text, tooltip, accessible name and role. Since queue row 1388 the rows a chart holds back
   // are the LAST CLAUSE of this capsule's sentence rather than a capsule of their own, so this is the reading that
@@ -294,6 +409,14 @@ async function browserPhase(pw) {
   check("the default draws exactly 10 rows", atRest.length, 10);
   check("and they are the 10 newest by activity, not the 10 the fixture created first", atRest.slice().sort(), TOP10.slice().sort());
   ok("the boundary tie went to the name: tree-10 is drawn and tree-25 (same timestamp) is held", atRest.includes("tree-10") && !atRest.includes("tree-25"), atRest.join(" | "));
+  // THE COUNT ITSELF, FROM THE CHART (queue row 1416): 16 held is the chart's own answer (heldRowCount, the function the
+  // arrow's label is built from), not a subtraction of painted rows from a total. At 10 rows the whole list fits the
+  // window, so this also pins the ordinary case the window must not disturb.
+  const atRestFold = await fold();
+  check("the chart's own fold is holding back exactly 16 rows", atRestFold.held, 16);
+  check("...and its own count of the rows below the top 10 is the same 16", atRestFold.belowTop, 16);
+  check("...and its drawn order is the top 10", atRestFold.order?.length, 10);
+  windowChecks("at rest", await windowRead(), { total: 10 });
   // THE HELD COUNT IS THE TREE CAPSULE'S LAST CLAUSE NOW (queue row 1388). The separate "16 more hidden" capsule is
   // gone - it was the only chip in the strip that reported on the CHART rather than on the project - and the number it
   // carried is on the capsule that was already there, in the words it used, so a collapsed chart still cannot
@@ -350,9 +473,37 @@ async function browserPhase(pw) {
 
   console.log("\n== one click lists the rest, in the order they were chosen ==");
   await page.click(arrowSel);
-  if (!(await waitFor(async () => (await drawn()).length === 26, { what: "the click to draw every row" }))) throw new Error("the held-back rows never came back");
-  const expanded = await drawn();
-  check("the held-back remainder is appended in the same order it was chosen in", expanded.slice(10), EXPECTED_ALL.slice(10));
+  // WHAT THE CLICK HAS TO DO IS THE CHART'S ANSWER, NOT A DOM ROW COUNT (queue row 1416). The fold must read zero held
+  // and its drawn order must be the whole 26, in the order the arrow chose them. Only then is the table asked what it is
+  // painting, because since the scroll work a viewport mounts a window of rows and never the whole list.
+  const opened = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 0 && f.order?.length === 26 && Boolean(w) && w.total === 26 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the click to release the rows and the table to window them" },
+  );
+  await diagnose("after the click");
+  if (!opened) throw new Error("the held-back rows never came back");
+  const openedFold = await fold();
+  const openedWindow = await windowRead();
+  check("the click leaves the chart holding nothing back", openedFold.held, 0);
+  check("...while its own count still knows the 16 are below the top 10, so the arrow can name them", openedFold.belowTop, 16);
+  check("...so its drawn order is the whole 26 rows", openedFold.order?.length, 26);
+  check("the held-back remainder is appended in the same order it was chosen in", openedFold.order?.slice(10), EXPECTED_ALL.slice(10));
+  check("...behind the same top 10 the arrow started from", openedFold.order?.slice(0, 10).sort(), TOP10.slice().sort());
+  // No scroll position is pinned here: pressing the arrow is what scrolled the page (Playwright brings the legend into
+  // view), so the window is judged against the band it now sits in, not against a number this phase chose.
+  note(`the click left the page at scrollY ${openedWindow.scrollY}, so the window opens at row ${openedWindow.start} of ${openedWindow.total}`);
+  windowChecks("showing all", openedWindow, { total: 26 });
+  // The window is the reason this phase had to change: if it ever held the whole list the checks above would pass for the
+  // wrong reason and the phase would be back to counting painted rows.
+  ok(
+    "the chart is a window, not a painted-total: the document holds fewer rows than the chart draws",
+    openedWindow.end - openedWindow.start < openedWindow.total,
+    `${openedWindow.end - openedWindow.start} rows in the window of ${openedWindow.total}`,
+  );
   const shownChip = await treeChip();
   ok(
     "the held count leaves the tree capsule's sentence once the chart shows every row",
@@ -364,10 +515,51 @@ async function browserPhase(pw) {
   check("the choice is written down in this browser", await page.evaluate(() => JSON.parse(localStorage.getItem("wtgui.showOldProjects") || "[]")), [PROJECT]);
   note(`screenshot: ${await shot("3-shown-in-full")}`);
 
+  console.log("\n== the window scrolls to the tail of the list it just released ==");
+  // THE ROWS ARE NOT LOST, THEY ARE WINDOWED (queue row 1416). The count above is the chart's; this is the document's own
+  // answer that the tail it counted is reachable: the head of the page mounts the first rows only, the bottom of the page
+  // paints the row that sorts last, and the head comes back when the page is scrolled back. Each step pins the scroll the
+  // phase itself set, so the window's start is the position this case chose.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const head = await waitFor(async () => ((await windowRead()) || {}).start === 0, { what: "the window to come back to the head of the list" });
+  const headWindow = await windowRead();
+  ok("at the top of the page the window opens at the first row", head && headWindow.start === 0, `window ${headWindow.start}..${headWindow.end} of ${headWindow.total}`);
+  ok("...and the row that sorts last is not in the document, which is what a window means", !headWindow.names.includes(PROJECT), `${headWindow.names.length} rows mounted`);
+  windowChecks("at the head", headWindow, { total: 26, wantStart: 0 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const tail = await waitFor(
+    async () => {
+      const w = await windowRead();
+      return Boolean(w) && w.end === w.total && w.names.includes(PROJECT);
+    },
+    { what: "the window to reach the last row of the released list" },
+  );
+  const tailWindow = await windowRead();
+  ok("scrolling to the bottom of the chart paints the row that sorts last, which the head never showed", tail && tailWindow.names.includes(PROJECT), `window ${tailWindow.start}..${tailWindow.end} of ${tailWindow.total}`);
+  windowChecks("scrolled to the tail", tailWindow, { total: 26 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const back = await waitFor(async () => ((await windowRead()) || {}).start === 0, { what: "the window to come back to the head of the list" });
+  const backWindow = await windowRead();
+  ok("scrolling back puts the head of the list back in the document", back && backWindow.start === 0 && backWindow.names.includes("tree-21"), `window ${backWindow.start}..${backWindow.end} of ${backWindow.total}`);
+  windowChecks("scrolled back to the head", backWindow, { total: 26, wantStart: 0 });
+
   console.log("\n== the per-project choice still survives a reload ==");
   await page.reload({ waitUntil: "domcontentloaded" });
-  if (!(await waitFor(async () => (await drawn()).length === 26, { what: "the reloaded chart to still show every row" }))) throw new Error("the reload forgot which charts were showing everything");
-  ok("after a reload the chart is still showing every row", (await drawn()).includes("tree-25"), (await drawn()).length);
+  const reloaded = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 0 && f.order?.length === 26 && Boolean(w) && w.total === 26 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the reloaded chart to still show every row" },
+  );
+  await diagnose("after the reload");
+  if (!reloaded) throw new Error("the reload forgot which charts were showing everything");
+  const reloadedFold = await fold();
+  const reloadedWindow = await windowRead();
+  check("after a reload the chart still holds nothing back", reloadedFold.held, 0);
+  check("...and draws the same 10 top rows plus the same 16 behind them, in that order", [reloadedFold.order?.slice(0, 10).sort(), reloadedFold.order?.slice(10)], [TOP10.slice().sort(), EXPECTED_ALL.slice(10)]);
+  windowChecks("after the reload", reloadedWindow, { total: 26 });
   ok("and the panel's count after that reload is still 10", (await api("/api/config")).body.chartTopCount, 10);
 
   console.log("\n== the Settings control: 10 -> 3 -> 12, and 0 = every row ==");
@@ -375,7 +567,19 @@ async function browserPhase(pw) {
   await page.hover(chart);
   await waitFor(async () => ((await arrow()) || {}).opacity === "1", { what: "the arrow on hover again" });
   await page.click(arrowSel);
-  if (!(await waitFor(async () => (await drawn()).length === 10, { what: "the arrow to hold the rest back again" }))) throw new Error("the arrow did not hold the rest back");
+  const folded = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 16 && f.order?.length === 10 && Boolean(w) && w.total === 10 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the arrow to hold the rest back again" },
+  );
+  await diagnose("holding the rest back");
+  if (!folded) throw new Error("the arrow did not hold the rest back");
+  const foldedWindow = await windowRead();
+  check("the arrow holds the 16 back again, from the chart's own count", (await fold()).held, 16);
+  windowChecks("held back at 10", foldedWindow, { total: 10 });
 
   await openSettingsGroup(page, "board");
   check("the Settings tab carries the count, reading the panel's value", await page.inputValue("#chart-top-count"), "10");
@@ -387,21 +591,54 @@ async function browserPhase(pw) {
   await waitFor(() => readConfigFile().chartTopCount === 3, { what: "config.json to take 3" });
   check("saving 3 writes config.json", readConfigFile().chartTopCount, 3);
   await page.click("#btn-settings-close");
-  if (!(await waitFor(async () => (await drawn()).length === 3, { what: "the chart to drop to 3 rows" }))) throw new Error("the new count did not reach the chart");
-  check("the chart draws the top 3, and they are the newest 3", (await drawn()).slice().sort(), TOP3.slice().sort());
+  const atThree = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 23 && f.order?.length === 3 && Boolean(w) && w.total === 3 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the chart to drop to 3 rows" },
+  );
+  await diagnose("dropping to 3");
+  if (!atThree) throw new Error("the new count did not reach the chart");
+  const threeFold = await fold();
+  const threeWindow = await windowRead();
+  check("the chart draws the top 3, and they are the newest 3", threeFold.order.slice().sort(), TOP3.slice().sort());
+  check("...with the other 23 held back, from the chart's own count", threeFold.held, 23);
+  windowChecks("at 3", threeWindow, { total: 3 });
   const threeArrow = await arrow();
   ok("the arrow says how many are behind it now", threeArrow?.label === "↓ show 23 more", JSON.stringify(threeArrow));
   await page.hover(chart);
   await waitFor(async () => ((await arrow()) || {}).opacity === "1", { what: "the arrow on hover at 3" });
   await page.click(arrowSel);
-  if (!(await waitFor(async () => (await drawn()).length === 26, { what: "the arrow to list all 26 rows at 3" }))) throw new Error("the rest never came back at 3");
-  check("at 3 the rest are still listed in the same order after the top 3", (await drawn()).slice(3), EXPECTED_ALL.slice(3));
+  const threeOpened = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 0 && f.order?.length === 26 && Boolean(w) && w.total === 26 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the arrow to list all 26 rows at 3" },
+  );
+  await diagnose("showing all at 3");
+  if (!threeOpened) throw new Error("the rest never came back at 3");
+  const threeOpenedFold = await fold();
+  check("at 3 the rest are still listed in the same order after the top 3", threeOpenedFold.order?.slice(3), EXPECTED_ALL.slice(3));
+  windowChecks("at 3, showing all", await windowRead(), { total: 26 });
   // Held back again, so the "count past the list" and "no limit" phases below are decided by the count and not by this
   // project's remembered "show everything".
   await page.hover(chart);
   await waitFor(async () => ((await arrow()) || {}).opacity === "1", { what: "the arrow on hover at 3, showing all" });
   await page.click(arrowSel);
-  if (!(await waitFor(async () => (await drawn()).length === 3, { what: "the arrow to hold the rest back again at 3" }))) throw new Error("the arrow did not hold the rest back at 3");
+  const threeFolded = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 23 && f.order?.length === 3 && Boolean(w) && w.total === 3 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the arrow to hold the rest back again at 3" },
+  );
+  await diagnose("holding the rest back at 3");
+  if (!threeFolded) throw new Error("the arrow did not hold the rest back at 3");
 
   console.log("\n== the box's other way out: Enter saves the count and gives the field up ==");
   await openSettingsGroup(page, "board");
@@ -423,15 +660,38 @@ async function browserPhase(pw) {
   check("Enter in the count box writes the number to config.json, with no click anywhere else", landed, 12);
   ok("and the field gives the focus up, so what was typed is not left half-committed", (await focus()) !== "chart-top-count", `activeElement: ${await focus()}`);
   await page.click("#btn-settings-close");
-  if (!(await waitFor(async () => (await drawn()).length === 12, { what: "the Entered count to reach the chart" }))) throw new Error("the Entered count never reached the chart");
+  const atTwelve = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 14 && f.order?.length === 12 && Boolean(w) && w.total === 12 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "the Entered count to reach the chart" },
+  );
+  await diagnose("Entering 12");
+  if (!atTwelve) throw new Error("the Entered count never reached the chart");
+  check("the Entered count reaches the chart as 12 drawn and 14 held", [(await fold()).order.length, (await fold()).held], [12, 14]);
+  windowChecks("at 12", await windowRead(), { total: 12 });
 
   console.log("\n== a count larger than the list, and 0 (no limit) ==");
   const big = await api("/api/settings/chart-top", { count: 50 });
   check("POST /api/settings/chart-top answers 200", big.status, 200);
   check("...with the count it stored", big.body.count, 50);
   check("...and the settings the page redraws from", big.body.settings?.chartTopCount, 50);
-  if (!(await waitFor(async () => (await drawn()).length === 26, { what: "a count past the list to draw every row" }))) throw new Error("a count past the list did not draw every row");
-  ok("a count larger than the list draws every row", (await drawn()).includes("tree-05"), (await drawn()).length);
+  const past = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.held === 0 && f.order?.length === 26 && Boolean(w) && w.total === 26 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "a count past the list to draw every row" },
+  );
+  await diagnose("a count past the list");
+  if (!past) throw new Error("a count past the list did not draw every row");
+  const pastFold = await fold();
+  check("a count larger than the list leaves nothing held back", pastFold.held, 0);
+  ok("...and the chart draws every row of the list, its own checkout included", pastFold.order.length === 26 && pastFold.order.includes(PROJECT), `${pastFold.order.length} rows`);
+  windowChecks("count past the list", await windowRead(), { total: 26 });
   ok("and there is no arrow left: nothing is behind it", (await arrow()) === null, JSON.stringify(await arrow()));
 
   await openSettingsGroup(page, "board");
@@ -439,8 +699,19 @@ async function browserPhase(pw) {
   await waitFor(() => readConfigFile().chartTopCount === 0, { what: "config.json to take 0 (no limit)" });
   check("the 'all' preset writes 0 to config.json", readConfigFile().chartTopCount, 0);
   await page.click("#btn-settings-close");
-  if (!(await waitFor(async () => (await drawn()).length === 26, { what: "every row to be drawn with no limit" }))) throw new Error("0 did not put every row back");
-  ok("with no limit the chart draws every row", (await drawn()).includes("sandbox-repo"));
+  const noLimit = await waitFor(
+    async () => {
+      const f = await fold();
+      const w = await windowRead();
+      return f.limit === 0 && f.held === 0 && f.order?.length === 26 && Boolean(w) && w.total === 26 && JSON.stringify(w.painted) === JSON.stringify(w.want);
+    },
+    { what: "every row to be drawn with no limit" },
+  );
+  await diagnose("no limit");
+  if (!noLimit) throw new Error("0 did not put every row back");
+  const noLimitFold = await fold();
+  check("with no limit the chart's own count is 0 and it draws every row", [noLimitFold.limit, noLimitFold.order.length, noLimitFold.held], [0, 26, 0]);
+  windowChecks("no limit", await windowRead(), { total: 26 });
   ok("and there is no arrow left on the chart", (await arrow()) === null);
 
   check("no uncaught page errors", pageErrors, []);
