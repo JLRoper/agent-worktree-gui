@@ -20,7 +20,8 @@
 //              applySnapshotDelta took, with the DOM nodes that apply added and removed.
 //   clicks     click-to-paint per interaction from a CDP trace: the renderer's EventDispatch for the input, then the
 //              first Paint after it. The RunTask the input started, with its largest child calls, is kept beside it.
-//   viewport   the size the context is ASKED for (VIEWPORT, passed to withBrowser) and the size the page reports it has,
+//   viewport   the size the context is ASKED for (--viewport, default 1440x1000, passed to withBrowser) and the size
+//              the page reports it has,
 //              read back with page.viewportSize() and window.innerWidth/innerHeight. The JSON's `viewport` is that
 //              measured pair, never the constant, so a run cannot publish a size it never had.
 //
@@ -34,7 +35,19 @@ const argv = process.argv.slice(2);
 const opt = (name, dflt = null) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
 const BASE = String(opt("--base", "http://127.0.0.1:7391")).replace(/\/$/, "");
 const OUT = opt("--out", "");
-const VIEWPORT = { width: 1440, height: 1000 }; // the size this harness asks for, applied at the withBrowser call below
+// The size this harness asks for, applied at the withBrowser call below. It is a FLAG because the baseline this
+// instrument is compared against (docs/reports/measure-main-loop-3.41.2.html) was measured at 1440x900 - the size
+// its page really had while the JSON declared 1440x1000 (row 1370 made the constant apply). A run that compares two
+// builds of one page must open both at the size the baseline had, so `--viewport 1440x900` reproduces it exactly.
+const VIEWPORT = (() => {
+  const raw = String(opt("--viewport", "1440x1000")).toLowerCase().split("x");
+  const width = Number(raw[0]);
+  const height = Number(raw[1]);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`--viewport wants WIDTHxHEIGHT, got ${opt("--viewport", "1440x1000")}`);
+  }
+  return { width, height };
+})();
 const IDLE_MS = Number(opt("--idle-ms", 8000));
 const ROUNDS = Number(opt("--rounds", 2));
 const CLICK_ROUNDS = Number(opt("--click-rounds", 3));
@@ -274,6 +287,56 @@ function clickToPaint(events) {
           ms: r1((e.dur || 0) / 1000),
         }))
     : [];
+  // WHERE THE WAIT GOES. `ms` above is unchanged (dispatch to the first Paint); this block only decomposes it, so a
+  // reader can see which phase owns the remaining time instead of guessing at it.
+  //   queueMs      from the input's task starting to the input being dispatched: the page was already busy, and that
+  //                work is somebody else's (a repaint, a scan, the previous frame)
+  //   styleMs      UpdateLayoutTree, layoutMs  Layout, paintMs  Paint, measured over the span. style and layout
+  //                normally run INSIDE the task, so they are parts of taskMs rather than additions to it
+  //   taskWorkMs   the task inside the span, minus the style, layout and paint counted above
+  //   afterTaskMs  from that task's end to the Paint: a later task, or the frame that could not start sooner
+  //   top          the task's top-level calls as INCLUSIVE ms (a call that triggers layout contains it), so they name
+  //                WHO spent the time and are not a share to be added to the others
+  const spanEnd = next ? next.ts : at;
+  const taskEnd = task ? task.ts + (task.dur || 0) : at;
+  const insideTaskMs = Math.max(0, Math.min(spanEnd, taskEnd) - at);
+  const sumIn = (name) => events.filter((e) => e.name === name && e.ts >= at && e.ts <= spanEnd).reduce((s, e) => s + (e.dur || 0), 0);
+  const topCalls = task
+    ? events
+        .filter((e) => e.name === "FunctionCall" && e.ts >= at && e.ts + (e.dur || 0) <= taskEnd)
+        .filter(
+          (e) =>
+            !events.some(
+              (o) =>
+                o !== e &&
+                o.name === "FunctionCall" &&
+                o.ts <= e.ts &&
+                o.ts + (o.dur || 0) >= e.ts + (e.dur || 0) &&
+                (o.dur || 0) > (e.dur || 0),
+            ),
+        )
+        .sort((a, b) => (b.dur || 0) - (a.dur || 0))
+    : [];
+  const styleUs = sumIn("UpdateLayoutTree");
+  const layoutUs = sumIn("Layout");
+  const paintUs = sumIn("Paint");
+  const phases = next
+    ? {
+        queueMs: task ? r1((at - task.ts) / 1000) : null,
+        styleMs: r1(styleUs / 1000),
+        layoutMs: r1(layoutUs / 1000),
+        paintMs: r1(paintUs / 1000),
+        taskWorkMs: task ? r1(Math.max(0, insideTaskMs - styleUs - layoutUs - paintUs) / 1000) : null,
+        afterTaskMs: task ? r1(Math.max(0, spanEnd - taskEnd) / 1000) : null,
+        spanMs: r1((spanEnd - at) / 1000),
+        top: topCalls.slice(0, 6).map((e) => ({
+          fn: (e.args && e.args.data && e.args.data.functionName) || "",
+          url: String((e.args && e.args.data && e.args.data.url) || ""),
+          line: (e.args && e.args.data && e.args.data.lineNumber),
+          ms: r1((e.dur || 0) / 1000),
+        })),
+      }
+    : null;
   return {
     kind: String(dispatch[dispatch.length - 1].args.data.type),
     dispatch: dispatch.length,
@@ -282,6 +345,7 @@ function clickToPaint(events) {
     layoutMs: r1(layout / 1000),
     taskMs: task ? r1((task.dur || 0) / 1000) : null,
     inside,
+    phases,
   };
 }
 
@@ -573,6 +637,16 @@ await withBrowser(async ({ browser, page }) => {
     // Back to the state a reader works in: a RELOAD, not a fold toggle. setEverythingOpen(false) also closes the
     // folder accordions, so a project reopened under a closed folder is in the DOM and not visible - which is what
     // made the first row-expand click find no box. A reload is also the honest baseline for the click phases.
+    // Since the row-window series the page REMEMBERS the folds across a reload (public/app.js loadExpandedProjects
+    // reads wm.expandedProjects), so a plain reload after the all-open window came back with 130 projects expanded
+    // and 0 rows drawn, and the row-expand click found no row at all. The reset is the storage the page reads: drop
+    // the wm.* keys, reload, and the board opens in the shipped default the 3.41.2 run assumed.
+    const storedKeys = await page.evaluate(() => {
+      const keys = Object.keys(localStorage).filter((k) => /^wm\./.test(k));
+      for (const k of keys) localStorage.removeItem(k);
+      return keys.length;
+    });
+    result.phases.folds.foldStorageCleared = storedKeys;
     await page.reload({ waitUntil: "domcontentloaded" });
     await sleep(2500);
     await page.evaluate(wrapAppliersScript);
@@ -583,6 +657,11 @@ await withBrowser(async ({ browser, page }) => {
     await settleOnRows(page, 3000);
     await page.evaluate((name) => document.querySelector(`[data-toggle-project="${CSS.escape(name)}"]`)?.click(), bigProject.name);
     await sleep(1800);
+    // The window draws the rows it can see, so give it a frame or two to place them before the click phases read them.
+    for (let i = 0; i < 20; i++) {
+      if (await page.evaluate(() => document.querySelectorAll("tr.row[data-key]").length > 0)) break;
+      await sleep(250);
+    }
     result.phases.folds.afterReload = await census(page);
   });
 
@@ -601,7 +680,17 @@ await withBrowser(async ({ browser, page }) => {
       el.scrollIntoView({ block: "center" });
       return el.dataset.key;
     });
-    if (!found) throw new Error("no real row on the board");
+    if (!found) {
+      // Say WHAT the board had, or the next run repeats the same blind failure: the row-window means "no rows in the
+      // DOM" and "rows drawn but all of them placeholders" are different faults with different repairs.
+      const seen = await page.evaluate(() =>
+        [...document.querySelectorAll("tr.row[data-key]")].map((e) => {
+          const r = state.rows ? state.rows.get(e.dataset.key) : null;
+          return { key: e.dataset.key, inState: Boolean(r), placeholder: r ? Boolean(r.placeholder) : null };
+        }),
+      );
+      throw new Error(`no real row on the board: ${JSON.stringify(seen).slice(0, 500)}`);
+    }
     await sleep(250);
     const box = await page.evaluate((key) => {
       const el = [...document.querySelectorAll("tr.row[data-key]")].find((e) => e.dataset.key === key);
@@ -721,7 +810,11 @@ await withBrowser(async ({ browser, page }) => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await sleep(300);
     for (let i = 0; i < CLICK_ROUNDS; i++) {
-      const c0 = await snapshotState(page);
+      // THE WINDOW IS THE GESTURE'S OWN, marked on the page clock. The old filter started at the last long task or
+      // gap seen before the gesture and, on a page whose last long task was at boot, that included EVERY long task
+      // since load: a scroll round reported 28 tasks of 100 to 290 ms while the idle windows beside it reported none.
+      // Both ends are stamped here, so the row is what happened under the wheel and nothing else.
+      const startedAt = await page.evaluate(() => Math.round(performance.now()));
       const ev = await withTrace(cdp, async () => {
         for (let k = 0; k < 12; k++) {
           await cdp.send("Input.dispatchMouseEvent", {
@@ -736,14 +829,16 @@ await withBrowser(async ({ browser, page }) => {
         }
         await sleep(500);
       });
+      const endedAt = await page.evaluate(() => Math.round(performance.now()));
       const s = await snapshotState(page);
       const c = clickToPaint(ev);
       result.phases.scroll.push({
         round: i + 1,
         ms: c.ms,
         taskMs: c.taskMs,
-        longTasks: s.long.filter((l) => l.start >= (c0.long.at(-1)?.start || 0)).map((l) => l.dur),
-        gaps: s.gaps.filter((g) => g.at >= (c0.gaps.at(-1)?.at || 0)).map((g) => g.gap),
+        windowMs: endedAt - startedAt,
+        longTasks: s.long.filter((l) => l.start >= startedAt && l.start <= endedAt).map((l) => l.dur),
+        gaps: s.gaps.filter((g) => g.at >= startedAt && g.at <= endedAt).map((g) => g.gap),
         scrollY: await page.evaluate(() => Math.round(window.scrollY)),
       });
       await sleep(300);
@@ -782,10 +877,10 @@ const brief = {
   bigProject: result.phases.bigProject,
   applyFrame: (result.phases.applyFrame || []).map((r) => ({ round: r.round, roundMs: r.roundMs, applies: r.applies, longTasks: r.longTasks.map((l) => l.dur), frames: r.frames, churn: r.churn, dom: r.dom })),
   idleTrace: result.phases.idleTrace,
-  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, detailRows: r.detailRows })),
-  tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside })),
+  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, phases: r.phases, detailRows: r.detailRows })),
+  tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside, phases: r.phases })),
   queueEdit: result.phases.queueEdit,
-  scroll: (result.phases.scroll || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, scrollY: r.scrollY, longTasks: r.longTasks, gaps: r.gaps })),
+  scroll: (result.phases.scroll || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, windowMs: r.windowMs, scrollY: r.scrollY, longTasks: r.longTasks, gaps: r.gaps })),
   renderAll: result.phases.renderAll,
   applierWrap: result.phases.applierWrap,
   streamAttach: result.phases.streamAttach,
