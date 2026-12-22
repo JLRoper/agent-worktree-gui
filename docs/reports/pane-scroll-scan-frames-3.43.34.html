@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pane scroll: every rAF in the scroll window named, and the anchor sweep cut in half - row 1381 - tree 3.43.34</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#181b23; --line:#2a2f3a; --ink:#e6e8ee; --dim:#9aa3b2; --good:#54c08a; --bad:#e06c75; --warn:#d8b062; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .prov { color: var(--dim); font-size: 13px; border-left: 3px solid var(--line); padding-left: 12px; margin: 14px 0 26px; }
+  .verdict { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin: 22px 0; }
+  .verdict b { color: var(--warn); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13px; }
+  th, td { text-align:left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 12.5px; }
+  code { background:#1e222c; padding:1px 5px; border-radius:4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  .bad { color: var(--bad); } .good { color: var(--good); } .warn { color: var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 12.5px; }
+  .refusal { border-left: 4px solid var(--warn); padding: 10px 14px; background: #1d1a14; border-radius: 0 8px 8px 0; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; }
+  .keep { color: var(--good); font-weight:600; }
+  .cut { color: var(--bad); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Every rAF in the scroll window, named - and the 142 reads a row the anchor sweep took</h1>
+<div class="prov">
+  Queue row 1381 - agent-worktree-gui - turnover tree <code>20261222_0031_KEY-741984_scrollScanFrames</code>, cut from
+  origin/main at <b>908fcdc6</b> (3.43.33). The landing carries <b>3.43.34</b>.<br>
+  Panel http://127.0.0.1:7331; viewport 1440x900; one card (agent-worktree-gui); one box (<code>.wt-scroll</code> capped
+  at 420 px); scrollTop 0 to 895; 350 ms window; PerformanceObserver <code>longtask</code>. Both arms are served over the
+  one running panel by request routing, so the page, the data and the offsets are identical and only the bytes under test
+  differ. Measured 2026-12-22 on this host.<br>
+  Instrument: <code>tools/measure-pane-scroll-long-tasks.mjs</code>, extended here; raw JSON under the run's scratch dir.
+</div>
+
+<div class="verdict">
+  <p><b>The window is nine frames, and the scroll is one of them.</b> In the 350 ms after the scroll is written the page
+  runs nine rAF callbacks: the scroll's own reconcile (17.2 ms, <span class="good">one</span> geometry read, 25 rows
+  built), a once-a-second clock frame (0 ms), <b>six scan repaints</b> (4.3 to 6.6 ms, <b>993 geometry reads</b>, one or
+  two rows each) and the batch's re-rank (2.3 ms). The scroll asked for one box; the scan's repaints asked for 993, and
+  every one of them came from <code>placeRow</code> asking <code>captureBoardAnchor</code> to find the reader's line
+  again, 142 reads a row, once per row placed.</p>
+  <p><b>Cut and landed: one capture per task.</b> A frame's rect count no longer scales with the rows it places: a two-row
+  frame went <span class="bad">285 reads</span> to <span class="good">143</span> and a three-row frame 424 to 183, with
+  the frame's own time 6.4 to 6.0 ms in the matched two-row pair. The reads were the window's waste, not its cost: the
+  same frame still takes about 6 ms because the row build, the chip repaint and the re-rank are what it spends.</p>
+  <p><b>Cut and refused: hold the scan while a scroll is in flight.</b> It does what it says (no repaint between the
+  scroll and its quiet edge) and it loses on this instrument: the window's rAF total rose in both comparable rounds
+  (23.3 to 56.0 ms, 35.0 to 65.3 ms) because 140 ms of scan then drains in one or two 8 to 35 ms frames instead of six
+  small ones, and one round produced a 50 ms long task from the drain. Not landed. Section 4 has the numbers.</p>
+</div>
+
+<h2>1. Every rAF in one scroll window, with its stack and its verdict</h2>
+<p>One window on the build this landing starts from (the base arm of the three-round run, <code>origin/main</code> at
+908fcdc6): scrollTop 0 to 895 written at +0.2 ms, 350 ms of window, drawn set 34 rows to 45 with 25 replaced, no long
+task. Every frame the page ran is listed; <code>by</code> is the first frame of the stack captured at the moment
+requestAnimationFrame was called, and <code>rects</code> is the geometry reads the callback made (<code>getBoundingClientRect</code>
+counted by the instrument, reads before the window or outside a callback excluded).</p>
+<table>
+  <thead><tr><th>frame</th><th>at / ms</th><th class="n">rects</th><th>who asked (stack)</th><th>what it repainted</th><th>verdict</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>F1</td><td>+0.7 / <b>17.2</b></td><td class="n">1</td>
+      <td><code>scheduleRowWindowSweep</code> (row-window.js:553), the document scroll listener</td>
+      <td>the reconcile: <code>applyRowWindow</code> 1, <code>rowWindowBuildRows</code> 1, <code>rowHtml</code> 25,
+      <code>syncChildGroups</code> 1; <code>tbody.innerHTML</code> 160,476 B; mutations +34 tr / -15 tr / 71 attributes</td>
+      <td class="keep">keep: it is the scroll</td>
+    </tr>
+    <tr>
+      <td>F2</td><td>+18.2 / 0.0</td><td class="n">0</td>
+      <td><code>HTMLDocument.follow</code> (core/update-check.js:504), the once-a-second clock</td>
+      <td>nothing: no markup, no mutation, no read</td>
+      <td class="keep">keep: costs nothing</td>
+    </tr>
+    <tr>
+      <td>F3</td><td>+133.1 / 4.3</td><td class="n">142</td>
+      <td><code>queueRow</code> (row-order.js:476) &lt;- <code>EventSource.&lt;anonymous&gt;</code> (core/sse.js:365), a scan patch arriving</td>
+      <td><code>placeRow</code> 1, <code>rowHtml</code> 1, <code>refreshChips</code> 1; <code>tbody.innerHTML</code> 8,614 B into a
+      detached holder; 2 attribute mutations (one age chip's <code>aria-pressed</code> and <code>title</code>)</td>
+      <td class="cut">cut: a scan repaint, not the scroll</td>
+    </tr>
+    <tr>
+      <td>F4</td><td>+149.9 / 4.3</td><td class="n">142</td>
+      <td><code>flushRowsChunked</code> (row-order.js:513), the next chunk of the same scan batch</td>
+      <td>the same shape as F3: 8,600 B of row markup, 2 attribute mutations</td>
+      <td class="cut">cut</td>
+    </tr>
+    <tr>
+      <td>F5</td><td>+166.7 / 4.9</td><td class="n">142</td>
+      <td><code>flushRowsChunked</code></td>
+      <td>7,814 B of row markup, 0 mutations at all</td>
+      <td class="cut">cut</td>
+    </tr>
+    <tr>
+      <td>F6</td><td>+183.4 / 4.6</td><td class="n">142</td>
+      <td><code>flushRowsChunked</code></td>
+      <td>7,814 B of row markup, 2 attribute mutations</td>
+      <td class="cut">cut</td>
+    </tr>
+    <tr>
+      <td>F7</td><td>+199.4 / 6.4</td><td class="n">283</td>
+      <td><code>flushRowsChunked</code></td>
+      <td><b>two rows</b>: 7,152 B + 7,767 B of row markup, a 1,028 B chips repaint; +2 span / -2 span</td>
+      <td class="cut">cut: 283 reads for two rows, 142 of them the second row's re-scan</td>
+    </tr>
+    <tr>
+      <td>F8</td><td>+217.2 / 6.6</td><td class="n">142</td>
+      <td><code>flushRowsChunked</code></td>
+      <td>7,468 B of row markup, 2 attribute mutations</td>
+      <td class="cut">cut</td>
+    </tr>
+    <tr>
+      <td>F9</td><td>+232.8 / 2.3</td><td class="n">0</td>
+      <td><code>queueReorderProjects</code> (project-order.js:110) &lt;- <code>flushRowsChunked</code></td>
+      <td>the folders re-sorted; no markup, no mutation, no read</td>
+      <td class="cut">cut with the batch, kept at 2.3 ms</td>
+    </tr>
+  </tbody>
+</table>
+<p class="small">The window's own total: 9 frames, 50.6 ms of rAF, 994 geometry reads - <b>993 of them in the six scan
+repaints</b> and one in the scroll. The 142 reads a row are <code>captureBoardAnchor</code> walking every job card, every
+open row and every project section to find the reader's line (anchor.js:611 <code>nearestReadingLine</code>, three
+selectors), and the sampled reader chain names it: <code>nearestReadingLine &lt;- readingAnchor &lt;- captureBoardAnchor
+&lt;- placeRow</code>, 15 of every 16 sampled reads.</p>
+
+<h2>2. What the instrument now records</h2>
+<p>The stack was already captured per frame; a stack alone does not say what a frame did. Each rAF record now carries:</p>
+<ul>
+  <li><b>who asked</b>: the stack at the moment requestAnimationFrame was called, 8 frames, with <code>by</code> as its
+  first line. That is what names a scheduler (<code>flushRowsChunked</code>) and a listener (<code>update-check.js</code>)
+  without a listener registry that would have had to wrap <code>addEventListener</code> for the page's whole life.</li>
+  <li><b>the geometry reads, and who read</b>: counted per frame, and the reader chain sampled for the first 16 reads of
+  each frame (three stack frames, deduped), which is how a 142 read frame is attributed to one function instead of 142.</li>
+  <li><b>what it repainted</b>: mutation records taken synchronously at the end of the callback (anything queued before it
+  is discarded at its start), summarized as added/removed elements by tag, the parents they landed under, and the
+  attributes touched; plus every <code>innerHTML</code> assignment with its target and size, and a count of
+  <code>querySelectorAll</code> walks.</li>
+  <li><b>the page functions that ran in it</b>: <code>placeRow</code>, <code>reorder</code>, <code>refreshChips</code>,
+  <code>renderProjectRows</code>, <code>refreshAnchorBaseline</code>, <code>readingAnchor</code>,
+  <code>nearestReadingLine</code>, <code>scheduleColumnFit</code>, <code>fitColumns</code>,
+  <code>naturalColumnWidths</code>, <code>reorderProjects</code>, <code>paintFocusSection</code>, <code>keepInPlace</code>,
+  beside the ones it already timed.</li>
+  <li><b>the scroll events</b> themselves, so a frame can be told from the gesture that asked for it.</li>
+</ul>
+<p class="small">One defect fixed while extending it: the base arm was served through <code>git show</code> with every
+carriage return stripped, so the arm's reported size was not origin/main's file. It now reads the commit's own bytes
+(<code>gitFile</code>); the line endings change nothing a browser executes, and the numbers on this page were taken with
+the same code either way.</p>
+
+<h2>3. The cut that is landed: one anchor capture per task</h2>
+<p><code>captureBoardAnchor</code> is asked once per placed row (row-order.js:553), and its answer is only read by the
+sweep that holds the reader's place. Three rows in one frame asked it three times: 424 reads for one answer, and the
+answer the old code kept was the last one, taken after two rows had already been written, which describes a page the
+reader has not seen. It is now taken on the first ask of a task and handed to every later ask in the same task, released
+by a microtask, exactly as <code>readingTop</code> remembers the top bar and <code>scheduleAnchorBaseline</code> coalesces
+the baseline.</p>
+<h3>Per-frame numbers, three rounds, both arms</h3>
+<p>Only the frames that place rows are compared; each one is one task, so each one is one capture after the change. The
+scan arrives when it arrives, so the rounds' windows are not matched - the frames are, by what they placed.</p>
+<table>
+  <thead><tr><th>round</th><th>arm</th><th>rows placed in the frame</th><th class="n">rects</th><th class="n">frame ms</th></tr></thead>
+  <tbody>
+    <tr><td>2</td><td>base 908fcdc6</td><td>1</td><td class="n">143</td><td class="n">4.7</td></tr>
+    <tr><td>2</td><td>base</td><td>2</td><td class="n bad">285</td><td class="n">6.7</td></tr>
+    <tr><td>2</td><td>base</td><td>2</td><td class="n bad">285</td><td class="n">6.1</td></tr>
+    <tr><td>2</td><td>after (this landing)</td><td>1</td><td class="n">143</td><td class="n">4.2</td></tr>
+    <tr><td>2</td><td>after</td><td>2</td><td class="n good">143</td><td class="n">5.8</td></tr>
+    <tr><td>2</td><td>after</td><td>1</td><td class="n">143</td><td class="n">5.0</td></tr>
+    <tr><td>2</td><td>after</td><td>2</td><td class="n good">143</td><td class="n">6.2</td></tr>
+    <tr><td>2</td><td>after</td><td>1</td><td class="n">143</td><td class="n">4.5</td></tr>
+    <tr><td>3</td><td>after</td><td>3</td><td class="n good">143</td><td class="n">4.4</td></tr>
+    <tr><td>3</td><td>after</td><td>3 (with a 46-row re-rank in the same frame)</td><td class="n">183</td><td class="n">34.2</td></tr>
+  </tbody>
+</table>
+<p><b>What moved:</b> the rect count is flat at 143 whatever the frame places - 285 to 143 for two rows (-50%), 424 to 183
+for three (-57%), 142.6 to 102.3 reads per placed row across the round. <b>What did not:</b> the frame's own time. The
+matched two-row pair reads 6.7 and 6.1 ms before and 5.8 and 6.2 ms after, a difference inside this board's noise. The
+reads were not what the frame was spending; they were what it was wasting - the first read of a frame follows its own
+writes and is a layout flush, and the second row's 142 bought an answer nobody read.</p>
+<h3>What proves it</h3>
+<ul>
+  <li><code>test/anchor-capture.test.js</code> (new, 3 tests): three placements in one task cost one scan; the answer is
+  dropped at the end of the task; a capture that answers nothing is still one scan. Red before the change (2 of 3 fail
+  against a build whose memo guard is disabled), green after.</li>
+  <li><code>npm run test:changed</code>: the file, the tests that name <code>public/board/anchor.js</code> and
+  <code>public/board/row-order.js</code>, exit 0. <code>npm run verify:row-chips</code> in section 6.</li>
+  <li>On the live board: 0 page errors in every round of both arms; the drawn set is the same shape (34 to 45 rows, 24
+  or 25 replaced).</li>
+</ul>
+
+<h2>4. The cut that was refused: hold the scan while a scroll is in flight</h2>
+<div class="refusal">
+  <p><b>It works as described and it does not move this instrument's number in the right direction.</b> The row flush was
+  gated on a scroll: a scroll event (the page's, or a pane's through the document's capture phase) moved a quiet edge
+  140 ms out, <code>queueRow</code> stopped asking for a frame while a scroll was in flight, and a settle timer asked for
+  the drain; a 400 ms ceiling kept a long fling from freezing the board. Fifteen tests (13 in
+  <code>test/row-flush.test.js</code>, 4 of them new for the gate) proved it red then green.</p>
+  <p>Measured over three rounds an arm on the same board and the same scroll: the scan no longer runs between the scroll
+  and its quiet edge, and <b>the window's rAF total rose</b> - 23.3 to 56.0 ms in one comparable round and 35.0 to 65.3 ms
+  in the other - because 140 ms of scan patches then drains in one or two frames of 8 to 35 ms where the base paid six
+  frames of 3 to 6 ms. One round produced a <b>50 ms long task</b> at +314.7 from the drain; the base rounds that were
+  quiet enough to use had none. The work is the same and the shape is worse: a deferred batch is a bigger diff painted at
+  once.</p>
+  <p class="small">The gate is the right shape for a reader (nothing re-placed under the pointer while scrolling) and the
+  wrong shape for this instrument, which measures frame cost in a 350 ms window rather than "was the reader scrolling".
+  It is not in this landing. The cut that would make the gate a win is a cheaper drain: the anchor narrowing above, and
+  the two frames section 5 names.</p>
+</div>
+
+<h2>5. What is left, with numbers</h2>
+<table>
+  <thead><tr><th>frame or cost</th><th>where</th><th class="n">ms</th><th>why it is still there</th></tr></thead>
+  <tbody>
+    <tr><td>the scroll's own reconcile</td><td>row-window.js:553, <code>applyRowWindow</code></td><td class="n">17.1 to 28.8</td>
+      <td>24 to 25 rows built from one 157 to 160 KB parse, then the renderer's style and layout. Its own geometry read is
+      one, at <code>row-window.js:227</code>, and that forced layout is a separate card (row 1385).</td></tr>
+    <tr><td>the column fit</td><td>columns.js:416, <code>fitColumns</code> / <code>naturalColumnWidths</code></td><td class="n">29.4</td>
+      <td>a re-fit asked for by <code>placeRow</code>; it clones the table with every row, inserts the clone to measure, and
+      reads 14 boxes. It is the largest non-scroll frame in the window and it reads almost nothing: the cost is the layout
+      the clone forces.</td></tr>
+    <tr><td>the 46-row re-rank</td><td>project-order.js:110 and row-order.js <code>placeInOrder</code></td><td class="n">34.2</td>
+      <td>one frame that moved 46 rows (46 tr removed and 46 inserted, 95 attributes). Coalesced already; the cost is the
+      move itself.</td></tr>
+    <tr><td>the row build</td><td>row-order.js:587, <code>rowHtml</code> per placed row</td><td class="n">0.4 to 0.6 a row</td>
+      <td>a 7 to 8.6 KB markup string built into a detached holder for every row a scan hands in, even when the row's
+      markup turns out unchanged: the six scan frames above mutated 0 or 2 attributes after building it.</td></tr>
+    <tr><td>the update clock</td><td>core/update-check.js:504</td><td class="n">0.0</td>
+      <td>nothing to cut.</td></tr>
+  </tbody>
+</table>
+<p>The next card is a decision, not another measurement: <b>a scan repaint that builds a row's markup and then changes two
+attributes is the remaining waste in these frames</b>, and the column fit that follows it is the remaining cost. Neither
+is the row-window module, and neither is this card.</p>
+
+<h2>6. Reproduce</h2>
+<pre>node tools/measure-pane-scroll-long-tasks.mjs --arm both --rounds 3 --frames --json out.json</pre>
+<p class="small">Run from this worktree's root against the panel already serving http://127.0.0.1:7331. <code>--frames</code>
+prints every rAF with its deep stack and readers; <code>--json</code> keeps the whole census. The base arm is
+origin/main's own file. The gate in section 4 is not in this landing; its copy is the file
+<code>public/board/row-order.js</code> as it stood during the run, kept in the run's scratch dir, and the page quotes its
+numbers rather than shipping it. Gates for this landing: <code>npm run test:changed</code> and
+<code>npm run verify:row-chips</code>.</p>
+
+<h2>7. What was not measured</h2>
+<ul>
+  <li>A real wheel or trackpad burst. The harness writes one scrollTop and the scroll event lands once, so "during the
+  scroll" is a single event here; a gesture of 20 events over 400 ms is what the gate in section 4 was really written
+  for, and this instrument cannot score it.</li>
+  <li>The scan's own arrival time. It lands where it lands, so the rounds' windows carry different frames, and only the
+  per-frame numbers are matched.</li>
+  <li>A second project's table. The window is one card with 63 drawn rows; the anchor sweep's 142 reads are this board's
+  cards, rows and sections, and a board with twice the cards would read twice as many.</li>
+  <li>The long tasks in the base runs (100 to 115 ms) are the board's own scan landing, not the scroll; they are named
+  here so they are not mistaken for the frame.</li>
+</ul>
+</main>
+</body>
+</html>
