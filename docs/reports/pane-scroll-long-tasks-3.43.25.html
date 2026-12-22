@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pane scroll long tasks - row 1374 - 3.43.25</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#181b23; --line:#2a2f3a; --ink:#e6e8ee; --dim:#9aa3b2; --good:#54c08a; --bad:#e06c75; --warn:#d8b062; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  p, li { color: var(--ink); }
+  .prov { color: var(--dim); font-size: 13px; border-left: 3px solid var(--line); padding-left: 12px; margin: 14px 0 26px; }
+  .verdict { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin: 22px 0; }
+  .verdict b { color: var(--bad); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align:left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 12.5px; }
+  code { background:#1e222c; padding:1px 5px; border-radius:4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  .bad { color: var(--bad); } .good { color: var(--good); } .warn { color: var(--warn); }
+  .bars { display:grid; gap:4px; margin: 8px 0 4px; }
+  .bar { display:grid; grid-template-columns: 78px 1fr 90px; gap:8px; align-items:center; font-size:12.5px; color:var(--dim); }
+  .bar i { display:block; height:12px; border-radius:3px; background:linear-gradient(90deg,#3c6c9e,#54a0d8); }
+  .bar.before i { background:linear-gradient(90deg,#8a4b52,#e06c75); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1>What one pane scroll rebuilds, and what is left of its long task</h1>
+<div class="prov">
+  Queue row 1374 - agent-worktree-gui - measured 2026-12-22 on this host.<br>
+  Before: origin/main at 0c4e60d8 (semver 3.43.22), the build the brief measured.<br>
+  After: the landed tree at 28708c5 (semver 3.43.25, PR 1478, merge 12fcb2d on origin/main).<br>
+  Instrument: <code>tools/measure-pane-scroll-long-tasks.mjs</code>, raw JSON beside it under the run's scratch dir.
+  Viewport 1440x900, one card (agent-worktree-gui), one box (.wt-scroll capped at 420 px in both style.maxHeight and
+  style.height, overflowY auto), one scroll (scrollTop 0 to 895), one window (350 ms).
+</div>
+
+<div class="verdict">
+  <p><b>The number is not beaten.</b> The scroll's long task went from 107 ms to 95 ms in the matched round, and the
+  gate was "no long task over 50 ms". Two costs were paid per scroll and are gone (one layout flush per mounted row,
+  one markup parse per reached row). What remains is a different thing: the row builder recomputes the project's
+  derived facts once per row (child tree, turnover branch set, ahead/behind cell), and a second sweep frame runs with
+  no attributable work inside it. Both are named below with their measured self time, and neither is fixed here.</p>
+</div>
+
+<h2>1. The scroll, before and after, on one instrument</h2>
+<table>
+  <thead><tr><th>measure</th><th>before (0c4e60d8, 3.43.22)</th><th>after (28708c5, 3.43.25)</th></tr></thead>
+  <tbody>
+    <tr><td>long tasks in the 350 ms window</td><td class="bad">107 ms at +4.3 ms (one task)</td><td class="bad">95 ms at +0.4 ms (one task)</td></tr>
+    <tr><td>the frame that reconciled</td><td>94.5 ms, 44 geometry reads</td><td>74.5 ms, 1 geometry read</td></tr>
+    <tr><td>geometry reads in the whole window</td><td>44</td><td>1</td></tr>
+    <tr><td>rows built for the scroll</td><td>24, one <code>tbody.innerHTML</code> parse each</td><td>24, one parse for all of them</td></tr>
+    <tr><td>rows drawn before to after</td><td>32 to 45, 24 replaced</td><td>33 to 45, 24 replaced</td></tr>
+    <tr><td>RecalcStyleCount / LayoutCount</td><td>18 / 1</td><td>2 / 2</td></tr>
+    <tr><td>ScriptDuration / TaskDuration</td><td>81.3 / 199.9 ms</td><td>78.8 / 106.6 ms</td></tr>
+  </tbody>
+</table>
+<p class="small">Matched round of <code>--arm both --rounds 1</code> (base arm served from git, after arm from this tree,
+both by request routing over the same live panel, so the data, the box and the offsets are identical). The same run
+reproduced the brief's own baseline on the current main: <span class="warn">71 ms and 57 ms</span> against the reported
+71 and 53. The live panel also scans while a window is open, so a single round is a sample, not a curve; the 1196 ms
+task in the first attempt was the board's own scan landing, and the harness now waits for the page to be quiet
+(no long task, no row change, 1.5 s) before it opens the window.</p>
+
+<h3>Frame histogram, the scroll's own frames</h3>
+<div class="bars">
+  <div class="bar before"><span>before</span><i style="width:94.5%"></i><span>94.5 ms</span></div>
+  <div class="bar before"><span></span><i style="width:0.2%"></i><span>0.0 ms</span></div>
+  <div class="bar"><span>after</span><i style="width:74.5%"></i><span>74.5 ms</span></div>
+  <div class="bar"><span></span><i style="width:0.2%"></i><span>0.0 ms</span></div>
+</div>
+<p class="small">Bars are the page's own <code>requestAnimationFrame</code> callbacks, each timed, in the 350 ms after the
+scroll was written. 100 percent is the 94.5 ms frame.</p>
+
+<h2>2. What the scroll was rebuilding</h2>
+<h3>2.1 A height measurement per scroll, and the second reconcile it caused (fixed)</h3>
+<p><code>rowWindowMeasure</code> reads one rect per mounted row to take a median. Its cache signature counted the rows,
+their text and their chips, which are properties of the SLICE, so every scroll invalidated it. Two consequences, both
+per scroll: one layout flush in the frame, and a new median that moved the spacer heights the NEXT plan slices from, so
+the sweep reconciled a second time in the same window and built the rows again. A scroll changes neither the table's
+width nor the row builder, so the scroll path now leaves the height alone; a resize still measures
+(<code>scheduleRowWindowSweep({ measure: true })</code>) and so does any paint.</p>
+<h3>2.2 A markup parse per reached row (fixed)</h3>
+<p>Every row the scroll reached was its own <code>tbody.innerHTML = rowHtml(row)</code>. The frame now builds them in one
+assignment (<code>rowWindowBuildRows</code>), with the single-row builder as the fallback when the element count does not
+line up.</p>
+<h3>2.3 The project's derived facts recomputed once per row (measured, NOT fixed)</h3>
+<p>A CDP CPU profile of the scroll window on the landed tree, self time by function:</p>
+<table>
+  <thead><tr><th>self ms</th><th>function</th><th>why it is per scroll</th></tr></thead>
+  <tbody>
+    <tr><td class="bad">28.2</td><td><code>childTreeOf</code> board/project-row.js:458</td><td>walks every row of the project; called from <code>parentGapOf</code>, i.e. once per built row</td></tr>
+    <tr><td class="bad">18.9</td><td><code>rowActivityAt</code> charts.js:55</td><td>reached from <code>chartTopOrder</code> in a chart frame of the same window</td></tr>
+    <tr><td class="bad">15.0</td><td><code>turnoverBranchNames</code> (its <code>add</code>) project-row.js:70</td><td>rebuilds a Map of the project's branches; called from <code>isTurnoverBranchRow</code>, once per built row</td></tr>
+    <tr><td class="warn">11.5</td><td><code>aheadBehindCellHtml</code> board/merge.js:521</td><td>row cell markup, once per built row</td></tr>
+    <tr><td class="warn">6.6</td><td><code>turnoverKeptKeys</code> project-row.js:427</td><td>walks the project's rows; called per built row</td></tr>
+    <tr><td>4.6</td><td><code>rowWindowBuildRows</code> (the batch that now exists)</td><td>one parse for 24 rows</td></tr>
+    <tr><td>4.1</td><td><code>chartTopOrder</code> comparator</td><td>sorts with <code>rowActivityAt</code> per comparison</td></tr>
+  </tbody>
+</table>
+<p>These are the same answer for every row of one table and cannot change while the band moves. The cut is one memo per
+project per frame and a signature that does not count the slice. A prototype was written and measured in this run
+(rowHtml for 24 rows fell from 10.6 ms to 5.8 ms) but the frame stayed at 67 ms and the first attempt broke a test that
+changes a project's turnover list between two builds, so it was not landed: the gate is not met by it and an unproven
+cache can draw a stale indent.</p>
+<h3>2.4 A second sweep frame with no attributable work</h3>
+<p>In the landed build the window holds two reconcile frames: a 67 to 74 ms one that builds the 24 rows (buildRows 11.8
+ms, sync 1.7 ms inside it), and a second 51 ms frame that applies and answers nothing measurable (zero rows built, zero
+child-group passes, one geometry read). Naming that frame is the next instrument's job: it is not the row
+reconciliation and not the measurement, both of which the first frame already accounts for.</p>
+
+<h2>3. What was not measured</h2>
+<ul>
+  <li>The brief's 35 rows drawn to 28 with 19 replaced was not reproduced exactly: this harness drew 32 or 33 to 45 with
+  24 replaced at the same box and offsets. The card sits at a different page offset in a fresh context, so the first
+  plan's band differs; the long-task figures reproduced, the row counts did not.</li>
+  <li>The panel's own scan keeps working while a window is open. The harness waits for 1.5 s of quiet, but a scan that
+  lands inside a window still adds a task; every figure above is from a round whose only tasks were the scroll's.</li>
+  <li>No CPU profile is attached for the base arm: the profile in 2.3 is the landed tree.</li>
+</ul>
+
+<h2>4. Reproduce</h2>
+<pre>cd C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_2238_KEY-741984_paneScrollLongTasks
+node tools/measure-pane-scroll-long-tasks.mjs --arm both --rounds 2 --json out.json</pre>
+<p class="small">Both arms are routed over the panel already serving http://127.0.0.1:7331, so nothing needs a second
+server. <code>--arm after</code> alone times this tree; <code>--arm base --base &lt;commit&gt;</code> times any commit.</p>
+</main>
+</body>
+</html>
