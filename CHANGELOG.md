@@ -4,16 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.32 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.33 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1294 releases from v0.1.0 (2026-10-20) to v3.43.32 (2026-12-22), 4478 commits between the tags. Every release is anchored by an
+1295 releases from v0.1.0 (2026-10-20) to v3.43.33 (2026-12-22), 4481 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.33 — 2026-12-22 · 3 commits
+
+[`c31358c`](https://github.com/JLRoper/agent-worktree-gui/commit/c31358cd9608dec600b6596144b56200207ba574) · [compare v3.43.32...v3.43.33](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.32...v3.43.33)
+
+### Docs & tests
+
+- docs: render the changelog - 1294 releases ([`43357ac`](https://github.com/JLRoper/agent-worktree-gui/commit/43357acb636494d2fd27c180cf5efe757500fa24))
+- docs(row 1380): the row pool measured and refused - the churn is 3.7 ms, not 55 ([`d594bda`](https://github.com/JLRoper/agent-worktree-gui/commit/d594bdac2ae73ff4e7e2bed2577bbe24f06a068a))
+
+### Other
+
+- chore: 3.43.33 - the version this landing carries ([`c31358c`](https://github.com/JLRoper/agent-worktree-gui/commit/c31358cd9608dec600b6596144b56200207ba574))
 
 ## v3.43.32 — 2026-12-22 · 4 commits
 
