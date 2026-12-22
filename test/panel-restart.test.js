@@ -234,6 +234,49 @@ test("a port nothing holds is the quiet path: no kill, and the replacement answe
   }
 });
 
+// ROW 1433: the bound verdict used to take ANY listener on the port as the replacement. A port that answers is no
+// evidence about WHO answers, so a stranger's socket read as a successful handover while the child this helper
+// launched never bound at all. The verdict now asks netstat for the listener and requires the pid it spawned; this
+// case is the one that fails if it goes back to reading the answer alone.
+test("a stranger holding the port is never read as the replacement that never bound", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "panel-restart-stranger-"));
+  mkdirSync(path.join(dir, "logs"), { recursive: true });
+  const port = await freePort();
+  // A listener that does not read as this panel (lib/port-holder.js `panelEvidence`), so the helper must leave it
+  // alone - and it answers the probe for as long as the case runs.
+  const strangerScript = path.join(dir, "stranger.cjs");
+  writeFileSync(strangerScript, `require("node:http").createServer((q, s) => s.end("stranger\\n")).listen(${port}, "127.0.0.1");\n`);
+  // The spawned child: alive for the whole bind window, and never binding the port.
+  const neverBinds = path.join(dir, "never-binds.cjs");
+  writeFileSync(neverBinds, "setInterval(() => {}, 1000);\n");
+  const stranger = spawn(process.execPath, [strangerScript], { windowsHide: true, stdio: "ignore" });
+  try {
+    assert.equal(
+      await waitFor(async () => (await fetch(`http://127.0.0.1:${port}/`)).ok, { timeoutMs: 15_000, what: "the stranger to answer" }),
+      true,
+      "a stranger holds the port before the helper starts",
+    );
+    // The bind window is this case's input, not a widened timeout: the verdict has to reach its deadline with the
+    // child alive, and the deadline is the one the helper was given.
+    const helper = runHelper({ parentPid: 0, port, dir, server: neverBinds, env: { HERMES_PANEL_RESTART_BIND_MS: "2500" } });
+    await helper.exited;
+    const child = pidIn(helper.pidFile);
+    const rec = JSON.parse(readFileSync(path.join(dir, "logs", "restart-handover.json"), "utf8"));
+
+    assert.doesNotMatch(helper.out(), /is serving on/, "the port answering is not the replacement serving on it");
+    assert.ok(child > 0 && child !== stranger.pid, "the helper launched a child of its own");
+    assert.equal(rec.state, "failed", "the record says failed, never bound, when the child never bound");
+    assert.equal(rec.pid, child, "and the record names the child the helper launched");
+    assert.match(rec.reason, new RegExp(`pid ${child} is still starting after \\d+s and has not bound port ${port}`), "the reason says the child has not bound the port");
+    assert.match(rec.reason, new RegExp(`port ${port} is answered by pid ${stranger.pid}, not by pid ${child}`), "and names the stranger that does answer there instead");
+    assert.deepEqual(await listenerPids(port), [stranger.pid], "the stranger is still the only listener - it was never ours to stop");
+  } finally {
+    try { stranger.kill(); } catch { /* already gone */ }
+    await stopSandboxPanelProcesses(dir);
+    try { rmSync(dir, { recursive: true, force: true }); } catch { /* the supervisor may still hold a file */ }
+  }
+});
+
 // THE LEAK THIS PREVENTS (2026-12-17): the finally blocks above used to stop only the replacement pid. Its supervisor
 // stayed alive, saw the dead child and respawned a new one — 15 such pairs survived test:changed for 50 minutes and
 // held 1.2 GB. A sandbox's stop() must take the supervisor down with the replacement, or the next respawn starts the
