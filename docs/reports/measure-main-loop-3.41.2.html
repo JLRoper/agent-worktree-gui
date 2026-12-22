@@ -42,7 +42,11 @@
 <main>
 
 <h1>The panel's main loop, measured: where 100x actually comes from</h1>
-<p class="sub">agent-worktree-gui 3.41.2, commit <code>2f41efc6</code>, branch <code>wtgui/measuredPerformanceAuditPanelSMainLoop-0b52f0</code>, measured 2026-12-21. Read-only: no product file was changed, no full suite was run, and every number below came from a sandbox panel (127.0.0.1:7391) serving a copy of the live store: 132 projects, 770 rows, 127 job cards, 16 assistants, viewport 1440x1000. Harness: <code>tools/measure-main-loop.mjs</code>, <code>tools/measure-frame-diff.mjs</code>, <code>tools/measure-frame-build.mjs</code>.</p>
+<p class="sub">agent-worktree-gui 3.41.2, commit <code>2f41efc6</code>, branch <code>wtgui/measuredPerformanceAuditPanelSMainLoop-0b52f0</code>, measured 2026-12-21. Read-only: no product file was changed, no full suite was run, and every number below came from a sandbox panel (127.0.0.1:7391) serving a copy of the live store: 132 projects, 770 rows, 127 job cards, 16 assistants, viewport 1440x900. Harness: <code>tools/measure-main-loop.mjs</code>, <code>tools/measure-frame-diff.mjs</code>, <code>tools/measure-frame-build.mjs</code>.</p>
+
+<div class="note warnbox">
+<p><b>The viewport, corrected by row 1370.</b> The run's JSON carries <code>"viewport": {"width":1440,"height":1000}</code>, and that pair is a constant the harness declared but did not apply: the context opened at <code>tools/browser.mjs</code>'s 1440x900 default, and the page's own <code>innerHeight</code> measured 900. Every number below was measured at <b>1440x900</b>. The constant is now passed to <code>withBrowser</code> and the JSON's <code>viewport</code> is written from <code>page.viewportSize()</code> and <code>window.innerWidth</code>/<code>innerHeight</code>, so the two cannot disagree. Numbers and findings on this page are unchanged.</p>
+</div>
 
 <div class="cards">
   <div class="card"><b>4.45 MB</b><span>one board frame, 673 rows</span></div>
@@ -153,7 +157,7 @@
 <h2>3. The six hypotheses, in the order you ranked them</h2>
 
 <h3>H1 - drawing every row when thirty are visible <span class="verdict v-kill">WRONG as stated, PARTLY right in effect</span></h3>
-<p><b>Experiment.</b> Census the DOM in three fold states and count rows inside the 1440x1000 viewport. Open the biggest project and count the nodes it adds.</p>
+<p><b>Experiment.</b> Census the DOM in three fold states and count rows inside the 1440x900 viewport the run actually had (the JSON's 1440x1000 is the constant it did not apply). Open the biggest project and count the nodes it adds.</p>
 <p><b>Result.</b> The board draws no row at all with the folders closed (0 rows, 20,173 nodes). It draws 92 rows for one open project, 3 of them in the viewport, 622 rows at 132 projects open, 5 in the viewport. A row costs 39 nodes, so rows are 24,258 of 50,165 nodes at the extreme, and 3,608 of 23,781 with one project open.</p>
 <p><b>Verdict.</b> "Every row" is false: rows are gated by the project fold, and the chart's top-N is defeated by the turnover-container rule rather than by a missing limit. The effect the hypothesis was reaching for is real but bounded: the board draws 30 times the rows a viewport shows, and a virtual list removes at most 48 percent of the DOM (the 132 section heads and their chips are the other half). An order of magnitude from virtualization alone is not available.</p>
 

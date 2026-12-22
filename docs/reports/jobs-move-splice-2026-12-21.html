@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1367: a job status move splices the jobs part</title>
+<style>
+  body { margin: 0; background: #0f1218; color: #d7dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: #f2f6fb; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #cfe0f5; border-bottom: 1px solid #232b38; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; color: #bed2e8; }
+  p { margin: 10px 0; }
+  .sub { color: #8b97a8; margin: 0 0 22px; }
+  .frozen { color: #8b97a8; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 6px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #222a36; vertical-align: top; }
+  th { color: #9fb0c6; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #b9d3f0; }
+  .ok { color: #6fdc9b; }
+  .bad { color: #f08b8b; }
+  .warn { color: #e8c56a; }
+  .note { background: #151b24; border-left: 3px solid #3a5573; padding: 10px 14px; margin: 14px 0; color: #b8c4d4; }
+  .note.bad { border-left-color: #7a3a3a; }
+  .note.good { border-left-color: #3a7a52; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1367: a job status move splices the jobs part</h1>
+<p class="sub">Row 1365 moved the board build off the write and wired <code>broadcastJobs</code> to the same splice, but its own PR said the case was never integration-proved: on that fixture a card seeded as running is settled at boot, so no live status move ever crossed the write path while the splice was armed. This page builds the case, takes the moves, and reads the counters and the raw bytes.</p>
+<p class="frozen">Frozen at branch <code>20261221_1732_KEY-741984_proveTheJobsSplice</code> over base commit <code>2a38d146</code> (origin/main was <code>2a38d146</code>, package 3.43.18, when this landed; the tree read package 3.43.13 while measuring, and the landing carries 3.43.20). The product code this page measures is unchanged from origin/main: the branch adds a test, an instrument and its kit. A later main is a new report.</p>
+
+<h2>1. What the row asked for, and what was built</h2>
+<p>Three claims were asked for with numbers, plus their inverse:</p>
+<ul>
+  <li>the jobs part is <b>spliced rather than rebuilt whole</b> on a real status move;</li>
+  <li>the text the drop took away is <b>what the next read answers</b> (the moved status in it, the pre-move clock on it);</li>
+  <li>the save's own cost is in the band row 1365 measured, <b>not back at the board build</b>;</li>
+  <li>and a read taken <b>between the write and the refresh floor</b> still sees the moved status.</li>
+</ul>
+<p>The case is built, not argued. A fixture card is only live if something answers for its run, so the sandbox is pointed at a stub Runs API (<code>tools/jobs-move-kit.mjs</code>): the store is read at boot, a live card with a run id is asked about, the stub says it is still running, and the card is re-attached as <code>running</code> (<code>lib/jobs/restore.js:45</code> <code>loadCards</code>, <code>lib/jobs.js:7198</code> <code>decideRestoredRun</code>). From there two real moves are taken:</p>
+<table>
+  <tr><th>Move</th><th>Path</th><th>What settles it</th></tr>
+  <tr><td>running to done</td><td>the stub's terminal answer on the run's events stream</td><td><code>run.completed</code>, exit code 0, the first case the row names</td></tr>
+  <tr><td>running to cancelled</td><td><code>POST /api/jobs/stop</code> (<code>routes/jobs.js:94</code>)</td><td>the request's own turn, so its counters belong to the write and nothing else</td></tr>
+</table>
+<p>Three files carry the proof:</p>
+<table>
+  <tr><th>File</th><th>What it is</th></tr>
+  <tr><td><code>test/jobs-part-commit.test.js</code></td><td>the pinned case: both moves, the counters either side of each write, the raw-byte comparison of the frames, the read that follows</td></tr>
+  <tr><td><code>tools/measure-jobs-move.mjs</code></td><td>the instrument: N jobs moves and N board writes on one fixture in one run, with p50 / min / max per arm</td></tr>
+  <tr><td><code>tools/jobs-move-kit.mjs</code></td><td>the stub Runs API, a boot with a deadline a busy host can meet, and the raw-frame span and outside-diff helpers both files share</td></tr>
+</table>
+
+<h2>2. The splice, measured on the counters and on the bytes</h2>
+<p>The write path names the part it changed (<code>server.js:1471</code> <code>broadcastJobs</code>, armed from the jobs-status branch at <code>server.js:1623</code>), the cache splices that part into the text the drop took away (<code>lib/frame-parts.js:206</code> <code>withKeys</code>, <code>lib/snapshot-cache.js:260</code> <code>adoptPatched</code>), and the next read is answered from it. What is asserted per move:</p>
+<table>
+  <tr><th>Claim</th><th>How it is proved</th><th>Answer</th></tr>
+  <tr><td>the write spliced, it did not build</td><td><code>snapshot.textPatches</code> +1 and <code>snapshot.textMisses</code> unchanged across the write</td><td class="ok">8 of 8 rounds, and 6 of 6 on the small fixture</td></tr>
+  <tr><td>the frame outside the jobs value is the frame that was already there</td><td>the raw text compared either side of the top-level <code>jobs</code> value, on the bytes, not a re-serialisation</td><td class="ok">8 of 8 rounds identical (head 10,688 bytes p50, tail 14,994 bytes p50)</td></tr>
+  <tr><td>the answer is the dropped text, not a new build that looks the same</td><td><code>generatedAt</code> equal to the frame before the move</td><td class="ok">8 of 8 rounds</td></tr>
+  <tr><td>the moved status is in that answer</td><td><code>jobs[].status</code> for the moved card, read from the frame's own bytes</td><td class="ok">8 of 8 rounds</td></tr>
+  <tr><td>the spliced text is still served stale-while, so the floor still rebuilds behind it</td><td><code>textGeneration</code> below <code>generation</code> on the read</td><td class="ok">the board rebuilds on the refresh floor, unchanged</td></tr>
+</table>
+<p>The span helper is worth one line because the first cut of it was vacuous: it ended the jobs span at the frame's last <code>}</code>, so the tail was one byte and "identical" was true of any two frames of the same length. It now ends one byte past the value's own closing bracket (<code>tools/jobs-move-kit.mjs:218</code> <code>jobsValueSpan</code>), and the tails this page reports are 13 KB to 15 KB of the keys that follow <code>jobs</code>, not a brace.</p>
+<p>The pinned test, on its own 120-card fixture (jobs part 328,406 bytes), printed:</p>
+<table>
+  <tr><th>Move</th><th>Write</th><th>Read after it</th><th>Part</th><th>Frame outside the part</th></tr>
+  <tr><td>running to done</td><td class="num">spliced 1, built 0</td><td class="num">3 ms, 12 ms after the write, pre-move <code>generatedAt</code></td><td class="num">328,406 to 328,813 bytes</td><td class="num">head 5,045 and tail 13,566 identical</td></tr>
+  <tr><td>running to cancelled</td><td class="num">19 ms, spliced 1, built 0</td><td class="num">4 ms, reads cancelled</td><td class="num">328,813 to 329,304 bytes</td><td class="num">head 5,045 and tail 13,411 identical</td></tr>
+</table>
+<p>The board's own build on that fixture is 78 ms, and neither read paid it. The test runs in 9.4 s.</p>
+
+<h2>3. The numbers, both arms</h2>
+<p>One fixture, one sandbox, one run: <code>node tools/measure-jobs-move.mjs --moves 8 --builds 6</code> on a board of 900 settled cards of 40 lines each plus 11 live ones. The jobs write is <code>POST /api/jobs/stop</code> on a card the stub keeps alive; the board write is <code>POST /api/settings/chart-top</code>, a write <b>that names no part</b> (<code>routes/settings.js</code> <code>dropBoardText()</code> with no keys), so it is what a jobs move would cost if the splice did not exist, measured on the same fixture in the same run.</p>
+<table>
+  <tr><th>Arm</th><th>Write p50 (min / max)</th><th>Read after it, p50</th><th>Built on the write's turn</th><th>Spliced on the write's turn</th></tr>
+  <tr><td>jobs: a status move names <code>["jobs"]</code></td><td class="num">129.4 ms (89.2 / 263.6)</td><td class="num">34.8 ms</td><td class="num ok">0 per round</td><td class="num ok">1 per round</td></tr>
+  <tr><td>board: a write that names no part pays the build</td><td class="num">911.9 ms (668.3 / 1,267.2)</td><td class="num">53.7 ms</td><td class="num bad">1 per round</td><td class="num">0</td></tr>
+</table>
+<p>The jobs move is <b>7.0x under the board write</b> on the same fixture, and the board's own build there is 521 ms at the head and 536 to 795 ms inside the rounds. On a second, smaller board (150 cards of 20 lines, jobs part 714,578 bytes) the same route measured <b>22.4 ms p50</b> (21.4 / 23.2), read 5.7 ms, 6 of 6 rounds spliced with the moved status in the answer.</p>
+<div class="note bad">
+  <p><b>The band the row asked for is not met, and this page says so.</b> Row 1365 measured its settings save at <b>6.7 ms p50</b> (<code>docs/reports/state-write-after-save-2026-12-21.html</code>, a small settings record spliced into a 3.91 MB text). A jobs move on a real part is <b>22.4 ms</b> at 0.71 MB and <b>129.4 ms</b> at 6.17 MB. The cost follows the size of the jobs part, not the board: it is 7x below the board write and nowhere near single digits once the part is a real board's jobs pane.</p>
+  <p>What the <b>splice itself</b> costs is not what is left over: row 1365 priced a rope splice of a 3.91 MB text at well under a millisecond, and a probe on this run priced <code>JSON.stringify(store) + writeFileSync</code> for a 4.4 MB jobs store at <b>17.7 ms p50</b> (stringify alone 5.1 ms). So <b>at most about 18 ms</b> of the 129.4 ms is the store's own persist, the splice is under a millisecond, and the rest is the route's own work on the stop (the gateway call, the card's bookkeeping, the broadcast) which <b>this instrument does not separate</b>. That split is the follow-up, and it is what a single-digit jobs move would have to come from.</p>
+</div>
+
+<h2>4. The inverse: a read between the write and the refresh floor</h2>
+<p>The save-visibility promise was proved for settings by row 1365 and is proved for jobs here, two ways:</p>
+<ul>
+  <li>in the pinned test, the read is taken <b>12 ms after the write answered</b> and answers in 3 ms, with the moved card in it, the pre-move <code>generatedAt</code> on it, and no build on its turn;</li>
+  <li>in the instrument, every one of the 8 jobs rounds carries the moved status in the read that follows the write, and every one of them answers the pre-move clock. The read never pays the board's build; the floor does, later, behind the spliced text.</li>
+</ul>
+<p>The refresh floor is why the instrument waits for <code>textGeneration === generation</code> before a round rather than for an idle board: a spliced text is served stale-while by design, a read of it arms the floor, and a floor whose time is already spent fires 25 ms later. A build that fires inside a round makes the two frames stop describing the same board, so such a round is <b>discarded and taken again</b> on the next live card, and the discard is printed rather than quietly dropped.</p>
+
+<h2>5. What is measured, and what is not</h2>
+<p>The row asked for both arms and for a plain statement of which is which. This is it.</p>
+<table>
+  <tr><th>Arm or claim</th><th>State</th><th>Evidence</th></tr>
+  <tr><td>a job status move splices the jobs part, no build on the write's turn</td><td class="ok">measured</td><td>8 of 8 rounds at 6.17 MB, 6 of 6 at 0.71 MB, 2 of 2 in the test</td></tr>
+  <tr><td>the moved status is what the next read answers, on the pre-move clock</td><td class="ok">measured</td><td>8 of 8 rounds, plus the test's 12 ms-after-the-write read</td></tr>
+  <tr><td>a jobs move against a board write, same fixture, same run</td><td class="ok">measured</td><td>129.4 ms against 911.9 ms p50, 7.0x</td></tr>
+  <tr><td>the same, on a small board</td><td class="ok">measured</td><td>22.4 ms p50 at a 0.71 MB part</td></tr>
+  <tr><td>running to done settled by the run's own terminal answer</td><td class="ok">measured, in the test only</td><td>one round, counters and bytes pinned; the instrument drives the stop route, not the events stream</td></tr>
+  <tr><td>the write's internal split (persist, gateway stop, splice, broadcast)</td><td class="bad">NOT measured</td><td>the instrument times the whole HTTP write; the 18 ms persist figure is a probe, not a phase breakdown</td></tr>
+  <tr><td>a real gateway answering the stop, instead of the stub</td><td class="bad">NOT measured</td><td>the stub answers in-process; a real gateway's stop round trip is on the far side of this fixture</td></tr>
+  <tr><td>the full live board (4.2 MB frame with the reader's own 1280-release tree list)</td><td class="bad">NOT measured</td><td>the 6.2 MB frame here is bigger than that, but its jobs pane is synthetic; the shape is measured, the real store is not</td></tr>
+</table>
+
+<h2>6. Is this a defect, and what is left</h2>
+<p>No. The move <b>does</b> splice: the counters, the byte-identical frame outside the value, the pre-move clock and the moved status all say so, on two part sizes and in the pinned test. The row's condition for a defect row ("no product change unless the move turns out not to splice") is not met, so no product code changed here.</p>
+<p>What is left is one named follow-up: <b>the write's own turn is 129.4 ms on a 6.17 MB jobs part, and this instrument cannot say which part of that is the persist, which is the gateway stop and which is the splice.</b> Row 1365's 6.7 ms came from a write whose only work was the splice; a jobs move also persists the store and asks the gateway to stop a run. Splitting that turn into phases (and, if the persist is the bulk, patching one card rather than rewriting the store) is what would bring a jobs move into the single-digit band, and it is a row of its own, not a change smuggled into a proof.</p>
+
+<h2>7. How to run it</h2>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>node --test test/jobs-part-commit.test.js</code></td><td>the pinned case, both moves, about 10 s</td></tr>
+  <tr><td><code>node tools/measure-jobs-move.mjs</code></td><td>both arms, 8 moves and 6 builds, on a 900-card fixture</td></tr>
+  <tr><td><code>node tools/measure-jobs-move.mjs --arm jobs --moves 6 --cards 150 --lines 20</code></td><td>the jobs arm alone on a small board</td></tr>
+</table>
+<p class="frozen">Every number on this page came from the two runs named in sections 2 and 3 on 2026-12-21, on this branch, on Node v26.3.0 on the reader's Windows host. The JSON of the large run was written to the run's own scratch directory and is not carried in the tree; the table above is its summary section, transcribed.</p>
+</main>
+</body>
+</html>
