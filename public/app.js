@@ -632,6 +632,14 @@ const state = {
   // the one-second clock repaints the line only when a new sample landed.
   stats: null,
   streamSparkKey: "",
+  // THE SERIES THE SPARKLINE WAS LAST PAINTED FROM (queue row 1391). The line is drawn twice - on the bar beside the
+  // row-write rate, and in the popover's row-writes row while that fact is off the bar - and the reader's choice can
+  // change without the series moving, so the last payload is kept here and re-shown rather than re-read.
+  streamSparkEps: null,
+  // WHICH OF THE HEADER BAR'S FACTS ARE OFF (queue row 1391): a Set of names read from this browser's one key on the
+  // first paint and written back on every check. `null` means "not read yet" - headerStatsOff() reads the key once -
+  // and an absent key is the defaults list (live, running, projects), never "all on".
+  headerStatsOff: null,
   // THE PROVIDER'S PACE, AS THE PANEL SERVED IT (queue row 1286): median and p95 of the live runs' completed turn
   // gaps, pooled by lib/turn-latency.js and carried beside the jobs on every snapshot and job frame. Never computed
   // here - the page prints this object and nothing else.
@@ -5931,25 +5939,250 @@ function watchBoardWidth() {
 }
 watchBoardWidth();
 
-// Header summary. The project count is the live one — what the table is actually showing — not
-// the configured fallback list the server reports before discovery has run.
+// ---- the header bar's facts (queue row 1391) ----------------------------------------------------------------
+// THE BAR IS A STRIP OF NAMED SLOTS, not a sentence built twice. Before this row the header printed eleven facts
+// from two places - #config-line painted from one template string in paintConfigLine(), and the figures beside it
+// assembled from a `bits` array on the one-second tick - with no way to say which of them a reader wanted on screen.
+// Every fact now has a NAME, one slot on the bar carrying `data-top-stat="<name>"`, and one painter that writes that
+// slot and nothing else. Which slots are DRAWN is the reader's choice (Settings > Display > Header bar); which slots
+// are PAINTED is never a choice: all eleven are written on every tick, so switching one on shows a number rather
+// than a blank waiting for the next scan, and the popover behind the chevron is a PROJECTION of the same nodes, so a
+// figure cannot be fresh in one surface and stale in the other.
+//
+// THREE ARE ON BY DEFAULT - live, running and the project count - because those are the three a reader checks
+// without asking anything; the other eight are one press away. A reader who turns all eleven off gets an empty bar
+// and a chevron, which is a legal state and is not special-cased anywhere in this file.
+const HEADER_STATS = [
+  { name: "version", label: "Version", group: "Build" },
+  { name: "projects", label: "Projects", group: "Status" },
+  { name: "cadence", label: "Scan cadence", group: "Telemetry" },
+  { name: "threads", label: "Scan threads", group: "Build" },
+  { name: "host", label: "Host", group: "Build" },
+  { name: "live", label: "Stream", group: "Status" },
+  { name: "pool", label: "Scan pool", group: "Telemetry" },
+  { name: "conversations", label: "Conversations", group: "Telemetry" },
+  { name: "running", label: "Running", group: "Status" },
+  { name: "rowWrites", label: "Row writes", group: "Telemetry" },
+  { name: "turns", label: "Turn gaps", group: "Telemetry" },
+];
+// THE BROWSER'S OWN KEY HOLDS THE OFF SET, one key for all eleven. Storing the OFF set rather than the ON set is what
+// lets a fact a later row adds appear by default: it is not in the stored set, so it draws until the reader turns it
+// off. An absent (or unreadable) key is the defaults list, so a browser nobody has touched draws exactly three.
+const HEADER_STATS_KEY = "wm.headerStatsOff";
+const HEADER_STATS_DEFAULT_ON = ["live", "running", "projects"];
+// THE ELEMENT A NAME IS WRITTEN INTO. Three slots keep the ids the panel has always used - the stream state is written
+// by public/core/sse.js, and the two figures beside it are read by this repo's own capture and verify tools - so this
+// map is the one place that knowledge lives; every other slot is `top-stat-<name>`.
+const HEADER_STAT_IDS = { live: "stream-state", rowWrites: "stream-writes", turns: "stream-pace" };
+
+function topStatSlot(name) {
+  return $(HEADER_STAT_IDS[name] || `top-stat-${name}`);
+}
+
+function headerStatsOffFrom(stored) {
+  const known = HEADER_STATS.map((s) => s.name);
+  if (!Array.isArray(stored)) return new Set(known.filter((n) => !HEADER_STATS_DEFAULT_ON.includes(n)));
+  const off = new Set();
+  for (const name of stored) if (known.includes(name)) off.add(name);
+  return off;
+}
+
+function readHeaderStatsKey() {
+  try {
+    return JSON.parse(localStorage.getItem(HEADER_STATS_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function headerStatsOff() {
+  if (!(state.headerStatsOff instanceof Set)) state.headerStatsOff = headerStatsOffFrom(readHeaderStatsKey());
+  return state.headerStatsOff;
+}
+
+function headerStatsOn(name) {
+  return !headerStatsOff().has(name);
+}
+
+// The one place a choice is kept: the set in memory, the key in this browser, then the bar and the checkboxes.
+function setHeaderStatsOff(set) {
+  state.headerStatsOff = set instanceof Set ? set : headerStatsOffFrom(set);
+  try {
+    localStorage.setItem(HEADER_STATS_KEY, JSON.stringify([...state.headerStatsOff]));
+  } catch {
+    /* storage refused: the choice holds for this page, which is all a browser without storage can promise */
+  }
+  applyHeaderStats();
+}
+
+function setHeaderStatOff(name, off) {
+  const next = new Set(headerStatsOff());
+  if (off) next.add(name);
+  else next.delete(name);
+  setHeaderStatsOff(next);
+}
+
+function resetHeaderStats() {
+  state.headerStatsOff = headerStatsOffFrom(null);
+  try {
+    localStorage.removeItem(HEADER_STATS_KEY);
+  } catch {
+    /* nothing to forget */
+  }
+  applyHeaderStats();
+}
+
+// WHICH SLOTS ARE DRAWN. A bar slot the reader switched off carries `hidden`, which the stylesheet turns into
+// display:none - that is what makes an all-off bar an empty bar rather than a row of empty gaps. The popover's rows
+// are never hidden: a fact that is off is exactly the fact a reader opens the popover to read. The checkboxes follow
+// the same set, so the panel cannot say two things at once.
+function applyHeaderStats() {
+  const off = headerStatsOff();
+  for (const el of document.querySelectorAll(".controls [data-top-stat], #config-line [data-top-stat]")) {
+    const name = el.dataset && el.dataset.topStat ? el.dataset.topStat : el.getAttribute("data-top-stat");
+    if (name) el.hidden = off.has(name);
+  }
+  for (const box of document.querySelectorAll("[data-header-stat]")) {
+    const name = box.dataset && box.dataset.headerStat ? box.dataset.headerStat : box.getAttribute("data-header-stat");
+    if (name) box.checked = !off.has(name);
+  }
+  // The sparkline belongs to rowWrites: with that fact off the bar draws no line, and the popover's row draws it.
+  paintStreamSpark(state.streamSparkEps);
+}
+
+// ONE FACT, WRITTEN ONCE. `title` is the fact's own hover (a slot with no title keeps none), and the popover row is
+// filled from THIS node by paintHeaderStatsPopover below, never recomputed - one number, two surfaces.
+function setTopStat(name, text, title = "") {
+  const el = topStatSlot(name);
+  if (!el) return;
+  const next = String(text == null ? "" : text);
+  if (el.textContent !== next) el.textContent = next;
+  if (title) {
+    if (typeof el.getAttribute === "function" ? el.getAttribute("title") !== title : el.title !== title) el.setAttribute("title", title);
+  } else if (typeof el.getAttribute === "function" ? el.getAttribute("title") : el.title) {
+    el.removeAttribute("title");
+  }
+}
+
+// THE POPOVER IS A PROJECTION OF THE BAR. It has no painter of its own: every value it shows is read back off the bar
+// slot that already holds it, in the same call that painted it, so the two surfaces cannot disagree - and the tick
+// that repaints the bar is the tick that repaints this. A fact the reader switched off has no stale copy here: its
+// slot is still painted while it is hidden, so its row reads the number the bar would draw.
+function paintHeaderStatsPopover() {
+  const pop = $("topstats-pop");
+  if (!pop) return;
+  for (const row of pop.querySelectorAll("[data-pop-stat]")) {
+    const name = row.dataset && row.dataset.popStat ? row.dataset.popStat : row.getAttribute("data-pop-stat");
+    const value = row.querySelector("[data-pop-value]");
+    if (!name || !value) continue;
+    const slot = topStatSlot(name);
+    const text = slot ? String(slot.textContent || "").trim() : "";
+    const next = text || "—";
+    if (value.textContent !== next) value.textContent = next;
+    const title = slot && typeof slot.getAttribute === "function" ? slot.getAttribute("title") || "" : "";
+    const had = typeof value.getAttribute === "function" ? value.getAttribute("title") || "" : value.title || "";
+    if (title) {
+      if (had !== title) value.setAttribute("title", title);
+    } else if (had) {
+      value.removeAttribute("title");
+    }
+  }
+}
+
+function topStatsOpen(on) {
+  const btn = $("btn-top-stats");
+  const pop = $("topstats-pop");
+  if (!btn || !pop) return;
+  const open = on === undefined ? pop.hidden : Boolean(on);
+  if (!open) {
+    pop.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    return;
+  }
+  // Painted BEFORE it is shown: a popover that appears with last minute's numbers and corrects itself a second later
+  // is the defect this row exists to remove.
+  paintHeaderStatsPopover();
+  pop.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+}
+
+// THE FRAME THE NUMBERS REST ON (queue row 1326's fact, kept by name). It is not one of the eleven, so it is not a
+// checkbox: the bar no longer prints it, #config-line's hover carries the whole staleness sentence always, and the
+// popover's foot prints the same words beside the numbers they qualify. A board one second old and one an hour old
+// still cannot read alike.
+function paintFrameStamp(frame) {
+  const foot = $("topstats-frame");
+  if (!foot) return;
+  const text = frame && frame.text ? frame.text : "";
+  if (foot.textContent !== text) foot.textContent = text;
+  const title = frame && frame.title ? frame.title : "";
+  if (title) {
+    if (foot.getAttribute("title") !== title) foot.setAttribute("title", title);
+  } else if (foot.getAttribute("title")) {
+    foot.removeAttribute("title");
+  }
+  foot.hidden = !text;
+}
+
+// Header summary. The project count is the live one - what the table is actually showing - not the configured
+// fallback list the server reports before discovery has run.
 function paintConfigLine() {
   const cfg = state.settings || {};
   if (cfg.host === undefined) return;
   const n = state.projects.size || (Array.isArray(cfg.projects) ? cfg.projects.length : 0);
   const scope = cfg.scanMode === "visible" ? " · refresh on screen only" : "";
-  // THE FRAME THE BOARD IS DRAWN FROM (queue row 1326), in this line because this is the sentence the board already
-  // writes about itself: which build it is, how often it reads, and where its links go. A cached boot frame is the
-  // same words plus its age, so a board one second old can no longer look identical to one an hour old; and when the
-  // assembly replaces it the segment says that instead, rather than dropping a number that has quietly gone to zero.
-  // The words and the tooltip are frameStampOf's (public/board-scaffold.js), so they are one shape in both states.
+  // THE FRAME THE BOARD IS DRAWN FROM (queue row 1326), in this line's hover because this is the sentence the board
+  // already writes about itself: which build it is, how often it reads, and where its links go. A cached boot frame is
+  // the same words plus its age, so a board one second old can no longer look identical to one an hour old; and when
+  // the assembly replaces it the segment says that instead, rather than dropping a number that has quietly gone to
+  // zero. The words and the tooltip are frameStampOf's (public/board-scaffold.js), so they are one shape in both
+  // states. Five of the six facts go into their own slots by name; the frame stamp has no slot of its own and rides
+  // here and in the popover's foot.
   const frame = frameStampOf(state.frame);
+  setTopStat("version", cfg.version ? `v${cfg.version}` : "", cfg.version ? `the build this page is served by: ${cfg.version} (package.json)` : "");
+  setTopStat("projects", `${n} project(s)`, "the projects the table is showing right now, not the configured list the server reports before discovery has run");
+  setTopStat("cadence", `cheap fields every ${cfg.worktreeSeconds}s · verdict/PR every ${cfg.slowSeconds}s`, "the two scan cadences in force: how often a worktree row's cheap fields are re-read, and how often its verdict and pull request are");
+  setTopStat("threads", `${cfg.threads} scan thread${Number(cfg.threads) === 1 ? "" : "s"}`, "how many git scans run at once - the scan workers this panel is configured with");
+  setTopStat("host", `${cfg.host}${scope}`, "the host this panel is served from, and whether it refreshes only what is on screen");
   const el = $("config-line");
-  el.textContent = `${cfg.version ? `v${cfg.version} · ` : ""}${n} project(s) · cheap fields every ${cfg.worktreeSeconds}s · verdict/PR every ${cfg.slowSeconds}s · ${cfg.threads} scan threads · ${cfg.host}${scope}${frame.text ? ` · ${frame.text}` : ""}`;
   el.title = frame.title || "";
   // What the frame segment said, so the one-second clock below repaints this line only when its age moved.
   el.dataset.frameStamp = frame.text;
+  paintFrameStamp(frame);
 }
+// ---- end the header bar's facts
+
+// THE WIRING (queue row 1391): one change listener per checkbox in Settings > Display > Header bar, the defaults
+// button, and the chevron. A checkbox's own `checked` is the ON answer, so the OFF set is its negation; `applyHeaderStats`
+// writes the checked state back from the set, so the panel cannot show a tick the page is not drawing.
+for (const box of document.querySelectorAll("[data-header-stat]")) {
+  box.addEventListener("change", () => setHeaderStatOff(box.dataset.headerStat, !box.checked));
+}
+$("header-stats-defaults")?.addEventListener("click", () => resetHeaderStats());
+$("btn-top-stats")?.addEventListener("click", (e) => {
+  // The document's own close-on-outside-press listener runs after this one, and the press that OPENED the popover is
+  // outside it - so it would shut what this press just opened.
+  if (typeof e.stopPropagation === "function") e.stopPropagation();
+  topStatsOpen();
+});
+document.addEventListener("click", (e) => {
+  const pop = $("topstats-pop");
+  if (!pop || pop.hidden) return;
+  const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+  if (path.includes(pop)) return;
+  if (e.target && typeof e.target.closest === "function" && e.target.closest("#btn-top-stats")) return;
+  topStatsOpen(false);
+});
+document.addEventListener("keydown", (e) => {
+  const pop = $("topstats-pop");
+  if (!pop || pop.hidden || e.key !== "Escape") return;
+  topStatsOpen(false);
+  const btn = $("btn-top-stats");
+  if (btn && typeof btn.focus === "function") btn.focus();
+});
+// THE FIRST PAINT OF THE CHOICE, before any number is written: the bar starts as the reader left it, and a browser
+// nobody has touched starts with the three defaults.
+applyHeaderStats();
 
 // THE GENERAL TAB'S CADENCE SENTENCE, the two numbers in index.html's #f-worktree and #f-slow, out of the same
 // settings record that paints the header's line (queue row 1353). On a first load the record arrives on the board
@@ -9781,18 +10014,39 @@ function showSpark(svg, on) {
   else svg.setAttribute("hidden", "");
 }
 
+// THE LINE, DRAWN WHEREVER IT IS READ (queue row 1391). The bar draws it beside the row-write rate while that fact is
+// on, and the popover's own row draws the SAME line while it is off - one series, one call, so the shape behind the
+// chevron can never be a sample behind the shape on the bar. `streamSparkKey` stays the identity of the series last
+// drawn (a new sample landed), so the one-second clock still repaints nothing; only visibility is re-read on a key
+// that has not moved, because the reader's choice can change without the series changing.
+function streamSparkSvgs() {
+  return [$("stream-spark"), $("topstats-spark")].filter(Boolean);
+}
+
 function paintStreamSpark(eps) {
-  const svg = $("stream-spark");
-  if (!svg) return;
+  state.streamSparkEps = eps || null;
+  const svgs = streamSparkSvgs();
+  if (!svgs.length) return;
   const key = eps && eps.current ? `${eps.samples.length}#${eps.current.at}` : "none";
   const enough = Boolean(eps && eps.samples && eps.samples.length >= 2);
-  if (key === state.streamSparkKey) return;
-  state.streamSparkKey = key;
-  for (const node of [...svg.children]) node.remove();
-  if (!enough) {
-    showSpark(svg, false);
+  const shown = (svg) => enough && (svg.id !== "stream-spark" || headerStatsOn("rowWrites"));
+  if (key === state.streamSparkKey) {
+    for (const svg of svgs) showSpark(svg, shown(svg));
     return;
   }
+  state.streamSparkKey = key;
+  for (const svg of svgs) {
+    for (const node of [...svg.children]) node.remove();
+    if (!enough) {
+      showSpark(svg, false);
+      continue;
+    }
+    paintSparkInto(svg, eps);
+    showSpark(svg, shown(svg));
+  }
+}
+
+function paintSparkInto(svg, eps) {
   const W = 96;
   const H = 14;
   const PAD = 1.5;
@@ -9825,7 +10079,6 @@ function paintStreamSpark(eps) {
   const title = document.createElementNS(NS, "title");
   title.textContent = epsSparkTitle(eps);
   svg.appendChild(title);
-  showSpark(svg, true);
 }
 
 // ---- end the rate's history
@@ -9894,35 +10147,30 @@ function paintSecondHand() {
       if (txt.textContent !== next) txt.textContent = next;
     }
   }
-  const bits = [];
-  if (state.pool) bits.push(`pool ${state.pool.inFlight}/${state.settings.threads || "?"}`);
+  // THE BAR'S FACTS, EACH IN ITS OWN WORDS (queue row 1286, one slot per fact since row 1391). The context line
+  // (#stream-rate) keeps the flexible box and ellipsizes when the header is narrow, but it now HOLDS three slots
+  // instead of one joined string, so a reader can keep the conversation count and drop the pool. Neither number is
+  // computed here: the row-write rate is the panel's served series and the turn figures are the pool it served with
+  // the jobs. Every one of them is written whether or not the reader has it on the bar, so switching one on shows a
+  // number rather than a blank waiting for the next tick.
+  setTopStat("pool", state.pool ? `pool ${state.pool.inFlight}/${state.settings.threads || "?"}` : "", "the panel's scan pool: turns holding a worker slot, out of the threads this panel is configured with - a turn waiting for a free slot is not counted here");
+  let here = [];
+  let live = 0;
   if (state.jobs.size) {
-    // The assistant is a conversation but not a board agent: the float says "thinking" for it, and counting
-    // it here read as a phantom agent while the Agents panel said there were none.
-    const convs = conversations().filter((c) => !assistantSessionFor(c.thread));
-    const running = convs.filter(convLive).length;
-    if (convs.length) bits.push(`${convs.length} conversation${convs.length === 1 ? "" : "s"}${running ? ` · ${running} running` : ""}`);
+    // The assistant is a conversation but not a board agent: the float says "thinking" for it, and counting it
+    // here read as a phantom agent while the Agents panel said there were none.
+    here = conversations().filter((c) => !assistantSessionFor(c.thread));
+    live = here.filter(convLive).length;
   }
-  // THE TWO FIGURES, EACH IN ITS OWN WORDS (queue row 1286). The context line (the pool and the conversations) keeps
-  // the flexible box and ellipsizes when the header is narrow; the two NUMBERS get fixed boxes of their own, so a
-  // crowded bar can never cut the figure a reader came for. Neither is computed here: the row-write rate is the
-  // panel's served series and the turn figures are the pool it served with the jobs.
-  const rateEl = $("stream-rate");
-  rateEl.textContent = bits.join(" · ");
-  // Hovering the context line shows the whole of it when it is cut, and claims nothing about the numbers beside it.
-  rateEl.title = bits.join(" · ");
+  setTopStat("conversations", here.length ? `${here.length} conversation${here.length === 1 ? "" : "s"}` : "", "the board's conversations - one per thread with a card, not counting the assistant's own pane");
+  setTopStat("running", live ? `${live} running` : "", "the conversations whose turn is running right now; a turn parked on a permission or a clarify question is not running");
   const writeBits = [];
   const eps = streamRateBits(writeBits);
-  const writesEl = $("stream-writes");
-  if (writesEl) {
-    writesEl.textContent = writeBits.join(" · ");
-    writesEl.title = eps ? epsRateTitle(eps) : writesEl.textContent;
-  }
-  const paceEl = $("stream-pace");
-  if (paceEl) {
-    paceEl.textContent = turnPoolText(state.turnLatencyPool);
-    paceEl.title = turnPoolTitle(state.turnLatencyPool);
-  }
+  setTopStat("rowWrites", writeBits.join(" · "), eps ? epsRateTitle(eps) : writeBits.join(" · "));
+  setTopStat("turns", turnPoolText(state.turnLatencyPool), turnPoolTitle(state.turnLatencyPool));
+  // THE POPOVER IS REPAINTED ON THIS SAME TICK (queue row 1391): every row of it is a projection of the slots just
+  // written above, so a number cannot be fresh on the bar and stale behind the chevron.
+  paintHeaderStatsPopover();
   // THE FRAME'S AGE IS THE ONE FIGURE ON THIS BAR THAT HAS TO MOVE WITHOUT AN EVENT (queue row 1326): nothing arrives
   // to say another second passed, and a cached frame's age that froze at what the boot measured would be the same
   // lie in a slower shape. Only while a frame stamp is drawn, and only when its words moved, so a board with no frame

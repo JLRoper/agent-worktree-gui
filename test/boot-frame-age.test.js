@@ -47,15 +47,45 @@ function grabConst(src, name) {
   return found[0];
 }
 
-// THE PAGE, in a vm: the real $ from public/core/dom-format.js, one element to write into, and the shipped reader,
-// words and painter. `state` is the page's own literal, narrowed to what this line reads.
+// THE PAGE, in a vm: the real $ from public/core/dom-format.js, the bar's own slots as elements, and the shipped
+// reader, words and painters. `state` is the page's own literal, narrowed to what these lines read. Since queue row
+// 1391 the bar is a strip of named slots rather than one string, so the fixture is a list of small nodes keyed by the
+// id a painter writes into (setTopStat, public/app.js).
+function barNode() {
+  return {
+    textContent: "",
+    title: "",
+    hidden: false,
+    dataset: {},
+    attrs: {},
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = String(value);
+    },
+    removeAttribute(name) {
+      delete this.attrs[name];
+    },
+  };
+}
+
 function boardPage() {
-  const el = { textContent: "", title: "", dataset: {} };
+  const ids = [
+    "config-line",
+    "top-stat-version",
+    "top-stat-projects",
+    "top-stat-cadence",
+    "top-stat-threads",
+    "top-stat-host",
+    "topstats-frame",
+  ];
+  const el = Object.fromEntries(ids.map((id) => [id, barNode()]));
   const state = { frame: null, settings: {}, projects: new Map() };
   const ctx = {
     state,
     window: {},
-    document: { getElementById: (id) => (id === "config-line" ? el : null) },
+    document: { getElementById: (id) => el[id] || null },
   };
   vm.createContext(ctx);
   const source = [
@@ -63,6 +93,10 @@ function boardPage() {
     grabConst(scaffold, "FRAME_MARKER_KEY"),
     grab(scaffold, "frameMarkerOf", "public/board-scaffold.js"),
     grab(scaffold, "frameStampOf", "public/board-scaffold.js"),
+    grabConst(app, "HEADER_STAT_IDS"),
+    grab(app, "topStatSlot", "public/app.js"),
+    grab(app, "setTopStat", "public/app.js"),
+    grab(app, "paintFrameStamp", "public/app.js"),
     grab(app, "paintConfigLine", "public/app.js"),
     grab(app, "noteStreamFrame", "public/app.js"),
   ].join("\n");
@@ -128,19 +162,27 @@ test("the header's own line draws the age, and the assembly replaces it there", 
   state.settings = { host: "127.0.0.1", version: "3.38.0", worktreeSeconds: 30, slowSeconds: 1200, threads: 8 };
   state.projects = new Map([["agent-worktree-gui", {}]]);
 
-  // A board with no marker: the line is exactly what it always was, and says nothing about a frame.
+  // A board with no marker: the bar's five build/context facts are each in their own slot (queue row 1391 - the line
+  // is a strip of named slots now, not one string), and nothing claims anything about a frame.
   ctx.paintConfigLine();
-  assert.equal(el.textContent, "v3.38.0 · 1 project(s) · cheap fields every 30s · verdict/PR every 1200s · 8 scan threads · 127.0.0.1");
-  assert.equal(el.title, "", "and carries no frame tooltip");
+  assert.equal(el["top-stat-version"].textContent, "v3.38.0");
+  assert.equal(el["top-stat-projects"].textContent, "1 project(s)");
+  assert.equal(el["top-stat-cadence"].textContent, "cheap fields every 30s · verdict/PR every 1200s");
+  assert.equal(el["top-stat-threads"].textContent, "8 scan threads");
+  assert.equal(el["top-stat-host"].textContent, "127.0.0.1");
+  assert.equal(el["config-line"].title, "", "and carries no frame tooltip");
+  assert.equal(el["topstats-frame"].hidden, true, "the popover's foot says nothing about a frame it was not handed");
 
-  // THE CACHED STATE, as the stream hands it: the marker is the frame's first key, and the line draws its age. The
-  // fixture's build time is 42 s ago, so the words are exact rather than a pattern.
+  // THE CACHED STATE, as the stream hands it: the marker is the frame's first key, and the age is drawn in the
+  // popover's foot (the bar itself no longer prints it - it is not one of the eleven facts) with the whole
+  // staleness sentence in #config-line's hover. The fixture's build time is 42 s ago, so the words are exact.
   const recent = markCachedFrame(BODY, { at: new Date(Date.now() - 42_000).toISOString(), ageMs: 42_000 });
   ctx.noteStreamFrame(recent);
   assert.equal(state.frame.cached, true);
-  assert.match(el.textContent, /^v3\.38\.0 · 1 project\(s\) · .* · 127\.0\.0\.1 · board frame cached · built 42s ago$/);
-  assert.match(el.title, /the frame the last panel process assembled/, "the hover names the frame it is");
-  assert.match(el.title, /\d+s old/, "and carries the same age it drew");
+  assert.equal(el["topstats-frame"].textContent, "board frame cached · built 42s ago");
+  assert.equal(el["topstats-frame"].hidden, false, "the foot is drawn once there is a frame to qualify");
+  assert.match(el["config-line"].title, /the frame the last panel process assembled/, "the hover names the frame it is");
+  assert.match(el["config-line"].title, /\d+s old/, "and carries the same age it drew");
 
   // Age 42 s at the marker's stamp, so a later draw reads a later age: the words come from the build time, not from a
   // number the server computed once and the page froze.
@@ -148,14 +190,14 @@ test("the header's own line draws the age, and the assembly replaces it there", 
   assert.equal(ctx.frameStampOf({ cached: true, at: AT, ageMs: 0 }, at + 1_000).text, "board frame cached · built 1s ago", "one second on, the words move");
   assert.equal(ctx.frameStampOf({ cached: true, at: AT, ageMs: 0 }, at + 61_000).text, "board frame cached · built 1m01s ago", "and a minute on, they move again");
 
-  // THE LIVE STATE: the frame this process assembled replaces the cached one, and the line says so where the age was.
+  // THE LIVE STATE: the frame this process assembled replaces the cached one, and the foot says so where the age was.
   ctx.noteStreamFrame(JSON.stringify({ type: "snapshot", delta: true, data: { generatedAt: AT } }));
   assert.equal(state.frame.cached, false);
-  assert.match(el.textContent, / · board frame assembled here$/);
-  assert.match(el.title, /assembled by this panel/);
+  assert.equal(el["topstats-frame"].textContent, "board frame assembled here");
+  assert.match(el["config-line"].title, /assembled by this panel/);
 
   // A later delta says the same thing: no second rebuild of a claim that has not moved, and no age back on the line.
-  const settled = el.textContent;
+  const settled = el["topstats-frame"].textContent;
   ctx.noteStreamFrame(JSON.stringify({ type: "snapshot", delta: true, data: { generatedAt: AT } }));
-  assert.equal(el.textContent, settled);
+  assert.equal(el["topstats-frame"].textContent, settled);
 });
