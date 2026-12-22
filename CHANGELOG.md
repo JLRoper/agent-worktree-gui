@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.40 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.41 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1302 releases from v0.1.0 (2026-10-20) to v3.43.40 (2026-12-22), 4504 commits between the tags. Every release is anchored by an
+1303 releases from v0.1.0 (2026-10-20) to v3.43.41 (2026-12-22), 4507 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.41 — 2026-12-22 · 3 commits
+
+[`f78a12c`](https://github.com/JLRoper/agent-worktree-gui/commit/f78a12c382d5fafab6a0c11c70c0453ae414a34a) · [compare v3.43.40...v3.43.41](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.40...v3.43.41)
+
+### Fixed
+
+- fix(settings): the push controls a save writes are in the frame the next read answers (row 1384) ([`2a82165`](https://github.com/JLRoper/agent-worktree-gui/commit/2a82165eb6288800bb04e553b79270c0f70f8ddb))
+
+### Docs & tests
+
+- docs: render the changelog - 1302 releases ([`1f7708e`](https://github.com/JLRoper/agent-worktree-gui/commit/1f7708ed914c714788759c6c0acdcf3cb81035c5))
+
+### Other
+
+- chore: 3.43.41 - the version this landing carries ([`f78a12c`](https://github.com/JLRoper/agent-worktree-gui/commit/f78a12c382d5fafab6a0c11c70c0453ae414a34a))
 
 ## v3.43.40 — 2026-12-22 · 3 commits
 
