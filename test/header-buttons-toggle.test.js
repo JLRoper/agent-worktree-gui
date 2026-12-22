@@ -47,6 +47,7 @@ test("one switch per topbar button except Settings, and Active agents keeps its 
   assert.deepEqual(
     ids,
     [
+      "btn-top-stats",
       "btn-assistant",
       "btn-hot",
       "ha-search-open",
@@ -62,9 +63,14 @@ test("one switch per topbar button except Settings, and Active agents keeps its 
     ],
     "the bar's controls are the set this switch list is built from",
   );
-  const switched = ids.filter((id) => id !== "btn-settings" && id !== "btn-hot");
+  // THE CHEVRON IS NOT A HEADER BUTTON A READER HIDES (queue row 1391). It is the door to the bar's eleven facts: what
+  // is behind it is decided by the checkboxes in Settings > Display > Header bar, one per fact, and with every fact
+  // switched off the bar keeps this button by design - so a General switch here would offer a reader the one state the
+  // row forbids, an empty bar with no way back to the facts.
+  const switched = ids.filter((id) => id !== "btn-settings" && id !== "btn-hot" && id !== "btn-top-stats");
   assert.deepEqual(hb.BUTTONS.map((b) => b.id), switched, "every button but Settings and the Active bolt has a spec");
   assert.ok(!hb.BUTTONS.some((b) => b.id === "btn-hot"), "Active agents is not duplicated: its own module owns that key");
+  assert.ok(!hb.BUTTONS.some((b) => b.id === "btn-top-stats"), "the facts chevron owns no General switch: Display > Header bar is its list");
 
   for (const spec of hb.BUTTONS) {
     const box = html.match(new RegExp(`<input id="general-header-${spec.key}" type="checkbox" data-header-toggle="${spec.id}">`));

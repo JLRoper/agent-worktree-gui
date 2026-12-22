@@ -32,8 +32,11 @@ const headerBlock = () => {
   return found[0];
 };
 // The controls row is the header's own bar; the opener is a child of it, not of anything deeper.
+// The slice runs to `</header>` rather than to the first `</div>`: the row holds nested elements of its own (the
+// header bar's facts and the popover behind their chevron, queue row 1391), and a first-close match stopped at the
+// popover's own `<div>` - which put every button after it outside the row this test is about.
 const controlsRow = () => {
-  const found = headerBlock().match(/<div class="controls">([\s\S]*?)<\/div>/);
+  const found = headerBlock().match(/<div class="controls">([\s\S]*?)<\/header>/);
   assert.ok(found, "the header's controls row is still there");
   return found[1];
 };
