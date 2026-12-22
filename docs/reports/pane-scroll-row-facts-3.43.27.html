@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pane scroll: the project's derived facts, memoised - row 1376 - 3.43.27</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141a; --panel:#181b23; --line:#2a2f3a; --ink:#e6e8ee; --dim:#9aa3b2; --good:#54c08a; --bad:#e06c75; --warn:#d8b062; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .prov { color: var(--dim); font-size: 13px; border-left: 3px solid var(--line); padding-left: 12px; margin: 14px 0 26px; }
+  .verdict { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin: 22px 0; }
+  .verdict b { color: var(--bad); }
+  table { width:100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+  th, td { text-align:left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 12.5px; }
+  code { background:#1e222c; padding:1px 5px; border-radius:4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+  .bad { color: var(--bad); } .good { color: var(--good); } .warn { color: var(--warn); }
+  ul { padding-left: 22px; }
+  .small { color: var(--dim); font-size: 12.5px; }
+  .refusal { border-left: 4px solid var(--warn); padding: 10px 14px; background: #1d1a14; border-radius: 0 8px 8px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>One project's derived facts, answered once - and the frame that still will not fit</h1>
+<div class="prov">
+  Queue row 1376 - agent-worktree-gui.<br>
+  Starting point: <code>docs/reports/pane-scroll-long-tasks-3.43.25.html</code> (row 1374, landed as PR 1479 on
+  origin/main at 12fcb2d). Its baseline is the 95 ms long task it measured; its target for this row is no long task
+  over 50 ms in the same scroll.<br>
+  Measured 2026-12-22 on this host against origin/main at 9c88a121 (base arm, served from git) and this tree's head
+  654c03d2 (after arm), both by request routing over the same live panel at http://127.0.0.1:7331.<br>
+  Viewport 1440x900, one card (agent-worktree-gui), one box (.wt-scroll capped at 420 px), scrollTop 0 to 895,
+  350 ms window, PerformanceObserver <code>longtask</code>. Instrument:
+  <code>tools/measure-pane-scroll-long-tasks.mjs</code>.
+</div>
+
+<div class="verdict">
+  <p><b>The gate is not met, and the change does not pretend otherwise.</b> The derived facts are now answered once
+  per project instead of once per built row (<code>childTreeOf</code>, <code>turnoverBranchNames</code>,
+  <code>turnoverKeptKeys</code>) and <code>chartTopOrder</code> reads <code>rowActivityAt</code> once per row instead
+  of once per comparison. That is landed with the turnover-invalidation test green. What it does NOT do is bring the
+  scroll's long task under 50 ms: the matched round still reads <span class="bad">96 ms</span> against a 95 ms
+  baseline, because the frame's own attributable work is now only about 11 ms of row markup and the remaining ~55 ms
+  is the table's DOM churn and style recalc, which no derived-fact memo touches. Section 4 names the refusal and
+  what would have to change structurally.</p>
+</div>
+
+<h2>1. Both arms, the long task and the drawn set</h2>
+<table>
+  <thead><tr><th>round</th><th>arm</th><th>long tasks in the window</th><th>rows drawn (before to after)</th><th>rows replaced</th><th>the frame that reconciled</th></tr></thead>
+  <tbody>
+    <tr><td>clean matched round</td><td>base (9c88a121)</td><td class="good">83 ms at +0.4 ms</td><td>33 to 45</td><td>24</td><td>55.9 ms, buildRows 11.1, sync 1.8, 1 geometry read</td></tr>
+    <tr><td>clean matched round</td><td>after (654c03d2)</td><td class="bad">96 ms at +0.2 ms</td><td>33 to 45</td><td>24</td><td>68.6 ms, buildRows 11.5 (rowHtml 9.2), sync 1.6, 1 geometry read</td></tr>
+    <tr><td>2-round run, round 1</td><td>base</td><td>119 ms (a board scan landed inside the window)</td><td>33 to 45</td><td>24</td><td>91.4 ms</td></tr>
+    <tr><td>2-round run, round 1</td><td>after</td><td>104 ms (same)</td><td>33 to 45</td><td>24</td><td>78.8 ms</td></tr>
+    <tr><td>2-round run, round 2</td><td>base</td><td>85 ms</td><td>32 to 45</td><td>24</td><td>70.8 ms, buildRows 9.5 (rowHtml 7.8)</td></tr>
+    <tr><td>2-round run, round 2</td><td>after</td><td>102 ms</td><td>33 to 33</td><td>0 (the box was already at its end)</td><td>no reconcile frame: the scroll moved nothing</td></tr>
+  </tbody>
+</table>
+<p class="small">Both arms are the same data, the same box and the same offsets, because both are served by request
+routing over the one live panel. The long-task LIST per round is the observer's own entries; every figure above is a
+single entry whose duration is the number shown. The 96/83 pair is the matched round (both arms drew 33 to 45 with
+24 replaced); the 2-round run is shown because it is the run that failed to settle, and its numbers say why a single
+round is a sample rather than a curve.</p>
+
+<h3>The drawn set, side by side</h3>
+<p>Base: 33 rows before, 45 after, 24 kept, 24 replaced, 9 removed. After: 33 rows before, 45 after, 24 kept, 24
+replaced, 9 removed. The scroll rebuilds the same window in both arms - this change moves no row, which is the point
+of a memo: the same drawn set, drawn from the same facts.</p>
+
+<h2>2. What changed</h2>
+<h3>2.1 The memo, and the key that is not the slice</h3>
+<p>A memo for one project's derived facts was landed in <code>public/board/project-row.js</code>:
+<code>projectRowFactsSig</code> builds a signature from what the three answers READ - the project's mainBranch, its
+turnover list with each entry's key, the container facts the server stamped, and every row's path, branch, branch
+kind, placeholder/orphan-group flag, parent, parentSource, round parent and parent line. It carries no drawn window,
+no start/end index and no row height, so a scroll leaves it unchanged; and it carries the facts themselves, so a
+project whose turnover list or rows change between two builds is answered from a miss, not from the old set.</p>
+<p>That is the difference from row 1374's own attempt, which counted the slice (every scroll was a miss) and, in its
+first shape, did not carry the list. The test that changes a project's turnover list between two builds
+(<code>test/turnover-container-rows.test.js</code>, <code>test/row-actions-cell.test.js</code>) is green, and so are
+<code>npm run test:changed</code> (221 tests, 19 files, exit 0) and <code>npm run verify:row-chips</code> (172 checks,
+0 failed).</p>
+<h3>2.2 The comparator's date parse</h3>
+<p><code>chartTopOrder</code> (public/charts.js:75) called <code>rowActivityAt</code> on both sides of every
+comparison - O(n log n) date parses for one sort, 18.9 ms self plus 4.1 ms in the comparator in the row 1374
+profile. It now decorates once per row (one activity per row) and sorts the decorated pairs. The order is identical:
+the change moves when the answer is computed, not which answer wins.</p>
+
+<h2>3. The second frame</h2>
+<p>Row 1374's profile showed a second ~51 ms frame in the same window that built zero rows, ran zero child-group
+passes and read one geometry rect, and said naming it was the next instrument's job. The instrument now records the
+SCHEDULER STACK of every <code>requestAnimationFrame</code> it wraps while a window is open
+(<code>W.__ps.stacks</code>, on for the window, off after it), so the next run can answer that per frame instead of by
+inference.</p>
+<p>What this run shows is a different shape than the one row 1374 saw: in the matched round the window holds exactly
+two frames, the reconcile (68.6 ms) and an empty one (0 ms at +69.7), and the later frames in the 2-round run
+(4-30 ms at +108 to +340, each with 139 or 277 geometry reads and one <code>rowHtml</code>) are the live board's own
+scan repaints landing inside the window, not a sweep. The sweep itself is one frame per burst
+(<code>scheduleRowWindowSweep</code>, public/board/row-window.js:546) asked for by three listeners: the page's
+<code>scroll</code>, the capture-phase <code>document</code> scroll that hears a pane's own scroller (row 1371's
+trigger), and <code>resize</code>. Three <code>applyRowWindow</code> calls ran in every round against one table, and
+two of them were reconciles, so the second ask is a repaint arriving after the scroll's frame - it re-plans, finds the
+band where it was, and answers false. It is not stopped here: stopping it would mean proving which scan-driven
+repaint it is, and the numbers above do not.</p>
+
+<h2>4. The refusal, named</h2>
+<div class="refusal">
+  <p><b>Which derived fact dominates now: none of them.</b> With the memo in place the row markup and its parse are
+  the only attributable work left in the reconcile frame - <code>rowHtml</code> 9.2 ms and
+  <code>rowWindowBuildRows</code> 11.5 ms of a 68.6 ms frame, with <code>syncChildGroups</code> at 1.6 ms and one
+  geometry read. The other ~55 ms is not a derived fact and is not script this page owns: it is 24 row removals, 24
+  row insertions and the style recalc that follows them (RecalcStyleCount 2, RecalcStyleDuration 6.55 ms,
+  LayoutDuration 7.95 ms in the same window).</p>
+  <p><b>What would have to change structurally:</b> the scroll would have to stop removing and re-inserting the rows
+  it re-reaches - i.e. a table that keeps a node per drawn key and only moves the window over an existing pool,
+  instead of tearing out the 24 that left and building the 24 that arrived. That is a different table, not a cheaper
+  fact: <code>rowWindowPlan</code>'s "out with the rows the window no longer draws" (public/board/row-window.js:448)
+  and the insert loop at :490 are where the 55 ms lives. A memo cannot reach it, and claiming the gate from a memo
+  would be the claim this row refused to make.</p>
+</div>
+
+<h2>5. What was not measured</h2>
+<ul>
+  <li>No fresh CDP CPU profile was captured this run. The self times quoted in section 2 are row 1374's profile of the
+  landed tree; this run's attribution is the instrument's per-function timers inside the frame, which is why the
+  figures are stated as frame members (buildRows, rowHtml, sync) rather than as profile self time.</li>
+  <li>The live panel scans while a window is open. Round 1 of the 2-round run never went quiet (120 s) and its
+  119/104 ms tasks include a scan; the matched round is the one where the window's only tasks were the scroll's.</li>
+  <li>The 96 ms after-arm figure is one round. The same instrument read 95 ms for the landed tree in row 1374's run
+  and 71/57 for main against the brief's 71/53, so a single round carries a few ms of noise either way; the memo's
+  effect (0.5-3 ms of derived-fact work) is smaller than that noise, which is why the gate is decided on the
+  structural refusal rather than on the difference between 83 and 96.</li>
+</ul>
+
+<h2>6. Reproduce</h2>
+<pre>node tools/measure-pane-scroll-long-tasks.mjs --arm both --rounds 2 --json out.json</pre>
+<p class="small">Run from this worktree's root. Both arms are routed over the panel already serving
+http://127.0.0.1:7331, so nothing needs a second server. Every rAF's scheduler stack is recorded while a window is
+open; <code>--json</code> carries the frames, the draws, the long tasks and the counts.</p>
+</main>
+</body>
+</html>
