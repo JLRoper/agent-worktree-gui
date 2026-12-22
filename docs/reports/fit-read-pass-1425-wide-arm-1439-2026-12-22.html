@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The fit read pass on a 132-project board: the wide arm did not run (queue row 1439)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 34px 40px 80px; background: #0d1016; color: #d7dde8;
+         font: 15px/1.62 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 1080px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5fa; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #26303f; padding-bottom: 6px; }
+  .sub { color: #8d99ab; margin: 0 0 22px; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { color: #c7d4e6; }
+  pre { background: #12161f; border: 1px solid #232c3a; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #cdd8e8; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #212a37; vertical-align: top; }
+  th { color: #93a2b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .b { color: #7fb2ff; font-weight: 600; }
+  .ok { color: #62c98a; }
+  .warn { color: #e0a33c; }
+  .bad { color: #e0736a; }
+  .box { border: 1px solid #3a2b1d; background: #1a1410; border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
+  .box h3 { margin: 0 0 6px; font-size: 15px; color: #e9b866; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>The fit read pass on a 132-project board: the wide arm did not run</h1>
+<p class="sub">Queue row 1439 &middot; agent-worktree-gui <b class="b">3.43.77</b> &middot; after = <code>fc11f167</code> (origin/main),
+before = <code>4249d6f9</code> (the commit before <code>3138efcd</code>) &middot; 2026-12-22</p>
+
+<div class="box">
+<h3>Verdict, in one paragraph</h3>
+<p>The wide arm the row asks for <b class="bad">did not produce numbers</b>, again, and this time the reason is measured rather
+than suspected: the 596-worktree fixture <b>was</b> built and <b>was</b> reused (1118 s, once), and the harness then died in its
+boot wait - <code>page.waitForFunction</code> asking for 724 rows with a 420 s ceiling (<code>tools/measure-fit-pass.mjs:328</code>).
+Booted the same way, outside the harness, the same sandbox reaches <b>132 projects at 254 s</b> and only <b>200 of 724 rows at
+366 s</b> (about 2.3 rows a second), so it needs roughly <b>600 s</b> to be ready: 1.4x the wait the harness allows. No arm line
+printed and no JSON was written. The row's <b>337.9 + 346.5 ms</b> claim is therefore <b>explicitly retired as unproven at 132
+projects</b>, not answered - and the smaller board is not published as the answer.</p>
+</div>
+
+<h2>1. What the row asked for</h2>
+<p>Row 1425 batched the fit's layout reads into one pass per repaint
+(<code>public/board/columns.js:462-484</code>, <code>endFitPass</code>: one read loop over every collected table, then one write
+loop; <code>fitTarget</code> at <code>:477</code>, <code>applyStickOffset</code> handed the numbers already read at
+<code>:495</code>). What landed was measured on <b>3 projects and 21 rows</b>, where the repaint total sat inside the arms' own
+noise (<code>docs/reports/fit-read-pass-1425-2026-12-22.html</code>). The numbers that justified the row - <b>337.9 ms in
+<code>fitTarget</code> and 346.5 ms in <code>applyStickOffset</code></b>, one repaint, 132 projects open, 691 rows - came from an
+earlier observation, and no arm had reproduced them.</p>
+<p>Row 1439 asks for exactly that arm on the landed build: reads per repaint, reads inside the fit, the repaint total, and
+whether the header geometry still matches project by project - with the 132-project fixture built <b>once</b> and reused for
+both arms, because the build is what overran before.</p>
+
+<h2>2. The fixture: built once, reused, and it is the build that overran</h2>
+<p>The harness builds its fixture with real git projects and real linked worktrees (<code>tools/measure-fit-pass.mjs:114-147</code>)
+and reuses it when the marker matches (<code>:245</code>). A 132-project board at the harness's own defaults is 592 linked
+worktrees plus 132 main worktrees:</p>
+<table>
+<tr><th>fixture</th><th class="num">value</th><th>how it was measured</th></tr>
+<tr><td>projects</td><td class="num">132</td><td><code>--projects</code> default</td></tr>
+<tr><td>linked worktrees</td><td class="num">592</td><td>68 on the first project, 4 on each of the other 131</td></tr>
+<tr><td>rows (main + linked)</td><td class="num">724</td><td><code>132 * (4 + 1) + (68 - 4)</code></td></tr>
+<tr><td>one <code>git worktree add</code></td><td class="num">1.24 s</td><td>5 adds timed together in one repo: 6,198 ms</td></tr>
+<tr><td>the whole build, 6 workers</td><td class="num">1,118 s</td><td>18.6 min, <code>132/132 repos, 592 linked worktrees</code></td></tr>
+<tr><td>the harness's second boot</td><td class="num">reused</td><td>printed <code>fixture: 132 projects x 4 worktrees, the first with 68, reused</code></td></tr>
+</table>
+<p>The build's rate degraded as it ran (104 linked worktrees by 145 s, 384 by 614 s, 592 by 1,118 s), which is this host's disk
+answering 592 checkouts, not the git calls themselves. Built once and reused, it costs the measured run <b>nothing</b>: the wide
+run's own log line says <code>reused</code>.</p>
+
+<h2>3. The wide run: what it actually did</h2>
+<pre>node tools/measure-fit-pass.mjs --base 4249d6f9 \
+  --workdir C:/Users/roper/AppData/Local/Temp/wag/1802aa30/fit-wide \
+  --json  C:/Users/roper/AppData/Local/Temp/wag/1802aa30/wide-fit.json --rounds 4
+
+fixture: 132 projects x 4 worktrees, the first with 68, reused
+panel: http://127.0.0.1:62965  branch fc11f167  base 4249d6f9 4249d6f9  version 3.43.77
+diff vs 4249d6f9: 9 file(s)
+[420 s later, no arm line]
+page.waitForFunction: Timeout 420000ms exceeded.
+    at loadArm (.../tools/measure-fit-pass.mjs:328:14)</pre>
+<p>Both arms were routed and the panel booted, but the first arm's page never saw 724 rows inside 420 s, so the run threw before
+one repaint was sampled. <b>No arm line printed and no JSON exists</b> - which is why this page quotes no before/after numbers
+for 132 projects.</p>
+
+<h2>4. What the boot costs, measured outside the harness</h2>
+<p>Same sandbox, same config, same fixture, a page reading <code>state.projects.size</code> and <code>state.rows.size</code> every
+2 s:</p>
+<table>
+<tr><th>elapsed</th><th class="num">projects</th><th class="num">rows</th><th>note</th></tr>
+<tr><td>0 - 238 s</td><td class="num">0</td><td class="num">0</td><td>discovery probing 132 new repos with git; nothing on the board yet</td></tr>
+<tr><td>254 s</td><td class="num">132</td><td class="num">0</td><td>discovery done, row scan starting</td></tr>
+<tr><td>270 s</td><td class="num">132</td><td class="num">20</td><td></td></tr>
+<tr><td>302 s</td><td class="num">132</td><td class="num">100</td><td></td></tr>
+<tr><td>334 s</td><td class="num">132</td><td class="num">140</td><td></td></tr>
+<tr><td>366 s</td><td class="num">132</td><td class="num">200</td><td>~2.3 rows/s; 724 rows extrapolates to ~590-600 s</td></tr>
+</table>
+<p>The readiness wait in the harness (<code>tools/measure-fit-pass.mjs:328</code>, <code>timeout: 420_000</code>) is the binding
+constraint, and it is short by roughly 180 s for this fixture on this host. During the same window the panel logged event-loop
+stalls of 1 to 2.3 s with CPU between 1 and 17 percent - the box was descheduled by other work, which is part of why 132 repos
+and 596 worktrees take ten minutes to read.</p>
+
+<div class="box">
+<h3>What the wide arm needs</h3>
+<ul>
+  <li><b>a prebuilt fixture</b> - done here, 1,118 s with 6 workers; the harness reuses it from its marker, and the wide run's
+      own line says <code>reused</code>;</li>
+  <li><b>a boot wait of ~600 s, or a warm sandbox</b> - the harness allows 420 s, and a warm <code>--keep</code> sandbox is the
+      cheaper fix: the store and the snapshot cache from one boot make the next boot read them instead of walking 596
+      worktrees;</li>
+  <li><b>~6 to 8 minutes of measurement on top</b> - 4 rounds were asked for; nothing here contradicts that cost.</li>
+</ul>
+<p>Neither of the first two is a product change; both are how the harness is invoked. This row did not make them, because the
+row's own instruction is that it measures and reports.</p>
+</div>
+
+<h2>5. The numbers that do exist, and what they are worth</h2>
+<p>Two runs did complete on this build and the landed base, and neither is the answer to the row. They are quoted so the
+reader can see what the instrument reports and how far the wide board's absence matters.</p>
+<table>
+<tr><th>run</th><th class="num">tables</th><th class="num">rows</th><th class="num">reads / repaint</th><th class="num">reads in the fit</th><th class="num">repaint p50</th><th>geometry</th></tr>
+<tr><td>3x21, landed report, 3.43.73</td><td class="num">3</td><td class="num">21</td><td class="num">64 &rarr; 56</td><td class="num">18 &rarr; 10</td><td class="num">21.5 &rarr; 23.3 ms</td><td class="ok">same, 0 holes</td></tr>
+<tr><td>2x4 smoke, this run, 3.43.77 (plumbing only)</td><td class="num">2</td><td class="num">8</td><td class="num">44 &rarr; 39</td><td class="num">12 &rarr; 7</td><td class="num">22.4 &rarr; 22.7 ms</td><td class="ok">same, 0 holes</td></tr>
+<tr><td>132x592 wide, this run</td><td class="num">-</td><td class="num">724</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td>not reached</td></tr>
+</table>
+<p>The two completed runs agree on the shape of the change and disagree with nothing: the fit's own reads fall on every table
+(6 a table before, 3 to 3.5 a table after), the repaint total is inside noise at these sizes, and the geometry is identical
+project by project at all seven steps. The 2-project run is called plumbing here on purpose: it proves the arms, the marker, the
+instrument and the seven steps work on this build, and it says nothing about 132 projects.</p>
+<p>Why 3 tables and 132 tables differ is the one thing that cannot be extrapolated honestly: the claim is a <b>flush a table</b>
+(<code>public/board/columns.js:441-443</code>), so its cost is per table and grows with projects, while the row count only moves
+the row-loop and the long list's steps.</p>
+
+<h2>6. Geometry, and how to read section 5</h2>
+<p>Each arm's seven steps - top, middle and bottom of the long list, a resize both ways, a scroll written in the same frame as a
+scan-shaped write, and the settle after it - record every table's <code>--thead-stick-top</code>, <code>--head1-h</code>,
+<code>--proj-head-h</code>, <code>is-scroll</code> and planned widths, and compare them <b>by project name</b>, never by position
+(<code>tools/measure-fit-pass.mjs:604-648</code>). On both completed runs the answer was <code>geometry same</code> at all seven
+steps with <code>holes 0</code>, so the read pass moved <i>when</i> the fit reads and not what it writes. The wide arm has no such
+evidence, and nothing here claims it does.</p>
+
+<h2>7. Provenance</h2>
+<ul>
+  <li>build measured: <b class="b">3.43.77</b>, after = <code>fc11f167</code> = origin/main tip; before = <code>4249d6f9</code>
+      (<code>3138efcd^</code>), served to the page by request routing with an <code>__armFit</code> marker the harness reads back
+      (<code>tools/measure-fit-pass.mjs:96-109</code>, <code>:314-347</code>).</li>
+  <li>fixture: <code>C:/Users/roper/AppData/Local/Temp/wag/1802aa30/fit-wide/fixture</code>, built by the harness's own recipe
+      (<code>tools/measure-fit-pass.mjs:114-147</code>) with the same git commands, 6 repos at a time, and the same
+      <code>fixture.json</code> marker.</li>
+  <li>wide run: exited <b class="bad">1</b> at <code>tools/measure-fit-pass.mjs:328</code> after 420 s; no JSON written.</li>
+  <li>smoke run: <code>--projects 2 --rows 2 --long 4 --rounds 2 --base 4249d6f9</code>, exit 0, seven steps, holes 0.</li>
+  <li>the landed 3x21 numbers are quoted from <code>docs/reports/fit-read-pass-1425-3x21.json</code>, not re-run here.</li>
+</ul>
+<p>This page is frozen at <code>fc11f167</code>. A later main is a new report, not an edit to this one.</p>
+
+</body>
+</html>
