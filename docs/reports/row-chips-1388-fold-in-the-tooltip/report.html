@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The held-back count is the worktree capsule's own sentence - queue row 1388, version 3.43.44</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161a21; --line:#262c37; --text:#e6e9ef; --dim:#9aa4b2; --dimmer:#7c8797; --green:#7ee787; --red:#ff9c94; --blue:#9ecbff; --amber:#d29922; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 34px 22px 70px; }
+  h1 { font-size: 23px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 8px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size: 13px; margin: 18px 0 6px; color: var(--dim); }
+  p, li { color: #cfd6df; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 16px; }
+  .chip { border:1px solid var(--line); background:var(--panel); border-radius: 999px; padding: 2px 10px; font: 11px/1.8 var(--mono); color: var(--dim); }
+  .chip b { color: var(--text); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 12.5px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  th { color: var(--dimmer); font: 600 10.5px/1.5 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+  td.mono, .mono { font-family: var(--mono); }
+  .dim { color: var(--dimmer); }
+  .good { color: var(--green); }
+  .bad { color: var(--red); }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin: 12px 0; }
+  img { width: 100%; border:1px solid var(--line); border-radius: 8px; display:block; margin: 6px 0 4px; background:#0b0d11; }
+  .cap { color: var(--dimmer); font-size: 11.5px; margin: 0 0 12px; }
+  code { font-family: var(--mono); font-size: 11.5px; color: #c9d4e2; background:#1a2029; border:1px solid #232b36; border-radius: 4px; padding: 0 4px; }
+  pre { font-family: var(--mono); font-size: 11.5px; line-height: 1.5; color:#c9d4e2; background:#12171e; border:1px solid #232b36; border-radius: 7px; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; }
+  ul { padding-left: 20px; }
+  .note { border-left: 3px solid var(--amber); background: #1d1a12; padding: 8px 12px; border-radius: 0 6px 6px 0; color: #e6d6a8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The held-back count is the worktree capsule's own sentence</h1>
+  <p class="sub">Queue row 1388, measured at version 3.43.44 (main <span class="mono">8857e39</span> when this turnover tree was cut; the landing writes its own bump on top).</p>
+
+  <div class="chips">
+    <span class="chip">change: <b>one capsule fewer</b></span>
+    <span class="chip">row gate: <b>verify:row-chips 178/178</b></span>
+    <span class="chip">unit: <b>row-chips 20/20, worktree-count 9/9</b></span>
+    <span class="chip">changed: <b>125 files, 1189 pass, 2 pre-existing reds</b></span>
+    <span class="chip">board: <b>26 rows, top 10, 16 held</b></span>
+  </div>
+
+  <h2>The ask</h2>
+  <p>Row 1388, in the reader's words: the separate <span class="mono">N more hidden</span> chip goes, and the fact it
+  carries survives. It was pushed at <span class="mono">public/board-scaffold.js:368</span> whenever
+  <code>chartTopSplit(rows).held.length</code> was non-zero, so a project whose chart held rows back grew a second
+  capsule beside its tree count - the only chip in the strip that reported on the CHART rather than on the project.
+  Its own comment said why it existed: "so a collapsed project cannot silently under-report its trees". Deleting the
+  sentence with it would make <span class="mono">47 worktrees</span> a quiet lie whenever the fold was holding some
+  back.</p>
+  <p>What the row asked for, in three parts: fold the count into the worktree capsule that is already there, so its
+  tooltip ends with the number held back and the rule; put the same sentence on its accessible name; and delete the
+  standalone capsule. The <span class="mono">47 of 82</span> label was offered as an option, "only if that stays
+  readable at a glance", with the tooltip named as the safe half.</p>
+
+  <h2>What changed</h2>
+  <table>
+    <tr><th>file</th><th>what</th></tr>
+    <tr>
+      <td class="mono">public/core/worktree-count.js:82</td>
+      <td><code>read(rows, { at, now, held, topCount })</code> takes the chart's fold. With <code>held</code> above zero
+      it appends one last clause to <code>say</code> (<span class="mono">:135-141</span>) and returns it as
+      <code>heldSay</code>; the label, the container and stale sentences and every earlier clause are unchanged, so a
+      chart holding nothing back reads exactly what it read before. This is the one file the page and the server both
+      read (<span class="mono">lib/worktree-count.js</span> imports it), so the fold is spelled one way.</td>
+    </tr>
+    <tr>
+      <td class="mono">public/board-scaffold.js:344-346, 375</td>
+      <td><code>chipsHtml(name)</code> reads <code>topCount</code> and <code>held</code> before the tree count and hands
+      both to <code>read</code>; the capsule is drawn with <code>role="img"</code>, the sentence on
+      <code>aria-label</code> and on <code>title</code>; the <span class="mono">N more hidden</span> push is gone
+      (a comment stands where it was, naming the row).</td>
+    </tr>
+    <tr>
+      <td class="mono">README.md:1274</td>
+      <td>the <code>chartTopCount</code> row no longer promises a "more hidden" chip: it says the worktree capsule's
+      tooltip ends with the count held back.</td>
+    </tr>
+    <tr>
+      <td class="mono">test/row-chips.test.js:650</td>
+      <td>drives the SHIPPED <code>chipsHtml</code>, sliced out of board-scaffold.js, over four rows with a top of two:
+      no capsule contains "more hidden", one tree capsule comes back, its label is exactly
+      <span class="mono">4 worktrees</span>, its title ends with the fold clause, its aria-label equals its title, and
+      once the chart is asked for everything the clause leaves that same capsule.</td>
+    </tr>
+    <tr>
+      <td class="mono">test/worktree-count.test.js:123</td>
+      <td>the sentence itself: absent with no fold, present and LAST with 35 held of 10, singular for one, absent when
+      no top limit is set, and identical through the page's and the server's copy of the rule.</td>
+    </tr>
+    <tr>
+      <td class="mono">tools/verify-row-chips.mjs:1047</td>
+      <td>the row gate now holds the fold OPEN (the page's own <code>chartTopCount</code>, put back on the next turn)
+      and reads it back: no chip reports on the chart, the fold is real, the tree capsule's title ends with the count
+      and the rule, its accessible name is that same sentence on a <span class="mono">role=img</span> capsule, the
+      capsule's own number does not move, and the clause leaves the same capsule when every row is drawn.</td>
+    </tr>
+    <tr>
+      <td class="mono">tools/row-chips-read.mjs:149, 219</td>
+      <td>the gate's reading of a strip now carries each chip's role and accessible name, and the page's own held count
+      for the fold, read in the same turn as the chips.</td>
+    </tr>
+    <tr>
+      <td class="mono">tools/verify-chart-top-count.mjs:302-321, 358</td>
+      <td>the 26-row board: its two "more hidden" chip assertions became the capsule's tooltip and accessible name, at
+      rest and after the chart is asked for every row.</td>
+    </tr>
+  </table>
+
+  <h2>The sentence, before and after</h2>
+  <p>Read from the live board by the gate, on the same project (26 rows: the checkout and 25 trees), with the chart
+  drawing the top 10 and holding 16 back.</p>
+  <table>
+    <tr><th>surface</th><th>before (main 8857e39)</th><th>after (this branch)</th></tr>
+    <tr>
+      <td>the strip</td>
+      <td class="mono">26 worktrees | 16 more hidden | bar</td>
+      <td class="mono">26 worktrees | bar</td>
+    </tr>
+    <tr>
+      <td>the tree capsule's title</td>
+      <td class="mono">26 worktrees git worktree list reports for this project, its own checkout included; last read
+      2s ago; the number is the rows themselves, so a tree the panel removes or prunes leaves it on the same event that
+      takes its row</td>
+      <td class="mono">26 worktrees git worktree list reports for this project, its own checkout included; last read
+      2s ago; the number is the rows themselves, so a tree the panel removes or prunes leaves it on the same event that
+      takes its row; <b>16 worktrees below the top 10 - newest activity first, then by name; the arrow at the bottom of
+      the chart shows them in that same order</b></td>
+    </tr>
+    <tr>
+      <td>the tree capsule's accessible name</td>
+      <td class="mono">(none: the span carried no role and no aria-label)</td>
+      <td class="mono">the same sentence as the title, on <span class="mono">role="img"</span></td>
+    </tr>
+  </table>
+  <p>The words are the retired capsule's own, with its em dash written as a plain hyphen: the row asked for the fact
+  "in the same words the chip carries today", and this tree may not add U+2014 or U+2013.</p>
+
+  <h2>Pixels: the same project header, before and after</h2>
+  <p>Both captures are the first head line of the SAME sandbox board (<span class="mono">sandbox-repo</span>, 26 rows,
+  <span class="mono">chartTopCount</span> 10) at 1400x1100 in headless Chromium, from
+  <span class="mono">tools/verify-chart-top-count.mjs</span>. The "before" capture is main's own
+  <span class="mono">public/</span> and <span class="mono">server.js</span>, taken from a
+  <span class="mono">git archive main</span> copy, with one screenshot line added to that copy's harness and nothing
+  else touched; its run still passes <span class="mono">a chip on the project says how many are held back: 26 worktrees
+  | 16 more hidden | ...</span>.</p>
+  <img src="before-header-fold.png" alt="main's project header: 26 worktrees and 16 more hidden">
+  <p class="cap">BEFORE (main 8857e39): <span class="mono">26 worktrees</span> and <span class="mono">16 more
+  hidden</span> - two capsules, and the second one is about the chart.</p>
+  <img src="after-header-fold.png" alt="this branch's project header: 26 worktrees, no more-hidden chip">
+  <p class="cap">AFTER (this branch): <span class="mono">26 worktrees</span> alone. The 16 held rows are on this
+  capsule's tooltip and its accessible name, shown verbatim in the table above - a <code>title</code> is drawn by the
+  browser's chrome, not by the page, so no page screenshot can contain it.</p>
+
+  <h2>Evidence</h2>
+  <h3>The row gate, on a board whose chart really holds rows back</h3>
+  <pre>PASS  with its chart holding rows back, the project draws NO chip that reports on the chart: ["4 worktrees", "the bar is each count's share of the 5 counted rows; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict"]
+PASS  ...and the fold under test is real: the chart is holding rows back: 2 held
+PASS  ...the tree capsule's tooltip ends with that count and the rule, in the words the retired chip used: 4 worktrees git worktree list reports for this project, its own checkout included; last read 0s ago; the number is the rows themselves, so a tree the panel removes or prunes leaves it on the same event that takes its row; 2 worktrees below the top 2 - newest activity first, then by name; the arrow at the bottom of the chart shows them in that same order
+PASS  ...and its accessible name is that same sentence, on a role=img capsule, so a screen reader gets the count too: {"role":"img","ariaIsTitle":true}
+PASS  ...the capsule's own number is unchanged by the fold: 4 worktrees vs 4 worktrees
+PASS  ...and asking the chart for everything takes the clause off the same capsule: 4 worktrees git worktree list reports for this project, its own checkout included; last read 0s ago; the number is the rows themselves, so a tree the panel removes or prunes leaves it on the same event that takes its row
+
+-- 178 checks, 0 failed
+      screenshots: .shots (chips-14-fold-in-the-tree-capsule-1440.png is the strip with the fold open)</pre>
+  <h3>The 26-row board's chip phase, before and after</h3>
+  <pre>BEFORE (main 8857e39): PASS  a chip on the project says how many are held back: 26 worktrees | 16 more hidden | the bar is each count's share of the 25 counted rows, 25 still classifying; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict
+
+AFTER (this branch):
+PASS  no chip in the strip reports on the chart: there is no '16 more hidden' capsule: 26 worktrees | the bar is each count's share of the 25 counted rows, 25 still classifying; a dirty tree is also counted under its verdict, and a pending row is its own share rather than any verdict
+PASS  the tree capsule's tooltip ends with the 16 rows the fold is holding back, and the rule they are in: 26 worktrees git worktree list reports for this project, its own checkout included; last read 2s ago; the number is the rows themselves, so a tree the panel removes or prunes leaves it on the same event that takes its row; 16 worktrees below the top 10 - newest activity first, then by name; the arrow at the bottom of the chart shows them in that same order
+PASS  ...and its accessible name is that same sentence, on a role=img capsule a screen reader announces: {"role":"img","ariaIsTitle":true}</pre>
+  <h3>Unit</h3>
+  <pre>test/row-chips.test.js          20 tests, 20 pass   (includes the driven chipsHtml case at :650)
+test/worktree-count.test.js      9 tests,  9 pass   (includes the sentence case at :123)
+
+npm run test:changed  ->  125 file(s), 1 batch, 527.6s, exit 1: 1189 pass, 2 fail.
+  Both failing files fail IDENTICALLY on a git archive of main 8857e39, alone: test/project-open-route.test.js
+  ("its row is on the board") and test/refresh-row-route.test.js ("the snapshot carries them too"). Filed as bug
+  #3; neither names a file this row touches.</pre>
+
+  <h2>The label: 26 of the top 10? No - the number stays "26 worktrees"</h2>
+  <p>The row left the <span class="mono">47 of 82</span> label optional and named the tooltip the safe half. This
+  landing took the safe half and left the label alone, for three reasons:</p>
+  <ul>
+    <li>The capsule's number is the project's trees on disk (row 1457's rule, <span class="mono">git worktree list</span>
+    with the checkout included). Three other surfaces on the same row state that same number - the bar's denominator,
+    the bar's own sentence, and the server's <span class="mono">worktreeCount</span> - and a label reading
+    <span class="mono">26 of 82</span> would disagree with all three.</li>
+    <li>The second number would be the chart's fold, which is exactly what the reader called clutter: a fact about the
+    CHART, in the one place that reports on the PROJECT.</li>
+    <li>"of 82" has no noun. 82 is neither trees on disk nor trees in the chart's order once container rows and the
+    orphan group are in it; a reader comparing it with <span class="mono">git worktree list</span> would be comparing
+    two different things. The tooltip can say which number is which, and at a glance the strip cannot.</li>
+  </ul>
+  <p>What the strip does guarantee now: a project whose chart is holding trees back cannot read a bare count without
+  the fold stated on that capsule, in the pointer's tooltip and in the screen reader's name.</p>
+
+  <h2>What this does not do</h2>
+  <p class="note">The 26-row board's gate (<span class="mono">tools/verify-chart-top-count.mjs</span>) is RED at its
+  click phase, <b>on main too and before this change</b>: after the arrow is pressed it waits for 26 painted rows and
+  the chart is now a virtual window, so the measurement landed on 24 of 26 (<span class="mono">tr.row</span> plus
+  <span class="mono">tr.row-window-gap</span> rows). Re-measured from the same sandbox: a real mouse press at the
+  arrow's centre sets <span class="mono">state.showOldProjects</span> and draws a window of 24 rows, so the page is
+  right and the gate's expectation is stale. The phases BEFORE it - including every chip assertion this row changed -
+  pass. The mismatch is filed as a bug against this project rather than fixed here, because making that gate
+  window-aware is its own row.</p>
+  <p>Nothing else on the strip moved: the container and stale capsules, the violet panels chip, the attention chip and
+  the coloured bar are untouched, and the bar is still the group's last element (row 1148). The bar's denominator and
+  its five counts are the same numbers as before, because <code>read()</code>'s label and <code>worktrees</code> did
+  not change.</p>
+</main>
+</body>
+</html>
