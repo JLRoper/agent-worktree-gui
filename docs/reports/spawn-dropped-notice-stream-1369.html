@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>spawn-dropped: the notice stream, before and after (row 1369)</title>
+<style>
+:root { color-scheme: dark }
+body { background:#12151b; color:#d7dce5; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; margin:0; padding:32px 40px 80px }
+h1 { font-size:24px; margin:0 0 4px } h2 { font-size:17px; margin:34px 0 10px; color:#9ecbff }
+.sub { color:#8b95a7; font-size:13px; margin-bottom:22px }
+table { border-collapse:collapse; width:100%; margin:10px 0 6px }
+th,td { border:1px solid #2a3140; padding:8px 10px; vertical-align:top; text-align:left; font-size:13.5px }
+th { background:#1a1f28; width:22%; color:#c9d3e2 }
+.before { border-left:3px solid #b4543f } .after { border-left:3px solid #3f8f5f }
+pre { background:#0d1015; border:1px solid #232a36; border-radius:6px; padding:14px 16px; overflow-x:auto; font:12.5px/1.5 Consolas,monospace; color:#c6cedb; white-space:pre-wrap }
+code { font:12.5px Consolas,monospace; color:#ffd479 }
+.note { background:#161b23; border:1px solid #2a3140; border-radius:6px; padding:12px 16px; font-size:13.5px; color:#aab4c4 }
+.ok { color:#7fd18f } .bad { color:#e08a78 }
+footer { margin-top:40px; color:#6f7a8c; font-size:12px }
+</style></head><body>
+<h1>spawn-dropped: the notice stream, before and after</h1>
+<div class="sub">queue row 1369 &middot; measured 2026-12-21 on version 3.43.14 &middot; before = origin/main ae377e60 &middot; after = this tree at 86f2cbd6 &middot; agent-worktree-gui</div>
+
+<h2>What was measured</h2>
+<p>Two <code>[spawn-dropped]</code> notices arrived for turns c30ee229 and e945f8de, each saying no job existed for the
+tree its AS phrase named. Both cuts had started: job <code>b481fc78</code> on thread
+<code>wtgui-read-queue-row-1364-in-full-23c65b</code> ran 1h13m and PR 1466 is MERGED at b9fb9911, and job
+<code>89d2bad7</code> on <code>wtgui-read-queue-row-1358-in-full-d1db71</code> ran 1h12m and PR 1465 is MERGED at c5d580e7.
+Both jobs were in the store, done. The store the notice read was a copy of the board's state root that did not carry
+them, and the detector asked that copy four questions about jobs and none about the row the line answered.</p>
+<p>The instruction those notices carried was <em>write the corrected line in your next reply</em>, against rows 1364 and
+1358, both <code>done</code> and merged. Following it would have put a second worker on finished work.</p>
+
+<h2>How the stream was read</h2>
+<p>One script, run twice with the same inputs: <code>node notice-stream.mjs &lt;tree root&gt;</code>. Every function it
+calls is the tree's own - <code>reconcileEntry</code> for the verdict, <code>spawnDroppedText</code> for the sentence,
+<code>rowIsClosed</code> and <code>rowCutOfLine</code> for the row's record - so the only difference between the two runs
+is the tree. The two wake doors that live on the Assistant class are modelled as the read each makes plus the early
+return it takes, because the class needs a whole panel to construct; the script prints which of the three readers the
+tree even has. The before run was taken from <code>git archive origin/main</code>, never a worktree.</p>
+
+<h2>The four cases, before and after</h2>
+<table>
+<tr><th>case</th><th class="before">before (origin/main)</th><th class="after">after (this tree)</th></tr>
+<tr><th>A. a cut that DID start, store copy lost the job</th><td>MISSING: &#x27;no job exists for the tree AS offPaneDrawsRows this line cut (the store was read 12 times ...)&#x27; then a notice ending &#x27;Write the corrected line in your next reply for row #1364&#x27;</td><td>applied: &#x27;row #1364 records the cut into ...offPaneDrawsRows at 2026-12-21T22:41:42.000Z on wtgui-read-queue-row-1364-in-full-23c65b&#x27;, no notice</td></tr>
+<tr><th>B. the inverse: a line whose cut truly failed</th><td>MISSING, notice with the re-issue sentence</td><td>MISSING, the same notice: the inverse case is still reported</td></tr>
+<tr><th>C. a row that already reads done</th><td>MISSING, notice, &#x27;the row was offered for re-issue: YES&#x27;</td><td>MISSING verdict, &#x27;no notice&#x27;, &#x27;the row was offered for re-issue: no&#x27;</td></tr>
+<tr><th>D. a reason that names a live job</th><td>ends &#x27;Write the corrected line in your next reply for row #1366&#x27; (and still claims the window closed on nothing)</td><td>ends &#x27;nothing is owed to this line: job 2ff3cdf9 ... is live, so do not write it again for row #1366 - wait for it, or steer it.&#x27;, and the read-back claim is gone</td></tr>
+</table>
+
+<h2>Before: the notice stream origin/main produced</h2>
+<pre>tree: C:/Users/roper/AppData/Local/Temp/wag/20be03ea/main
+row guard present: false; row receipt present: false; live-job reader present: false
+
+A. row 1364, line &#x27;SPAWN AS offPaneDrawsRows&#x27;, job b481fc78 ran 1h13m and PR 1466 is MERGED
+  verdict: MISSING - no job exists for the tree AS offPaneDrawsRows this line cut (the store was read 12 times over the 6-minute cut window, and it holds nothing)
+  notice:
+    turn turn-c30ee229: your SPAWN line was not carried out, so nothing was started: &quot;SPAWN AS offPaneDrawsRows&quot;
+    why: no job exists for the tree AS offPaneDrawsRows this line cut (the store was read 12 times over the 6-minute cut window, and it holds nothing)
+    the fix: the panel read the line and the store does not hold what it asked for: write the line again, or correct the field the reason names
+    the check: the job store was read 12 times over the 6-minute cut window, and the window is closed with nothing behind this line - a line whose cut is merely slow is not reported
+    the line answers row #1364.
+    Write the corrected line in your next reply for row #1364, and do not tell the reader this one happened.
+
+B. row 1371, line &#x27;SPAWN AS treeThatNeverCut&#x27;, the store holds no run and the row records no cut
+  verdict: MISSING
+  notice:
+    turn turn-inverse: your SPAWN line was not carried out, so nothing was started: &quot;SPAWN AS treeThatNeverCut&quot;
+    why: no job exists for the tree AS treeThatNeverCut this line cut (the store was read 12 times over the 6-minute cut window, and it holds nothing)
+    the fix: the panel read the line and the store does not hold what it asked for: write the line again, or correct the field the reason names
+    the check: the job store was read 12 times over the 6-minute cut window, and the window is closed with nothing behind this line - a line whose cut is merely slow is not reported
+    the line answers row #1371.
+    Write the corrected line in your next reply for row #1371, and do not tell the reader this one happened.
+
+C. row 1364 reads done, and the store holds nothing: is the author asked to write the line again?
+  verdict: MISSING
+  notice:
+    turn turn-closed: your SPAWN line was not carried out, so nothing was started: &quot;SPAWN AS offPaneDrawsRows&quot;
+    why: no job exists for the tree AS offPaneDrawsRows this line cut (the store was read 12 times over the 6-minute cut window, and it holds nothing)
+    the fix: the panel read the line and the store does not hold what it asked for: write the line again, or correct the field the reason names
+    the check: the job store was read 12 times over the 6-minute cut window, and the window is closed with nothing behind this line - a line whose cut is merely slow is not reported
+    the line answers row #1364.
+    Write the corrected line in your next reply for row #1364, and do not tell the reader this one happened.
+  the row was offered for re-issue: YES
+
+D. row 1366 refused because &#x27;task #1366 already has a live run (job 2ff3cdf9 on thread ..., running)&#x27;
+  notice:
+    turn turn-live: your SPAWN line was not carried out, so nothing was started: &quot;SPAWN AS offPaneDrawsRows&quot;
+    why: task #1366 already has a live run (job 2ff3cdf9 on thread wtgui-read-queue-row-1366-in-full-1a2b3c, running)
+    the fix: the line was refused with the reason above: write the corrected line in your next reply
+    the check: the job store was read 12 times over the 6-minute cut window, and the window is closed with nothing behind this line - a line whose cut is merely slow is not reported
+    the line answers row #1366.
+    Write the corrected line in your next reply for row #1366, and do not tell the reader this one happened.
+  ends by asking for the corrected line: YES
+</pre>
+
+<h2>After: the same inputs, this tree</h2>
+<pre>tree: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_1732_KEY-741984_dropDetectorTruth
+row guard present: true; row receipt present: true; live-job reader present: true
+
+A. row 1364, line &#x27;SPAWN AS offPaneDrawsRows&#x27;, job b481fc78 ran 1h13m and PR 1466 is MERGED
+  verdict: applied - row #1364 records the cut into C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_1400_KEY-741984_offPaneDrawsRows at 2026-12-21T22:41:42.000Z on wtgui-read-queue-row-1364-in-full-23c65b
+  the cut it names: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_1400_KEY-741984_offPaneDrawsRows on wtgui-read-queue-row-1364-in-full-23c65b
+  notice:
+    (no notice)
+
+B. row 1371, line &#x27;SPAWN AS treeThatNeverCut&#x27;, the store holds no run and the row records no cut
+  verdict: MISSING
+  notice:
+    turn turn-inverse: your SPAWN line was not carried out, so nothing was started: &quot;SPAWN AS treeThatNeverCut&quot;
+    why: no job exists for the tree AS treeThatNeverCut this line cut (the store was read 12 times over the 6-minute cut window, and it holds nothing)
+    the fix: the panel read the line and the store does not hold what it asked for: write the line again, or correct the field the reason names
+    the check: the job store was read 12 times over the 6-minute cut window, and the window is closed with nothing behind this line - a line whose cut is merely slow is not reported
+    the line answers row #1371.
+    Write the corrected line in your next reply for row #1371, and do not tell the reader this one happened.
+
+C. row 1364 reads done, and the store holds nothing: is the author asked to write the line again?
+  verdict: MISSING
+  notice:
+    (no notice)
+  the row was offered for re-issue: no
+
+D. row 1366 refused because &#x27;task #1366 already has a live run (job 2ff3cdf9 on thread ..., running)&#x27;
+  notice:
+    turn turn-live: your SPAWN line was not carried out, so nothing was started: &quot;SPAWN AS offPaneDrawsRows&quot;
+    why: task #1366 already has a live run (job 2ff3cdf9 on thread wtgui-read-queue-row-1366-in-full-1a2b3c, running)
+    the fix: wait for job 2ff3cdf9 on thread wtgui-read-queue-row-1366-in-full-1a2b3c to end, or steer it - writing the line again would put a second worker on the same files
+    the line answers row #1366.
+    nothing is owed to this line: job 2ff3cdf9 on thread wtgui-read-queue-row-1366-in-full-1a2b3c is live, so do not write it again for row #1366 - wait for it, or steer it.
+  ends by asking for the corrected line: no
+</pre>
+
+<h2>What changed, by file</h2>
+<table>
+<tr><th>file:line</th><th>the change</th></tr>
+<tr><td><code>lib/spawn-check.js:1291</code> <code>cutRunOfSpawn</code></td><td>takes <code>rowTree</code> and <code>rowThreads</code> and asks them before the tree, the AS phrase or the branch: the row's assigned tree and its threads are what the panel wrote at the cut, and they survive a store copy that lost the job.</td></tr>
+<tr><td><code>lib/spawn-check.js:1378</code> <code>rowCutOfLine</code></td><td>the cut a row records for a line: tree, branch, thread, run id and its clock, refused when the receipt predates the line (<code>LINE_CUT_GRACE_MS</code>).</td></tr>
+<tr><td><code>lib/spawn-check.js:1403</code> <code>rowIsClosed</code></td><td>the one closed-row predicate: <code>done</code>. Read by both wake doors, the MISSING card and the digest, so the guard cannot be bypassed by a second caller.</td></tr>
+<tr><td><code>lib/spawn-check.js:284</code> <code>rowRefusal</code></td><td>only two OPEN rows are ambiguous, and the asking queue's open row is the one the line means (lib/assistant.js:1924); a done row in another queue is named as history and no longer printed as a contender.</td></tr>
+<tr><td><code>lib/spawn-check.js:1435</code> <code>refusalAnswersRow</code>, <code>:1475</code> <code>refusedRunOfSpawn</code></td><td>a refusal that names another row is not this line's, and a refusal from another shift is not replayed as current.</td></tr>
+<tr><td><code>lib/assistant/command-audit.js:473</code> <code>reconcileSpawn</code></td><td>reads the row before the job store, answers applied on the row's receipt, and stops holding a closed row's cut window open.</td></tr>
+<tr><td><code>lib/assistant/apply.js:503</code>, <code>:567</code></td><td>the wake door and the MISSING card stand down on a closed row, each journalling <code>spawn-dropped-settled</code> so the stand-down is visible.</td></tr>
+<tr><td><code>lib/assistant.js:1618</code> <code>wakeDroppedSpawn</code></td><td>the same guard at the door every road enters, before the sentence is composed.</td></tr>
+<tr><td><code>lib/assistant/briefing.js:323</code></td><td>the digest does not list a closed row's line among the SPAWN lines an author is expected to repair, and reads the row the same way the doors do - the parsed field, then the bytes of the line.</td></tr>
+<tr><td><code>lib/spawn-dropped.js:73</code> <code>liveJobInReason</code>, <code>:106</code> <code>spawnDroppedText</code></td><td>a reason that names a live job replaces the re-issue instruction with wait-or-steer, and drops the read-back line that said the window closed on nothing - a live job is the evidence against it.</td></tr>
+</table>
+
+<h2>The tests that pin it</h2>
+<p><code>test/spawn-drop-row-record.test.js</code> (8 tests) carries the cases above one by one, including the
+structural one: a row already done cannot be re-issued through the door even when the audit still says MISSING. The
+targeted set for this change was <code>test/spawn-drop-row-record.test.js</code>,
+<code>test/spawn-check.test.js</code>, <code>test/spawn-canary.test.js</code> and
+<code>test/run-refusal-402.test.js</code>.</p>
+
+<div class="note">The cross-queue case the reader sent by steer is inside this change rather than a follow-up: <code>rowRefusal</code> (lib/spawn-check.js:284) counts only OPEN rows as contenders, and the cut passes the asking queue's open row as the one the line means (lib/assistant.js:1924). Two OPEN rows are still an ambiguity, which is the refusal a cut should give.</div>
+
+<footer>Frozen at version 3.43.14, tree branch 20261221_1732_KEY-741984_dropDetectorTruth at 86f2cbd6. A later main is a
+new measurement, not an edit to this page.</footer>
+</body></html>
