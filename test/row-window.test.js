@@ -263,7 +263,7 @@ function makeDoc() {
 // Every table is a real `table > thead + tbody` (the guard in the plan reads the header's box, and the page's tables
 // all have one). The rows hang in the tbody; `theadAt` moves the header's own box, which is how a test can put a
 // header on screen while the tbody's measured box is somewhere else - the reader's blank-table shape.
-function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"], pane = null, theadAt = null } = {}) {
+function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"], pane = null, theadAt = null, observers = false } = {}) {
   const doc = makeDoc();
   doc.window.scrollY = scrollY;
   const state = {
@@ -356,6 +356,32 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"], pa
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
+  // The two observers a real page has and a bare vm does not (queue row 1438). A test that wants the trigger installs
+  // them; a test that does not leaves them out, and the module must load and plan without either.
+  let io = null;
+  let ro = null;
+  if (observers) {
+    ctx.IntersectionObserver = class {
+      constructor(cb) {
+        this.cb = cb;
+        this.targets = new Set();
+        io = this;
+      }
+      observe(el) { this.targets.add(el); }
+      unobserve(el) { this.targets.delete(el); }
+      disconnect() { this.targets.clear(); }
+    };
+    ctx.ResizeObserver = class {
+      constructor(cb) {
+        this.cb = cb;
+        this.targets = new Set();
+        ro = this;
+      }
+      observe(el) { this.targets.add(el); }
+      unobserve(el) { this.targets.delete(el); }
+      disconnect() { this.targets.clear(); }
+    };
+  }
   // The one shipped helper the reconciler calls to move nodes, sliced out of the file that carries it.
   const jobLine = readSource("public/board/job-line.js");
   const placeStart = jobLine.indexOf("function placeInOrder(");
@@ -384,6 +410,8 @@ function harness({ rows = 400, docTop = 0, scrollY = 0, projects = ["alpha"], pa
     tbodyOf: (project) => tbodyByProject.get(project) || null,
     frames,
     frame,
+    io: () => io,
+    ro: () => ro,
   };
 }
 
@@ -786,4 +814,82 @@ test("a card wrapper as tall as its own table is not a scrollport, so the page s
   const plan = h.ctx.rowWindowPlan("alpha", h.keys);
   assert.equal(h.ctx.rowWindowPort(h.tbody), null, "a box that does not overflow is not the rows' scrollport");
   assert.ok(plan.keys.length > 0 && plan.keys.length <= 44, `400 rows, ${plan.keys.length} drawn - the page's window, not the whole table`);
+});
+
+// ---- 5. the box that could not be measured (queue row 1438) -----------------------------------------------------
+// The reader reported the same blank table a third time with the rows in a pane: the plan wrote an empty slice and
+// nothing ever re-cut it. Three facts hold the defect: a box that cannot be measured is not a viewport, a scrollport
+// that answered from `display: none` is not the table's port for ever, and a snapshot of the boxes stops describing
+// the page the moment a paint has rebuilt a table. Each is red on the file the two earlier rows left.
+test("a table the page cannot measure is not planned into an empty slice, and the rows it had stay", () => {
+  const h = harness({ rows: 40 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const drawn = h.tbody.querySelectorAll("tr.row").length;
+  assert.ok(drawn > 0, `the first paint mounts its window (${drawn} rows)`);
+  // The card is folded / the pane is hidden / the section was just built and not laid out: the tbody measures zero.
+  h.tbody.rowHeight = 0;
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(plan.deferred, true, "a table with no box has no slice to cut");
+  assert.equal(plan.keys.length, 0, "and it offers no rows to build");
+  const changed = h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  assert.equal(changed, false, "the sweep writes nothing for it");
+  assert.equal(h.tbody.querySelectorAll("tr.row").length, drawn, "the rows it already had are still there, not replaced by a spacer standing for all of them");
+  assert.equal(h.tbody.querySelectorAll("tr.row-window-gap").length, 0, "and no spacer was written over them");
+});
+
+test("a pane that could not be measured is asked again, not answered with the page", () => {
+  // `display: none` answers clientHeight 0. The answer used to be cached for the life of the tbody, so the pane that
+  // came back was never the box the slice came from again.
+  const h = harness({ rows: 40, pane: { top: 100, height: 0, scrollTop: 0, overflow: 40 * HEIGHT } });
+  assert.equal(h.ctx.rowWindowPort(h.tbody), null, "a hidden pane is not a scrollport yet");
+  h.pane.clientHeight = 200;
+  h.pane.rowHeight = 200;
+  assert.equal(h.ctx.rowWindowPort(h.tbody), h.pane, "once it can be measured it is the rows' port - the answer was not kept");
+});
+
+test("a paint since the snapshot makes the frame measure the table again", () => {
+  // A scroll takes one reading of every box; a paint that lands before the frame rebuilds rows and moves every table
+  // below them, and the page can then put a table back under the reader (the panel's own anchor does exactly that).
+  // The frame must not slice the layout the reading described.
+  const h = harness({ rows: 400 });
+  h.tbody.docTop = 4000; // the table is four screens down the page
+  h.theadOf("alpha").docTop = 3976;
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  assert.equal(h.ctx.rowWindowEntry("alpha").end, 0, "no row of it is on screen");
+  h.ctx.scheduleRowWindowSweep({ read: true }); // the scroll's reading says the table is at 4000
+  assert.equal(h.frames.length, 1, "the scroll asked for one frame");
+  // The paint that lands in the gap writes its own book (still the empty slice), and then the page moves the table
+  // back to the top - no paint, no new reading: the snapshot is all the frame has, unless it refuses it.
+  h.ctx.setRowWindow("alpha", h.ctx.rowWindowPlan("alpha", h.keys), h.keys);
+  h.tbody.docTop = 0;
+  h.theadOf("alpha").docTop = -24;
+  h.frame();
+  const entry = h.ctx.rowWindowEntry("alpha");
+  assert.ok(entry.end > 0, `the frame measured the table where the page has it now (it drew ${entry.end} rows from a snapshot of a page 4000 px away)`);
+});
+
+test("a drawn table entering the viewport asks for a frame with no scroll and no resize", () => {
+  const h = harness({ rows: 40, observers: true });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const io = h.io();
+  assert.ok(io, "the page's observer is the module's, not the test's");
+  assert.equal(io.targets.has(h.tbody), true, "the drawn table's own box is watched");
+  io.cb([{ target: h.tbody, intersectionRatio: 0 }]); // seeds the node: it was off screen
+  h.frames.length = 0;
+  io.cb([{ target: h.tbody, intersectionRatio: 0.4 }]); // the board moved up under a fold: the table is on screen now
+  assert.equal(h.frames.length, 1, "the crossing asked for one frame");
+  h.frame();
+  assert.ok(h.tbody.querySelectorAll("tr.row").length > 0, "and the frame drew the table");
+});
+
+test("a re-shown pane drops the port answer and asks for a measuring frame", () => {
+  const h = harness({ rows: 40, observers: true, pane: { top: 100, height: 200, scrollTop: 0, overflow: 40 * HEIGHT } });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const ro = h.ro();
+  assert.ok(ro, "the scrollport is watched when it is the table's port");
+  assert.equal(ro.targets.has(h.pane), true, "the pane the rows live in is the observed box");
+  h.frames.length = 0;
+  ro.cb([]); // the pane was re-fitted / shown again
+  assert.equal(h.frames.length, 1, "the port's own size change asks for a frame");
+  assert.equal(h.frames.length > 0, true, "one frame, not a storm");
 });

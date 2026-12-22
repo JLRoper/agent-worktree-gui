@@ -82,6 +82,7 @@ function rowWindowDrawnKeys(project) {
 // A project that is folded away has no table to window: the entry goes with it, so a single-row repaint of that
 // project builds nothing and the reopened section paints its own window.
 function clearRowWindow(project) {
+  rowWindowUnwatch(project);
   if (rowWindows.has(project)) rowWindows.delete(project);
 }
 
@@ -117,28 +118,45 @@ function rowWindowRowH(project) {
 //
 // Cached per tbody (a rebuild makes a new one, so a repaint re-resolves once) and dropped on resize, because a rail
 // drag is what turns a card into a scroller without rebuilding its table.
+//
+// A PANE THAT COULD NOT BE MEASURED IS NOT AN ANSWER (queue row 1438). A scrollport that is `display: none` (a
+// folded folder's list, a pane inside a hidden tab) answers clientHeight 0, so it fails the test above and the walk
+// carries on to an outer scroller - or to the page. That answer used to be CACHED: nothing dropped the cache when the
+// pane was re-shown (only a window resize does that), so every later plan sliced a table that lives in a pane with
+// the PAGE's box, and the pane the reader scrolled was never the box the slice came from. A walk that met a scroller
+// it could not measure therefore keeps no answer at all, and the next plan asks again.
 let rowWindowPorts = new WeakMap();
 // A resize is the one thing that moves a row's height without touching its markup: every cached row measurement is
 // dropped with the resolved scrollport (queue row 1372).
 let rowWindowGeomGen = 0;
+// How many paints have written a table's book. A snapshot of the boxes taken in a scroll event describes the layout
+// the frame will slice only while no paint has rebuilt a table since: a paint changes every row's markup and height
+// and can move every table below it, so the frame refuses a snapshot from an older generation (queue row 1438).
+let rowWindowPaintGen = 0;
 
 function rowWindowPort(tbody) {
   if (!tbody) return null;
   if (rowWindowPorts.has(tbody)) return rowWindowPorts.get(tbody);
   const windowH = Number(window.innerHeight) || ROW_WINDOW_BAND_H;
   let port = null;
+  let hidden = false;
   let n = tbody.parentElement || null;
   while (n && n !== document.documentElement && n !== (document.body || null)) {
     const css = typeof getComputedStyle === "function" ? getComputedStyle(n) : null;
     const overflowY = css ? String(css.overflowY || "") : "";
     const h = Number(n.clientHeight) || 0;
-    if (/^(auto|scroll|overlay)$/.test(overflowY) && h > 0 && h < windowH && Number(n.scrollHeight) > h + 1) {
-      port = n;
-      break;
+    if (/^(auto|scroll|overlay)$/.test(overflowY)) {
+      if (h > 0 && h < windowH && Number(n.scrollHeight) > h + 1) {
+        port = n;
+        break;
+      }
+      // A scroller with no box at all cannot be judged: it is hidden or not laid out yet. Remember that the walk
+      // passed one, so a `null` answer here is not written down as this table's.
+      if (!(h > 0)) hidden = true;
     }
     n = n.parentElement || null;
   }
-  rowWindowPorts.set(tbody, port);
+  if (port || !hidden) rowWindowPorts.set(tbody, port);
   return port;
 }
 
@@ -190,14 +208,22 @@ function rowWindowMustKeep(key) {
 // height this table last measured.
 function setRowWindow(project, plan, keys) {
   const prev = rowWindows.get(project) || null;
+  const deferred = Boolean(plan && plan.deferred);
+  // A paint rebuilds rows and can move every table below them, so it is also the line after which a snapshot of the
+  // boxes taken before it describes a layout nobody is looking at (queue row 1438).
+  rowWindowPaintGen += 1;
   rowWindows.set(project, {
     sig: (prev && prev.sig) || "",
     keys: Array.isArray(keys) ? keys : plan.drawn,
     drawn: plan.drawn,
-    start: plan.start,
-    end: plan.end,
+    // A deferred plan has no slice of its own: the table kept the window it had (nothing was drawn, nothing left),
+    // and the order is what the next sweep needs to cut one when the box can be measured.
+    start: deferred && prev ? prev.start : plan.start,
+    end: deferred && prev ? prev.end : plan.end,
     rowH: (prev && prev.rowH) || 0,
+    deferred,
   });
+  rowWindowWatch(project);
 }
 
 // Everything the frame needs to draw one project's table: the keys it may build, the slice of them the band covers,
@@ -214,7 +240,7 @@ function setRowWindow(project, plan, keys) {
 // `band`: a sweep takes both in one reading before its frame (rowWindowReadNow) and hands them down together, so the
 // plan below reads no layout at all. It is used only with the band it came with - a band that does not carry this
 // table's scrollport means the snapshot was taken for a different box, and half a snapshot is worse than a read.
-function rowWindowPlan(project, keys, band = null, bodyTop = null) {
+function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null) {
   const list = Array.isArray(keys) ? keys : [];
   const drawable = [];
   // ONE PASS FOR THE WHOLE TABLE (queue row 1395). The drawable filter is the page's one answer per row
@@ -243,10 +269,25 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null) {
   // read is a layout flush, so the one thing this function must never do is take it after a frame has written to the
   // DOM - which is why the scroll path reads it in the event, not in the sweep's callback (queue row 1385).
   const handedTop = handed && typeof bodyTop === "number" && Number.isFinite(bodyTop) ? bodyTop : null;
+  const handedH = handed && typeof bodyH === "number" && Number.isFinite(bodyH) ? bodyH : null;
   let top = handedTop;
-  if (top === null) {
+  let height = handedH;
+  if (top === null || height === null) {
     const rect = tbody && typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
-    top = rect ? Number(rect.top) || 0 : 0;
+    if (top === null) top = rect ? Number(rect.top) || 0 : 0;
+    if (height === null) height = rect ? Number(rect.height) || 0 : 0;
+  }
+  // A TABLE THAT HAS ROWS BUT NO BOX HAS NO WINDOW (queue row 1438). A tbody whose own rect measures zero WHILE IT
+  // STILL HOLDS ROWS is not laid out: the section is `display: none`, the folder's list is folded, the pane is hidden,
+  // or the node was just built and the document has not laid it out yet. (An EMPTY tbody also measures zero and is
+  // not this case - it is the state this plan is about to fill.) Its rect says nothing about where its rows are, so a
+  // slice cut from it is a slice for a viewport nobody is looking at; the plan refuses to cut one and says so. The
+  // book keeps the order (a later sweep re-plans from it) and the DOM is left exactly as it was, because the
+  // alternative - writing the empty slice - is the reader's blank table: a header, a spacer standing for every row,
+  // and nothing that ever redraws.
+  const holdsRows = tbody && typeof tbody.querySelector === "function" ? Boolean(tbody.querySelector("tr.row")) : false;
+  if (drawable.length && holdsRows && !(Number(height) > 0)) {
+    return { total: drawable.length, drawn: drawable, start: 0, end: 0, keys: [], rowH, above: 0, below: 0, deferred: true };
   }
   const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop: top, band: windowBand, overscan: ROW_WINDOW_OVERSCAN });
   // The rows in use are kept while they are anywhere near the band: one index of reach is a screenful, and a reader
@@ -443,9 +484,10 @@ function rowWindowHides(project, key) {
 // reader's rank (reorder) owns the visible order, so a scroll only puts the newly reached rows where the list says
 // they belong. Every row that is in both windows keeps its node, and the answer says whether anything on the table
 // moved at all - a scroll inside the overscan's slack costs one comparison per key and no write.
-function applyRowWindow(project, { keys = null, force = false, band = null, bodyTop = null, fromScroll = false } = {}) {
+function applyRowWindow(project, { keys = null, force = false, band = null, bodyTop = null, bodyH = null, fromScroll = false } = {}) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) {
+    rowWindowUnwatch(project);
     rowWindows.delete(project);
     return false;
   }
@@ -453,7 +495,22 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
   const prev = rowWindows.get(project) || null;
   const list = Array.isArray(keys) ? keys : prev && Array.isArray(prev.keys) ? prev.keys : null;
   if (!list) return false;
-  const plan = rowWindowPlan(project, list, band, bodyTop);
+  const plan = rowWindowPlan(project, list, band, bodyTop, bodyH);
+  // No box, no slice (queue row 1438): the table keeps the window it had and the book keeps the order, so the sweep a
+  // re-shown pane asks for can cut one. Writing the empty plan here is the blank table the reader reported.
+  if (plan.deferred) {
+    rowWindows.set(project, {
+      keys: list,
+      drawn: plan.drawn,
+      start: prev ? prev.start : 0,
+      end: prev ? prev.end : 0,
+      rowH: prev ? prev.rowH || 0 : 0,
+      sig: prev ? prev.sig || "" : "",
+      deferred: true,
+    });
+    rowWindowWatch(project);
+    return false;
+  }
   const unchanged = Boolean(
     prev && prev.keys === list && prev.start === plan.start && prev.end === plan.end && prev.drawn && prev.drawn.length === plan.drawn.length,
   );
@@ -462,6 +519,9 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
   // The row-height cache travels with the table's own book: the tbody is rebuilt on every repaint, so a signature
   // stamped on the NODE would be thrown away with it (queue row 1372).
   rowWindows.set(project, { keys: list, drawn: plan.drawn, start: plan.start, end: plan.end, rowH: prev ? prev.rowH || 0 : 0, sig: prev ? prev.sig || "" : "" });
+  // The table is on the page with a slice of its own, so its own box is watched from here on (queue row 1438): the
+  // frame that follows a crossing is the one that re-plans it when it moves without a scroll.
+  rowWindowWatch(project);
   if (unchanged && !force) return false;
 
   // Out with the rows the window no longer draws. A row the reader is using is always inside `plan.keys`
@@ -571,7 +631,10 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
 let rowWindowReading = null;
 
 // One reading of every drawn table's box, plus one band per scrollport. The band is read once per port (two tables in
-// one pane share it); the table's own top is read per table because that is what differs.
+// one pane share it); the table's own top is read per table because that is what differs. The reading carries the
+// paint generation it was taken under: a paint that lands before the frame has rebuilt rows and may have moved every
+// table below them, so the frame refuses a reading from an older generation and measures the boxes itself (queue row
+// 1438 - the plan that painted the reader's blank table was cut from a snapshot of a layout the page had left).
 function rowWindowReadNow() {
   const read = new Map();
   const bands = new Map();
@@ -585,9 +648,9 @@ function rowWindowReadNow() {
       bands.set(port, band);
     }
     const rect = typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
-    read.set(tbody, { band, bodyTop: rect ? Number(rect.top) || 0 : 0 });
+    read.set(tbody, { band, bodyTop: rect ? Number(rect.top) || 0 : 0, bodyH: rect ? Number(rect.height) || 0 : 0 });
   }
-  return read;
+  return { gen: rowWindowPaintGen, read };
 }
 
 let rowWindowFrame = 0;
@@ -612,7 +675,9 @@ function scheduleRowWindowSweep({ measure = false, read = false } = {}) {
     rowWindowFrame = 0;
     const measured = rowWindowFrameMeasured;
     rowWindowFrameMeasured = false;
-    const reading = rowWindowReading;
+    // A snapshot from before the last paint describes a layout the page has left (queue row 1438): drop it and let the
+    // plan read its own boxes, which is the one thing this frame must do rather than slice the wrong viewport.
+    const reading = rowWindowReading && rowWindowReading.gen === rowWindowPaintGen ? rowWindowReading.read : null;
     rowWindowReading = null;
     const bands = new Map();
     for (const project of [...rowWindows.keys()]) {
@@ -624,7 +689,7 @@ function scheduleRowWindowSweep({ measure = false, read = false } = {}) {
         band = rowWindowBand(port);
         bands.set(port, band);
       }
-      applyRowWindow(project, { band, bodyTop: known ? known.bodyTop : null, fromScroll: !measured });
+      applyRowWindow(project, { band, bodyTop: known ? known.bodyTop : null, bodyH: known ? known.bodyH : null, fromScroll: !measured });
     }
   });
 }
@@ -635,6 +700,86 @@ function onRowWindowResize() {
   rowWindowPorts = new WeakMap();
   rowWindowGeomGen += 1;
   scheduleRowWindowSweep({ measure: true });
+}
+
+// ---- THE BOXES THEMSELVES ARE A TRIGGER (queue row 1438) ------------------------------------------------------
+// The sweep used to be asked for by a scroll and by a window resize, and by nothing else. Every other way a drawn
+// table's box moves was invisible to it: the assistant rail opening or closing (it is a flex item beside main, so the
+// board narrows by up to 480 px and every card re-flows), the 140 ms column re-fit that follows, a folder's list being
+// unfolded, a section appearing, a card folded above a table. Each moves rows against the reader's viewport with no
+// scroll event and no window resize, and the slice stayed the one the old position drew - the reader's header-over-
+// nothing table, which a reload fixed because a reload plans again.
+//
+// Two observers answer the question the events could not: did any drawn table's own box move against the viewport?
+// An intersection change is exactly "a table entered or left what the reader can see" (and "a pane that was hidden is
+// showing again"), and a scrollport's own size change is "the pane the rows live in was re-fitted or re-shown". Both
+// schedule the same frame a scroll does, with no reading: the event is not a scroll, so no snapshot describes this
+// frame and the plan measures the boxes itself.
+let rowWindowTableIo = null;
+let rowWindowPortRo = null;
+// project -> { tbody, port }: what this project's table is watched through, so a repaint unobserves the node it
+// replaced instead of leaving an observer holding every tbody the board has ever built.
+const rowWindowWatched = new Map();
+const rowWindowPortUse = new Map();
+
+function rowWindowWatch(project) {
+  if (typeof state === "undefined" || !state || !state.tbodyEls) return;
+  const tbody = state.tbodyEls.get(project) || null;
+  const port = tbody ? rowWindowPort(tbody) : null;
+  const prev = rowWindowWatched.get(project) || null;
+  if (prev && prev.tbody === tbody && prev.port === port) return;
+  rowWindowUnwatch(project);
+  rowWindowWatched.set(project, { tbody, port });
+  if (tbody && port !== undefined) {
+    if (typeof IntersectionObserver === "function") {
+      if (!rowWindowTableIo) {
+        rowWindowTableIo = new IntersectionObserver((entries) => {
+          let crossed = false;
+          for (const e of entries) {
+            const is = Number(e.intersectionRatio) > 0;
+            // The first report seeds the node's state; only a CHANGE is a table entering or leaving.
+            if (e.target._rowWindowIn === undefined) {
+              e.target._rowWindowIn = is;
+              continue;
+            }
+            if (is === e.target._rowWindowIn) continue;
+            e.target._rowWindowIn = is;
+            crossed = true;
+          }
+          if (crossed) scheduleRowWindowSweep();
+        }, { threshold: [0] });
+      }
+      rowWindowTableIo.observe(tbody);
+    }
+    if (port && typeof ResizeObserver === "function") {
+      if (!rowWindowPortRo) {
+        rowWindowPortRo = new ResizeObserver(() => {
+          // The pane was shown, folded or re-fitted: the port a table resolved may not be the box it lives in now, and
+          // at a new width its rows are a different height, so the cache and the measurement both go.
+          rowWindowPorts = new WeakMap();
+          rowWindowGeomGen += 1;
+          scheduleRowWindowSweep({ measure: true });
+        });
+      }
+      const use = (rowWindowPortUse.get(port) || 0) + 1;
+      if (use === 1) rowWindowPortRo.observe(port);
+      rowWindowPortUse.set(port, use);
+    }
+  }
+}
+
+function rowWindowUnwatch(project) {
+  const prev = rowWindowWatched.get(project) || null;
+  if (!prev) return;
+  rowWindowWatched.delete(project);
+  if (prev.tbody && rowWindowTableIo) rowWindowTableIo.unobserve(prev.tbody);
+  if (!prev.port) return;
+  const use = (rowWindowPortUse.get(prev.port) || 0) - 1;
+  if (use > 0) rowWindowPortUse.set(prev.port, use);
+  else {
+    rowWindowPortUse.delete(prev.port);
+    if (rowWindowPortRo) rowWindowPortRo.unobserve(prev.port);
+  }
 }
 
 if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
