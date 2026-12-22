@@ -88,10 +88,13 @@ together, and the test that reads <code>paintHeaderStatsPopover</code> is the on
 <p>The count is taken over the added lines of this branch against its base, with the diff and the counting in one
 command so a reader can re-run it against the landed commit:</p>
 <pre>node -e "const{execSync}=require('child_process');const d=execSync('git diff -U0 c9f37420..HEAD',{encoding:'utf8'});const a=d.split('\n').filter(l=>l.startsWith('+')&&!l.startsWith('+++'));const s=a.join('\n');console.log('added lines',a.length,'U+2014',(s.match(/\u2014/g)||[]).length,'U+2013',(s.match(/\u2013/g)||[]).length)"</pre>
-<p>Its answer on this branch:</p>
-<pre>added lines 141 U+2014 0 U+2013 0</pre>
-<p>Zero on both, and the count is over every added line the branch carries, the report included: this page had to be
-written with plain hyphens for the number to hold, which is the rule applied to itself rather than quoted at
+<p>Its answer on this branch, over the tip this pull request lands (the fix, the landing's own version bump, and this
+page):</p>
+<pre>added lines 145 U+2014 0 U+2013 0</pre>
+<p>The fix commit alone, <code>ab0d2afc</code>, reads 141 added lines with 0 and 0. The version bump the lander added on
+top, and the revision of this page that states the tip's own count, bring the branch to 145; none of those lines
+carries a dash either. Zero on both over every added line the branch carries, the report included: this page had to
+be written with plain hyphens for the number to hold, which is the rule applied to itself rather than quoted at
 it.</p>
 
 <h2>What was checked</h2>
@@ -129,10 +132,10 @@ definition. That is older CSS this row did not add and did not measure.</li>
 </ul>
 
 <h2>Landing</h2>
-<p>The branch <code>20261222_0817_KEY-741984_dashHyphenFix</code> carries one commit for this row. It lands through the
-repository's own <code>npm run land:pr</code>, which opens the pull request and merges it as the signed-in user; the
-row closes when that pull request reads MERGED and <code>origin/main</code> carries the three files. No push to
-<code>main</code> is made by hand.</p>
+<p>The branch <code>20261222_0817_KEY-741984_dashHyphenFix</code> carries one commit of its own for this row, plus the
+version bump the lander adds on top of it. It lands through the repository's own <code>npm run land:pr</code>, which
+merges the pull request as the signed-in user; the row closes when that pull request reads MERGED and
+<code>origin/main</code> carries the three files. No push to <code>main</code> is made by hand.</p>
 
 </body>
 </html>
