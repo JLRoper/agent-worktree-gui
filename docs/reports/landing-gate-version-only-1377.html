@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1377 - a version bump selected all 46 package.json readers, and the gate now reads what changed</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n{ text-align:right; white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:34px; border-top:1px solid var(--rule); padding-top:12px; }
+  .sha{ white-space:nowrap; font:12px ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1377 - a version bump selected all 46 package.json readers</h1>
+<p class="sub">Measured on the turnover branch <code>20261221_2314_KEY-741984_landingGateSelection</code>, cut from <code>origin/main</code> at <span class="sha">31b58aea</span>, tree version <b>3.43.25</b>. This page is frozen at that tree: a later main is a new report, not an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">957 s</b><span>the gate a four-file landing paid before this change (measured baseline)</span></div>
+  <div class="card"><b class="ok">7.4 s</b><span>the same gate on a version-only diff, end to end on this tree</span></div>
+  <div class="card"><b>46</b><span>test files whose text names package.json, at this tree</span></div>
+  <div class="card"><b class="ok">0</b><span>of them selected for a movement that only touches the version line</span></div>
+</div>
+
+<h2>What was wrong</h2>
+<p><code>tools/test-changed.mjs</code> selected a test when the test's own text names a changed path. That rule is the repo's real mapping: a file-reader test slices or imports the file it is about, so it spells the path out. The rule has no idea <em>what</em> changed inside the file, and <code>package.json</code> is the one path every landing carries, because every landing carries a version bump. So 46 test files that read package.json were selected for a movement none of them can observe, and the gate a landing pays was the 46-file cost plus the work it actually needed.</p>
+<p>Measured two ways on this host, the same turn:</p>
+<table>
+  <tr><th>set</th><th class="n">files</th><th class="n">wall</th><th class="n">s/file</th><th>where the number comes from</th></tr>
+  <tr><td>a four-file landing carrying a version bump</td><td class="n">46</td><td class="n">957 s</td><td class="n">20.8</td><td>the row's measured baseline, paid three times in one night</td></tr>
+  <tr><td>this row's own gate: the selector, its module and its test</td><td class="n">8</td><td class="n">144.2 s</td><td class="n">18.0</td><td>run this turn, 101 tests, exit 0</td></tr>
+</table>
+<p>The two rates agree within 14 percent, which is what makes the baseline believable: the version line alone was buying 46 test processes for a string no test reads.</p>
+
+<h2>The rule</h2>
+<p><code>tools/package-json-change.mjs</code> answers one question about one path: <em>is the version line the only movement?</em> Two bodies are the same change when they are equal once <code>version</code> is removed, key for key and value for value. That is a whole-object comparison, not a list of fields, on purpose: a key nobody has thought of yet is a real change here by default, and the only key this file can never excuse is the one it removes by name.</p>
+<p>The comparison runs against every state the diff carries, because a landing is judged before its commit: the body at the base (<code>git show &lt;merge-base&gt;:package.json</code>), the body at <code>HEAD</code>, the staged body, and the body on disk. All four must be the version alone. A committed scripts change that the working tree reverted, or a staged change the working tree does not show, is still a change that would land, so each state can refuse on its own.</p>
+<div class="note">
+  <p><b>The conservative default.</b> An unparseable previous body, an absent base, a missing state, a deleted file, a JSON array instead of an object: each of those keeps <code>package.json</code> in the set and selects exactly what it selected yesterday. A false negative here is a hole in the gate, so the rule only ever excuses what it can read on both sides.</p>
+</div>
+
+<h2>Proof one: a version-only bump selects nothing</h2>
+<p>Run against real history in the tree itself, so no file was edited to make the point: the diff from the commit before this landing's bump (<code>12fcb2d7</code>) to the working tree is that bump plus a changelog render, and the render is left out of the selection with <code>--without</code> so the movement under test is the version line alone. The landing gates are the real ones: absolute-paths reads 3,872 tracked files, the css-split origin half is green.</p>
+<pre>node tools/test-changed.mjs --base 12fcb2d7~1 --without CHANGELOG.md --without tools/test-changed.mjs \
+  --without tools/package-json-change.mjs --without test/package-json-change.test.js
+
+test:changed - the landing gates, on this working tree:
+  absolute-paths: clean - 3872 tracked files, 1790 paths in 300 allowlisted files, none new
+  css-split origin: green - 21 sheets, 120 accepted edit(s), 43 accepted removal(s), 0 unexplained, 0 lost
+test:changed - 4 changed paths left out by --without: CHANGELOG.md, tools/test-changed.mjs, test/package-json-change.test.js, tools/package-json-change.mjs
+test:changed - package.json is in the diff but only "version" moved (3.43.23 -&gt; 3.43.25), so it selects nothing by itself;
+  a change to scripts, dependencies, engines, exports, files or bin would select every test that names it.
+test:changed - 1 changed file against 12fcb2d7~1:
+  package.json
+test:changed - no test names or imports any of them. That is a sentence, not a pass: run npm run test:full if the change is broad.
+
+exit=0   wall=7384 ms</pre>
+<p><b>Selected: 0.</b> An empty diff says the same thing, in the same words, and selects 0:</p>
+<pre>test:changed - no diff against HEAD; nothing to run.</pre>
+
+<h2>Proof two: a scripts change selects the readers</h2>
+<p>Made in a throwaway copy of this tree (a <code>git archive</code> extraction with one commit, so nothing here was touched), with the pre-change selector kept beside the new one as <code>tools/test-changed-before.mjs</code> so both are run on the same bytes. The copy carries the new test file as well, which itself names <code>package.json</code>, so both selectors see 47 readers there rather than this tree's 46.</p>
+<pre>// package.json: "land:proof": "node tools/land.mjs --check" added to scripts
+node tools/test-changed-before.mjs --list --base HEAD    -&gt; 47 test files selected (47 by name, 0 by import)
+node tools/test-changed.mjs        --list --base HEAD    -&gt; 47 test files selected (47 by name, 0 by import)
+
+test:changed - package.json changed beyond its version (the working-tree package.json: scripts changed); every test that names it is selected.</pre>
+<p>The two selections were written out sorted and compared: <b>byte-identical, 47 filenames each</b>.</p>
+
+<h2>Proof three: a dependency addition selects the readers</h2>
+<pre>// package.json: "dependencies": {} becomes "dependencies": { "left-pad": "1.3.0" }
+node tools/test-changed-before.mjs --list --base HEAD    -&gt; 47 test files selected (47 by name, 0 by import)
+node tools/test-changed.mjs        --list --base HEAD    -&gt; 47 test files selected (47 by name, 0 by import)
+
+test:changed - package.json changed beyond its version (the working-tree package.json: dependencies changed); every test that names it is selected.</pre>
+<p>Again <b>byte-identical, 47 filenames each</b>. The reason line names the key that moved, so a reader can see the rule was not bypassed by guessing.</p>
+
+<h2>The gate, end to end, on a version-only diff</h2>
+<table>
+  <tr><th>where</th><th class="n">selected</th><th class="n">wall</th><th>what it paid for</th></tr>
+  <tr><td>this tree, version-only movement from history</td><td class="n">0</td><td class="n">7,384 ms</td><td>absolute-paths over 3,872 files, css-split origin half, the module walk, the selection</td></tr>
+  <tr><td>the throwaway copy, working-tree version bump</td><td class="n">0</td><td class="n">7,056 ms</td><td>the same, with the css-split origin half SKIPPED (one commit of history)</td></tr>
+  <tr><td>before this change, the same class of landing</td><td class="n">46</td><td class="n">957 s</td><td>the same fixed cost plus 46 test processes</td></tr>
+</table>
+<p>What is left is the fixed cost the gate had all along, so the saving is the whole test-process half: <b>about 950 s returned to every landing that only moves the version line</b>.</p>
+
+<h2>What is not weakened</h2>
+<ul>
+  <li>A change to <code>scripts</code>, <code>dependencies</code>, <code>devDependencies</code>, <code>engines</code>, <code>exports</code>, <code>files</code> or <code>bin</code> still selects every reader: each one is asserted in <code>test/package-json-change.test.js</code>, one case per key, and proven end to end above for two of them.</li>
+  <li>Any key this tree has never heard of, any removal, and a reshuffle inside a nested object are all changes too: the comparison is the whole object minus <code>version</code>, never a whitelist.</li>
+  <li>Every unreadable input falls back to yesterday's behaviour: no base, an unparseable body, a state that cannot be read, a deleted file.</li>
+  <li>The printed diff still names <code>package.json</code>: the narrowing applies to the selection only, so the plan's node count and the diff's file list cannot disagree.</li>
+</ul>
+
+<h2>What changed</h2>
+<table>
+  <tr><th>file</th><th>what it does</th></tr>
+  <tr><td><code>tools/package-json-change.mjs</code></td><td>new: the comparison (<code>onlyTheVersionMoved</code>, <code>changedKeys</code>) and the diff question (<code>versionOnlyPackageChange</code>)</td></tr>
+  <tr><td><code>tools/test-changed.mjs</code></td><td>asks the rule about the merge base when the diff carries package.json, prints the sentence on either answer, and hands the narrowed list to <code>selectTests</code></td></tr>
+  <tr><td><code>test/package-json-change.test.js</code></td><td>new: 9 tests, including one against a real throwaway repository for the git spellings</td></tr>
+</table>
+<p>The version line of <code>package.json</code> is untouched by this row: the number a landing spends stays the landing tool's step (<code>npm run land:pr</code>).</p>
+
+<footer>Row 1377 - the changed-set gate. Evidence produced on this tree by <code>node tools/test-changed.mjs</code> itself; the throwaway copy and its outputs lived outside the repository, under the host's temp directory, and are not part of the landing.</footer>
+</main>
+</body>
+</html>
