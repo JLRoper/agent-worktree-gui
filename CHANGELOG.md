@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.63 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.64 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1320 releases from v0.1.0 (2026-10-20) to v3.43.63 (2026-12-22), 4574 commits between the tags. Every release is anchored by an
+1321 releases from v0.1.0 (2026-10-20) to v3.43.64 (2026-12-22), 4578 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.64 — 2026-12-22 · 4 commits
+
+[`536420f`](https://github.com/JLRoper/agent-worktree-gui/commit/536420fcfcda305f2c5c187fab7fb6315086553d) · [compare v3.43.63...v3.43.64](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.63...v3.43.64)
+
+### Fixed
+
+- fix(test): the chart-top gate's click phase counts the virtual window and the chart's fold (row 1416) ([`5a65cc4`](https://github.com/JLRoper/agent-worktree-gui/commit/5a65cc4923adedc3cc1785b4a7f353b1746cbbbd))
+
+### Docs & tests
+
+- docs: render the changelog - 1320 releases ([`f7fc168`](https://github.com/JLRoper/agent-worktree-gui/commit/f7fc16893858448dfa29f0e14b4dda2ae6f13c3b))
+- docs(reports): the chart-top click phase, what it used to measure and what it measures now (row 1416) ([`8ae5d32`](https://github.com/JLRoper/agent-worktree-gui/commit/8ae5d32e55deadb19127e2a69edc286fff5c25de))
+
+### Other
+
+- chore: 3.43.64 - the version this landing carries ([`536420f`](https://github.com/JLRoper/agent-worktree-gui/commit/536420fcfcda305f2c5c187fab7fb6315086553d))
 
 ## v3.43.63 — 2026-12-22 · 2 commits
 
