@@ -4,16 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.85 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.86 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1341 releases from v0.1.0 (2026-10-20) to v3.43.85 (2026-12-22), 4643 commits between the tags. Every release is anchored by an
+1342 releases from v0.1.0 (2026-10-20) to v3.43.86 (2026-12-22), 4647 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.86 — 2026-12-22 · 4 commits
+
+[`89bb290`](https://github.com/JLRoper/agent-worktree-gui/commit/89bb290b111ee62e41cc881cee099d4c96be8836) · [compare v3.43.85...v3.43.86](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.85...v3.43.86)
+
+### Performance
+
+- perf(queue): lay one card out off-screen once, before the reader opens the tab (row 1444) ([`8b80257`](https://github.com/JLRoper/agent-worktree-gui/commit/8b8025777fcf8e52686078a3082fedf77bc16f71))
+
+### Docs & tests
+
+- docs: render the changelog - 1341 releases ([`38831cc`](https://github.com/JLRoper/agent-worktree-gui/commit/38831cc5f06e030628b6ececfb286bb94a178843))
+
+### Other
+
+- test, docs(reports): the card warm-up, measured on a frozen sandbox in pairs against the current build (row 1444) ([`82ff6de`](https://github.com/JLRoper/agent-worktree-gui/commit/82ff6de663bb97a0900c0e329a4f3471b2e59d54))
+- chore: 3.43.86 - the version this landing carries ([`89bb290`](https://github.com/JLRoper/agent-worktree-gui/commit/89bb290b111ee62e41cc881cee099d4c96be8836))
 
 ## v3.43.85 — 2026-12-22 · 3 commits
 
