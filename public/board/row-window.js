@@ -19,8 +19,15 @@
 //                       below and the set the grouping must read (rowWindowDrawnKeys).
 //   the paint           rowWindowGapRow and applyRowWindow: the reconciler a scroll runs, which mounts the keys that
 //                       came in, unmounts the ones that left and leaves every row in both windows the same node.
+//   the spacer          rowWindowGapRow and rowWindowGapOf: one row standing for the rows the window did not draw,
+//                       at the top or the bottom of the table. The pads belong to the TABLE's child order and the
+//                       module owns both ends of it (rowWindowSettlePads, queue row 1446): any pass that re-appends
+//                       the drawn rows must not be able to put a pad above them.
 //   the scroll          scheduleRowWindowSweep: one reading of the boxes in the scroll event, then one frame per burst
 //                       over every project the board has drawn, so the frame itself reads no layout (row 1385).
+//   the record          rowWindowBlankRecord: a bounded ring of the inputs behind the one shape that is wrong to a
+//                       reader - rows to draw and nothing drawn under a header that is on screen - written only on
+//                       that shape and readable from the page (queue row 1446).
 //
 // THE LOAD CONTRACT. public/index.html loads CLASSIC scripts, so the page is one global scope: a top-level `function`
 // here is a window property. This file DECLARES ONLY at load - `rowWindows` is a literal initialiser and the two
@@ -66,6 +73,155 @@ let rowWindowGuardLast = null;
 
 function rowWindowGuardCount() {
   return rowWindowGuards;
+}
+
+// ---- THE PANE REPORTS ITSELF (queue row 1446) ------------------------------------------------------------------
+// Three reports of the same picture, three round trips, and every number the page could offer said the table was
+// fine: the plan's slice was a real one, the drawn count was non-zero, and the rows were in the tbody. What nobody
+// could see was WHERE they were - and the answer, once the frame was reproduced, was that a spacer standing for the
+// rows the window had NOT drawn was the tbody's FIRST child, so every drawn row sat below a thousand pixels of
+// nothing (see rowWindowSettlePads for the mechanism). A count-based proof can never catch that, so the module now
+// writes down its own inputs on the one shape that is wrong to a reader:
+//
+//   rows to draw, and nothing drawn.            -> "empty-slice"
+//   rows drawn, and a pad standing above them.  -> "pad-first" / "above-not-first" / "below-not-last"
+//
+// The record is a ring of eight entries (newest last), written ONLY on those shapes and only while the table is
+// visibly on screen, so an ordinary paint costs two child comparisons and no allocation. It is readable three ways
+// from the page, which is what makes the NEXT occurrence name its cause instead of costing another report:
+//
+//   rowWindowBlankRecord()                 the entries, oldest first
+//   rowWindowBlankRecordClear()            empties it
+//   [data-row-window-blank] on the section the last entry as JSON, carried by any DOM dump of a screenshot
+//
+// WHAT AN ENTRY CARRIES: the trigger that asked for the paint (a scroll, a resize, an observer callback, the paint's
+// own sweep or a direct call), the port answer and the element it resolved with its clientHeight, rect and scrollTop,
+// the page's own scroll and height, the band the plan computed, the row count the plan was GIVEN and what it did
+// with it. Every input the band arithmetic reads is in there, so a blank body reads as its cause rather than as a
+// screenshot.
+const ROW_WINDOW_RECORDS = 8;
+const rowWindowBlankRecords = [];
+let rowWindowBlankSeen = 0;
+// What asked for the frame that is about to run: "scroll" | "resize" | "observer" | "paint" | "apply" | "plan". Set
+// by the askers the module owns (its own listeners and the two entry points another module calls) and never inferred.
+let rowWindowTrigger = "paint";
+
+function rowWindowBlankRecord() {
+  return rowWindowBlankRecords.map((r) => ({ ...r }));
+}
+
+function rowWindowBlankRecordClear() {
+  rowWindowBlankRecords.length = 0;
+  rowWindowBlankSeen = 0;
+  if (typeof document !== "undefined" && document && typeof document.querySelectorAll === "function") {
+    for (const el of document.querySelectorAll("[data-row-window-blank]")) el.removeAttribute("data-row-window-blank");
+  }
+}
+
+// The element a port answer resolved to, in one readable line: a page, a pane, or whatever the walk found.
+function rowWindowPortName(port) {
+  if (!port) return "page";
+  const tag = String(port.tagName || port.nodeName || "?").toLowerCase();
+  const id = port.id ? `#${port.id}` : "";
+  const cls = String(port.className || "").split(/\s+/).filter(Boolean).slice(0, 3).join(".");
+  return `${tag}${id}${cls ? `.${cls}` : ""}`;
+}
+
+function rowWindowRectOf(el) {
+  try {
+    const r = el && typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+    return r ? { top: Math.round(Number(r.top) || 0), height: Math.round(Number(r.height) || 0) } : null;
+  } catch {
+    return null;
+  }
+}
+
+// One entry. Written by rowWindowCheckBlank below, never by a paint that drew rows where they belong.
+function rowWindowWriteBlank(project, why, plan, band, port, tbody) {
+  const page = Number(window.innerHeight) || 0;
+  const entry = {
+    at: new Date().toISOString(),
+    project,
+    why,
+    trigger: rowWindowTrigger || "unknown",
+    given: plan ? Number(plan.total) || 0 : null,
+    drawn: plan && plan.keys ? plan.keys.length : null,
+    start: plan ? plan.start : null,
+    end: plan ? plan.end : null,
+    deferred: plan ? Boolean(plan.deferred) : false,
+    rowH: plan && Number(plan.rowH) > 0 ? Math.round(Number(plan.rowH) * 100) / 100 : null,
+    band: band ? { top: Math.round(band.top), bottom: Math.round(band.bottom), port: band.port ? "pane" : "page" } : null,
+    port: {
+      el: rowWindowPortName(port),
+      clientHeight: port ? Number(port.clientHeight) || 0 : page,
+      scrollTop: port ? Math.round(Number(port.scrollTop) || 0) : Math.round(Number(window.scrollY) || 0),
+      scrollHeight: port ? Number(port.scrollHeight) || 0 : Number(document.documentElement && document.documentElement.scrollHeight) || 0,
+      rect: rowWindowRectOf(port) || { top: 0, height: page },
+    },
+    page: { scrollY: Math.round(Number(window.scrollY) || 0), innerHeight: page },
+    tbody: rowWindowRectOf(tbody),
+    first: tbody && tbody.firstElementChild ? String(tbody.firstElementChild.className || "") : "",
+    headerShown: Boolean(tbody && band && rowWindowHeaderShown(tbody, band)),
+  };
+  rowWindowBlankSeen += 1;
+  entry.seen = rowWindowBlankSeen;
+  rowWindowBlankRecords.push(entry);
+  while (rowWindowBlankRecords.length > ROW_WINDOW_RECORDS) rowWindowBlankRecords.shift();
+  // The section carries the LAST entry, so a screenshot's DOM dump is enough to name the cause even when the console
+  // was never opened.
+  try {
+    const section = tbody && typeof tbody.closest === "function" ? tbody.closest("section") : null;
+    if (section && typeof section.setAttribute === "function") section.setAttribute("data-row-window-blank", JSON.stringify(entry));
+  } catch {
+    /* a fixture's section, or a page whose attribute is gone: the ring is still the record */
+  }
+  return entry;
+}
+
+// Is the table on screen, judged WITHOUT the band arithmetic that may be the thing that is wrong? The header row is
+// the independent judge (the same one the empty-slice guard uses); the tbody's own box is the second, for a table
+// whose header is pinned outside the band by a sticky offset.
+function rowWindowOnScreen(tbody, band) {
+  if (!tbody || !band) return false;
+  if (rowWindowHeaderShown(tbody, band)) return true;
+  const r = rowWindowRectOf(tbody);
+  if (!r || !(r.height > 0)) return false;
+  return r.top < Number(band.bottom) && r.top + r.height > Number(band.top);
+}
+
+// Where the pads stand against the ends the module owns. Pure DOM, no geometry: null when the order is right.
+function rowWindowPadsMisplaced(tbody) {
+  const gaps = tbody && tbody._windowGaps;
+  if (!gaps || typeof gaps.get !== "function") return null;
+  const above = gaps.get("above") || null;
+  const below = gaps.get("below") || null;
+  const first = tbody.firstElementChild || null;
+  const last = tbody.lastElementChild || null;
+  // A pad standing where the FIRST ROW should be names the reader's picture, so it is answered first. The above pad is
+  // legitimately first; any OTHER pad at the top is a spacer standing for rows that were drawn, which pushes every one
+  // of them below the fold.
+  if (first && first !== above && first.classList && first.classList.contains("row-window-gap")) return "pad-first";
+  if (above && above.isConnected && first !== above) return "above-not-first";
+  if (below && below.isConnected && last !== below) return "below-not-last";
+  return null;
+}
+
+// The gate. Inert unless the table has rows to draw AND (nothing was drawn OR a pad stands where a row should be),
+// and only while the table is visibly on screen - a table below the fold is honestly empty and must not fill the ring.
+// The port and the band are resolved only once the cheap tests have passed, so the ordinary paint costs two child
+// comparisons and the scroll path's no-layout contract is untouched.
+function rowWindowCheckBlank(project, plan, band, tbody, why = null) {
+  if (!plan || !tbody) return null;
+  const drawable = plan.drawn ? plan.drawn.length : 0;
+  if (!drawable) return null; // nothing to draw: a blank body is the truth about this table
+  const drawn = plan.keys ? plan.keys.length : 0;
+  const misplaced = rowWindowPadsMisplaced(tbody);
+  if (drawn > 0 && !misplaced) return null; // the ordinary paint: no allocation, no read
+  const known = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) ? band : null;
+  const port = (known && known.port) || rowWindowPort(tbody);
+  const box = known && known.port === port ? known : rowWindowBand(port);
+  if (!rowWindowOnScreen(tbody, box)) return null;
+  return rowWindowWriteBlank(project, why || (drawn === 0 ? "empty-slice" : misplaced), plan, box, port, tbody);
 }
 
 function rowWindowEntry(project) {
@@ -224,6 +380,11 @@ function setRowWindow(project, plan, keys) {
     deferred,
   });
   rowWindowWatch(project);
+  // A DEFERRED PLAN HANDS THE TABLE TO THE CALLER (queue row 1446). This module's own reconciler keeps the rows it
+  // had, but the full paint path swaps the tbody for the plan's fragment, and a deferred plan's fragment is empty:
+  // the same blank body by another route. Record it while the table is on screen, so the next occurrence says which
+  // of the two shapes it was instead of costing a fourth report.
+  if (deferred) rowWindowCheckBlank(project, plan, null, state.tbodyEls.get(project), "deferred-paint");
 }
 
 // Everything the frame needs to draw one project's table: the keys it may build, the slice of them the band covers,
@@ -414,6 +575,41 @@ function rowWindowGapOf(tbody, where, heightPx) {
   return tr;
 }
 
+// THE PADS BELONG TO THE ENDS OF THE TABLE, AND NOBODY ELSE MAY MOVE THEM (queue row 1446).
+//
+// The pads are ordinary `<tr>` children of the tbody, so they take part in every pass that orders the tbody's
+// children - and one of those passes, the reader's rank (board/row-order.js `reorder`), re-appends the rows it has
+// with `placeInOrder(tbody, want)` and `want` is built from `state.rowEls`: the DRAWN ROWS, never the pads. That
+// helper walks backwards, and for the last wanted row its `next` is null, so it ends `insertBefore(el, null)` - the
+// end of the tbody - and every earlier row is then placed before it. The whole drawn set therefore lands BELOW the
+// bottom pad, and the pad (standing for the rows the window did not draw) becomes the first thing under the header:
+// the reader's picture exactly, a header with a thousand pixels of nothing under it and the rows drawn, in the DOM,
+// below the fold. Every count still says the table is fine, which is why it survived two earlier rows.
+//
+// The pads are the module's, so the module keeps them where it put them: this re-asserts both ends - the above pad
+// first, the below pad last - and it is called from every entry that runs after another pass may have re-appended
+// rows (rowWindowMeasure, which the reorder's own last line calls, and applyRowWindow, which every sweep runs). It is
+// two child comparisons when the order is already right, and it moves nothing but the pad when it is not, so the
+// rows' nodes, their details, their consoles and their scroll books are untouched.
+function rowWindowSettlePads(project) {
+  const tbody = state.tbodyEls.get(project) || null;
+  if (!tbody || !tbody.isConnected) return false;
+  const gaps = tbody._windowGaps;
+  if (!gaps || typeof gaps.get !== "function") return false;
+  const above = gaps.get("above") || null;
+  const below = gaps.get("below") || null;
+  let moved = false;
+  if (above && above.isConnected && tbody.firstElementChild !== above) {
+    tbody.insertBefore(above, tbody.firstElementChild || null);
+    moved = true;
+  }
+  if (below && below.isConnected && tbody.lastElementChild !== below) {
+    tbody.appendChild(below);
+    moved = true;
+  }
+  return moved;
+}
+
 // Measure one row's height off the rows that are on screen, and remember it for this table. The median, not the mean:
 // one row carrying a wrapped chip strip is taller than the rest and must not stretch the spacer for thirty rows.
 function rowWindowMeasure(project) {
@@ -421,6 +617,13 @@ function rowWindowMeasure(project) {
   if (!tbody || !tbody.isConnected) return;
   const e = rowWindows.get(project);
   if (!e) return;
+  // THE TABLE'S OWN ENDS ARE SETTLED BEFORE ANYTHING IS MEASURED (queue row 1446). This function is the last line of
+  // the reader's re-rank (board/row-order.js `reorder`), which re-appends the drawn rows through `placeInOrder` and
+  // has no business knowing about the window's pads: without this the pads can end up above every drawn row, which is
+  // the blank body the reader reported. The repair is two child comparisons when the order is already right, and it
+  // has to run BEFORE the signature early-return below, because a re-rank that moved nothing measurable still moved
+  // the table.
+  rowWindowSettlePads(project);
   // WHAT A ROW IS TALL IS A FACT ABOUT ITS MARKUP AND ITS SPLIT, NOT ABOUT THE FRAME (queue row 1372). A repaint walks
   // every mounted row of every open table to take a median it took last time: the rows are rebuilt from the same
   // strings, at the same width, in the same columns, so the answer cannot have moved between two paints. That loop was
@@ -495,6 +698,12 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
   const prev = rowWindows.get(project) || null;
   const list = Array.isArray(keys) ? keys : prev && Array.isArray(prev.keys) ? prev.keys : null;
   if (!list) return false;
+  // ANOTHER PASS MAY HAVE RE-APPENDED THIS TABLE'S ROWS SINCE THE LAST ONE (queue row 1446): the reader's re-rank
+  // re-appends every drawn row and knows nothing about the pads, so the pads are put back on their ends here, before
+  // the slice is cut - a plan over a table whose body starts with a pad is a plan for rows nobody can see. This runs
+  // before the `unchanged` return below, because a sweep that decides the window did not move still has to leave the
+  // table's ends where the module put them.
+  rowWindowSettlePads(project);
   const plan = rowWindowPlan(project, list, band, bodyTop, bodyH);
   // No box, no slice (queue row 1438): the table keeps the window it had and the book keeps the order, so the sweep a
   // re-shown pane asks for can cut one. Writing the empty plan here is the blank table the reader reported.
@@ -610,6 +819,10 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
   // the cache (onRowWindowResize) and the repaint measures after a rebuild. So the scroll path patches the rows in and
   // leaves the height alone.
   if (!fromScroll) rowWindowMeasure(project);
+  // THE ONE SHAPE THAT IS WRONG TO A READER IS WRITTEN DOWN (queue row 1446). Everything above believes it drew a
+  // table: this is the line that asks whether the reader would agree. It costs two child comparisons when the rows
+  // are where they belong, and it records the inputs behind anything else.
+  rowWindowCheckBlank(project, plan, band, tbody);
   return true;
 }
 
@@ -663,13 +876,17 @@ let rowWindowFrameMeasured = false;
 // `read` is the ask that moves the boxes (a scroll): the reading is taken in the event, before the frame's callbacks.
 // An ask from the page's own repaint paths passes nothing - those run inside the task that just wrote the rows, and a
 // read there would be the flush this path exists to avoid, so their frame reads whatever the reading did not cover.
-function scheduleRowWindowSweep({ measure = false, read = false } = {}) {
+function scheduleRowWindowSweep({ measure = false, read = false, trigger = "paint" } = {}) {
   if (read && typeof requestAnimationFrame === "function") rowWindowReading = rowWindowReadNow();
   if (rowWindowFrame) {
     if (measure) rowWindowFrameMeasured = true;
     return;
   }
   if (typeof requestAnimationFrame !== "function") return;
+  // The ask that CREATES the frame is the one the record names (queue row 1446): a later ask that joins a pending
+  // frame does not change what the reader's blank body was caused by, and a burst of a hundred scroll events is one
+  // "scroll".
+  rowWindowTrigger = trigger || "paint";
   rowWindowFrameMeasured = measure;
   rowWindowFrame = requestAnimationFrame(() => {
     rowWindowFrame = 0;
@@ -699,7 +916,7 @@ function scheduleRowWindowSweep({ measure = false, read = false } = {}) {
 function onRowWindowResize() {
   rowWindowPorts = new WeakMap();
   rowWindowGeomGen += 1;
-  scheduleRowWindowSweep({ measure: true });
+  scheduleRowWindowSweep({ measure: true, trigger: "resize" });
 }
 
 // ---- THE BOXES THEMSELVES ARE A TRIGGER (queue row 1438) ------------------------------------------------------
@@ -746,7 +963,7 @@ function rowWindowWatch(project) {
             e.target._rowWindowIn = is;
             crossed = true;
           }
-          if (crossed) scheduleRowWindowSweep();
+          if (crossed) scheduleRowWindowSweep({ trigger: "observer" });
         }, { threshold: [0] });
       }
       rowWindowTableIo.observe(tbody);
@@ -785,7 +1002,7 @@ function rowWindowUnwatch(project) {
 if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
   // A scroll asks for the reading too (queue row 1385): the event is dispatched before that frame's callbacks run, so
   // the boxes it reads are the ones the frame will slice, and the sweep's own callback reads no layout.
-  const onScroll = () => scheduleRowWindowSweep({ read: true });
+  const onScroll = () => scheduleRowWindowSweep({ read: true, trigger: "scroll" });
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onRowWindowResize, { passive: true });
   // A SCROLL OF A NESTED SCROLLPORT IS A TRIGGER TOO (queue row 1371). A `scroll` event does not bubble, so the

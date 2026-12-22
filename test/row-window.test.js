@@ -80,6 +80,11 @@ class El {
   get firstElementChild() {
     return this.children[0] || null;
   }
+  // The other end of the same list: the row window keeps one spacer at each end of the table and re-asserts both
+  // (queue row 1446), so a fixture that cannot answer the last child cannot see the defect.
+  get lastElementChild() {
+    return this.children[this.children.length - 1] || null;
+  }
   // The parent element, which is what the plan's scrollport walk climbs (queue row 1364). A fragment is not an
   // element, and the root answers null.
   get parentElement() {
@@ -892,4 +897,86 @@ test("a re-shown pane drops the port answer and asks for a measuring frame", () 
   ro.cb([]); // the pane was re-fitted / shown again
   assert.equal(h.frames.length, 1, "the port's own size change asks for a frame");
   assert.equal(h.frames.length > 0, true, "one frame, not a storm");
+});
+
+// ---- 10. the spacer the rank moved above the rows (queue row 1446) ---------------------------------------------
+// THE THIRD REPORT, REPRODUCED. The board's rank re-appends the drawn rows through `placeInOrder(tbody, want)`, and
+// `want` is built from the rows on the page: the window's spacers are not in it. That helper walks backwards and its
+// last wanted row has `next = null`, so it appends that row at the END of the tbody - after the bottom spacer - and
+// every earlier row is then placed before it. The whole drawn set ends up BELOW the spacer that stands for the rows
+// the window did not draw: the header is on screen, the body is a thousand pixels of nothing, and every count the
+// page can offer (the drawn rows, the slice, the plan's total) still says the table is fine. The spacers are this
+// module's, so this module keeps them at the ends of the table; `rowWindowMeasure` is the last line of the re-rank
+// (board/row-order.js:399), which is what makes the repair land in the same task as the re-append.
+test("a re-rank that re-appends the drawn rows leaves the spacer last, not above them", () => {
+  const h = harness({ rows: 70 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const kind = (el) => (el && el.dataset && el.dataset.windowGap ? `gap:${el.dataset.windowGap}` : "row");
+  const kids = () => [...h.tbody.children].map(kind);
+  assert.equal(kids().length > 3, true, "the paint drew a window");
+  assert.equal(kids()[kids().length - 1], "gap:below", "the paint leaves the spacer at the bottom, standing for the hidden rows");
+  // Exactly what reorder() does: the drawn rows, in order, then the module's own settle call.
+  const want = [...h.tbody.children].filter((el) => el.classList.contains("row"));
+  h.ctx.placeInOrder(h.tbody, want);
+  h.ctx.rowWindowMeasure("alpha");
+  assert.equal(kids()[0], "row", `the first child under the header is a row, not the ${kids()[0]} that stood for the rows below`);
+  assert.equal(kids()[kids().length - 1], "gap:below", "and the hidden rows' spacer is still the last child");
+  assert.equal(kids().filter((k) => k.startsWith("gap:")).length, 1, "one spacer, not a second one left behind");
+});
+
+// ---- 11. the pane reports itself (queue row 1446) ---------------------------------------------------------------
+// When the frame does NOT come back with the reader's picture, the module has to leave the next reader the inputs
+// instead of a screenshot. The record is written on the one shape that is wrong to a reader - rows to draw and
+// nothing drawn under a header that is on screen - and it is inert on every ordinary paint.
+test("a blank body on screen is recorded with the inputs that produced it", () => {
+  // A band over the table, a stale body top handed down from a reading taken a page away: the slice comes back
+  // empty and the table is visibly on screen, which is the reader's blank body by the other route (row 1438's
+  // snapshot fence is what refuses that reading in the page; this is the arm that would catch it if it ever did not).
+  const h = harness({ rows: 70 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  h.ctx.rowWindowBlankRecordClear();
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true, band: { top: 0, bottom: 900, port: null }, bodyTop: 5000, bodyH: 2900 });
+  const rec = h.ctx.rowWindowBlankRecord();
+  assert.equal(rec.length, 1, `the blank body left ${rec.length} entries`);
+  const e = rec[0];
+  assert.equal(e.why, "empty-slice", "the record says which shape it was");
+  assert.equal(e.given, 70, "the row count the plan was given");
+  assert.equal(e.drawn, 0, "and what it drew with it");
+  assert.equal(e.trigger !== "", true, `the trigger is named (${e.trigger})`);
+  assert.equal(e.port.el, "page", "the port answer, and which element it resolved");
+  assert.equal(e.port.clientHeight > 0, true, "that element's clientHeight");
+  assert.equal(e.band.bottom - e.band.top, 900, "the band the plan computed");
+  assert.equal(Number.isFinite(e.tbody.top), true, "and the table's own box, which is what a screenshot cannot say");
+});
+
+test("the record stays empty while the rows are drawn where they belong", () => {
+  const h = harness({ rows: 70 });
+  h.ctx.rowWindowBlankRecordClear();
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  h.ctx.scheduleRowWindowSweep({ read: true, trigger: "scroll" });
+  h.frame();
+  h.ctx.applyRowWindow("alpha", { keys: h.keys });
+  assert.equal(h.ctx.rowWindowBlankRecord().length, 0, "an ordinary paint writes nothing to the ring");
+  assert.equal(h.ctx.rowWindowPadsMisplaced(h.tbody), null, "and the pads are where the module put them");
+});
+
+test("a spacer standing above the drawn rows is recorded as that shape, not as an empty table", () => {
+  // The arm that names the reader's cause. A pass the module does not run itself (a foreign re-append, a build path
+  // added later) can leave the bottom pad first; if the settle above ever fails to run, the record is what says so
+  // instead of a fourth screenshot.
+  const h = harness({ rows: 70 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  const gap = [...h.tbody.children].find((el) => el.dataset.windowGap === "below");
+  assert.ok(gap, "the paint left a bottom spacer");
+  h.tbody.insertBefore(gap, h.tbody.firstElementChild); // the defect, by hand
+  h.ctx.rowWindowBlankRecordClear();
+  assert.equal(h.ctx.rowWindowPadsMisplaced(h.tbody), "pad-first", "the order is seen as wrong");
+  const rec = h.ctx.rowWindowCheckBlank("alpha", plan, null, h.tbody);
+  assert.ok(rec, "and it is recorded rather than painted silently");
+  assert.equal(rec.why, "pad-first", "the record names the shape");
+  assert.equal(rec.port.el, "page", "with the port it resolved");
+  assert.equal(rec.port.clientHeight > 0, true, "and that port's own height");
+  assert.equal(rec.drawn > 0, true, `the rows were drawn (${rec.drawn}) and still nobody could see them`);
+  assert.equal(rec.given, 70, "the row count the plan was given");
 });
