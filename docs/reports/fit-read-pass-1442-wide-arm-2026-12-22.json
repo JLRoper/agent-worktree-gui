@@ -1,0 +1,1055 @@
+{
+ "at": "2026-12-22T18:23:04.096Z",
+ "version": "3.43.82",
+ "head": "e2f53691",
+ "base": {
+  "ref": "4249d6f9",
+  "sha": "4249d6f9"
+ },
+ "fixture": {
+  "projects": 132,
+  "worktrees": 4,
+  "longProjectWorktrees": 68,
+  "rows": 724
+ },
+ "boot": {
+  "waitMs": 1078400,
+  "basis": "1.6x the measured cold boot (132 projects at 254 s, 724 rows at 674 s) scaled to 132 projects / 724 rows = 674 s"
+ },
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "narrow": {
+  "width": 1100,
+  "height": 900
+ },
+ "order": [
+  "after",
+  "before",
+  "before",
+  "after"
+ ],
+ "errors": [],
+ "compare": {
+  "steps": [
+   {
+    "name": "top",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 38,
+     "after": 38
+    },
+    "slice": {
+     "before": 38,
+     "after": 38
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 49302,
+     "after": 49302
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "middle",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 43,
+     "after": 43
+    },
+    "slice": {
+     "before": 43,
+     "after": 43
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 49328,
+     "after": 49328
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "bottom",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 31,
+     "after": 31
+    },
+    "slice": {
+     "before": 31,
+     "after": 31
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 49009,
+     "after": 49009
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "resize-narrow",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 35,
+     "after": 35
+    },
+    "slice": {
+     "before": 35,
+     "after": 35
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 49267,
+     "after": 49267
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "resize-wide",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 37,
+     "after": 37
+    },
+    "slice": {
+     "before": 37,
+     "after": 37
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 50019,
+     "after": 50019
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "scroll-during-scan",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 37,
+     "after": 37
+    },
+    "slice": {
+     "before": 37,
+     "after": 37
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 50019,
+     "after": 50019
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   },
+   {
+    "name": "settle",
+    "project": "proj-001",
+    "holes": {
+     "before": 0,
+     "after": 0
+    },
+    "extras": {
+     "before": 0,
+     "after": 0
+    },
+    "drawn": {
+     "before": 37,
+     "after": 37
+    },
+    "slice": {
+     "before": 37,
+     "after": 37
+    },
+    "overlap": 1,
+    "drawnTotal": {
+     "before": 69,
+     "after": 69
+    },
+    "gapRows": {
+     "before": 0,
+     "after": 0
+    },
+    "docH": {
+     "before": 50019,
+     "after": 50019
+    },
+    "tables": {
+     "before": 132,
+     "after": 132
+    },
+    "geometrySame": true,
+    "geometryDiff": []
+   }
+  ],
+  "holes": 0,
+  "geometrySame": true,
+  "minOverlap": 1,
+  "repaint": {
+   "before": {
+    "n": 12,
+    "p50": 1156.1,
+    "min": 853,
+    "max": 1603.1
+   },
+   "after": {
+    "n": 12,
+    "p50": 726,
+    "min": 557.5,
+    "max": 796.3
+   }
+  },
+  "reads": {
+   "before": {
+    "n": 12,
+    "p50": 2644,
+    "min": 2644,
+    "max": 2644
+   },
+   "after": {
+    "n": 12,
+    "p50": 2249,
+    "min": 2249,
+    "max": 2249
+   }
+  },
+  "fitReads": {
+   "before": 792,
+   "after": 397
+  }
+ },
+ "arms": {
+  "before": {
+   "rounds": 2,
+   "rows": 724,
+   "tables": 132,
+   "projects": 132,
+   "docHeight": 48186,
+   "repaint": {
+    "samples": 12,
+    "ms": {
+     "n": 12,
+     "p50": 1156.1,
+     "min": 853,
+     "max": 1603.1
+    },
+    "reads": {
+     "n": 12,
+     "p50": 2644,
+     "min": 2644,
+     "max": 2644
+    },
+    "rect": {
+     "n": 12,
+     "p50": 924,
+     "min": 924,
+     "max": 924
+    },
+    "clientWidth": {
+     "n": 12,
+     "p50": 264,
+     "min": 264,
+     "max": 264
+    },
+    "computedStyle": {
+     "n": 12,
+     "p50": 1188,
+     "min": 1188,
+     "max": 1188
+    },
+    "scrollY": {
+     "n": 12,
+     "p50": 268,
+     "min": 268,
+     "max": 268
+    },
+    "calls": {
+     "fitTarget": 132,
+     "stickReadings": 0,
+     "applyStickOffset": 132
+    },
+    "scrollYError": null
+   },
+   "attrib": {
+    "fitReads": 792,
+    "otherReads": 1584,
+    "total": 2644,
+    "calls": {
+     "fitTarget": 132,
+     "stickReadings": 0,
+     "applyStickOffset": 132
+    }
+   },
+   "raw": [
+    {
+     "served": [
+      "base:public/board/columns.js",
+      "base:public/app.js"
+     ],
+     "wrapped": {
+      "fitTarget": true,
+      "stickReadings": false,
+      "applyStickOffset": true
+     },
+     "page": {
+      "projects": 132,
+      "rows": 724,
+      "tables": 132,
+      "drawnRows": 10,
+      "expanded": 132,
+      "docHeight": 48186,
+      "visibility": "visible"
+     },
+     "repaintMs": [
+      1153.9,
+      1156.1,
+      1048.5,
+      1166.4,
+      1580.8,
+      853
+     ],
+     "reads": [
+      2644,
+      2644,
+      2644,
+      2644,
+      2644,
+      2644
+     ],
+     "attrib": {
+      "fit": 792,
+      "other": 1584,
+      "total": 2644,
+      "ms": 1215.1
+     }
+    },
+    {
+     "served": [
+      "base:public/board/columns.js",
+      "base:public/app.js"
+     ],
+     "wrapped": {
+      "fitTarget": true,
+      "stickReadings": false,
+      "applyStickOffset": true
+     },
+     "page": {
+      "projects": 132,
+      "rows": 724,
+      "tables": 132,
+      "drawnRows": 10,
+      "expanded": 132,
+      "docHeight": 48186,
+      "visibility": "visible"
+     },
+     "repaintMs": [
+      1274.7,
+      1603.1,
+      1123.1,
+      915.6,
+      1547.9,
+      1048.7
+     ],
+     "reads": [
+      2644,
+      2644,
+      2644,
+      2644,
+      2644,
+      2644
+     ],
+     "attrib": {
+      "fit": 792,
+      "other": 1584,
+      "total": 2644,
+      "ms": 1238.8
+     }
+    }
+   ],
+   "steps": [
+    {
+     "project": "proj-001",
+     "count": 38,
+     "drawnTotal": 69,
+     "start": 0,
+     "end": 38,
+     "sliceCount": 38,
+     "scrollY": 45864,
+     "innerH": 900,
+     "docH": 49302,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 45864,
+      "longRows": 38,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "top",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 43,
+     "drawnTotal": 69,
+     "start": 26,
+     "end": 69,
+     "sliceCount": 43,
+     "scrollY": 47033,
+     "innerH": 900,
+     "docH": 49328,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47033,
+      "longRows": 43,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "middle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 31,
+     "drawnTotal": 69,
+     "start": 38,
+     "end": 69,
+     "sliceCount": 31,
+     "scrollY": 47285,
+     "innerH": 900,
+     "docH": 49009,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47285,
+      "longRows": 31,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "bottom",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 35,
+     "drawnTotal": 69,
+     "start": 34,
+     "end": 69,
+     "sliceCount": 35,
+     "scrollY": 47285,
+     "innerH": 900,
+     "docH": 49267,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47285,
+      "longRows": 35,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "resize-narrow",
+     "viewport": {
+      "w": 1100,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 37,
+     "drawnTotal": 69,
+     "start": 15,
+     "end": 52,
+     "sliceCount": 37,
+     "scrollY": 47285,
+     "innerH": 900,
+     "docH": 50019,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47285,
+      "longRows": 37,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "resize-wide",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 37,
+     "drawnTotal": 69,
+     "start": 19,
+     "end": 56,
+     "sliceCount": 37,
+     "scrollY": 47485,
+     "innerH": 900,
+     "docH": 50019,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47485,
+      "longRows": 37,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "scroll-during-scan",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 37,
+     "drawnTotal": 69,
+     "start": 19,
+     "end": 56,
+     "sliceCount": 37,
+     "scrollY": 47485,
+     "innerH": 900,
+     "docH": 50019,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47485,
+      "longRows": 37,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "settle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    }
+   ]
+  },
+  "after": {
+   "rounds": 2,
+   "rows": 724,
+   "tables": 132,
+   "projects": 132,
+   "docHeight": 48186,
+   "repaint": {
+    "samples": 12,
+    "ms": {
+     "n": 12,
+     "p50": 726,
+     "min": 557.5,
+     "max": 796.3
+    },
+    "reads": {
+     "n": 12,
+     "p50": 2249,
+     "min": 2249,
+     "max": 2249
+    },
+    "rect": {
+     "n": 12,
+     "p50": 661,
+     "min": 661,
+     "max": 661
+    },
+    "clientWidth": {
+     "n": 12,
+     "p50": 264,
+     "min": 264,
+     "max": 264
+    },
+    "computedStyle": {
+     "n": 12,
+     "p50": 1056,
+     "min": 1056,
+     "max": 1056
+    },
+    "scrollY": {
+     "n": 12,
+     "p50": 268,
+     "min": 268,
+     "max": 268
+    },
+    "calls": {
+     "fitTarget": 132,
+     "stickReadings": 132,
+     "applyStickOffset": 132
+    },
+    "scrollYError": null
+   },
+   "attrib": {
+    "fitReads": 397,
+    "otherReads": 1584,
+    "total": 2249,
+    "calls": {
+     "fitTarget": 132,
+     "stickReadings": 132,
+     "applyStickOffset": 132
+    }
+   },
+   "raw": [
+    {
+     "served": [
+      "branch:public/board/columns.js",
+      "branch:public/app.js"
+     ],
+     "wrapped": {
+      "fitTarget": true,
+      "stickReadings": true,
+      "applyStickOffset": true
+     },
+     "page": {
+      "projects": 132,
+      "rows": 724,
+      "tables": 132,
+      "drawnRows": 10,
+      "expanded": 132,
+      "docHeight": 48186,
+      "visibility": "visible"
+     },
+     "repaintMs": [
+      701.3,
+      570.4,
+      557.5,
+      643.5,
+      780.1,
+      796.3
+     ],
+     "reads": [
+      2249,
+      2249,
+      2249,
+      2249,
+      2249,
+      2249
+     ],
+     "attrib": {
+      "fit": 397,
+      "other": 1584,
+      "total": 2249,
+      "ms": 815.3
+     }
+    },
+    {
+     "served": [
+      "branch:public/board/columns.js",
+      "branch:public/app.js"
+     ],
+     "wrapped": {
+      "fitTarget": true,
+      "stickReadings": true,
+      "applyStickOffset": true
+     },
+     "page": {
+      "projects": 132,
+      "rows": 724,
+      "tables": 132,
+      "drawnRows": 10,
+      "expanded": 132,
+      "docHeight": 48186,
+      "visibility": "visible"
+     },
+     "repaintMs": [
+      631.8,
+      726,
+      731.1,
+      762.7,
+      580.5,
+      739
+     ],
+     "reads": [
+      2249,
+      2249,
+      2249,
+      2249,
+      2249,
+      2249
+     ],
+     "attrib": {
+      "fit": 397,
+      "other": 1584,
+      "total": 2249,
+      "ms": 758.5
+     }
+    }
+   ],
+   "steps": [
+    {
+     "project": "proj-001",
+     "count": 38,
+     "drawnTotal": 69,
+     "start": 0,
+     "end": 38,
+     "sliceCount": 38,
+     "scrollY": 45864,
+     "innerH": 900,
+     "docH": 49302,
+     "rowH": 55.6,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 45864,
+      "longRows": 38,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "top",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 43,
+     "drawnTotal": 69,
+     "start": 26,
+     "end": 69,
+     "sliceCount": 43,
+     "scrollY": 47033,
+     "innerH": 900,
+     "docH": 49328,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47033,
+      "longRows": 43,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "middle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 31,
+     "drawnTotal": 69,
+     "start": 38,
+     "end": 69,
+     "sliceCount": 31,
+     "scrollY": 47285,
+     "innerH": 900,
+     "docH": 49009,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47285,
+      "longRows": 31,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "bottom",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 35,
+     "drawnTotal": 69,
+     "start": 34,
+     "end": 69,
+     "sliceCount": 35,
+     "scrollY": 47285,
+     "innerH": 900,
+     "docH": 49267,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47285,
+      "longRows": 35,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "resize-narrow",
+     "viewport": {
+      "w": 1100,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 37,
+     "drawnTotal": 69,
+     "start": 15,
+     "end": 52,
+     "sliceCount": 37,
+     "scrollY": 47285,
+     "innerH": 900,
+     "docH": 50019,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47285,
+      "longRows": 37,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "resize-wide",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 37,
+     "drawnTotal": 69,
+     "start": 19,
+     "end": 56,
+     "sliceCount": 37,
+     "scrollY": 47485,
+     "innerH": 900,
+     "docH": 50019,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47485,
+      "longRows": 37,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "scroll-during-scan",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    },
+    {
+     "project": "proj-001",
+     "count": 37,
+     "drawnTotal": 69,
+     "start": 19,
+     "end": 56,
+     "sliceCount": 37,
+     "scrollY": 47485,
+     "innerH": 900,
+     "docH": 50019,
+     "rowH": 55.1,
+     "maxGap": 0,
+     "gapRows": 0,
+     "tables": 132,
+     "reach": {
+      "y": 47485,
+      "longRows": 37,
+      "attempt": 1
+     },
+     "holes": 0,
+     "extras": 0,
+     "geometryProjects": 132,
+     "geometryDigest": "6f2b8b7a621e6b60",
+     "name": "settle",
+     "viewport": {
+      "w": 1440,
+      "h": 900
+     }
+    }
+   ]
+  }
+ },
+ "note": "The harness's --json output for queue row 1442, trimmed to the arm tables, the seven steps and the comparison. Each step keeps its reach (scroll position, mounted rows, attempt), its counts, and a digest of the 132-table geometry array (the planned-width strings are what makes the full file large); the fixture's absolute row keys are dropped because each key carries the fixture path. Both rounds' sample lists are in arms.*.raw; the full output stayed in the run's scratch."
+}

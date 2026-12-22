@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The fit read pass on the wide board: both arms measured at 132 projects and 724 rows (queue row 1442)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 34px 40px 80px; background: #0d1016; color: #d7dde8;
+         font: 15px/1.62 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 1120px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #f2f5fa; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #26303f; padding-bottom: 6px; }
+  .sub { color: #8d99ab; margin: 0 0 22px; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { color: #c7d4e6; }
+  pre { background: #12161f; border: 1px solid #232c3a; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #cdd8e8; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 6px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #212a37; vertical-align: top; }
+  th { color: #93a2b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .b { color: #7fb2ff; font-weight: 600; }
+  .ok { color: #62c98a; }
+  .warn { color: #e0a33c; }
+  .bad { color: #e0736a; }
+  .box { border: 1px solid #3a2b1d; background: #1a1410; border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
+  .box h3 { margin: 0 0 6px; font-size: 15px; color: #e9b866; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>The fit read pass on the wide board: both arms measured at 132 projects and 724 rows</h1>
+<p class="sub">Queue row 1442 &middot; agent-worktree-gui <b class="b">3.43.82</b> &middot; after = <code>e2f53691</code> (the tip this branch was cut from),
+before = <code>4249d6f9</code> (the pinned pre-pass commit) &middot; 2026-12-22</p>
+
+<div class="box">
+<h3>Verdict, in one paragraph</h3>
+<p>The wide arm has numbers on both arms, on the board it exists for: <b>132</b> tables, <b>724</b> rows,
+<b>132</b> projects, served to each arm by request routing. One repaint goes from
+<b>2,644</b> layout reads to <b>2,249</b> (-15%), and the reads taken inside the fit
+go from <b>792</b> to <b>397</b> (-50%, 6.0 to 3.0 a table);
+the repaint total moves 1,156.1 to 726 ms (-37%). The seven-step geometry check answers <b>same on every step</b>
+with <b>0</b> holes. That is the shape the landed pass claims - the fit's own reads halve while the reads
+elsewhere do not move - and whether the 337.9 + 346.5 ms figure itself is reproduced is answered in section 6, against
+the total this instrument actually times.</p>
+</div>
+
+<h2>1. What the row asked for</h2>
+<p>Row 1442 is the one thing row 1439 left standing between a retired claim and an answered one: the wide arm's fixture
+was buildable and reusable, but the harness died in its own boot wait. The row asks for three things and forbids a fourth:
+(1) give the boot wait room for the measured 674 s cold boot, with a warm sandbox reused between arms or a wait derived
+from that measurement, and make a boot that still times out say how far it got; (2) run both arms on the wide board and
+publish reads per repaint, reads inside the fit and the repaint total, with the seven-step geometry check; (3) correct
+the landed report's section 4, which extrapolated 590-600 s against the measured 674 s. No product change: the harness
+and the report only.</p>
+
+<h2>2. The harness: a wait derived from the measurement, and a timeout that reports</h2>
+<p>The wait is no longer a constant. It carries the measured boot's two rates - discovery at 254 s for 132 projects and
+the row scan at 420 s for 724 rows - and allows them 1.6 times over (<code>tools/measure-fit-pass.mjs:74-78</code>,
+<code>:314-321</code>):</p>
+<pre>BOOT_S_PER_PROJECT = 254 / 132          // 1.92 s a project
+BOOT_S_PER_ROW     = (674 - 254) / 724  // 0.58 s a row
+wait = max(420 s, 1.6 x (projects x 1.92 + rows x 0.58))
+     = 1078 s at 132 projects and 724 rows</pre>
+<p>It prints its own basis before the first arm (<code>tools/measure-fit-pass.mjs:337</code>), so a log says which wait
+ran and why; <code>--boot-ms</code> pins an absolute one for a host whose numbers differ (<code>:74</code>). The panel is
+shared by every arm, so only the first boot is cold: the rest read its snapshot cache. This run used the sandbox kept
+from row 1439 and its first boot took <b>96 s</b> against the 674 s cold figure; the next three boots took
+5 s, 0 s and 0 s, the same panel answering from the store it had already built. An earlier
+pass on the same fixture, from a colder sandbox, took <b>501 s</b> - still inside the derived wait, which is what the
+row asked that wait to cover.</p>
+<p>A boot that still times out now reads the store and the DOM before it fails (<code>tools/measure-fit-pass.mjs:357-381</code>):
+projects, rows in the store out of the number asked for, rows drawn, tables, and the document's ready state, in one
+sentence that names the wait and the time spent. The failure is caught at the top of the arm loop, the reason is written
+into the run's JSON, and the exit is <b>1</b> with the sentence on the log, instead of an unhandled timeout with no line
+(<code>:570-650</code>, <code>:795-802</code>).</p>
+
+<h2>3. The run</h2>
+<pre>node tools/measure-fit-pass.mjs --base 4249d6f9 --rounds 4 --keep</pre>
+<p>Four rounds, ABBA: after, before, before, after, one page per round and one panel for all four. Both arms carry an
+<code>__armFit</code> marker the harness reads back out of the page, so a mis-routed arm is a refused run rather than a
+plausible table. The fixture is the same one row 1439 built - 592 linked worktrees plus 132 main worktrees, 724 rows -
+reused from its marker, not rebuilt.</p>
+<p>The harness's own arm lines, as printed (boot time is the readiness wait, seconds):</p>
+<pre>fixture: 132 projects x 4 worktrees, the first with 68, reused
+boot wait: 1078 s (1.6x the measured cold boot (132 projects at 254 s, 724 rows at 674 s) scaled to 132 projects / 724 rows = 674 s)
+after  tables 132 projects 132 rows 724 drawn 10 doc 48186px  boot 96 s  repaint 701.3 ms  reads 2249 (rect 661, client 264, style 1056, scroll 268)  fit reads 397 of 2249  steps 7
+before tables 132 projects 132 rows 724 drawn 10 doc 48186px  boot 5 s  repaint 1156.1 ms  reads 2644 (rect 924, client 264, style 1188, scroll 268)  fit reads 792 of 2644  steps 7
+before tables 132 projects 132 rows 724 drawn 10 doc 48186px  boot 0 s  repaint 1274.7 ms  reads 2644 (rect 924, client 264, style 1188, scroll 268)  fit reads 792 of 2644  steps 7
+after  tables 132 projects 132 rows 724 drawn 10 doc 48186px  boot 0 s  repaint 731.1 ms  reads 2249 (rect 661, client 264, style 1056, scroll 268)  fit reads 397 of 2249  steps 7</pre>
+
+<h2>4. Reads per repaint, and the total</h2>
+<table>
+<tr><th>one <code>renderAll()</code>, median of 12 samples</th><th class="num">before</th><th class="num">after</th><th class="num">change</th></tr>
+<tr><td>repaint total (ms)</td><td class="num">1,156.1</td><td class="num">726</td><td class="num">-37%</td></tr>
+<tr><td>layout reads</td><td class="num">2,644</td><td class="num">2,249</td><td class="num">-15%</td></tr>
+<tr><td>&nbsp;&nbsp;getBoundingClientRect</td><td class="num">924</td><td class="num">661</td><td class="num">-28%</td></tr>
+<tr><td>&nbsp;&nbsp;clientWidth</td><td class="num">264</td><td class="num">264</td><td class="num">+0%</td></tr>
+<tr><td>&nbsp;&nbsp;getComputedStyle</td><td class="num">1,188</td><td class="num">1,056</td><td class="num">-11%</td></tr>
+<tr><td>&nbsp;&nbsp;window.scrollY</td><td class="num">268</td><td class="num">268</td><td class="num">+0%</td></tr>
+<tr><td>reads inside the fit</td><td class="num">792</td><td class="num">397</td><td class="num">-50%</td></tr>
+<tr><td>reads elsewhere</td><td class="num">1,584</td><td class="num">1,584</td><td class="num">+0%</td></tr>
+<tr><td>tables</td><td class="num">132</td><td class="num">132</td><td class="num">same board</td></tr>
+</table>
+<p>The attribution repaint is one more repaint with a stack captured per read, split by the functions on it
+(<code>tools/measure-fit-pass.mjs:196</code>), so "the fit's own reads" is a number and not a subtraction. The
+cross-check call counts on the after arm: <code>fitTarget</code> 132,
+<code>stickReadings</code> 132,
+<code>applyStickOffset</code> 132 per repaint.</p>
+<table>
+<tr><th>round</th><th class="num">reads / repaint</th><th class="num">repaint (ms)</th><th class="num">fit reads</th><th class="num">all reads</th><th class="num">rows drawn</th></tr>
+<tr><td colspan="6" class="sub">before</td></tr>
+<tr><td class="num">1</td><td class="num">2,644</td><td class="num">1,156.1</td><td class="num">792</td><td class="num">2,644</td><td class="num">10</td></tr>
+<tr><td class="num">2</td><td class="num">2,644</td><td class="num">1,274.7</td><td class="num">792</td><td class="num">2,644</td><td class="num">10</td></tr>
+<tr><td colspan="6" class="sub">after</td></tr>
+<tr><td class="num">1</td><td class="num">2,249</td><td class="num">701.3</td><td class="num">397</td><td class="num">2,249</td><td class="num">10</td></tr>
+<tr><td class="num">2</td><td class="num">2,249</td><td class="num">731.1</td><td class="num">397</td><td class="num">2,249</td><td class="num">10</td></tr>
+</table>
+<p>The per-round medians are the same shape as the table above. The repaint total is the page's own
+<code>renderAll()</code>, timed from its first read to its last write (<code>tools/measure-fit-pass.mjs:421-437</code>);
+the instrument adds the counting cost to both arms equally, so the comparison is of the same program with one pass.</p>
+
+<h2>5. The seven steps, and the geometry</h2>
+<p>Seven steps per arm - top, middle and bottom of the long list, a resize both ways, a scroll written in the same frame
+as a scan-shaped write, and the settle after it - read the drawn set and every table's header geometry from the DOM
+(<code>tools/measure-fit-pass.mjs:438-506</code>, <code>:703-742</code>). Geometry is compared <b>by project name</b>,
+never by position.</p>
+<p>In the table, <b>drawn</b> and <b>slice</b> are the long list's own rows in the DOM and the window's slice at that
+step, not the whole board; <b>doc px</b> is the document height with all 132 tables open.</p>
+<table>
+<tr><th>step</th><th class="num">attempt b/a</th><th class="num">drawn b/a</th><th class="num">slice b/a</th><th class="num">holes b/a</th><th class="num">extras b/a</th><th class="num">gap rows b/a</th><th class="num">doc px b/a</th><th class="num">tables b/a</th><th>geometry</th></tr>
+<tr><td>top</td><td class="num">1/1</td><td class="num">38/38</td><td class="num">38/38</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">49302/49302</td><td class="num">132/132</td><td class="ok">same</td></tr>
+<tr><td>middle</td><td class="num">1/1</td><td class="num">43/43</td><td class="num">43/43</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">49328/49328</td><td class="num">132/132</td><td class="ok">same</td></tr>
+<tr><td>bottom</td><td class="num">1/1</td><td class="num">31/31</td><td class="num">31/31</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">49009/49009</td><td class="num">132/132</td><td class="ok">same</td></tr>
+<tr><td>resize-narrow</td><td class="num">1/1</td><td class="num">35/35</td><td class="num">35/35</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">49267/49267</td><td class="num">132/132</td><td class="ok">same</td></tr>
+<tr><td>resize-wide</td><td class="num">1/1</td><td class="num">37/37</td><td class="num">37/37</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">50019/50019</td><td class="num">132/132</td><td class="ok">same</td></tr>
+<tr><td>scroll-during-scan</td><td class="num">1/1</td><td class="num">37/37</td><td class="num">37/37</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">50019/50019</td><td class="num">132/132</td><td class="ok">same</td></tr>
+<tr><td>settle</td><td class="num">1/1</td><td class="num">37/37</td><td class="num">37/37</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">0/0</td><td class="num">50019/50019</td><td class="num">132/132</td><td class="ok">same</td></tr>
+</table>
+<p><b>0</b> holes over both arms at all seven steps, <b>geometry same on every step</b>,
+minimum drawn-set overlap <b>1.00</b>. The pass moved <i>when</i> the fit reads, not what it writes: every
+table's <code>--thead-stick-top</code>, <code>--head1-h</code>, <code>--proj-head-h</code>, <code>is-scroll</code> and
+planned widths match project by project.</p>
+<p>A POSITION STEP IS NOW RETRIED, for a reason this run measured: an earlier pass of the same harness at 132 projects
+reported the top and middle steps with <b>drawn 0</b> on the after arm, because the windowed long table had no row
+mounted and its own rect measured 0, so the step scrolled to the page's top. The harness now settles once before the
+steps and re-runs a position step while the long table has no mounted row, recording the attempt and the scroll it
+reached (<code>tools/measure-fit-pass.mjs:600-622</code>). The <b>attempt b/a</b> column is that record: a 1 means the
+first position reached the table, which is what a geometry comparison needs.</p>
+
+<h2>6. The 337.9 + 346.5 ms claim, on the wide board</h2>
+<p>The claim is a cost of layout reads: 337.9 ms in <code>fitTarget</code> plus 346.5 ms in
+<code>applyStickOffset</code>, on one repaint with 132 projects open. This harness measures <b>how many</b> reads a
+repaint takes and <b>what the whole repaint costs</b>; it does not time a single function, so the reading is two-part:</p>
+<ul>
+<li><b>the read count is answered at 132 projects</b>: the fit's own reads fall from 792 to 397 per repaint
+    (6.0 to 3.0 a table), and the reads elsewhere stay at 1,584. That is the
+    flush-a-table shape the pass was built to remove, now measured on the board the claim came from;</li>
+<li><b>the millisecond pair is not reproduced by this instrument</b>: the whole repaint moves 1,156.1 to 726 ms,
+    a fall of <b>430.1 ms</b>, which is 63% of the 684.4 ms the two figures sum to. With no per-function
+    timer there is no way here to say whether <code>fitTarget</code> or <code>applyStickOffset</code> holds that fall, so
+    the 337.9 + 346.5 ms is <b>not claimed</b>: the cost it named is measured as a read count and a repaint total, and the
+    two exact numbers stay unmeasured.</li>
+</ul>
+<p>Against the row's acceptance, that is an answer on the wide board - both arms have numbers, the reads are split, the
+total is timed and the geometry is checked - with the two millisecond figures plainly left where the old observation
+found them, not restated as if this run had confirmed them.</p>
+
+<h2>7. Provenance</h2>
+<ul>
+  <li>build measured: <b class="b">3.43.82</b>, after = <code>e2f53691</code> (the tip this branch was cut from), before = <code>4249d6f9</code>
+      (the pinned pre-pass commit). Main has since moved to 3.43.83, whose landing touches
+      <code>public/board/queue-detail.js</code> and neither arm file. Both arms are the same page with only <code>public/app.js</code> and
+      <code>public/board/columns.js</code> routed per arm, each carrying the <code>__armFit</code> marker the harness reads
+      back (<code>tools/measure-fit-pass.mjs:115-126</code>, <code>:353-400</code>).</li>
+  <li>fixture: 132 projects, 4 linked worktrees each with 68 on the
+      first, 724 rows; reused from its marker, the same fixture row 1439 built.</li>
+  <li>boot: wait 1078 s, basis <code>1.6x the measured cold boot (132 projects at 254 s, 724 rows at 674 s) scaled to 132 projects / 724 rows = 674 s</code>; the first arm's readiness wait was
+      96 s on the kept sandbox and the other three were 5 s, 0 s and 0 s, the same
+      panel answering from the store it had already built.</li>
+  <li>result: <code>docs/reports/fit-read-pass-1442-wide-arm-2026-12-22.json</code>, the harness's
+      <code>--json</code> output for this run, trimmed to the arm tables, each step's counts and the comparison
+      (7 steps compared, 0 recorded errors); the fixture's absolute row keys and
+      the per-table width arrays are reduced to counts and a digest, and the full output stayed in the run's scratch.
+      Every number in this page is generated from that file, so the tables cannot drift from it.</li>
+  <li>the landed 3x21 run and the retired 1439 page are quoted from their own pages and JSON, not re-run here.</li>
+</ul>
+<p>This page is frozen at <code>e2f53691</code> (3.43.82), the build the after arm served. A later main that changes either
+arm file is a new report, not an edit to this one.</p>
+
+</body>
+</html>

@@ -5,6 +5,14 @@
 //   node tools/measure-fit-pass.mjs --projects 24 --rows 3   # a smaller board, for a quick look
 //   node tools/measure-fit-pass.mjs --arm after --rounds 2   # one arm
 //   node tools/measure-fit-pass.mjs --json out.json --keep
+//   node tools/measure-fit-pass.mjs --boot-ms 1200000        # pin the boot wait on a host with other numbers
+//
+// THE BOOT WAIT IS MEASURED (row 1442). A cold boot of the 132-project / 724-row board took 674 s on this host (132
+// projects at 254 s, every row at 674 s), against a 420 s constant that killed the arm before it sampled anything. The
+// wait is now the two measured rates for this board's shape times 1.6 headroom (about 1,078 s at the wide defaults),
+// and --boot-ms pins it. The panel is shared by every arm, so only the first boot is cold: the rest read its snapshot
+// cache, which is the "warm sandbox reused between arms" the row asks for. A boot that STILL times out prints how many
+// projects and rows it reached and writes that into the JSON, instead of dying with one timeout line.
 //
 // WHY. Row 1398's worker named what its landing left behind: `fitTarget` and `applyStickOffset` were 322.8 + 341.7 ms
 // of layout reads on one 691 row board with 132 projects open, and they read one table at a time rather than one pass
@@ -57,6 +65,17 @@ const KEEP = flag("--keep");
 const ONLY = opt("--arm", "");
 const VIEWPORT = { width: Number(opt("--width", 1440)), height: Number(opt("--height", 900)) };
 const NARROW = { width: Number(opt("--narrow", 1100)), height: VIEWPORT.height };
+// THE BOOT WAIT IS DERIVED FROM A MEASUREMENT, not pinned at a constant: a cold boot of this harness's own 132-project
+// board reached 132 projects at 254 s and all 724 rows at 674 s on this host (queue row 1442, measured on the same
+// sandbox with the same fixture). The 420 s constant this replaced was 1.6x too short, so the wide arm died in its own
+// wait on every run and published nothing. The two rates below carry that measurement; the wait is their sum times
+// 1.6, with the old constant as a floor for a small board. --boot-ms pins an absolute wait for a host whose numbers
+// differ, and the panel is shared by every arm, so only the FIRST boot is cold: the rest read its snapshot cache.
+const BOOT_MS_OPT = Number(opt("--boot-ms", 0));
+const BOOT_S_PER_PROJECT = 254 / 132; // discovery: 254 s for 132 projects
+const BOOT_S_PER_ROW = (674 - 254) / 724; // row scan: the other 420 s for 724 rows
+const BOOT_HEADROOM = 1.6;
+const BOOT_FLOOR_MS = 420_000;
 
 // The client files this row changes. A CHANGED FILE THAT IS NOT LISTED HERE IS AN ARM THAT MEASURES NOTHING, so the
 // list is asserted against the branch's diff below rather than trusted.
@@ -291,12 +310,20 @@ const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")
 const head = gitOut(["rev-parse", "--short=8", "HEAD"]);
 const baseSha = gitOut(["rev-parse", "--short=8", BASE]);
 const wantRows = PROJECTS * (ROWS + 1) + Math.max(0, LONG - ROWS);
+// The wait itself: the measured rates for this board's shape, 1.6x headroom, never below the old 420 s floor.
+const bootMeasuredS = PROJECTS * BOOT_S_PER_PROJECT + wantRows * BOOT_S_PER_ROW;
+const BOOT_MS = BOOT_MS_OPT > 0 ? BOOT_MS_OPT : Math.max(BOOT_FLOOR_MS, Math.round(bootMeasuredS * BOOT_HEADROOM * 1000));
+const BOOT_BASIS =
+  BOOT_MS_OPT > 0
+    ? `--boot-ms ${BOOT_MS_OPT}`
+    : `1.6x the measured cold boot (132 projects at 254 s, 724 rows at 674 s) scaled to ${PROJECTS} projects / ${wantRows} rows = ${Math.round(bootMeasuredS)} s`;
 const result = {
   at: new Date().toISOString(),
   version,
   head,
   base: { ref: BASE_REF, sha: baseSha },
   fixture: { projects: PROJECTS, worktrees: ROWS, longProjectWorktrees: LONG, rows: wantRows },
+  boot: { waitMs: BOOT_MS, basis: BOOT_BASIS },
   viewport: VIEWPORT,
   narrow: NARROW,
   changedFiles: changed,
@@ -307,6 +334,7 @@ const result = {
 };
 console.log(`panel: ${panel.base}  branch ${head}  base ${BASE_REF} ${baseSha}  version ${version}`);
 console.log(`diff vs ${BASE_REF}: ${changed.length} file(s)`);
+console.log(`boot wait: ${Math.round(BOOT_MS / 1000)} s (${BOOT_BASIS})`);
 
 const order = ONLY ? Array.from({ length: Math.max(2, ROUNDS) }, () => ONLY) : ["after", "before", "before", "after"].slice(0, Math.max(2, ROUNDS));
 result.order = order;
@@ -325,7 +353,31 @@ const loadArm = async (page, arm) => {
   await page.goto(panel.base + "/", { waitUntil: "domcontentloaded", timeout: 120_000 });
   // THE STORE, not the markup: the boot pass walks every repo and every worktree with git.
   const waitedAt = Date.now();
-  await page.waitForFunction((want) => (typeof state !== "undefined" ? state.rows.size >= want : false), wantRows, { timeout: 420_000 });
+  try {
+    await page.waitForFunction((want) => (typeof state !== "undefined" ? state.rows.size >= want : false), wantRows, { timeout: BOOT_MS });
+  } catch (waitErr) {
+    // A BOOT THAT STILL TIMES OUT SAYS HOW FAR IT GOT. The first wide run died here with one timeout line and no
+    // numbers, and the board's own progress had to be measured a second time, outside the harness, to learn it had
+    // reached 200 rows. The read is best effort - a page whose script never loaded answers nulls - and the sentence
+    // names the wait, the time spent and the store, so the next run has the one number it needs.
+    const got = await page
+      .evaluate(() => ({
+        projects: typeof state !== "undefined" ? state.projects.size : null,
+        rows: typeof state !== "undefined" ? state.rows.size : null,
+        drawn: document.querySelectorAll("tr.row").length,
+        tables: document.querySelectorAll("#projects tbody[data-tbody]").length,
+        ready: document.readyState,
+      }))
+      .catch(() => null);
+    const secs = Math.round((Date.now() - waitedAt) / 1000);
+    const where = got
+      ? `${got.projects} projects, ${got.rows} of ${wantRows} rows in the store, ${got.drawn} rows drawn in ${got.tables} tables (document ${got.ready})`
+      : "the page could not be read at all, so not even the store is known";
+    throw new Error(
+      `arm ${arm.name} boot wait of ${Math.round(BOOT_MS / 1000)} s expired after ${secs} s with ${where}; ` +
+        `the wait is ${BOOT_BASIS} - raise --boot-ms, or reuse a warm sandbox with --keep`,
+    );
+  }
   const waitedMs = Date.now() - waitedAt;
   await page.evaluate(() => {
     for (const name of state.projects.keys()) if (typeof toggleProject === "function" && !state.expandedProjects.has(name)) toggleProject(name);
@@ -471,9 +523,9 @@ const longTable = (expr) => `(() => {
   ${expr}
 })()`;
 const STEPS = [
-  { name: "top", node: null, page: longTable("const top = tbody.getBoundingClientRect().top + window.scrollY; window.scrollTo(0, Math.max(0, top - 8));") },
-  { name: "middle", node: null, page: longTable("const r = tbody.getBoundingClientRect(); window.scrollTo(0, Math.max(0, r.top + window.scrollY + r.height / 2 - window.innerHeight / 2));") },
-  { name: "bottom", node: null, page: () => window.scrollTo(0, document.documentElement.scrollHeight) },
+  { name: "top", node: null, position: true, page: longTable("const top = tbody.getBoundingClientRect().top + window.scrollY; window.scrollTo(0, Math.max(0, top - 8));") },
+  { name: "middle", node: null, position: true, page: longTable("const r = tbody.getBoundingClientRect(); window.scrollTo(0, Math.max(0, r.top + window.scrollY + r.height / 2 - window.innerHeight / 2));") },
+  { name: "bottom", node: null, position: true, page: () => window.scrollTo(0, document.documentElement.scrollHeight) },
   { name: "resize-narrow", node: "narrow", page: () => {} },
   { name: "resize-wide", node: "wide", page: () => {} },
   {
@@ -503,6 +555,19 @@ const settle = async (page) => {
   await page.waitForTimeout(200);
 };
 
+// THE LONG TABLE'S SELECTOR, resolved once per arm: the position steps are retried while that table has no mounted
+// row, and the retry has to ask the DOM rather than assume the capture found one.
+const longSelector = (page) =>
+  page.evaluate(() => {
+    const per = new Map();
+    for (const r of state.rows.values()) per.set(r.project, (per.get(r.project) || 0) + 1);
+    let best = null;
+    let most = 0;
+    for (const [name, n] of per) if (n > most) { most = n; best = name; }
+    return best ? `#projects tbody[data-tbody="${CSS.escape(best)}"]` : null;
+  });
+
+let failure = null;
 try {
   for (const armName of order) {
     const arm = arms[armName];
@@ -532,13 +597,32 @@ try {
         }
         // The attribution: one repaint with a stack per read, split by the functions on it.
         round.attrib = await sampleRepaint(page, { stack: true });
-        // The seven steps, each read from the DOM after it has settled.
+        // The seven steps, each read from the DOM after it has settled. ONE SETTLE FIRST: the board's first paint places
+        // 132 sections, and a position step taken before that placement measures a table at 0 and scrolls to the page's
+        // top (measured on the after arm at 132 projects, where the windowed table had no row mounted yet).
+        const longSel = await longSelector(page);
+        await settle(page);
         for (const step of STEPS) {
           if (step.node === "narrow") await page.setViewportSize(NARROW);
           if (step.node === "wide") await page.setViewportSize(VIEWPORT);
-          await page.evaluate(step.page);
-          await settle(page);
-          round.steps.push({ name: step.name, viewport: await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight })), ...(await capture(page)) });
+          // A POSITION STEP IS RETRIED while the long table has no mounted row: the step aims at that table's own
+          // rect, and an unmounted windowed table measures 0, so the first attempt can land on the page's top. The
+          // retry re-reads the rect after a settle; capture still reports whatever the DOM holds, so an unreachable
+          // step is a recorded 0 with its scroll position, never a hidden one.
+          let reach = null;
+          for (let attempt = 1; attempt <= (step.position ? 3 : 1); attempt += 1) {
+            await page.evaluate(step.page);
+            await settle(page);
+            reach = await page
+              .evaluate((sel) => {
+                const tb = sel ? document.querySelector(sel) : null;
+                return { y: Math.round(window.scrollY), longRows: tb ? tb.querySelectorAll("tr.row").length : null };
+              }, longSel)
+              .catch(() => null);
+            if (reach) reach.attempt = attempt;
+            if (!step.position || (reach && reach.longRows > 0)) break;
+          }
+          round.steps.push({ name: step.name, reach, viewport: await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight })), ...(await capture(page)) });
         }
         round.errors = [...pageErrors, ...consoleErrors].slice(0, 20);
         if (round.errors.length) console.log(`  ${armName}: ${round.errors.length} page error(s): ${round.errors[0]}`);
@@ -552,11 +636,18 @@ try {
     const rp = round.repaint;
     console.log(
       `${armName.padEnd(6)} tables ${round.page.tables} projects ${round.page.projects} rows ${round.page.rows} drawn ${round.page.drawnRows} doc ${round.page.docHeight}px  ` +
+        `boot ${Math.round((round.waitedMs || 0) / 1000)} s  ` +
         `repaint ${summary(rp.map((x) => x.ms)).p50} ms  reads ${summary(rp.map((x) => x.total)).p50} ` +
         `(rect ${summary(rp.map((x) => x.gbcr)).p50}, client ${summary(rp.map((x) => x.cw)).p50}, style ${summary(rp.map((x) => x.gcs)).p50}, scroll ${summary(rp.map((x) => x.scrollY)).p50})  ` +
         `fit reads ${round.attrib.fit} of ${round.attrib.total}  steps ${round.steps.length}`,
     );
   }
+} catch (err) {
+  // A failed arm still leaves a record: the reason goes into the JSON beside whatever rounds did complete, so a run
+  // that never got its numbers says where it stopped instead of exiting with an empty log.
+  failure = err;
+  result.errors.push(String((err && err.stack) || err));
+  console.log(`\nMEASURE FAILED: ${(err && err.message) || err}`);
 } finally {
   await panel.stop();
 }
@@ -566,6 +657,9 @@ const block = (armName) => {
   const a = result.arms[armName];
   if (!a) return null;
   const rp = a.repaint;
+  // A round that died in its boot wait has no attribution and no samples: the block still has to be buildable, because
+  // the run's JSON is written on a failure path too and a crash here would hide the boot sentence it just printed.
+  const attrib = a.attrib || null;
   return {
     rounds: a.rounds.length,
     rows: a.rounds[0]?.page?.rows || null,
@@ -580,10 +674,10 @@ const block = (armName) => {
       clientWidth: summary(rp.map((x) => x.cw)),
       computedStyle: summary(rp.map((x) => x.gcs)),
       scrollY: summary(rp.map((x) => x.scrollY)),
-      calls: a.attrib.calls,
-      scrollYError: a.attrib.scrollYError,
+      calls: attrib ? attrib.calls : null,
+      scrollYError: attrib ? attrib.scrollYError : null,
     },
-    attrib: { fitReads: a.attrib.fit, otherReads: a.attrib.other, total: a.attrib.total, calls: a.attrib.calls },
+    attrib: attrib ? { fitReads: attrib.fit, otherReads: attrib.other, total: attrib.total, calls: attrib.calls } : null,
     // ONE ROUND'S SEVEN STEPS is the proof; a second round of the same seven is the confirmation.
     steps: a.rounds[0]?.steps || [],
     stepsRounds: a.rounds.map((r) => r.steps),
@@ -664,9 +758,9 @@ if (result.before && result.after) {
 
 // ---- the print ---------------------------------------------------------------------------------------------------
 const line = (label, b, a, unit = "") => `${label.padEnd(34)} ${String(b).padStart(9)} -> ${String(a).padStart(9)}${unit}`;
-console.log("");
-console.log("THE REPAINT (median of the samples, one renderAll each)");
 if (result.before && result.after) {
+  console.log("");
+  console.log("THE REPAINT (median of the samples, one renderAll each)");
   console.log(line("repaint total (ms)", result.before.repaint.ms.p50, result.after.repaint.ms.p50));
   console.log(line("layout reads", result.before.repaint.reads.p50, result.after.repaint.reads.p50));
   console.log(line("  getBoundingClientRect", result.before.repaint.rect.p50, result.after.repaint.rect.p50));
@@ -678,6 +772,10 @@ if (result.before && result.after) {
   console.log("");
   console.log("THE DRAWN SET AND THE HEADER GEOMETRY, STEP BY STEP (7 steps per arm)");
   for (const s of result.compare.steps) {
+    if (!s.drawn) {
+      console.log(`  ${String(s.name).padEnd(18)} not reached on one arm - a boot or a step failed before it was read`);
+      continue;
+    }
     console.log(
       `  ${String(s.name).padEnd(18)} drawn ${String(s.drawn.before).padStart(4)}/${String(s.drawn.after).padStart(4)}  ` +
         `slice ${String(s.slice.before).padStart(3)}/${String(s.slice.after).padStart(3)}  holes ${s.holes.before}/${s.holes.after}  ` +
@@ -693,11 +791,12 @@ if (JSON_OUT) {
   writeFileSync(JSON_OUT, JSON.stringify(result, null, 1), "utf8");
   console.log(`\njson: ${JSON_OUT}`);
 }
-// Exit 0 is "the same rows drawn and the same geometry at every step". 3 is "a hole or a moved number was found". A
-// one-arm run reports its steps and exits on the holes alone: there is nothing to compare it against.
+// Exit 0 is "the same rows drawn and the same geometry at every step". 3 is "a hole or a moved number was found". 1 is
+// "an arm did not finish" - the MEASURE FAILED line above says where, and the JSON carries the reason. A one-arm run
+// reports its steps and exits on the holes alone: there is nothing to compare it against.
 const alone = !(result.before && result.after);
 const holes = alone
   ? [...(result[ONLY || "after"]?.steps || [])].reduce((n, s) => n + s.holes.length, 0)
   : result.compare.holes;
 const moved = alone ? false : !result.compare.geometrySame;
-process.exit(holes === 0 && !moved ? 0 : 3);
+process.exit(failure ? 1 : holes === 0 && !moved ? 0 : 3);

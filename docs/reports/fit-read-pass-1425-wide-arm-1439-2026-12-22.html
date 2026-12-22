@@ -39,7 +39,7 @@ before = <code>4249d6f9</code> (the commit before <code>3138efcd</code>) &middot
 than suspected: the 596-worktree fixture <b>was</b> built and <b>was</b> reused (1118 s, once), and the harness then died in its
 boot wait - <code>page.waitForFunction</code> asking for 724 rows with a 420 s ceiling (<code>tools/measure-fit-pass.mjs:328</code>).
 Booted the same way, outside the harness, the same sandbox reaches <b>132 projects at 254 s</b> and only <b>200 of 724 rows at
-366 s</b> (about 2.3 rows a second), so it needs roughly <b>600 s</b> to be ready: 1.4x the wait the harness allows. No arm line
+366 s</b> (about 2.3 rows a second), so it needs <b>674 s</b> to be ready: 1.6x the wait the harness allowed. No arm line
 printed and no JSON was written. The row's <b>337.9 + 346.5 ms</b> claim is therefore <b>explicitly retired as unproven at 132
 projects</b>, not answered - and the smaller board is not published as the answer.</p>
 </div>
@@ -98,10 +98,21 @@ for 132 projects.</p>
 <tr><td>270 s</td><td class="num">132</td><td class="num">20</td><td></td></tr>
 <tr><td>302 s</td><td class="num">132</td><td class="num">100</td><td></td></tr>
 <tr><td>334 s</td><td class="num">132</td><td class="num">140</td><td></td></tr>
-<tr><td>366 s</td><td class="num">132</td><td class="num">200</td><td>~2.3 rows/s; 724 rows extrapolates to ~590-600 s</td></tr>
+<tr><td>366 s</td><td class="num">132</td><td class="num">200</td><td>~2.3 rows/s; this sample alone extrapolated to ~590-600 s</td></tr>
+<tr><td><b>674 s</b></td><td class="num">132</td><td class="num"><b>724</b></td><td><b>measured to completion: every row, the figure this page and the harness use</b></td></tr>
 </table>
-<p>The readiness wait in the harness (<code>tools/measure-fit-pass.mjs:328</code>, <code>timeout: 420_000</code>) is the binding
-constraint, and it is short by roughly 180 s for this fixture on this host. During the same window the panel logged event-loop
+<div class="box">
+<h3>Correction (queue row 1442)</h3>
+<p>The 366 s line is where this section stopped sampling, and its ~590-600 s extrapolation was too low. The same probe run
+to completion reached <b>all 724 rows at 674 s</b> (132 projects at 254 s, then the row scan from 254 to 674 s at about
+1.7 rows a second), so <b>674 s</b> is the measured cold boot and it replaces the extrapolation everywhere in this page.
+The harness's wait is now derived from that figure - the 254 s discovery and 674 s boot rates, times 1.6 headroom
+(<code>tools/measure-fit-pass.mjs</code>, <code>BOOT_S_PER_PROJECT</code>, <code>BOOT_S_PER_ROW</code>), about
+<b>1,078 s</b> at the wide defaults - and a boot that still times out prints the projects and rows it reached.</p>
+</div>
+<p>The readiness wait the harness carried then (<code>tools/measure-fit-pass.mjs:328</code> at <code>fc11f167</code>,
+<code>timeout: 420_000</code>) was the binding constraint, and it was short by 254 s for this fixture on this host (420 s
+allowed against the measured 674 s). During the same window the panel logged event-loop
 stalls of 1 to 2.3 s with CPU between 1 and 17 percent - the box was descheduled by other work, which is part of why 132 repos
 and 596 worktrees take ten minutes to read.</p>
 
@@ -110,9 +121,9 @@ and 596 worktrees take ten minutes to read.</p>
 <ul>
   <li><b>a prebuilt fixture</b> - done here, 1,118 s with 6 workers; the harness reuses it from its marker, and the wide run's
       own line says <code>reused</code>;</li>
-  <li><b>a boot wait of ~600 s, or a warm sandbox</b> - the harness allows 420 s, and a warm <code>--keep</code> sandbox is the
-      cheaper fix: the store and the snapshot cache from one boot make the next boot read them instead of walking 596
-      worktrees;</li>
+  <li><b>a boot wait of 674 s measured, or a warm sandbox</b> - the harness allowed 420 s; the wait is now the measured
+      674 s with 1.6x headroom (about 1,078 s) and the panel is shared by every arm, so the first boot is the only cold
+      one;</li>
   <li><b>~6 to 8 minutes of measurement on top</b> - 4 rounds were asked for; nothing here contradicts that cost.</li>
 </ul>
 <p>Neither of the first two is a product change; both are how the harness is invoked. This row did not make them, because the
