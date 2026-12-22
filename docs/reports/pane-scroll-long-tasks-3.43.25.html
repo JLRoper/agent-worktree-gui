@@ -129,8 +129,8 @@ reconciliation and not the measurement, both of which the first frame already ac
 </ul>
 
 <h2>4. Reproduce</h2>
-<pre>cd C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_2238_KEY-741984_paneScrollLongTasks
-node tools/measure-pane-scroll-long-tasks.mjs --arm both --rounds 2 --json out.json</pre>
+<pre>node tools/measure-pane-scroll-long-tasks.mjs --arm both --rounds 2 --json out.json</pre>
+<p class="small">Run from this worktree's root, the folder that holds <code>tools/</code> and <code>public/</code>.
 <p class="small">Both arms are routed over the panel already serving http://127.0.0.1:7331, so nothing needs a second
 server. <code>--arm after</code> alone times this tree; <code>--arm base --base &lt;commit&gt;</code> times any commit.</p>
 </main>
