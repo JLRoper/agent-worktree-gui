@@ -41,9 +41,9 @@
 <main>
 
 <h1>A notice is not landed work: the queue's done count, split</h1>
-<p class="sub">agent-worktree-gui, queue row 1387, landing as <b>3.43.42</b> from
-<code>20261222_0245_KEY-741984_noticeNotDone</code>. The change is commit <code>68ef0955</code> on that branch; the
-version bump is <code>145d6f59</code>. The live store was read at <b>2026-12-22 03:18 UTC-05:00</b> from
+<p class="sub">agent-worktree-gui, queue row 1387, landing as <b>3.43.44</b> from
+<code>20261222_0245_KEY-741984_noticeNotDone</code>. The change is commit <code>33c7dcec</code> on that branch; the
+version bump is <code>61bdd612</code>. The live store was read at <b>2026-12-22 03:18 UTC-05:00</b> from
 <code>state/assistants/*/queue.json</code> through this branch's own <code>lib/assistant/queue.js</code>. Every number
 below was taken in this run, on this host.</p>
 
@@ -143,10 +143,10 @@ an ordinary done row keeps its own chip).</p>
 <h3>4.2 The live gate</h3>
 <p><code>node tools/verify-assistant-queue-ui.mjs</code> drives a real panel and a real browser. It now seeds one
 closed notice beside the landed row and checks the head word, the hover text, the facts line, the stored state and the
-caption. Its result on this tree: <b>63 checks, 6 failed</b>. The same six fail on the tree this branch was cut from
-(version 3.43.38, archived from the base commit and run through the same gate: 58 checks, 6 failed), so this change
-adds five passing checks and adds no failure. The six are pre-existing drift in that gate's own pins, and are named here rather than fixed in
-this row's PR:</p>
+caption. Its result on the rebased tree: <b>63 checks, 6 failed</b>. The same six fail on the tree this work was
+first measured on (version 3.43.38, archived from that commit and run through the same gate: 58 checks, 6 failed),
+so this change adds five passing checks and adds no failure. The six are pre-existing drift in that gate's own pins,
+and are named here rather than fixed in this row's PR:</p>
 <ul>
   <li>the seed read back after the write races the route's cached read and answers an empty queue (both trees);</li>
   <li>the stale note's pin expects an em dash where the card prints a hyphen;</li>
@@ -196,8 +196,8 @@ work, counted exactly as it always was.</p>
 
 <footer>
 Measured in one run on 2026-12-22, from the live store at 2026-12-22 03:18 UTC-05:00, on branch
-<code>20261222_0245_KEY-741984_noticeNotDone</code> at <code>68ef0955</code> plus the version bump
-<code>145d6f59</code>. A later main is a new reading, never an edit to this page.
+<code>20261222_0245_KEY-741984_noticeNotDone</code> at <code>33c7dcec</code> plus the version bump
+<code>61bdd612</code>. A later main is a new reading, never an edit to this page.
 </footer>
 
 </main>
