@@ -186,6 +186,12 @@ function wrapPageFns() {
   timeIt("rowWindowBuildRows", "buildRows");
   timeIt("syncChildGroups", "sync");
   timeIt("rowWindowMeasure", "measure");
+  // The derived facts the project answers once per row (queue row 1376): each is timed so the window can say whether
+  // the memo is HIT and what a miss costs, rather than inferring it from a profile of the whole scroll.
+  timeIt("childTreeOf", "childTree");
+  timeIt("turnoverBranchNames", "turnNames");
+  timeIt("turnoverKeptKeys", "keptKeys");
+  timeIt("rowActivityAt", "activity");
   const realHtml = W.rowHtml;
   if (typeof realHtml === "function") {
     W.rowHtml = function () {
