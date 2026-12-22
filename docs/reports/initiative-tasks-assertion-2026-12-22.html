@@ -29,13 +29,13 @@
 <body>
 <main>
 <h1>Row 1447 - the queue card assertion moves to where the options live</h1>
-<p class="sub">Measured at branch <code>20261222_1704_KEY-741984_pinnedCallShape</code>, test commit <code>72b488dd</code>, cut from origin/main <code>299a950a</code> (version 3.43.87).
-This page is frozen at that version: a later main is a new report.</p>
+<p class="sub">Measured at branch <code>20261222_1704_KEY-741984_pinnedCallShape</code>, test commit <code>75eb4527</code>, cut from origin/main <code>299a950a</code> (version 3.43.87) and rebased onto <code>5900b218</code> (version 3.43.88) at the landing, after main took that number.
+This page is frozen at the tree it measured: a later main is a new report.</p>
 
 <div class="cards">
   <div class="card"><b class="bad">1 red</b><span>the only red in the full suite on main (6543 tests)</span></div>
   <div class="card"><b class="bad">17 / 18</b><span>this file on origin/main <code>299a950a</code>, before the edit</span></div>
-  <div class="card"><b class="ok">18 / 18</b><span>this file at <code>72b488dd</code>, after it</span></div>
+  <div class="card"><b class="ok">18 / 18</b><span>this file at <code>75eb4527</code>, after it</span></div>
   <div class="card"><b class="ok">1 of 1</b><span>pinned copies of the inline-object shape in the test tree</span></div>
 </div>
 
@@ -167,9 +167,21 @@ queue-card test files together, below.</p>
 <p>Files changed by this row: <code>test/initiative-tasks.test.js</code> and this page. No product file: <code>git diff --stat origin/main -- public/</code>
 is empty at the test commit, and <code>public/board/queue-detail.js</code> is byte-identical to origin/main's.</p>
 
-<h2>8. What this page does not claim</h2>
+<h2>8. The full suite at this landing</h2>
+<p>The turnover gate ran the whole suite on this branch at <code>75eb4527</code>, the test commit: <code>npm run test:full</code>,
+one run, no filter. It answered <code>6543 tests, 6534 pass, 1 fail, 8 skipped</code> in <code>19m 06s</code>, and the repaired case passed
+inside it ("the queue and the Initiatives tab call ONE function", 1.98 ms).</p>
+<p>The one red is not this file: it is <code>test/scan-cache.test.js:81</code>, "and the date is the new commit's", where two commits
+made inside the same second give <code>%cI</code> the same value and the <code>notEqual</code> compares a string with itself - the
+runner printed actual and expected as the identical <code>2026-12-22T17:23:18-05:00</code>. The file passes 3 of 3 runs on its own,
+and the case's own subject (a new head is a new key) is sound. It is filed as bug #5 against this project; this row does not fix it,
+because the row's scope is the one assertion the hoist broke and this one is a clock collision in a different subject.</p>
+<p>The page edit below this paragraph was made after that run; it is docs only, so the suite's verdict is the same tree with one
+more HTML file in it.</p>
+
+<h2>9. What this page does not claim</h2>
 <ul>
-  <li>It does not claim a fresh full-suite run. The row's gates are <code>test:changed</code> plus <code>verify:row-chips</code>; the full suite was run once on main at 3.43.86 by row 1445, and the next turnover landing is where it runs again.</li>
+  <li>It does not claim a clean full suite on main. The suite's one red on this branch is the scan-cache clock collision above, not this case; the next full run on main is where that is either confirmed fixed or still open.</li>
   <li>It does not claim the product changed. The queue asked for the full mode before row 1429 and still does; only the spelling the test requires moved.</li>
   <li>It does not claim the constant is the only way to write this call. It records that the constant is what the product has, that the test now says so on purpose, and why - so a future row that hoists or inlines this again edits one comment and three assertions rather than rediscovering a red in a full-suite run.</li>
 </ul>
