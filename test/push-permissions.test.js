@@ -680,6 +680,11 @@ test("POST /api/settings/push-repo writes the repository defaults and its force-
       assert.equal(live.pushPermissions.projects["it-app"].existingSource, "repo");
       assert.equal(live.pushPermissions.projects["sa-app"].existingBranches, "always-ask", "the SA repository has its own record");
 
+      // The same save reaches the frame /api/state answers, not only /api/config (queue row 1384): a write that only
+      // broadcasts leaves the poll after it describing the repository from before the save.
+      const stateAfterRepo = await (await fetch(`${panel.base}/api/state`)).json();
+      assert.equal(stateAfterRepo.settings.pushPermissions.repos["git.sefl.com/IT"].existingBranches, "allow-all", "/api/state answers the repository save too");
+
       // A project's own value wins while the force-override is off…
       const own = await post(panel.base, "/api/settings/push-project", { body: { project: "it-app", kind: "existing", value: "allow-name-gate" } });
       assert.equal(own.status, 200, own.text);
