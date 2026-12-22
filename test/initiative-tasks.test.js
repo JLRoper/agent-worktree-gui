@@ -230,7 +230,16 @@ test("the queue and the Initiatives tab call ONE function, and the pane keeps no
   assert.equal(pane.includes('class="as-task-state'), false, "nor the state word");
   // …and it reaches the card through the mode, with the assistant in the kit.
   assert.match(pane, /made\.innerHTML = taskCardHtml\(row, "compact", \{ own \}\)\.trim\(\);/, "the fold asks for the compact mode");
-  assert.match(cardsSrc, /taskCardHtml\(t, "full", \{ own: id, jobs: queueJobs\.byThread, byId/, "the queue pane asks for the full one");
+  // THE QUEUE'S OPTIONS ARE ONE CONSTANT, NOT AN INLINE OBJECT (queue row 1429). The first fill draws one slice of
+  // the list inside the click and appends the rest after that frame's paint, so a paint builds `cardOpts` once and
+  // both halves of the fill hand the SAME object to the card; an inline literal at the call site would be rebuilt in
+  // a deferred closure, which is why the hoist is the product's shape now. What this case protects has not moved: the
+  // queue asks for the full mode, with the options that name its own holder set. So the constant's contents are
+  // pinned where the constant is, and the mode token is pinned on both of the calls it makes - a change to either
+  // the mode or the holder set still reddens this test.
+  assert.match(cardsSrc, /const cardOpts = \{ own: id, jobs: queueJobs\.byThread, byId\b/, "the queue's card options name its own holder set");
+  assert.match(cardsSrc, /taskCardHtml\(t, "full", cardOpts\)/, "the queue pane asks for the full one");
+  assert.match(cardsSrc, /taskCardHtml\(t, "full", opts\)/, "and the fill's deferred half asks for the same one");
 });
 
 test("one row, one head: the compact card is the queue's card with the controls left out", () => {
