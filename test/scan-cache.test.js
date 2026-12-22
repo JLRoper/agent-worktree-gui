@@ -18,6 +18,19 @@ import { forgetScanCaches, scanWorktree } from "../lib/scan.js";
 
 const EMAIL = ["scan", "example.invalid"].join(String.fromCharCode(64));
 
+// The fixture's commits are DATED, not clocked. `%cI` has one-second resolution and two `git commit` calls land
+// inside the same second on a fast host, so "the new head's date differs from the old one's" used to race the clock:
+// in a 6543-test run both fixture commits shared a second, the case printed an identical actual and expected, and
+// it passed when run alone. Fixed committer and author dates an hour apart make the ordering the fixture's own
+// property, so the test proves the scan cache tells an older commit from a newer one instead of measuring how fast
+// the host is. One hour is far wider than any clock skew or %cI rounding involved.
+const AT = {
+  trunk: "2026-01-01T00:00:00+00:00",
+  feature: "2026-01-01T01:00:00+00:00",
+  baseMoves: "2026-01-01T02:00:00+00:00",
+  featureMoves: "2026-01-01T02:00:00+00:00",
+};
+
 function repo(t) {
   const sandbox = mkdtempSync(path.join(tmpdir(), "wag-scan-cache-"));
   const dir = path.join(sandbox, "repo");
@@ -26,17 +39,24 @@ function repo(t) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
+  // A commit with both dates pinned: git takes GIT_AUTHOR_DATE and GIT_COMMITTER_DATE from the environment.
+  const gitAt = (date, ...args) =>
+    execFileSync("git", ["-C", dir, "-c", "user.name=Scan Fixture", "-c", `user.email=${EMAIL}`, "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    }).trim();
   execFileSync("git", ["init", "-q", "-b", "main", dir], { stdio: ["ignore", "pipe", "pipe"] });
   writeFileSync(path.join(dir, "seed.txt"), "the trunk\n");
   git("add", "-A");
-  git("commit", "-qm", "the trunk");
+  gitAt(AT.trunk, "commit", "-qm", "the trunk");
   git("checkout", "-q", "-b", "feature");
   writeFileSync(path.join(dir, "feature.txt"), "the feature\n");
   git("add", "-A");
-  git("commit", "-qm", "the feature's commit");
+  gitAt(AT.feature, "commit", "-qm", "the feature's commit");
   const featureHead = git("rev-parse", "HEAD");
   t.after(() => rmSync(sandbox, { recursive: true, force: true }));
-  return { dir, git, featureHead };
+  return { dir, git, gitAt, featureHead };
 }
 
 const CTX = { remoteRef: "main", mainBranch: "main", remote: null, bases: [], liveMinutes: 5, nested: [], parents: [] };
@@ -54,7 +74,7 @@ test("a re-read row reuses the commit date and the count, and a moved base is pi
   r.git("checkout", "-q", "main");
   writeFileSync(path.join(r.dir, "main.txt"), "the base moved\n");
   r.git("add", "-A");
-  r.git("commit", "-qm", "the base moves");
+  r.gitAt(AT.baseMoves, "commit", "-qm", "the base moves");
   r.git("checkout", "-q", "feature");
   const stale = await scanWorktree(r.dir, CTX, "fast");
   assert.equal(stale.ahead, 1, "the count is the one the cache holds");
@@ -74,7 +94,7 @@ test("a new head is a new key, so a commit is never hidden by the cache", async 
   assert.equal(first.ahead, 1);
   writeFileSync(path.join(r.dir, "more.txt"), "another commit\n");
   r.git("add", "-A");
-  r.git("commit", "-qm", "the feature moves");
+  r.gitAt(AT.featureMoves, "commit", "-qm", "the feature moves");
   const second = await scanWorktree(r.dir, CTX, "fast");
   assert.equal(second.head, r.git("rev-parse", "HEAD").slice(0, 7));
   assert.equal(second.ahead, 2, "the new head was read, not served from the old key");
