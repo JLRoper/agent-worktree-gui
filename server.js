@@ -5693,7 +5693,9 @@ function fileCollisionRow(payload) {
     payload.assistantId,
     "add",
     { title: payload.title, detail: payload.detail, files: payload.files, project: payload.project, worktree: payload.worktree },
-    { by: "panel", carriedKey: filingKey("collision", payload.pairKey, payload.assistantId) },
+    // ... AS A NOTICE (queue row 1387). The flag is the caller's, exactly like the carried key: the row is filed as a
+    // notice, the queue stores `notice: true` on it, and its close is counted apart from work that landed.
+    { by: "panel", carriedKey: filingKey("collision", payload.pairKey, payload.assistantId), notice: payload.notice === true },
   );
   return out?.ok && out.task ? { taskId: out.task.id } : null;
 }
@@ -5707,7 +5709,7 @@ function fileCollisionRuling(record) {
         payload.assistantId,
         "add",
         { title: payload.title, detail: payload.detail, files: payload.files, project: payload.project, worktree: payload.worktree },
-        { by: "panel", carriedKey: filingKey("collision-rule", payload.pairKey, payload.assistantId) },
+        { by: "panel", carriedKey: filingKey("collision-rule", payload.pairKey, payload.assistantId), notice: payload.notice === true },
       );
     } catch (err) {
       log(`collisions: could not file the ruling into ${payload.assistantId}'s queue (${String((err && err.message) || err)})`);

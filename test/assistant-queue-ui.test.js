@@ -605,6 +605,33 @@ test("the head says the state in a word, and a stale row says stale while its da
   assert.match(stale, /title="stale — the file still says running, but its thread has no live run"/, "the word explains itself on hover");
 });
 
+test("a closed notice reads NOTICE, not done, and says what it is instead of 'no agent yet' (row 1387)", () => {
+  const { queueTaskHtml } = build();
+  const closed = queueTaskHtml("assistant-1", {
+    id: 9,
+    title: "Collision with other-tree: 1 shared file",
+    state: "done",
+    notice: true,
+    files: ["lib/shared.js"],
+    createdBy: "panel",
+    doneBy: "assistant-1",
+  });
+  assert.ok(closed.includes('<span class="as-task-state is-notice"'), "the chip is the notice's own, not the done green");
+  assert.ok(closed.includes(">notice</span>"), "and the word says which kind of close it was");
+  assert.ok(closed.includes('data-as-qstate="done"'), "the state the pane sorts and filters by is still done");
+  assert.ok(closed.includes("a notice the panel filed, not a run"), "the facts line says what the row is");
+  assert.ok(!closed.includes("no agent yet"), "so the row does not read as work nobody started");
+  assert.match(closed, /^.*title="notice - the panel filed this row for a collision between live trees \(or for the order it settled\) and no agent ever ran it/s, "the word explains itself on hover");
+  // A row that is WORK keeps the done word and the green chip: nothing about an ordinary close moves.
+  const landed = queueTaskHtml("assistant-1", { id: 10, title: "landed", state: "done", files: [] });
+  assert.ok(landed.includes('<span class="as-task-state is-done"'), "landed work keeps its own chip");
+  assert.ok(landed.includes(">done</span>"));
+  // An OPEN notice keeps the state a reader acts on, and still says what it is on the facts line.
+  const open = queueTaskHtml("assistant-1", { id: 11, title: "Collision with other-tree", state: "queued", notice: true, files: [] });
+  assert.ok(open.includes(">queued</span>"), "an open notice is still a queued row");
+  assert.ok(open.includes("a notice the panel filed, not a run"));
+});
+
 test("the row's description, tree, files and attempts sit behind one closed disclosure", () => {
   const { queueTaskHtml } = build();
   const html = queueTaskHtml(

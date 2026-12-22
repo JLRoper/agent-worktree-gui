@@ -282,7 +282,11 @@ window.WMApp.queueRow = function queueRow(deps) {
             : t.guessed
               ? "running — a run is carrying it, but the row names no run id: this verdict is a guess from its tree path or thread"
               : "running — a run is carrying it; its agent's own status is on the facts line"
-        : t.state === "parked"
+        : t.notice
+          ? t.state === "done"
+            ? "notice - the panel filed this row for a collision between live trees (or for the order it settled) and no agent ever ran it: it is closed as a NOTICE, not as landed work, so the queue's done count does not include it"
+            : "notice - the panel filed this row for a collision between live trees (or for the order it settled); no agent is recruited and no tree is cut, so closing it answers the notice rather than landing work"
+          : t.state === "parked"
           ? "parked - stopped until the condition in the note is released; nothing starts it by itself"
           : t.state === "ready"
             ? `ready - its branch is pushed and its pull request is open and mergeable, so the wait is the reviewer's${t.ready?.forLabel ? ` (${t.ready.forLabel})` : ""}${Number.isFinite(Number(t.ready?.behind)) ? `, ${t.ready.behind} behind main` : ""}; the row closes when the PR merges past the cut point`

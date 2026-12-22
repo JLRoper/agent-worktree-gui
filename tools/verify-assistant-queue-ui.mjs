@@ -3,6 +3,7 @@
 // press still writes.
 //
 //   node tools/verify-assistant-queue-ui.mjs
+//   node tools/verify-assistant-queue-ui.mjs --shots <dir>
 //
 // The redesign is a re-skin and a re-order, not a rewrite: a row must read as WHAT it is, its STATE in a word and
 // WHAT IT IS WAITING ON, while the tree, the files, the attempts and the task's own detail sit behind one closed
@@ -15,7 +16,9 @@
 //      nine-line paragraph carried still in its own entry — and the qline's PIPELINE BUTTON opens a CLOSED Settings on
 //      its Pipeline tab, and switches one already open on another tab rather than closing it;
 //   2. the ROW: one head line per task with the state word (STALE for a running row nothing is running), the title,
-//      the waiting-on sentence and the lane/hold chips; the second read folded and closed; row height <= 92 px;
+//      the waiting-on sentence and the lane/hold chips; the second read folded and closed; row height <= 92 px; and a
+//      CLOSED NOTICE reads as a notice - its own head word, its facts line instead of "no agent yet", and the counter
+//      naming it beside the landed work (queue row 1387);
 //   3. the HOVER TEXT the fold replaced: `title=` carries the whole sentence for a line that is one line, the state
 //      word explains itself, and the counts' title names the queue file the pane no longer prints;
 //   4. the ORDER: the state buckets first, the reader's `order` inside the queued bucket, exactly as the store
@@ -35,6 +38,11 @@ import { ROOT, freePort, waitFor } from "./panel-testkit.mjs";
 import { loadPlaywright } from "./browser.mjs";
 
 const WATCHDOG_MS = Number(process.env.PANEL_VERIFY_WATCHDOG_MS || 240_000);
+// THE SCREENSHOT THE ROW ASKS FOR (queue row 1387): `--shots <dir>` writes the closed notice's own card and the pane's
+// counter beside it, from the same live page the checks read. Off by default, so a plain gate run writes no file.
+const argv = process.argv.slice(2);
+const shotArg = argv.indexOf("--shots");
+const SHOT_DIR = shotArg >= 0 && argv[shotArg + 1] && !argv[shotArg + 1].startsWith("--") ? path.resolve(argv[shotArg + 1]) : null;
 const watchdog = setTimeout(() => {
   try {
     process.stderr.write(`WATCHDOG: ${WATCHDOG_MS}ms elapsed without the run finishing — see the last line printed above.\n`);
@@ -72,10 +80,10 @@ const listenersOn = (port) => {
   return out.split(/\r?\n/).filter((l) => l.includes(`:${port} `) && l.includes("LISTENING")).length;
 };
 
-// The seed. Six rows: one in every state, three queued (one skipped by the running row, one held by it, one free),
-// and `order` digits that disagree with the ids so the QUEUED bucket's order is a fact about `order` and not about
-// insertion. The running row's thread has no job in this sandbox, so it is genuinely STALE — the state the word in
-// the head exists to say.
+// The seed. Seven rows: one in every state, three queued (one skipped by the running row, one held by it, one free),
+// one closed NOTICE the panel filed itself (queue row 1387: no thread, no tree, no run), and `order` digits that
+// disagree with the ids so the QUEUED bucket's order is a fact about `order` and not about insertion. The running
+// row's thread has no job in this sandbox, so it is genuinely STALE — the state the word in the head exists to say.
 const now = Date.now();
 const iso = (min) => new Date(now - min * 60_000).toISOString();
 const SEED = [
@@ -85,6 +93,10 @@ const SEED = [
   { id: 3, title: "Tighten the queue rail's spacing", state: "queued", files: ["tools/verify-assistant-queue-ui.mjs"], order: 3, hold: { kind: "task", value: "#1", since: iso(80) } },
   { id: 4, title: "SQL verify for the queue store", state: "parked", reason: "waiting on the DBA's verify", hold: { kind: "manual", since: iso(65) }, files: ["db/queue.sql"], project: "agent-worktree-gui" },
   { id: 5, title: "Split the queue row's meta line", state: "done", files: ["public/queue.css"], doneAt: iso(30), doneBy: "panel", project: "agent-worktree-gui" },
+  // A CLOSED NOTICE (queue row 1387): the panel filed it for a collision between two live trees, and its side stood
+  // down. It wears the same terminal state a landed card does, so the pane has to say WHICH close this was - the head
+  // word, the facts line and the counts caption are the three places this gate reads it.
+  { id: 7, title: "Collision with queue-row-facts: 1 shared file", state: "done", notice: true, createdBy: "panel", files: ["lib/queue-files.js"], doneAt: iso(20), doneBy: "assistant-3", project: "agent-worktree-gui" },
 ];
 const ROWS = SEED.length;
 
@@ -207,7 +219,7 @@ try {
   ok("the route names the queue file it will read", Boolean(file) && existsSync(file), slash(file));
   writeFileSync(file, `${JSON.stringify({ version: 1, nextId: 7, tasks: SEED }, null, 1)}\n`, "utf8");
   const seeded = await queueOf();
-  check("the seed is read back with one row per state", seeded?.counts, { total: 6, queued: 3, running: 1, parked: 1, done: 1, stale: 1, conflict: 1 });
+  check("the seed is read back with one row per state, and the closed notice counted apart", seeded?.counts, { total: 7, queued: 3, running: 1, parked: 1, done: 1, notice: 1, stale: 1, conflict: 1 });
   ok("…and the skipped and held facts are derived, not written", Array.isArray(seeded?.digest) && seeded.digest.some((l) => /SKIP: files in use by #1/.test(l)), seeded?.digest?.find((l) => l.includes("#2")));
   const made = await POST("/api/assistant/assistants", {});
   ok("a second assistant exists, so Move is a real control", made.status === 201, `HTTP ${made.status}`);
@@ -455,9 +467,45 @@ try {
     [2, "queued"],
     [3, "queued"],
     [4, "parked"],
+    [7, "notice"],
     [5, "done"],
   ]);
   ok("…and a stale running row's data state is still running, so the drag and the bucket are unmoved", row(1)?.state === "running", row(1)?.state);
+
+  // ---- 2b. the closed notice's own reading (queue row 1387) -----------------------------------------
+  // THE DEFECT THIS PROVES ENDED: a notice the panel filed carries no thread, no tree and no run, so its card used to
+  // say "no agent yet" under a `done` word - a person read that as a broken row rather than as a notice that had been
+  // answered. The head word, the facts line and the pane's counter are the three places the fix is visible.
+  console.log("\n== 2b. a closed notice reads as a notice, and is counted apart from landed work ==");
+  const noticeCard = await page.evaluate(() => {
+    const el = document.querySelector('#as-queue .as-task[data-as-qrow="7"]');
+    const state = el?.querySelector(".as-task-head .as-task-state");
+    return {
+      word: (state?.textContent || "").trim(),
+      cls: state?.className || "",
+      title: state?.getAttribute("title") || "",
+      facts: (el?.querySelector(".as-task-facts")?.textContent || "").replace(/\s+/g, " ").trim(),
+      doneCls: Boolean(el?.classList.contains("is-done")),
+      rowState: el?.getAttribute("data-as-qstate") || "",
+    };
+  });
+  check("the closed notice's head says `notice`, not `done`", [noticeCard.word, noticeCard.cls.includes("is-notice")], ["notice", true]);
+  ok("…and its hover text says the close was an answer, not a landing", /closed as a NOTICE/.test(noticeCard.title), noticeCard.title.slice(0, 140));
+  ok(
+    "…and the facts line says what it is instead of `no agent yet`",
+    /a notice the panel filed, not a run/.test(noticeCard.facts) && !/no agent yet/.test(noticeCard.facts),
+    noticeCard.facts,
+  );
+  check("…the stored state is still done, so every bucket and door reads it as closed", [noticeCard.rowState, noticeCard.doneCls], ["done", true]);
+  ok("the pane's counter names the closed notice beside the landed work", /1 done/.test(chrome.counts) && /1 notice closed/.test(chrome.counts), chrome.counts);
+
+  if (SHOT_DIR) {
+    mkdirSync(SHOT_DIR, { recursive: true });
+    await page.locator('#as-queue .as-task[data-as-qrow="7"]').screenshot({ path: path.join(SHOT_DIR, "queue-notice-card.png") });
+    await page.locator("#as-queue .as-qpane").screenshot({ path: path.join(SHOT_DIR, "queue-notice-pane.png") });
+    note(`screenshots written to ${slash(SHOT_DIR)}`);
+  }
+
   ok("every row keeps its title, and the hover text is the whole title", painted.every((r) => r.title && r.titleAttr === r.title), JSON.stringify(painted.map((r) => r.title.length)));
   check("the head of every row is ONE line", painted.map((r) => r.headH <= 26), painted.map(() => true));
   // THE HEIGHT CAP IS THE T1.1 CAP (queue row 978): 110px on a row of the acceptance's shape. The two rows left out
@@ -496,7 +544,7 @@ try {
 
   // ---- 4. the order --------------------------------------------------------------------------------
   console.log("\n== 3. the order: state buckets, then the reader's own order ==");
-  check("the pane draws running, then queued by `order`, then parked, then done", await ids(), [1, 6, 2, 3, 4, 5]);
+  check("the pane draws running, then queued by `order`, then parked, then done (finished newest first)", await ids(), [1, 6, 2, 3, 4, 7, 5]);
 
   // ---- 5. the controls -----------------------------------------------------------------------------
   console.log("\n== 4. every control still fires ==");
@@ -507,7 +555,7 @@ try {
     return t?.state === "done" ? t : null;
   }, { timeoutMs: 10_000, stepMs: 200, what: "the route to record #6 done" });
   ok("pressing ✓ Done writes the state through the route", Boolean(flipped), JSON.stringify({ state: flipped?.state, by: flipped?.doneBy }));
-  const moved = await waitFor(async () => (await ids()).join() === [1, 2, 3, 4, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the done row to move into the done bucket" });
+  const moved = await waitFor(async () => (await ids()).join() === [1, 2, 3, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the done row to move into the done bucket" });
   ok("…and the row moves to the done bucket without a reload", moved && (await page.evaluate(() => window.__probeBoot)) === "same-document", (await ids()).join(","));
 
   // A pointer drag of a queued card above another. Both boxes are read in ONE evaluate — a repaint between two awaits
@@ -532,7 +580,7 @@ try {
     await page.mouse.up();
   };
   await dragQueued(3, 2);
-  const dragged = await waitFor(async () => (await ids()).join() === [1, 3, 2, 4, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the drag to land #3 above #2" });
+  const dragged = await waitFor(async () => (await ids()).join() === [1, 3, 2, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the drag to land #3 above #2" });
   ok("dragging #3 above #2 reorders the queued bucket", dragged, (await ids()).join(","));
   const reordered = (await queueOf())?.tasks || [];
   ok("…and the route stored the reader's order", Number(reordered.find((t) => t.id === 3)?.order) < Number(reordered.find((t) => t.id === 2)?.order), JSON.stringify(reordered.filter((t) => [2, 3].includes(t.id)).map((t) => [t.id, t.order])));
@@ -555,7 +603,7 @@ try {
     return q?.tasks?.find((t) => t.title === "A task filed after the redesign") || null;
   }, { timeoutMs: 10_000, stepMs: 200, what: "the add route to file the task" });
   ok("the folded Add-task form still files a task", Boolean(added) && added.state === "queued", JSON.stringify({ id: added?.id, state: added?.state }));
-  const afterIds = await waitFor(async () => (await ids()).join() === [1, 3, added?.id, 4, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the new row at the end of the queued bucket" });
+  const afterIds = await waitFor(async () => (await ids()).join() === [1, 3, added?.id, 4, 7, 6, 5].join(), { timeoutMs: 10_000, stepMs: 150, what: "the new row at the end of the queued bucket" });
   ok("…and its row is painted in the queued bucket", afterIds, (await ids()).join(","));
 
   // ROW 877: the same form files the row AND its stage in one act. The pipeline picker is empty until the form is
@@ -616,11 +664,12 @@ try {
 
 console.log("\n== summary ==");
 console.log(`${checks} checks, ${failures} failed`);
-console.log("WHAT WAS DRIVEN: a real panel process over its own data directory and a seeded six-row queue, then headless");
-console.log("Chromium on the real float: the closed explainer and add form, its lead and five labelled lines (each at most");
-console.log("two lines, every old fact kept), the Pipeline button landing Settings on its own tab from closed AND from");
-console.log("another tab, the counts' hover text, one head line per row with its state word and waiting-on sentence, the");
-console.log("folded second read, the seeded order, a real ✓ Done, a real pointer drag, a real ➡️ Move and the folded add");
-console.log("form — with the pane folded afterwards and no page errors.");
+console.log("WHAT WAS DRIVEN: a real panel process over its own data directory and a seeded seven-row queue (one of them a");
+console.log("closed notice the panel filed itself), then headless Chromium on the real float: the closed explainer and add form,");
+console.log("its lead and five labelled lines (each at most two lines, every old fact kept), the Pipeline button landing Settings");
+console.log("on its own tab from closed AND from another tab, the counts' hover text, one head line per row with its state word");
+console.log("and waiting-on sentence, the notice's own word and facts line, the folded second read, the seeded order, a real");
+console.log("✓ Done, a real pointer drag, a real ➡️ Move and the folded add form - with the pane folded afterwards and no page");
+console.log("errors.");
 if (!failures) console.log("ASSISTANT-QUEUE-UI-OK");
 process.exitCode = failures ? 1 : 0;
