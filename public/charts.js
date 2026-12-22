@@ -113,9 +113,42 @@ function chartTopSplit(rows) {
 // has the newest activity there is, so it is the first row drawn rather than a row held back.
 function rowTopHidden(row) {
   if (!row?.project || state.showOldProjects.has(row.project)) return false;
-  const mine = [...state.rows.values()].filter((r) => r.project === row.project);
-  const key = keyOf(row.project, row.path);
-  return chartTopSplit(mine).held.some((r) => keyOf(r.project, r.path) === key);
+  return chartHeldKeys(row.project).has(keyOf(row.project, row.path));
+}
+
+// ---- one pass's answer, worked out once (queue row 1395) ------------------------------------------
+// A PAINT ASKS THE SAME QUESTION ABOUT EVERY ROW OF A TABLE, and the answer for one row is the WHOLE project's chart
+// split - so the per-key filter rebuilt the same split once per key: 69 keys meant 69 sorts over the project's rows,
+// 14.4 to 22.9 ms of a 14.8 to 26.3 ms reconcile. The split is a pure function of state.rows and the chart's
+// settings, and a pass is one synchronous step, so one split per project per pass is the same answer as 69 of them.
+// The pass is opened by the caller that loops (public/board/row-window.js's rowWindowPlan asks tableHidesRow once per
+// key); OUTSIDE a pass nothing is cached, so a single-row repaint, a chart on its own and a test asking once all read
+// a freshly worked-out split.
+let chartHeldPassDepth = 0;
+let chartHeldPass = null;
+
+// Open one pass. A DEPTH rather than a flag: a plan reached from inside another pass (a rebuild that plans a table
+// while a sweep is planning it) must not close the pass the outer caller opened.
+function beginChartHeldPass() {
+  chartHeldPassDepth += 1;
+  if (!chartHeldPass) chartHeldPass = new Map();
+}
+
+function endChartHeldPass() {
+  if (chartHeldPassDepth) chartHeldPassDepth -= 1;
+  if (!chartHeldPassDepth) chartHeldPass = null;
+}
+
+// The row keys one project's chart is holding back, as a set. Inside a pass it is built once per project and every
+// later question about that project is a Set lookup; outside one it is built for the call and dropped. The set comes
+// from the same chartTopSplit every other caller reads, so the drawn set cannot move - only how often it is worked out.
+function chartHeldKeys(project) {
+  const open = chartHeldPassDepth > 0 ? chartHeldPass : null;
+  if (open && open.has(project)) return open.get(project);
+  const mine = [...state.rows.values()].filter((r) => r.project === project);
+  const held = new Set(chartTopSplit(mine).held.map((r) => keyOf(r.project, r.path)));
+  if (open) open.set(project, held);
+  return held;
 }
 
 // How many of a project's rows are below its chart's top N, whether or not that chart is currently showing them.
