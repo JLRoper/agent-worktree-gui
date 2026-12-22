@@ -541,7 +541,7 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   // 24 on ruleset-multi where `git worktree list` named 14. The number is now one rule's reading, taken fresh from the
   // rows on every draw, and the bar's own sentence states that same number.
   assert.match(chips, /const trees = wtWorktreeCount\.read\(rows, \{ at: state\.projects\.get\(name\)\?\.lastScanAt \|\| null, held, topCount \}\);/, "the capsule's number and its sentence are the one rule's reading, the chart's fold included");
-  assert.match(chips, /const held = state\.showOldProjects\.has\(name\) \? 0 : chartTopSplit\(rows\)\.held\.length;/, "the fold is the chart's own number, and it is 0 once that chart is asked for everything");
+  assert.match(chips, /const held = chartHeldChipCount\(name\);/, "the fold is the chart's own number, asked of the chart (public/charts.js) rather than rebuilt here, and it is 0 once that chart is asked for everything");
   assert.match(chips, /const out = \[`<span class="chip" role="img" aria-label="\$\{esc\(trees\.say\)\}" title="\$\{esc\(trees\.say\)\}">\$\{trees\.label\}<\/span>`\];/, "a worktree capsule whose title and accessible name say what it counts");
   // THE FOLD IS THAT SENTENCE'S LAST CLAUSE, NOT A CAPSULE OF ITS OWN (queue row 1388): the reader asked for the
   // "N more hidden" capsule to go, and the fact it carried may not go with it. Asserted on the MARKUP the group emits,
@@ -665,16 +665,19 @@ test("the chart's fold rides the tree capsule's sentence, and no capsule reports
     projects: new Map([["proj", { name: "proj", lastScanAt: "2026-12-22T00:00:00.000Z" }]]),
     showOldProjects: new Set(),
   };
-  // The chart's fold, at a limit of 2: the first two rows are drawn, the other two are held behind the arrow.
+  // The chart's fold, at a limit of 2: the first two rows are drawn, the other two are held behind the arrow. The
+  // strip asks the chart for its number (public/charts.js chartHeldChipCount, queue row 1419), so this hands in that
+  // same contract: the held count from the split, or 0 once the reader asked the chart for everything.
   const chartTopLimit = () => 2;
   const chartTopSplit = () => ({ all: rows, top: rows.slice(0, 2), held: rows.slice(2) });
+  const chartHeldChipCount = (name) => (page.showOldProjects.has(name) ? 0 : chartTopSplit().held.length);
   const chipsHtml = new Function(
     "state",
     "esc",
     "wtWorktreeCount",
     "wtProjectTally",
     "chartTopLimit",
-    "chartTopSplit",
+    "chartHeldChipCount",
     "agentsFor",
     "convLive",
     "approvalLive",
@@ -690,7 +693,7 @@ test("the chart's fold rides the tree capsule's sentence, and no capsule reports
     treesBook,
     tallyBook,
     chartTopLimit,
-    chartTopSplit,
+    chartHeldChipCount,
     () => [],
     () => false,
     () => false,

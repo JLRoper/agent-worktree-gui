@@ -6228,7 +6228,17 @@ function watchStreamFrames() {
   es.addEventListener("snapshot", (e) => noteStreamFrame(e.data));
 }
 
+// A FULL REBUILD IS ONE CHART PASS (queue row 1419). Between the section markup below and the last row it paints, one
+// project's chart split is asked for five times - the header chip's count, the rows' draw order, the table's drawable
+// filter, the frame signature's order and the legend arrow's label - and each of those worked the same split out for
+// itself: five sorts of the project's rows for one paint. Nothing inside a rebuild writes state.rows, so one pass for
+// the whole rebuild answers all five from the split worked out on the first question. The body is a function of its
+// own (renderAllBoard) so the pass closes even when a step throws.
 function renderAll() {
+  return typeof withChartPass === "function" ? withChartPass(renderAllBoard) : renderAllBoard();
+}
+
+function renderAllBoard() {
   // A live corner gesture holds a console somewhere on this board: this rebuild replaces every card on it, so the node
   // the pointer is on would go with the old markup. The gesture asks for one repaint on its release instead.
   if (outGripLive()) {

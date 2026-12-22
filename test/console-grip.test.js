@@ -272,13 +272,19 @@ test("the writers that would move a console ask the gesture first", () => {
 });
 
 test("the rebuild paths that would replace the node defer to the release", () => {
-  assert.ok(grab(appSrc, "renderAll").includes("outGripLive()"), "the board-wide rebuild");
+  // The three bodies below moved one function down when each path became a chart pass (queue row 1419): renderAll now
+  // opens the pass and renderAllBoard is the body that asks the grip; the same for renderProjectRows and placeRow.
+  assert.ok(grab(appSrc, "renderAllBoard").includes("outGripLive()"), "the board-wide rebuild");
   assert.ok(grab(jobsSrc, "renderJobs").includes("globalThis.outGripLive?.()"), "the unattached list's wholesale rebuild");
   assert.ok(grab(jobsSrc, "renderConversation").includes("globalThis.outGripHoldsCard?.(el)"), "and the one card a console lives in");
-  assert.ok(grab(projectsSrc, "renderProjectRows").includes("outGripLive()"), "and a project's rows");
+  assert.ok(grab(projectsSrc, "renderProjectRowsBoard").includes("outGripLive()"), "and a project's rows");
   // A single row's poll placement and the project's re-rank both move cards too: `fillAgentSlots` re-inserts each card
   // into a fresh slot, and a re-append is a detach, which loses the grip's pointer capture and ends the drag.
-  assert.ok(grab(projectsSrc, "placeRow").includes("outGripHoldsCard(live)"), "and the one row a poll re-places");
+  assert.ok(grab(projectsSrc, "placeRowBoard").includes("outGripHoldsCard(live)"), "and the one row a poll re-places");
+  // ...and each wrapper still owns the pass that covers the body, so a paint cannot silently lose it.
+  assert.match(grab(appSrc, "renderAll"), /withChartPass\(renderAllBoard\)/, "renderAll runs its body as one chart pass");
+  assert.match(grab(projectsSrc, "renderProjectRows"), /withChartPass\(\(\) => renderProjectRowsBoard\(/, "and so does a table's rebuild");
+  assert.match(grab(projectsSrc, "placeRow"), /withChartPass\(\(\) => placeRowBoard\(/, "and one row's repaint");
   assert.ok(grab(projectsSrc, "reorder").includes("outGripHoldsCard(tbody)"), "and the rank that re-appends its rows");
   assert.ok(END.includes("if (d.deferred)"), "the release is what draws them");
 });

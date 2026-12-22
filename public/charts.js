@@ -116,7 +116,7 @@ function rowTopHidden(row) {
   return chartHeldKeys(row.project).has(keyOf(row.project, row.path));
 }
 
-// ---- one pass's answer, worked out once (queue row 1395) ------------------------------------------
+// ---- one pass's answer, worked out once (queue rows 1395 and 1419) --------------------------------
 // A PAINT ASKS THE SAME QUESTION ABOUT EVERY ROW OF A TABLE, and the answer for one row is the WHOLE project's chart
 // split - so the per-key filter rebuilt the same split once per key: 69 keys meant 69 sorts over the project's rows,
 // 14.4 to 22.9 ms of a 14.8 to 26.3 ms reconcile. The split is a pure function of state.rows and the chart's
@@ -124,6 +124,21 @@ function rowTopHidden(row) {
 // The pass is opened by the caller that loops (public/board/row-window.js's rowWindowPlan asks tableHidesRow once per
 // key); OUTSIDE a pass nothing is cached, so a single-row repaint, a chart on its own and a test asking once all read
 // a freshly worked-out split.
+//
+// THE PASS CARRIES THE WHOLE SPLIT, NOT ONLY THE HELD KEYS (queue row 1419). One project's split answer is asked for
+// five times between a full rebuild's first write and its last: the project header's chip count (chipsHtml), the rows'
+// draw order (chartDrawOrder), the table's drawable filter (chartHeldKeys through rowTopHidden), the frame signature's
+// order (chartDrawOrder again) and the legend arrow's label (heldRowCount). Each worked the same split out for itself
+// - five sorts of the project's rows for one paint, measured at 0.8 to 1.3 ms inside a 15.2 to 23.9 ms rebuild on a
+// 70 row table. They are one answer asked five times, so the pass keeps the split itself and every question reads it.
+// One placeRow asks the same project's split four times about its own row, and pays the same way unless its own body
+// is the pass.
+//
+// A PASS IS OPEN ONLY WHERE NOTHING WRITES state.rows. A rebuild and a single row's repaint qualify, and so does
+// rowWindowPlan's filter loop. A BATCH of rows does not: each placeRow installs its own row's activity, so the next
+// row's answer has to see it - a split cached across a batch would answer a row from a ranking an earlier row had
+// already changed, which is the drawn set moving. placeRow therefore opens a pass around its OWN body: a batch of N
+// changed rows pays N splits, each one worked out after its own row was written, exactly as before.
 let chartHeldPassDepth = 0;
 let chartHeldPass = null;
 
@@ -139,30 +154,57 @@ function endChartHeldPass() {
   if (!chartHeldPassDepth) chartHeldPass = null;
 }
 
-// The row keys one project's chart is holding back, as a set. Inside a pass it is built once per project and every
-// later question about that project is a Set lookup; outside one it is built for the call and dropped. The set comes
-// from the same chartTopSplit every other caller reads, so the drawn set cannot move - only how often it is worked out.
-function chartHeldKeys(project) {
+// Run one synchronous step as a chart pass. The callers that own a rebuild or a row repaint use this rather than the
+// two calls, so a throw inside the step still closes the pass: a pass left open would keep answering from a split the
+// next write had already invalidated.
+function withChartPass(fn) {
+  beginChartHeldPass();
+  try {
+    return fn();
+  } finally {
+    endChartHeldPass();
+  }
+}
+
+// One project's split, worked out once per pass: the split every chart and table question about that project reads,
+// and the held keys as a set (what rowTopHidden asks). Inside a pass it is built on the first question about the
+// project and every later question is a Map lookup; outside one it is built for the call and dropped. The split is
+// the same chartTopSplit every caller read before - the list it sorts is the same state.rows filtered by project, in
+// the same order - so the drawn set cannot move, only how often it is worked out.
+function chartSplitOf(project) {
   const open = chartHeldPassDepth > 0 ? chartHeldPass : null;
   if (open && open.has(project)) return open.get(project);
   const mine = [...state.rows.values()].filter((r) => r.project === project);
-  const held = new Set(chartTopSplit(mine).held.map((r) => keyOf(r.project, r.path)));
-  if (open) open.set(project, held);
-  return held;
+  const split = chartTopSplit(mine);
+  const answer = { split, held: new Set(split.held.map((r) => keyOf(r.project, r.path))) };
+  if (open) open.set(project, answer);
+  return answer;
+}
+
+// The row keys one project's chart is holding back, as a set. The set comes from the same chartTopSplit every other
+// caller reads, so the drawn set cannot move - only how often it is worked out.
+function chartHeldKeys(project) {
+  return chartSplitOf(project).held;
 }
 
 // How many of a project's rows are below its chart's top N, whether or not that chart is currently showing them.
 function heldRowCount(project) {
-  const mine = [...state.rows.values()].filter((r) => r.project === project);
-  return chartTopSplit(mine).held.length;
+  return chartSplitOf(project).split.held.length;
+}
+
+// The number the project's strip prints for that fold: how many rows sit below the chart's top N, or 0 the moment the
+// reader has asked that chart for everything. It is the same chartTopSplit answer heldRowCount reads (so a pass pays
+// for it once, whatever asks first) with the reader's "show the rest" choice applied - the choice, not the split, is
+// what flips it to 0. public/board-scaffold.js chipsHtml is the caller: the capsule's sentence carries this number.
+function chartHeldChipCount(project) {
+  return state.showOldProjects.has(project) ? 0 : chartSplitOf(project).split.held.length;
 }
 
 // The rows one project's chart draws, in the order it draws them: the top N in the chart's usual live ranking, then —
 // once the reader has opened the chart — the held-back remainder in chartTopOrder itself, so "show the rest" lists
 // them the way they were chosen (newest activity first, then by name) rather than in scan order.
 function chartDrawOrder(project) {
-  const mine = [...state.rows.values()].filter((r) => r.project === project);
-  const split = chartTopSplit(mine);
+  const split = chartSplitOf(project).split;
   const head = applyRowRank(split.top);
   return state.showOldProjects.has(project) ? [...head, ...split.held] : head;
 }
