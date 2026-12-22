@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// THE INITIATIVE CARD'S DOTS, ITS TITLE, AND ITS COLOUR.
+// THE INITIATIVE CARD'S LEDGER, ITS TITLE, AND ITS COLOUR.
 //
 // HARNESS: LIVE GATE
 //
@@ -9,14 +9,15 @@
 // wrong answer that still looks right in a screenshot, so every claim below is measured on the painted
 // page and never read out of the source:
 //
-//   1. THE DOTS SHARE THE TITLE'S LINE. On a folded card the route mark hangs in a fixed gutter left of
-//      the title, and every dot's centre is on the title's FIRST line box centre - not 6px above it, as
-//      the absolute `top` did. The gutter and the dot-to-title distance are the same on every folded row
-//      that has a route, so one reading edge runs down the ledger.
+//   1. THE LEDGER HOLDS THE GUTTER. On a folded card the mark hangs in a fixed gutter left of the title:
+//      58px wide at every wave count (row 1386 turned the dot column into one bar per wave), one bar per
+//      wave, its height the sum of its rows, and the whole block inside the card's own head. The gutter
+//      and the mark-to-title distance are the same on every folded row that has waves, so one reading edge
+//      runs down the list. (Before row 1386 this check was "every dot is on the title's first line"; a
+//      ledger is taller than a line, so the invariant is the block's place, not a dot's centre.)
 //   2. THE TITLE DOES NOT JUMP ON EXPAND. The title's x and y INSIDE ITS OWN CARD are identical folded
-//      and open, at two card widths (a 480px dock and a 720px one, measured, not assumed). The dots stay
-//      drawn when the card opens, in their own order and with their own colours, because they are what
-//      the gutter is for. This is the check the row asked for: a measured x and y, at more than one
+//      and open, at two card widths (a 480px dock and a 720px one, measured, not assumed). The ledger stays
+//      drawn when the card opens, row for row and colour for colour, because it is what the gutter is for. This is the check the row asked for: a measured x and y, at more than one
 //      width, never an eyeball.
 //   3. ONE INITIATIVE CARRIES A THEME COLOUR. Ctrl+click on the dot column or the title rolls a hue onto
 //      that card by the project boxes' own rule, Shift+click drops it, Ctrl+click does not fold the card,
@@ -210,10 +211,12 @@ const foldedDotRows = (page) =>
         const cr = card.getBoundingClientRect();
         const tr = card.querySelector(".init-title").getBoundingClientRect();
         const gr = card.querySelector(".init-glyph").getBoundingClientRect();
+        const hr = card.querySelector(".init-head-btn").getBoundingClientRect();
         const lh = parseFloat(getComputedStyle(card.querySelector(".init-title")).lineHeight) || 0;
-        const dots = [...card.querySelectorAll(".init-glyph i")].map((d) => {
+        const rows = [...card.querySelectorAll(".init-glyph .init-bar")];
+        const dots = rows.map((d) => {
           const dr = d.getBoundingClientRect();
-          return { cy: r2(dr.top + dr.height / 2), top: r2(dr.top), bottom: r2(dr.bottom) };
+          return { cy: r2(dr.top + dr.height / 2), top: r2(dr.top), bottom: r2(dr.bottom), height: r2(dr.height), width: r2(dr.width) };
         });
         return {
           id: card.getAttribute("data-init-card"),
@@ -224,6 +227,9 @@ const foldedDotRows = (page) =>
           lineCentre: r2(tr.top + lh / 2),
           lineTop: r2(tr.top),
           lineBottom: r2(tr.top + lh),
+          block: { left: r2(gr.left - cr.left), width: r2(gr.width), height: r2(gr.height), top: r2(gr.top), bottom: r2(gr.bottom) },
+          head: { top: r2(hr.top), bottom: r2(hr.bottom) },
+          rowH: dots[0] ? dots[0].height : 0,
           dots,
         };
       });
@@ -329,27 +335,32 @@ try {
         // ---- 1. THE DOTS ON THE TITLE'S LINE --------------------------------------------------------
         await openInitiatives(page, panel.base);
         const rows = await foldedDotRows(page);
-        ok("the folded ledger draws the route mark with its dots", rows.length >= 1 && rows[0].dots.length >= 2, rows.map((r) => `${r.id}:${r.dots.length} dots`).join(", "));
+        ok("the folded ledger draws the route mark's bars", rows.length >= 1 && rows[0].dots.length >= 2, rows.map((r) => `${r.id}:${r.dots.length} bars`).join(", "));
         const gutters = [...new Set(rows.map((r) => r.gutter))];
         const gaps = [...new Set(rows.map((r) => r.gap))];
         const titleXs = [...new Set(rows.map((r) => r.titleX))];
-        check("every folded row hangs its dots in one gutter from the card's edge", gutters.length, 1);
-        check("the dots sit one fixed distance left of the title on every row", gaps.length, 1);
+        check("every folded row hangs its ledger in one gutter from the card's edge", gutters.length, 1);
+        check("the ledger sits one fixed distance left of the title on every row", gaps.length, 1);
         check("every folded title starts on one reading edge", titleXs.length, 1);
-        const offCentre = rows.flatMap((r) => r.dots.map((d) => ({ id: r.id, off: Math.round((d.cy - r.lineCentre) * 100) / 100 }))).filter((d) => Math.abs(d.off) > 0.6);
-        const worstOff = offCentre.length ? Math.max(...offCentre.map((d) => Math.abs(d.off))) : 0;
+        // THE LEDGER'S OWN PLACE, which is what the gutter is for now: 58px wide at every count, one bar per
+        // wave, its height the sum of its rows, and the whole block inside the card's head box. A dot on the
+        // title's first line was the dot column's invariant; a block taller than the line is the ledger's.
         ok(
-          "every dot's centre is on the title's first line box centre",
-          offCentre.length === 0,
-          offCentre.length ? offCentre.map((d) => `${d.id} ${d.off}px off`).join(", ") : `${rows.reduce((n, r) => n + r.dots.length, 0)} dots, off-centre by at most ${worstOff}px`,
+          "the ledger is 58px wide on every folded row",
+          rows.every((r) => Math.abs(r.block.width - 58) <= 0.5),
+          rows.map((r) => `${r.id}:${r.block.width}px`).join(", "),
         );
-        const outsideLine = rows.flatMap((r) => r.dots.map((d) => ({ id: r.id, top: d.top - r.lineTop, bottom: r.lineBottom - d.bottom }))).filter((d) => d.top < -0.6 || d.bottom < -0.6);
         ok(
-          "every dot is drawn inside the title's own line box",
-          outsideLine.length === 0,
-          outsideLine.length ? outsideLine.map((d) => `${d.id}: ${d.top}px below the line top, ${d.bottom}px above its bottom`).join(", ") : "all inside",
+          "the ledger's height is one row per wave",
+          rows.every((r) => Math.abs(r.block.height - r.dots.length * r.rowH) <= 0.6),
+          rows.map((r) => `${r.id}:${r.dots.length} rows of ${r.rowH}px in ${r.block.height}px`).join(", "),
         );
-        console.log(`      gutter ${gutters[0]}px, dots to title ${gaps[0]}px, title x ${titleXs[0]}px, at ${width.label}`);
+        ok(
+          "the whole ledger sits inside the card's head box",
+          rows.every((r) => r.block.top >= r.head.top - 0.6 && r.block.bottom <= r.head.bottom + 0.6),
+          rows.map((r) => `${r.id}: block ${r.block.top}..${r.block.bottom} in head ${r.head.top}..${r.head.bottom}`).join(", "),
+        );
+        console.log(`      gutter ${gutters[0]}px, ledger to title ${gaps[0]}px, title x ${titleXs[0]}px, at ${width.label}`);
         if (width.label === WIDTHS[0].label) await shot(page, "01-folded");
 
         // ---- 2. THE TITLE DOES NOT JUMP WHEN THE CARD OPENS -----------------------------------------

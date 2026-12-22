@@ -97,13 +97,13 @@
   --tab-chip-h: 20px;
   --tab-member: 26px;
 
-  /* the initiative card's title gutter: the dot column, one gap, then the title. A row pays the same 45px whether
-     or not it has a wave to draw, so every title in the ledger starts on one reading edge - and the OPEN plate pays
-     it too (its left padding is this, less its 1px border), which is what keeps the title on the same x when the
-     reader unfolds it. `--init-row-top` carries the plate's 1px top border as padding on the folded row, so the title
-     lands on the same y in both drawings. */
-  --init-dot-slot: 27px;
-  --init-title-gutter: 45px;
+  /* the initiative card's title gutter: the ledger column (58px at every wave count, row 1386), one gap, then
+     the title. A row pays the same gutter whether or not it has a wave to draw, so every title in the ledger starts
+     on one reading edge - and the OPEN plate pays it too (its left padding is this, less its 1px border), which is
+     what keeps the title on the same x when the reader unfolds it. `--init-row-top` carries the plate's 1px top
+     border as padding on the folded row, so the title lands on the same y in both drawings. */
+  --init-dot-slot: 58px;
+  --init-title-gutter: 76px;
   --init-row-top: calc(var(--tab-s4) + 1px);
 
   /* elevation: light from above - a top hairline and one soft shadow, never a glow. */
@@ -349,41 +349,63 @@
   white-space: normal;
 }
 #as-initiatives .init-card:not(.is-titlecard) .init-title { flex: 1 1 auto; display: block; -webkit-line-clamp: unset; overflow: visible; }
-/* THE ROUTE MARK, at rest: one dot per wave, in the wave's own derived state, the current one ringed. It is a second
-   read of the same fact the status word says, so it is never the only answer; decorative, so aria-hidden. */
-/* THE MARK HANGS IN THE ROW'S GUTTER, AND THE GUTTER IS RESERVED ON EVERY ROW. The 45px is the glyph's own slot:
-   10px in from the row, 27px of dots, 8px to the title. A row WITH a route paints the dots in it; a row without one
-   leaves it empty. Reserving it on both is what keeps one reading edge down the whole ledger - if only the route row
-   paid the tax, its title would sit 37px right of every other (the review's measured 977 x3 and 1014) and the eye
-   would read a ragged left edge exactly where the new mark arrived. */
 #as-initiatives .init-card.is-titlecard { position: relative; }
+/* THE LEDGER, at rest: ONE HORIZONTAL BAR PER WAVE, wave one on top, each bar split in proportion to that
+   wave's own cards by state - green done, brighter green running, grey not started, orange parked (row 1386,
+   the shape the reader chose in three rounds of cards). It replaces the one-dot-per-wave route mark: the dots
+   said which wave was where, and nothing about how much work sat in each. The five rules, drawn here and
+   measured by tools/verify-wave-ledger.mjs:
+     1. BAR LENGTH IS ABSOLUTE against the busiest wave, with a 60 percent floor - the width is inline, from
+        public/core/initiative-fold.js `waveLedger`.
+     2. ROW HEIGHT IS min(8, max(1.5, 64 / waves)) - `--ledger-row`, also from the fold, so a three-wave card
+        draws 8px bars and a thirty-wave one draws 2.1px bars.
+     3. ROWS SIT FLUSH, with a 1px dark line inside each row's top edge as the separator. There is no gap, so
+        the block's height is the sum of its rows and adding a wave can never grow it past 64px.
+     4. A PARKED SEGMENT IS DRAWN AT HALF HEIGHT - the one second channel a dot cannot carry. Its top half is
+        the row's own track, so it reads as a shorter bar rather than as a dimmer hue, and it survives the 8px
+        row and the 2px one (both measured).
+     5. THE RUNNING SEGMENT CARRIES A 1PX LIGHTER OUTLINE, so "live now" is a second channel beside the hue.
+   THE BLOCK IS 58PX WIDE AT EVERY COUNT, and its rows are its height: the card's own head grows only as far as
+   the ledger's rows do, never with a gap term and never past 64px. */
 #as-initiatives .init-glyph {
   flex: 0 0 var(--init-dot-slot);
   width: var(--init-dot-slot);
-  /* ONE TITLE LINE BOX, so the dots are centred on the title's FIRST line whatever the title wraps to, and never on a
-     guessed offset from the card's top (the absolute `top: s3 + 6px` was 8.5px above the line). */
-  height: calc(var(--tab-fs-display) * var(--tab-lh-tight));
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  /* THE MARK PAYS ITS OWN SLOT BACK, so the dots hang in the gutter the row already reserved instead of pushing the
-     title right by it. The margin is the slot plus the flex gap: the title's x is the gutter's 45px whatever the mark
-     draws, and a row with no waves keeps the same reading edge as one with three. The same rule serves the open plate,
-     whose own left padding puts the head's content edge on that same 45px. */
+  /* ONE TITLE LINE BOX AT THE MINIMUM, so a card with no waves keeps the row height it had and every title
+     starts on the same x. A card WITH waves grows the box to its own ledger. */
+  min-height: calc(var(--tab-fs-display) * var(--tab-lh-tight));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  /* THE MARK PAYS ITS OWN SLOT BACK, so the ledger hangs in the gutter the row already reserved instead of
+     pushing the title right by it. The margin is the slot plus the flex gap: the title's x is the gutter's 76px
+     whatever the mark draws, and a row with no waves keeps the same reading edge as one with thirteen. The same
+     rule serves the open plate, whose own left padding puts the head's content edge on that same gutter. */
   margin-left: calc(-1 * (var(--init-dot-slot) + var(--tab-s2)));
 }
-#as-initiatives .init-glyph i { width: 7px; height: 7px; border-radius: 50%; background: var(--tab-idle); }
-#as-initiatives .init-glyph i.is-done { background: var(--tab-accent); }
-#as-initiatives .init-glyph i.is-running { background: var(--tab-run); }
-#as-initiatives .init-glyph i.is-ready { background: var(--tab-ready); }
-#as-initiatives .init-glyph i.is-blocked, #as-initiatives .init-glyph i.is-unknown { background: var(--tab-warn); }
-#as-initiatives .init-glyph i.is-abandoned { background: var(--tab-bad); }
-#as-initiatives .init-glyph i.is-empty, #as-initiatives .init-glyph i.is-unentered { background: var(--tab-idle-line); }
-#as-initiatives .init-glyph i.is-current { box-shadow: 0 0 0 2px var(--tab-line-strong); }
-/* THE INITIATIVE'S OWN THEME COLOUR, on the project boxes' rule (Ctrl+click its dot column or its title; the chooser
-   and the tab-only fallback are public/core/theme-hue.js). One hue on the card's own surfaces and its title, and
-   NOTHING that carries a state of its own: the route dots keep the colours that ARE each wave's state, and the status
-   pill and the chips keep their tones. A theme that recoloured the mark would make the mark lie. */
+#as-initiatives .init-glyph .init-bar {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  height: var(--ledger-row, 2px);
+  max-width: 100%;
+  border-radius: 1px;
+  background: var(--tab-sunken);
+  /* THE SEPARATOR COSTS NO HEIGHT: a 1px line inside the row's top edge, never a gap between rows. Inset
+     shadows paint above the background and below the content, so a full bar keeps its colour and the bare
+     part of a short one still shows the line. */
+  box-shadow: inset 0 1px 0 var(--tab-ground);
+}
+#as-initiatives .init-glyph .init-bar i { display: block; height: 100%; min-width: 1px; }
+#as-initiatives .init-glyph .init-bar i.is-done { background: var(--tab-accent); }
+#as-initiatives .init-glyph .init-bar i.is-running { background: var(--tab-run); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-run) 45%, #ffffff); }
+#as-initiatives .init-glyph .init-bar i.is-queued { background: color-mix(in srgb, var(--tab-idle) 55%, transparent); }
+#as-initiatives .init-glyph .init-bar i.is-parked { background: var(--tab-warn); height: 50%; }
+/* THE INITIATIVE'S OWN THEME COLOUR, on the project boxes' rule (Ctrl+click its ledger column or its title; the
+   chooser and the tab-only fallback are public/core/theme-hue.js). One hue on the card's own surfaces and its
+   title, and NOTHING that carries a state of its own: the ledger's bars keep the colours that ARE each wave's
+   state, and the status pill and the chips keep their tones. A theme that recoloured the mark would make the
+   mark lie. */
 #as-initiatives .init-card.has-init-hue { border-color: hsl(var(--init-hue) 40% 34%); background: hsl(var(--init-hue) 20% 10%); }
 #as-initiatives .init-card.is-titlecard.has-init-hue { border-bottom-color: hsl(var(--init-hue) 32% 26%); }
 #as-initiatives .init-card.is-titlecard.has-init-hue:hover { background: hsl(var(--init-hue) 26% 13%); }

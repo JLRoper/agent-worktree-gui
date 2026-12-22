@@ -5078,15 +5078,21 @@
         </div>`
       : descBody;
     // THE ROUTE MARK AND THE STATUS WORD (round A direction B at rest, round B 4.1 for the words). Both come from
-    // `wtInitiativeFold.routeGlyph`, which reads only the payload: the dots are one per wave in that wave's own derived
-    // state, and the status names the current station. The dots are aria-hidden because the status word says the same
-    // fact in words - the tab never carries a state in colour alone.
+    // `wtInitiativeFold.routeGlyph`, which reads only the payload: the status names the current station. The mark
+    // itself is the LEDGER now (row 1386): one horizontal bar per wave, wave one on top, each bar split in
+    // proportion to that wave's own cards by state. `wtInitiativeFold.waveLedger` owns the five rules (58px wide,
+    // min(8, max(1.5, 64 / waves)) tall rows, the 60 percent floor, parked at half height, running outlined) and
+    // the counts, which come from the members the expanded card's wave lane is already folded from. The glyph is
+    // aria-hidden: the status word says the same fact in words, so the tab never carries a state in colour alone.
     const route = wtInitiativeFold.routeGlyph(init, initDoc?.waveStatus || null);
-    // THE MARK'S SLOT IS RESERVED ON EVERY CARD, OPEN OR FOLDED, and it is the same slot in both drawings: the dots
-    // sit in a fixed gutter left of the title (see public/style.css, the `--init-title-gutter` block), so the title
-    // does not move when the card opens and the reader does not lose the place they just clicked. Drawing the dots
-    // only on the title card is what made the title slide left by their width on the press that unfolded it.
-    const glyphHtml = `<span class="init-glyph" aria-hidden="true"${route.dots.length ? ` title="${esc(route.title)}"` : ""}>${route.dots.map((d) => `<i class="${d.tone}${d.current ? " is-current" : ""}"></i>`).join("")}</span>`;
+    const ledger = wtInitiativeFold.waveLedger(init, initDoc?.waveStatus || null);
+    // THE MARK'S SLOT IS RESERVED ON EVERY CARD, OPEN OR FOLDED, and it is the same slot in both drawings: the
+    // ledger sits in a fixed 58px gutter left of the title (public/initiatives.css, `--init-dot-slot`), so the
+    // title does not move when the card opens and the reader does not lose the place they just clicked. Drawing
+    // the mark only on the title card is what made the title slide left by its width on the press that unfolded it.
+    const glyphHtml = `<span class="init-glyph" aria-hidden="true"${ledger.bars.length ? ` data-ledger-waves="${ledger.bars.length}" data-ledger-row="${ledger.rowH.toFixed(2)}" style="--ledger-row:${ledger.rowH.toFixed(3)}px"` : ""}${route.dots.length ? ` title="${esc(route.title)}"` : ""}>${ledger.bars
+      .map((bar) => `<b class="init-bar" style="width:${bar.width}px">${bar.segs.map((seg) => `<i class="${seg.cls}" style="flex:${seg.n}"></i>`).join("")}</b>`)
+      .join("")}</span>`;
     const statusHtml = `<span class="init-status ${route.tone}" data-init-status="${esc(init.id)}" title="${esc(route.title)}">${esc(route.label)}</span>`;
     // THE LINK COUNT ON THE MINIMIZED CARD (row 831). A folded card is a ledger row, not a way into the Links section,
     // so the section's count travels up to the counts sentence beside the projects, the worktrees and the assistants -
