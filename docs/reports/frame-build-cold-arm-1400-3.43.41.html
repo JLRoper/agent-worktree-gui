@@ -39,9 +39,11 @@
 <body>
 <main>
 <h1>The cold arm is gone: the frame-build instrument quotes the panel's own log</h1>
-<p class="sub">agent-worktree-gui 3.43.41, queue row 1400. The arm this page retires was measured at <code>79cbe6a4</code> with
+<p class="sub">agent-worktree-gui 3.43.41, which is the version the measured panel reported: the landing that carries this page is
+3.43.46, because main had taken 3.43.44 while the runs were being written and the number moves at the merge. Queue row
+1400. The arm this page retires was measured at <code>79cbe6a4</code> with
 <code>tools/measure-frame-build.mjs</code> as it stood there; the tool that replaces it is the one committed at
-<code>f9fa9d84</code>, and both runs were taken on the same sandbox panel (127.0.0.1:7392, a copy of the live store, 131
+<code>6f07071b</code>, and both runs were taken on the same sandbox panel (127.0.0.1:7392, a copy of the live store, 131
 projects) on 2026-12-22. The page is frozen at those runs: a later main is a new report.</p>
 
 <h2>0. The verdict</h2>
@@ -239,7 +241,7 @@ npm run verify:row-chips                         # this project's recorded verif
 </ul>
 
 <footer>
-<p>Measured on 2026-12-22 with <code>tools/measure-frame-build.mjs</code> at <code>f9fa9d84</code> and, for the before
+<p>Measured on 2026-12-22 with <code>tools/measure-frame-build.mjs</code> at <code>6f07071b</code> and, for the before
 column, the same file at <code>79cbe6a4</code>. The run JSON and CPU profile each run wrote sit beside the
 <code>--out</code> prefix named on the command line; they are not committed. Queue row 1400.</p>
 </footer>
