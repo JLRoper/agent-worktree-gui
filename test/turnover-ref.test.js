@@ -30,7 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 
-import { reflogRename, resolveTurnoverRefs, turnoverAbsenceLine, turnoverView } from "../lib/turnover-ref.js";
+import { absenceFacts, absenceVerdictLine, reflogRename, resolveTurnoverRefs, turnoverAbsenceLine, turnoverView } from "../lib/turnover-ref.js";
 import { TurnoverTips } from "../lib/turnover-tips.js";
 import { boot, configureRepo, git, slash, stopBootedPanels, waitForState } from "../tools/panel-testkit.mjs";
 
@@ -74,14 +74,14 @@ test("a deleted branch with a recorded tip is absent with that sha and a reason,
   assert.equal(out.absent[0].state, "absent");
   assert.equal(out.absent[0].sha, SHA_A, "the sha the branch used to carry");
   assert.equal(out.absent[0].at, AT);
-  assert.match(out.absent[0].reason, /no current branch carries its last recorded tip aaaaaaaaaaaa/);
+  assert.equal(out.absent[0].verdict, "dropped", "no current branch carries the tip: the FACTS, not a sentence");
 });
 
 test("a deleted branch the panel never saw live is absent with no sha, and says so", () => {
   const out = resolveTurnoverRefs({ entries: entries(["never-seen"]), heads: [], remoteBranches: [], at: AT });
   assert.equal(out.absent.length, 1);
   assert.equal(out.absent[0].sha, null);
-  assert.match(out.absent[0].reason, /no recorded tip/);
+  assert.equal(out.absent[0].verdict, "no-tip");
 });
 
 test("a renamed branch is followed: the tip is the new name's, and the old name is dropped from the book", () => {
@@ -113,8 +113,23 @@ test("a rename is NOT guessed when two branches carry the recorded tip", () => {
   assert.deepEqual(out.renamed, []);
   assert.equal(out.absent.length, 1);
   assert.equal(out.absent[0].sha, SHA_A);
-  assert.match(out.absent[0].reason, /2 branches carry its last recorded tip/);
-  assert.match(out.absent[0].reason, /copy-a/);
+  assert.equal(out.absent[0].verdict, "shared");
+  assert.deepEqual(out.absent[0].carriers, ["copy-a", "copy-b"], "the candidates are FACTS a column can name");
+});
+
+test("a tip one other turnover branch of this project already carries is absent, with that branch named", () => {
+  const out = resolveTurnoverRefs({
+    entries: entries(["gone"], ["keep"]),
+    heads: ["keep"],
+    remoteBranches: [],
+    shas: { keep: SHA_A },
+    tips: { gone: { branch: "gone", sha: SHA_A, at: AT } },
+    at: AT,
+  });
+  assert.deepEqual(out.renamed, [], "a branch this project already names is not this entry's rename");
+  assert.equal(out.absent.length, 1);
+  assert.equal(out.absent[0].verdict, "carried");
+  assert.equal(out.absent[0].carrier, "keep");
 });
 
 test("a reflog-confirmed rename wins over a shared tip the sha cannot tell apart", () => {
@@ -197,7 +212,9 @@ test("the view offers only resolvable branches and reports the absent one beside
   const view = turnoverView(project);
   assert.deepEqual(view.turnoverBranches.map((e) => e.branch), ["keep", "unchecked"]);
   assert.equal(view.turnoverBranch, "keep", "the live first branch is the turnover");
-  assert.deepEqual(view.turnoverAbsent, [{ branch: "gone", key: null, sha: SHA_B, at: AT, reason: "the branch is gone" }]);
+  // A stamp written before the verdict existed carries a `reason` sentence; the view reads it back into a verdict once,
+  // so an upgrade words the column without waiting for the next ref check (queue row 1383).
+  assert.deepEqual(view.turnoverAbsent, [{ branch: "gone", key: null, sha: SHA_B, at: AT, verdict: "dropped" }]);
 });
 
 test("a project whose only turnover is absent reads as no turnover, with the absence carried", () => {
@@ -223,6 +240,35 @@ test("a rename that the registry has not been rewritten to still reads as the ne
 test("one absence sentence names the branch, the sha it carried and the reason", () => {
   const line = turnoverAbsenceLine({ branch: "gone", sha: SHA_A, at: AT, reason: "the branch is gone" });
   assert.match(line, /^gone is absent; its last recorded tip was aaaaaaaaaaaa at 2026-12-18T03:00:00.000Z - the branch is gone$/);
+});
+
+test("a record of facts composes the same sentence the old reason carried", () => {
+  // The bar spends a column and the log spends this clause, both from the same facts: the sentence did not stop
+  // existing, it stopped being the RECORD (queue row 1383).
+  assert.equal(
+    absenceVerdictLine({ sha: SHA_A, verdict: "dropped" }),
+    "no longer resolves under refs/heads or the remote, and no current branch carries its last recorded tip aaaaaaaaaaaa",
+  );
+  assert.equal(absenceVerdictLine({ verdict: "no-tip" }), "no longer resolves under refs/heads or the remote, and the panel has no recorded tip for it");
+  assert.equal(
+    absenceVerdictLine({ sha: SHA_A, verdict: "carried", carrier: "keep" }),
+    "no longer resolves under refs/heads or the remote, and its last recorded tip aaaaaaaaaaaa now names `keep`, which is already another turnover branch of this project",
+  );
+  assert.equal(
+    absenceVerdictLine({ sha: SHA_A, verdict: "shared", carriers: ["copy-a", "copy-b"] }),
+    "no longer resolves under refs/heads or the remote, and 2 branches carry its last recorded tip aaaaaaaaaaaa (`copy-a`, `copy-b`), so the panel cannot tell which one is the renamed turnover",
+  );
+});
+
+test("a stamp written before the verdict is read back into one, and a stated verdict wins", () => {
+  assert.equal(absenceFacts({ sha: SHA_A, reason: "`gone` no longer resolves under refs/heads or the remote, and no current branch carries its last recorded tip aaaaaaaaaaaa" }).verdict, "dropped");
+  assert.equal(absenceFacts({ reason: "`gone` no longer resolves under refs/heads or the remote, and the panel has no recorded tip for it" }).verdict, "no-tip");
+  const carried = absenceFacts({ sha: SHA_A, reason: "`gone` no longer resolves under refs/heads or the remote, and its last recorded tip aaaaaaaaaaaa now names `keep`, which is already another turnover branch of this project" });
+  assert.deepEqual(carried, { verdict: "carried", carrier: "keep", carriers: ["keep"] });
+  const shared = absenceFacts({ sha: SHA_A, reason: "`gone` no longer resolves under refs/heads or the remote, and 2 branches carry its last recorded tip aaaaaaaaaaaa (`copy-a`, `copy-b`), so the panel cannot tell which one is the renamed turnover" });
+  assert.deepEqual(shared, { verdict: "shared", carrier: "", carriers: ["copy-a", "copy-b"] });
+  // A record that states its facts is not re-read from prose.
+  assert.deepEqual(absenceFacts({ sha: SHA_A, verdict: "shared", carriers: ["a"], reason: "anything at all" }), { verdict: "shared", carrier: "", carriers: ["a"] });
 });
 
 // ---- 3. the tip book -----------------------------------------------------------------------------------------
@@ -334,7 +380,7 @@ test("the state read reports a live turnover, then the deleted one as absent wit
     assert.equal(after.turnoverBranches.some((e) => e.branch === "gone"), false, "the board never offers a turnover a SPAWN cannot use");
     assert.equal(after.turnoverAbsent[0].branch, "gone");
     assert.equal(after.turnoverAbsent[0].sha, goneSha, "the sha it used to carry");
-    assert.match(after.turnoverAbsent[0].reason, /no current branch carries its last recorded tip/);
+    assert.equal(after.turnoverAbsent[0].verdict, "dropped", "the state read answers the FACT, not a 250-character sentence");
     assert.deepEqual(after.turnoverRenamed.map((r) => [r.from, r.to]).sort(), [["ren", "ren2"], ["same", "same2"]]);
     // THE REGISTRY FOLLOWED THE RENAMES, so the next cut reads the live name without depending on the stamp.
     assert.deepEqual((storedRow?.turnoverBranches || []).map((e) => (typeof e === "string" ? e : e.branch)).sort(), ["gone", "keep", "ren2", "same2"]);

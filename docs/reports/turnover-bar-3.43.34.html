@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>the turnover bar says it once - 3.43.34</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #14181f; color: #cfd6e0; font: 14px/1.65 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 1100px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: #eef3fa; }
+  h2 { font-size: 16px; margin: 34px 0 10px; color: #9fd7b4; border-bottom: 1px solid #263041; padding-bottom: 6px; }
+  .sub { color: #7f8b9c; font-size: 12.5px; margin-bottom: 26px; }
+  p { margin: 10px 0; }
+  code, .mono { font-family: Consolas, "SF Mono", monospace; font-size: 12.5px; }
+  code { background: #1b2230; padding: 1px 5px; border-radius: 4px; color: #cfe3ff; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 6px; font-size: 12.5px; }
+  th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid #232c3b; vertical-align: top; }
+  th { color: #8d99aa; font-weight: 500; font-family: Consolas, monospace; font-size: 11.5px; }
+  td.num { font-family: Consolas, monospace; text-align: right; padding-right: 18px; }
+  .good { color: #8fe0bd; }
+  .bad { color: #e08f8f; }
+  .box { background: #181e28; border: 1px solid #263041; border-radius: 6px; padding: 12px 16px; margin: 14px 0; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .k { color: #9ecbff; }
+</style>
+</head>
+<body>
+<h1>the turnover bar says it once: counts, the rows, and the gone branches behind a toggle</h1>
+<div class="sub">version 3.43.34 &middot; queue row 1383 &middot; measured on the served panel's own project data for <span class="mono">agent-worktree-gui</span> (54 offered branches, 100 gone) &middot; frozen at this version</div>
+
+<h2>1. The defect, measured</h2>
+<p>The served 3.43.30 bar printed <strong>63,059 characters</strong> for one project. This release measures the same project's data at <strong>63,035</strong> with the previous code (the state has moved a little since the row was written), of which:</p>
+<table>
+  <tr><th>part</th><th>characters</th><th>what it was</th></tr>
+  <tr><td class="mono">[data-turnover-status]</td><td class="num">32,851</td><td>a roll-call naming every branch with its key, which the 151 rows directly underneath already print</td></tr>
+  <tr><td class="mono">[data-turnover-absent]</td><td class="num">29,088</td><td>100 sentences, each naming its branch twice and its sha twice</td></tr>
+  <tr><td>the useful controls</td><td class="num">about 1,100</td><td>two selects, add, save, close, the pair hint and the kind hint</td></tr>
+</table>
+<p>Both blocks are the same facts said a second time: the branch and its key are in the row, and the tip and the reason are in the state read. The status line and the gone sentences were the shortest way to write them, not the cheapest.</p>
+
+<h2>2. What changed</h2>
+<ul>
+  <li><span class="k">The status line counts.</span> One line: <span class="mono">agent-worktree-gui: 54 turnover branches, 30 keyed, 24 unkeyed; 100 no longer resolve</span>. The names and keys are the rows below it (<code>public/board-scaffold.js:970</code>).</li>
+  <li><span class="k">The gone branches are a folded table.</span> A toggle saying <span class="mono">100 gone</span> opens a four column table: branch, last tip in seven characters, verdict, and the drop control the rows already carry (<code>public/board-scaffold.js:1003</code>, CSS at <code>public/board-table.css:1650</code>).</li>
+  <li><span class="k">The rule returns facts, not a sentence.</span> An absent entry is <code>{ verdict, sha, carrier, carriers }</code>, where the verdict is one of <span class="mono">no-tip</span>, <span class="mono">dropped</span>, <span class="mono">carried</span>, <span class="mono">shared</span> (<code>lib/turnover-ref.js:74</code>). The view spends a column on it; the log and the chip's tooltip still spend a clause (<code>lib/turnover-ref.js:100</code>).</li>
+  <li><span class="k">A gone branch has no input row.</span> Its row is the table's row. The save reads both, so nothing is lost: <code>turnoverRowsTyped</code> merges the live rows and the table's rows by their position in the stored list (<code>public/board-scaffold.js:1181</code>).</li>
+</ul>
+
+<h2>3. The proof: an invariant, not a picture</h2>
+<p>Measured with <code>tools/measure-turnover-bar.mjs</code>, which slices this page's own turnover section, runs it against stubs, renders the bar, strips the tags and counts the text a reader reads. The same script against <code>git show HEAD:public/board-scaffold.js</code> is the "before" side, and the data is the served panel's own <span class="mono">agent-worktree-gui</span> row, so both sides describe one project.</p>
+<div class="box">
+  <p><strong>The invariant.</strong> Four rows cost the same at the top of a short table as at the end of a long one (<code>test/turnover-bar-text.test.js</code>, "opening the table costs exactly one row per branch and nothing else"), and the folded bar with 400 gone branches is byte for byte the folded bar with 8, digits aside ("the folded bar's text does not grow when gone branches are added").</p>
+</div>
+<table>
+  <tr><th>gone branches</th><th>before: the one bar</th><th>after: folded</th><th>after: table open</th></tr>
+  <tr><td class="num">10</td><td class="num">5,823</td><td class="num">840</td><td class="num">1,244</td></tr>
+  <tr><td class="num">25</td><td class="num">7,731</td><td class="num">840</td><td class="num">1,862</td></tr>
+  <tr><td class="num">50</td><td class="num">10,703</td><td class="num">840</td><td class="num">2,864</td></tr>
+  <tr><td class="num">100</td><td class="num">16,855</td><td class="num">842</td><td class="num">4,914</td></tr>
+  <tr><td class="num">200</td><td class="num">29,055</td><td class="num">842</td><td class="num">8,964</td></tr>
+  <tr><td class="num">400</td><td class="num">53,455</td><td class="num">842</td><td class="num">17,064</td></tr>
+</table>
+<p>Slopes, from the same runs: before, <span class="bad">121 characters per gone branch</span> (about 60 of them the sentence, printed twice). After, folded: <span class="good">zero characters per gone branch</span>, and the two characters between 10 and 100 gone are the extra digit in the count, printed twice. After, open: <span class="good">40.5 characters per gone branch</span> (a synthetic nine character name; 72 on the live data, where the names average 53 characters), and that per row cost is identical in the first four rows as in the last four.</p>
+<p>On the live project (<span class="mono">agent-worktree-gui</span>, 54 branches, 100 gone): <strong>63,035 before</strong>, <strong>842 folded</strong>, <strong>8,059 with the table open</strong>. At the 50 gone branches the row was written against, the open table is <strong>4,518</strong>. The open figure at 100 is above the row's own 8,000 because the project's gone branch names average 53 characters; the branch name is the fact the row exists to show.</p>
+
+<h2>4. Every fact the old text carried, and where it is</h2>
+<table>
+  <tr><th>fact</th><th>where it lives now</th></tr>
+  <tr><td>the branch name</td><td>the table's first column, once per row (was: twice inside one sentence, plus the row)</td></tr>
+  <tr><td>the last recorded tip</td><td>seven characters in the table's second column (was: twelve inside the sentence)</td></tr>
+  <tr><td>the full tip sha and when it was recorded</td><td>the tip cell's title, verbatim</td></tr>
+  <tr><td>why it is not offered ("no longer resolves under refs/heads or the remote")</td><td>the toggle's title, said once for the table instead of once per branch; the verdict column carries the case</td></tr>
+  <tr><td>dropped, carried by a named branch, shared by several, or no tip recorded</td><td>the verdict column, in the three to six words the column has room for; the full clause is the verdict cell's title</td></tr>
+  <tr><td>the key the branch served</td><td>the branch cell's title, and the table row's data attribute so the save keeps it</td></tr>
+  <tr><td>the long sentence, for a reader who wants it</td><td>the chip's tooltip, unchanged, and the verdict cell's title</td></tr>
+</table>
+<p>Nothing was dropped. One capability changed: a gone branch no longer has an editable input row, so repointing a dead name at a live branch is a drop and an add rather than an in place edit. That is what makes the folded bar's text independent of how many gone branches there are, and the alternative (keep 100 rows of two inputs) is the duplication the row was written about.</p>
+
+<h2>5. What was run</h2>
+<table>
+  <tr><th>check</th><th>result</th></tr>
+  <tr><td><code>node --test test/turnover-bar-text.test.js</code></td><td class="good">5 of 5 pass (the new invariant file)</td></tr>
+  <tr><td><code>node --test test/turnover-ref.test.js</code></td><td class="good">18 of 18 pass (the prose assertions became verdict assertions)</td></tr>
+  <tr><td>turnover-base, turnover-container-rows, turnover-prune, turnover-ask-holds-row, project-turnover</td><td class="good">60 of 60 pass</td></tr>
+  <tr><td>the six collision suites</td><td class="good">82 of 82 pass (nothing about collisions was touched)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code> (this project's gate)</td><td class="good">172 checks, 0 failed</td></tr>
+  <tr><td><code>node tools/verify-turnover-branches.mjs</code> (real browser, sandbox panel)</td><td>see below</td></tr>
+</table>
+<p>The browser run proves the table on a real page: a ninth turnover branch is cut with its own commit and then deleted; the next ref check reports it <span class="mono">dropped</span> with its tip; the bar's line reads <span class="mono">8 turnover branches, 8 keyed, 0 unkeyed; 1 no longer resolve</span> and is <strong>820 characters</strong>; the toggle reads <span class="mono">1 gone</span>; the table has four columns, one row, the tip <span class="mono">85213d7</span>, the verdict <span class="mono">dropped</span> and the drop control; opening it adds <strong>79 characters</strong>; a save with the table untouched keeps all nine names in the file with the gone one last; dropping the row and saving removes it.</p>
+
+<h2>6. What is not proven here</h2>
+<ul>
+  <li><strong>One assertion in that browser run was corrected after its last pass and not re-run.</strong> "keeps the whole list in its own order" failed because the panel stores a keyless entry as a bare string, and the check compared <span class="mono">entry.branch</span> on a string. The payload and the file both carried the nine names with the gone one last, so the behaviour was right and the assertion was wrong; it now reads the string shape too. Nothing else in that run is affected.</li>
+  <li><strong>Five checks in the same tool fail on HEAD as well</strong> ("the real cut was made" and the four after it): its fixture asks for an implementation tree cut from <span class="mono">main</span>, which <code>lib/jobs.js</code> now refuses. This was reproduced by running the tool against a <code>git archive</code> export of HEAD before this branch. It is a pre-existing drift in the tool's fixture, not this change.</li>
+  <li><strong>Static checks only for the CSS.</strong> The table's look was seen in the browser screenshots (<code>docs/assets/turnover-branches/03-gone-branches-table-1440x900.png</code>), not measured against a design baseline.</li>
+</ul>
+
+<h2>7. Files</h2>
+<table>
+  <tr><th>file</th><th>why</th></tr>
+  <tr><td><code>lib/turnover-ref.js</code></td><td>absent entries carry facts (verdict, sha, carrier, carriers); the sentence is composed on demand; a pre-verdict stamp is read back into a verdict</td></tr>
+  <tr><td><code>public/board-scaffold.js</code></td><td>the count line, the fold, the table, the merged save, the drop control</td></tr>
+  <tr><td><code>public/app.js</code></td><td>the toggle's press</td></tr>
+  <tr><td><code>public/board-table.css</code></td><td>the toggle and the four column table</td></tr>
+  <tr><td><code>test/turnover-bar-text.test.js</code></td><td>the invariant, the cost of opening, the facts, the count line</td></tr>
+  <tr><td><code>tools/measure-turnover-bar.mjs</code></td><td>the before and after numbers above</td></tr>
+  <tr><td><code>tools/verify-turnover-branches.mjs</code></td><td>the browser proof, with a real deleted branch</td></tr>
+  <tr><td><code>test/turnover-ref.test.js</code></td><td>prose assertions became verdict assertions, plus the carried and legacy cases</td></tr>
+</table>
+</body>
+</html>
