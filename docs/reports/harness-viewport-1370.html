@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The harness viewport, measured instead of declared - tools/measure-main-loop.mjs (row 1370)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:32px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:19px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The harness viewport, measured instead of declared</h1>
+<p class="sub">agent-worktree-gui 3.43.15, branch <code>20261221_1736_KEY-741984_harnessViewportTruth</code>, measured 2026-12-21 on a sandbox panel at <code>127.0.0.1:7395</code> serving a copy of the live store (132 projects). Tools and docs only: no product file was changed. Harness: <code>tools/measure-main-loop.mjs</code> (queue row 1370).</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1440x1000 claimed</b><span>before: the JSON's viewport field</span></div>
+  <div class="card"><b class="bad">1440x900 had</b><span>before: the page's own innerHeight</span></div>
+  <div class="card"><b class="ok">1440x1000 measured</b><span>after: viewportSize and innerHeight, both 1000</span></div>
+  <div class="card"><b class="warn">exit 1</b><span>a page that did not open at the asked size now refuses</span></div>
+</div>
+
+<h2>1. What the file published, and what the page had</h2>
+<p><code>tools/measure-main-loop.mjs</code> fixed one viewport in a constant and then opened the browser without asking for it:</p>
+<ul>
+  <li><code>tools/measure-main-loop.mjs:33</code> (before this change) declared <code>const VIEWPORT = { width: 1440, height: 1000 }</code>.</li>
+  <li>the result object was built with <code>viewport: VIEWPORT</code>, so the JSON carried the constant from the first line of the run.</li>
+  <li>the only <code>withBrowser()</code> call passed no options, so the context opened at <code>tools/browser.mjs:166</code>'s default <code>{ width: 1440, height: 900 }</code>.</li>
+  <li>the census recorded <code>innerHeight</code> only, and it read 900. The two numbers sat in the same JSON and disagreed.</li>
+</ul>
+<p>So every harness JSON on record names a size the page never had. Row 1360 corrected the report sentence that quoted it (<code>docs/reports/one-clock-1344.html</code>), and the 3.41.2 main-loop page carried the same claim; that page is corrected here (section 4).</p>
+
+<h2>2. What the file does now</h2>
+<table>
+  <tr><th>line</th><th>behaviour</th></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:37</code></td><td><code>VIEWPORT</code> stays, with the comment that it is the size this harness asks for.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:752</code></td><td>the constant is passed at the one call site: <code>}, { viewport: VIEWPORT });</code>. The context really opens at 1440x1000.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:359</code></td><td><code>result.viewport</code> starts <code>null</code>; nothing is written before the page is asked.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:383</code></td><td>the page is read back with <code>page.viewportSize()</code> and <code>window.innerWidth</code>/<code>innerHeight</code>.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:385</code></td><td><code>result.viewport</code> is that measured pair, plus <code>viewportSize</code>, <code>requested</code>, <code>devicePixelRatio</code>, <code>source</code> and <code>agrees</code>. The width and height fields are the page's own reading, never the constant.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:313</code></td><td>the DOM census records <code>innerWidth</code> beside the <code>innerHeight</code> it already had.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:404</code></td><td>a disagreement prints <code>VIEWPORT MISMATCH ...</code>.</td></tr>
+  <tr><td><code>tools/measure-main-loop.mjs:796</code></td><td>the JSON has already been written, and the run exits 1: a page that did not open at the asked size is a broken instrument, not a finding.</td></tr>
+</table>
+
+<div class="note">
+<p><b>Survey of the sibling harnesses.</b> <code>tools/measure-band-read.mjs</code> already pairs its constant with the option (<code>:292</code> records it, <code>:494</code> passes it), and the capture and verify harnesses either pass a viewport inline or record <code>window.innerWidth</code>/<code>innerHeight</code> read from the page. Of the <code>tools/*.mjs</code> harnesses that call <code>withBrowser</code> and publish a viewport, <code>measure-main-loop.mjs</code> was the only one publishing a constant it never applied.</p>
+</div>
+
+<h2>3. Before and after, from real runs</h2>
+<p>Both runs used the same sandbox panel and the same 132-project store. The before run is the pre-change file taken from <code>git show</code> with only its import pointed at <code>tools/browser.mjs</code>; the after run is this tree's file.</p>
+
+<h3>Before: <code class="bad">--only boot</code>, exit 0</h3>
+<pre>
+JSON    "viewport": { "width": 1440, "height": 1000 }
+page    phases.domBoot.innerHeight       900
+        phases.domBoot.innerWidth        (absent: the census did not read it)
+        phases.domBoot.scrollHeight      9858
+</pre>
+<p>No line was printed about the viewport, and the JSON's height was 100 above the page's. The same run against <code>1440x900</code> is what every earlier JSON recorded while claiming 1000.</p>
+
+<h3>After: <code class="ok">--only boot</code>, exit 0</h3>
+<pre>
+console VIEWPORT asked 1440x1000 | page.viewportSize 1440x1000 | page innerWidth x innerHeight 1440x1000
+JSON    "viewport": {
+          "width": 1440,
+          "height": 1000,
+          "source": "window.innerWidth x window.innerHeight",
+          "viewportSize": { "width": 1440, "height": 1000 },
+          "requested": { "width": 1440, "height": 1000 },
+          "devicePixelRatio": 1,
+          "agrees": true
+        }
+page    phases.domBoot.innerWidth        1440
+        phases.domBoot.innerHeight       1000
+        phases.domBoot.scrollHeight      9858
+</pre>
+
+<h3>After: the whole harness, exit 0</h3>
+<pre>
+console VIEWPORT asked 1440x1000 | page.viewportSize 1440x1000 | page innerWidth x innerHeight 1440x1000
+page    phases.domBoot.innerWidth 1440, innerHeight 1000, nodes 18955, projects 132
+        phases.idle 2 rounds; phases.bigProject, folds, applyFrame, tabSwitch, scroll, renderAll present
+        phases.errors: rowExpand "no real row on the board" (the board's folders were closed, so the row
+        and click phases recorded no interaction); the census and the viewport fields are unaffected
+JSON    "viewport": { "width": 1440, "height": 1000, "agrees": true, ... } as above
+</pre>
+
+<h3>The gate, on a deliberately unapplied constant</h3>
+<p>The same file with <code>, { viewport: VIEWPORT }</code> removed from the call is the old defect with the new reader. It refuses instead of publishing:</p>
+<pre>
+console VIEWPORT asked 1440x1000 | page.viewportSize 1440x900 | page innerWidth x innerHeight 1440x900
+console VIEWPORT MISMATCH the page did not open at the size this harness asks for
+exit    1
+JSON    "viewport": { "width": 1440, "height": 900,
+                       "viewportSize": { "width": 1440, "height": 900 },
+                       "requested": { "width": 1440, "height": 1000 },
+                       "agrees": false }
+</pre>
+<p>The JSON is written before the exit, so the evidence of the bad instrument survives the refusal.</p>
+
+<h2>4. Report pages corrected</h2>
+<ul>
+  <li><code>docs/reports/measure-main-loop-3.41.2.html</code>: the sub-line now reads 1440x900 and a note names the constant and why the JSON says 1000; the H1 experiment line counts rows inside the 1440x900 viewport the run actually had. Numbers and findings unchanged.</li>
+  <li><code>docs/reports/one-clock-1344.html</code> already carried the correction from row 1360; it was not touched again.</li>
+</ul>
+
+<h2>5. Reproduce</h2>
+<pre>
+node -e "const c=require('./config.example.json'); c.port=7395; c.refreshSeconds=3600; c.worktreeSeconds=3600; c.fetchSeconds=86400; c.spawnEnabled=false; c.dataDir='sandbox/data'; console.log(JSON.stringify(c))" &gt; sandbox/panel.json
+cp -r ~/.wag/state sandbox/data/state
+PANEL_CONFIG=sandbox/panel.json node server.js
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7395 --only boot --out loop.json
+# the first console line is the viewport reading; loop.json's "viewport" object is the same pair
+</pre>
+<p>For the refusal, copy the file, delete <code>, { viewport: VIEWPORT }</code> from the one <code>withBrowser</code> call, and run it with the same arguments: the <code>VIEWPORT MISMATCH</code> line and exit 1 follow.</p>
+
+<footer>
+Measured on the sandbox panel at <code>127.0.0.1:7395</code> over a copy of the live store, 132 projects, on 2026-12-21. No product file was changed and no full suite was run: the gate for this landing is <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>. The harness itself is never loaded by the panel; deleting it leaves the panel unchanged.
+</footer>
+
+</main>
+</body>
+</html>
