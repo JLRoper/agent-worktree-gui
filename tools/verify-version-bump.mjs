@@ -1,6 +1,8 @@
 // Prove the version-bump pipeline end to end, in a throwaway repo of its own: the advice (suggest), the gate
-// (check), the write (apply), and the pre-push hook that calls the gate — including a real `git push` into a
-// real bare remote, refused while the branch is unbumped and allowed once the bump is committed.
+// (check, strict and advisory), the write (apply), and the pre-push hook that calls the gate - including real
+// `git push`es into a real bare remote. A branch push passes and prints the comparison and the level advice it used
+// to refuse on, because the number is decided at the landing; a push to the BASE keeps every refusal, and a base
+// whose number equals the remote main's is still refused, naming both numbers.
 //
 // Nothing here touches the panel's own package.json: the sandbox has its own, starting at 1.0.0.
 import { spawnSync } from "node:child_process";
@@ -93,12 +95,15 @@ try {
   step("check suggests a level and calls it advice", /would suggest: minor/.test(checkFailText) && /advice/.test(checkFailText), "suggested minor");
   step("check wrote nothing", version() === "1.0.0", `package.json still ${version()}`);
 
-  // ---- the push gate: a real push into a real bare remote --------------------------------------------
-  const pushRefused = git(["push", "github", "work"]);
-  const pushRefusedText = out(pushRefused);
-  step("pre-push refuses a real push of an unbumped branch", pushRefused.status !== 0, `exit=${pushRefused.status}`);
-  step("the refusal is legible", /pre-push: refused — work would go out with no version bump/.test(pushRefusedText) && /node tools\/version\.mjs apply/.test(pushRefusedText), pushRefusedText.split("\n").slice(0, 3).join(" | "));
-  step("nothing reached the remote", (git(["ls-remote", "github", "refs/heads/work"]).stdout || "").trim() === "", "refs/heads/work absent on the remote");
+  // ---- the push gate, a branch: a real push into a real bare remote PASSES and prints the advice ----------
+  // The number is decided at the landing now (docs/versioning.md), so a work-branch push is not refused for a
+  // missing bump - it carries the comparison and the level the landing will infer from it.
+  const pushUnbumped = git(["push", "github", "work"]);
+  const pushUnbumpedText = out(pushUnbumped);
+  step("pre-push allows a real push of an unbumped branch", pushUnbumped.status === 0, `exit=${pushUnbumped.status}`);
+  step("the branch push prints the advice it used to refuse on", /version check: advised/.test(pushUnbumpedText) && /would suggest: minor/.test(pushUnbumpedText), pushUnbumpedText.split("\n").filter(Boolean).slice(0, 2).join(" | "));
+  step("the advice names both numbers", /branch\s+1\.0\.0/.test(pushUnbumpedText) && /base\s+github\/main\s+1\.0\.0/.test(pushUnbumpedText), pushUnbumpedText.split("\n").filter((l) => /^\s+(branch|base)/.test(l)).join(" | "));
+  step("the branch reached the remote", /refs\/heads\/work/.test(git(["ls-remote", "github", "refs/heads/work"]).stdout || ""), "refs/heads/work present");
 
   // ---- apply writes the one place the version lives ---------------------------------------------------
   // In a clean tree apply writes the number, commits that write as its own commit and tags the commit; the
@@ -112,8 +117,12 @@ try {
   step("apply committed only package.json", changed.length === 1 && changed[0] === "package.json", `git show --name-only HEAD -> ${changed.join(", ")}`);
   step("apply tagged the commit it made", (git(["tag", "--list", "v1.1.0"]).stdout || "").trim() === "v1.1.0" && git(["status", "--porcelain"]).stdout.trim() === "", "v1.1.0 exists and the tree is clean");
   const hookSrc = readFileSync(path.join(REPO, ".githooks", "pre-push"), "utf8");
-  const invocations = hookSrc.match(/node "\$TOOL"[^\n]*/g) || [];
-  step("the hook invokes the tool with check, never apply", invocations.length === 1 && /check/.test(invocations[0]), invocations.join(" | "));
+  step(
+    "the hook chooses the policy by the ref: strict for the base, --advise for a branch",
+    /check_args="check"/.test(hookSrc) && /check_args="check --advise"/.test(hookSrc) && /node "\$TOOL" \$check_args/.test(hookSrc),
+    (hookSrc.match(/check_args="[^"]*"/g) || []).join(" | "),
+  );
+  step("the hook never runs apply", !/node "\$TOOL"[^\n]*apply/.test(hookSrc), "no apply invocation in .githooks/pre-push");
 
   // ---- the bump in the same branch: check passes and the push is allowed ------------------------------
   const checkPass = tool(["check"]);
@@ -168,7 +177,29 @@ try {
   step("the behind refusal says what to do", /behind github\/main/.test(behindText) && /then bump above 1\.2\.0/.test(behindText), "merge/rebase, then bump above the base");
   commit("later.txt", "more\n", "fix: keep the chart legend inside its column");
   const pushBehind = git(["push", "github", "work"]);
-  step("pre-push refuses a real push of a behind branch", pushBehind.status !== 0 && /version check: refused/.test(out(pushBehind)), `exit=${pushBehind.status}`);
+  const pushBehindText = out(pushBehind);
+  step("a branch push that is behind the base passes, with the advice", pushBehind.status === 0 && /version check: advised/.test(pushBehindText), `exit=${pushBehind.status}`);
+  step("the behind advice names the base it is behind and both numbers", /behind/.test(pushBehindText) && /branch\s+1\.1\.0/.test(pushBehindText) && /base\s+github\/main\s+1\.2\.0/.test(pushBehindText), pushBehindText.split("\n").filter((l) => /^\s+(branch|base)/.test(l)).join(" | "));
+  git(["reset", "-q", "--hard", "HEAD~1"]);
+
+  // ---- a push to the BASE keeps every refusal: a number the base has not moved past ---------------------
+  // This is the one place the version gate still refuses. main moves by one commit and does NOT bump, so the
+  // number it would push equals github/main's - the state the hook must stop, naming both numbers.
+  git(["checkout", "-q", "main"]);
+  commit("docs/gate-notes.md", "the push gate\n", "docs: describe the push gate");
+  const pushMain = git(["push", "github", "main"]);
+  const pushMainText = out(pushMain);
+  step("pre-push refuses a base push whose number equals the remote main's", pushMain.status !== 0, `exit=${pushMain.status}`);
+  step(
+    "the base refusal names the base and both numbers",
+    /pre-push: refused - a push to the base/.test(pushMainText) && /branch\s+1\.2\.0/.test(pushMainText) && /base\s+github\/main\s+1\.2\.0/.test(pushMainText),
+    pushMainText.split("\n").filter(Boolean).slice(0, 2).join(" | "),
+  );
+  step(
+    "nothing reached the remote on the base push",
+    (git(["ls-remote", "github", "refs/heads/main"]).stdout || "").split(/\s+/)[0] === git(["rev-parse", "github/main"]).stdout.trim(),
+    "github/main is unchanged",
+  );
   git(["reset", "-q", "--hard", "HEAD~1"]);
 
   // ---- the prefixes, one branch each ------------------------------------------------------------------

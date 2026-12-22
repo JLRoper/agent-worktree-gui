@@ -9,14 +9,22 @@
 //
 //   suggest            read the branch's commits against its base (and the PR's title and body, when gh has
 //                      them) and print a level with the reason for each commit. ADVISORY: writes nothing.
-//   check              the landing gate. It compares the number this branch would push (HEAD's package.json)
-//                      with the number at the base ref's CURRENT tip (origin/main's tree — never the merge-base,
-//                      never this checkout's own file) and refuses unless the branch is strictly above it.
-//                      "Behind" is a refusal too: a branch cut before main moved carries main's old number, and
-//                      that is not a bump. It prints what it compared — branch version, base ref, base version —
-//                      on BOTH outcomes, so silence can never be read as either. Exit 0 only when the branch's
-//                      number is above the base's, or when the branch adds no commits and its number equals the
-//                      base's (main itself: nothing to land, nothing to bump). The pre-push hook calls it.
+//   check              the comparison under the gate. It compares the number this branch would push (HEAD's
+//                      package.json) with the number at the base ref's CURRENT tip (origin/main's tree, never the
+//                      merge-base, never this checkout's own file) and prints it on BOTH outcomes, so silence can
+//                      never be read as either. The pre-push hook is the caller, and it picks one of two policies:
+//                        check            STRICT, the base push. Refuses unless the branch is strictly above the
+//                                         base, and "being behind" is a refusal too: a branch cut before main moved
+//                                         carries main's old number, and that is not a bump. A branch that adds no
+//                                         commits and sits at the base's number passes (main itself: nothing to
+//                                         land, nothing to bump).
+//                        check --advise   ADVISORY, a push to any branch that is not the base. The same comparison,
+//                                         the same commit list and the same level advice, and a PASS: the number is
+//                                         decided at the landing, which reads the branch against the base at merge
+//                                         time and writes the next free number into it and pushes it to the PR head
+//                                         (tools/land-pr.mjs landingBump). It still refuses when it cannot compare
+//                                         the two numbers at all, because a gate that cannot say what it measured
+//                                         has not passed anything. The hook never passes it for a base push.
 //                      It never writes.
 //   apply <level>      write the new version to package.json (the one place it lives), commit that write as the
 //                      bump, anchor the commit with an annotated v<version> tag, and CLAIM the number by pushing
@@ -573,6 +581,9 @@ function modeSuggest() {
 function modeCheck(argv) {
   const baseFlag = argv.indexOf("--base");
   const asked = baseFlag >= 0 ? String(argv[baseFlag + 1] || "").trim() : "";
+  // The work-branch policy: the same comparison and the same advice, and a pass. Only the pre-push hook asks for
+  // it, and only for a push that does not touch the base - see the header and docs/versioning.md.
+  const advise = argv.includes("--advise");
   const { ref: base, tried } = asked
     ? { ref: gitOk(["rev-parse", "--verify", "--quiet", `${asked}^{commit}`]) ? asked : null, tried: [asked] }
     : resolveBase();
@@ -662,6 +673,47 @@ function modeCheck(argv) {
   const behind = order < 0;
   const read = commits.map((c) => ({ ...c, ...classify(c.subject, c.body) }));
   const { level } = overall(read);
+
+  // ---- the advisory pass: a work-branch push carries no bump, and the landing decides the number ----
+  if (advise) {
+    const advisory = [
+      "",
+      behind
+        ? `version check: advised - this branch's version is behind ${base}'s, and a work-branch push is not gated on it`
+        : `version check: advised - this branch is not above ${base}, and a work-branch push is not gated on it`,
+      "",
+      `  branch  ${here}  (HEAD's package.json)`,
+      `  base    ${base}  ${there}  (${baseSha})`,
+      ...(note ? [note] : []),
+      "",
+      ...(read.length
+        ? [
+          "  commits this branch adds:",
+          ...read.map((c) => `    ${c.sha.slice(0, 8)}  ${(c.level || "?").padEnd(5)} ${c.subject.slice(0, 68)}`),
+          "",
+        ]
+        : []),
+      level
+        ? `  the tool would suggest: ${level}  (advice - the level is the landing agent's judgement)`
+        : "  no commit here carries a prefix this scale reads - read the diff and decide the level",
+      "",
+      "  Nothing is refused here. The number is decided at the landing: npm run land:pr reads this branch's number",
+      `  against ${base}'s at merge time and, when it is not above it, computes the next free one, writes it into this`,
+      "  branch and pushes that commit to the PR head before it merges. A branch carrying no bump lands at the level",
+      "  the landing infers, which is a PATCH when the two numbers are equal - so if this diff earns a minor or a",
+      "  major, say so by bumping it here:",
+      "",
+      `    node tools/version.mjs apply ${level || "patch|minor|major"}`,
+      "",
+      `  A push to the base keeps every refusal this check has: a base whose number is not above its own is refused,`,
+      `  and so is a base push whose CHANGELOG.md is stale. The scale is ${DOC}.`,
+      "(git push --no-verify bypasses this check, and a local hook only ever binds its own author.)",
+      "",
+    ];
+    console.log(advisory.join("\n"));
+    return 0;
+  }
+
   const lines = [
     "",
     behind
@@ -680,7 +732,7 @@ function modeCheck(argv) {
       ]
       : []),
     level
-      ? `  the tool would suggest: ${level}  (advice — the level is the landing agent's judgement)`
+      ? `  the tool would suggest: ${level}  (advice - the level is the landing agent's judgement)`
       : "  no commit here carries a prefix this scale reads — read the diff and decide the level",
     "",
     ...(behind
@@ -1133,7 +1185,10 @@ const code =
                 "tools/version.mjs — the panel's one version number: advice, gate, write, claim, anchor, backfill.",
                 "",
                 "  node tools/version.mjs suggest                     print the level the commits read as (advice; writes nothing)",
-                "  node tools/version.mjs check [--base <ref>]        exit 1 unless HEAD's version is above the base ref's",
+                "  node tools/version.mjs check [--base <ref>] [--advise]",
+                "                                                    print what it compared; exit 1 unless HEAD's version",
+                "                                                    is above the base ref's (--advise: the work-branch",
+                "                                                    policy, which reports and passes; the landing decides)",
                 "  node tools/version.mjs apply <patch|minor|major> [--no-claim] [--remote <name>]",
                 "                                                    refuse a number origin/main or a tag already holds,",
                 "                                                    else write it above the base, commit it, tag that",

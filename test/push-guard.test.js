@@ -384,7 +384,7 @@ test("a repo that ships .githooks is chained even when nothing set core.hooksPat
   assert.doesNotMatch(chain, /^[A-Za-z]:|^\//, "not an absolute path: one chain file covers every worktree of the clone");
 });
 
-test("a landing with no version bump is refused by the installed hook, from any worktree", { skip: NO_SH }, async (t) => {
+test("the installed hook runs the tree's own gate: a branch push passes and prints that tree's advice", { skip: NO_SH }, async (t) => {
   const { work, origin, git } = await gateFixture(t);
   const install = (worktree) => installGuard({ projectPath: work, worktree, panelUrl: "http://127.0.0.1:7331", policy: "local-only", landing: [] });
   assert.equal((await install(work)).ok, true, "the guard installs for the main tree");
@@ -397,24 +397,30 @@ test("a landing with no version bump is refused by the installed hook, from any 
   const chain = (await readFile(guardPaths(await commonDirOf(work)).chain, "utf8")).trim();
   assert.equal(chain, ".githooks/pre-push", `the second install leaves the chain relative, got ${JSON.stringify(chain)}`);
 
-  // (1) A branch that adds a commit and no bump: the push must be refused, and the remote must not learn the ref.
+  // (1) A branch that adds a commit and no bump. The number is decided at the landing now (docs/versioning.md), so
+  // the push PASSES and the chained hook prints the comparison and the level advice it used to refuse on. The advice
+  // is read from THIS tree's package.json, which is the thing the chain's relative path exists to get right: an
+  // absolute path would print the other tree's number.
   git(work, "checkout", "-q", "-b", "landing-a");
   await writeFile(path.join(work, "change.txt"), "a change\n", "utf8");
   git(work, "add", "-A");
   git(work, "commit", "-q", "-m", "feat: a change with no bump");
-  const refused = spawnSync("git", ["push", "origin", "landing-a"], {
+  const pushed = spawnSync("git", ["push", "origin", "landing-a"], {
     cwd: work,
     encoding: "utf8",
     windowsHide: true,
     env: { ...process.env, WTGUI_PUSH_GRANT: "1" },
   });
-  const where = `status=${refused.status}\n--- stdout ---\n${refused.stdout}\n--- stderr ---\n${refused.stderr}`;
-  assert.notEqual(refused.status, 0, `the unbumped push is refused\n${where}`);
-  assert.match(refused.stderr, /would go out with no version bump/, `the refusal names the reason\n${where}`);
+  const where = `status=${pushed.status}\n--- stdout ---\n${pushed.stdout}\n--- stderr ---\n${pushed.stderr}`;
+  const said = `${pushed.stdout || ""}\n${pushed.stderr || ""}`;
+  assert.equal(pushed.status, 0, `an unbumped branch push passes\n${where}`);
+  assert.match(said, /version check: advised/, `the chained gate prints its advice\n${where}`);
+  assert.match(said, /branch\s+0\.34\.0/, `the advice names the pushing tree's own number\n${where}`);
+  assert.match(said, /the tool would suggest: minor/, `and the level it infers\n${where}`);
   assert.equal(
     git(origin, "rev-parse", "--verify", "--quiet", "refs/heads/landing-a").status === 0,
-    false,
-    `the remote never received the ref\n${where}`,
+    true,
+    `the remote received the ref\n${where}`,
   );
 
   // (2) The control, in the OTHER tree: the same hook file, resolved against that tree, where the bump IS there.

@@ -192,6 +192,41 @@ The working proof is one ancestry test per sha the newest section links:
 
     git merge-base --is-ancestor <sha> origin/main
 
+## Where the number is enforced: the landing, not the push
+
+A push to a work branch is not gated on the version. `.githooks/pre-push` runs `node tools/version.mjs check
+--advise` for any push that does not touch `main` or `master`: it prints the branch version, the base ref, the base
+version, the commits the branch adds and the level it would suggest - and it passes. The reason is in the hook's own
+header: demanding an edit to the same line of `package.json` on every branch made that line a conflict magnet (three
+PRs collided on it in one night: 1472, 1473, 1477), and the same judgement was being made twice, at push time and
+again at merge time.
+
+The enforcement point is `npm run land:pr` (`tools/land-pr.mjs`), which reads the branch's number against
+`origin/main`'s immediately before the merge:
+
+- **carry**: the branch is already above the base. The number travels with the PR, its tag anchors the commit the
+  merge re-creates, and the landing writes nothing.
+- **move**: the base has caught up with, or passed, the branch's number. The landing computes the next free number
+  above the base from `inferLevel` and the remote's `v*` tags, writes it into the branch's `package.json` as its own
+  commit, and pushes that commit to the PR head - `moveBranchBump`, before the merge - so the merge carries a bump
+  like any other and the release tag names the commit that first declared the number. Row 1377's landing spent
+  3.43.29 that way without the branch ever touching the version line.
+
+A branch carrying no bump therefore lands at the level the landing infers, and two equal numbers infer a **patch**. A
+worker who judges the change a minor or a major must still say so by bumping it on the branch
+(`node tools/version.mjs apply minor`), or the landing lands it as a patch: `landingBump` reads the two numbers and
+the remote's tags, never the PR body.
+
+**The one path this does not protect** is a hand `gh pr merge --rebase --admin` that does not go through
+`npm run land:pr`. It bypasses both halves - no number is written and no changelog is rendered - so `main` can carry
+a stale number and a stale `CHANGELOG.md` until the next landing or `npm run land`. That is a recovery path, not a
+gate: `landingBump` moves a stale number at the next landing and `npm run land` renders the file, but nothing
+refuses the hand merge itself.
+
+A push to the base keeps every refusal it had: `node tools/version.mjs check` refuses a `main` push whose number is
+not above `origin/main`'s current tip (being behind is itself a refusal), and `node tools/land.mjs --check` refuses a
+`main` push whose `CHANGELOG.md` is stale.
+
 ## The bump is a judgement, made by the agent landing the change
 
 A version number answers one question: *who outside this PR can this break, and how much?* That is a question
@@ -256,13 +291,13 @@ Nothing new for a user and nothing broken for anyone:
 | | |
 |---|---|
 | `node tools/version.mjs suggest` | reads the branch's commits (and its PR's title and body, when `gh` has them) against the base and prints the level it reads from the conventional-commit prefixes, with a reason per commit. It says so when a prefix is missing instead of guessing. **Advice — it writes nothing.** |
-| `node tools/version.mjs check` | the pipeline's gate: it compares the number the branch would push (HEAD's `package.json`) with the number at the base ref's **current tip** (`origin/main`'s tree — never the merge-base, never this checkout's own file) and exits non-zero unless the branch is strictly above it. Two states are refused: the number unchanged while the branch carries commits to land, and the number **behind** a base that has moved (a branch cut before main bumped carries main's old number, and that is not a bump). It prints what it compared — branch version, base ref, base version — on **both** outcomes, so silence is never a pass. It exits 0 for a branch above the base, and for a branch with no commits of its own at the base's number (main itself). It refuses when it cannot resolve a base or read either version, rather than passing. It never writes. |
+| `node tools/version.mjs check` | the gate's two policies, chosen by the caller. **Strict** (no flag): compares the number the branch would push (HEAD's `package.json`) with the number at the base ref's **current tip** (`origin/main`'s tree - never the merge-base, never this checkout's own file) and exits non-zero unless the branch is strictly above it. Two states are refused: the number unchanged while the branch carries commits to land, and the number **behind** a base that has moved (a branch cut before main bumped carries main's old number, and that is not a bump). **Advisory** (`--advise`): the same comparison, the same commit list and the same level advice, and a pass - the number is decided at the landing, so a work-branch push carries no bump; it still refuses when it cannot compare the two numbers at all. It prints what it compared on **both** outcomes, so silence is never a pass, and it never writes. The pre-push hook picks the policy from the refs it is given: strict for a base push, `--advise` for every other. |
 | `node tools/version.mjs apply <patch\|minor\|major>` | writes the new version to `package.json` — the one place it lives — and prints old and new. Run by the landing agent, deliberately; never by `check` and never by a hook. |
 | `node tools/verify-version-tags.mjs` | the anchor's gate: walks `git log -p --follow -- package.json` and fails when a version that first appeared at a commit has no annotated `v<version>` tag there, when the tag points at another commit, when it is lightweight, when it names a version `package.json` never held, or when a commit's patch replaces a higher version with a lower one. A finding named in `tools/version-tags-pins.json` is still printed with its reason and does not fail; a pin that names no finding does. `npm run verify:version-tags`. It exits 2, never a vacuous pass, when the walk comes back empty or the pin file does not parse. |
 | `node tools/changelog.mjs` | renders `CHANGELOG.md` from the commits between consecutive tags, newest first, grouped by the conventional-commit prefix. The render is **incremental**: the sections the file already carries are kept byte for byte and only the releases above them are rendered, because a render of every tag in this history runs past the 600 second command cap a landing runs under. `--full` rebuilds every release from the first tag; `--since v<version>` prints only what came after the build a tab is running; `--check` fails when the file is stale. `npm run changelog`, `npm run changelog:check`. |
 | `node tools/land.mjs` | **the landing's last step**, run on the base branch after the merge: re-renders the changelog from the base's own history (the shas the merge made) — forward from the sections the file already carries, so the step finishes — commits only `CHANGELOG.md` as a docs commit, moves the release's tag onto the commit the base's history first declares the number at, pushes the base and the tag, and proves itself by re-rendering. `--check` renders in memory and exits 1 when the base is stale or a section names a sha the base lacks (writes nothing, no tag moved); `--render` writes the file only, for a branch preview; `--full` rebuilds every release. Refuses on a branch, a dirty tree, or a base that moved. Idempotent: a second run commits nothing, moves no tag, and leaves the tree clean. `npm run land`, `npm run land:check`. |
 | `node tools/release-tag.mjs` | the anchor's **move**, as a step the landing runs: reads the version from the ref's tree, asks the same walk `verify-version-tags` judges which commit first declared it, and creates or moves the annotated tag there and pushes it (`--force` only when origin already carries the ref). Judged against `origin`'s tags, parsed by the gate's own parser; a tag already right is left alone, so a second run is a no-op. `--no-push` anchors in the checkout only; `--dry-run` writes nothing. Called by `tools/land.mjs` and `tools/land-pr.mjs` after a rebase merge, so the tag a re-created commit orphaned is moved without a hand step. |
-| `.githooks/pre-push` | makes forgetting impossible: it runs `check`, so a push cannot carry a bump-worthy branch with no bump. |
+| `.githooks/pre-push` | splits by the ref it is given: a push to the base runs `check` and keeps every refusal (a number not above the base's, a base that is behind, a stale `CHANGELOG.md`); a push to any other branch runs `check --advise`, prints the comparison and the level advice, and passes. The number is enforced at the landing - see "Where the number is enforced" above. |
 | the merge prompt (`lib/merge-prompt.js`) | tells the landing agent to decide the level from the diff, run `apply`, and state the level and the reason in the PR body and the commit. It makes the render PHASE 4, at the merged tip after the merge, so a landing cannot finish with a stale changelog and a remembered second step is not part of the pipeline. |
 
 The prefixes `suggest` reads are the ordinary ones: `feat:` → minor, `fix:`/`docs:`/`test:`/`chore:` → patch,

@@ -20,7 +20,7 @@ the instruction the tree was cut with and the two controls are what decide wheth
 | 2 | the project's push controls | `config.json` `pushPermissions.repos[<repo>]` (per-repository defaults + force-override) and `projects[].pushNewBranches` / `pushExistingBranches` (one project's own pair) | per branch kind: allow all / allow-name-gate / always ask / never | Settings → **Repo**; the two selects on the project card; `POST /api/settings/push-repo` and `POST /api/settings/push-project`; **Always allow** in the box writes that project's pair |
 | 3 | the installed pre-push hook | `<git-common-dir>/wtgui-hooks/pre-push`, enabled per worktree | allows, refuses, or parks the push on the panel | `WTGUI_PUSH_GRANT=1`, `--no-verify`, `-c core.hooksPath=` |
 | 4 | the permission box | `lib/remote-writes.js` + `/api/remote-write/{request,status,answer}` | once / this session / always / deny; no answer is a deny | answer it; "Always allow" writes gate 2 |
-| 5 | the chained pre-push (version gate) | `.githooks/pre-push` → `node tools/version.mjs check`, reached via `wtgui-hooks/chain` | refuses a push that carries commits and no version bump | `--no-verify` |
+| 5 | the chained pre-push (version gate) | `.githooks/pre-push` → `node tools/version.mjs check` for the base, `check --advise` for any other branch, reached via `wtgui-hooks/chain` | a base push whose number is not above the base's own, or whose `CHANGELOG.md` is stale, is refused; a branch push carries no bump, prints the comparison and the level advice, and passes - the landing writes the number | `--no-verify` |
 | 6 | the commit-subject hook | `.githooks/commit-msg` | refuses a subject that names no symptom | `git commit --no-verify` |
 | 7 | the panel's merge flow | `POST /api/worktree/merge` | starts (or parks, or refuses) an agent that pushes the base branch | gate 2, or the box |
 | 8 | the host's ruleset | GitHub ruleset **Owner only** (`25783530`), default branch | no delete, no force, no update except through it, linear history | repository-admin bypass (`always`) |
@@ -210,15 +210,23 @@ answering the box needs `PANEL_TOKEN` and is refused without it.
 
 ## 5. The chained pre-push: the version gate
 
-`.githooks/pre-push` refuses a push whose branch is not above its base's version — it runs
-`node tools/version.mjs check` on the branch being pushed, and that check compares HEAD's `package.json` with the
-version at `origin/main`'s current tip (never the merge-base, never the working tree's copy). A branch that did
-not move the number is refused, and so is a branch that is merely behind main: it still holds the number it was
-cut at, and "different from the base" is not "above the base". The check prints the branch version, the base ref
-and the base version on both outcomes, so a pass is a line you can read rather than a silence you have to trust;
-the hook discards that line on success. It passes when the push adds no commits (a deletion, a tag, an
-up-to-date ref), and when the tool or `node` is missing, so a clone that cannot run the check still lands.
-`docs/versioning.md` is the scale; `node tools/version.mjs apply <patch|minor|major>` writes the bump.
+`.githooks/pre-push` splits by where the push goes. A push to `main` (or `master`) runs
+`node tools/version.mjs check`, strict: it compares HEAD's `package.json` with the version at `origin/main`'s
+current tip (never the merge-base, never the working tree's copy) and refuses unless the base's number is above its
+own. A base that is merely behind is refused too, and a base push whose `CHANGELOG.md` is stale is refused by
+`node tools/land.mjs --check`, the landing's last step.
+
+A push to any other branch runs `node tools/version.mjs check --advise`: the same comparison and the same level
+advice, printed rather than refused, because the number is decided at the landing. `npm run land:pr` reads the
+branch's number against `origin/main`'s immediately before it merges, carries it when it is above the base, and
+otherwise writes the next free number into the branch and pushes that commit to the PR head - so a branch that never
+touched the version line still lands with one, at a patch when the two numbers are equal. A worker who judges minor
+or major must bump it on the branch; the landing has nothing else to read the level from. `docs/versioning.md` is
+the scale; `node tools/version.mjs apply <patch|minor|major>` writes the bump.
+
+The version check prints the branch version, the base ref and the base version on both outcomes, so a pass is a
+line you can read rather than a silence you have to trust. It passes when the push adds no commits (a deletion, a
+tag, an up-to-date ref), and when the tool or `node` is missing, so a clone that cannot run the check still lands.
 
 The guard never replaces this hook: whatever `pre-push` the worktree had at install time is written into `chain` and
 run from every path that allows a push. But the chain is read ONCE, at install, and a worktree's own
