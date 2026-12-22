@@ -109,7 +109,7 @@ body.focus-mode .topbar {
 .topstats-row { display: flex; align-items: baseline; gap: 8px; padding: 1.5px 0; }
 .topstats-label { flex: 0 0 104px; color: var(--dim); }
 .topstats-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.topstats-spark { flex: 0 0 auto; display: block; width: 96px; height: 14px; color: var(--dim); }
+.topstats-spark { flex: 0 0 auto; align-self: center; display: block; width: 96px; height: 14px; color: var(--dim); }
 .topstats-spark[hidden] { display: none; }
 .topstats-foot { padding: 6px 0 0; border-top: 1px solid var(--line); color: var(--dim); font-size: 10.5px; }
 .topstats-foot[hidden] { display: none; }
