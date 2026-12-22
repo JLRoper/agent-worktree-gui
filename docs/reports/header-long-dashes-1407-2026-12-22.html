@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1407: the three long dashes the header landing left, now plain hyphens</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #10131a; color: #d7dce6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1100px; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  .sub { color: #8b95a7; margin: 0 0 26px; font-size: 13.5px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #eaf0f8; border-bottom: 1px solid #232a36; padding-bottom: 6px; }
+  h3 { font-size: 14.5px; margin: 22px 0 6px; color: #cfe0f5; }
+  p { margin: 8px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.8px; background: #1a2029;
+         padding: 1px 5px; border-radius: 3px; color: #cfe3ff; }
+  pre { background: #0c0f15; border: 1px solid #1e2531; border-radius: 6px; padding: 12px 14px;
+        overflow-x: auto; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.4px;
+        line-height: 1.45; color: #c2cddd; margin: 10px 0; }
+  .verdict { border-left: 3px solid #4f9d69; background: #131a17; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+  .red { color: #ff9b9b; }
+  .green { color: #86e0a3; }
+  .dim { color: #8b95a7; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1e2531; vertical-align: top; }
+  th { color: #93a3ba; font-weight: 600; }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<h1>Row 1407: the three long dashes the header landing left, now plain hyphens</h1>
+<p class="sub">Measured on the turnover tree <code>20261222_0817_KEY-741984_dashHyphenFix</code>, base
+<code>c9f37420</code> (the merge of PR #1512), version 3.43.64, 2026-12-22. Three files changed:
+<code>public/app.js</code>, <code>public/index.html</code>, <code>test/header-stats.test.js</code>.</p>
+
+<div class="verdict">
+<p><strong>Verdict.</strong> The header landing <code>dbac5d7a</code> ("feat(chrome): the header bar keeps three facts
+and puts eight behind a chevron", row 1391) added exactly three lines that carried the em dash U+2014: the popover's
+empty-value placeholder, the stream-state placeholder in the page's markup, and the assertion that pins the popover
+placeholder. All three are now a plain ASCII hyphen (<code>"-"</code>), the assertion pins the same character the
+product writes, and the count of U+2014 and U+2013 in the lines this change adds reads
+<span class="green">0 and 0</span>. The header test that pins the placeholder passes 4 of 4. The older dashes in the
+same files were <strong>left alone on purpose</strong>: they are hundreds of characters in comments that predate the
+rule, they are not this row's subject, and sweeping them would put unrelated text in this diff (see
+<a href="#left-alone">What was left alone</a>).</p>
+</div>
+
+<h2>The three lines</h2>
+<p>They are the whole of row 1391's violation. The list below is not a search result: it is every added line of
+<code>dbac5d7a</code> that carried U+2014 or U+2013, across all nine files it touched:</p>
+<pre>git show dbac5d7a --format="" | grep "^+" | grep "[\u2014\u2013]"
+164:+    const next = text || "\u2014";
+420:+      &lt;span class="meta top-stat" id="stream-state" data-top-stat="live"&gt;\u2014&lt;/span&gt;
+778:+  assert.equal(h.values.cadence.textContent, "\u2014");</pre>
+<p class="dim">The three lines above are written with the escape <code>\u2014</code> rather than the character
+itself: this page is one of the lines the last proof counts, so it cannot carry the thing it is measuring.</p>
+
+<table>
+<tr><th>Where now</th><th>What it is</th><th>Before</th><th>After</th></tr>
+<tr>
+  <td><code>public/app.js:6080</code></td>
+  <td>the popover's empty-value placeholder: a fact with no words yet reads as a dash rather than an empty cell</td>
+  <td><code>const next = text || "\u2014";</code></td>
+  <td><code>const next = text || "-";</code></td>
+</tr>
+<tr>
+  <td><code>public/index.html:91</code></td>
+  <td>the stream-state placeholder, the text the header shows before the first SSE frame names a state</td>
+  <td><code>&lt;span class="meta top-stat" id="stream-state" data-top-stat="live"&gt;\u2014&lt;/span&gt;</code></td>
+  <td><code>&lt;span class="meta top-stat" id="stream-state" data-top-stat="live"&gt;-&lt;/span&gt;</code></td>
+</tr>
+<tr>
+  <td><code>test/header-stats.test.js:205</code></td>
+  <td>the assertion that pins the popover placeholder: an empty fact must read as a dash, not as an empty cell</td>
+  <td><code>assert.equal(h.values.cadence.textContent, "\u2014");</code></td>
+  <td><code>assert.equal(h.values.cadence.textContent, "-");</code></td>
+</tr>
+</table>
+
+<p>The third line is why the change is one commit rather than two: the assertion is not a copy of the product string,
+it is a pin on it. Changing the product alone would have left the test green against a page that no longer says what
+the test reads, and changing the test alone would have left it green against nothing at all. Product and pin move
+together, and the test that reads <code>paintHeaderStatsPopover</code> is the one that proves they still agree.</p>
+
+<h2>The proof: zero U+2014 and U+2013 in the added lines</h2>
+<p>The count is taken over the added lines of this branch against its base, with the diff and the counting in one
+command so a reader can re-run it against the landed commit:</p>
+<pre>node -e "const{execSync}=require('child_process');const d=execSync('git diff -U0 c9f37420..HEAD',{encoding:'utf8'});const a=d.split('\n').filter(l=>l.startsWith('+')&&!l.startsWith('+++'));const s=a.join('\n');console.log('added lines',a.length,'U+2014',(s.match(/\u2014/g)||[]).length,'U+2013',(s.match(/\u2013/g)||[]).length)"</pre>
+<p>Its answer on this branch:</p>
+<pre>added lines 141 U+2014 0 U+2013 0</pre>
+<p>Zero on both, and the count is over every added line the branch carries, the report included: this page had to be
+written with plain hyphens for the number to hold, which is the rule applied to itself rather than quoted at
+it.</p>
+
+<h2>What was checked</h2>
+<table>
+<tr><th>Check</th><th>Answer</th></tr>
+<tr><td><code>node --test test/header-stats.test.js</code></td><td><span class="green">4 pass, 0 fail</span>, 443 ms. The test at line 205 is inside "a fact switched off the bar still renders in the popover, with the live value the bar is painting", which passes with the hyphen.</td></tr>
+<tr><td><code>npm run test:changed</code> (the project gate)</td><td><span class="green">exit 0</span>: 1784 pass, 0 fail in the batch, plus 5 pass in the trailing batch, 240.9 s over 185 files.</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td><span class="green">PASS</span>, both checks: "absolute-paths: clean - 3954 tracked files, 1790 paths in 300 allowlisted files, none new" and "css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost". This change adds no path a reader cannot open and no receipt-less rule edit.</td></tr>
+<tr><td><code>npm run verify:row-chips</code> (the row's verify surface)</td><td><span class="green">178 checks, 0 failed</span>, no page error raised while driving the board.</td></tr>
+<tr><td><code>npm run test:full</code> (the turnover landing's own gate)</td><td><span class="red">no verdict</span>: run once on this tree as the turnover landing asks, and cancelled at 22.4 minutes under the standing rule that a suite past twenty minutes is cancelled. Its output was piped through <code>tail</code>, so the killed run left no per-file answer this page can cite, and the page will not invent one. The three files this row touched were covered by <code>npm run test:changed</code> above, which selects every test that names or imports them.</td></tr>
+</table>
+
+<h2 id="left-alone">What was left alone</h2>
+<p>The two product files still carry the long dash in older text, and this row did not sweep it. Counted after this
+change, over the files it touched:</p>
+<table>
+<tr><th>File</th><th>Lines carrying U+2014</th><th>U+2014 characters</th><th>U+2013</th></tr>
+<tr><td><code>public/app.js</code></td><td>195</td><td>219</td><td>0</td></tr>
+<tr><td><code>public/index.html</code></td><td>140</td><td>174</td><td>0</td></tr>
+<tr><td><code>test/header-stats.test.js</code></td><td>0</td><td>0</td><td>0</td></tr>
+</table>
+<p>Nearly all of those are prose in comments, written before row 1391's rule existed, and a handful are older product
+strings this row never measured. They are out of scope deliberately: the row asked for the three lines its predecessor
+added, and a sweep of 335 comment lines would bury a three-line fix inside a diff nobody could review. A later reader
+who runs the count over the whole file and finds 219 should read this paragraph before assuming the rule was ignored:
+the rule is about the lines a change <em>adds</em>, and the added lines here carry none.</p>
+
+<h2>What this row did not change</h2>
+<ul>
+<li>The popover's behaviour: an empty fact still reads as a dash rather than a blank cell. Only the character changed.</li>
+<li><code>public/core/sse.js</code>, which writes the state word into <code>#stream-state</code> on every frame: it never
+wrote the placeholder, so it needed no change and got none.</li>
+<li><code>public/queue.css:46</code>, whose <code>::after</code> content is a spaced long dash between a term and its
+definition. That is older CSS this row did not add and did not measure.</li>
+</ul>
+
+<h2>Landing</h2>
+<p>The branch <code>20261222_0817_KEY-741984_dashHyphenFix</code> carries one commit for this row. It lands through the
+repository's own <code>npm run land:pr</code>, which opens the pull request and merges it as the signed-in user; the
+row closes when that pull request reads MERGED and <code>origin/main</code> carries the three files. No push to
+<code>main</code> is made by hand.</p>
+
+</body>
+</html>

@@ -202,7 +202,7 @@ test("a fact switched off the bar still renders in the popover, with the live va
   // replaces it: the row is a reading, not a snapshot taken when the popover was built.
   h.api.setTopStat("cadence", "");
   h.api.paintHeaderStatsPopover();
-  assert.equal(h.values.cadence.textContent, "—");
+  assert.equal(h.values.cadence.textContent, "-");
   h.api.setTopStat("cadence", "cheap fields every 30s · verdict/PR every 1200s");
   h.api.paintHeaderStatsPopover();
   assert.equal(h.values.cadence.textContent, "cheap fields every 30s · verdict/PR every 1200s");
