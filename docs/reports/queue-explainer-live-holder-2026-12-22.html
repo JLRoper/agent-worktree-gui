@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The queue pane's explainer now states the live-holder rule</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1140px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:20px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  .note{ border-left:3px solid var(--accent); background:var(--sunk); padding:10px 14px; margin:14px 0; }
+  .note.warn{ border-left-color:var(--warn); }
+  .note.bad{ border-left-color:var(--bad); }
+  code,pre{ font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); padding:10px 12px; overflow:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 6px; }
+  th,td{ border:1px solid var(--rule); padding:6px 8px; text-align:left; vertical-align:top; }
+  th{ background:#1d2127; font-weight:600; }
+  .hot{ color:var(--bad); font-weight:600; }
+  .good{ color:var(--ok); font-weight:600; }
+  .muted{ color:var(--muted); }
+  .tag{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px; border:1px solid var(--rule); color:var(--muted); }
+  .tag.pin{ border-color:#5b4a86; color:var(--accent); }
+  .tag.fix{ border-color:#5c4a24; color:var(--warn); }
+  .tag.kept{ border-color:#2c4a38; color:var(--ok); }
+  ul{ padding-left:22px; }
+  li{ margin:6px 0; }
+  blockquote{ margin:10px 0; padding:8px 14px; border-left:3px solid var(--rule); color:var(--ink); background:var(--sunk); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The queue pane's explainer now states the live-holder rule</h1>
+<p class="sub">agent-worktree-gui <b>3.43.64</b>, measured on 2026-12-22 in the turnover tree
+<code>20261222_0817_KEY-741984_skipRuleSentence</code>, which was 0 commits ahead and 0 behind
+<code>origin/main</code> <code>c9f37420</code> when the run started. Queue row 1414. The subject is the
+<code>Waiting and STALE</code> sentence in <code>public/board/queue-detail.js</code>, the second copy of it in the same pane,
+and the queue UI gate that proves the rule the sentence has to state.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>places in the pane that stated the old skip rule - 2 rewritten, 1 left alone as a reason fallback</span></div>
+  <div class="card"><b>4</b><span>gate pins re-pointed at the live-holder words (<code>tools/verify-assistant-queue-ui.mjs:445-448</code>)</span></div>
+  <div class="card"><b>0 <span class="muted">of 64</span></b><span>queue UI gate checks red, exit 0 - the explainer pins included</span></div>
+  <div class="card"><b>0 <span class="muted">of 178</span></b><span>row-chips checks red, exit 0 - <code>npm run verify:row-chips</code></span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> The sentence the reader sees and the sentence the gate asserts now describe one rule: a queued row is
+skipped only by a row a <b>live job</b> is working. The pane said the old rule in three places; two of them were statements
+of the rule and are rewritten, the third is the fallback reason text drawn on a SKIPPED note and is left exactly as it was.
+No skip behaviour changed: no file under <code>lib/</code> is in this landing's diff, and the gate's SKIP still derives from
+the seeded live holder #8 rather than from a written-in string.
+</div>
+
+<h2>1. The sentence, before and after</h2>
+
+<p>The explainer's fourth entry, <code>Waiting and STALE</code>, at <code>public/board/queue-detail.js:858</code>.</p>
+
+<h3>Before (origin/main c9f37420)</h3>
+<blockquote>a queued task whose files touch a running task's files is shown skipped with its reason; a running task whose
+thread has no live run reads STALE, not phantom progress.</blockquote>
+
+<h3>After (this branch)</h3>
+<blockquote>a queued row is skipped only by a row a live job is working; a restored run reads <code>unknown</code> until the
+gateway answers, and holds nothing; a running task whose thread has no live run reads STALE, not phantom progress.</blockquote>
+
+<p>Three things changed, and each is a fact the product already enforces:</p>
+<ul>
+  <li><b>Who can skip.</b> "any running task's files" became "a row a live job is working". A stale running row holds
+  nothing: <code>lib/assistant/queue-read.js:193</code> passes <code>liveness: (r) =&gt; r.stale ? { live: false } : {...}</code>
+  into <code>liveRowHolders</code> (<code>lib/spawn-check.js:512</code>), so a row whose thread has no live run is never a
+  holder. Landed by row 693.</li>
+  <li><b>The restored run.</b> A run rebuilt from the job store reads <code>unknown</code> until the gateway answers for it
+  (<code>lib/jobs/restore.js:178</code>: "rebuilt as unknown until the gateway answers"), and an unknown run holds nothing
+  while the answer is owed. Landed by row 1207.</li>
+  <li><b>The old wording is gone entirely.</b> The phrase "shown skipped with its reason" was the old rule's consequence;
+  the SKIPPED note on the row still prints the reason, so the fact survives where it is drawn rather than in prose that
+  misstates who can cause it.</li>
+</ul>
+
+<p>The sentence keeps the two facts the earlier rewrite pinned and this one must not drop: a running task with no live run
+reads <b>STALE</b>, and that is <b>not phantom progress</b>. Both fragments are still matched by the test and the gate.</p>
+
+<h2>2. The gate now asserts the same words</h2>
+
+<p>The queue UI gate is <code>tools/verify-assistant-queue-ui.mjs</code> (<code>npm run verify:assistant-queue-ui</code>). Its
+fixture has held a real live holder since row 1412's gate repair: row 8 is a running row whose run the stub gateway keeps
+<code>running</code>, row 2 claims the same file <code>lib/queue-files.js</code>, and the SKIP is derived from the pair rather
+than written into the seed (<code>tools/verify-assistant-queue-ui.mjs:84-92</code>). What it did not assert was the
+<b>wording</b> the pane prints: two of its four explainer pins still spelled the old rule, so the gate proved the behaviour
+and the pane stated the opposite.</p>
+
+<table>
+<tr><th style="width:44%">pin</th><th style="width:24%">before</th><th>after</th></tr>
+<tr>
+  <td><code>tools/verify-assistant-queue-ui.mjs:445</code></td>
+  <td><code>/touch a running task's files/</code></td>
+  <td><code>/skipped only by a row a live job is working/</code></td>
+</tr>
+<tr>
+  <td><code>tools/verify-assistant-queue-ui.mjs:446</code></td>
+  <td><code>/skipped with its reason/</code></td>
+  <td><code>/restored run reads/</code></td>
+</tr>
+<tr>
+  <td><code>tools/verify-assistant-queue-ui.mjs:447</code></td>
+  <td><span class="muted">(none - the unknown clause was not asserted)</span></td>
+  <td><code>/unknown until the gateway answers/</code></td>
+</tr>
+<tr>
+  <td><code>tools/verify-assistant-queue-ui.mjs:448-449</code></td>
+  <td><code>/no live run reads STALE/</code>, <code>/phantom progress/</code></td>
+  <td class="good">unchanged - both still match the sentence</td>
+</tr>
+</table>
+
+<p>The pane test that carries the same facts, <code>test/assistant-queue-pane.test.js:289-323</code>, is re-pointed the same
+way at lines 311-313 (<code>/skipped only by a row a live job is working/</code>, <code>/restored run reads/</code>,
+<code>/until the gateway answers/</code>). Its regexes run against the raw HTML, so the last one stops short of the
+<code>&lt;code&gt;unknown&lt;/code&gt;</code> tag; the gate reads <code>textContent</code> and matches the whole clause. Both
+pin the same words.</p>
+
+<h2>3. The second copy in the pane, and the third</h2>
+
+<table>
+<tr><th style="width:30%">place</th><th style="width:16%">verdict</th><th>text</th></tr>
+<tr>
+  <td><code>public/board/queue-detail.js:868</code><br><span class="muted">the Add task form's <code>files</code> tooltip</span></td>
+  <td><span class="tag fix">rewritten</span></td>
+  <td>before: "optional: comma-separated paths this task will touch - a queued task that overlaps a running task's files is
+  skipped with the reason"<br>after: "optional: comma-separated paths this task will touch - a queued row is skipped only by a
+  row a live job is working"</td>
+</tr>
+<tr>
+  <td><code>public/board/queue-detail.js:505</code><br><span class="muted">a row's <code>files</code> chip tooltip</span></td>
+  <td><span class="tag fix">rewritten</span></td>
+  <td>before: "the files this task claims - a queued task that touches a running task's files is skipped"<br>after: "the files
+  this task claims - a queued row is skipped only by a row a live job is working"</td>
+</tr>
+<tr>
+  <td><code>public/board/queue-detail.js:519</code><br><span class="muted">the SKIPPED note's fallback reason</span></td>
+  <td><span class="tag kept">left alone</span></td>
+  <td>"files in use by a running task". This is not a statement of the rule: it is the text drawn when a conflict arrives
+  with no <code>skipped</code> sentence, and <code>decorateTasks</code> always builds one, so the branch is unreachable in
+  practice. Rewriting it would change the wording of a reason without changing what the reader can be shown, so it stays as
+  the record it is.</td>
+</tr>
+</table>
+
+<p>Both rewritten tooltips are hover text on a row's or a form field's own facts, so a reader who asks "why would this row
+wait" gets the live-holder rule from the same sentence the explainer prints. The two long dashes those titles carried were
+already there; this landing replaces each with a plain hyphen in the line it rewrites, so no new long dash is introduced.</p>
+
+<h2>4. What was not touched</h2>
+
+<ul>
+  <li><b>The skip behaviour.</b> The diff is three files and none of them is under <code>lib/</code>:
+  <code>public/board/queue-detail.js</code>, <code>test/assistant-queue-pane.test.js</code>,
+  <code>tools/verify-assistant-queue-ui.mjs</code>. <code>lib/assistant/queue-read.js</code> and
+  <code>lib/spawn-check.js</code> decide the SKIP and are unchanged.</li>
+  <li><b>The gate's fixture.</b> Row 8, its stub gateway and the derived SKIP are row 1412's, and this landing reads them
+  rather than editing them.</li>
+  <li><b>The <code>lib</code> test that names the old rule</b> (<code>test/assistant-queue.test.js:612</code>) asserts
+  behaviour against a live-holder fixture, not the pane's prose; it is out of this row's subject and unchanged.</li>
+</ul>
+
+<h2>5. Evidence, as it ran</h2>
+
+<pre>npm run test:changed
+  test:changed - 3 changed files against origin/main: public/board/queue-detail.js,
+    test/assistant-queue-pane.test.js, tools/verify-assistant-queue-ui.mjs
+  test:changed - 6 test files selected
+  tests 125, pass 125, fail 0, exit 0
+
+npm run verify:assistant-queue-ui
+  PASS  pressing the summary opens the explainer, lead first: lead 2 line(s), 5 entries
+  PASS  …and each labelled entry is at most TWO lines: [["Add task",2,130],["Move",2,133],
+        ["Order",2,199],["Waiting and STALE",2,214],["Where it lives",2,202]]
+  PASS  …and every fact the old paragraph carried is still there, in its own entry: 22/22 facts
+  PASS  the skipped row prints the SKIP sentence, at a glance: SKIPPED - files in use by #8 (job seed-run-holder on
+        thread seed-thread-holder, running) - #2 also claims lib/queue-files.js ...
+  64 checks, 0 failed
+  ASSISTANT-QUEUE-UI-OK
+
+npm run verify:row-chips
+  178 checks, 0 failed</pre>
+
+<p>The measured entry is <code>["Waiting and STALE", 2, 214]</code>: the live-holder sentence is 214 characters and still
+draws on <b>two</b> lines, the budget that block exists to keep. The gate's own summary line, printed by the run: "its lead
+and five labelled lines (each at most two lines, every old fact kept)". The SKIP it prints names the live holder's run id and
+thread, which is the rule the sentence now states.</p>
+
+<h2>6. Provenance</h2>
+
+<table>
+<tr><th style="width:26%">fact</th><th>value</th></tr>
+<tr><td>base</td><td><code>origin/main</code> <code>c9f37420</code>, 0 commits behind at the start of the run</td></tr>
+<tr><td>tree</td><td>the turnover worktree <code>20261222_0817_KEY-741984_skipRuleSentence</code> of this project (a sibling of the main checkout, not a folder a reader can open from here)</td></tr>
+<tr><td>branch</td><td><code>20261222_0817_KEY-741984_skipRuleSentence</code></td></tr>
+<tr><td>version</td><td>3.43.64 (the landing carries or moves the number)</td></tr>
+<tr><td>row</td><td>#1414, filed by assistant-3, found by row #1404's worker</td></tr>
+</table>
+
+<p class="muted">This page is frozen at the version it measured. A later <code>main</code> is a new report, never an edit to
+this one.</p>
+
+</main>
+</body>
+</html>
