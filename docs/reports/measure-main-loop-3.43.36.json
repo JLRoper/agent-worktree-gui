@@ -1,0 +1,4357 @@
+{
+ "version": "3.43.36",
+ "commit": "4ca8fb22",
+ "measured": "2026-12-22T07:36:11.058Z",
+ "instrument": "tools/measure-main-loop.mjs --viewport 1440x900 (rounds 2, click-rounds 3, idle-ms 8000), tools/measure-render-ledger.mjs, tools/measure-frame-diff.mjs --gap 6000, tools/measure-frame-build.mjs",
+ "sandbox": {
+  "base": "http://127.0.0.1:7391",
+  "viewport": {
+   "width": 1440,
+   "height": 900,
+   "source": "window.innerWidth x window.innerHeight",
+   "viewportSize": {
+    "width": 1440,
+    "height": 900
+   },
+   "requested": {
+    "width": 1440,
+    "height": 900
+   },
+   "devicePixelRatio": 1,
+   "agrees": true
+  },
+  "projects": 131,
+  "rows": 716,
+  "jobs": 8,
+  "note": "sandbox panel on port 7391, dataDir a copy of the live store taken at 07:10Z, scans on the shipped cadence (refreshSeconds 3600, worktreeSeconds 3600, fetchSeconds 86400, spawnEnabled false)"
+ },
+ "http": [
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 1165.4,
+   "bytes": 5208175,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/board",
+   "gzip": false,
+   "status": 200,
+   "ms": 59.8,
+   "bytes": 4111253,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/jobs",
+   "gzip": false,
+   "status": 200,
+   "ms": 36.9,
+   "bytes": 1669720,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/assistant",
+   "gzip": false,
+   "status": 200,
+   "ms": 12.3,
+   "bytes": 223711,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/collisions",
+   "gzip": false,
+   "status": 200,
+   "ms": 14.8,
+   "bytes": 548929,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/deliverables",
+   "gzip": false,
+   "status": 200,
+   "ms": 45.3,
+   "bytes": 152949,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/config",
+   "gzip": false,
+   "status": 200,
+   "ms": 3.5,
+   "bytes": 71855,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/",
+   "gzip": false,
+   "status": 200,
+   "ms": 10.9,
+   "bytes": 260620,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": true,
+   "status": 200,
+   "ms": 113.4,
+   "bytes": 5210576,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/board",
+   "gzip": true,
+   "status": 200,
+   "ms": 69.3,
+   "bytes": 4111253,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/jobs",
+   "gzip": true,
+   "status": 200,
+   "ms": 27.7,
+   "bytes": 1669720,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 102.7,
+   "bytes": 5210576,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 67.4,
+   "bytes": 5210576,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 81.5,
+   "bytes": 5210576,
+   "encoding": "gzip"
+  },
+  {
+   "route": "/api/state",
+   "gzip": false,
+   "status": 200,
+   "ms": 278.5,
+   "bytes": 5210576,
+   "encoding": "gzip"
+  }
+ ],
+ "frame": {
+  "state_bytes": 5208175,
+  "board_bytes": 4111253,
+  "jobs_bytes": 1669720,
+  "state_bytes_repeat": 5210576,
+  "diff": {
+   "bytes": {
+    "first": 5235694,
+    "second": 5236850
+   },
+   "leaves": {
+    "first": 144646,
+    "second": 144664,
+    "changed": 787
+   },
+   "changedLeafBytes": 20945,
+   "changedShareOfFrame": 0.4,
+   "changedByTopLevel": {
+    "projects": 488,
+    "jobs": 240,
+    "remoteWrites": 18,
+    "assistant": 18,
+    "paths": 4,
+    "generatedAt": 1,
+    "stats": 1,
+    "turnLatencyPool": 1,
+    "spawn": 1
+   },
+   "gapMs": 6000,
+   "identicalBytes": 5215905
+  }
+ },
+ "build": {
+  "construction": {
+   "n": 18,
+   "median": 929,
+   "max": 1143,
+   "samples": [
+    787,
+    809,
+    820,
+    868,
+    876,
+    889,
+    903,
+    911,
+    927,
+    931,
+    936,
+    964,
+    987,
+    995,
+    999,
+    1013,
+    1027,
+    1143
+   ],
+   "thresholdMs": 250,
+   "allAboveThreshold": 50
+  },
+  "commit": {
+   "n": 2,
+   "samples": [
+    971,
+    1051
+   ]
+  },
+  "cold_read_ms": 94.1,
+  "cold_bytes": 4443791,
+  "warm_read_ms": 69.3,
+  "concurrent_poll": {
+   "samples": 52,
+   "p50": 4.1,
+   "max": 510.9,
+   "over100": 4,
+   "over1000": 0
+  },
+  "profile": {
+   "totalMs": 3360,
+   "byBucket": {
+    "idle": 1158,
+    "program": 287,
+    "other": 1476,
+    "app": 391,
+    "fs-builtin": 49
+   },
+   "top": [
+    {
+     "ms": 1158,
+     "fn": "(idle)",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 287,
+     "fn": "(program)",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 265,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 242,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 193,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 156,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 149,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 88,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 85,
+     "fn": "(anonymous)",
+     "url": "<repo>/lib/scan.js",
+     "line": 651
+    },
+    {
+     "ms": 66,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 58,
+     "fn": "stat",
+     "url": "",
+     "line": 0
+    },
+    {
+     "ms": 47,
+     "fn": "spawn",
+     "url": "",
+     "line": 0
+    }
+   ]
+  },
+  "frameParts": {
+   "builds": 37,
+   "blobsBuilt": 13,
+   "reused": 118,
+   "fallbackBuilds": 0,
+   "lastRebuilt": [
+    "ai-development-factory",
+    "agent-worktree-gui",
+    "oauth2-multi",
+    "pictureviewer",
+    "python-ruleset",
+    "web-service-multi",
+    "java-ruleset",
+    "n8n-pipelines",
+    "hermes-skills",
+    "ai-pipeline-factory",
+    "ai-pipeline-gui",
+    "ruleset-multi",
+    "fleet-kafka"
+   ],
+   "lastMs": 32,
+   "splices": 13,
+   "layoutKeys": [
+    "generatedAt",
+    "tookMs",
+    "settings",
+    "stats",
+    "projects",
+    "paths",
+    "jobs",
+    "turnLatencyPool",
+    "treeList",
+    "approvals",
+    "remoteWrites",
+    "assistant",
+    "hosts",
+    "skipped",
+    "scanRoots",
+    "spawn"
+   ],
+   "cachedProjects": 131,
+   "cachedBytes": 4165923
+  },
+  "snapshotCache": {
+   "lastBuildMs": 936,
+   "textMisses": 37,
+   "textPatches": 13,
+   "generations": 24804,
+   "invalidations": 24804
+  },
+  "coldArmNote": "the frame-build tool's cold arm is no longer cold: the child's own boot pass builds and persists the frame before the first client read, so 94.1 ms is an ASSEMBLY from the part cache, not a cold build. The build's own cost is in construction/commit and frameParts."
+ },
+ "loop": {
+  "snapshot": {
+   "generation": 24804,
+   "textMisses": 37,
+   "invalidations": 24804,
+   "lastBuildMs": 936
+  },
+  "loopLag": {
+   "maxMs": 1820,
+   "maxMs10m": 1820,
+   "stalls": 28,
+   "samples": 4947
+  },
+  "scanQueue": {
+   "spawns": 11212,
+   "completed": 5280,
+   "inFlight": 4,
+   "size": 0,
+   "avgWaitMs": 914,
+   "avgScanMs": 946
+  }
+ },
+ "boot": {
+  "navMs": 1634,
+  "firstSectionAt": 1496,
+  "firstRowAt": 0,
+  "paints": [
+   {
+    "name": "first-paint",
+    "at": 152
+   },
+   {
+    "name": "first-contentful-paint",
+    "at": 152
+   }
+  ],
+  "requestCount": 157,
+  "longTasks": [
+   62,
+   433,
+   310
+  ],
+  "applies": [
+   {
+    "name": "applySnapshotDelta",
+    "ms": 301.1,
+    "at": 2711,
+    "added": 0,
+    "removed": 0,
+    "delta": true
+   },
+   {
+    "name": "applySnapshot",
+    "ms": 301.2,
+    "at": 2711,
+    "added": 0,
+    "removed": 0,
+    "delta": true
+   }
+  ]
+ },
+ "dom": {
+  "closed": {
+   "nodes": 19505,
+   "rowsInDom": 0,
+   "rowsInViewport": 0,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 716,
+   "expandedProjects": 0,
+   "expandedRows": 0,
+   "jobCardsInDom": 8,
+   "detailsInDom": 0,
+   "consoleLines": 0,
+   "scrollHeight": 9700,
+   "innerHeight": 900,
+   "innerWidth": 1440
+  },
+  "oneOpen": {
+   "nodes": 20201,
+   "rowsInDom": 14,
+   "rowsInViewport": 4,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 716,
+   "expandedProjects": 1,
+   "expandedRows": 0,
+   "jobCardsInDom": 8,
+   "detailsInDom": 0,
+   "consoleLines": 0,
+   "scrollHeight": 13656,
+   "innerHeight": 900,
+   "innerWidth": 1440
+  },
+  "allOpen": {
+   "nodes": 22377,
+   "rowsInDom": 14,
+   "rowsInViewport": 4,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 716,
+   "expandedProjects": 131,
+   "expandedRows": 0,
+   "jobCardsInDom": 8,
+   "detailsInDom": 0,
+   "consoleLines": 1321,
+   "scrollHeight": 42955,
+   "innerHeight": 900,
+   "innerWidth": 1440
+  },
+  "allOpenAfterRepaint": {
+   "nodes": 22377,
+   "rowsInDom": 14,
+   "rowsInViewport": 4,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 716,
+   "expandedProjects": 131,
+   "expandedRows": 0,
+   "jobCardsInDom": 8,
+   "detailsInDom": 0,
+   "consoleLines": 1321,
+   "scrollHeight": 42955,
+   "innerHeight": 900,
+   "innerWidth": 1440
+  },
+  "afterReload": {
+   "nodes": 20201,
+   "rowsInDom": 14,
+   "rowsInViewport": 4,
+   "projectsInDom": 131,
+   "projectsInState": 131,
+   "rowsInState": 716,
+   "expandedProjects": 1,
+   "expandedRows": 0,
+   "jobCardsInDom": 8,
+   "detailsInDom": 0,
+   "consoleLines": 0,
+   "scrollHeight": 13656,
+   "innerHeight": 900,
+   "innerWidth": 1440
+  },
+  "foldStorageCleared": 4
+ },
+ "renderAll": [
+  1894.2,
+  1998.1,
+  1987.8
+ ],
+ "clicks": {
+  "rowExpand": [
+   {
+    "round": 1,
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 24,
+    "ms": 50.2,
+    "layoutMs": 39.9,
+    "taskMs": 53.3,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 9552,
+      "ms": 42.7
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.9
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.2
+     }
+    ],
+    "phases": {
+     "queueMs": 4.8,
+     "styleMs": 3.2,
+     "layoutMs": 36.8,
+     "paintMs": 2.5,
+     "taskWorkMs": 6.1,
+     "afterTaskMs": 1.7,
+     "spanMs": 50.2,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 9552,
+       "ms": 42.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.9
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-rows.js?v=bd1c1adeed0b",
+       "line": 1394,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/conversation.js?v=bd1c1adeed0b",
+       "line": 1577,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-stream.js?v=bd1c1adeed0b",
+       "line": 1237,
+       "ms": 0.1
+      }
+     ]
+    },
+    "opened": true,
+    "detailRows": 0
+   },
+   {
+    "round": 2,
+    "setup": "closed",
+    "key": "agent-worktree-gui::<repo>",
+    "stillOpen": 0
+   },
+   {
+    "round": 2,
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 103,
+    "ms": 12,
+    "layoutMs": 3.5,
+    "taskMs": 12,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 9552,
+      "ms": 5
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.6
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.3
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.1
+     }
+    ],
+    "phases": {
+     "queueMs": 2,
+     "styleMs": 2.1,
+     "layoutMs": 1.4,
+     "paintMs": 2.5,
+     "taskWorkMs": 4,
+     "afterTaskMs": 2,
+     "spanMs": 12,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 9552,
+       "ms": 5
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.3
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-rows.js?v=bd1c1adeed0b",
+       "line": 1394,
+       "ms": 0
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 5383,
+       "ms": 0
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0
+      }
+     ]
+    },
+    "opened": true,
+    "detailRows": 0
+   },
+   {
+    "round": 3,
+    "setup": "closed",
+    "key": "agent-worktree-gui::<repo>",
+    "stillOpen": 0
+   },
+   {
+    "round": 3,
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 143,
+    "ms": 11.8,
+    "layoutMs": 3.6,
+    "taskMs": 11.5,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 9552,
+      "ms": 5.1
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.6
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.1
+     }
+    ],
+    "phases": {
+     "queueMs": 1.5,
+     "styleMs": 2.1,
+     "layoutMs": 1.5,
+     "paintMs": 2.3,
+     "taskWorkMs": 4.2,
+     "afterTaskMs": 1.8,
+     "spanMs": 11.8,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 9552,
+       "ms": 5.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 19,
+       "ms": 0
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-rows.js?v=bd1c1adeed0b",
+       "line": 1394,
+       "ms": 0
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 5383,
+       "ms": 0
+      }
+     ]
+    },
+    "opened": true,
+    "detailRows": 0
+   }
+  ],
+  "tabSwitch": [
+   {
+    "round": 1,
+    "to": "queue",
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 12,
+    "ms": 72.1,
+    "layoutMs": 48.5,
+    "taskMs": 69.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 10284,
+      "ms": 12.7
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 10355,
+      "ms": 0.8
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.7
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.5
+     }
+    ],
+    "phases": {
+     "queueMs": 0.2,
+     "styleMs": 7.8,
+     "layoutMs": 40.7,
+     "paintMs": 5.5,
+     "taskWorkMs": 15.2,
+     "afterTaskMs": 2.9,
+     "spanMs": 72.1,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10284,
+       "ms": 12.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10355,
+       "ms": 0.8
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.5
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 5383,
+       "ms": 0.2
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 11378,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 66
+   },
+   {
+    "round": 2,
+    "to": "chat",
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 25,
+    "ms": 13.3,
+    "layoutMs": 6.7,
+    "taskMs": 10,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 10284,
+      "ms": 6.6
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.9
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     },
+     {
+      "fn": "onPointerUp",
+      "url": "http://127.0.0.1:7391/core/copy-full-value.js?v=bd1c1adeed0b",
+      "line": 291,
+      "ms": 0
+     }
+    ],
+    "phases": {
+     "queueMs": 0.3,
+     "styleMs": 4.9,
+     "layoutMs": 1.7,
+     "paintMs": 1.6,
+     "taskWorkMs": 1.4,
+     "afterTaskMs": 3.6,
+     "spanMs": 13.3,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10284,
+       "ms": 6.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.9
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/bugs.js?v=bd1c1adeed0b",
+       "line": 1085,
+       "ms": 0
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 5383,
+       "ms": 0
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0
+      }
+     ]
+    },
+    "cards": 66
+   },
+   {
+    "round": 3,
+    "to": "queue",
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 114,
+    "ms": 32.6,
+    "layoutMs": 15.5,
+    "taskMs": 32.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 10284,
+      "ms": 8.7
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.7
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.5
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     }
+    ],
+    "phases": {
+     "queueMs": 2,
+     "styleMs": 6.9,
+     "layoutMs": 8.6,
+     "paintMs": 5.1,
+     "taskWorkMs": 9.8,
+     "afterTaskMs": 2.2,
+     "spanMs": 32.6,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10284,
+       "ms": 8.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 5383,
+       "ms": 0.2
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-rows.js?v=bd1c1adeed0b",
+       "line": 1394,
+       "ms": 0.1
+      }
+     ]
+    },
+    "cards": 66
+   },
+   {
+    "round": "back",
+    "to": "assistant-1",
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 80,
+    "ms": 35.5,
+    "layoutMs": 18.4,
+    "taskMs": 34.4,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 10272,
+      "ms": 8.7
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.6
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.4
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     }
+    ],
+    "phases": {
+     "queueMs": 1.4,
+     "styleMs": 7.8,
+     "layoutMs": 10.6,
+     "paintMs": 5.2,
+     "taskWorkMs": 9.4,
+     "afterTaskMs": 2.5,
+     "spanMs": 35.5,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10272,
+       "ms": 8.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.6
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 5383,
+       "ms": 0.2
+      },
+      {
+       "fn": "MutationObserver.observe.subtree",
+       "url": "",
+       "line": 27,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-rows.js?v=bd1c1adeed0b",
+       "line": 1394,
+       "ms": 0.1
+      }
+     ]
+    }
+   }
+  ],
+  "queueEdit": [
+   {
+    "step": "form open",
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 79,
+    "ms": 11.5,
+    "layoutMs": 3.4,
+    "taskMs": 11.1,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 1
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.5
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 11549,
+      "ms": 0.4
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     }
+    ],
+    "phases": {
+     "queueMs": 2.1,
+     "styleMs": 2.4,
+     "layoutMs": 1,
+     "paintMs": 4.9,
+     "taskWorkMs": 0.8,
+     "afterTaskMs": 2.6,
+     "spanMs": 11.5,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 11549,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/console-stream.js?v=bd1c1adeed0b",
+       "line": 1237,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/bugs.js?v=bd1c1adeed0b",
+       "line": 1085,
+       "ms": 0
+      },
+      {
+       "fn": "onLaneClick",
+       "url": "http://127.0.0.1:7391/core/waves-lane.js?v=bd1c1adeed0b",
+       "line": 1179,
+       "ms": 0
+      }
+     ]
+    },
+    "open": true
+   },
+   {
+    "step": "save",
+    "typed": "perf probe 1797925066086",
+    "roundTripMs": 4248,
+    "landed": {
+     "painted": true,
+     "count": 67
+    },
+    "posted": [
+     {
+      "url": "/api/assistant/queue",
+      "ms": 460
+     },
+     {
+      "url": "/api/assistant/queue",
+      "ms": 202
+     },
+     {
+      "url": "/api/assistant/queue",
+      "ms": 243
+     },
+     {
+      "url": "/api/assistant/queue?assistantId=assistant-1",
+      "ms": 242
+     },
+     {
+      "url": "/api/assistant/queue",
+      "ms": 133
+     },
+     {
+      "url": "/api/assistant/queue?assistantId=assistant-1",
+      "ms": 71
+     }
+    ],
+    "kind": "click",
+    "dispatch": 2,
+    "paints": 168,
+    "ms": 32.3,
+    "layoutMs": 2,
+    "taskMs": 9,
+    "inside": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+      "line": 11378,
+      "ms": 0.8
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+      "line": 6801,
+      "ms": 0.7
+     },
+     {
+      "fn": "touched",
+      "url": "http://127.0.0.1:7391/board/anchor.js?v=bd1c1adeed0b",
+      "line": 919,
+      "ms": 0.6
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+      "line": 4120,
+      "ms": 0.4
+     }
+    ],
+    "phases": {
+     "queueMs": 4.4,
+     "styleMs": 0.5,
+     "layoutMs": 1.5,
+     "paintMs": 5.6,
+     "taskWorkMs": 0,
+     "afterTaskMs": 27.6,
+     "spanMs": 32.3,
+     "top": [
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 11378,
+       "ms": 0.8
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/app.js?v=bd1c1adeed0b",
+       "line": 6801,
+       "ms": 0.7
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board-scaffold.js?v=bd1c1adeed0b",
+       "line": 4120,
+       "ms": 0.4
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10355,
+       "ms": 0.1
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/board/bugs.js?v=bd1c1adeed0b",
+       "line": 1085,
+       "ms": 0
+      },
+      {
+       "fn": "",
+       "url": "http://127.0.0.1:7391/assistant.js?v=bd1c1adeed0b",
+       "line": 10067,
+       "ms": 0
+      }
+     ]
+    }
+   }
+  ],
+  "scroll": [
+   {
+    "round": 1,
+    "ms": 19.5,
+    "taskMs": 25.3,
+    "windowMs": 1889,
+    "longTasks": [
+     57
+    ],
+    "gaps": [
+     39,
+     31,
+     48,
+     49,
+     56,
+     27,
+     44,
+     66,
+     48,
+     40,
+     35,
+     35,
+     38,
+     22,
+     23,
+     30,
+     32,
+     29,
+     31,
+     36,
+     48
+    ],
+    "scrollY": 5227
+   },
+   {
+    "round": 2,
+    "ms": 109.2,
+    "taskMs": 1.2,
+    "windowMs": 2065,
+    "longTasks": [],
+    "gaps": [
+     32,
+     29,
+     249,
+     31,
+     102
+    ],
+    "scrollY": 10285
+   },
+   {
+    "round": 3,
+    "ms": 457.3,
+    "taskMs": 0.6,
+    "windowMs": 1756,
+    "longTasks": [],
+    "gaps": [
+     22,
+     32,
+     23,
+     20
+    ],
+    "scrollY": 13257
+   }
+  ]
+ },
+ "idle": [
+  {
+   "round": 1,
+   "idleMs": 8000,
+   "timers": [
+    {
+     "name": "panelClockTick",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 35.9,
+     "maxMs": 9.5
+    },
+    {
+     "name": "sweepThinkLids",
+     "ms": 1200,
+     "calls": 12,
+     "totalMs": 5.5,
+     "maxMs": 0.6
+    },
+    {
+     "name": "() => {\r\n    clarifyHistoryHookStream();",
+     "ms": 4000,
+     "calls": 3,
+     "totalMs": 0.9,
+     "maxMs": 0.4
+    },
+    {
+     "name": "() => {\n        if (document.hidden) ret",
+     "ms": 5000,
+     "calls": 3,
+     "totalMs": 0.8,
+     "maxMs": 0.3
+    },
+    {
+     "name": "sweepConsolePins",
+     "ms": 400,
+     "calls": 37,
+     "totalMs": 0.4,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    collisionHistoryHookStream(",
+     "ms": 4000,
+     "calls": 3,
+     "totalMs": 0.4,
+     "maxMs": 0.3
+    },
+    {
+     "name": "() => {\r\n    permissionsHistoryHookStrea",
+     "ms": 4000,
+     "calls": 3,
+     "totalMs": 0.3,
+     "maxMs": 0.2
+    },
+    {
+     "name": "paintWatchClocks",
+     "ms": 1000,
+     "calls": 15,
+     "totalMs": 0.3,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    const view = state.assistan",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0.2,
+     "maxMs": 0.2
+    },
+    {
+     "name": "() => {\r\n    if (!state.assistantOpen) r",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "() => void check()",
+     "ms": 30000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ],
+   "fetchesInWindow": [
+    {
+     "url": "/api/clarify/history?cards=1",
+     "at": 8282,
+     "ms": 6
+    },
+    {
+     "url": "/api/collisions/history?limit=1",
+     "at": 8282,
+     "ms": 6
+    },
+    {
+     "url": "/api/permissions/history?limit=1",
+     "at": 8282,
+     "ms": 5
+    },
+    {
+     "url": "/api/assistant/element",
+     "at": 10315,
+     "ms": 4
+    },
+    {
+     "url": "/api/subagents",
+     "at": 11298,
+     "ms": 11
+    },
+    {
+     "url": "/api/clarify/history?cards=1",
+     "at": 12281,
+     "ms": 5
+    },
+    {
+     "url": "/api/collisions/history?limit=1",
+     "at": 12282,
+     "ms": 5
+    },
+    {
+     "url": "/api/permissions/history?limit=1",
+     "at": 12282,
+     "ms": 5
+    },
+    {
+     "url": "/api/assistant/element",
+     "at": 15313,
+     "ms": 4
+    }
+   ],
+   "longTasks": [],
+   "frameGaps": [],
+   "frames": [
+    {
+     "type": "row",
+     "bytes": 3631,
+     "at": 8141,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3927,
+     "at": 8141,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5208,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5092,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7443,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4062,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5529,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4981,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6680,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5333,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4471,
+     "at": 8160,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4271,
+     "at": 8161,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4024,
+     "at": 8192,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4110,
+     "at": 8192,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5459,
+     "at": 8192,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4154,
+     "at": 8762,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5050,
+     "at": 8762,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5748,
+     "at": 8762,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3838,
+     "at": 8763,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5060,
+     "at": 9513,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5025,
+     "at": 9513,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2859,
+     "at": 9513,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5356,
+     "at": 9514,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5529,
+     "at": 10017,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 14250,
+     "at": 10017,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13233,
+     "at": 10017,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9601,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4282,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5447,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10021,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5457,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13340,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4729,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4128,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 14323,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6265,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13658,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5509,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10276,
+     "at": 10018,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6304,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4770,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4651,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7465,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7755,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4709,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3066,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7589,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4458,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3755,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5133,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5457,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3997,
+     "at": 10019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2770,
+     "at": 10483,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3816,
+     "at": 10483,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4129,
+     "at": 10484,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4737,
+     "at": 10565,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9358,
+     "at": 10856,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2275,
+     "at": 10856,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7071,
+     "at": 10856,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6286,
+     "at": 11115,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 44626,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5670,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7133,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7371,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7561,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6150,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7795,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 8228,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7322,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6897,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7564,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4514,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6329,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6425,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6391,
+     "at": 11116,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6803,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6237,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6137,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6123,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 8865,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3876,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5894,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10644,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9406,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13913,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 11907,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4050,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5763,
+     "at": 11117,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6732,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2557,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2565,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6517,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2649,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2799,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5292,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2324,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2459,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2705,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2138,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2322,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6537,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 15773,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2034,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2611,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2248,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4992,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5245,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2518,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2128,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2500,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6176,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5621,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5922,
+     "at": 11118,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2798,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2297,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 8488,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2384,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 11663,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5414,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2216,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5746,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 1926,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2547,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2851,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2198,
+     "at": 11119,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4241,
+     "at": 11274,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3873,
+     "at": 11638,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4398,
+     "at": 11638,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4883,
+     "at": 11638,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4350,
+     "at": 11881,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3838,
+     "at": 12251,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7626,
+     "at": 12251,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4590,
+     "at": 12255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4154,
+     "at": 12513,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 18897,
+     "at": 12644,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7076,
+     "at": 12773,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4142,
+     "at": 12776,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4271,
+     "at": 13241,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4062,
+     "at": 13241,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4981,
+     "at": 13241,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4024,
+     "at": 13482,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5459,
+     "at": 13482,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6114,
+     "at": 13482,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9547,
+     "at": 13482,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6010,
+     "at": 13482,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9616,
+     "at": 13483,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4134,
+     "at": 14406,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5551,
+     "at": 14406,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4282,
+     "at": 15130,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5447,
+     "at": 15130,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10021,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5457,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13340,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4729,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4128,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 14323,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 17781,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6265,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13658,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5509,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10276,
+     "at": 15131,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6304,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4770,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4651,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7465,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7755,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4709,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3066,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7589,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3611,
+     "at": 15132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3907,
+     "at": 15203,
+     "delta": null
+    }
+   ],
+   "applies": [],
+   "churn": {
+    "added": 276,
+    "removed": 276
+   },
+   "dom": {
+    "nodes": 19484,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 131,
+    "projectsInState": 131,
+    "rowsInState": 716,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 8,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 9700,
+    "innerHeight": 900,
+    "innerWidth": 1440
+   }
+  },
+  {
+   "round": 2,
+   "idleMs": 8000,
+   "timers": [
+    {
+     "name": "panelClockTick",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 62.7,
+     "maxMs": 9.5
+    },
+    {
+     "name": "sweepThinkLids",
+     "ms": 1200,
+     "calls": 19,
+     "totalMs": 8.9,
+     "maxMs": 0.6
+    },
+    {
+     "name": "() => {\r\n    clarifyHistoryHookStream();",
+     "ms": 4000,
+     "calls": 5,
+     "totalMs": 1.6,
+     "maxMs": 0.4
+    },
+    {
+     "name": "() => {\n        if (document.hidden) ret",
+     "ms": 5000,
+     "calls": 4,
+     "totalMs": 1.1,
+     "maxMs": 0.3
+    },
+    {
+     "name": "() => {\r\n    collisionHistoryHookStream(",
+     "ms": 4000,
+     "calls": 5,
+     "totalMs": 0.7,
+     "maxMs": 0.3
+    },
+    {
+     "name": "sweepConsolePins",
+     "ms": 400,
+     "calls": 57,
+     "totalMs": 0.6,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    permissionsHistoryHookStrea",
+     "ms": 4000,
+     "calls": 5,
+     "totalMs": 0.5,
+     "maxMs": 0.2
+    },
+    {
+     "name": "paintWatchClocks",
+     "ms": 1000,
+     "calls": 23,
+     "totalMs": 0.3,
+     "maxMs": 0.1
+    },
+    {
+     "name": "() => {\r\n    const view = state.assistan",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0.2,
+     "maxMs": 0.2
+    },
+    {
+     "name": "() => {\r\n    if (!state.assistantOpen) r",
+     "ms": 15000,
+     "calls": 1,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "() => void check()",
+     "ms": 30000,
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ],
+   "fetchesInWindow": [
+    {
+     "url": "/api/clarify/history?cards=1",
+     "at": 16282,
+     "ms": 10
+    },
+    {
+     "url": "/api/collisions/history?limit=1",
+     "at": 16282,
+     "ms": 10
+    },
+    {
+     "url": "/api/permissions/history?limit=1",
+     "at": 16282,
+     "ms": 7
+    },
+    {
+     "url": "/api/subagents",
+     "at": 17306,
+     "ms": 9
+    },
+    {
+     "url": "/api/clarify/history?cards=1",
+     "at": 20282,
+     "ms": 10
+    },
+    {
+     "url": "/api/collisions/history?limit=1",
+     "at": 20282,
+     "ms": 10
+    },
+    {
+     "url": "/api/permissions/history?limit=1",
+     "at": 20283,
+     "ms": 7
+    },
+    {
+     "url": "/api/assistant/element",
+     "at": 20315,
+     "ms": 4
+    },
+    {
+     "url": "/api/subagents",
+     "at": 23297,
+     "ms": 70
+    }
+   ],
+   "longTasks": [],
+   "frameGaps": [
+    {
+     "at": 19017,
+     "gap": 21
+    }
+   ],
+   "frames": [
+    {
+     "type": "row",
+     "bytes": 4154,
+     "at": 15548,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4104,
+     "at": 15549,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5607,
+     "at": 16209,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 8711,
+     "at": 16453,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13213,
+     "at": 16454,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 14230,
+     "at": 16455,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9698,
+     "at": 17204,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3220,
+     "at": 17432,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9581,
+     "at": 17432,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4590,
+     "at": 17433,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5735,
+     "at": 17468,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4062,
+     "at": 18293,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5529,
+     "at": 18293,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5286,
+     "at": 18293,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7876,
+     "at": 18293,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3157,
+     "at": 18293,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7937,
+     "at": 18293,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4024,
+     "at": 18344,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5459,
+     "at": 18344,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 24966,
+     "at": 18988,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 11696,
+     "at": 19019,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 251589,
+     "at": 19103,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6026,
+     "at": 19688,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5454,
+     "at": 19714,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4041,
+     "at": 19746,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4569,
+     "at": 19956,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5733,
+     "at": 20228,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7424,
+     "at": 21156,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4945,
+     "at": 21156,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5326,
+     "at": 21156,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5009,
+     "at": 21156,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5732,
+     "at": 21157,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5317,
+     "at": 21157,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5279,
+     "at": 21157,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3583,
+     "at": 21936,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7800,
+     "at": 21936,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4928,
+     "at": 21936,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6386,
+     "at": 21937,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7867,
+     "at": 22266,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5051,
+     "at": 22394,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5979,
+     "at": 22399,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5201,
+     "at": 22399,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6184,
+     "at": 22761,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6762,
+     "at": 22857,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2993,
+     "at": 22949,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7259,
+     "at": 23026,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4378,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3866,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3180,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3583,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3487,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3263,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4444,
+     "at": 23340,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4477,
+     "at": 23367,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5208,
+     "at": 23367,
+     "delta": null
+    }
+   ],
+   "applies": [],
+   "churn": {
+    "added": 167,
+    "removed": 168
+   },
+   "dom": {
+    "nodes": 19483,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 131,
+    "projectsInState": 131,
+    "rowsInState": 716,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 8,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 9700,
+    "innerHeight": 900,
+    "innerWidth": 1440
+   }
+  }
+ ],
+ "idleTrace": {
+  "tasks": [],
+  "totalTasks": 9681
+ },
+ "applyFrame": [
+  {
+   "round": 1,
+   "roundMs": 1751,
+   "applies": [
+    {
+     "name": "applySnapshotDelta",
+     "ms": 226.2,
+     "at": 25167,
+     "added": 0,
+     "removed": 0,
+     "delta": true
+    },
+    {
+     "name": "applySnapshot",
+     "ms": 226.2,
+     "at": 25167,
+     "added": 0,
+     "removed": 0,
+     "delta": true
+    }
+   ],
+   "longTasks": [
+    {
+     "start": 24941,
+     "dur": 228
+    }
+   ],
+   "frames": [
+    {
+     "type": "row",
+     "bytes": 4024,
+     "at": 24685,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5459,
+     "at": 24842,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2608,
+     "at": 24911,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3176,
+     "at": 24912,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 2572,
+     "at": 24912,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4462,
+     "at": 24912,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3722,
+     "at": 25643,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3439,
+     "at": 25856,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3928,
+     "at": 25938,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4517,
+     "at": 25938,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3433,
+     "at": 26132,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 8019,
+     "at": 26330,
+     "delta": null
+    }
+   ],
+   "churn": {
+    "added": 592,
+    "removed": 592
+   },
+   "dom": {
+    "nodes": 19483,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 131,
+    "projectsInState": 131,
+    "rowsInState": 716,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 8,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 9700,
+    "innerHeight": 900,
+    "innerWidth": 1440
+   }
+  },
+  {
+   "round": 2,
+   "roundMs": 1115,
+   "applies": [
+    {
+     "name": "applySnapshotDelta",
+     "ms": 9,
+     "at": 30349,
+     "added": 0,
+     "removed": 0,
+     "delta": true
+    },
+    {
+     "name": "applySnapshot",
+     "ms": 9,
+     "at": 30349,
+     "added": 0,
+     "removed": 0,
+     "delta": true
+    }
+   ],
+   "longTasks": [],
+   "frames": [
+    {
+     "type": "row",
+     "bytes": 4193,
+     "at": 30253,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4282,
+     "at": 30253,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5447,
+     "at": 30253,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10021,
+     "at": 30253,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5457,
+     "at": 30253,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13340,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4729,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4128,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 14323,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13805,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4387,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13209,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5855,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6865,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13340,
+     "at": 30254,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 21711,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 9698,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 17781,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6265,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13658,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5509,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 10276,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6304,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4770,
+     "at": 30255,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4651,
+     "at": 30256,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7465,
+     "at": 30256,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7755,
+     "at": 30256,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4709,
+     "at": 30256,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3066,
+     "at": 30256,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 7589,
+     "at": 30256,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 5414,
+     "at": 30290,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3873,
+     "at": 30339,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 6104,
+     "at": 30339,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 15636,
+     "at": 31156,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4143,
+     "at": 31157,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3505,
+     "at": 31157,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 13870,
+     "at": 31157,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 4899,
+     "at": 31929,
+     "delta": null
+    },
+    {
+     "type": "row",
+     "bytes": 3838,
+     "at": 32611,
+     "delta": null
+    }
+   ],
+   "churn": {
+    "added": 386,
+    "removed": 387
+   },
+   "dom": {
+    "nodes": 19482,
+    "rowsInDom": 0,
+    "rowsInViewport": 0,
+    "projectsInDom": 131,
+    "projectsInState": 131,
+    "rowsInState": 716,
+    "expandedProjects": 0,
+    "expandedRows": 0,
+    "jobCardsInDom": 8,
+    "detailsInDom": 0,
+    "consoleLines": 0,
+    "scrollHeight": 9700,
+    "innerHeight": 900,
+    "innerWidth": 1440
+   }
+  }
+ ],
+ "parse": [
+  {
+   "bytes": 5200474,
+   "fetchMs": 1557.4,
+   "parseMs": 8.5,
+   "projects": 131
+  },
+  {
+   "bytes": 5201532,
+   "fetchMs": 93.7,
+   "parseMs": 9,
+   "projects": 131
+  },
+  {
+   "bytes": 5201532,
+   "fetchMs": 170.9,
+   "parseMs": 8.6,
+   "projects": 131
+  },
+  {
+   "bytes": 5201532,
+   "fetchMs": 183.6,
+   "parseMs": 8.7,
+   "projects": 131
+  }
+ ],
+ "renderLedger": [
+  {
+   "round": 1,
+   "kind": "renderAll",
+   "totalMs": 1814.9,
+   "nodesBefore": 22388,
+   "nodesAfter": 22388,
+   "install": {
+    "installed": 33,
+    "skipped": []
+   },
+   "rows": [
+    {
+     "name": "renderAll",
+     "calls": 1,
+     "totalMs": 1814.9,
+     "maxMs": 1814.9
+    },
+    {
+     "name": "renderProjectRows",
+     "calls": 131,
+     "totalMs": 1396.1,
+     "maxMs": 123.6
+    },
+    {
+     "name": "refreshChips",
+     "calls": 131,
+     "totalMs": 349.1,
+     "maxMs": 5.1
+    },
+    {
+     "name": "rowWindowPlan",
+     "calls": 262,
+     "totalMs": 237.2,
+     "maxMs": 33.6
+    },
+    {
+     "name": "rootSection",
+     "calls": 1,
+     "totalMs": 15,
+     "maxMs": 15
+    },
+    {
+     "name": "buildProjectRows",
+     "calls": 131,
+     "totalMs": 7.4,
+     "maxMs": 3.8
+    },
+    {
+     "name": "childTreeOf",
+     "calls": 276,
+     "totalMs": 4.2,
+     "maxMs": 0.2
+    },
+    {
+     "name": "syncChildGroups",
+     "calls": 131,
+     "totalMs": 2.9,
+     "maxMs": 0.2
+    },
+    {
+     "name": "applyStoredScrolls",
+     "calls": 131,
+     "totalMs": 2.8,
+     "maxMs": 0.1
+    },
+    {
+     "name": "refreshAnchorBaseline",
+     "calls": 2,
+     "totalMs": 2.2,
+     "maxMs": 1.2
+    },
+    {
+     "name": "captureScrolls",
+     "calls": 131,
+     "totalMs": 1.6,
+     "maxMs": 0.1
+    },
+    {
+     "name": "sortedProjects",
+     "calls": 1,
+     "totalMs": 0.9,
+     "maxMs": 0.9
+    },
+    {
+     "name": "holdSubConsoles",
+     "calls": 131,
+     "totalMs": 0.9,
+     "maxMs": 0.1
+    },
+    {
+     "name": "applyRootFilter",
+     "calls": 1,
+     "totalMs": 0.7,
+     "maxMs": 0.7
+    },
+    {
+     "name": "nestRowKeys",
+     "calls": 131,
+     "totalMs": 0.7,
+     "maxMs": 0.1
+    },
+    {
+     "name": "setRowWindow",
+     "calls": 131,
+     "totalMs": 0.7,
+     "maxMs": 0.1
+    },
+    {
+     "name": "projectDrawsOpen",
+     "calls": 787,
+     "totalMs": 0.4,
+     "maxMs": 0.1
+    },
+    {
+     "name": "pinOpenProjects",
+     "calls": 1,
+     "totalMs": 0.3,
+     "maxMs": 0.3
+    },
+    {
+     "name": "captureBoardAnchor",
+     "calls": 132,
+     "totalMs": 0.3,
+     "maxMs": 0.1
+    },
+    {
+     "name": "restoreScrolls",
+     "calls": 131,
+     "totalMs": 0.3,
+     "maxMs": 0.1
+    },
+    {
+     "name": "rowWindowKeys",
+     "calls": 131,
+     "totalMs": 0.2,
+     "maxMs": 0.1
+    },
+    {
+     "name": "scheduleBoardSweep",
+     "calls": 132,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "rowWindowBand",
+     "calls": 2,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintConfigLine",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintCollapseAll",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "renderJobs",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applySnapshot",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applySnapshotDelta",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applySnapshotPanes",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreTyping",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "clearRowWindow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "stabilizeOn",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "projectHasOpenRow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "kind": "renderAll",
+   "totalMs": 1713.6,
+   "nodesBefore": 22388,
+   "nodesAfter": 22374,
+   "install": {
+    "installed": 33,
+    "skipped": []
+   },
+   "rows": [
+    {
+     "name": "renderAll",
+     "calls": 1,
+     "totalMs": 1713.6,
+     "maxMs": 1713.6
+    },
+    {
+     "name": "renderProjectRows",
+     "calls": 131,
+     "totalMs": 1294.7,
+     "maxMs": 113.5
+    },
+    {
+     "name": "refreshChips",
+     "calls": 132,
+     "totalMs": 359.2,
+     "maxMs": 5.2
+    },
+    {
+     "name": "rowWindowPlan",
+     "calls": 262,
+     "totalMs": 223.3,
+     "maxMs": 33.3
+    },
+    {
+     "name": "rootSection",
+     "calls": 1,
+     "totalMs": 12.3,
+     "maxMs": 12.3
+    },
+    {
+     "name": "buildProjectRows",
+     "calls": 131,
+     "totalMs": 6.3,
+     "maxMs": 3
+    },
+    {
+     "name": "applyStoredScrolls",
+     "calls": 131,
+     "totalMs": 3.4,
+     "maxMs": 0.2
+    },
+    {
+     "name": "childTreeOf",
+     "calls": 276,
+     "totalMs": 3.3,
+     "maxMs": 0.2
+    },
+    {
+     "name": "captureScrolls",
+     "calls": 131,
+     "totalMs": 2.8,
+     "maxMs": 0.1
+    },
+    {
+     "name": "syncChildGroups",
+     "calls": 131,
+     "totalMs": 2.8,
+     "maxMs": 0.2
+    },
+    {
+     "name": "refreshAnchorBaseline",
+     "calls": 2,
+     "totalMs": 1.6,
+     "maxMs": 0.8
+    },
+    {
+     "name": "sortedProjects",
+     "calls": 1,
+     "totalMs": 1,
+     "maxMs": 1
+    },
+    {
+     "name": "holdSubConsoles",
+     "calls": 131,
+     "totalMs": 0.9,
+     "maxMs": 0.1
+    },
+    {
+     "name": "projectDrawsOpen",
+     "calls": 788,
+     "totalMs": 0.8,
+     "maxMs": 0.1
+    },
+    {
+     "name": "applyRootFilter",
+     "calls": 1,
+     "totalMs": 0.6,
+     "maxMs": 0.6
+    },
+    {
+     "name": "nestRowKeys",
+     "calls": 131,
+     "totalMs": 0.5,
+     "maxMs": 0.1
+    },
+    {
+     "name": "scheduleBoardSweep",
+     "calls": 132,
+     "totalMs": 0.4,
+     "maxMs": 0.1
+    },
+    {
+     "name": "rowWindowKeys",
+     "calls": 131,
+     "totalMs": 0.2,
+     "maxMs": 0.1
+    },
+    {
+     "name": "pinOpenProjects",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintConfigLine",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintCollapseAll",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "renderJobs",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "captureBoardAnchor",
+     "calls": 132,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowBand",
+     "calls": 2,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applySnapshot",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applySnapshotDelta",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applySnapshotPanes",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreTyping",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreScrolls",
+     "calls": 131,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "setRowWindow",
+     "calls": 131,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "clearRowWindow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "stabilizeOn",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "projectHasOpenRow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ]
+  },
+  {
+   "round": 1,
+   "kind": "resync",
+   "totalMs": 1032.9,
+   "nodesBefore": 22388,
+   "nodesAfter": 23871,
+   "install": {
+    "installed": 33,
+    "skipped": []
+   },
+   "rows": [
+    {
+     "name": "applySnapshot",
+     "calls": 1,
+     "totalMs": 31.5,
+     "maxMs": 31.5
+    },
+    {
+     "name": "applySnapshotDelta",
+     "calls": 1,
+     "totalMs": 31.5,
+     "maxMs": 31.5
+    },
+    {
+     "name": "applySnapshotPanes",
+     "calls": 1,
+     "totalMs": 22.5,
+     "maxMs": 22.5
+    },
+    {
+     "name": "refreshChips",
+     "calls": 30,
+     "totalMs": 21.3,
+     "maxMs": 1.5
+    },
+    {
+     "name": "childTreeOf",
+     "calls": 40,
+     "totalMs": 1.4,
+     "maxMs": 0.1
+    },
+    {
+     "name": "syncChildGroups",
+     "calls": 20,
+     "totalMs": 1.2,
+     "maxMs": 0.2
+    },
+    {
+     "name": "projectDrawsOpen",
+     "calls": 1613,
+     "totalMs": 0.5,
+     "maxMs": 0.1
+    },
+    {
+     "name": "applyStoredScrolls",
+     "calls": 4,
+     "totalMs": 0.3,
+     "maxMs": 0.1
+    },
+    {
+     "name": "captureBoardAnchor",
+     "calls": 20,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintConfigLine",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "renderAll",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rootSection",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "renderProjectRows",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "renderJobs",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "sortedProjects",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "pinOpenProjects",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applyRootFilter",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "scheduleBoardSweep",
+     "calls": 5,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "refreshAnchorBaseline",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowBand",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreTyping",
+     "calls": 4,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "paintCollapseAll",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "captureScrolls",
+     "calls": 4,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "holdSubConsoles",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreScrolls",
+     "calls": 4,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "nestRowKeys",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowPlan",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "buildProjectRows",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowKeys",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "setRowWindow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "clearRowWindow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "stabilizeOn",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "projectHasOpenRow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "kind": "resync",
+   "totalMs": 1382.4,
+   "nodesBefore": 23871,
+   "nodesAfter": 23871,
+   "install": {
+    "installed": 33,
+    "skipped": []
+   },
+   "rows": [
+    {
+     "name": "applySnapshot",
+     "calls": 1,
+     "totalMs": 9.6,
+     "maxMs": 9.6
+    },
+    {
+     "name": "applySnapshotDelta",
+     "calls": 1,
+     "totalMs": 9.6,
+     "maxMs": 9.6
+    },
+    {
+     "name": "refreshChips",
+     "calls": 7,
+     "totalMs": 7.9,
+     "maxMs": 2.9
+    },
+    {
+     "name": "applySnapshotPanes",
+     "calls": 1,
+     "totalMs": 3.1,
+     "maxMs": 3.1
+    },
+    {
+     "name": "syncChildGroups",
+     "calls": 44,
+     "totalMs": 2.1,
+     "maxMs": 0.3
+    },
+    {
+     "name": "childTreeOf",
+     "calls": 46,
+     "totalMs": 1.8,
+     "maxMs": 0.2
+    },
+    {
+     "name": "scheduleBoardSweep",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "paintConfigLine",
+     "calls": 1,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "projectDrawsOpen",
+     "calls": 534,
+     "totalMs": 0.1,
+     "maxMs": 0.1
+    },
+    {
+     "name": "renderAll",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rootSection",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "renderProjectRows",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "renderJobs",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "sortedProjects",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "pinOpenProjects",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applyRootFilter",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "captureBoardAnchor",
+     "calls": 2,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "refreshAnchorBaseline",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "applyStoredScrolls",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowBand",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreTyping",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "paintCollapseAll",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "captureScrolls",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "holdSubConsoles",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "restoreScrolls",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "nestRowKeys",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowPlan",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "buildProjectRows",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "rowWindowKeys",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "setRowWindow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "clearRowWindow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "stabilizeOn",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    },
+    {
+     "name": "projectHasOpenRow",
+     "calls": 0,
+     "totalMs": 0,
+     "maxMs": 0
+    }
+   ]
+  }
+ ],
+ "viewport": {
+  "width": 1440,
+  "height": 900,
+  "source": "window.innerWidth x window.innerHeight",
+  "viewportSize": {
+   "width": 1440,
+   "height": 900
+  },
+  "requested": {
+   "width": 1440,
+   "height": 900
+  },
+  "devicePixelRatio": 1,
+  "agrees": true
+ },
+ "phases": {
+  "errors": [],
+  "settleRows": 716,
+  "bigProject": {
+   "name": "agent-worktree-gui",
+   "n": 80
+  },
+  "applierWrap": 2,
+  "streamAttach": true
+ }
+}

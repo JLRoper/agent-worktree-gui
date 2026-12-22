@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>The click, re-measured: 3.43.36 beside the 3.41.2 baseline</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.b{ border-left:2px solid var(--rule); }
+  th.b{ border-left:2px solid var(--rule); }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  .note.okbox{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  .verdict{ font-weight:600; }
+  .v-no{ color:var(--bad); } .v-yes{ color:var(--ok); } .v-part{ color:var(--warn); }
+  figure{ margin:16px 0; }
+  figure img{ max-width:100%; border:1px solid var(--rule); border-radius:8px; display:block; }
+  figcaption{ color:var(--muted); font-size:12.5px; margin-top:6px; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .small{ font-size:12.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The click, re-measured: 3.43.36 beside the 3.41.2 baseline</h1>
+<p class="sub">agent-worktree-gui 3.43.36 (served file hash <code>bd1c1adeed0b</code>), page commit <code>4ca8fb22</code>, measured 2026-12-22. Two columns of one instrument: the numbers <code>docs/reports/measure-main-loop-3.41.2.html</code> published on 3.41.2, and the same instrument run today on 3.43.36, which carries the whole scroll and row-window series since then. Sandbox panel on <code>127.0.0.1:7391</code> serving a copy of the live store: 131 projects, 886 rows in the frame, 716 rows in the page's own map, 80 job cards, viewport 1440x900. Harness: <code>tools/measure-main-loop.mjs</code> (repaired, see section 1), <code>tools/measure-render-ledger.mjs</code> (new), <code>tools/measure-frame-diff.mjs</code>, <code>tools/measure-frame-build.mjs</code>.</p>
+
+<div class="cards">
+  <div class="card"><b>12.0 ms</b><span>row expand, steady state; was 80.2 to 92.8</span></div>
+  <div class="card"><b>1.71 s</b><span>renderAll, 131 projects open; was 5.00 to 5.61 s</span></div>
+  <div class="card"><b>14</b><span>rows drawn at all-open; was 622</span></div>
+  <div class="card"><b>0</b><span>long tasks in two 8 s idle windows; was 1 to 9</span></div>
+  <div class="card"><b>5.21 MB</b><span>the frame at 886 rows; was 5.41 MB at 770</span></div>
+  <div class="card"><b class="bad">100x: not met</b><span>best click gain 6.7x to 13x</span></div>
+</div>
+
+<h2>The verdict, in one paragraph</h2>
+<p><b class="v-no">The 100x target is not met.</b> Nothing on this page is a hundred times faster than its 3.41.2 figure. The row expand, the slowest single click in the baseline, is <b>6.7x to 13x</b> faster in its steady state (92.8 and 80.2 ms to 12.0 and 11.8 ms) and 3.1x on its first press (157.0 to 50.2 ms). A tab switch to the Queue pane went 69.7 to 32.6 ms and a switch to Chat 45.7 to 13.3 ms. The board repaint went 5.00 to 5.61 s to 1.71 s, and the rows it draws went 622 to 14. The server's full frame build did <b>not</b> get cheaper: 929 ms of construction at 886 rows against 889 ms at 770, and a text build of 971 to 1,051 ms against 846 ms, because the board is 15 percent bigger and the per-row cost is unchanged. A frame that changes one project can now be patched in 32 ms instead of rebuilt in about 1.9 s, and 13 of 48 text builds in the measured session took that path. The 100x was always a claim about the board's periodic refresh rather than about every gesture (the 3.41.2 page said so itself in its section 5.4), and that path is now roughly <b>1.8x to 3.2x</b>, not 100x.</p>
+<p>The rest of this page is where the remaining time actually goes, measured rather than guessed: a click's span split into queue, style, layout, paint, task work and the wait after the task (section 2); a whole-board repaint split by the functions it calls (section 5); and an incoming frame priced per project (section 5.3).</p>
+
+<h2>1. The instrument, and the three things the page did to it</h2>
+<p>The brief was to re-run the instrument unchanged. It could not run unchanged, for three reasons that are the page moving under it, and one addition that the "where does the time go" question needs. All four are in this landing's diff.</p>
+<ol>
+  <li><b>The viewport flag.</b> The 3.41.2 run declared 1440x1000 and measured at 1440x900, because the constant was never passed to <code>withBrowser</code> (row 1370 fixed that and noted it). Today's instrument applies the constant, so an unchanged run would open at 1000 px and compare two different viewports. Fixed with <code>--viewport WIDTHxHEIGHT</code> (default 1440x1000, unchanged), and this run passed <code>--viewport 1440x900</code> to reproduce the size the baseline page really had. The JSON still writes the requested and the measured pair, and still exits non-zero when they disagree.</li>
+  <li><b>The fold state now survives a reload.</b> <code>public/app.js:1231</code> reads the reader's open projects from <code>localStorage</code> and <code>:1239</code> writes them back, so the reload the click phases stand on came back with 130 projects expanded and <b>0 rows in the DOM</b>, and the row-expand click failed outright (<code>no real row on the board</code>). The repair clears the <code>wm.*</code> keys before the reload, which is the shipped default the 3.41.2 run assumed: folders open, every project closed. Without it today's page publishes no row-expand number at all.</li>
+  <li><b>The scroll window's long-task filter.</b> The scroll phase began its window at the last long task or frame gap seen before the gesture, so on a page whose last long task was at boot it counted <b>every long task since load</b>: one round reported 28 tasks of 100 to 290 ms while the idle windows beside it reported none. Both ends are now stamped on the page clock, and the row is what happened under the wheel.</li>
+  <li><b>Added, not changed:</b> the click trace now decomposes the span into disjoint pieces (queue, style, layout, paint, task work, after task) and names the task's top-level calls as inclusive milliseconds. The click-to-paint figure itself is the same arithmetic as 3.41.2: the last input <code>EventDispatch</code> to the first <code>Paint</code> at or after it.</li>
+</ol>
+<div class="note warnbox">
+<p><b>What the repairs cost the comparison.</b> The click-to-paint column is comparable because its arithmetic did not move. The scroll row is comparable in kind but not in detail: 3.41.2's long-task and gap columns for the scroll included everything since load, so only this page's scroll row is a measurement of the gesture. Section 8 lists what this column cannot see at all.</p>
+</div>
+
+<h2>2. Click to paint, two columns</h2>
+<p>Same instrument, same selectors, same interaction set, three rounds each, 1440x900. The 3.41.2 figures are the ones its page published (its JSON holds the same samples). A row with two numbers is one round per value; the baseline's own table warned that its ranges were not always three rounds of one run.</p>
+<table>
+  <tr><th>interaction</th><th class="num">3.41.2 (ms)</th><th class="num b">3.43.36 (ms)</th><th>what the 3.43.36 number is made of</th></tr>
+  <tr><td>row expand, first press</td><td class="num">157.0</td><td class="num b">50.2</td><td>layout 36.8 of the 50.2: the detail card is laid out in one go</td></tr>
+  <tr><td>row expand, steady state</td><td class="num">80.2 / 92.8</td><td class="num b">12.0 / 11.8</td><td>handler 5.0, style 2.1, layout 1.5, paint 2.4, wait 1.9</td></tr>
+  <tr><td>tab switch, to the Queue pane</td><td class="num">45.0 / 69.7 / 117.6</td><td class="num b">72.1 / 32.6</td><td>layout 40.7 then 8.6; handler <code>assistant.js:10284</code> 12.7 inclusive</td></tr>
+  <tr><td>tab switch, to Chat</td><td class="num">15.5 / 45.7</td><td class="num b">13.3</td><td>style 4.9, wait 3.6, layout 1.7, paint 1.6</td></tr>
+  <tr><td>tab switch, back to the assistant</td><td class="num">54.1</td><td class="num b">35.5</td><td>layout 10.6, handler 8.7, paint 5.2</td></tr>
+  <tr><td>queue form, open</td><td class="num">14.3 / 22.6 / 31.3</td><td class="num b">11.5</td><td>paint 4.9, style 2.4, layout 1.0, handler 0.8</td></tr>
+  <tr><td>queue save (the write)</td><td class="num">8.3 / 9.7 / 28.1</td><td class="num b">32.3</td><td>27.6 after the task: waiting for the POST's answer to paint, not work</td></tr>
+  <tr><td>scroll, one 12 notch wheel gesture</td><td class="num">2.2 / 35.0 / 512.7</td><td class="num b">19.5 / 109.2 / 457.3</td><td>not a scroll number, see section 8: a compositor scroll has no renderer Paint to wait for</td></tr>
+</table>
+<p>The two steady row-expand presses are 12.0 and 11.8 ms, and a display frame is 16.7 ms: the click already paints inside one frame. The slow click left in this set is the <b>first</b> press of a row (50.2 ms, layout 36.8) and the <b>first</b> press of the Queue tab (72.1 ms, layout 40.7), and in both the time is layout, not JavaScript.</p>
+
+<h3>2.1 The phase shares, per interaction</h3>
+<p>Each row is one traced interaction on 3.43.36. <b>span</b> is the click-to-paint figure: the input's dispatch to the first Paint. <b>queue</b> is how long the task that took the input had already been running when the input was dispatched. <b>task</b> is that whole task, so queue is its head and style and layout usually run inside it: these columns overlap and are not meant to be added. <b>style</b> is <code>UpdateLayoutTree</code>, <b>layout</b> is <code>Layout</code>, and <b>paint</b> is the Paint event's own duration, which runs on from the span's end.</p>
+<table>
+  <tr><th>interaction</th><th class="num">span</th><th class="num">queue</th><th class="num">task</th><th class="num">style</th><th class="num">layout</th><th class="num">paint</th><th>largest call (inclusive)</th></tr>
+  <tr><td>row expand, first</td><td class="num">50.2</td><td class="num">4.8</td><td class="num">53.3</td><td class="num">3.2</td><td class="num">36.8</td><td class="num">2.5</td><td><code>app.js:9552</code> 42.7 ms</td></tr>
+  <tr><td>row expand, steady</td><td class="num">12.0</td><td class="num">2.0</td><td class="num">12.0</td><td class="num">2.1</td><td class="num">1.4</td><td class="num">2.5</td><td><code>app.js:9552</code> 5.0 ms</td></tr>
+  <tr><td>tab to Queue, first</td><td class="num">72.1</td><td class="num">0.2</td><td class="num">69.4</td><td class="num">7.8</td><td class="num">40.7</td><td class="num">5.5</td><td><code>assistant.js:10284</code> 12.7 ms</td></tr>
+  <tr><td>tab to Queue, repeat</td><td class="num">32.6</td><td class="num">2.0</td><td class="num">32.4</td><td class="num">6.9</td><td class="num">8.6</td><td class="num">5.1</td><td><code>assistant.js:10284</code> 8.7 ms</td></tr>
+  <tr><td>tab to Chat</td><td class="num">13.3</td><td class="num">0.3</td><td class="num">10.0</td><td class="num">4.9</td><td class="num">1.7</td><td class="num">1.6</td><td><code>assistant.js:10284</code> 6.6 ms</td></tr>
+  <tr><td>queue form, open</td><td class="num">11.5</td><td class="num">2.1</td><td class="num">11.1</td><td class="num">2.4</td><td class="num">1.0</td><td class="num">4.9</td><td><code>app.js:6801</code> 1.0 ms</td></tr>
+  <tr><td>queue save</td><td class="num">32.3</td><td class="num">4.4</td><td class="num">9.0</td><td class="num">0.5</td><td class="num">1.5</td><td class="num">5.6</td><td><code>assistant.js:11378</code> 0.8 ms</td></tr>
+</table>
+<p class="small">The steady row-expand row is round 2 of the run; round 3 is 11.8 ms with the same shape. The queue save's span is 32.3 ms while its task is 9.0: the click does almost nothing and the paint it waits for lands 27.6 ms later. Every round, including the setup clicks between them, is in <code>measure-main-loop-3.43.36.json</code> under <code>clicks</code>.</p>
+
+<h2>3. The frame, two columns</h2>
+<p>The frame's own numbers. The store moved between the two runs, so the row count is in every row that it touches: 770 rows and 15 job cards in the 3.41.2 sandbox, 886 rows and 80 job cards here (the page's own map holds 716). Bytes per row are quoted wherever a byte total could be mistaken for a code change.</p>
+<table>
+  <tr><th>measure</th><th class="num">3.41.2</th><th class="num b">3.43.36</th><th>where it comes from</th></tr>
+  <tr><td><code>/api/state</code> bytes</td><td class="num">5.41 MB @ 770 rows</td><td class="num b">5.21 MB @ 886 rows</td><td>the page's own read; 7,032 to 5,878 bytes per row</td></tr>
+  <tr><td><code>/api/board</code> bytes</td><td class="num">4.26 MB</td><td class="num b">4.11 MB</td><td>the first frame the stream sends</td></tr>
+  <tr><td><code>/api/jobs</code> bytes</td><td class="num">1.76 MB</td><td class="num b">1.67 MB</td><td></td></tr>
+  <tr><td>full build, object (construction)</td><td class="num">889 ms median, 52 samples</td><td class="num b">929 ms median, 18 samples</td><td><code>/api/diagnostics</code> <code>syncPhases</code>; today 787 to 1,143, max 1,311</td></tr>
+  <tr><td>full build, text</td><td class="num">846 ms median, 7 samples</td><td class="num b">971 and 1,051 ms, 2 samples</td><td>the push path's commit phase (<code>server.js:1541</code>); no read-path serialisation crossed 250 ms</td></tr>
+  <tr><td>one project moves, frame patched</td><td class="num">did not exist</td><td class="num b">32 ms last splice, 13 splices</td><td><code>frameParts</code>: 37 builds, 131 project blobs cached (4.17 MB), 118 reused, 0 fallbacks</td></tr>
+  <tr><td>first read of the frame</td><td class="num">1,292.5 ms cold</td><td class="num b">94.1 ms, assembled</td><td>NOT a cold build today: the boot pass builds first (section 8)</td></tr>
+  <tr><td>a warm read of the frame</td><td class="num">68.2 ms</td><td class="num b">69.3 ms</td><td></td></tr>
+  <tr><td>a cheap poll while a frame is built</td><td class="num">p50 3.3, max 1,158.9 ms</td><td class="num b">p50 4.1, max 510.9 ms</td><td>65 and 52 polls of <code>/api/build</code>; over 1 s: 1 and 0</td></tr>
+  <tr><td>apply a full frame, closed board</td><td class="num">179.4 / 212.8 ms</td><td class="num b">226.2 / 9.0 ms</td><td>226 when the frame moved, 9 when it carried nothing new; 0 nodes added or removed either way</td></tr>
+  <tr><td>renderAll, 131 projects open</td><td class="num">5,001 / 5,567 / 5,606 ms</td><td class="num b">1,894 / 1,998 / 1,988 ms</td><td>the instrument's three calls; the ledger's own pair is 1,815 and 1,714</td></tr>
+  <tr><td>rows drawn at all-open</td><td class="num">622 of 770</td><td class="num b">14 of 716</td><td>the row window (<code>public/board/row-window.js</code>)</td></tr>
+  <tr><td>DOM nodes at all-open</td><td class="num">50,165</td><td class="num b">22,377</td><td>4 of the 14 rows were in the viewport, against 5 of 622</td></tr>
+  <tr><td>DOM nodes, every folder closed</td><td class="num">20,173</td><td class="num b">19,484</td><td>the section chrome is the same 131 projects</td></tr>
+  <tr><td>page height at all-open</td><td class="num">56,574 px</td><td class="num b">42,955 px</td><td>the window keeps a placeholder height for the rows it does not draw</td></tr>
+  <tr><td>frame diff, two reads 6 s apart</td><td class="num">1.3 percent changed</td><td class="num b">0.4 percent changed</td><td>787 leaves carrying 20,945 B of 5.24 MB, against 3,046 leaves and 59,021 B</td></tr>
+  <tr><td>JSON.parse of the frame in the page</td><td class="num">8.6 to 10.5 ms</td><td class="num b">8.5 to 8.7 ms</td><td>5.20 MB; unchanged, as 3.41.2 predicted</td></tr>
+</table>
+<div class="note">
+<p><b>Read the build rows together with the splice row.</b> Today's full build is not cheaper per row (929 ms of object build at 886 rows is 1.05 ms per row, against 889 at 770 rows, 1.15 ms per row), and the text build is if anything dearer because the board is bigger. What changed is that the frame no longer has to be built whole when one project moves: the part cache held all 131 project blobs and 13 of the session's 48 text builds were patches, the last at 32 ms. A later wave's lever is that ratio, not the build's arithmetic.</p>
+</div>
+
+<h2>4. Long tasks, two columns</h2>
+<table>
+  <tr><th>window</th><th class="num">3.41.2</th><th class="num b">3.43.36</th><th>owner</th></tr>
+  <tr><td>boot, after first paint</td><td class="num">6: 66, 483, 67, 412, 88, 342 ms</td><td class="num b">3: 62, 433, 310 ms</td><td>the first frame and its delta applied (301.2 ms today, 332.3 at 3.41.2)</td></tr>
+  <tr><td>8 s idle, closed board</td><td class="num">[110, 77] and [254] ms</td><td class="num b">none</td><td>today the idle window is silent; the row frames that arrive are 2 to 25 KB and repaint 167 to 276 nodes</td></tr>
+  <tr><td>timer self time per 8 s</td><td class="num">125.8 and 177.2 ms</td><td class="num b">44.7 and 76.6 ms</td><td><code>panelClockTick</code> is the largest at 17.6 ms over 7 calls</td></tr>
+  <tr><td>one full frame applied</td><td class="num">164, 182, 102, 216, 210 ms</td><td class="num b">228 ms, then none</td><td>the 226.2 ms apply is the long task; the second round applied nothing</td></tr>
+  <tr><td>under a 12 notch scroll</td><td class="num">6, 33 and 7 tasks of 50 to 141 ms</td><td class="num b">1 task of 57 ms, then none</td><td>3.41.2's counts included every task since load (section 1); today's are the gesture's own window</td></tr>
+  <tr><td>the page's own loop stalls</td><td class="num">164 in ten minutes, worst 2,209 ms</td><td class="num b">28 in 23 minutes, worst 1,820 ms</td><td>the sandbox under continuous full scans; <code>loopLag</code> on <code>/api/diagnostics</code></td></tr>
+</table>
+<p>The idle window is the sharpest single change: 1 to 9 long tasks per 8 s of doing nothing became zero, and the timers that caused part of it fell from 126 to 45 ms per window. The board still churns while idle (167 to 276 nodes added and removed per window) because the sandbox's own scans push row frames, and that churn is section 5.3's cost.</p>
+
+<h2>5. Where the remaining time goes</h2>
+<p>Three measurements, each with its own instrument: a whole-board repaint's own functions (a new ledger, <code>tools/measure-render-ledger.mjs</code>), the pieces of a click (the trace, section 2.1), and the per project cost of an incoming frame (the wrapped <code>applySnapshot</code>).</p>
+
+<h3>5.1 A whole-board repaint: 1,714 ms, and 76 percent of it is one function called 131 times</h3>
+<table>
+  <tr><th>seam</th><th class="num">calls</th><th class="num">inclusive ms</th><th class="num">share</th><th class="num">worst call</th><th>what it is</th></tr>
+  <tr><td><code>renderAll</code> (the phase)</td><td class="num">1</td><td class="num">1,713.6</td><td class="num">100%</td><td class="num">1,713.6</td><td><code>public/app.js:5998</code>, the whole repaint</td></tr>
+  <tr><td><code>renderProjectRows</code></td><td class="num">131</td><td class="num">1,294.7</td><td class="num">75.6%</td><td class="num">113.5</td><td><code>public/board/row-order.js:825</code>, one project's tbody</td></tr>
+  <tr><td><code>refreshChips</code></td><td class="num">132</td><td class="num">359.2</td><td class="num">21.0%</td><td class="num">5.2</td><td><code>public/board/project-order.js:672</code>, one project's chip strip</td></tr>
+  <tr><td><code>rowWindowPlan</code> (inside the first row)</td><td class="num">262</td><td class="num">223.3</td><td class="num">13.0%</td><td class="num">33.3</td><td><code>public/board/row-window.js:211</code>, twice per project: the visible band, then the plan</td></tr>
+  <tr><td><code>rootSection</code></td><td class="num">1</td><td class="num">12.3</td><td class="num">0.7%</td><td class="num">12.3</td><td>the folder and section markup for the whole board, one string</td></tr>
+  <tr><td><code>buildProjectRows</code></td><td class="num">131</td><td class="num">6.3</td><td class="num">0.4%</td><td class="num">3.0</td><td>the actual row markup: 14 rows exist on the whole board, so this is nearly free</td></tr>
+  <tr><td><code>syncChildGroups</code>, <code>captureScrolls</code>, <code>holdSubConsoles</code>, <code>applyStoredScrolls</code></td><td class="num">131 each</td><td class="num">13.9</td><td class="num">0.8%</td><td class="num">0.2</td><td>the per project bookkeeping around the swap</td></tr>
+  <tr><td>outside the ledger</td><td class="num">-</td><td class="num">ca 27</td><td class="num">1.6%</td><td class="num">-</td><td>the <code>innerHTML</code> parse and the style and layout that follow it</td></tr>
+</table>
+<p>Inside <code>renderProjectRows</code>'s 1,294.7 ms, the wrapped helpers account for 240 ms (<code>rowWindowPlan</code> 223.3, the row build 6.3, the rest 14). The other <b>1,055 ms, 82 percent of that function</b>, is the per project bookkeeping the helpers do not name: the pass over every open detail's cards (<code>public/board/row-order.js:854</code>, with a <code>querySelectorAll</code> per open detail at <code>:857</code>), the order and filter pass over each project's rows, and the <code>tbody</code> swap itself. It averages <b>9.9 ms per project</b> and its worst project is <b>113.5 ms</b>. That is the largest single cost left on the client, and it is per project, not per row: the board draws 14 rows and still pays it 131 times.</p>
+
+<h3>5.2 A click: the render pipeline is half of it, and layout is the half that moves</h3>
+<p>From section 2.1, the steady row expand is 11.8 to 12.0 ms. Its render work is <b>5.9 to 6.0 ms</b> (style 2.1, layout 1.4 to 1.5, paint 2.3 to 2.5), half the span; the handler at <code>app.js:9552</code> is <b>5.0 to 5.1 ms inclusive</b>, so it owns part of that render work and the rest of the task; 1.5 to 2.0 ms of the page was already busy before the input was dispatched, and 1.8 to 2.0 ms is the wait for the frame. The first press of the same row is 50.2 ms because layout alone is 36.8: opening a detail card's table is one reflow of the whole board section. The first press of the Queue tab is 72.1 ms with layout 40.7, and its handler is 12.7 ms inclusive.</p>
+<p>So the remaining cost of a click in this set is not the frame pipeline and not the snapshot: it is <b>layout</b>, either the detail card's first table or the Queue pane's first list, plus a handler of 5 to 15 ms. The steady state is already inside one display frame (16.7 ms), which is why no further 100x exists on this path: 100x of 80 to 157 ms is 0.8 to 1.6 ms, less than the cost of dispatching the input and painting an empty page.</p>
+
+<h3>5.3 An incoming frame: 226 ms for a board that changes, 1.7 ms per project</h3>
+<p><code>applySnapshot</code> on a closed board took 226.2 ms and added or removed <b>zero</b> nodes: nothing is drawn, and the cost is the chip refresh and the project reorder for all 131 projects, which is 1.7 ms per project and matches <code>refreshChips</code>'s 359 ms over 132 calls in section 5.1. When the frame carries nothing new the same call is 9.0 ms, so the build is not the cost: the per project refresh is. In the ledger's own resync on an all-open board, only the 30 projects whose data had moved were refreshed and the apply was 31.5 ms. <b>Skip a project whose signature did not move and the 226 ms follows it down</b>: that is plan item 2 of the 3.41.2 page, and it has not landed.</p>
+
+<h3>5.4 The server: the build did not get cheaper, the patch did</h3>
+<p>A full build today is 929 ms of construction plus 971 to 1,051 ms of text, for 886 rows. Per row that is within 9 percent of 3.41.2's 889 plus 846 for 770 rows, and the row set is 15 percent larger. What is new is the part cache: 131 project blobs held (4.17 MB), 118 reused, <b>13 of 48 text builds taken as splices</b> at 32 ms for the last one, and no fallback builds. The poll a second client makes while a frame is built also improved: p50 4.1 ms with a worst of 510.9 ms, against 3.3 and 1,158.9 at 3.41.2, so the loop's worst hold halved even though the build did not.</p>
+
+<h2>6. What is left, and which card it belongs to</h2>
+<table>
+  <tr><th>what is left</th><th class="num">cost</th><th>existing card?</th></tr>
+  <tr><td>the detail card's first layout (one reflow of the section)</td><td class="num">36.8 ms of a 50.2 ms press</td><td>no. Row 1380 (the row pool) and row 1381 (the scan frames) are both landed and neither touches this; it needs a card</td></tr>
+  <tr><td>the Queue pane's first layout</td><td class="num">40.7 ms of a 72.1 ms press</td><td>no. New work: the pane lays out its whole list on the first paint</td></tr>
+  <tr><td>the per project refresh on every moved frame</td><td class="num">226 ms, 1.7 ms per project</td><td>this is plan item 2 of the 3.41.2 page (patch a project instead of refreshing every chip); no row carries it yet</td></tr>
+  <tr><td>a whole-board repaint's per project bookkeeping</td><td class="num">1,055 ms of a 1,714 ms repaint</td><td>no. The row window removed the rows' cost; this is the per project cost that is left</td></tr>
+  <tr><td>the server's full build</td><td class="num">929 + about 1,000 ms</td><td>plan item 1 of the 3.41.2 page is half landed: the parts and the splice exist, but 35 of 48 text builds still build whole</td></tr>
+  <tr><td>the scroll's reconcile frame</td><td class="num">16.1 to 19.5 ms per frame, nine frames a window</td><td>measured and reported by rows 1380 and 1381; unchanged by this run and not measurable by this instrument (section 8)</td></tr>
+  <tr><td>the steady row expand, the Chat switch, the form open</td><td class="num">11.5 to 13.3 ms</td><td>nothing to do: each already paints inside one display frame</td></tr>
+</table>
+
+<h2>7. The board this measured</h2>
+<figure>
+  <img src="measure-main-loop-3.43.36-board.png" alt="The worktree board at 1440x900 with the agent-worktree-gui project open: 69 worktrees, 13 turnover branches with no tree, 157 branches, 23 row elements drawn of 720 in the page's map">
+  <figcaption>The sandbox that produced every 3.43.36 number, at the 1440x900 the harness asked for and the page reports. The project section says <code>69 worktrees, 13 turnover branches with no tree, 157 branches</code>; 23 <code>tr.row</code> elements are in the DOM for the 720 rows in the page's own map, because only the window is drawn. Header reads <code>v3.43.36</code>, <code>131 project(s)</code>. Captured headless at 1440x900, device pixel ratio 1.</figcaption>
+</figure>
+
+<h2>8. Limits, and what this instrument cannot see</h2>
+<ul>
+  <li><b>The sandbox was not quiet, and neither was the baseline's.</b> The store copy was scanned on the shipped cadence: 11,212 scan spawns, 5,280 completions, 4 in flight at the end, average queue wait 914 ms, and 28 loop stalls with a worst of 1,820 ms (the 3.41.2 sandbox recorded 4,034 spawns and 1,221 completions). Every client number here is a reading on a loaded box, and its row frames (2 to 25 KB, 167 to 276 nodes repainted per idle window) are the fleet's own, not this harness's.</li>
+  <li><b>The store moved between the columns.</b> 886 rows and 80 job cards today against 770 rows and 15 job cards in the 3.41.2 sandbox. Byte totals, node counts, apply costs and render times all move with that, which is why the census is quoted beside each and bytes per row beside the bytes.</li>
+  <li><b>The frame-build tool's cold arm is no longer cold.</b> <code>tools/measure-frame-build.mjs</code> removes the persisted frame and makes the first read build it, but this build's boot pass now builds and persists the frame before the first client asks, so the arm read 94.1 ms of assembly rather than a build. The build's cost is taken from the panel's own phase log and part counters instead (section 5.4), and that is a repair the next report should carry.</li>
+  <li><b>A compositor scroll has no renderer Paint.</b> The wheel scrolls on the compositor, so the first <code>Paint</code> after the last wheel event can be hundreds of milliseconds away even when the main thread is idle: round 3 read 457.3 ms with 0.6 ms of task time and no long task. The scroll's honest numbers are the reconcile frame the row 1380 report measured (16.1 to 19.5 ms) and the nine frame window row 1381 measured; this instrument cannot price a scroll and does not claim to.</li>
+  <li><b>The queue save's round trip is the instrument's own sleep.</b> The phase sleeps 4 s after the press to let the pane paint, so the 4,286 ms round trip in the JSON is not latency. The click's own 32.3 ms is, and 27.6 of it is after the task (the paint that follows the POST's answer).</li>
+  <li><b>Three rounds per click, one run.</b> Each interaction has three traced rounds; the row-expand pair also does a closing click between rounds, which the JSON records as a round with null numbers. A single run's spread is quoted in full in the JSON rather than reduced to a mean.</li>
+  <li><b>One machine, one box.</b> The 3.41.2 page named three sibling trees running turns on the same host; this run's sandbox had the same fleet scanning it. The comparisons that survive load are the ones between two readings of the same shape, and the ones stated as shares.</li>
+</ul>
+
+<h2>9. Reproduce</h2>
+<p>A sandbox panel and a copy of the store, on a free port, with the store's own cadence frozen to the hour and the spawns off:</p>
+<pre>
+node -e "const c=require('./config.example.json'); c.port=7391; c.dataDir='&lt;scratch&gt;/store-a';
+  c.refreshSeconds=3600; c.worktreeSeconds=3600; c.fetchSeconds=86400; c.spawnEnabled=false;
+  console.log(JSON.stringify(c))" &gt; &lt;scratch&gt;/panel-a.json
+PANEL_CONFIG=&lt;scratch&gt;/panel-a.json node server.js &amp;
+
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7391 --viewport 1440x900 --out &lt;scratch&gt;/run.json
+node tools/measure-render-ledger.mjs --base http://127.0.0.1:7391 --out &lt;scratch&gt;/ledger.json
+node tools/measure-frame-diff.mjs --base http://127.0.0.1:7391 --gap 6000 --out &lt;scratch&gt;/diff.json
+node tools/measure-frame-build.mjs --config &lt;scratch&gt;/panel-b.json --port 7392 --out &lt;scratch&gt;/framebuild
+</pre>
+<p><code>&lt;scratch&gt;/store-a</code> is a copy of the live store's state directory with <code>snapshot-cache.json</code> removed; <code>panel-b.json</code> is the same config with its own store copy, which the frame-build tool needs because it removes the frame to force a build. The default viewport stays 1440x1000; <code>--viewport 1440x900</code> is what reproduces the 3.41.2 page's real size.</p>
+
+<p><code>docs/reports/measure-main-loop-3.43.36.json</code> holds every table above as numbers, in the 3.41.2 file's shape (<code>http</code>, <code>frame</code>, <code>build</code>, <code>loop</code>, <code>boot</code>, <code>dom</code>, <code>renderAll</code>, <code>clicks</code>, <code>idle</code>, <code>idleTrace</code>, <code>applyFrame</code>, <code>parse</code>) plus this run's <code>renderLedger</code> and the instrument's own <code>phases</code>, so a later reader can redraw any figure without re-running the probe.</p>
+
+<footer>
+Measured on agent-worktree-gui 3.43.36 at page commit 4ca8fb22 on 2026-12-22, on 127.0.0.1:7391 (sandbox, own data directory copied from the live store), at 1440x900. The instrument repairs that made the run possible are in the commit that carries this page. No product file was changed by the measurement, no full suite was run, and the panel's own state was never pointed at. The evidence tables are beside this page as <code>measure-main-loop-3.43.36.json</code> and the screenshot as <code>measure-main-loop-3.43.36-board.png</code>.
+</footer>
+
+</main>
+</body>
+</html>
