@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>The sse-resync file's six reds: two stale source anchors, no product defect - row 1408</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .tag{ display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--rule); white-space:nowrap; }
+  .tag.pin{ color:var(--warn); border-color:var(--warn); }
+  .tag.fix{ color:var(--ok); border-color:var(--ok); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The sse-resync file's six reds: two stale source anchors, no product defect</h1>
+<p class="sub">agent-worktree-gui <b>3.43.52</b>, measured at <code>origin/main</code> <code>31ea9baa</code> on 2026-12-22, in the
+turnover tree <code>20261222_0446_KEY-741984_sseResyncRed</code>. The subject is <code>test/sse-resync.test.js</code>, its
+six cases, and the two lines of <code>public/app.js</code> the fixture used to slice out of the file.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">6 <span class="muted">of 6</span></b><span>cases red on the clean tip, before anything was touched</span></div>
+  <div class="card"><b class="ok">6 <span class="muted">of 6</span></b><span>cases green after the re-pin, same file, same six names</span></div>
+  <div class="card"><b>2</b><span>stale source anchors, from two later landings - test wrong, both times</span></div>
+  <div class="card"><b>0</b><span>product defects found: every case's behaviour is still shipped and still measured</span></div>
+</div>
+
+<div class="note">
+<b>Verdict.</b> All six failures were the same class of defect and it was in the test, not the product: the fixture cut the
+shipped safety-net body out of <code>public/app.js</code> by a literal <code>setInterval(() =&gt; { if (state.paused) return; ... }, 30000)</code>
+slice, and one case cut the boot's decision out by a literal one-line <code>if (!(await connect({ waitForSnapshot: true })) ...)</code>
+slice. Row 1344 (<code>2ba0ae1e</code>) moved the first onto the page's one clock as a named top-level function, and row 1353
+(<code>e58e9963</code>) split the second into an awaited <code>framed</code> and a fallback that reads it. Neither landing changed
+the behaviour the six cases assert, so each case is re-pinned to the shipped shape and kept: nothing was deleted, skipped,
+or loosened. Each of the six was then proved to still bite by breaking the one behaviour it names in a scratch copy of the
+product, which turned that case red and left the other five alone.
+</div>
+
+<h2>1. The six, as they read on the clean tip</h2>
+
+<p>Run as <code>node --test test/sse-resync.test.js</code> from this tree, whose branch was fast-forwarded to
+<code>origin/main</code> <code>31ea9baa</code> before the first command, so the tree under test is the landed tip and not a
+branch that drifted from it. Five of the six stopped inside the fixture; one stopped on the boot slice:</p>
+
+<pre>test\sse-resync.test.js:49:1  ✖ heartbeats do not trigger idle reads, but anti-entropy repairs a missed event
+                                AssertionError: the actual safety-net interval is present
+test\sse-resync.test.js:75:1  ✖ safety net still works when the liveness helper failed to load
+                                AssertionError: the actual safety-net interval is present
+test\sse-resync.test.js:93:1  ✖ boot uses the first stream snapshot, with HTTP fallback on error or timeout
+                                AssertionError: boot waits for the stream before deciding whether to fetch
+test\sse-resync.test.js:122:1 ✖ disconnect, reconnect snapshot, failed reads, and pause retain recovery
+                                AssertionError: the actual safety-net interval is present
+test\sse-resync.test.js:161:1 ✖ a reconnected stream missing its initial snapshot still triggers a catch-up
+                                AssertionError: the actual safety-net interval is present
+test\sse-resync.test.js:184:1 ✖ user refresh after a write waits for an in-flight read and is not lost
+                                AssertionError: the actual safety-net interval is present
+ℹ tests 6   ℹ pass 0   ℹ fail 6</pre>
+
+<p class="muted">Line numbers are the pre-fix file, which is <code>origin/main</code>'s copy byte for byte. No assertion inside
+any case ever ran: the failure is always the fixture's own <code>assert.ok(...)</code> saying the source it wanted to slice
+is not there any more. That is why the count was six and not five: the fixture is constructed by five of the cases, and the
+sixth case builds it too, for its <code>state</code> and its <code>fetch</code> stub.</p>
+
+<div class="note warnbox">
+<b>Receipt that this is inherited and not caused by any change on the tip.</b> The same six cases pass at the commit that
+wrote the file. Exported with <code>git archive a75f51ad</code> into scratch and run there:
+<code>ℹ pass 6   ℹ fail 0</code> at <b>v1.81.7</b>. So the file was correct when it was written; it went red under two
+landings that came later, both of which left the behaviour alone.
+</div>
+
+<h2>2. Each case, its red, its verdict, and the evidence</h2>
+
+<table>
+<tr><th style="width:22%">case</th><th style="width:12%">verdict</th><th style="width:33%">why it was red</th><th>evidence it is still the same case</th></tr>
+
+<tr>
+  <td><b>1.</b> heartbeats do not trigger idle reads, but anti-entropy repairs a missed event<br><span class="muted">pre-fix line 49</span></td>
+  <td><span class="tag pin">test wrong</span></td>
+  <td>The fixture's slice anchor. Row 1344 (<code>2ba0ae1e</code>) deleted the 30 s <code>setInterval</code> and registered
+  the same body on the page's one clock: <code>wtClock.add("resync", 30000, tickAntiEntropy)</code> at
+  <code>public/app.js:13376</code>, with the body now the named top-level <code>tickAntiEntropy()</code> at
+  <code>public/app.js:10185</code>. The anchor text, comments and all, is simply gone.</td>
+  <td>Re-pinned the way the repo's clock tests already do it: the shipped body is cut out <b>by name</b>, and the period is
+  read off the registration. Stamping a heartbeat as snapshot freshness in a scratch copy
+  (<code>state.lastSnapshotAt = state.lastTransportAt</code> before the decision) turns this case red on its own assertion
+  "heartbeat is not snapshot freshness", with case 4 red behind it - the behaviour is live and measured.</td>
+</tr>
+
+<tr>
+  <td><b>2.</b> safety net still works when the liveness helper failed to load<br><span class="muted">pre-fix line 75</span></td>
+  <td><span class="tag pin">test wrong</span></td>
+  <td>The same anchor. This case deletes <code>wtLive</code> and proves the inline fallback expression still decides, and
+  that expression is still shipped verbatim in <code>tickAntiEntropy</code>: <code>state.awaitingStreamSnapshot ||
+  state.es?.readyState !== 1 || ... &gt;= 120000</code> at <code>public/app.js:10199</code>.</td>
+  <td>Defeating the whole inline fallback (<code>: false;</code>) turns this case red at its own
+  <code>assert.equal(f.requests.length, 1)</code>. The fallback is still what the case measures.</td>
+</tr>
+
+<tr>
+  <td><b>3.</b> boot uses the first stream snapshot, with HTTP fallback on error or timeout<br><span class="muted">pre-fix line 93</span></td>
+  <td><span class="tag pin">test wrong</span></td>
+  <td>Row 1353 (<code>e58e9963</code>) moved the boot's await out of the <code>if</code> so the config answer could land
+  between them: <code>const framed = await connect({ waitForSnapshot: true });</code> at <code>public/app.js:13436</code> and
+  <code>if (!framed &amp;&amp; !state.paused &amp;&amp; state.awaitingStreamSnapshot) await resync(...)</code> at
+  <code>public/app.js:13445</code>. The one-line slice the case searched for no longer exists.</td>
+  <td>The case now drives both shipped statements, in the order the boot runs them. Dropping <code>!framed &amp;&amp;</code>
+  from the fallback in a scratch copy turns it red on "the fallback read is issued on the stream's own answer": the boot
+  waiting for the stream before it decides is still the thing under test, and so are the healthy path (no duplicate read)
+  and the stalled path (bounded at 10 s).</td>
+</tr>
+
+<tr>
+  <td><b>4.</b> disconnect, reconnect snapshot, failed reads, and pause retain recovery<br><span class="muted">pre-fix line 122</span></td>
+  <td><span class="tag pin">test wrong</span></td>
+  <td>The fixture anchor of case 1 (this case builds the fixture first, so it never reached its own assertions).</td>
+  <td>Replacing the generation guard at <code>public/core/transport.js:127</code> with <code>if (false) return;</code> turns
+  this case red on "an older pending automatic read cannot overwrite a reconnect snapshot". Dropping its
+  <code>|| state.paused</code> half turns it red on the paused-board assertions. Both halves are live.</td>
+</tr>
+
+<tr>
+  <td><b>5.</b> a reconnected stream missing its initial snapshot still triggers a catch-up<br><span class="muted">pre-fix line 161</span></td>
+  <td><span class="tag pin">test wrong</span></td>
+  <td>The fixture anchor of case 1.</td>
+  <td>Deleting <code>state.awaitingStreamSnapshot = true</code> from the stream's error handler
+  (<code>public/core/sse.js:551</code>) turns this case red on "heartbeat cannot stand in for the reconnect snapshot".</td>
+</tr>
+
+<tr>
+  <td><b>6.</b> user refresh after a write waits for an in-flight read and is not lost<br><span class="muted">pre-fix line 184</span></td>
+  <td><span class="tag pin">test wrong</span></td>
+  <td>The fixture anchor of case 1. This case does not tick the safety net at all; it builds the fixture only for its
+  <code>state</code>, its <code>fetch</code> stub and its <code>resync</code>, so the dead anchor took it down with the
+  other four.</td>
+  <td>Dropping the queue in <code>resync()</code> - returning the in-flight read for a non-automatic caller instead of
+  chaining a follow-up - turns this case red on "one follow-up read starts after the first settles".</td>
+</tr>
+</table>
+
+<h2>3. What the re-pin changed, and what it deliberately did not</h2>
+
+<p>The file's six case names, their assertions and their numbers are untouched: <b>6 tests, 6 pass</b>, the same six titles.
+Three things changed, all of them in how the shipped code is located.</p>
+
+<table>
+<tr><th style="width:26%">what</th><th style="width:26%">before</th><th>after, and why it cannot rot the same way</th></tr>
+<tr>
+  <td>the safety-net body</td>
+  <td>a literal slice of <code>app.js</code> from <code>setInterval(() =&gt; {</code> to <code>}, 30000);</code>, with
+  <code>context.setInterval</code> stubbed to catch the callback and assert its period</td>
+  <td><code>grab(app, "tickAntiEntropy")</code>, the same name-based cut <code>test/panel-clock-clocks.test.js</code> uses for
+  the page's other clock bodies: it asserts the function is declared and is top-level, then runs the shipped body. A body
+  that is renamed, deleted or moved fails by name instead of quietly slicing nothing.</td>
+</tr>
+<tr>
+  <td>the 30 s cadence</td>
+  <td>asserted as the <code>30000</code> argument of the old <code>setInterval</code></td>
+  <td>asserted against the registration itself - <code>wtClock.add("resync", 30000, tickAntiEntropy)</code> - so a re-timed
+  or unregistered safety net is red. Proved: re-timing it to 3000 turns all six cases red on "the safety net keeps its 30 s
+  cadence". The cadence is pinned harder than before, not softer.</td>
+</tr>
+<tr>
+  <td>the boot's decision</td>
+  <td>one line found by <code>includes(...)</code>, then eval'd as an async IIFE</td>
+  <td><code>bootSnippet(app)</code>: the awaited <code>framed</code> line and the fallback line, found in that order and
+  asserted to be in that order, with no second stream <code>connect(</code> in code between them. A boot that stops waiting
+  for the stream, or that reads without reading its own answer, cannot pass.</td>
+</tr>
+</table>
+
+<p>What did not change: no case was dropped, none was marked <code>todo</code>, <code>skip</code> or <code>only</code>, and
+none had its assertion relaxed. The one assertion that is <i>stricter</i> than before is the cadence. Nor was any product
+file touched: the diff is <code>test/sse-resync.test.js</code> and this page.</p>
+
+<h2>4. Why no product defect was "fixed"</h2>
+
+<p>The row asked for a decision per case: test wrong, or product wrong. The decision is the same for all six and it is
+test wrong, and the reason is the shape of the failure rather than a judgement: <b>none of the six ever reached an
+assertion about the product</b>. Each stopped in the fixture or in the boot slice, on the test's own sentence that the
+source it meant to cut is not there. A product defect would have shown up as a case failing on what the product did - a
+request issued that should not have been, a snapshot applied out of order, a read lost - and none did.</p>
+
+<p>The mutation runs are what turn "the assertions look right" into evidence. Each row below breaks exactly one behaviour a
+case names, in a throwaway copy of the shipped tree under the scratch directory, then runs the whole file:</p>
+
+<table>
+<tr><th style="width:6%">case</th><th style="width:42%">behaviour broken in the scratch copy</th><th style="width:14%">result</th><th>the assertion that caught it</th></tr>
+<tr><td><b>1</b></td><td><code>app.js</code>: a heartbeat is stamped as snapshot freshness before the resync decision</td><td class="bad">1 red (2)</td><td>heartbeat is not snapshot freshness</td></tr>
+<tr><td><b>2</b></td><td><code>app.js</code>: the inline fallback used when <code>wtLive</code> is absent is replaced by <code>false</code></td><td class="bad">1 red</td><td><code>assert.equal(f.requests.length, 1)</code> after a 120 s quiet spell</td></tr>
+<tr><td><b>3</b></td><td><code>app.js</code>: the boot's fallback read drops <code>!framed &amp;&amp;</code>, so it reads without reading its own answer</td><td class="bad">1 red</td><td>the fallback read is issued on the stream's own answer</td></tr>
+<tr><td><b>4</b></td><td><code>transport.js:127</code>: the generation and pause guard on an automatic read is replaced by <code>if (false) return;</code></td><td class="bad">1 red</td><td>an older pending automatic read cannot overwrite a reconnect snapshot</td></tr>
+<tr><td><b>5</b></td><td><code>sse.js:552</code>: the stream's error handler no longer sets <code>awaitingStreamSnapshot</code></td><td class="bad">1 red</td><td>heartbeat cannot stand in for the reconnect snapshot</td></tr>
+<tr><td><b>6</b></td><td><code>transport.js</code>: a non-automatic <code>resync()</code> returns the in-flight read instead of queueing a follow-up</td><td class="bad">1 red</td><td>one follow-up read starts after the first settles</td></tr>
+<tr><td><b>all</b></td><td><code>app.js</code>: the safety net is registered at 3000 ms instead of 30000</td><td class="bad">6 red</td><td>the safety net keeps its 30 s cadence</td></tr>
+</table>
+
+<p class="muted">Two mutations that leave the file green, recorded so the coverage is not read as wider than it is: removing
+the <code>if (state.paused) return;</code> at the top of <code>tickAntiEntropy</code> still passes (the decision it feeds,
+<code>wtLive.shouldResync</code>, refuses a paused board on its own, so the pause behaviour is pinned by case 4 through
+<code>transport.js</code> rather than by that early return), and removing the live-turn guard
+(<code>!(liveTurn &amp;&amp; state.es?.readyState === 1)</code>, added by <code>9d5a857f</code>) still passes, because no case in this
+file was ever written for it. The second is coverage this file does not have; it is not a red anybody is owed.</p>
+
+<h2>5. The gate, on this tree</h2>
+
+<pre>node --test test/sse-resync.test.js      ℹ tests 6   ℹ pass 6   ℹ fail 0      EXIT=0
+npm run test:changed                     the landing gates: absolute-paths clean, css-split green
+                                         1 changed file, 1 test file selected (the diff's own)
+                                         ℹ pass 6   ℹ fail 0,  1 batch, 0.8s, exit 0
+npm run verify:row-chips                 178 checks, 0 failed      EXIT=0</pre>
+
+<p>The full suite was not run: this row names one test file and this project's recorded gate is
+<code>test:changed</code> plus <code>verify:row-chips</code>. Both are above, at exit 0.</p>
+
+<footer>
+Measured at <code>origin/main</code> <code>31ea9baa</code>, package version 3.43.52, on Node v26.3.0 and npm 11.16.0, from
+the turnover tree <code>20261222_0446_KEY-741984_sseResyncRed</code>. The pre-fix red is <code>origin/main</code>'s own copy
+of <code>test/sse-resync.test.js</code> run against <code>origin/main</code>'s own <code>public/</code>. The green-at-writing
+receipt is <code>git archive a75f51ad</code> (2026-11-11, v1.81.7) exported to scratch and run there. Mutation copies and
+their outputs live under <code>C:/Users/roper/AppData/Local/Temp/wag/41c14436</code>. This page is frozen at the tip it
+measured; a later main is a new measurement.
+</footer>
+
+</main>
+</body>
+</html>
