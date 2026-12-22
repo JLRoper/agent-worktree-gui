@@ -46,7 +46,7 @@ tree even has. The before run was taken from <code>git archive origin/main</code
 </table>
 
 <h2>Before: the notice stream origin/main produced</h2>
-<pre>tree: C:/Users/roper/AppData/Local/Temp/wag/20be03ea/main
+<pre>tree: the exported origin/main copy
 row guard present: false; row receipt present: false; live-job reader present: false
 
 A. row 1364, line &#x27;SPAWN AS offPaneDrawsRows&#x27;, job b481fc78 ran 1h13m and PR 1466 is MERGED
@@ -92,12 +92,12 @@ D. row 1366 refused because &#x27;task #1366 already has a live run (job 2ff3cdf
 </pre>
 
 <h2>After: the same inputs, this tree</h2>
-<pre>tree: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_1732_KEY-741984_dropDetectorTruth
+<pre>tree: this tree
 row guard present: true; row receipt present: true; live-job reader present: true
 
 A. row 1364, line &#x27;SPAWN AS offPaneDrawsRows&#x27;, job b481fc78 ran 1h13m and PR 1466 is MERGED
-  verdict: applied - row #1364 records the cut into C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_1400_KEY-741984_offPaneDrawsRows at 2026-12-21T22:41:42.000Z on wtgui-read-queue-row-1364-in-full-23c65b
-  the cut it names: C:/ProjectDevelopment/agent-worktree-gui/.worktrees/20261221_1400_KEY-741984_offPaneDrawsRows on wtgui-read-queue-row-1364-in-full-23c65b
+  verdict: applied - row #1364 records the cut into .worktrees/20261221_1400_KEY-741984_offPaneDrawsRows at 2026-12-21T22:41:42.000Z on wtgui-read-queue-row-1364-in-full-23c65b
+  the cut it names: .worktrees/20261221_1400_KEY-741984_offPaneDrawsRows on wtgui-read-queue-row-1364-in-full-23c65b
   notice:
     (no notice)
 
