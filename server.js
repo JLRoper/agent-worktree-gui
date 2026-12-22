@@ -3054,6 +3054,11 @@ async function setRepoPushSetting(repo, patch, { by = "reader" } = {}) {
   }
   config.pushPermissions = block;
   await refreshGuards();
+  // THE FRAME THE NEXT READ GETS CARRIES THIS SAVE (queue row 1384). A repository's defaults are drawn from the
+  // snapshot's `settings` part, and a bare broadcast only marks a rebuild due: /api/state would answer the last built
+  // text, which still holds the value from before the save. Every other settings route drops the part it moved before
+  // it broadcasts (routes/settings.js); this write path lives in this file, so it does the same here.
+  dropBoardText(["settings"]);
   broadcast({ type: "settings", settings: settingsOut() });
   log(`push controls: repo ${key} -> new ${rec.newBranches || DEFAULT_PUSH_CHOICE}, existing ${rec.existingBranches || DEFAULT_PUSH_CHOICE}${rec.force ? " (force-override ON)" : ""} (by ${by})`);
   return { ok: true, repo: key, record: rec, settings: settingsOut() };
@@ -3106,6 +3111,9 @@ async function setProjectPushSetting(name, patch, { by = "reader" } = {}) {
     project.pushExistingBranches = entry.pushExistingBranches;
   }
   await refreshGuards();
+  // THE SAME DROP THE REPOSITORY WRITE TAKES (queue row 1384): the project's pair is drawn from the snapshot's
+  // `settings` part, so a bare broadcast leaves the read after the save answering the value from before it.
+  dropBoardText(["settings"]);
   broadcast({ type: "settings", settings: settingsOut() });
   const after = resolvePushPermissions(project, config);
   log(`push controls: project ${name} -> new ${after.newBranches}, existing ${after.existingBranches} (by ${by})`);
