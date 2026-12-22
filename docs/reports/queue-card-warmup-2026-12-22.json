@@ -16,7 +16,7 @@
   {
    "pair": 1,
    "arm": "before",
-   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/before",
+   "root": "<scratch>/before",
    "build": "3.43.85",
    "first": {
     "round": 1,
@@ -283,7 +283,7 @@
   {
    "pair": 1,
    "arm": "after",
-   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/after",
+   "root": "<scratch>/after",
    "build": "3.43.85",
    "first": {
     "round": 1,
@@ -550,7 +550,7 @@
   {
    "pair": 2,
    "arm": "before",
-   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/before",
+   "root": "<scratch>/before",
    "build": "3.43.85",
    "first": {
     "round": 1,
@@ -817,7 +817,7 @@
   {
    "pair": 2,
    "arm": "after",
-   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/after",
+   "root": "<scratch>/after",
    "build": "3.43.85",
    "first": {
     "round": 1,
@@ -1084,7 +1084,7 @@
   {
    "pair": 3,
    "arm": "before",
-   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/before",
+   "root": "<scratch>/before",
    "build": "3.43.85",
    "first": {
     "round": 1,
@@ -1351,7 +1351,7 @@
   {
    "pair": 3,
    "arm": "after",
-   "root": "C:/Users/roper/AppData/Local/Temp/wag/3ec15675/after",
+   "root": "<scratch>/after",
    "build": "3.43.85",
    "first": {
     "round": 1,
