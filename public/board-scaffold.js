@@ -329,7 +329,21 @@ function chipsHtml(name) {
   // number is never a stored total and never read from `lastScanAt`, so a tree the panel removes or prunes leaves it on
   // the same event that takes its row, not at the next scan. It is read FIRST because the bar's own sentence states the
   // same number (`counts(rows, { worktrees })`), and two numbers on one strip may not differ.
-  const trees = wtWorktreeCount.read(rows, { at: state.projects.get(name)?.lastScanAt || null });
+  //
+  // AND THE ROWS THE CHART IS HOLDING BACK ARE PART OF THAT ONE SENTENCE, NOT A CAPSULE OF THEIR OWN (queue row 1388).
+  // A project whose chart draws the top N used to grow a second capsule reading "35 more hidden" beside this one - the
+  // only chip in the strip that reported on the CHART rather than on the project - and the reader asked for it to go.
+  // The fact had to survive it: "47 worktrees" is a quiet lie whenever the fold is holding trees back. So the count is
+  // handed to the one rule that writes the capsule's sentence, which appends it as that sentence's last clause, and
+  // the same sentence is the capsule's accessible name. `held` is the chart's own number (chartTopSplit: the rows below
+  // the top N in newest-activity order, the same number the chart's bottom arrow prints) and it is 0 the moment that
+  // chart is asked for everything. The capsule's LABEL is left alone: "47 worktrees" is what three other surfaces on
+  // this row state (the bar's denominator, its sentence and the server's `worktreeCount`), so a "47 of 82" label here
+  // would put the chart's fold into a number a reader compares with `git worktree list` - the tooltip is where that
+  // fact belongs.
+  const topCount = chartTopLimit();
+  const held = state.showOldProjects.has(name) ? 0 : chartTopSplit(rows).held.length;
+  const trees = wtWorktreeCount.read(rows, { at: state.projects.get(name)?.lastScanAt || null, held, topCount });
   // THE FOUR VERDICT COUNTS ARE ONE BAR NOW (public/core/project-tally.js). The reader said he reads none of the
   // four capsules - "N merged", "N no commits", "N unmerged", "N dirty" - and reads only the violet panels one;
   // the mix is one proportional bar, and the exact numbers, `N safe to remove` with them, are SPOKEN on its
@@ -354,18 +368,19 @@ function chipsHtml(name) {
   const panelAgents = rows.flatMap((r) => agentsFor(r));
   const panelAgentCount = panelAgents.length;
   const panelRunningCount = panelAgents.filter(convLive).length;
-  // What the chart is holding back, so a collapsed project cannot silently under-report its trees: the count is of
-  // rows below this project's top N (chartTopOrder: newest activity first, then by name), and it goes away the moment
-  // that chart is asked for everything.
-  const topCount = chartTopLimit();
-  const held = state.showOldProjects.has(name) ? 0 : chartTopSplit(rows).held.length;
-  const out = [`<span class="chip" title="${esc(trees.say)}">${trees.label}</span>`];
+  // THE TREES, ONE CAPSULE, WITH THE FOLD IN ITS ONE SENTENCE. `role="img"` is what makes that long sentence a name a
+  // screen reader actually announces (the tally bar at the end of this strip is built the same way: a bare aria-label
+  // on a generic span is dropped by assistive tech), and the reader asked for the held count to reach a screen reader
+  // too, not only the pointer.
+  const out = [`<span class="chip" role="img" aria-label="${esc(trees.say)}" title="${esc(trees.say)}">${trees.label}</span>`];
   // A ROW THAT IS NOT A TREE IS NAMED, NOT ADDED. The container rows the chart draws for turnover branches with no
   // worktree are a count of branches, and the rows kept for an agent after git stopped listing a tree are a count of
   // absences: each is its own capsule with its own sentence, and neither is folded into the number above.
   if (trees.containers) out.push(`<span class="chip" title="${esc(trees.containerSay)}">${trees.containerLabel}</span>`);
   if (trees.stale) out.push(`<span class="chip warn" title="${esc(trees.staleSay)}">${trees.staleLabel}</span>`);
-  if (held) out.push(`<span class="chip" title="${esc(`${held} worktree${held === 1 ? "" : "s"} below the top ${topCount} — newest activity first, then by name; the arrow at the bottom of the chart shows ${held === 1 ? "it" : "them"} in that same order`)}">${held} more hidden</span>`);
+  // NOTHING IS PUSHED FOR THE CHART'S FOLD (queue row 1388): the rows this chart is holding back are the last clause of
+  // `trees.say` above, so a project whose chart is collapsed still says how many of its trees are below the top N - on
+  // the capsule that is already there - and the strip grows no second capsule to say it.
   if (serving) out.push(`<span class="chip info">${serving} serving</span>`);
   // Violet in both states, like the ⧉ hermes chip: this is a Hermes-agent fact, not a warning. Amber
   // made every project with finished agents look like it wanted attention; the tooltip still says how

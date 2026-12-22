@@ -47,6 +47,10 @@
 //  16. A VERDICT STILL BEING COMPUTED IS THE BAR'S CLEAR PENDING SHARE (row 1159): no "N reclassifying" chip, a
 //      pending segment drawn last and weighted by its count, a never-classified row in NO verdict count, the card's
 //      own pixel inside that share, and an all-pending project as a hollow pill with a working hover
+//  17. THE CHART'S FOLD IS THE TREE CAPSULE'S OWN SENTENCE (row 1388): with the page's own top-N setting holding rows
+//      back, no "N more hidden" chip is drawn anywhere in the strip, the tree capsule's title ends with the number held
+//      back and the rule, its accessible name is that same sentence on a role=img capsule, the capsule's own number
+//      does not move with the fold, and the clause leaves that same capsule once every row is drawn
 //
 // AND THE FIXTURE PROVES ITSELF BEFORE ANY OF IT (row 1363). Three trees cut from one commit stand on ONE head, rule
 // `same-head` drops that pair before a relation is built, and the sweep then reports 0 pairs - at which point every
@@ -1040,6 +1044,41 @@ const result = await withBrowser(async ({ page, pageErrors }) => {
     /git worktree list reports for this project/.test(mixed.cells[0]?.title || ""),
     mixed.cells[0]?.title,
   );
+  // THE CHART'S FOLD RIDES THAT CAPSULE'S SENTENCE, AND NOTHING ELSE SAYS IT (queue row 1388). A project whose chart
+  // draws the top N used to grow a SECOND capsule reading "N more hidden" - the only chip in the strip that reported on
+  // the CHART rather than on the project - and the reader asked for it to go. The strip is read with the fold actually
+  // holding rows back (the page's own setting, put back the moment the strip is read), so "the chip is gone" and "the
+  // fact is on the capsule that was already there" are both measured on a board where the fold is real.
+  await page.evaluate(() => {
+    state.settings = { ...(state.settings || {}), chartTopCount: 2 };
+    refreshChips("chip-proj");
+  });
+  const folded = await header("chip-proj");
+  const fold = folded.trees?.held ?? 0;
+  ok("with its chart holding rows back, the project draws NO chip that reports on the chart", !folded.cells.some((c) => /more hidden/i.test(c.text)), JSON.stringify(folded.cells.map((c) => c.text)));
+  ok("…and the fold under test is real: the chart is holding rows back", fold > 0, `${fold} held`);
+  ok(
+    "…the tree capsule's tooltip ends with that count and the rule, in the words the retired chip used",
+    new RegExp(`; ${fold} worktrees? below the top 2 - newest activity first, then by name; the arrow at the bottom of the chart shows (it|them) in that same order$`).test(
+      folded.cells[0]?.title || "",
+    ),
+    folded.cells[0]?.title,
+  );
+  ok(
+    "…and its accessible name is that same sentence, on a role=img capsule, so a screen reader gets the count too",
+    folded.cells[0]?.role === "img" && folded.cells[0]?.aria === folded.cells[0]?.title,
+    JSON.stringify({ role: folded.cells[0]?.role, ariaIsTitle: folded.cells[0]?.aria === folded.cells[0]?.title }),
+  );
+  // A COLLAPSED PROJECT MAY NOT UNDER-REPORT ITS TREES, AND THE NUMBER ITSELF DOES NOT MOVE WITH THE FOLD: the capsule
+  // still reads the project's worktree rows, so the 47-of-82 label the row left optional was declined and says so.
+  ok("…the capsule's own number is unchanged by the fold", folded.cells[0]?.text === folded.trees?.label, `${folded.cells[0]?.text} vs ${folded.trees?.label}`);
+  await page.locator(`${headerSel("chip-proj")}`).screenshot({ path: path.join(shots, "chips-14-fold-in-the-tree-capsule-1440.png") });
+  await page.evaluate(() => {
+    state.settings = { ...(state.settings || {}), chartTopCount: 10 };
+    refreshChips("chip-proj");
+  });
+  const unfolded = await header("chip-proj");
+  ok("…and asking the chart for everything takes the clause off the same capsule", !/below the top/.test(unfolded.cells[0]?.title || ""), unfolded.cells[0]?.title);
   // THE BAR CLOSES THE GROUP (row 1148): the reader asked for it all the way on the right, with the violet panels
   // chip to its left, so a chip to its right is the defect. Read as ORDER and as GEOMETRY, because a bar pushed
   // third passes every sentence/segment check below and still is not what was asked for.

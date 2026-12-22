@@ -38,6 +38,10 @@
 //                 writes 12 and gives the field up, and the "all" preset writes 0, draws every row and takes the arrow
 //                 away; a count larger than the list draws the whole list
 //   driven        a second boot with NEITHER key: 10 by default, and the default is not written back to the file
+//   driven        the fold's count rides the TREE CAPSULE's own sentence (queue row 1388): the strip draws no "16 more
+//                 hidden" capsule, that capsule's tooltip ends with the 16 rows held back and the rule they are in, its
+//                 accessible name is the same sentence on a role=img capsule, and the clause leaves the sentence - on
+//                 the same capsule - once the chart is asked for every row
 //   inspected     that the slice is taken after the sort is read off the source (`chartTopSplit` in public/charts.js
 //                 sorts `all` and then slices it) as well as driven through the DOM
 //
@@ -254,6 +258,14 @@ async function browserPhase(pw) {
   };
   const drawn = () => page.$$eval(`tbody[data-tbody="${PROJECT}"] tr.row`, (els) => els.map((tr) => tr.querySelector(".row-name")?.textContent || tr.dataset.key));
   const chips = () => page.$$eval(`[data-chips="${PROJECT}"] .chip`, (els) => els.map((e) => e.textContent.trim()));
+  // THE TREE CAPSULE ITSELF: text, tooltip, accessible name and role. Since queue row 1388 the rows a chart holds back
+  // are the LAST CLAUSE of this capsule's sentence rather than a capsule of their own, so this is the reading that
+  // proves the fact survived the chip.
+  const treeChip = () =>
+    page.evaluate((project) => {
+      const el = document.querySelector(`[data-chips="${project}"] .chip`);
+      return el ? { text: el.textContent.trim(), title: el.getAttribute("title") || "", aria: el.getAttribute("aria-label") || "", role: el.getAttribute("role") || "" } : null;
+    }, PROJECT);
   const focus = () => page.evaluate(() => (document.activeElement ? String(document.activeElement.id || document.activeElement.tagName) : null));
   const arrow = () =>
     page.evaluate((project) => {
@@ -282,7 +294,27 @@ async function browserPhase(pw) {
   check("the default draws exactly 10 rows", atRest.length, 10);
   check("and they are the 10 newest by activity, not the 10 the fixture created first", atRest.slice().sort(), TOP10.slice().sort());
   ok("the boundary tie went to the name: tree-10 is drawn and tree-25 (same timestamp) is held", atRest.includes("tree-10") && !atRest.includes("tree-25"), atRest.join(" | "));
-  ok("a chip on the project says how many are held back", (await chips()).includes("16 more hidden"), (await chips()).join(" | "));
+  // THE HELD COUNT IS THE TREE CAPSULE'S LAST CLAUSE NOW (queue row 1388). The separate "16 more hidden" capsule is
+  // gone - it was the only chip in the strip that reported on the CHART rather than on the project - and the number it
+  // carried is on the capsule that was already there, in the words it used, so a collapsed chart still cannot
+  // under-report its trees.
+  const atRestChip = await treeChip();
+  ok("no chip in the strip reports on the chart: there is no '16 more hidden' capsule", !(await chips()).some((t) => /more hidden/.test(t)), (await chips()).join(" | "));
+  ok(
+    "the tree capsule's tooltip ends with the 16 rows the fold is holding back, and the rule they are in",
+    /16 worktrees below the top 10 - newest activity first, then by name; the arrow at the bottom of the chart shows them in that same order$/.test(atRestChip?.title || ""),
+    atRestChip?.title,
+  );
+  ok(
+    "...and its accessible name is that same sentence, on a role=img capsule a screen reader announces",
+    atRestChip?.role === "img" && atRestChip?.aria === atRestChip?.title,
+    JSON.stringify({ role: atRestChip?.role, ariaIsTitle: atRestChip?.aria === atRestChip?.title }),
+  );
+  // THE SAME PROJECT HEADER, AS PIXELS (queue row 1388): this is the capture the row asks for, taken on a board whose
+  // fold is really holding 16 rows back - the strip that used to carry a "16 more hidden" capsule beside the count, and
+  // now carries the count alone. The sentence itself is a `title`, which is browser chrome and never appears in a page
+  // screenshot, so the report prints the attribute the gate read beside this pixel.
+  await page.locator(`section.project[data-project="${PROJECT}"] > .project-head`).first().screenshot({ path: path.join(shotsDir, "4-project-header-fold.png") });
   const atRestArrow = await arrow();
   ok("the arrow's label carries the real number", atRestArrow?.label === "↓ show 16 more", JSON.stringify(atRestArrow));
   ok("it is in the chart's legend, invisible, and takes no clicks", atRestArrow.opacity === "0" && atRestArrow.pointerEvents === "none", JSON.stringify(atRestArrow));
@@ -321,7 +353,12 @@ async function browserPhase(pw) {
   if (!(await waitFor(async () => (await drawn()).length === 26, { what: "the click to draw every row" }))) throw new Error("the held-back rows never came back");
   const expanded = await drawn();
   check("the held-back remainder is appended in the same order it was chosen in", expanded.slice(10), EXPECTED_ALL.slice(10));
-  ok("the 'more hidden' chip is gone", !(await chips()).includes("16 more hidden"), (await chips()).join(" | "));
+  const shownChip = await treeChip();
+  ok(
+    "the held count leaves the tree capsule's sentence once the chart shows every row",
+    !/below the top/.test(shownChip?.title || "") && !(await chips()).some((t) => /more hidden/.test(t)),
+    `${shownChip?.title} | ${(await chips()).join(" | ")}`,
+  );
   const afterClick = await arrow();
   ok("the arrow turns up and names the count it will go back to", afterClick.label === "↑ show top 10" && afterClick.pressed === "true", JSON.stringify(afterClick));
   check("the choice is written down in this browser", await page.evaluate(() => JSON.parse(localStorage.getItem("wtgui.showOldProjects") || "[]")), [PROJECT]);
@@ -409,7 +446,7 @@ async function browserPhase(pw) {
   check("no uncaught page errors", pageErrors, []);
   ok("no console errors", consoleErrors.length === 0, consoleErrors.join(" | "));
   await browser.close();
-  return { shotDefault: path.join(shotsDir, "1-default.png"), shotHover: path.join(shotsDir, "2-arrow-on-hover.png"), shotShown: path.join(shotsDir, "3-shown-in-full.png") };
+  return { shotDefault: path.join(shotsDir, "1-default.png"), shotHover: path.join(shotsDir, "2-arrow-on-hover.png"), shotShown: path.join(shotsDir, "3-shown-in-full.png"), shotHeader: path.join(shotsDir, "4-project-header-fold.png") };
 }
 
 // ---- run ---------------------------------------------------------------------------------------------------------
@@ -475,7 +512,7 @@ try {
     failures += 1;
   } else {
     shots = await browserPhase(pw);
-    if (shots?.shotDefault) note(`screenshots: ${shots.shotDefault} · ${shots.shotHover} · ${shots.shotShown}`);
+    if (shots?.shotDefault) note(`screenshots: ${shots.shotDefault} · ${shots.shotHover} · ${shots.shotShown} · ${shots.shotHeader}`);
   }
 
   console.log("\n== a second boot with neither key: 10 by default, and nothing written back ==");

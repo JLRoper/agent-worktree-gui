@@ -537,8 +537,14 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   // tree: a turnover CONTAINER row (a branch with no worktree) and the orphan group were counted as trees, which read
   // 24 on ruleset-multi where `git worktree list` named 14. The number is now one rule's reading, taken fresh from the
   // rows on every draw, and the bar's own sentence states that same number.
-  assert.match(chips, /const trees = wtWorktreeCount\.read\(rows, \{ at: state\.projects\.get\(name\)\?\.lastScanAt \|\| null \}\);/, "the capsule's number is the one rule's reading");
-  assert.match(chips, /const out = \[`<span class="chip" title="\$\{esc\(trees\.say\)\}">\$\{trees\.label\}<\/span>`\];/, "a worktree capsule whose title says what it counts");
+  assert.match(chips, /const trees = wtWorktreeCount\.read\(rows, \{ at: state\.projects\.get\(name\)\?\.lastScanAt \|\| null, held, topCount \}\);/, "the capsule's number and its sentence are the one rule's reading, the chart's fold included");
+  assert.match(chips, /const held = state\.showOldProjects\.has\(name\) \? 0 : chartTopSplit\(rows\)\.held\.length;/, "the fold is the chart's own number, and it is 0 once that chart is asked for everything");
+  assert.match(chips, /const out = \[`<span class="chip" role="img" aria-label="\$\{esc\(trees\.say\)\}" title="\$\{esc\(trees\.say\)\}">\$\{trees\.label\}<\/span>`\];/, "a worktree capsule whose title and accessible name say what it counts");
+  // THE FOLD IS THAT SENTENCE'S LAST CLAUSE, NOT A CAPSULE OF ITS OWN (queue row 1388): the reader asked for the
+  // "N more hidden" capsule to go, and the fact it carried may not go with it. Asserted on the MARKUP the group emits,
+  // not on the word: a comment may name the retired capsule, and the test below drives the function to prove the chip
+  // itself is gone.
+  assert.ok(!/\$\{held\}[^`]*more hidden/.test(chips), "no capsule's body is a held count any more");
   assert.ok(!/\$\{rows\.length\} worktrees/.test(chips), "the row count is not the tree count any more");
   assert.match(chips, /if \(trees\.containers\) out\.push\(/, "a container row is its own named capsule, never added to the number");
   assert.match(chips, /if \(trees\.stale\) out\.push\(/, "and so is a row kept for an agent after git stopped listing its tree");
@@ -629,4 +635,89 @@ test("the header draws the bar and the one attention button, and keeps worktrees
   // server's own record is stamped from the same file (lib/worktree-count.js imports it), so a page that loaded them in
   // the other order would throw on the first header it painted.
   assert.ok(at("/core/worktree-count.js") > 0 && at("/core/worktree-count.js") < at("/board-scaffold.js"), "worktree-count.js loads before board-scaffold.js");
+});
+
+// THE CAPSULE THAT REPORTED ON THE CHART IS GONE, AND ITS FACT IS IN THE CAPSULE THAT REPORTS ON THE PROJECT (queue row
+// 1388). A project whose chart draws the top N used to grow a second capsule reading "35 more hidden" beside its tree
+// count - the only chip in the strip that was about the CHART - and the reader asked for it to go. Deleting the sentence
+// with it would have made "4 worktrees" a quiet lie whenever the fold held trees back, so the count is the last clause
+// of the tree capsule's own sentence, on its tooltip and on its accessible name.
+//
+// This DRIVES the shipped `chipsHtml`, sliced out of public/board-scaffold.js and run with the page's own reading of a
+// worktree count (public/core/worktree-count.js) and the page's own tally book; only the chart's split and the chip
+// builders are handed in. So "no 'more hidden' capsule came back" is a fact about the code the page runs, not about a
+// copy of it.
+test("the chart's fold rides the tree capsule's sentence, and no capsule reports on the chart", () => {
+  const scaffold = read("public/board-scaffold.js");
+  const source = sliceBetween(scaffold, "function chipsHtml(name) {", "// The mix as ONE capsule");
+  const escHtml = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const rows = [
+    { project: "proj", path: "p/main", verdict: "ON MAIN" },
+    { project: "proj", path: "p/a", verdict: "MERGED (1 commit)" },
+    { project: "proj", path: "p/b", verdict: "MERGED (1 commit)" },
+    { project: "proj", path: "p/c", verdict: "UNMERGED (1 commit)" },
+  ];
+  const page = {
+    rows: new Map(rows.map((r) => [r.path, r])),
+    projects: new Map([["proj", { name: "proj", lastScanAt: "2026-12-22T00:00:00.000Z" }]]),
+    showOldProjects: new Set(),
+  };
+  // The chart's fold, at a limit of 2: the first two rows are drawn, the other two are held behind the arrow.
+  const chartTopLimit = () => 2;
+  const chartTopSplit = () => ({ all: rows, top: rows.slice(0, 2), held: rows.slice(2) });
+  const chipsHtml = new Function(
+    "state",
+    "esc",
+    "wtWorktreeCount",
+    "wtProjectTally",
+    "chartTopLimit",
+    "chartTopSplit",
+    "agentsFor",
+    "convLive",
+    "approvalLive",
+    "turnLive",
+    "clarifyWaitingFor",
+    "attentionChipHtml",
+    "tallyChipHtml",
+    "hermesTitle",
+    `${source}\nreturn chipsHtml;`,
+  )(
+    page,
+    escHtml,
+    treesBook,
+    tallyBook,
+    chartTopLimit,
+    chartTopSplit,
+    () => [],
+    () => false,
+    () => false,
+    () => false,
+    () => 0,
+    () => "",
+    () => '<span class="chip tally" role="img"></span>',
+    (head) => head,
+  );
+
+  const folded = chipsHtml("proj");
+  assert.equal(/more hidden/.test(folded), false, "no capsule says how many rows the chart is holding back");
+  assert.equal((folded.match(/>4 worktrees</g) || []).length, 1, `one tree capsule, not two: ${folded}`);
+  // The capsule's LABEL is the same number it always was - the fold is not folded into it (see the comment in
+  // chipsHtml: three other surfaces on the row state that number, and a "4 of 6" label would put the chart's fold into
+  // a number a reader compares with `git worktree list`).
+  assert.match(folded, /^<span class="chip" role="img" [^>]*>4 worktrees<\/span>/, folded);
+  // …and the sentence it carries is the tree count's, with the fold as its last clause, in the words the retired
+  // capsule used. Read out of the markup the page would ship, not from the reading behind it.
+  const title = (folded.match(/title="([^"]*)"/) || [])[1] || "";
+  assert.match(title, /^4 worktrees git worktree list reports for this project/);
+  assert.match(title, /; 2 worktrees below the top 2 - newest activity first, then by name; the arrow at the bottom of the chart shows them in that same order$/);
+  const aria = (folded.match(/aria-label="([^"]*)"/) || [])[1] || "";
+  assert.equal(aria, title, "the accessible name says the same thing the tooltip does, so a screen reader gets the count too");
+  assert.match(folded, /^<span class="chip" role="img" /, "role=img is what makes the sentence a name assistive tech announces");
+
+  // A CHART ASKED FOR EVERYTHING HOLDS NOTHING BACK: the clause leaves the sentence, and it leaves it on the same
+  // capsule - no second capsule to hide.
+  page.showOldProjects.add("proj");
+  const shown = chipsHtml("proj");
+  assert.equal(/below the top/.test(shown), false, `an opened chart's capsule states no fold: ${shown}`);
+  assert.equal((shown.match(/>4 worktrees</g) || []).length, 1, "and the count is the same four trees it was, on the one capsule");
 });
