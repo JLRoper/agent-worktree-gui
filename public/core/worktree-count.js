@@ -28,6 +28,11 @@
 // which draws the capsule) AND the server's reading: lib/worktree-count.js imports it, so the board record's
 // `worktreeCount` and the capsule a reader presses cannot disagree - the same pattern lib/collision-book.js uses for
 // the reader's half of a collision record.
+//
+// AND ITS SENTENCE CARRIES THE CHART'S FOLD (queue row 1388). The rows a chart is holding back used to be a capsule of
+// their own, "N more hidden", and the reader asked for that capsule to go. `read()` therefore takes `held`/`topCount`
+// and states them as the LAST clause of the sentence, which is the sentence the capsule's tooltip and its accessible
+// name carry - so one capsule reports on the project and the chart's fold is not lost with the capsule that said it.
 (function (root) {
   "use strict";
 
@@ -73,8 +78,13 @@
    *
    * `at` is the project's own read stamp, used ONLY when no counted row carries a `scannedAt`: it labels the age of
    * the reading, and nothing is derived from it.
+   *
+   * `held` and `topCount` are the chart's fold, offered by the caller that drew the strip (queue row 1388): `held` is
+   * how many of the project's rows its chart is holding back (public/charts.js chartTopSplit(rows).held.length) and
+   * `topCount` is the N it holds them behind. A `held` above zero adds one last clause to the sentence, in the words
+   * the retired "N more hidden" capsule carried, so a collapsed chart cannot make this number a quiet lie.
    */
-  function read(rows, { at = null, now = Date.now() } = {}) {
+  function read(rows, { at = null, now = Date.now(), held = 0, topCount = 0 } = {}) {
     const list = Array.isArray(rows) ? rows : [];
     let worktrees = 0;
     let containers = 0;
@@ -121,11 +131,26 @@
     }
     if (cached) bits.push(`${cached} of the counted rows came from the cached tree list and have not been read yet`);
     bits.push("the number is the rows themselves, so a tree the panel removes or prunes leaves it on the same event that takes its row");
+    // THE FOLD IS THIS CAPSULE'S LAST CLAUSE NOW (queue row 1388). A project whose chart draws the top N used to grow a
+    // SECOND capsule reading "35 more hidden" beside this one, and it was the only chip in the strip that reported on
+    // the CHART rather than on the project: the reader asked for that capsule to go. The fact could not go with it -
+    // "47 worktrees" is a quiet lie whenever the fold is holding trees back - so it is appended here, in the words the
+    // capsule carried, and the caller puts this same sentence on the capsule's accessible name. The words are the
+    // chart's own number and its own order, because the arrow at the bottom of that chart prints them too.
+    let heldSay = "";
+    const hidden = Number.isFinite(Number(held)) && Number(held) > 0 ? Math.round(Number(held)) : 0;
+    const top = Number.isFinite(Number(topCount)) && Number(topCount) > 0 ? Math.round(Number(topCount)) : 0;
+    if (hidden && top) {
+      heldSay = `${plural(hidden, "worktree", "worktrees")} below the top ${top} - newest activity first, then by name; the arrow at the bottom of the chart shows ${hidden === 1 ? "it" : "them"} in that same order`;
+      bits.push(heldSay);
+    }
     return {
       worktrees,
       containers,
       stale,
       cached,
+      held: hidden,
+      heldSay,
       age,
       label,
       say: bits.join("; "),

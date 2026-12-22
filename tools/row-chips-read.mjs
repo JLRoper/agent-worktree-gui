@@ -139,7 +139,18 @@ export function headerInPage(name) {
     return r ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, t: Math.round(r.top), l: Math.round(r.left) } : null;
   };
   return {
-    cells: strip ? [...strip.children].map((c) => ({ cls: c.className, text: text(c), title: c.getAttribute("title") || "", box: box(c) })) : [],
+    cells: strip
+      ? [...strip.children].map((c) => ({
+          cls: c.className,
+          text: text(c),
+          title: c.getAttribute("title") || "",
+          // THE ACCESSIBLE NAME AND THE ROLE, read where a chip's sentence reaches a screen reader rather than inferred
+          // from an attribute nobody looked at (queue row 1388: the tree capsule's name carries the chart's fold).
+          aria: c.getAttribute("aria-label") || "",
+          role: c.getAttribute("role") || "",
+          box: box(c),
+        }))
+      : [],
     // THE GROUP'S ORDER (row 1148): what each child IS, in the order it is emitted, and whether the coloured bar
     // closes the strip. A chip to the bar's right is the defect the reader reported, so it is read as order.
     order: strip
@@ -202,7 +213,11 @@ export function headerInPage(name) {
     trees: (() => {
       const mine = [...state.rows.values()].filter((r) => r.project === project);
       const read = globalThis.wtWorktreeCount ? globalThis.wtWorktreeCount.read(mine) : null;
-      return read ? { worktrees: read.worktrees, containers: read.containers, stale: read.stale, label: read.label } : null;
+      // …AND THE FOLD, from the page's own split and in the same turn: the rows this project's chart is holding back
+      // right now (0 once the reader has asked that chart for everything). Queue row 1388 moved that number into the
+      // capsule's own sentence, so the gate compares the sentence with the page's number rather than with a literal.
+      const held = typeof chartTopSplit === "function" && !state.showOldProjects.has(project) ? chartTopSplit(mine).held.length : 0;
+      return read ? { worktrees: read.worktrees, containers: read.containers, stale: read.stale, label: read.label, held } : null;
     })(),
   };
 }

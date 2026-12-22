@@ -120,6 +120,34 @@ test("the count that read 24 where the disk held 14 now reads 14", () => {
   assert.equal(readWorktreeRows(rows).containers, 9, "and the nine container rows are said, not counted");
 });
 
+test("the tree capsule's sentence carries the rows a chart is holding back, and nothing else does", () => {
+  // QUEUE ROW 1388. A project whose chart draws the top N grew a second capsule reading "N more hidden" beside its
+  // tree count, and the reader asked for that capsule to go. The fact could not go with it, so it is the LAST clause
+  // of the capsule's own sentence - the same sentence its tooltip and its accessible name carry - in the words the
+  // capsule used.
+  const rows = [{ path: "p/main", verdict: "ON MAIN" }, { path: "p/a", verdict: "MERGED (1 commit)" }];
+  const plain = readWorktreeRows(rows);
+  assert.equal(plain.held, 0);
+  assert.equal(plain.heldSay, "", "a chart holding nothing back has no clause to state");
+  assert.equal(/below the top/.test(plain.say), false);
+  const folded = readWorktreeRows(rows, { held: 35, topCount: 10 });
+  assert.equal(folded.held, 35);
+  assert.match(
+    folded.say,
+    /; 35 worktrees below the top 10 - newest activity first, then by name; the arrow at the bottom of the chart shows them in that same order$/,
+    folded.say,
+  );
+  assert.equal(folded.say.endsWith(folded.heldSay), true, "the fold is the sentence's last clause, after the rows-it-counts sentence");
+  assert.equal(folded.label, plain.label, "the capsule's own label is untouched: the fact rides the sentence, not the number");
+  // One row held back reads as one.
+  const one = readWorktreeRows(rows, { held: 1, topCount: 3 });
+  assert.match(one.say, /; 1 worktree below the top 3 - newest activity first, then by name; the arrow at the bottom of the chart shows it in that same order$/);
+  // No fold in front of it, no statement: "below the top 0" is not a chart any project has.
+  assert.equal(readWorktreeRows(rows, { held: 4, topCount: 0 }).heldSay, "");
+  // And the page's reading and the server's are this one function, so the two cannot spell the fold two ways.
+  assert.equal(globalThis.wtWorktreeCount.read(rows, { held: 2, topCount: 5 }).say, readWorktreeRows(rows, { held: 2, topCount: 5 }).say);
+});
+
 test("a project record's worktreeCount is git's own listing of a real repository", async () => {
   const f = await fixture(3);
   const { store, listing } = await board(f.project);
