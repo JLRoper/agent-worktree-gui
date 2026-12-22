@@ -4,16 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.69 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.70 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1326 releases from v0.1.0 (2026-10-20) to v3.43.69 (2026-12-22), 4598 commits between the tags. Every release is anchored by an
+1327 releases from v0.1.0 (2026-10-20) to v3.43.70 (2026-12-22), 4601 commits between the tags. Every release is anchored by an
 annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
 bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.70 — 2026-12-22 · 3 commits
+
+[`1b911b2`](https://github.com/JLRoper/agent-worktree-gui/commit/1b911b2b686c461e710a9f2768641888fc3ae3f7) · [compare v3.43.69...v3.43.70](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.69...v3.43.70)
+
+### Fixed
+
+- fix(test): the conflict title states the live-holder rule, and the file's header follows it (row 1431) ([`591d73f`](https://github.com/JLRoper/agent-worktree-gui/commit/591d73ff837cc90d03bd302626fecbf9be66fe2e))
+
+### Docs & tests
+
+- docs: render the changelog - 1326 releases ([`e6f5725`](https://github.com/JLRoper/agent-worktree-gui/commit/e6f57255911d59ca038354cbbc269bc5d63a4e88))
+
+### Other
+
+- chore: 3.43.70 - the version this landing carries ([`1b911b2`](https://github.com/JLRoper/agent-worktree-gui/commit/1b911b2b686c461e710a9f2768641888fc3ae3f7))
 
 ## v3.43.69 — 2026-12-22 · 4 commits
 
