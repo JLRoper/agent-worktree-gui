@@ -406,7 +406,14 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const state = queueStateName(t.state);
     // A stale row IS a running row nothing is running any more: the WORD says so where the state is read, instead
     // of a blue marker contradicting the amber sentence underneath it.
-    const stateWord = t.stale ? "stale" : state;
+    //
+    // A CLOSED NOTICE HAS ITS OWN WORD (queue row 1387). Its `state` is done, and `done` is the reading the row count
+    // used to tell: a notice the panel filed, no agent ever touched, was indistinguishable from work that landed. The
+    // flag the filing wrote says what the close WAS, so a closed notice reads `notice` and the chip is drawn in the
+    // quiet style rather than the done green. A notice that is still OPEN keeps its real state (queued), because that
+    // is what a reader acts on; the facts line below says what the row is either way.
+    const stateWord = t.stale ? "stale" : t.notice && t.state === "done" ? "notice" : state;
+    const stateChip = t.notice ? "notice" : stateWord;
     // `threads` is the record's whole history and `thread` its legacy field, which names the attempt the row is on
     // NOW (a queue file written before the list existed still draws one agent row). The CURRENT run is what a click on
     // the body (rather than on a sub-row) opens, and `cardRunThread` is that decision: the newest link, unless the
@@ -431,7 +438,7 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const headHtml = (chips) => `<div class="as-task-head">
               <span class="as-task-mark is-${esc(state)}" aria-hidden="true">${mark}</span>
               <b class="mono">#${esc(String(t.id))}</b>
-              <span class="as-task-state is-${esc(stateWord)}" title="${esc(queueStateTitle(t, compact))}">${esc(stateWord)}</span>
+              <span class="as-task-state is-${esc(stateChip)}" title="${esc(queueStateTitle(t, compact))}">${esc(stateWord)}</span>
               ${titleHtml}
               ${chips}
             </div>`;
@@ -444,7 +451,9 @@ window.WMApp.queueDetail = function queueDetail(deps) {
       // folding the initiative around it.
       const agent = current
         ? `<span class="as-task-agent" title="the agent on this task - its thread; open the card to see the run's own status"><code class="as-task-agent-thread">${esc(current)}</code></span>`
-        : `<span class="as-task-agent is-none" title="nothing has run this task yet">no agent yet</span>`;
+        : t.notice
+          ? `<span class="as-task-agent is-none is-notice" title="a notice, not a job: the panel filed this row for a collision between live trees (or for the order it settled), so no agent is recruited and no tree is cut - closing it answers the notice, it does not land work">panel notice</span>`
+          : `<span class="as-task-agent is-none" title="nothing has run this task yet">no agent yet</span>`;
       const when = t.at
         ? `<span class="as-task-when" title="last activity ${esc(String(t.at))}">${esc(relTime(t.at))} ago</span>`
         : `<span class="as-task-when" title="the queue row carries no timestamp">no time recorded</span>`;
@@ -528,7 +537,12 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const anyWhere = agentRows.some((r) => r && (r.project || r.verdict));
     const agents = list.length
       ? `<div class="as-task-agent-stack">${list.map((th, i) => queueAgentHtml(id, t, th, jobs, agentRows[i] || null)).join("")}</div>`
-      : `<div class="as-task-agent is-none" title="nothing has run this task yet — Start marks it running, and the thread it is handed becomes its first agent row">
+      : t.notice
+        ? `<div class="as-task-agent is-none is-notice" title="a notice, not a job: the panel filed this row because two live trees touch the same work (or because it settled their order), so no agent is recruited and no tree is cut - closing it answers the notice, and its close is counted apart from work that landed">
+            <span class="as-agent-mark" aria-hidden="true">•</span>
+            <span class="as-task-agent-label">a notice the panel filed, not a run</span>
+          </div>`
+        : `<div class="as-task-agent is-none" title="nothing has run this task yet - Start marks it running, and the thread it is handed becomes its first agent row">
             <span class="as-agent-mark is-queued" aria-hidden="true">○</span>
             <span class="as-task-agent-label">no agent yet</span>
           </div>`;
@@ -806,8 +820,11 @@ window.WMApp.queueDetail = function queueDetail(deps) {
     const pane = queuePaneState(cached);
     const n = String(id).replace(/^assistant-/, "");
     const counts = view?.counts || {};
+    // THE COUNTER SAYS BOTH KINDS (queue row 1387): work that landed, and notices that were answered. The notices
+    // segment is absent when the queue files none, so an ordinary pane's line is unchanged.
+    const noticesClosed = counts.notice ? ` · ${counts.notice} notice${counts.notice === 1 ? "" : "s"} closed` : "";
     const head = view
-      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done`
+      ? `${counts.queued || 0} queued · ${counts.running || 0} running${counts.ready ? `, ${counts.ready} ready` : ""}${counts.stale ? `, ${counts.stale} stale` : ""} · ${counts.parked || 0} parked · ${counts.done || 0} done${noticesClosed}`
       : cached?.loading
         ? "loading…"
         : "not loaded yet";
