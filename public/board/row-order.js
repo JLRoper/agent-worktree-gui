@@ -934,6 +934,9 @@ function renderProjectRows(name, { typing = null, band = null } = {}) {
     // A collapsed project is hidden by focus mode exactly when none of its rows is kept, and that answer does not
     // depend on the rows being built.
     paintFocusSection(name);
+    // A FOLDED PROJECT IS PAINTED TOO, and its stamp is what says so: the frame that follows this paint must find the
+    // section already answering its signature, or the whole board is refreshed for a fold that moved nothing.
+    stampProjectFrame(name, tbody);
     return;
   }
   const live = new Set(built.map((b) => b.key));
@@ -1002,6 +1005,25 @@ function renderProjectRows(name, { typing = null, band = null } = {}) {
   // one comparison per key, and a band that did move mounts the few rows the new geometry reached.
   if (typeof rowWindowMeasure === "function") rowWindowMeasure(name);
   if (typeof scheduleRowWindowSweep === "function") scheduleRowWindowSweep();
+  // WHAT THIS PAINT DREW, STAMPED ON THE SECTION (queue row 1398). `projectFrameSig` is the skip key a frame is
+  // compared against, and until this line nothing wrote it except the frame path itself: a board that had just been
+  // rebuilt (renderAll, a reconnect, a structural change) carried no stamp on any section, so the VERY NEXT frame
+  // repainted every project - measured 469.5 ms and 132 chip refreshes plus 132 row rebuilds for a frame that moved
+  // nothing. A paint is the one place that knows what the section now shows, so it is the one place that writes it.
+  stampProjectFrame(name, tbody);
+}
+
+// Stamp the section this paint just drew with the signature it drew it from. `projectFrameSig` answers null for a
+// project it cannot vouch for, and a null is never written: the section keeps no stamp, so the next frame paints it
+// rather than trusting a signature nothing computed.
+function stampProjectFrame(name, node = null) {
+  const tbody = node && typeof node.closest === "function" ? node : state.tbodyEls?.get?.(name) || null;
+  const section = tbody && typeof tbody.closest === "function" ? tbody.closest("section.project") : null;
+  if (!section) return null;
+  if (typeof projectFrameSig !== "function") return null;
+  const sig = projectFrameSig(name);
+  if (sig !== null) section._frameSig = sig;
+  return sig;
 }
 
 // ---- WHAT THE FRAME MOVED, AND THE PROJECT IT DOES NOT TOUCH (queue row 1352, plan item 2) ------------------------

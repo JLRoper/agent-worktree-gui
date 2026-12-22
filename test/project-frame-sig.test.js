@@ -178,3 +178,29 @@ test("a project with no section is painted, not skipped", () => {
   assert.equal(page1.context.paintProjectFromFrame("unknown", null), null === null ? true : true);
   assert.deepEqual(page1.painted, ["unknown"], "a project the page does not hold is painted, not skipped");
 });
+
+// A REBUILT BOARD IS NOT A MOVED ONE (queue row 1398). The signature was only ever written by the frame path, so a
+// board that had just been rebuilt carried none: the very next frame found 132 sections with nothing to compare and
+// repainted every project - the whole cost this skip key exists to avoid. The paint writes it now, and this drives the
+// two facts that makes true: the stamp IS the signature the paint drew from, and a frame that finds it paints nothing.
+test("a paint stamps its section, and the frame after a rebuild finds nothing to paint", () => {
+  const alpha = projectOf("alpha");
+  const page1 = page({ projects: [alpha], rows: [row("alpha", "w/a1")] });
+  // The page's own signature, computed before the paint so the stamp can be compared with it.
+  const sig = page1.context.projectFrameSig("alpha");
+  assert.equal(page1.context.stampProjectFrame("alpha"), sig, "the stamp is the page's own signature");
+  assert.equal(page1.sectionOf("alpha")._frameSig, sig, "and it is written on the section the paint drew");
+  assert.deepEqual(page1.painted, [], "stamping a section is not a paint");
+
+  // A rebuild leaves a fresh section with no stamp; the frame that follows it must paint. The paint then stamps, and
+  // the NEXT frame - the one that used to repaint all 132 projects - paints nothing.
+  page1.sectionOf("alpha")._frameSig = undefined;
+  assert.equal(page1.context.paintProjectFromFrame("alpha", alpha), true, "an unstamped section is painted");
+  assert.deepEqual(page1.painted, ["alpha"]);
+  assert.equal(page1.context.paintProjectFromFrame("alpha", { ...alpha }), false, "and the stamp it left skips the next");
+  assert.deepEqual(page1.painted, ["alpha"]);
+
+  // The skip is the FACTS, not the stamp: a project whose count moved still repaints through that same stamp.
+  assert.equal(page1.context.paintProjectFromFrame("alpha", { ...alpha, summary: { rows: 2, live: 0 } }), true);
+  assert.deepEqual(page1.painted, ["alpha", "alpha"]);
+});

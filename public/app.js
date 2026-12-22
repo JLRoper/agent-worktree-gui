@@ -387,8 +387,8 @@ window.WMApp.anchor = {
 // scheduleColumnFit, and public/settings.js reads fitAllColumns).
 window.WMApp.columns = {
   COL_WIDTHS_KEY, COL_WIDTHS_INSERTIONS, loadColWidths, colWidths, saveColWidths, headerCells, naturalColumnWidths,
-  columnPlan, WT_SCROLL, fitTarget, columnSigs, columnSignature, fitColumns, pendingFits, fitScheduled,
-  scheduleColumnFit, fitAllColumns, colDrag, installColumnGrips,
+  columnPlan, WT_SCROLL, fitTarget, columnSigs, columnPlans, columnSignature, projectNameOf, fitColumns, pendingFits,
+  fitScheduled, scheduleColumnFit, fitAllColumns, colDrag, installColumnGrips,
 };
 
 // ---- the Settings window lives in public/settings-window.js, and is re-exported here --------------------------------
@@ -6341,8 +6341,20 @@ function renderAll() {
     const tbody = document.querySelector(`[data-tbody="${CSS.escape(p.name)}"]`);
     if (tbody) state.tbodyEls.set(p.name, tbody);
     renderProjectRows(p.name, { band });
-    refreshChips(p.name);
+    // THE STRIP AND THE SECOND HEAD LINE ARRIVED WITH THE SECTION (queue row 1398). projectSection builds both from
+    // this same state - chipsHtml for the strip, projectChipLineHtml for the host, rules, turnover, gate, landing,
+    // board, cleanup and bugs chips - and every one of those refresh functions is a signature compare against markup
+    // it would have written identically. So the refreshChips that used to run here re-derived the document it was
+    // looking at: eleven document lookups, one innerHTML rewrite of byte-identical markup, and a board-wide popup
+    // sweep, for every project, measured at 3.5 ms a project and 415 to 513 ms a repaint. What is NOT in the markup is
+    // done here and once below: the chart's own arrow goes into an empty slot the legend leaves for it, and the bugs
+    // counts are a read for the whole board, not one per card.
+    if (typeof refreshTopToggle === "function") refreshTopToggle(p.name);
+    if (typeof reanchorChartHelp === "function") reanchorChartHelp(p.name);
   }
+  // One read for the board, not one per project: loadBugCounts throttles on its own 30 s window, and its answer
+  // repaints every bug chip through refreshAllBugChips (public/board/bugs.js).
+  if (typeof loadBugCounts === "function") void loadBugCounts();
   // The caret read before the replacement: put it back in the box this rebuild made for it.
   if (typingBoard) restoreTyping($("projects"), typingBoard);
   restoreAddAgent($("projects"));

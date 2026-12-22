@@ -693,7 +693,10 @@ function refreshChips(name) {
   // The two chips in each row's own strip are body-level popups when they are open, and this path is where a row's
   // chip nodes have just been replaced: an open card is re-anchored onto its row's new chip here, and one whose row
   // left the board is closed. It reads the page's remembered set, so the card a reader left open comes back open.
-  if (typeof paintRowChipPops === "function") paintRowChipPops();
+  // SCOPED TO THIS PROJECT (queue row 1398): the sweep still closes every popup whose row is gone, but only this
+  // project's are re-anchored - the board-wide form re-placed every other project's card too, once per project, which
+  // is a document walk per call for work another project's paint had already done.
+  if (typeof paintRowChipPops === "function") paintRowChipPops(name);
   // The rules chip sits in the project's second head line rather than in this strip, and a snapshot (which repaints
   // only the strip and the rows) is how a count saved in another tab arrives — so it is refreshed from here.
   refreshRulesChip(name);

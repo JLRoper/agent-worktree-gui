@@ -10,10 +10,10 @@
 //   the widths store        COL_WIDTHS_KEY, COL_WIDTHS_INSERTIONS, loadColWidths, colWidths and
 //                           saveColWidths: what this browser remembers about the chart's columns.
 //   the plan                headerCells, naturalColumnWidths, columnPlan, WT_SCROLL, fitTarget,
-//                           columnSigs, columnSignature, fitColumns, pendingFits, fitScheduled,
-//                           scheduleColumnFit and fitAllColumns: the natural width of each column,
-//                           the plan that fits them into the room the page has, and the signatures
-//                           that keep a fit from running twice for the same table.
+//                           columnSigs, columnPlans, columnSignature, projectNameOf, fitColumns,
+//                           pendingFits, fitScheduled, scheduleColumnFit and fitAllColumns: the natural
+//                           width of each column, the plan that fits them into the room the page has,
+//                           and the signatures that keep a fit from running twice for the same table.
 //   the grips               colDrag and installColumnGrips: the grip on each header edge. The drag
 //                           itself (beginColumnDrag, dragColumn, endColumnDrag) stays in app.js; it
 //                           reads the same `colDrag` binding, which is page-wide either way.
@@ -256,6 +256,9 @@ function fitTarget(table, cols = CHART_COLUMNS.map((_, i) => i)) {
 // client, 31 and 45 measurements in a minute where a signature over the worktree rows changed 3 and 14 times, and
 // every check built one string of the whole tbody's text, consoles included (about 250 KB; 12.7 MB a minute).
 const columnSigs = new WeakMap();
+// A project's last plan, kept by PROJECT rather than by node, so a board rebuild re-applies the widths instead of
+// measuring them again (queue row 1398). Cleared by fitAllColumns, which is the page's "measure every table again".
+const columnPlans = new Map();
 
 function columnSignature(tbody) {
   let rows = 0;
@@ -394,14 +397,32 @@ function fitColumns(table) {
   const sig = columnSignature(tbody);
   if (columnSigs.get(table) === sig && ths[0].style.width) return;
   columnSigs.set(table, sig);
-  // In the scroller the plan IS the floors: the table is exactly as wide as their sum, every header keeps its whole
-  // label, and the natural widths are never measured (a table with an inline min-width would measure its clone at that
-  // min-width, and a natural width above a floor could hand that column slack the card cannot pay for).
-  if (fit.scroll) {
-    applyColumnWidths(table, cols.map((i) => COL_MIN[i]));
+  // A REBUILT TABLE IS NOT A CHANGED CHART (queue row 1398). Every board rebuild replaces each project's table node,
+  // and a WeakMap keyed on that node cannot carry a measurement across: the new table has no signature and no width,
+  // so it paid a fresh natural-width measure - a clone of the table inserted into the page and read cell by cell -
+  // once per project: 132 of them in one repaint, 473 ms of the 2,559 ms it took. What the plan depends on is the
+  // project's ROWS, the room they have and the column set, never the node; keyed that way, a rebuilt table whose rows,
+  // width and columns are unchanged gets the widths that were applied before it and measures nothing. Anything that
+  // really changes the split (a row's text, a resize, a hidden column, a hand-set width, the zoom) misses the key and
+  // is measured exactly as before, and fitAllColumns clears this cache because that call means "measure again".
+  const project = projectNameOf(table);
+  const hand = cols.map((i) => (colWidths[i] == null ? "" : colWidths[i])).join(",");
+  const planKey = `${sig}\u0000${fit.total}\u0000${fit.scroll ? "scroll" : "fit"}\u0000${cols.join(",")}\u0000${hand}`;
+  const known = project ? columnPlans.get(project) : null;
+  if (known && known.key === planKey) {
+    applyColumnWidths(table, known.widths);
     return;
   }
-  applyColumnWidths(table, columnPlan(naturalColumnWidths(table), fit.total, cols));
+  const widths = fit.scroll ? cols.map((i) => COL_MIN[i]) : columnPlan(naturalColumnWidths(table), fit.total, cols);
+  applyColumnWidths(table, widths);
+  // Stamped AFTER the widths: a plan is only reusable if the widths that go with it reached this table.
+  if (project) columnPlans.set(project, { key: planKey, widths });
+}
+
+// The project a table belongs to, or null for a table that is not one project's chart (a test stub, a detached node).
+function projectNameOf(table) {
+  const sec = table && typeof table.closest === "function" ? table.closest("section.project") : null;
+  return (sec && sec.dataset && sec.dataset.project) || null;
 }
 
 // One measurement per table per frame, however many rows arrived this tick.
@@ -431,6 +452,9 @@ function scheduleColumnFit(table) {
 function fitAllColumns() {
   const slot = $("projects");
   if (!slot) return;
+  // Every table is measured again, so the per-project plan that lets a rebuilt table skip the measure is dropped with
+  // the per-node signature: a resize, a zoom, a visible column set or a drag all arrive through this door.
+  columnPlans.clear();
   for (const table of slot.querySelectorAll("section.project > .wt-scroll > table")) {
     columnSigs.delete(table);
     fitColumns(table);
