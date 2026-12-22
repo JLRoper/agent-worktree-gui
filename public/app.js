@@ -196,6 +196,7 @@ window.WMApp.scaffold = {
   turnoverEntryRowHtml, addTurnoverRow, dropTurnoverRow, turnoverRowsTyped,
   turnoverBarOpen, turnoverChipSig, turnoverChipHtml,
   refreshTurnoverChip, turnoverLine, turnoverBarHtml, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover,
+  turnoverGoneVerdict, turnoverGoneTableHtml, toggleTurnoverGone,
   turnoverKinds, turnoverKindLabel, turnoverKindShort, turnoverKindSentence, turnoverPairSentence,
   turnoverPolicies, turnoverPolicyFor, turnoverPolicyLabel, turnoverPolicyLine, saveProjectTurnoverPolicy,
   gateOf, gateBarOpen, gateChipSig, gateChipHtml, refreshGateChip, gateSummary, gateLine, gateBarHtml,
@@ -7309,6 +7310,15 @@ document.addEventListener("click", async (e) => {
     e.stopPropagation();
     e.preventDefault();
     dropTurnoverRow(rtDrop.dataset.turnoverDrop, rtDrop.dataset.turnoverIndex);
+    return;
+  }
+  // The gone branches' fold (queue row 1383): one press, DOM only, and it must not repaint the bar - the rows beside
+  // it may hold a name the reader has not saved yet.
+  const rtGone = e.target.closest("[data-turnover-gone-toggle]");
+  if (rtGone) {
+    e.stopPropagation();
+    e.preventDefault();
+    toggleTurnoverGone(rtGone.dataset.turnoverGoneToggle);
     return;
   }
   const rtClose = e.target.closest("[data-turnover-close]");

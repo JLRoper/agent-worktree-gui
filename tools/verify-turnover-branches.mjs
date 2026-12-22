@@ -15,8 +15,12 @@
 //      why instead of pinning the first one;
 //   4. a REAL cut through /api/worktree/child, naming an initiative id and asking for main, cuts the initiative's
 //      branch as the container and the child from it - and the cut book records that parent;
-//   5. the page's chip lists every branch with its key (text, aria-label, title) and its bar draws one row per branch,
-//      with a screenshot at 1440x900.
+//   5. the chip lists every branch with its key (text, aria-label, title) and its bar draws one row per branch that
+//      EXISTS, with a screenshot at 1440x900;
+//   6. a branch DELETED while the panel runs is reported gone with its tip and a verdict, and the bar counts it instead
+//      of printing a sentence: the gone list is folded behind a toggle, the table behind it has four columns (branch,
+//      last tip in seven characters, verdict, drop), opening it costs one row per branch, a save keeps every gone name
+//      the reader did not drop, and dropping one is what removes it from the file (queue row 1383).
 //
 // It never touches the developer's panel: a sandbox repo and a sandbox config under the OS temp dir.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -38,6 +42,11 @@ const ENTRIES = [
   { branch: "20261128_0930_WAMGUI-4_wave-lane", key: "init_mwzzx70x_wgatuc" },
   { branch: "20261128_0930_WAMGUI-5_clarify-juggling", key: "init_mwv8r2m6_uqt8gk" },
 ];
+// A NINTH ENTRY THAT IS A REAL BRANCH AND IS THEN DELETED. It carries its own commit, so when it goes no branch holds
+// its tip and the check reports it DROPPED with a tip to show - the shape of the defect this row is about (queue row
+// 1383), not a name that was never cut.
+const GONE = "20261101_0000_WAMGUI-9_the-deleted-one";
+const STORED = [...ENTRIES, { branch: GONE }];
 const CUT_KEY = "init_mwzz1b8q_kghl61";
 const CUT_PARENT = ENTRIES.find((e) => e.key === CUT_KEY).branch;
 
@@ -56,6 +65,13 @@ function fixture(dir) {
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-q", "-m", "seed the repository"]);
   for (const entry of ENTRIES) git(repo, ["branch", entry.branch, "main"]);
+  // THE NINTH BRANCH CARRIES ITS OWN COMMIT, so deleting it leaves no branch holding its tip: the panel then reports it
+  // DROPPED with a tip to show, not SHARED with the eight branches that all stand at main's commit.
+  git(repo, ["checkout", "-q", "-b", GONE]);
+  writeFileSync(path.join(repo, "gone.txt"), "the work nobody landed\n", "utf8");
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-q", "-m", "the work on the branch that is going to be deleted"]);
+  git(repo, ["checkout", "-q", "main"]);
   const source = path.join(repo, ".worktrees", SOURCE.dir);
   mkdirSync(path.join(repo, ".worktrees"), { recursive: true });
   git(repo, ["worktree", "add", "-q", "-b", SOURCE.branch, source, "main"]);
@@ -77,7 +93,7 @@ const panel = await startPanel({
         name: PROJECT,
         path: fx.repo.replace(/\\/g, "/"),
         mainBranch: "main",
-        turnoverBranches: ENTRIES.map((e) => ({ ...e })),
+        turnoverBranches: STORED.map((e) => ({ ...e })),
         turnoverPolicy: "one-per-feature",
       },
     ],
@@ -88,6 +104,8 @@ const panel = await startPanel({
     midSeconds: 60,
     dormantSeconds: 60,
     slowSeconds: 60,
+    // The ref check's own clock, short enough that deleting the ninth branch is seen inside this run (its floor is 10).
+    turnoverCheckSeconds: 10,
   },
 });
 
@@ -97,9 +115,15 @@ try {
     panel.base,
     (s) => {
       const p = (s.projects || []).find((x) => x.name === PROJECT);
-      return p && (p.turnoverBranches || []).length === ENTRIES.length ? p : null;
+      if (!p || (p.turnoverAbsent || []).length !== 0) return null;
+      const offered = p.turnoverBranches || [];
+      // Every one of the nine resolves at boot AND has a sha: the tip book is what lets the check say what a branch
+      // carried after it is deleted, so waiting for the shas is waiting for the read the delete test below depends on.
+      const all = STORED.every((entry) => offered.find((e) => e.branch === entry.branch)?.sha);
+      return all ? p : null;
     },
-    "the project's eight keyed branches",
+    "the project's nine branches, each with its tip recorded",
+    { timeout: 120_000 },
   );
   // The row's fast pass lands before its branch read does. /api/worktree/child refuses a row with no branch, so the cut
   // waits for the row to SAY its branch rather than for a timer.
@@ -115,23 +139,23 @@ try {
 
   // ---- 1: the read answers the list, and the singular is its first entry ----------------------------------------
   const read = await (await fetch(`${panel.base}/api/project-turnover?project=${PROJECT}`)).json();
-  check(Array.isArray(read.turnoverBranches) && read.turnoverBranches.length === ENTRIES.length, "the read answers every branch", `${read.turnoverBranches?.length} of ${ENTRIES.length}`);
-  check(read.turnoverBranches.every((e, i) => e.branch === ENTRIES[i].branch && e.key === ENTRIES[i].key), "each entry carries the key it serves, in order");
-  check(read.turnoverBranch === ENTRIES[0].branch, "the singular is the legacy mirror of the first entry", String(read.turnoverBranch));
+  check(Array.isArray(read.turnoverBranches) && read.turnoverBranches.length === STORED.length, "the read answers every branch", `${read.turnoverBranches?.length} of ${STORED.length}`);
+  check(read.turnoverBranches.every((e, i) => e.branch === STORED[i].branch && (e.key ?? null) === (STORED[i].key ?? null)), "each entry carries the key it serves, in order");
+  check(read.turnoverBranch === STORED[0].branch, "the singular is the legacy mirror of the first entry", String(read.turnoverBranch));
 
   // ---- 2: a list save writes the list and no singular -----------------------------------------------------------
   const saved = await (
     await fetch(`${panel.base}/api/project-turnover`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project: PROJECT, turnoverBranches: ENTRIES }),
+      body: JSON.stringify({ project: PROJECT, turnoverBranches: STORED }),
     })
   ).json();
   check(saved.ok === true && saved.legacy === false, "a list save answers the list shape", `legacy=${JSON.stringify(saved.legacy)}`);
-  check(Array.isArray(saved.turnoverBranches) && saved.turnoverBranches.length === ENTRIES.length, "the save answer carries every branch");
+  check(Array.isArray(saved.turnoverBranches) && saved.turnoverBranches.length === STORED.length, "the save answer carries every branch");
   const onDisk = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf8"));
   const row = (onDisk.projects || []).find((p) => p.name === PROJECT) || {};
-  check(Array.isArray(row.turnoverBranches) && row.turnoverBranches.length === ENTRIES.length, "config.json holds the list", `${row.turnoverBranches?.length || 0} entries`);
+  check(Array.isArray(row.turnoverBranches) && row.turnoverBranches.length === STORED.length, "config.json holds the list", `${row.turnoverBranches?.length || 0} entries`);
   check(!Object.hasOwn(row, "turnoverBranch"), "config.json carries NO singular after a list save", Object.hasOwn(row, "turnoverBranch") ? String(row.turnoverBranch) : "");
 
   // ---- 3: the cut's own read resolves a key, and refuses to pick for nobody -------------------------------------
@@ -165,7 +189,28 @@ try {
     check(false, "the cut named a branch", "no branch in the answer");
   }
 
-  // ---- 5: the chip lists every branch with its key, and its bar draws them all ---------------------------------
+  // ---- 5: the ninth branch is DELETED, and the next check reports it gone with the tip it carried -----------------
+  // This is the state the bar was 29,088 characters about: a real branch that no longer resolves. Deleted after the
+  // reads above, so the panel has a recorded tip for it and the verdict is DROPPED (no branch carries that tip).
+  const goneSha = git(fx.repo, ["rev-parse", GONE]).trim();
+  git(fx.repo, ["branch", "-D", GONE]);
+  // The scheduler's pass is what runs the check (about a minute on this fixture), so the wait is generous and keyed on
+  // the branch being reported gone WITH the tip it carried; the verdict is asserted below, not waited on, so a wrong
+  // verdict is a red check rather than a hang.
+  const stateAfter = await waitForState(
+    panel.base,
+    (s) => {
+      const p = (s.projects || []).find((x) => x.name === PROJECT);
+      const gone = (p?.turnoverAbsent || []).find((r) => r.branch === GONE);
+      return gone && gone.sha === goneSha;
+    },
+    "the deleted ninth branch reported gone with its tip",
+    { timeout: 240_000, interval: 1000 },
+  );
+  const goneRow = ((stateAfter.projects || []).find((p) => p.name === PROJECT)?.turnoverAbsent || []).find((r) => r.branch === GONE) || {};
+  check(goneRow.verdict === "dropped", "the check says no branch carries its tip now", String(goneRow.verdict));
+
+  // ---- 6: the chip lists every branch with its key, and its bar draws the ones that exist ------------------------
   const pw = loadPlaywright();
   if (!pw) {
     console.log("BROWSER-HALF-NOT-RUN  the chip was not photographed (no Playwright install on this machine)");
@@ -192,6 +237,7 @@ try {
     const aria = (await chip.getAttribute("aria-label")) || "";
     const missingTitle = ENTRIES.filter((e) => !title.includes(`${e.branch} - key ${e.key}`));
     check(missingTitle.length === 0, "the chip's title lists every branch WITH the key it serves", missingTitle.map((e) => e.branch).join(", "));
+    check(title.includes(GONE), "and the gone one by name, with the tip it carried", title.slice(0, 160));
     const missingAria = ENTRIES.filter((e) => !aria.includes(e.key));
     check(missingAria.length === 0, "and its aria-label names every initiative", missingAria.map((e) => e.key).join(", "));
     await chip.click();
@@ -205,14 +251,33 @@ try {
         key: row.querySelector("[data-turnover-entry-key]")?.value || "",
       })),
     PROJECT);
-    check(rows.length === ENTRIES.length, "the bar's selector draws one row per branch", `${rows.length} rows`);
+    check(rows.length === ENTRIES.length, "the bar's selector draws one row per branch that EXISTS", `${rows.length} rows`);
     check(rows.every((r, i) => r.branch === ENTRIES[i].branch && r.key === ENTRIES[i].key), "every row carries its branch AND its key, not the first branch repeated", JSON.stringify(rows.map((r) => r.key)));
+    check(!rows.some((r) => r.branch === GONE), "and the gone branch has no row: its row is the table below", rows.map((r) => r.branch).join(", "));
     const line = (await page.locator(`[data-turnover-bar="${PROJECT}"] [data-turnover-status]`).textContent())?.trim() || "";
-    check(line.includes("one per initiative"), "the bar's line says the list is one per initiative", line.slice(0, 120));
+    // Queue row 1383: the line COUNTS. It used to name every branch with its key, which is the list the rows below print
+    // one row at a time; a browser check that still wanted "one per initiative" here would be asking for the defect back.
+    check(
+      line === `${PROJECT}: ${ENTRIES.length} turnover branches, ${ENTRIES.length} keyed, 0 unkeyed; 1 no longer resolve`,
+      "the bar's line counts the branches and the ones that no longer resolve",
+      line.slice(0, 160),
+    );
+    check(!ENTRIES.some((e) => line.includes(e.branch)) && !line.includes(GONE), "and prints no branch name on that line", line.slice(0, 160));
+
+    // ---- 7: the gone branch is FOLDED, and the table behind the toggle is one row of facts ----------------------
+    // Text as a READER sees it, not as the DOM holds it: the whitespace between cells is not characters anybody reads.
+    const barText = async () =>
+      ((await page.locator(`[data-turnover-bar="${PROJECT}"]`).textContent()) || "").replace(/\s+/g, " ").trim();
+    const folded = await barText();
+    check(folded.length < 3000, "the open bar, with the gone list folded, is a few hundred characters", `${folded.length} characters`);
+    check(!folded.includes(GONE), "and says nothing about the gone branch", GONE);
+    const toggle = page.locator(`[data-turnover-gone-toggle="${PROJECT}"]`);
+    check((await toggle.textContent())?.trim() === "1 gone ▸", "the toggle says how many are behind it", (await toggle.textContent())?.trim());
+    check((await toggle.getAttribute("aria-expanded")) === "false", "and that it is folded");
+
     const out = path.resolve("docs/assets/turnover-branches");
     mkdirSync(out, { recursive: true });
-    // Two pictures: the head line with the chip at the top of the viewport, and the bar's own rows. The chip's line is
-    // what the reader reads without opening anything; the rows are the listing it opens.
+    // The chip's line is what the reader reads without opening anything, and the rows are the listing the bar opens.
     await chip.scrollIntoViewIfNeeded();
     const shotChip = path.join(out, "01-chip-and-bar-1440x900.png");
     await page.screenshot({ path: shotChip });
@@ -220,6 +285,75 @@ try {
     const shotBar = path.join(out, "02-bar-every-branch-with-its-key-1440x900.png");
     await page.locator(`[data-turnover-bar="${PROJECT}"]`).screenshot({ path: shotBar });
     console.log(`shot ${shotBar}`);
+
+    await toggle.click();
+    await page.locator(`[data-turnover-gone="${PROJECT}"]`).waitFor({ state: "visible", timeout: 10_000 });
+    const table = await page.evaluate((name) => {
+      const t = document.querySelector(`[data-turnover-gone="${name}"]`);
+      if (!t) return null;
+      return {
+        headers: [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim()),
+        rows: [...t.querySelectorAll("tbody tr")].map((tr) => ({
+          branch: tr.dataset.turnoverGoneRow || "",
+          index: tr.dataset.turnoverGoneIndex || "",
+          tip: tr.querySelector(".turnover-gone-tip")?.textContent.trim() || "",
+          tipTitle: tr.querySelector(".turnover-gone-tip")?.getAttribute("title") || "",
+          verdict: tr.querySelector(".turnover-gone-verdict")?.textContent.trim() || "",
+          drop: Boolean(tr.querySelector("[data-turnover-drop]")),
+        })),
+      };
+    }, PROJECT);
+    check(table?.headers.length === 4, "the table has four columns", JSON.stringify(table?.headers));
+    check(table?.rows.length === 1, "one row for the one gone branch", `${table?.rows.length} rows`);
+    const tr = table?.rows[0] || {};
+    check(tr.branch === GONE, "the row names the branch", tr.branch);
+    check(tr.tip === goneSha.slice(0, 7), "its last tip in seven characters", `${tr.tip} vs ${goneSha.slice(0, 7)}`);
+    check(tr.tipTitle.includes(goneSha), "the full sha is the tip cell's title", tr.tipTitle);
+    check(tr.verdict === "dropped", "the verdict says the tip is gone", tr.verdict);
+    check(tr.drop === true, "and the row carries the drop control", String(tr.drop));
+    check((await toggle.textContent())?.trim() === "1 gone ▾", "the toggle says the table is open", (await toggle.textContent())?.trim());
+    check((await toggle.getAttribute("aria-expanded")) === "true", "and aria-expanded agrees");
+    const opened = await barText();
+    check(opened.length - folded.length > 0 && opened.length - folded.length < 120, "opening the table costs its one row, not a sentence", `${opened.length - folded.length} characters`);
+    const shotGone = path.join(out, "03-gone-branches-table-1440x900.png");
+    await page.locator(`[data-turnover-bar="${PROJECT}"]`).screenshot({ path: shotGone });
+    console.log(`shot ${shotGone}`);
+
+    // ---- 8: the save carries the gone row, and dropping it is what removes it from the file ---------------------
+    // A save that reads only the branch rows would silently DELETE every gone name the reader never touched, which is
+    // the one way this fold could lose data. The answer's line names the turnover branch, which is not the count line,
+    // so it is the signal the save has landed.
+    const saveButton = page.locator(`[data-turnover-save="${PROJECT}"]`);
+    const savedLine = async () => (await page.locator(`[data-turnover-bar="${PROJECT}"] [data-turnover-status]`).textContent())?.trim() || "";
+    const writeCount = (n) => {
+      const stored = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf8"));
+      const storedRow = (stored.projects || []).find((p) => p.name === PROJECT) || {};
+      return (storedRow.turnoverBranches || []).length === n;
+    };
+    await saveButton.click();
+    await waitFor(async () => savedLine().then((text) => Boolean(text) && text !== line && !text.startsWith("saving")), { timeoutMs: 20_000, what: "the save's answer on the bar's line" });
+    const lineAfterSave = await savedLine();
+    const payload = await page.evaluate((name) => (typeof turnoverRowsTyped === "function" ? turnoverRowsTyped(name) : null), PROJECT);
+    check(writeCount(STORED.length), "a save with the table untouched keeps every gone name in the file", `${STORED.length} entries; line: ${lineAfterSave.slice(0, 90)}; payload: ${JSON.stringify(payload)}`);
+    const storedAfter = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf8"));
+    const storedBranches = ((storedAfter.projects || []).find((p) => p.name === PROJECT) || {}).turnoverBranches || [];
+    check(
+      storedBranches.length === STORED.length && storedBranches.every((e, i) => (typeof e === "string" ? e : e.branch) === STORED[i].branch),
+      "and keeps the whole list in its own order",
+      JSON.stringify(storedBranches.map((e) => (typeof e === "string" ? e : e.branch))),
+    );
+
+    await page.locator(`[data-turnover-gone="${PROJECT}"] [data-turnover-gone-row="${GONE}"] [data-turnover-drop]`).click();
+    await page.locator(`[data-turnover-save="${PROJECT}"]`).click();
+    await waitFor(async () => writeCount(ENTRIES.length), { timeoutMs: 20_000, what: "the save that drops the gone name" });
+    const droppedStored = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf8"));
+    const droppedBranches = ((droppedStored.projects || []).find((p) => p.name === PROJECT) || {}).turnoverBranches || [];
+    check(
+      droppedBranches.length === ENTRIES.length && !droppedBranches.some((e) => e.branch === GONE),
+      "dropping the table's row and saving removes the gone name from the file",
+      droppedBranches.map((e) => e.branch).join(", "),
+    );
+
     await page.close();
   }
 } finally {

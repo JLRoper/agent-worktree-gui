@@ -1630,6 +1630,31 @@ button.btn-turnover:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 
 .turnover-form .turnover-select { max-width: 260px; }
 .turnover-form .turnover-policy .turnover-select { max-width: 480px; }
 .turnover-form .turnover-hint { white-space: normal; }
+/* THE GONE BRANCHES, FOLDED (queue row 1383). One button says how many; the table behind it spends ONE ROW PER BRANCH:
+   the name, the last tip in seven characters, the verdict in a phrase, and the drop control the rows already carry.
+   A real table, so the three facts line up down the column instead of reading as one more paragraph - the sentence
+   each row used to carry (250 characters, twice) is the row's title now. */
+.turnover-form .turnover-gone-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.turnover-form .turnover-gone-toggle {
+  padding: 1px 7px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #20242c;
+  color: var(--dimmer);
+  font: 10.5px/1.6 var(--mono);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.turnover-form .turnover-gone-toggle:hover { color: var(--text); border-color: #3a4250; }
+.turnover-form .turnover-gone-toggle:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px; }
+.turnover-form .turnover-gone { border-collapse: collapse; width: 100%; font: 10.5px/1.5 var(--mono); }
+.turnover-form .turnover-gone th { text-align: left; font-weight: normal; color: var(--dimmer); padding: 1px 8px 1px 0; border-bottom: 1px solid var(--line); }
+.turnover-form .turnover-gone td { padding: 1px 8px 1px 0; vertical-align: top; }
+.turnover-form .turnover-gone-branch { color: var(--dimmer); max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turnover-form .turnover-gone-tip { white-space: nowrap; }
+.turnover-form .turnover-gone-verdict { color: var(--text); }
+.turnover-form .turnover-gone-notip { opacity: .55; }
+.turnover-form .turnover-gone-action { width: 1%; white-space: nowrap; }
 
 /* ---- the gate chip, and the editor it opens in the same grey strip ------------------------------------------- */
 /* The sixth chip of the second head line, between turnover: (where work rolls up) and board: (who claims the repo

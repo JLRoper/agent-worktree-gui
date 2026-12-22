@@ -33,11 +33,14 @@
 //                        the chip beside the host chip, the grey strip's STACK of bars, and the editor in the rules
 //                        bar that adds, edits, reorders and deletes a project's one-line rules
 //   the turnover         turnoverChipHtml, refreshTurnoverChip, turnoverFor, turnoverKindSentence, turnoverBarHtml,
-//                        turnoverPairSentence, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover and
-//                        saveProjectTurnoverPolicy: the head line's fourth chip, and the bar that names the branch a
-//                        tree cut for this project starts from and rolls back into, beside the base it is read from
-//                        and the policy that decides a new one is added - each control's sentence is drawn from the
-//                        stored base and from the route's own labels, never from whether the branch field is full
+//                        turnoverPairSentence, toggleTurnoverBar, closeTurnoverBar, saveProjectTurnover,
+//                        saveProjectTurnoverPolicy, and the gone branches' fold (turnoverGoneTableHtml,
+//                        turnoverGoneVerdict, toggleTurnoverGone): the head line's fourth chip, and the bar that names
+//                        the branch a tree cut for this project starts from and rolls back into, beside the base it is
+//                        read from and the policy that decides a new one is added - each control's sentence is drawn
+//                        from the stored base and from the route's own labels, never from whether the branch field is
+//                        full. The bar COUNTS its branches and folds the ones that no longer resolve into one row each
+//                        (queue row 1383); the names and keys are the rows, never a sentence above them.
 //   the gate             gateChipHtml, refreshGateChip, gateBarHtml, gateBarOpen, gateSummary, gateLine,
 //                        toggleGateBar, closeGateBar, addGateVerify, dropGateVerify, gateVerifyTyped and
 //                        saveProjectGate: the head line's fifth chip, and the bar that records the fast command, the
@@ -736,10 +739,10 @@ function turnoverEntries(name) {
   return out;
 }
 
-// THE TURNOVER BRANCHES THE CHECK FOUND ABSENT: name, the sha it used to carry, when that tip was recorded, and why it
-// no longer resolves. Carried beside the offered list on the project record by server.js, and said in the chip's
-// tooltip, the bar's line and its own note row, so the reader sees WHY the branch is not offered instead of a name
-// silently vanishing from the settings.
+// THE TURNOVER BRANCHES THE CHECK FOUND ABSENT: name, the sha it used to carry, when that tip was recorded, and the
+// FACTS of why it no longer resolves (queue row 1383). Carried beside the offered list on the project record by
+// server.js. The bar prints them as a folded table (one row per branch); the chip's tooltip still spells each one out,
+// because a tooltip is where a reader asks for the long version.
 function turnoverAbsentList(name) {
   const p = state.projects.get(name);
   const out = [];
@@ -748,19 +751,44 @@ function turnoverAbsentList(name) {
     if (!branch) continue;
     out.push({
       branch,
-      sha: String((row && row.sha) || "").trim().slice(0, 12),
+      key: String((row && row.key) || "").trim(),
+      sha: String((row && row.sha) || "").trim(),
       at: String((row && row.at) || "").trim(),
-      reason: String((row && row.reason) || "").trim(),
+      verdict: String((row && row.verdict) || "").trim(),
+      carrier: String((row && row.carrier) || "").trim(),
+      carriers: Array.isArray(row?.carriers) ? row.carriers.map((n) => String(n ?? "").trim()).filter(Boolean) : [],
     });
   }
   return out;
 }
 
-// One absent entry said on one line: the branch, the tip it carried, and the reason. The same sentence the server's
-// state read writes into `turnoverAbsent`, so the two surfaces cannot describe one absence differently.
+// WHAT A GONE BRANCH IS, in one short phrase: the table's verdict column. The WORDS are the view's, the FACTS are
+// lib/turnover-ref.js's (`verdict`, `carrier`, `carriers`) - so the table spends a column where the old bar spent a
+// 250-character sentence per branch, and the sentence itself is still one press away (the chip's tooltip, the cell's
+// title).
+function turnoverGoneVerdict(row) {
+  if (row.verdict === "no-tip") return "no tip recorded";
+  if (row.verdict === "carried") return row.carrier ? `tip now carried by ${row.carrier}` : "tip still carried";
+  if (row.verdict === "shared") return row.carriers.length ? `tip shared by ${row.carriers.join(", ")}` : "tip shared by several branches";
+  return "dropped";
+}
+
+// The same verdict said as the clause the old text printed, for a tooltip or the chip's listing: the phrase the table
+// column spends is short enough to need this beside it.
+function turnoverGoneClause(row) {
+  const sha = row.sha ? row.sha.slice(0, 12) : "";
+  const where = "no longer resolves under refs/heads or the remote";
+  if (row.verdict === "no-tip") return `${where}, and the panel has no recorded tip for it`;
+  if (row.verdict === "carried") return `${where}, and its last recorded tip ${sha} now names \`${row.carrier || "(no branch)"}\`, which is already another turnover branch of this project`;
+  if (row.verdict === "shared") return `${where}, and ${row.carriers.length} branches carry its last recorded tip ${sha} (${row.carriers.map((n) => `\`${n}\``).join(", ")}), so the panel cannot tell which one is the renamed turnover`;
+  return `${where}, and no current branch carries its last recorded tip ${sha}`;
+}
+
+// One absent entry said on one line: the branch, the tip it carried, and why. The chip's tooltip is the one surface
+// that keeps the sentence (it costs no text until it is hovered); the bar prints the table instead.
 function turnoverAbsentSay(row) {
-  const carried = row.sha ? ` (last tip ${row.sha}${row.at ? ` at ${row.at}` : ""})` : "";
-  return `${row.branch} is absent${carried}${row.reason ? ` - ${row.reason}` : ""}`;
+  const carried = row.sha ? ` (last tip ${row.sha.slice(0, 12)}${row.at ? ` at ${row.at}` : ""})` : "";
+  return `${row.branch} is absent${carried} - ${turnoverGoneClause(row)}`;
 }
 
 // One entry said in full: the branch, and the key it serves. "no key" is printed rather than left blank, because an
@@ -845,8 +873,10 @@ function turnoverKindSentence(name) {
   }
   // ONE BRANCH PER INITIATIVE. A keyed list is not a list of interchangeable parents: a cut starts from the branch filed
   // under the initiative it NAMES, and one that names nothing is refused rather than starting from the first entry.
+  // The keys themselves are the rows below, one per branch (queue row 1383): a 54-branch project spelled them out here
+  // as well, which is the same fact a third time.
   if (kind === "turnover" && entries.length > 1) {
-    return `base ${label}: a cut starts from the branch filed under the initiative it names - ${entries.length} branches, one per initiative, listed in the bar with their keys (${entries.map((e) => (e.key ? e.key : `${e.branch} with no key`)).join(", ")}). A cut that names no initiative is refused rather than starting from the first branch.`;
+    return `base ${label}: a cut starts from the branch filed under the initiative it names - ${entries.length} branches, one per initiative, each row below with its key. A cut that names no initiative is refused rather than starting from the first branch.`;
   }
   if (kind === "turnover" && branch) {
     return `base ${label}: a cut starts from ${branch}, the branch this project names, and its worker merges back into it locally (no push, no pull request). A named branch wins over the checkout even when the checkout stands on main, and a branch that has landed keeps winning for as long as it exists.`;
@@ -934,18 +964,89 @@ function refreshTurnoverChip(name) {
   el.outerHTML = turnoverChipHtml(name);
 }
 
+// THE LINE COUNTS, it does not roll-call (queue row 1383). It used to name every branch with its key, which is the
+// list the bar's own rows print one row at a time underneath it: 51 names came to 32,851 characters, twice over with
+// the gone branches' sentences beside them. Counts are the same facts in three numbers, and the rows are the names.
 function turnoverLine(name) {
   const kind = turnoverKindFor(name);
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
-  const gone = absent.length ? absent.map(turnoverAbsentSay).join("; ") : "";
-  const goneSaid = gone ? ` - ${gone}` : "";
+  const gone = absent.length ? `; ${absent.length} no longer resolve` : "";
   if (kind === "local-turnover") return `${name}: cut on ${turnoverKindLabel(kind)}`;
-  if (!entries.length) return absent.length
-    ? `${name}: no turnover branch to cut from${goneSaid}`
-    : `${name}: no turnover branch - a cut starts where the checkout stands`;
-  if (entries.length === 1) return `${name}: work rolls up into ${turnoverEntrySay(entries[0])}${gone ? `. Also: ${gone}` : ""}`;
-  return `${name}: ${entries.length} turnover branches, one per initiative - ${entries.map(turnoverEntrySay).join("; ")}${gone ? `. Also: ${gone}` : ""}`;
+  if (!entries.length) {
+    return absent.length
+      ? `${name}: no turnover branch to cut from${gone}`
+      : `${name}: no turnover branch - a cut starts where the checkout stands`;
+  }
+  const keyed = entries.filter((e) => e.key).length;
+  const branches = `${entries.length} turnover branch${entries.length === 1 ? "" : "es"}`;
+  return `${name}: ${branches}, ${keyed} keyed, ${entries.length - keyed} unkeyed${gone}`;
+}
+
+// WHICH PROJECTS HAVE THE GONE TABLE OPEN. A Set rather than a flag on `state.turnoverBar`: every save and every policy
+// change repaints the bar from a fresh bar object, and a fold that shut itself after a save would undo a press the
+// reader made. The table is DRAWN only while it is open, so a folded bar's text does not grow with the gone branches.
+const turnoverGoneProjects = new Set();
+
+function turnoverGoneOpen(name) {
+  return turnoverGoneProjects.has(name);
+}
+
+function turnoverGoneToggleLabel(name, open) {
+  const n = turnoverAbsentList(name).length;
+  return `${n} gone ${open ? "▾" : "▸"}`;
+}
+
+// THE GONE BRANCHES AS A TABLE: branch, the last tip it carried in SEVEN characters, the verdict in a phrase, and the
+// drop control the row already carries. One row per branch and nothing else - no sentence, no sha twice, no repeat of
+// the branch name inside its own explanation.
+function turnoverGoneTableHtml(name) {
+  const absent = turnoverAbsentList(name);
+  if (!absent.length) return "";
+  // The drop control addresses the ENTRY ROW the save reads, so the index is the branch's position in the list the bar
+  // draws (`state.turnoverBar.entries`, the route's raw list). A branch that is not in that list yet - the one paint
+  // between opening the bar and its read answering - gets no control rather than one that cannot work.
+  const typed = Array.isArray(state.turnoverBar?.entries) ? state.turnoverBar.entries : turnoverEntries(name);
+  const indexOf = (branch) =>
+    typed.findIndex((entry) => String(entry?.branch || "").trim().toLowerCase() === branch.toLowerCase());
+  const rows = absent
+    .map((row) => {
+      const index = indexOf(row.branch);
+      const tip = row.sha ? row.sha.slice(0, 7) : "-";
+      const tipTitle = row.sha
+        ? `its last recorded tip was ${row.sha}${row.at ? `, recorded ${row.at}` : ""}`
+        : "the panel never recorded a tip for this branch";
+      const drop = index >= 0
+        ? `<button type="button" class="turnover-drop" data-turnover-drop="${esc(name)}" data-turnover-index="${index}" title="drop this branch from the save - nothing is written until you press save">✕</button>`
+        : "";
+      return `<tr class="turnover-gone-row" data-turnover-gone-row="${esc(row.branch)}" data-turnover-gone-index="${index >= 0 ? index : ""}" data-turnover-gone-key="${esc(row.key)}">
+          <td class="mono turnover-gone-branch${row.sha ? "" : " turnover-gone-notip"}" title="${esc(`${row.branch}${row.key ? ` - key ${row.key}` : ""}: ${turnoverGoneClause(row)}`)}">${esc(row.branch)}</td>
+          <td class="mono turnover-gone-tip${row.sha ? "" : " turnover-gone-notip"}" title="${esc(tipTitle)}">${esc(tip)}</td>
+          <td class="mono turnover-gone-verdict" title="${esc(turnoverGoneClause(row))}">${esc(turnoverGoneVerdict(row))}</td>
+          <td class="turnover-gone-action">${drop}</td>
+        </tr>`;
+    })
+    .join("");
+  return `<table class="turnover-gone" data-turnover-gone="${esc(name)}">
+        <thead><tr><th class="mono">branch</th><th class="mono">last tip</th><th class="mono">verdict</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+}
+
+// THE FOLD, in the DOM only. Rebuilding the bar would repaint the branch rows from state and throw away a name the
+// reader had half-typed, so a press moves the table node and the button's own label, and nothing else.
+function toggleTurnoverGone(name) {
+  const open = !turnoverGoneOpen(name);
+  if (open) turnoverGoneProjects.add(name);
+  else turnoverGoneProjects.delete(name);
+  const bar = document.querySelector(`[data-turnover-bar="${CSS.escape(name)}"]`);
+  if (!bar) return;
+  bar.querySelector("[data-turnover-gone]")?.remove();
+  const button = bar.querySelector("[data-turnover-gone-toggle]");
+  if (!button) return;
+  button.setAttribute("aria-expanded", String(open));
+  button.textContent = turnoverGoneToggleLabel(name, open);
+  if (open) button.insertAdjacentHTML("afterend", turnoverGoneTableHtml(name));
 }
 
 // ONE ROW PER BRANCH, each with the key it serves. The bar used to carry ONE branch field, so it could only save the
@@ -975,15 +1076,25 @@ function turnoverBarHtml(name) {
   ).join("");
   const local = kind === "local-turnover";
   // THE BAR EDITS WHAT IS STORED, the chip offers what resolves. `bar.entries` is the route's raw list (every entry the
-  // config row names, absent ones included) so a dead name can be seen and dropped; falling back to the offered list
-  // for the one paint between opening the bar and its read.
+  // config row names, absent ones included) so a dead name can still be seen and dropped; falling back to the offered
+  // list for the one paint between opening the bar and its read.
   const typed = Array.isArray(bar?.entries) ? bar.entries : entries;
-  const rows = typed.length
-    ? typed.map((entry, i) => turnoverEntryRowHtml(name, entry, i, busy, local)).join("")
-    : `<span class="mono dimmer turnover-empty">no turnover branch for ${esc(name)} yet - add one below</span>`;
   const absent = turnoverAbsentList(name);
-  const absentNote = absent.length
-    ? `<span class="mono dimmer turnover-hint" data-turnover-absent="${esc(name)}">${esc(absent.map(turnoverAbsentSay).join("; "))}</span>`
+  // THE ROWS ARE THE BRANCHES THAT EXIST (queue row 1383). A gone entry gets no row of its own: its row is in the folded
+  // table below, one line of facts instead of two inputs and a drop control apiece. That is what makes the folded bar's
+  // text the same with 1 gone branch as with 400, and the save still carries every one of them, because
+  // turnoverRowsTyped reads the table's rows beside these.
+  const goneNames = new Set(absent.map((row) => row.branch.toLowerCase()));
+  const liveTyped = typed
+    .map((entry, i) => ({ entry, i }))
+    .filter(({ entry }) => !goneNames.has(String(entry?.branch || "").trim().toLowerCase()));
+  const rows = liveTyped.length
+    ? liveTyped.map(({ entry, i }) => turnoverEntryRowHtml(name, entry, i, busy, local)).join("")
+    : `<span class="mono dimmer turnover-empty" data-turnover-empty>no turnover branch to cut from for ${esc(name)} - add one below</span>`;
+  // THE GONE BRANCHES, FOLDED. One button says how many, and the table is drawn only while it is open - so the bar's
+  // text is the same with 1 gone branch as with 400, and opening it costs one row per branch.
+  const goneNote = absent.length
+    ? `<span class="turnover-gone-line" data-turnover-gone-line="${esc(name)}"><button type="button" class="turnover-gone-toggle" data-turnover-gone-toggle="${esc(name)}" aria-expanded="${turnoverGoneOpen(name) ? "true" : "false"}" title="${esc(`the ${absent.length} branch${absent.length === 1 ? "" : "es"} that no longer resolve under refs/heads or the remote - open the table for each one's last tip and verdict, and to drop it from the save`)}">${esc(turnoverGoneToggleLabel(name, turnoverGoneOpen(name)))}</button></span>${turnoverGoneOpen(name) ? turnoverGoneTableHtml(name) : ""}`
     : "";
   return `<div class="host-form turnover-form" data-turnover-bar="${esc(name)}">
       <span class="mono host-line${bar?.error ? " clone-err" : ""}" data-turnover-status>${esc(bar?.line || turnoverLine(name))}</span>
@@ -994,7 +1105,7 @@ function turnoverBarHtml(name) {
       </span>
       <span class="mono dimmer turnover-hint turnover-pair-hint" data-turnover-pair-line>${esc(turnoverPairSentence(name))}</span>
       <span class="turnover-list" data-turnover-rows="${esc(name)}">${rows}</span>
-      ${absentNote}
+      ${goneNote}
       <span class="turnover-body">
         <button type="button" data-turnover-save="${esc(name)}" title="store this base and the whole branch list on the project's config.json row - every row is saved with the key it serves, and an empty list clears the branches"${busy}>save</button>
         <button type="button" data-turnover-close="${esc(name)}" title="close the turnover bar">close</button>
@@ -1063,21 +1174,37 @@ function closeTurnoverBar(name) {
 // the shape `turnoverBranches` is: a single-name save is the legacy form, and this bar no longer has a single name to
 // send. A refusal keeps what the server holds and says why on the bar's own line, so typed branches are never silently
 // dropped.
+//
+// THE LIST COMES FROM TWO PLACES (queue row 1383): a row for a branch that exists, and a table row for one that no
+// longer resolves. Both carry the entry's position in the stored list, so the save is the same list in the same order -
+// and a gone entry the reader dropped is simply absent from it, which is the whole point of the table's drop control.
 function turnoverRowsTyped(name) {
-  const rows = [...document.querySelectorAll(`[data-turnover-row]`)].filter((row) => {
+  const typed = [];
+  const place = (index, branch, key) => {
+    if (!branch) return;
+    typed.push({ index: Number.isFinite(index) ? index : Number.MAX_SAFE_INTEGER, branch, key });
+  };
+  for (const row of document.querySelectorAll(`[data-turnover-row]`)) {
     const input = row.querySelector(`[data-turnover-branch="${CSS.escape(name)}"]`);
-    return Boolean(input);
-  });
-  const out = [];
-  for (const row of rows) {
-    const input = row.querySelector("[data-turnover-branch]");
+    if (!input) continue;
     const keyInput = row.querySelector("[data-turnover-entry-key]");
-    const branch = String(input?.value || "").replace(/\s+/g, " ").trim();
-    if (!branch) continue;
-    const key = String(keyInput?.value || "").replace(/\s+/g, " ").trim();
-    out.push(key ? { branch, key } : { branch });
+    place(
+      Number(input.dataset.turnoverIndex),
+      String(input.value || "").replace(/\s+/g, " ").trim(),
+      String(keyInput?.value || "").replace(/\s+/g, " ").trim(),
+    );
   }
-  return out;
+  const table = document.querySelector(`[data-turnover-gone="${CSS.escape(name)}"]`);
+  for (const row of table ? [...table.querySelectorAll("[data-turnover-gone-row]")] : []) {
+    const index = String(row.dataset.turnoverGoneIndex || "").trim();
+    place(
+      index === "" ? Number.MAX_SAFE_INTEGER : Number(index),
+      String(row.dataset.turnoverGoneRow || "").trim(),
+      String(row.dataset.turnoverGoneKey || "").trim(),
+    );
+  }
+  typed.sort((a, b) => a.index - b.index);
+  return typed.map(({ branch, key }) => (key ? { branch, key } : { branch }));
 }
 
 async function saveProjectTurnover(name) {
@@ -1114,7 +1241,17 @@ async function saveProjectTurnover(name) {
     }
     if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
     if (p && out.baseRefKind) p.baseRefKind = String(out.baseRefKind);
-    state.turnoverBar = { project: name, busy: false, error: false, line: out.note || turnoverLine(name) };
+    // THE RAW LIST IS KEPT, not just the offered one: the gone table's drop control addresses an entry by its position in
+    // the stored list, and a fresh bar object with no `entries` would leave every one of those controls pointing at
+    // nothing until the bar was reopened (queue row 1383). The answer's list IS the stored one.
+    state.turnoverBar = {
+      ...(state.turnoverBar || {}),
+      project: name,
+      busy: false,
+      error: false,
+      line: out.note || turnoverLine(name),
+      ...(Array.isArray(out.turnoverBranches) ? { entries: out.turnoverBranches } : {}),
+    };
     repaintBar(name, "turnover");
     refreshTurnoverChip(name);
     return true;
@@ -1127,27 +1264,45 @@ async function saveProjectTurnover(name) {
 }
 
 // ADD A ROW, in the DOM only: the list is written by save, so an added branch that is never saved does not exist and a
-// half-typed one cannot be posted by a press the reader did not make.
+// half-typed one cannot be posted by a press the reader did not make. Its index is ONE PAST the highest row already
+// drawn, not the row count: the rows carry their entry's position in the stored list, and a count would collide with
+// the index of a row that sits after a gone branch in that list (queue row 1383).
 function addTurnoverRow(name) {
   const list = document.querySelector(`[data-turnover-rows="${CSS.escape(name)}"]`);
   if (!list) return;
   const empty = list.querySelector("[data-turnover-empty]");
   if (empty) empty.remove();
-  const index = list.querySelectorAll("[data-turnover-row]").length;
+  const index = [...list.querySelectorAll("[data-turnover-row]")].reduce(
+    (next, row) => Math.max(next, (Number(row.dataset.turnoverRow) || 0) + 1),
+    0,
+  );
   list.insertAdjacentHTML("beforeend", turnoverEntryRowHtml(name, { branch: "", key: "" }, index, "", false));
   const input = list.querySelector(`[data-turnover-row="${index}"] [data-turnover-branch]`);
   input?.focus();
 }
 
 // DROP A ROW, in the DOM only, by its position at the moment of the press. The row indices are redrawn on the next
-// paint, so a later edit cannot address a row that moved.
+// paint, so a later edit cannot address a row that moved. ONE ENTRY, ONE PRESS: a branch that exists is a row, a gone
+// branch is a table row, and the same control drops whichever of the two the entry is drawn as (queue row 1383) - a
+// table row that outlived the entry it drops would be a control that looks like it worked.
 function dropTurnoverRow(name, index) {
+  const at = Number(index);
   const list = document.querySelector(`[data-turnover-rows="${CSS.escape(name)}"]`);
-  const row = list?.querySelector(`[data-turnover-row="${Number(index)}"]`);
-  if (!row) return;
-  row.remove();
-  if (!list.querySelector("[data-turnover-row]")) {
-    list.insertAdjacentHTML("beforeend", `<span class="mono dimmer turnover-empty" data-turnover-empty>no turnover branch for ${esc(name)} yet - add one below</span>`);
+  const row = list?.querySelector(`[data-turnover-row="${at}"]`);
+  if (row) {
+    row.remove();
+    if (!list.querySelector("[data-turnover-row]")) {
+      list.insertAdjacentHTML("beforeend", `<span class="mono dimmer turnover-empty" data-turnover-empty>no turnover branch to cut from for ${esc(name)} - add one below</span>`);
+    }
+  }
+  const bar = document.querySelector(`[data-turnover-bar="${CSS.escape(name)}"]`);
+  const table = bar?.querySelector("[data-turnover-gone]");
+  table?.querySelector(`[data-turnover-gone-index="${at}"]`)?.remove();
+  // Nothing left to fold: the button and the table go together, the same way an emptied row list says so rather than
+  // drawing a table of nothing. A paint restores both if the save is not made.
+  if (table && !table.querySelector("[data-turnover-gone-row]")) {
+    table.remove();
+    bar?.querySelector(`[data-turnover-gone-line="${CSS.escape(name)}"]`)?.remove();
   }
 }
 
@@ -1185,7 +1340,16 @@ async function saveProjectTurnoverPolicy(name, value) {
     // copy proves the page reads what the file holds rather than assuming nothing moved. The singular mirror the answer
     // also carries is for old callers; the page reads the list.
     if (p && Array.isArray(out.turnoverBranches)) p.turnoverBranches = out.turnoverBranches;
-    state.turnoverBar = { project: name, busy: false, error: false, line: turnoverPolicyLine(name) };
+    // The raw list is kept here too: the gone table addresses an entry by its position in the STORED list, and a policy
+    // save must not leave those controls pointing at nothing (queue row 1383).
+    state.turnoverBar = {
+      ...(state.turnoverBar || {}),
+      project: name,
+      busy: false,
+      error: false,
+      line: turnoverPolicyLine(name),
+      ...(Array.isArray(out.turnoverBranches) ? { entries: out.turnoverBranches } : {}),
+    };
     repaintBar(name, "turnover");
     refreshTurnoverChip(name);
     return true;
@@ -1196,6 +1360,8 @@ async function saveProjectTurnoverPolicy(name, value) {
     return false;
   }
 }
+
+// ---- end a project's turnover branch --------------------------------------------------------------------------
 
 // ---- the gate chip ----------------------------------------------------------------------------------------------
 // A project's own GATE, recorded on its config.json row (lib/project-gate.js): the fast command its workers run while
