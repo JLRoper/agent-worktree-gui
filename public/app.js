@@ -6347,6 +6347,12 @@ function renderAllBoard() {
   // viewport, and each read of it is a layout flush - the sections above were just replaced, so the first read pays
   // for all of them. Reading it per project made a board with N sections open pay that flush N times in one frame.
   const band = typeof rowWindowBand === "function" ? rowWindowBand() : null;
+  // THE FIT IS ONE READ PASS FOR THE WHOLE REPAINT (queue row 1425). fitTarget reads the room a table has and
+  // applyStickOffset reads where its header pins; per table those reads interleave with that table's widths, so every
+  // table after the first flushes the layout the one before it wrote - 337.9 + 346.5 ms of reads on one 691 row board
+  // with 132 projects open. Opened here, the pass collects every table this loop fits and reads all their boxes in one
+  // loop before any of them is written; the widths still land before the page position below is put back.
+  const fitPass = typeof beginFitPass === "function" ? beginFitPass() : null;
   for (const p of projects) {
     const tbody = document.querySelector(`[data-tbody="${CSS.escape(p.name)}"]`);
     if (tbody) state.tbodyEls.set(p.name, tbody);
@@ -6362,6 +6368,7 @@ function renderAllBoard() {
     if (typeof refreshTopToggle === "function") refreshTopToggle(p.name);
     if (typeof reanchorChartHelp === "function") reanchorChartHelp(p.name);
   }
+  if (fitPass && typeof endFitPass === "function") endFitPass(fitPass);
   // One read for the board, not one per project: loadBugCounts throttles on its own 30 s window, and its answer
   // repaints every bug chip through refreshAllBugChips (public/board/bugs.js).
   if (typeof loadBugCounts === "function") void loadBugCounts();
