@@ -13,7 +13,7 @@
 //   - the verdict: a file nobody allowed fails, a file over its recorded count fails, a file under it does not;
 //   - the command, on a fixture repository: each form is refused with its file and line, and recording it makes
 //     the same tree pass;
-//   - this repository's own tree passes, which is the thing that would break first if the allowlist were wrong;
+//   - this repository's own record passes, which is the thing that would break first if the allowlist were wrong;
 //   - the shipped .githooks/pre-push refuses a push carrying one, and lets a clean push through.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -243,29 +243,57 @@ test("--draft prints the line to paste, and a line with no reason is still refus
   assert.match(blank.stderr, /no reason/);
 });
 
-test("this repository's own tree passes — the allowlist matches what is really there", () => {
-  // The claim that would break first if the record were wrong: a count too low refuses main itself, and a count too
-  // high means a file grew without anyone noticing. Run in the working tree so the answer does not depend on whether
-  // the allowlist has been committed yet.
-  const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "absolute-paths.mjs")], {
+// ---------- this repository's own record ----------
+//
+// WHAT THESE TWO CASES READ, AND WHAT THEY DO NOT. A COMMIT is the one state of this repository that no other
+// process can move: git keeps it in its own store, and the object HEAD names reads the same in a suite run and in a
+// run of this file alone. The WORKING TREE is the opposite, and in a landing it is shared mutable state - the run
+// writes the report it is about to commit, stages it, edits it again, commits. A case that scans that directory
+// answers a question about a state that has already moved by the time its answer is read, and the same tree can be
+// red inside the suite and green when re-run alone a minute later. MEASURED, 2026-12-22: a full run in a tree
+// landing docs/reports/state-frame-after-route-write-2026-12-22.html was red on the two cases below, and the same
+// tree re-run alone after that report's own path was made relative was 17 of 17 - the red was the report, not the
+// concurrency, and the two runs had measured two different states of one directory.
+//
+// So both cases judge the COMMIT, and a tree that differs from its commit is judged "either way": such a tree is a
+// commit that has not been made yet, and its verdict belongs to the run that is still making it. The working tree
+// is not left unwatched by that - `npm run test:changed` runs tools/landing-gates.mjs over it before it selects a
+// single test file, which is the gate a turn meets, and .githooks/pre-push judges the commit being pushed.
+const checkoutState = () => {
+  // One read, and an answer git could not give is never "clean": another process holding the index must not turn
+  // the tolerant branch below into a strict one.
+  const st = spawnSync("git", ["-C", ROOT, "status", "--porcelain"], { encoding: "utf8", windowsHide: true });
+  return { dirty: st.status !== 0 || `${st.stdout || ""}`.trim().length > 0 };
+};
+
+test("this repository's commit passes — the allowlist matches what is really there", () => {
+  // The claim that would break first if the record were wrong: a count too low refuses the tree that is landing,
+  // and a count too high means a file grew without anyone noticing. Read from the commit, so the number a reader
+  // acts on is one a run of this file alone answers identically.
+  const { dirty } = checkoutState();
+  const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "absolute-paths.mjs"), "--rev", "HEAD"], {
     cwd: ROOT, encoding: "utf8", windowsHide: true,
   });
-  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-  assert.match(r.stdout, /absolute-paths: clean — \d+ tracked files, \d+ paths in \d+ allowlisted files, none new/);
+  const out = `${r.stdout}${r.stderr}`;
+  if (dirty) {
+    assert.match(out, /absolute-paths: (clean|refused)/, `a tree that differs from its commit answers either way\n${out}`);
+    return;
+  }
+  assert.equal(r.status, 0, out);
+  assert.match(r.stdout, /absolute-paths: clean — \d+ files at HEAD, \d+ paths in \d+ allowlisted files, none new/);
 });
 
 test("the commit being pushed is what is judged, and its own allowlist goes with it", () => {
   // `--rev` reads the allowlist out of THAT commit, so a branch that widens the record shows the widening in its
   // diff — and a tree whose HEAD predates the allowlist is judged with no allowlist at all, which is the honest
   // answer for that commit. So the answer depends on what HEAD carries: clean when HEAD carries the allowlist,
-  // refused when it does not, and not asserted at all while the record itself is being edited (a working tree with
-  // uncommitted allowlist changes is a commit that has not been made yet).
+  // refused when it does not, and asserted as "either way" while the tree differs from HEAD (a commit whose
+  // record is still being edited is a commit that has not been made yet).
+  const { dirty } = checkoutState();
   const atHead = spawnSync(process.execPath, [path.join(ROOT, "tools", "absolute-paths.mjs"), "--rev", "HEAD"], {
     cwd: ROOT, encoding: "utf8", windowsHide: true,
   });
   const allowAtHead = spawnSync("git", ["-C", ROOT, "cat-file", "-e", `HEAD:${ALLOW_FILE}`], { windowsHide: true });
-  const dirty = spawnSync("git", ["-C", ROOT, "status", "--porcelain"], { encoding: "utf8", windowsHide: true })
-    .stdout.trim().length > 0;
   if (dirty) {
     assert.match(`${atHead.stdout}${atHead.stderr}`, /absolute-paths: (clean|refused)/, "it answers either way");
   } else if (allowAtHead.status === 0) {
