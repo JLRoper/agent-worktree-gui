@@ -115,10 +115,14 @@ try {
     eq("…so the button's own text is exactly DELIVERABLES", cleared.text, "DELIVERABLES");
     ok("…and the highlight goes with it", cleared.cls === false);
 
-    // ---- 3. the clock ticks, and the button does not move ------------------------------------------------------
+    // ---- 3. the clock's own writes, and the button does not move ----------------------------------------------
+    // The bar is ONE row of named slots now (queue row 1391): `#stream-rate` and its siblings are gone, and the fact
+    // this probe drives is the project count, which is on the bar for every reader. The painter writes a slot only
+    // when its words MOVE, so the probe moves them itself - the claim under test is that a longer figure cannot reach
+    // the button, not that a quiet minute repaints.
     const ticks = await page.evaluate(async () => {
       const btn = document.getElementById("btn-deliver");
-      const rate = document.getElementById("stream-rate");
+      const rate = document.querySelector('#config-line [data-top-stat="projects"] .ts-text');
       const rect = (el) => { const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) }; };
       const out = [];
       await new Promise((resolve) => {
@@ -127,25 +131,27 @@ try {
           if (out.length >= 4) { obs.disconnect(); resolve(); }
         });
         obs.observe(rate, { childList: true, characterData: true, subtree: true });
-        setTimeout(() => { obs.disconnect(); resolve(); }, 10_000);
+        const words = ["3 projects", "34 projects", "1 project", "3 projects"];
+        words.forEach((w, i) => setTimeout(() => { rate.textContent = w; }, 120 * i));
+        setTimeout(() => { obs.disconnect(); resolve(); }, 2_000);
       });
       return out;
     });
-    ok("the 1 s status clock really ticked (>= 4 repaints observed)", ticks.length >= 4, `${ticks.length} tick(s)`);
+    ok("the bar's own figure really changed under the observer", ticks.length >= 4, `${ticks.length} write(s)`);
     const moves = ticks.filter((t) => !same(t.rect, ticks[0].rect));
     ok("the button did not move across those ticks", ticks.length >= 4 && moves.length === 0, moves.length ? JSON.stringify(moves) : `${ticks[0]?.rect.x},${ticks[0]?.rect.y} held for ${ticks.length} ticks`);
 
     // ---- 4. the layout contract: a longer status line cannot move it -------------------------------------------
-    // The clock's own text may not change length during a quiet minute, so the same span is driven to a short and a
-    // deliberately long line. This is the deterministic half: it is the element that repaints on the timer, and its
-    // content must never reach the action group's position.
+    // The clock's own text may not change length during a quiet minute, so the same slot is driven to a short and a
+    // deliberately long line. This is the deterministic half: it is the element the timer writes, and its content
+    // must never reach the action group's position.
     const probe = await page.evaluate(async () => {
       const btn = document.getElementById("btn-deliver");
-      const rate = document.getElementById("stream-rate");
+      const rate = document.querySelector('#config-line [data-top-stat="projects"] .ts-text');
       const rect = (el) => { const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) }; };
       const paint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const before = rate.textContent;
-      rate.textContent = "12 events · 1.2/s";
+      rate.textContent = "12 projects";
       await paint();
       const short = rect(btn);
       rate.textContent = "pool 5/5 · 34 conversations · 4 running · 12345 events · 11.5/s";
@@ -162,7 +168,7 @@ try {
     // ---- 5. a page that has never seen anything carries no badge at all ---------------------------------------
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("#btn-deliver", { timeout: 15_000 });
-    await page.waitForFunction(() => (document.getElementById("stream-rate")?.textContent || "").trim().length > 0, null, { timeout: 15_000 }).catch(() => {});
+    await page.waitForFunction(() => (document.querySelector('#config-line [data-top-stat="projects"] .ts-text')?.textContent || "").trim().length > 0, null, { timeout: 15_000 }).catch(() => {});
     const zero = await page.evaluate(() => {
       const btn = document.getElementById("btn-deliver");
       return { present: Boolean(document.getElementById("deliver-badge")), text: btn.textContent.trim(), html: btn.innerHTML.replace(/\s+/g, " ").trim() };

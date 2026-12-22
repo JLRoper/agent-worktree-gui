@@ -903,7 +903,7 @@ try {
         frameGapMax: window.__perf.summary().frameGapMax,
         domAdded: window.__perf.mut.added,
         jobs: document.querySelectorAll(".job[data-thread]").length,
-        rate: (document.getElementById("stream-rate") || {}).textContent || "",
+        rate: (document.querySelector('#config-line [data-top-stat="projects"] .ts-text') || {}).textContent || "",
         wraps: Object.entries(window.__perf.summary().calls).map(([n, v]) => ({ n, calls: v.n, ms: Math.round(v.total * 10) / 10, max: Math.round(v.max * 100) / 100 })).sort((a, b) => b.ms - a.ms).slice(0, 8),
       }));
       report.paths.sse = {

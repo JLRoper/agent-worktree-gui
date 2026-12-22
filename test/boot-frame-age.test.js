@@ -47,27 +47,58 @@ function grabConst(src, name) {
   return found[0];
 }
 
-// THE PAGE, in a vm: the real $ from public/core/dom-format.js, one element to write into, and the shipped reader,
-// words and painter. `state` is the page's own literal, narrowed to what this line reads.
+// THE PAGE, in a vm: the real $ from public/core/dom-format.js, the real catalog, the shipped reader, words and
+// painter, and a bar made of the SAME slots the page carries - one per name, each with its own .ts-text. `state` is
+// the page's own literal, narrowed to what this line reads; the eleven facts' values are stubbed, because the
+// question here is where the frame's age is drawn, not what a project count says.
+const BAR_SLOTS = ["live", "running", "projects", "pool", "conversations", "rowWrites", "turns", "version", "cadence", "threads", "host"];
 function boardPage() {
-  const el = { textContent: "", title: "", dataset: {} };
+  const slots = new Map();
+  for (const name of BAR_SLOTS) {
+    const text = { textContent: "" };
+    slots.set(name, { dataset: { topStat: name }, hidden: false, title: "", textContent: "", querySelector: () => text, text });
+  }
+  const bar = { title: "", dataset: {}, querySelectorAll: () => [...slots.values()] };
+  const stamp = { textContent: "", title: "", hidden: true };
+  const els = new Map([
+    ["config-line", bar],
+    ["frame-stamp", stamp],
+  ]);
   const state = { frame: null, settings: {}, projects: new Map() };
+  const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   const ctx = {
     state,
     window: {},
-    document: { getElementById: (id) => (id === "config-line" ? el : null) },
+    localStorage: storage,
+    document: { getElementById: (id) => els.get(id) || null },
+    // The eleven facts' values, and the surfaces this file is not about.
+    topStatValues: () => ({
+      values: new Map(BAR_SLOTS.map((name) => [name, { text: `${name} value`, title: `${name} sentence` }])),
+      eps: null,
+    }),
+    conversations: () => [],
+    assistantSessionFor: () => false,
+    convLive: () => false,
+    paintStreamSpark: () => {},
+    paintPopSpark: () => {},
+    topStatsPopOpen: () => false,
+    paintTopStatsPopover: () => {},
   };
   vm.createContext(ctx);
   const source = [
     page("public/core/dom-format.js"),
+    page("public/core/top-stats.js"),
     grabConst(scaffold, "FRAME_MARKER_KEY"),
     grab(scaffold, "frameMarkerOf", "public/board-scaffold.js"),
     grab(scaffold, "frameStampOf", "public/board-scaffold.js"),
+    grab(app, "topStatsChoice", "public/app.js"),
+    "let topStatsRecord = null;",
     grab(app, "paintConfigLine", "public/app.js"),
+    grab(app, "paintTopStats", "public/app.js"),
     grab(app, "noteStreamFrame", "public/app.js"),
   ].join("\n");
   vm.runInContext(source, ctx);
-  return { el, state, ctx };
+  return { el: bar, stamp, slots, state, ctx };
 }
 
 const BODY = JSON.stringify({ generatedAt: "2026-12-20T20:29:18.000Z", projects: [] });
@@ -123,39 +154,50 @@ test("a cached frame reads its age as it is drawn now, never the age it was stam
   assert.deepEqual({ ...ctx.frameStampOf(null) }, { text: "", title: "" });
 });
 
-test("the header's own line draws the age, and the assembly replaces it there", () => {
-  const { el, state, ctx } = boardPage();
+test("the header's own bar draws the age, and the assembly replaces it there", () => {
+  const { el, stamp, slots, state, ctx } = boardPage();
   state.settings = { host: "127.0.0.1", version: "3.38.0", worktreeSeconds: 30, slowSeconds: 1200, threads: 8 };
   state.projects = new Map([["agent-worktree-gui", {}]]);
 
-  // A board with no marker: the line is exactly what it always was, and says nothing about a frame.
+  // A board with no marker: the bar paints the reader's three defaults and says nothing about a frame.
   ctx.paintConfigLine();
-  assert.equal(el.textContent, "v3.38.0 · 1 project(s) · cheap fields every 30s · verdict/PR every 1200s · 8 scan threads · 127.0.0.1");
-  assert.equal(el.title, "", "and carries no frame tooltip");
+  assert.equal(el.title, "", "no frame tooltip on a page that has not been handed one");
+  assert.equal(stamp.hidden, true, "and no age on the bar");
+  assert.equal(stamp.textContent, "", "not even an empty claim");
+  const visible = [...slots.values()].filter((s) => !s.hidden).map((s) => s.dataset.topStat);
+  assert.deepEqual(visible, ["live", "running", "projects"], "the bar draws the reader's three facts, not all eleven");
+  assert.equal(slots.get("projects").text.textContent, "projects value", "a visible slot is written by name");
 
-  // THE CACHED STATE, as the stream hands it: the marker is the frame's first key, and the line draws its age. The
+  // THE CACHED STATE, as the stream hands it: the marker is the frame's first key, and the bar draws its age. The
   // fixture's build time is 42 s ago, so the words are exact rather than a pattern.
   const recent = markCachedFrame(BODY, { at: new Date(Date.now() - 42_000).toISOString(), ageMs: 42_000 });
   ctx.noteStreamFrame(recent);
   assert.equal(state.frame.cached, true);
-  assert.match(el.textContent, /^v3\.38\.0 · 1 project\(s\) · .* · 127\.0\.0\.1 · board frame cached · built 42s ago$/);
-  assert.match(el.title, /the frame the last panel process assembled/, "the hover names the frame it is");
+  assert.equal(stamp.hidden, false, "a cached frame's age IS drawn");
+  assert.match(stamp.textContent, /^board frame cached \u00b7 built 4[12]s ago$/, "the age, measured now");
+  assert.match(el.title, /the frame the last panel process assembled/, "the staleness sentence is the bar's title");
   assert.match(el.title, /\d+s old/, "and carries the same age it drew");
+  // THE AGE IS NOT ONE OF THE ELEVEN. The bar is still drawing the reader's three facts, and the age is there beside
+  // them; the all-off case (every fact hidden, the age still drawn) is proved on the real page by
+  // tools/capture-top-stats.mjs, which can switch all eleven off.
+  assert.equal([...slots.values()].filter((s) => !s.hidden).length, 3, "three facts on the bar");
 
   // Age 42 s at the marker's stamp, so a later draw reads a later age: the words come from the build time, not from a
   // number the server computed once and the page froze.
   const at = Date.parse(AT);
-  assert.equal(ctx.frameStampOf({ cached: true, at: AT, ageMs: 0 }, at + 1_000).text, "board frame cached · built 1s ago", "one second on, the words move");
-  assert.equal(ctx.frameStampOf({ cached: true, at: AT, ageMs: 0 }, at + 61_000).text, "board frame cached · built 1m01s ago", "and a minute on, they move again");
+  assert.equal(ctx.frameStampOf({ cached: true, at: AT, ageMs: 0 }, at + 1_000).text, "board frame cached \u00b7 built 1s ago", "one second on, the words move");
+  assert.equal(ctx.frameStampOf({ cached: true, at: AT, ageMs: 0 }, at + 61_000).text, "board frame cached \u00b7 built 1m01s ago", "and a minute on, they move again");
 
-  // THE LIVE STATE: the frame this process assembled replaces the cached one, and the line says so where the age was.
+  // THE LIVE STATE: the frame this process assembled replaces the cached one, and the bar stops drawing an age. The
+  // assembly's own words live in the title, where the staleness sentence has always been.
+  state.settings = { host: "127.0.0.1", version: "3.38.0", worktreeSeconds: 30, slowSeconds: 1200, threads: 8 };
   ctx.noteStreamFrame(JSON.stringify({ type: "snapshot", delta: true, data: { generatedAt: AT } }));
   assert.equal(state.frame.cached, false);
-  assert.match(el.textContent, / · board frame assembled here$/);
-  assert.match(el.title, /assembled by this panel/);
+  assert.equal(stamp.hidden, true, "an assembled frame draws no age");
+  assert.match(el.title, /assembled by this panel/, "and the title says what replaced it");
 
-  // A later delta says the same thing: no second rebuild of a claim that has not moved, and no age back on the line.
-  const settled = el.textContent;
+  // A later delta says the same thing: no second rebuild of a claim that has not moved, and no age back on the bar.
+  const settled = [stamp.hidden, stamp.textContent, el.title].join("|");
   ctx.noteStreamFrame(JSON.stringify({ type: "snapshot", delta: true, data: { generatedAt: AT } }));
-  assert.equal(el.textContent, settled);
+  assert.equal([stamp.hidden, stamp.textContent, el.title].join("|"), settled);
 });

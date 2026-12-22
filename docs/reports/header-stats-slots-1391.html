@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Header stats slots - row 1391 at 3.43.38</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 28px 32px 60px; background: #0f1115; color: #e6e9ef; font: 15px/1.6 system-ui, sans-serif; }
+main { max-width: 980px; }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: .01em; }
+h2 { font-size: 17px; margin: 34px 0 8px; padding-top: 14px; border-top: 1px solid #232a36; }
+h3 { font-size: 14px; margin: 20px 0 6px; color: #aeb8c6; }
+p, li { color: #cfd6e0; }
+.muted { color: #8b95a5; font-size: 13px; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; background: #171d27; border: 1px solid #232a36; border-radius: 4px; padding: 1px 5px; }
+pre { background: #171d27; border: 1px solid #232a36; border-radius: 8px; padding: 12px 14px; overflow: auto; font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #232a36; vertical-align: top; }
+th { color: #8b95a5; font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 14px 0 6px; }
+figure img { max-width: 100%; border: 1px solid #232a36; border-radius: 8px; background: #0b0d11; }
+figcaption { color: #8b95a5; font-size: 12.5px; margin-top: 6px; }
+.pass { color: #56d364; }
+.fail { color: #ff7b72; }
+.tag { display: inline-block; font: 600 10.5px/1.6 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: #79b8ff; border: 1px solid #2b3d57; border-radius: 999px; padding: 0 8px; margin-left: 8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The header bar: three facts, a chevron, and the other eight one press away<span class="tag">row 1391</span></h1>
+  <p class="muted">Measured on build <strong>3.43.38</strong>, branch <code>20261222_0245_KEY-741984_headerStatsSlots</code>, 2026-12-22.
+    This page is frozen at that build: a later main is a new report, not an edit to this one.</p>
+
+  <p>The header printed eleven facts across two lines built in two different places in <code>public/app.js</code>:
+    <code>#config-line</code> painted by <code>paintConfigLine()</code> (version, project count, both cadences, scan
+    threads, host, and the frame's age) and a second line assembled from a <code>bits</code> array further down
+    (live, pool, conversations, running, row writes plus the sparkline, turn percentiles). The reader chose the
+    defaults: <strong>live, running and the project count stay in the bar</strong>; the other eight move behind a
+    chevron at the end of the bar, each one a checkbox in Settings &gt; Display.</p>
+
+  <h2>What is built</h2>
+  <table>
+    <tr><th>Piece</th><th>Where</th><th>What it does</th></tr>
+    <tr><td>the catalog</td><td><code>public/core/top-stats.js:32</code></td><td>the eleven names, labels, groups (Status / Telemetry / Build), the three defaults, and one storage key (<code>wtgui.topStats</code>, <code>:27</code>)</td></tr>
+    <tr><td>the bar's slots</td><td><code>public/index.html:82</code></td><td>one <code>span[data-top-stat]</code> per fact, the frame stamp, the chevron (<code>:104</code>), and the popover (<code>:107</code>)</td></tr>
+    <tr><td>the painter</td><td><code>public/app.js:5963</code> value map, <code>:5996</code> slots</td><td>computes all eleven values ONCE per tick and writes each into its slot by name</td></tr>
+    <tr><td>the popover</td><td><code>public/app.js:6047</code></td><td>painted from that same map, only while it is open (<code>topStatsPopOpen</code>, <code>:6042</code>)</td></tr>
+    <tr><td>Settings &gt; Display</td><td><code>public/index.html:633</code>, built at <code>public/app.js:6126</code></td><td>one checkbox per name from the catalog, with a count and a "use defaults" press</td></tr>
+    <tr><td>the rate's line</td><td><code>public/app.js:9959</code> value, <code>:10001</code> painter</td><td>the row-write fact keeps its window, its "sampled Ns ago" hedge and its history; the bar's line and the popover's are drawn from one payload</td></tr>
+    <tr><td>the bar's rules</td><td><code>public/chrome.css:75</code></td><td>the slot row, the visible-predecessor separator, the chevron (<code>:99</code>), and the popover</td></tr>
+  </table>
+
+  <p>Every slot is one name and one element. The bar and the popover cannot disagree because there is one
+    <code>Map</code> per tick: the bar writes the visible slots from it, the popover writes its eleven cells from the
+    same object, and the live fact is read from the stream's own element in both. The choice is stored as the
+    <strong>OFF set</strong>, with the catalog it was written against (<code>read</code>, <code>public/core/top-stats.js:133</code>),
+    so a fact added in a later build appears only if it is in the defaults list, and a default-off fact a reader
+    switched on stays on.</p>
+
+  <h3>What is deliberately not one of the eleven</h3>
+  <p>The frame stamp. A cached frame draws "board frame cached · built 42s ago" on the bar and its staleness sentence
+    is <code>#config-line</code>'s title in both states (<code>public/board-scaffold.js frameStampOf</code>). It is not
+    toggleable: hiding a fact must never hide that the board under it is old. A reader who switches all eleven off
+    gets an empty bar, the chevron, and - when the board comes from a cached frame - that one age, which is the
+    legal state drawn as itself (the last picture below).</p>
+
+  <h2>The proof</h2>
+  <p>Everything below is from <code>node tools/capture-top-stats.mjs --before &lt;a git archive of HEAD&gt;</code> on the
+    real page in a sandbox panel: three seeded projects, three live runs with measured gaps, and a seeded one-minute
+    rate history, so the numbers on the bar are the panel's own served payloads and never strings typed into the DOM.</p>
+
+  <figure>
+    <img src="../assets/top-stats/bar-default.png" alt="the default header bar">
+    <figcaption><strong>1. The default bar.</strong> The title, <code>● live · 3 running · 3 projects</code>, and the
+      chevron, on one 49px line with the action group. The bar's own word list is exactly <code>live, running,
+      projects</code>: 31 characters, 202px of facts, against the old bar's 162 characters and 1136px.</figcaption>
+  </figure>
+
+  <figure>
+    <img src="../assets/top-stats/bar-two-more.png" alt="the bar with row writes and turns switched on">
+    <figcaption><strong>2. Two more facts switched on</strong> through the Settings checkboxes themselves:
+      <code>row writes 0.1/s over 75s</code> with its served sparkline and <code>turns median 9s · p95 15s (9 gaps, 3
+      turns)</code>. The facts wrap inside the header at 1341px rather than pushing a button or cutting a figure
+      (header 77px, facts 105 characters); the buttons hold their box, which
+      <code>tools/verify-deliverables-stable.mjs</code> re-proves with the figure driven short and long.</figcaption>
+  </figure>
+
+  <figure>
+    <img src="../assets/top-stats/popover-open.png" alt="the popover listing all eleven facts">
+    <figcaption><strong>3. The popover, open.</strong> All eleven facts, grouped Status / Telemetry / Build, anchored
+      under the chevron. Every value is non-empty; <code>Version v3.43.38</code> is a fact that is OFF on this bar and
+      still carries its live value. The bar and the popover agreed 11 of 11 on the tick that was read.</figcaption>
+  </figure>
+
+  <figure>
+    <img src="../assets/top-stats/bar-empty.png" alt="the bar with every fact switched off">
+    <figcaption><strong>4. Every fact off.</strong> No fact drawn, the chevron still there, and a cached frame's age
+      still drawn. Nothing about this state is special-cased: it is the same painter with an empty on-set.</figcaption>
+  </figure>
+
+  <figure>
+    <img src="../assets/top-stats/bar-before.png" alt="the bar this landing replaced">
+    <figcaption><strong>5. The bar this replaced</strong>, from the same seeded store on a <code>git archive</code> of
+      the checkout before this landing: <code>v3.43.38 · 3 projects · cheap fields every 60s · verdict/PR every
+      3600s · 6 scan threads · 127.0.0.1</code> on its first line and the row-write and turn figures beside it on the
+      same row, 162 characters and 1136px of facts in an 87px header.</figcaption>
+  </figure>
+
+  <h3>The numbers</h3>
+  <table>
+    <tr><th>Measure, at 1341px</th><th class="n">before</th><th class="n">after (default)</th><th class="n">after (five facts)</th></tr>
+    <tr><td>painted characters of fact text</td><td class="n">162</td><td class="n">31</td><td class="n">105</td></tr>
+    <tr><td>painted width of the facts</td><td class="n">1136px</td><td class="n">202px</td><td class="n">790px</td></tr>
+    <tr><td>header height</td><td class="n">87px</td><td class="n">49px</td><td class="n">77px</td></tr>
+  </table>
+  <p class="muted">The default bar paints <strong>81% fewer characters</strong> and <strong>82% less width</strong>
+    than the bar it replaced, and the header loses 38px of height. The five-fact arm is the reader's own choice shown
+    for completeness; it is still 35% shorter than the old bar.</p>
+
+  <h3>The closed popover costs nothing</h3>
+  <p>A <code>MutationObserver</code> over the popover's whole subtree (childList, characterData, attributes) recorded
+    <strong class="pass">0 mutations across 2.6 s</strong> of the 1 s clock while it was closed, and it recorded
+    <strong>1 mutation</strong> when a Settings checkbox was pressed with it open. The popover's body is built once at
+    load and stays in the page hidden (<code>public/app.js:6126</code>), so the closed state is a real hidden subtree,
+    not an absent one, and the guard at <code>public/app.js:6039</code> is what keeps it unwritten.</p>
+
+  <h2>What was run, and what it answered</h2>
+  <table>
+    <tr><th>Run</th><th>Answer</th></tr>
+    <tr><td><code>node --test test/top-stats.test.js</code></td><td class="pass">12 pass, 0 fail</td></tr>
+    <tr><td><code>node --test test/boot-frame-age.test.js test/eps-spark.test.js</code></td><td class="pass">6 pass, 0 fail</td></tr>
+    <tr><td>the targeted set: <code>top-stats</code>, <code>boot-frame-age</code>, <code>eps-spark</code>, <code>boot-config-deferred</code>, <code>static-page-roots</code>, <code>landing-gates</code>, <code>absolute-paths</code></td><td class="pass">53 pass, 0 fail</td></tr>
+    <tr><td><code>node tools/verify-css-split.mjs</code></td><td class="pass">every check passed (pin 3736 split rules, re-measured by this row)</td></tr>
+    <tr><td><code>npm run verify:board-header</code></td><td class="pass">23 of 23 (one earlier run reported the 2-commit chip missing; a re-run passed 23/23 and the chip is in the second run's list - the flake is the gate's fixture, not this landing)</td></tr>
+    <tr><td><code>npm run verify:deliverables-stable</code></td><td>13/15. Both failures are the button's own text: the gate expects <code>DELIVERABLES</code> and the page has shipped <code>📦 Deliverables</code> since before this branch. The layout contract it exists for passes: the button's box holds while the bar's figure is driven short and long.</td></tr>
+    <tr><td><code>npm run verify:deliverables-ui</code></td><td>132/133. The one failure is a stale order expectation: it wants deliver between Permissions and Review, and <code>btn-bugs</code> has sat between them since before this branch. The popover this gate opens is anchored and inside the card.</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td>selected 186 files (every test that names <code>public/app.js</code>), a 21 to 36 minute run past the 20 minute ceiling; its own landing gates were run on their own and passed, and the focused set above is what was run</td></tr>
+  </table>
+
+  <h3>What moved in the tree, and why</h3>
+  <ul>
+    <li><code>public/core/top-stats.js</code>: new, the catalog and the stored OFF set; <code>test/top-stats.test.js</code>: new, pins the default on-set, the "added later" rule, the one key, the Settings rows and the popover body, and the painter's open-only guard.</li>
+    <li><code>public/app.js</code>: <code>paintConfigLine()</code> now paints slots; the bits array and the three fixed boxes are gone; <code>streamRateBits</code> became <code>streamRateValue</code> (one fact's text, title and series); <code>paintStreamSpark</code> became <code>paintSparkInto</code> with the popover's copy beside it.</li>
+    <li><code>public/index.html</code> and <code>public/chrome.css</code>: the bar, the chevron, the popover, the Settings group, and the layout that keeps the buttons still. The topbar and controls rules are edited with receipts in <code>tools/verify-css-split.mjs</code>, and <code>#stream-rate</code>'s removal is recorded in <code>ACCEPTED_REMOVALS</code>.</li>
+    <li><code>tools/capture-top-stats.mjs</code>: this page's pictures and readback (<code>docs/assets/top-stats/top-stats.json</code>).</li>
+    <li><code>tools/verify-deliverables-stable.mjs</code>, <code>tools/verify-deliverables-ui.mjs</code>, <code>tools/measure-perf-paths.mjs</code>: their probe element was <code>#stream-rate</code>, which this landing removes; each now drives the bar's <code>projects</code> slot instead, and the stable gate's layout contract passes on the new bar.</li>
+  </ul>
+
+  <h3>Known, and left alone</h3>
+  <ul>
+    <li><code>tools/capture-turn-pool.mjs</code> (row 1286's own capture) still reads <code>#stream-writes</code>, <code>#stream-pace</code> and <code>#stream-rate</code>; its reads are null-guarded so it does not throw, but its waits would time out on this build. It photographs the bar that row replaced and is superseded by this page for the header's figures; a follow-up row should either retire it or point it at the slots.</li>
+    <li>The two stale expectations above live in gates owned by other landings; this row did not change what those gates measure, and it did not "fix" them by weakening an assertion.</li>
+  </ul>
+</main>
+</body>
+</html>

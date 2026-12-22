@@ -5931,25 +5931,238 @@ function watchBoardWidth() {
 }
 watchBoardWidth();
 
-// Header summary. The project count is the live one — what the table is actually showing — not
-// the configured fallback list the server reports before discovery has run.
+// Header summary, as ONE line of NAMED slots (queue row 1391). Every fact the header prints has a name and one
+// span[data-top-stat] of its own; the painters below write a value into the slot's name, never into a string of
+// concatenated bits. Two things follow, and they are the point of the row: the bar and the chevron's popover read
+// the SAME map on the SAME tick, so a number cannot be fresh in one and stale in the other; and which facts are
+// drawn at all is the reader's own choice, one checkbox per name in Settings > Display (public/core/top-stats.js
+// owns the names, the groups and the stored choice).
+//
+// WHAT IS NOT ONE OF THE ELEVEN. The frame stamp is the bar's own freshness, not a toggleable fact: a cached frame
+// draws its age (and stays drawn even when every stat is off), because hiding a stat must never hide that the board
+// under it is old. Its staleness sentence lives on #config-line's title in BOTH states, which is where it has always
+// been. The assembled frame's own words stay in that title rather than in the bar, so a reader who has turned every
+// stat off really does get an empty bar and the chevron - a legal state, drawn as itself.
+let topStatsRecord = null;
+
+function topStatsChoice() {
+  if (!topStatsRecord) {
+    topStatsRecord = typeof wtTopStats === "object" && wtTopStats ? wtTopStats.read(localStorage) : null;
+  }
+  return topStatsRecord;
+}
+
+function topStatOn(name) {
+  const record = topStatsChoice();
+  if (record && wtTopStats) return wtTopStats.on(name, record);
+  return wtTopStats ? wtTopStats.defaultOn(name) : true;
+}
+
+// The eleven facts' words for THIS tick, computed once and handed to both surfaces. Each entry carries the value and
+// the sentence its hover says, so the number and the switch that hides it can never describe different facts.
+function topStatValues() {
+  const cfg = state.settings || {};
+  const values = new Map();
+  const set = (name, text, title) => values.set(name, { text: String(text), title: title || (wtTopStats ? wtTopStats.title(name) : "") });
+  const liveEl = $("stream-state");
+  set("live", liveEl ? liveEl.textContent : "\u2014");
+  // The assistant seat is a conversation but not a board agent: the float says "thinking" for it, and counting it
+  // here read as a phantom agent while the Agents panel said there were none.
+  const convs = conversations().filter((c) => !assistantSessionFor(c.thread));
+  const running = convs.filter(convLive).length;
+  const n = state.projects.size || (Array.isArray(cfg.projects) ? cfg.projects.length : 0);
+  set("running", `${running} running`);
+  set("projects", `${n} project${n === 1 ? "" : "s"}`);
+  set("pool", state.pool ? `pool ${state.pool.inFlight}/${cfg.threads || "?"}` : "pool: no reading yet");
+  set("conversations", `${convs.length} conversation${convs.length === 1 ? "" : "s"}`);
+  const write = streamRateValue();
+  set("rowWrites", write.text, write.title);
+  set("turns", turnPoolText(state.turnLatencyPool), turnPoolTitle(state.turnLatencyPool));
+  set("version", cfg.version ? `v${cfg.version}` : "version unknown");
+  const scope = cfg.scanMode === "visible" ? " \u00b7 refresh on screen only" : "";
+  set("cadence", `cheap fields every ${cfg.worktreeSeconds}s \u00b7 verdict/PR every ${cfg.slowSeconds}s${scope}`);
+  set("threads", `${cfg.threads} scan threads`);
+  set("host", String(cfg.host));
+  return { values, eps: write.eps };
+}
+
+// THE BAR. The project count is the live one - what the table is actually showing - not the configured fallback
+// list the server reports before discovery has run. Every visible slot is separated from the one before it by a dot
+// drawn in CSS, so a hidden slot can never leave a stray separator behind.
 function paintConfigLine() {
+  paintTopStats();
+}
+
+function paintTopStats() {
+  const el = $("config-line");
+  if (!el) return;
+  // THE FRAME THE BOARD IS DRAWN FROM (queue row 1326): the words and the tooltip are frameStampOf's
+  // (public/board-scaffold.js), so the bar cannot invent a freshness claim of its own. The age is drawn whenever the
+  // frame is a CACHED one; the sentence is the bar's title in both states.
+  const frame = frameStampOf(state.frame);
+  if (el.title !== (frame.title || "")) el.title = frame.title || "";
+  el.dataset.frameStamp = frame.text;
+  const stamp = $("frame-stamp");
+  if (stamp) {
+    const show = Boolean(state.frame && state.frame.cached === true && frame.text);
+    const text = show ? frame.text : "";
+    if (stamp.textContent !== text) stamp.textContent = text;
+    if (stamp.hidden === show) stamp.hidden = !show;
+    const stampTitle = frame.title || "";
+    if (stamp.title !== stampTitle) stamp.title = stampTitle;
+  }
   const cfg = state.settings || {};
   if (cfg.host === undefined) return;
-  const n = state.projects.size || (Array.isArray(cfg.projects) ? cfg.projects.length : 0);
-  const scope = cfg.scanMode === "visible" ? " · refresh on screen only" : "";
-  // THE FRAME THE BOARD IS DRAWN FROM (queue row 1326), in this line because this is the sentence the board already
-  // writes about itself: which build it is, how often it reads, and where its links go. A cached boot frame is the
-  // same words plus its age, so a board one second old can no longer look identical to one an hour old; and when the
-  // assembly replaces it the segment says that instead, rather than dropping a number that has quietly gone to zero.
-  // The words and the tooltip are frameStampOf's (public/board-scaffold.js), so they are one shape in both states.
-  const frame = frameStampOf(state.frame);
-  const el = $("config-line");
-  el.textContent = `${cfg.version ? `v${cfg.version} · ` : ""}${n} project(s) · cheap fields every ${cfg.worktreeSeconds}s · verdict/PR every ${cfg.slowSeconds}s · ${cfg.threads} scan threads · ${cfg.host}${scope}${frame.text ? ` · ${frame.text}` : ""}`;
-  el.title = frame.title || "";
-  // What the frame segment said, so the one-second clock below repaints this line only when its age moved.
-  el.dataset.frameStamp = frame.text;
+  const { values, eps } = topStatValues();
+  const record = topStatsChoice();
+  const onSet = new Set(record && wtTopStats ? wtTopStats.onNames(record) : [...values.keys()]);
+  for (const slot of el.querySelectorAll("[data-top-stat]")) {
+    const name = slot.dataset.topStat;
+    const v = values.get(name);
+    if (!v) continue;
+    const hidden = !onSet.has(name);
+    if (slot.hidden !== hidden) slot.hidden = hidden;
+    if (slot.title !== v.title) slot.title = v.title;
+    // A HIDDEN SLOT IS NOT REWRITTEN. Its words are not on screen, and the popover reads the map rather than the DOM,
+    // so a bar with eight facts off pays eight attribute compares a second instead of eight text writes.
+    if (hidden) continue;
+    // THE LIVE SLOT HAS ONE WRITER and it is the stream itself (public/core/sse.js setStream), which is why it has
+    // no .ts-text child to write into: this painter only says whether it is drawn.
+    if (name === "live") continue;
+    const text = slot.querySelector(".ts-text");
+    if (text && text.textContent !== v.text) text.textContent = v.text;
+  }
+  paintStreamSpark(eps);
+  // THE POPOVER IS PAINTED ONLY WHILE IT IS OPEN (queue row 1391). A hidden popover repainted once a second is the
+  // regression the row names, so the guard is here rather than inside the popover painter: a closed bar pays one
+  // truth test and nothing else, and a number in the popover is still never more than a tick behind the bar's.
+  if (topStatsPopOpen()) paintTopStatsPopover({ values, eps }, onSet);
 }
+
+function topStatsPopOpen() {
+  const pop = $("top-stats-pop");
+  return Boolean(pop && !pop.hidden);
+}
+
+function paintTopStatsPopover({ values, eps }, onSet) {
+  const pop = $("top-stats-pop");
+  if (!pop) return;
+  const liveEl = $("stream-state");
+  for (const [name, v] of values) {
+    const cell = pop.querySelector(`[data-top-stat-pop="${name}"]`);
+    if (!cell) continue;
+    // The live fact's own element carries the stream's glyph ("● live"); the popover's label already says Live, so the
+    // value is the state word itself.
+    const text = name === "live" && liveEl ? liveEl.textContent.replace(/^\u25cf\s*/, "") : v.text;
+    if (cell.textContent !== text) cell.textContent = text;
+    const row = cell.closest ? cell.closest(".ts-row") : null;
+    if (row) {
+      if (row.title !== v.title) row.title = v.title;
+      const off = !onSet.has(name);
+      if (row.classList.contains("is-off") !== off) row.classList.toggle("is-off", off);
+    }
+  }
+  paintPopSpark(eps);
+}
+
+function placeTopStatsPopover() {
+  const pop = $("top-stats-pop");
+  const btn = $("top-stats-more");
+  if (!pop || !btn || pop.hidden) return;
+  const r = btn.getBoundingClientRect();
+  const right = Math.max(8, window.innerWidth - r.right);
+  pop.style.right = `${Math.round(right)}px`;
+  pop.style.top = `${Math.round(r.bottom + 6)}px`;
+}
+
+function setTopStatsPopOpen(open) {
+  const pop = $("top-stats-pop");
+  const btn = $("top-stats-more");
+  if (!pop || !btn) return;
+  if (pop.hidden !== open) return;
+  pop.hidden = !open;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  btn.classList.toggle("is-open", open);
+  if (!open) return;
+  // The press is answered on the tick it happens: the popover is filled from the same map the bar just drew, so the
+  // first read of it can never be a frame behind.
+  placeTopStatsPopover();
+  const cfg = state.settings || {};
+  if (cfg.host === undefined) return;
+  const record = topStatsChoice();
+  const onSet = new Set(record && wtTopStats ? wtTopStats.onNames(record) : wtTopStats.NAMES);
+  paintTopStatsPopover(topStatValues(), onSet);
+}
+
+// The header is sticky, so a scroll never moves the chevron; a resize does, and an open popover is re-placed rather
+// than left pointing at a corner it no longer sits under.
+window.addEventListener("resize", placeTopStatsPopover);
+
+// One checkbox per name, built from the catalog so the settings group cannot list a different eleven from the bar.
+function paintTopStatsSettings() {
+  const host = $("top-stats-settings");
+  if (!host || typeof wtTopStats !== "object" || !wtTopStats) return;
+  let shown = 0;
+  for (const box of host.querySelectorAll("[data-top-stat-setting]")) {
+    const on = topStatOn(box.dataset.topStatSetting);
+    if (box.checked !== on) box.checked = on;
+    if (on) shown += 1;
+  }
+  const count = $("top-stats-count");
+  if (count) count.textContent = `${shown} of ${wtTopStats.NAMES.length} shown`;
+}
+
+function setTopStat(name, on) {
+  if (typeof wtTopStats !== "object" || !wtTopStats) return;
+  const record = topStatsChoice() || wtTopStats.defaults();
+  const names = new Set(wtTopStats.onNames(record));
+  if (on) names.add(name);
+  else names.delete(name);
+  topStatsRecord = wtTopStats.write(localStorage, [...names]);
+  paintTopStatsSettings();
+  paintTopStats();
+}
+
+function buildTopStatsSettings() {
+  const host = $("top-stats-settings");
+  if (!host || typeof wtTopStats !== "object" || !wtTopStats) return;
+  host.innerHTML = wtTopStats.settingsRowsHtml();
+  const pop = $("top-stats-pop");
+  // The popover's body is built ONCE, at load, and stays in the page hidden: that is what lets the closed state be
+  // proved to write nothing (a body created on the press would make "no mutations while closed" trivially true).
+  if (pop) pop.innerHTML = wtTopStats.popoverHtml();
+  for (const box of host.querySelectorAll("[data-top-stat-setting]")) {
+    box.addEventListener("change", (e) => setTopStat(e.target.dataset.topStatSetting, Boolean(e.target.checked)));
+  }
+  $("top-stats-reset")?.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(wtTopStats.KEY);
+    } catch {
+      /* a browser that refuses storage still gets the defaults for this page */
+    }
+    topStatsRecord = wtTopStats.defaults();
+    paintTopStatsSettings();
+    paintTopStats();
+  });
+  paintTopStatsSettings();
+}
+buildTopStatsSettings();
+
+$("top-stats-more")?.addEventListener("click", () => setTopStatsPopOpen(!topStatsPopOpen()));
+document.addEventListener("click", (e) => {
+  if (!topStatsPopOpen()) return;
+  const t = e.target;
+  // `closest` is on an Element, and a text node has none: the target of a press inside a slot is often text.
+  if (t && t.closest && (t.closest("#top-stats-pop") || t.closest("#top-stats-more"))) return;
+  setTopStatsPopOpen(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !topStatsPopOpen()) return;
+  setTopStatsPopOpen(false);
+  // The press that opened it is where the caret goes back, the same contract the header's other popovers keep.
+  $("top-stats-more")?.focus?.();
+});
+
 
 // THE GENERAL TAB'S CADENCE SENTENCE, the two numbers in index.html's #f-worktree and #f-slow, out of the same
 // settings record that paints the header's line (queue row 1353). On a first load the record arrives on the board
@@ -9743,28 +9956,32 @@ function turnPoolTitle(pool) {
   );
 }
 
-// The number and its window, pushed onto the header's bits. Returns the series so the caller can paint the line.
-function streamRateBits(bits) {
+// The row-write rate: the number and its window, as ONE fact (queue row 1391 made this a named slot instead of a
+// string pushed onto a bits array). Returns the value, the sentence its hover says, and the series the caller draws
+// so the bar and the popover's copy are painted from ONE payload.
+function streamRateValue() {
   const stats = state.stats || null;
   const eps = stats && stats.eps ? stats.eps : null;
   if (eps && eps.current) {
     const cur = eps.current;
     const seconds = Math.max(0, Number(cur.seconds) || 0);
     const age = Math.max(0, (Date.now() - Date.parse(cur.at)) / 1000);
-    // A number older than its own window is not "current": say when it was sampled, never pass it off as now.
+    // A number older than its own window is not "current": say when it was sampled, never pass it off as now. THE
+    // HEDGE TRAVELS WITH THE NUMBER, which is why it is part of this fact's text: turning the fact off hides the
+    // number, never the fact that it was old - the popover still carries the same sentence while it is off.
     const stale = age > Math.max(90, seconds + 30);
     // THE CHIP SAYS WHAT IT COUNTS (queue row 1286). It used to read "0.1/s over 75s" beside a count of events, and a
     // reader took it for model throughput; it counts store.stats.rowEvents (lib/eps-ring.js) - the panel writing its
     // own rows. The two words travel WITH the number, so no hover is needed to know which figure this is.
     let text = `row writes ${Number(cur.eps).toFixed(1)}/s over ${Math.round(seconds)}s`;
-    if (stale) text += ` · sampled ${fmtDur(age * 1000)} ago`;
-    bits.push(text);
-    return eps;
+    if (stale) text += ` \u00b7 sampled ${fmtDur(age * 1000)} ago`;
+    return { text, title: epsRateTitle(eps), eps };
   }
-  if (eps) bits.push(`no row-write rate yet (first ${Math.round(Number(eps.intervalSeconds) || 60)}s sample pending)`);
-  else if (state.lastEventAt) bits.push("no row-write rate from this panel");
-  else bits.push("no changes yet");
-  return eps;
+  let text;
+  if (eps) text = `no row-write rate yet (first ${Math.round(Number(eps.intervalSeconds) || 60)}s sample pending)`;
+  else if (state.lastEventAt) text = "no row-write rate from this panel";
+  else text = "no changes yet";
+  return { text, title: eps ? epsRateTitle(eps) : text, eps };
 }
 
 // The line. One stroke per unbroken stretch: a sample that owns a gap (the panel was down before it) starts a new
@@ -9781,13 +9998,15 @@ function showSpark(svg, on) {
   else svg.setAttribute("hidden", "");
 }
 
-function paintStreamSpark(eps) {
-  const svg = $("stream-spark");
+// One painter for both copies of the line (queue row 1391): the bar's slot and, while the popover is open, the
+// popover's row-write row. They are drawn from the same served series and guarded by their own key, so neither is
+// rebuilt on the one-second clock and a closed popover is never touched at all.
+function paintSparkInto(svg, eps, keyName) {
   if (!svg) return;
   const key = eps && eps.current ? `${eps.samples.length}#${eps.current.at}` : "none";
   const enough = Boolean(eps && eps.samples && eps.samples.length >= 2);
-  if (key === state.streamSparkKey) return;
-  state.streamSparkKey = key;
+  if (key === state[keyName]) return;
+  state[keyName] = key;
   for (const node of [...svg.children]) node.remove();
   if (!enough) {
     showSpark(svg, false);
@@ -9826,6 +10045,16 @@ function paintStreamSpark(eps) {
   title.textContent = epsSparkTitle(eps);
   svg.appendChild(title);
   showSpark(svg, true);
+}
+
+function paintStreamSpark(eps) {
+  paintSparkInto($("stream-spark"), eps, "streamSparkKey");
+}
+
+// The popover's copy. Its element exists only after the popover's body is built, and it is painted when the popover
+// is open (paintTopStatsPopover), never while it is closed.
+function paintPopSpark(eps) {
+  paintSparkInto($("pop-spark"), eps, "popSparkKey");
 }
 
 // ---- end the rate's history
@@ -9894,44 +10123,11 @@ function paintSecondHand() {
       if (txt.textContent !== next) txt.textContent = next;
     }
   }
-  const bits = [];
-  if (state.pool) bits.push(`pool ${state.pool.inFlight}/${state.settings.threads || "?"}`);
-  if (state.jobs.size) {
-    // The assistant is a conversation but not a board agent: the float says "thinking" for it, and counting
-    // it here read as a phantom agent while the Agents panel said there were none.
-    const convs = conversations().filter((c) => !assistantSessionFor(c.thread));
-    const running = convs.filter(convLive).length;
-    if (convs.length) bits.push(`${convs.length} conversation${convs.length === 1 ? "" : "s"}${running ? ` · ${running} running` : ""}`);
-  }
-  // THE TWO FIGURES, EACH IN ITS OWN WORDS (queue row 1286). The context line (the pool and the conversations) keeps
-  // the flexible box and ellipsizes when the header is narrow; the two NUMBERS get fixed boxes of their own, so a
-  // crowded bar can never cut the figure a reader came for. Neither is computed here: the row-write rate is the
-  // panel's served series and the turn figures are the pool it served with the jobs.
-  const rateEl = $("stream-rate");
-  rateEl.textContent = bits.join(" · ");
-  // Hovering the context line shows the whole of it when it is cut, and claims nothing about the numbers beside it.
-  rateEl.title = bits.join(" · ");
-  const writeBits = [];
-  const eps = streamRateBits(writeBits);
-  const writesEl = $("stream-writes");
-  if (writesEl) {
-    writesEl.textContent = writeBits.join(" · ");
-    writesEl.title = eps ? epsRateTitle(eps) : writesEl.textContent;
-  }
-  const paceEl = $("stream-pace");
-  if (paceEl) {
-    paceEl.textContent = turnPoolText(state.turnLatencyPool);
-    paceEl.title = turnPoolTitle(state.turnLatencyPool);
-  }
-  // THE FRAME'S AGE IS THE ONE FIGURE ON THIS BAR THAT HAS TO MOVE WITHOUT AN EVENT (queue row 1326): nothing arrives
-  // to say another second passed, and a cached frame's age that froze at what the boot measured would be the same
-  // lie in a slower shape. Only while a frame stamp is drawn, and only when its words moved, so a board with no frame
-  // marker pays one function call and a board whose assembly has landed repaints nothing.
-  if (state.frame) {
-    const frameEl = $("config-line");
-    if (frameEl && frameStampOf(state.frame).text !== (frameEl.dataset.frameStamp || "")) paintConfigLine();
-  }
-  paintStreamSpark(eps);
+  // THE BAR IS PAINTED FROM THE SLOTS, ON THIS ONE TICK (queue row 1391). Both header lines used to be assembled here
+  // as strings - a bits array for the context line and two more painters beside it - and that is what let the same
+  // number read differently in two places. Now one map is computed and written into the named slots by
+  // paintTopStats(), and the popover, when it is open, is written from that same map on this same tick.
+  paintTopStats();
 }
 
 function tickAntiEntropy() {

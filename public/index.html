@@ -71,28 +71,45 @@
     <div class="brand">
       <span class="dot" id="health"></span>
       <h1 id="title-settings" title="click for settings (fonts)">Worktree Agent Monitor</h1>
-      <span class="sub" id="config-line">connecting…</span>
+      <!-- THE HEADER BAR, ONE SLOT PER FACT (queue row 1391). live, running and the project count are on for a
+           browser that has never set them; the other eight are behind the chevron at the end of the bar, and every
+           one of the eleven is a checkbox in Settings > Display. Each fact is a span[data-top-stat="<name>"], and
+           public/app.js writes a value INTO the slot by name instead of building a sentence: the popover behind the
+           chevron lists the same eleven names and is painted from the same per-tick map, so the bar and the popover
+           cannot disagree. The names, their order, their groups and the stored OFF set live in
+           public/core/top-stats.js. A reader who turns all eleven off gets an empty bar and the chevron - a legal
+           state, drawn as itself. -->
+      <div class="sub top-stats" id="config-line" role="group" aria-label="header bar">
+        <!-- The eleven facts and the frame stamp live in their own row, so the row is what clips at a narrow width: the
+             chevron beside it and the popover it opens must never be the part that gets cut. -->
+        <span class="top-stats-slots">
+          <span class="top-stat" data-top-stat="live" id="stream-state">—</span>
+          <span class="top-stat" data-top-stat="running"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="projects"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="pool"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="conversations"><span class="ts-text"></span></span>
+          <!-- The row-write rate's own history rides INSIDE its slot: if the fact is off the line goes with it, and
+               the popover's row draws the same rings while it is open. -->
+          <span class="top-stat" data-top-stat="rowWrites"><span class="ts-text"></span><svg id="stream-spark" class="stream-spark" viewBox="0 0 96 14" width="96" height="14" aria-hidden="true" focusable="false" hidden></svg></span>
+          <span class="top-stat" data-top-stat="turns"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="version"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="cadence"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="threads"><span class="ts-text"></span></span>
+          <span class="top-stat" data-top-stat="host"><span class="ts-text"></span></span>
+          <!-- THE BOARD'S OWN FRESHNESS, not one of the eleven. A cached frame draws its age here even when every stat
+               is off, because hiding a stat must never hide that the board under it is old; the staleness SENTENCE is
+               #config-line's title in both states (frameStampOf, public/board-scaffold.js). -->
+          <span class="top-stats-frame" id="frame-stamp" hidden></span>
+        </span>
+        <button type="button" id="top-stats-more" class="top-stats-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="top-stats-pop" title="Every header fact, live - the ones the bar is drawing and the ones it is not, grouped Status / Telemetry / Build. Turn any of them on or off in Settings &gt; Display &gt; Header bar."><svg class="ts-chevron" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" focusable="false"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <!-- Built by public/app.js from core/top-stats.js popoverHtml(): the same eleven names, always all of them,
+             each with its live value. Painted only while it is open. -->
+        <div class="top-stats-pop" id="top-stats-pop" role="dialog" aria-label="header bar facts" hidden></div>
+      </div>
     </div>
     <div class="controls">
-      <span class="meta" id="stream-state">—</span>
-      <span class="meta" id="stream-rate"></span>
-      <!-- THE NUMBER THAT IS THE PANEL'S OWN (queue row 1286): the row-write rate, said in those words IN the chip.
-           It counts store.stats.rowEvents - this panel scanning and rewriting its own rows - and a reader used to take
-           the bare "0.1/s" for model throughput. Fixed box, no flex growth: a crowded bar ellipsizes the context line
-           beside it rather than cutting this figure, and the hover carries the window, the since-boot total and the
-           sentence that says what it counts. Painted by public/app.js. -->
-      <span class="meta" id="stream-writes"></span>
-      <!-- THE RATE'S HISTORY (queue row 1227): the served events-per-second series drawn as a short line beside the
-           number it belongs to, so a dip is a shape rather than an argument. public/app.js paints it from
-           /api/state stats.eps; a break in the line is a stretch the panel did not measure (it was down), and the
-           tooltip names the window, the sample count and that stretch. Hidden until the panel has two samples: one
-           point is not a shape. -->
-      <svg id="stream-spark" class="stream-spark" viewBox="0 0 96 14" width="96" height="14" aria-hidden="true" focusable="false" hidden></svg>
-      <!-- THE NUMBER THAT IS THE PROVIDER'S OWN (queue row 1286): median and p95 of the completed turn gaps, pooled
-           over the LIVE runs by lib/turn-latency.js and served beside the jobs (turnLatencyPool). It says how many
-           turns it rests on, and with nothing measurable it says "no completed turns in the window yet" rather than
-           printing a zero, which reads as fast. Fixed box like the number it sits beside, so neither is ever cut. -->
-      <span class="meta" id="stream-pace"></span>
+      <!-- The stream's own state moved into the bar as the `live` fact (queue row 1391); the controls here are the
+           action group only. -->
       <button id="btn-assistant" type="button" class="btn-assistant" title="assistant - watches the agents on this board, notices loops and stalls, and drafts answers to a worker's questions (A or Ctrl+Shift+A)">✧ Assistant<span id="assistant-spawn-badge" class="as-spawn-badge" hidden>0</span></button>
       <button id="btn-hot" type="button" hidden title="Active agents - the agents on this board that are working right now. This button is drawn only while one is, and only when Settings &gt; General &gt; Show the Active agents button in the floating header is on: click it to land on the next one, whose row opens and whose card flashes. A turn parked on a permission or a clarify question is not active - the Permissions or Clarify count is where that is counted. It is not the Hot Agent pen search on its left, which is a different control."><span id="hot-label">⚡ Active</span><span id="hot-badge" hidden>0</span></button>
       <!-- The Hot Agent search: the turns the reader wrote to worker agents, opened by this button or by
@@ -608,6 +625,17 @@
           <span>Add-agent bar at top <span class="settings-info">ⓘ</span></span>
           <input id="addbar-top" type="checkbox" checked>
         </label>
+
+        <div class="settings-sep"></div>
+        <!-- THE HEADER BAR'S OWN GROUP (queue row 1391): one checkbox per fact, built by public/app.js from the same
+             catalog the bar and its popover read (public/core/top-stats.js), so the three cannot list different
+             elevens. The count beside the heading is painted with the rows. -->
+        <div class="settings-row" id="top-stats-row" title="The header bar's eleven facts, one switch each. The bar draws the ones that are on, in this order, and the chevron after them opens the same eleven with their live values - a fact that is off is still listed there, because the popover is where a reader looks when the bar is too quiet. live, running and the project count are on for a browser that has never set them; the other eight are one press away. The board's frame age is not one of the eleven: it stays on the bar whenever the board is drawn from a cached frame, because hiding a fact must never hide that its number is old. Saved in this browser, as the set of facts this browser turned OFF.">
+          <span>Header bar <span class="settings-info">ⓘ</span></span>
+          <span class="settings-unit mono" id="top-stats-count"></span>
+        </div>
+        <div id="top-stats-settings"></div>
+        <div class="settings-presets"><button type="button" id="top-stats-reset" title="back to the reader's own defaults: live, running and the project count on the bar, the other eight behind the chevron">use defaults</button></div>
 
         <div class="settings-row settings-gap" id="colors-row" title="Project theme colours are kept in this panel's config.json (looks.projectHues), so every browser draws them: Ctrl+click a project's title row to give it one, Ctrl+Shift+click to drop it. This button clears them all.">
           <span>Project colours <span class="settings-info">ⓘ</span></span>
@@ -2063,6 +2091,11 @@
        window's own load-time wiring (the buttons, the tab and search wiring, the reads that fill each tab, the drag, the
        display rows and the two switches) stays in app.js, because it reads `state` while it runs. -->
   <script src="/settings-window.js"></script>
+  <!-- THE HEADER BAR'S CATALOG (queue row 1391): the eleven facts' names, labels, groups and defaults, and the one
+       key that remembers which of them this browser turned off. Loaded before app.js, which paints the bar's slots
+       and builds the Settings > Display group from it; test/top-stats.test.js imports this same file, so the default
+       on-set and the stored OFF set are asked by name rather than inferred from the page. -->
+  <script src="/core/top-stats.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

@@ -1,0 +1,120 @@
+{
+  "at": "2026-12-22T08:39:27.283Z",
+  "build": {
+    "version": "3.43.38"
+  },
+  "before": {
+    "version": "3.43.38",
+    "visibleWidth": 1136,
+    "paintedChars": 162,
+    "headerH": 87,
+    "pieces": [
+      {
+        "chars": 102,
+        "w": 673
+      },
+      {
+        "chars": 0,
+        "w": 38
+      },
+      {
+        "chars": 25,
+        "w": 180
+      },
+      {
+        "chars": 35,
+        "w": 246
+      }
+    ]
+  },
+  "checks": [
+    {
+      "check": "default on-set",
+      "pass": true,
+      "detail": "● live · 3 running · 3 projects"
+    },
+    {
+      "check": "closed popover mutations over 2.6s",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "check": "two more facts on",
+      "pass": true,
+      "detail": "● live · 3 running · 3 projects · row writes 0.1/s over 75s · turns median 9s · p95 15s (9 gaps, 3 turns)"
+    },
+    {
+      "check": "popover open",
+      "pass": true,
+      "detail": "11 values"
+    },
+    {
+      "check": "open popover mutations on a setting change",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "check": "all eleven off",
+      "pass": true,
+      "detail": "empty bar, chevron, frame age"
+    }
+  ],
+  "shots": {
+    "default": "docs/assets/top-stats/bar-default.png",
+    "twoMore": "docs/assets/top-stats/bar-two-more.png",
+    "popover": "docs/assets/top-stats/popover-open.png",
+    "empty": "docs/assets/top-stats/bar-empty.png",
+    "before": "docs/assets/top-stats/bar-before.png"
+  },
+  "defaultBar": {
+    "visibleNames": [
+      "live",
+      "running",
+      "projects"
+    ],
+    "painted": "● live · 3 running · 3 projects",
+    "paintedChars": 31,
+    "paintedWidth": 202.2,
+    "headerH": 49
+  },
+  "twoMoreBar": {
+    "visibleNames": [
+      "live",
+      "running",
+      "projects",
+      "rowWrites",
+      "turns"
+    ],
+    "painted": "● live · 3 running · 3 projects · row writes 0.1/s over 75s · turns median 9s · p95 15s (9 gaps, 3 turns)",
+    "paintedChars": 105,
+    "paintedWidth": 790.1,
+    "headerH": 77
+  },
+  "popover": {
+    "groups": [
+      "Status",
+      "Telemetry",
+      "Build"
+    ],
+    "cells": {
+      "live": "live",
+      "running": "3 running",
+      "projects": "3 projects",
+      "pool": "pool 0/6",
+      "conversations": "3 conversations",
+      "rowWrites": "row writes 0.1/s over 75s",
+      "turns": "turns median 9s · p95 15s (9 gaps, 3 turns)",
+      "version": "v3.43.38",
+      "cadence": "cheap fields every 60s · verdict/PR every 3600s",
+      "threads": "6 scan threads",
+      "host": "127.0.0.1"
+    }
+  },
+  "emptyBar": {
+    "painted": "",
+    "frameStamp": "board frame cached · built 42s ago",
+    "title": "this board is the frame the last panel process assembled, served while this one builds its own: built 2026-12-22T08:39:01.602Z, 42s old. The rows are the board as it was then - a worker that settled since does not show here yet. The fresh frame replaces it in place, and this line says so when it lands"
+  },
+  "afterErrors": [],
+  "failures": 0
+}

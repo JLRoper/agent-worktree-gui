@@ -16,12 +16,11 @@
 // over a real `Deliverables` store), the list is read from the panel's own `GET`, and the open is the panel's own
 // `POST`. The page's own request is only OBSERVED (`page.on("request")`), never fulfilled.
 //
-// THE HEADER USED TO MOVE ON ITS OWN CLOCK. `#stream-rate` is written by a 1 s clock, and while the action group was
-// content-sized every extra character in that line pushed `#btn-deliver` right (measured 105 px the first time the
-// line landed, 236 → 341 at 1440 px wide). A popover opened before that was positioned from the old box and left
-// behind its anchor — the flake this gate used to report as "one edge aligned". style.css now pins the group: it
-// fills the row and packs the buttons to the right edge, so the status line's length is not a layout input. The
-// zero-movement contract is gated by tools/verify-deliverables-stable.mjs; the settle-wait below stays as a cheap
+// THE HEADER USED TO MOVE ON ITS OWN CLOCK. The bar's figures are written by a 1 s clock, and while the action group
+// was content-sized every extra character in that line pushed `#btn-deliver` right (measured 105 px the first time the
+// line landed, 236 → 341 at 1440 px wide). The bar is one row of named slots now (queue row 1391), and the group still
+// pins it: the group fills the row and packs the buttons to the right edge, so the bar's length is not a layout input.
+// The zero-movement contract is gated by tools/verify-deliverables-stable.mjs; the settle-wait below stays as a cheap
 // guard for the first paint, and this gate still asserts the relationship that matters — below the button, anchored
 // to it, inside the card — rather than a pixel-exact edge. PANEL_GATE_MOVE_POPOVER=1 moves the popover off its
 // anchor so that check can be seen to fail; breaking the page is the only thing the switch does, and it can never
@@ -378,7 +377,7 @@ try {
     // longer exists, which is the flake this gate used to report.
     const settled = await page.evaluate(async () => {
       const btn = document.getElementById("btn-deliver");
-      const rate = document.getElementById("stream-rate");
+      const rate = document.querySelector('#config-line [data-top-stat="projects"] .ts-text');
       const box = () => {
         const r = btn.getBoundingClientRect();
         return [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n)).join(",");

@@ -294,6 +294,7 @@ const PIN_META = /^#\s*sheets\s+(\d+),\s*rules\s+(\d+),\s*split sheets\s+(\d+),\
 //   box that holds the draft. Nothing was removed, so the pin read 3687 against the sheets' 3694 until row
 //   1275 re-measured it.
 const PIN_REPINS = [
+  "3.43.38, row 1391 - the header bar is ONE row of NAMED slots: every fact is a span[data-top-stat] and the painter writes into it by name, so the two string-built lines and their fixed boxes are gone. FIVE rules removed from chrome.css (`#stream-rate`, `#stream-writes, #stream-pace`, the empty-box `::before` separator, `.stream-spark`'s block form and the `@media (max-width:1500px)` rule that hid the line on the old two-line bar) and TWENTY-TWO added (`.top-stats`, `.top-stats-slots`, `.top-stat`, the visible-predecessor separator, the chevron, the popover and its three groups and rows, the in-slot stream-spark, and the `.brand` row that holds them). The pin moves 3719 to 3736 in the split sheets, which is 22 added less 5 removed. Both removed pre-split selectors are recorded in ACCEPTED_REMOVALS; the other three arrived after the split",
   "3.43.36, row 1389 - the reasoning row stops looking like a document: THREE rules edited and none added or removed of this row's own. `.jl-think` loses its `font-style: italic` and takes #9c94b4 as the --think-color fallback, `.jl-think .think-text` gains `max-width: 68ch` above its unchanged four-row max-height, and the Settings preview `.settings-preview.sample-think` follows both (its `font:` shortcut drops the italic and its fallback takes the same violet). All three are recorded in ACCEPTED_EDITS. The re-measure also absorbs TWELVE board-table.css rules that row 1383 landed without a re-pin (the turnover form's gone-branches table and its toggle), which is why the pin moves 3798 to 3810 and the 19 split sheets hold 3707 to 3719 rather than standing still",
   "3.43.34, row 1386 - the strip beside an initiative title is a LEDGER: ONE HORIZONTAL BAR PER WAVE, 58px wide at every count, its rows min(8, max(1.5, 64 / waves)) tall, parked at half height. TEN rules removed (`.init-glyph i` and its nine per-dot state rules - the one-dot route mark they drew) and SIX added (`.init-bar`, its segment rule and its five state rules). The token block `#as-initiatives` (a 27px slot becomes 58px, the title gutter 45px becomes 76px) and the `.init-glyph` rule (a row of dots becomes a column of bars) are edited, both recorded in ACCEPTED_EDITS. The pin moves 3800 to 3798 and the 19 split sheets hold 3709 to 3707",
   "row 1308 - the reasoning rows' own side margin, a setting beside the console's: ONE rule added in console.css, `.jl-think.think-row` with margin-left and margin-right written as the DIFFERENCE between the row's own --con-thought-side and the console's --con-side, so an unset property draws the 0px the row has always had and the number is counted from the console's edge like every other console margin. The pin moves 3799 to 3800 and the 19 split sheets hold 3708 to 3709. Nothing was edited or removed, and the rule is one of the added-since rules, so ACCEPTED_EDITS needs no receipt for it",
@@ -475,6 +476,14 @@ function multisetDelta(oldKeys, newKeys) {
 // silently hiding a revert. Exported so a suite can run the same arithmetic with one receipt withheld: that run is
 // what proves a missing receipt is refused (test/css-split-origin.test.js).
 export const ACCEPTED_EDITS = [
+  // ROW 1391 put the header bar where `#config-line` used to be: one row of named slots beside the title, with the
+  // action group content-sized at the right edge. The topbar stops centring its items so the bar can wrap its facts
+  // onto a second line INSIDE the header without the buttons sliding down with it, and the group stops growing to fill
+  // the free width (the brand takes it) so nothing the bar says is a layout input for a button. Both were measured by
+  // the row's own gate: the button's box holds while the bar's figure is driven short and long
+  // (tools/verify-deliverables-stable.mjs), and the bar's 1 s repaints move nothing.
+  { sel: ".topbar", was: "position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(180deg,#12161c,#0f1115);border-bottom:1px solid var(--line);", now: "position:sticky;top:0;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(180deg,#12161c,#0f1115);border-bottom:1px solid var(--line);", by: "3.43.38, row 1391 - the header bar wraps its facts inside the row, so the buttons keep their y" },
+  { sel: ".controls", was: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1 1 auto;min-width:0;justify-content:flex-end;", now: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto;justify-content:flex-end;", by: "3.43.38, row 1391 - the brand takes the free width, so the action group is content-sized and the bar cannot move a button" },
   // ROW 1389 made the reasoning row upright, narrower and quieter. Three declarations moved and nothing else: the
   // base rule drops `font-style: italic` and takes #9c94b4 as the --think-color fallback, the text box gains a 68ch
   // measure above its unchanged four-row lid, and the Settings preview follows the same two changes so it cannot show
@@ -653,12 +662,6 @@ export const ACCEPTED_EDITS = [
     // on the row, and a flex line breaks on each item's HYPOTHETICAL size before anything shrinks: with a content-sized
     // basis its text pushed the two figures onto a second row at 1440. The basis is 0 now, so the line takes what the
     // row has left and ellipsizes inside it. Measured at 1920/1760/1600/1440: both figures whole, both on the chip row.
-    sel: "#stream-rate",
-    was: "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;",
-    now: "flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;",
-    by: "3.30.1, row 1286 - the two header figures keep their own boxes, so the context line gives the width",
-  },
-  {
     sel: ".as-qpane .as-task-wait",
     was: "flex:none;align-self:center;font-size:9px;line-height:1.6;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
     now: "flex:none;align-self:center;font-size:9px;line-height:1.3;color:#9fd0ff;background:#14202c;border:1px solid #2b3d57;border-radius:999px;padding:0 6px;white-space:nowrap;",
@@ -871,6 +874,13 @@ export const ACCEPTED_EDITS = [
 // this list is the origin half's receipt for dropping a rule the one sheet used to carry. An allowance is spent
 // once and an unused one is printed, exactly like the edit allowances above. Exported for the same reason.
 export const ACCEPTED_REMOVALS = [
+  // ROW 1391 MADE THE HEADER BAR ONE ROW OF NAMED SLOTS. `#stream-rate` held the pool, the conversation count and the
+  // running count as one concatenated string, with a fixed box of its own so a crowded bar could not cut the two
+  // figures beside it. The eleven facts are their own spans now - each painted by name, each hiddable - and the bar's
+  // facts row clips as a whole, so the rule has no reader left and goes with the element it sized. The post-split rules
+  // that also left (`.stream-spark`'s block form, `#stream-writes, #stream-pace`, the empty-box separator and the
+  // 1500px media query) arrived after the split and are recorded in the pin's re-pin line, not here.
+  { sel: "#stream-rate", decls: "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;", by: "3.43.38, row 1391 - the header bar is one row of named slots, so the context line's own box is gone" },
   // ROW 1386 - the one-dot route mark is gone. `.init-glyph i` and its seven state rules drew a 7px circle per
   // wave in that wave's own state; the ledger draws a 58px-wide bar per wave instead, coloured by the cards INSIDE
   // the wave (done, running, not started, parked), so there is no per-dot state left to colour. The `.init-bar`

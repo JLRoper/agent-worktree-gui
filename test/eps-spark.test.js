@@ -72,7 +72,7 @@ function harness({ stats = null, spark = null } = {}) {
     "fmtDur",
     "document",
     `${region}
-    return { streamRateBits, paintStreamSpark, epsRateTitle, epsSparkTitle, turnPoolText, turnPoolTitle, paceWords };`,
+    return { streamRateValue, paintStreamSpark, epsRateTitle, epsSparkTitle, turnPoolText, turnPoolTitle, paceWords };`,
   )(state, $, fmtDur, document);
   return { ...api, state, svg };
 }
@@ -111,28 +111,26 @@ function series({ currentAt = at(0), ageMinutes = 0 } = {}) {
 
 test("the served number is printed with its window, and a stale sample says when it was taken", () => {
   const fresh = harness({ stats: { rowEvents: 41, startedAt: "2026-12-19T05:30:23.000Z", eps: series() } });
-  const bits = [];
-  const eps = fresh.streamRateBits(bits);
-  assert.ok(eps, "the series is returned so the line can be painted from the same payload");
+  const value = fresh.streamRateValue();
+  assert.ok(value.eps, "the series is returned so the line can be painted from the same payload");
   // THE CHIP SAYS WHAT IT COUNTS, IN THE CHIP (queue row 1286): not "\"/s\"", not "events", but row writes - the
   // panel's own store writes - with the window it covers.
-  assert.equal(bits.join(" · "), "row writes 0.6/s over 60s", "the number, its name and the window it covers");
-  assert.match(bits.join(" · "), /^row writes /, "the words a reader needs are the first thing in the chip");
-  assert.doesNotMatch(bits.join(" · "), /^\d/, "a bare rate at the start of the chip was the whole defect");
+  assert.equal(value.text, "row writes 0.6/s over 60s", "the number, its name and the window it covers");
+  assert.match(value.text, /^row writes /, "the words a reader needs are the first thing in the chip");
+  assert.doesNotMatch(value.text, /^\d/, "a bare rate at the start of the chip was the whole defect");
+  assert.match(value.title, /row writes per second/, "and the fact carries the sentence its hover says");
 
   // Five minutes after the last sample, the same line admits the age instead of presenting it as now.
   const staleSeries = series({ currentAt: new Date(Date.now() - 5 * 60_000).toISOString() });
   const stale = harness({ stats: { rowEvents: 41, eps: staleSeries } });
-  const staleBits = [];
-  stale.streamRateBits(staleBits);
-  assert.match(staleBits.join(" · "), /^row writes 0\.6\/s over 60s · sampled 5m00s ago$/);
+  const staleValue = stale.streamRateValue();
+  assert.match(staleValue.text, /^row writes 0\.6\/s over 60s \u00b7 sampled 5m0[01]s ago$/, "the hedge travels WITH the number");
 
   // A panel that has not completed its first minute says so, and prints no rate at all.
   const young = harness({ stats: { rowEvents: 0, eps: { ...series(), samples: [], window: null, current: null } } });
-  const youngBits = [];
-  young.streamRateBits(youngBits);
-  assert.match(youngBits.join(" · "), /no row-write rate yet \(first 60s sample pending\)/);
-  assert.doesNotMatch(youngBits.join(" · "), /\/s\b/);
+  const youngValue = young.streamRateValue();
+  assert.match(youngValue.text, /no row-write rate yet \(first 60s sample pending\)/);
+  assert.doesNotMatch(youngValue.text, /\/s\b/);
 
   // The tooltip names the window, the sample count, the stretch the panel did not measure, the since-boot total AND
   // the sentence that keeps this figure from being read as the provider's.

@@ -16,7 +16,7 @@
   top: 0;
   z-index: 10;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
@@ -40,47 +40,113 @@ body.focus-mode .topbar {
 .dot.bad { background: var(--red); box-shadow: 0 0 8px #e5534b80; }
 .dot.warn { background: var(--amber); box-shadow: 0 0 8px #d2992280; }
 
-/* The action group FILLS the header's free width and packs its buttons to the right edge. That is not a look — it
-   is what pins them: the status line beside them (`#stream-rate`) is rewritten by a 1 s clock and grows a character
-   as its numbers do, and while the group was content-sized every one of those characters pushed `#btn-deliver` right
-   (measured: 654.25 -> 660.84 on one extra digit, 588.28 -> 660.84 when the pool clause first arrived). Growing the
-   group instead of the line means the line can say anything and the buttons do not move. */
-.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+/* THE BRAND IS THE TITLE AND THE BAR (queue row 1391). The bar sits beside the title instead of under it, so the
+   header keeps its one 64px line: the title, the facts that are on, the chevron. THE BRAND TAKES THE FREE WIDTH AND
+   GIVES IT BACK: the action group is content-sized, so the buttons hold their place, and the bar wraps its facts
+   INSIDE the width it is given rather than pushing the controls onto another row or cutting a figure in half. The
+   header grows taller in that case and the buttons stay where they were (align-items: flex-start). */
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 0; }
+/* The title and the health dot keep their width; the BAR is the part that gives way when the facts do not fit, so a
+   crowded header wraps its facts under a whole title instead of breaking the title into a column. */
+.brand > h1, .brand > .dot { flex: 0 0 auto; white-space: nowrap; }
+/* Below a laptop's width the header goes back to two rows on purpose: the brand takes a row of its own and the action
+   group follows it, which is how this header has always behaved on a narrow screen. The bar's facts still wrap
+   inside the brand, so nothing is cut. */
+@media (max-width: 900px) {
+  .brand { flex: 1 1 100%; }
+}
+/* The action group is content-sized and packed to the right edge by the bar's `space-between`, so a 1 s repaint of the
+   bar beside it is not a layout input for any button: its x is the right edge less the buttons after it, and its y is
+   the top of the row. It may still wrap its own buttons at a very narrow width - the header has always done that -
+   but nothing the bar says can move them. */
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto; justify-content: flex-end; }
 /* A header button switched off in Settings > General is ABSENT, not grey: the element's own display rule (a flex row
    for several of them) outranks the browser's [hidden] style, so without this line a hidden control would still take
    its place AND its flex gap. `!important` is the one word that keeps a switched-off button out of the bar whatever
    sheet later gives it a display; no rule in this sheet wants a [hidden] child of .controls to be visible. */
 .topbar .controls > [hidden] { display: none !important; }
 .meta { color: var(--dim); font-size: 12px; font-family: var(--mono); }
-/* The status line takes the row's free space and ellipsizes when there is none, so its own length is never a layout
-   input for the buttons after it. `font-variant-numeric` keeps the digits from jittering inside the box.
-   ITS BASIS IS 0, NOT auto (queue row 1286): a flex line breaks on each item's HYPOTHETICAL size before anything
-   shrinks, so a content-sized basis made this line push the two figures beside it onto a second row at 1440 - the
-   wrap the row forbids. With a basis of 0 it never does: it takes what the line has left, and ellipsizes inside it. */
-#stream-rate { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
-/* THE RATE'S HISTORY (queue row 1227): a short line beside the number it belongs to. Fixed size and no flex growth,
-   so drawing or hiding it can never move the buttons to its right; `currentColor` means the stroke follows .meta's
-   colour and its dim/hover states without a second colour to keep in step. The [hidden] rule is explicit for the
-   same reason the header's other controls carry one: a rule here must not be able to outrank the attribute. */
-.stream-spark { flex: 0 0 auto; display: block; width: 96px; height: 14px; color: var(--dim); overflow: visible; }
-.stream-spark[hidden] { display: none; }
-/* THE TWO NUMBERS THE HEADER PRINTS, AND WHY THEY CANNOT BE CUT (queue row 1286). `#stream-rate` above is the line
-   that ellipsizes; these two hold the figures themselves, so a bar with no room spends its ellipsis on the context
-   (the pool and the conversation count) and never on the number a reader came for. Fixed content size, one line,
-   tabular digits so a rate ticking from 0.9 to 10.0 does not shuffle the buttons. */
-#stream-writes, #stream-pace { flex: 0 0 auto; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums; }
-/* THE SEPARATOR BELONGS TO THE FIGURE, not to the line: `#stream-rate` is the element that is always there, so a dot
-   written into it would survive beside two empty boxes on a cold boot. Drawn here (and skipped while a box is empty)
-   it appears exactly when a figure does, and the words never run together: "4 running · row writes 0.1/s over 75s ·
-   turns median 9s". */
-#stream-writes:not(:empty)::before, #stream-pace:not(:empty)::before { content: "·"; margin-right: 8px; color: var(--dim); }
-/* THE LINE IS WHAT GIVES WAY WHEN THE BAR IS NARROW (queue row 1286). It became visible for the first time with this
-   landing (an SVG element has no `hidden` property, so the painter's assignment to one never removed the attribute)
-   and it costs 96px, which pushed the two NUMBERS onto a second row at 1440. The numbers are the point and the line is
-   their history: below 1500px the history goes, the figures stay. */
-@media (max-width: 1500px) {
-  .stream-spark { display: none; }
+/* THE HEADER BAR (queue row 1391). One inline row of named slots: each fact is its own span, so the painter writes
+   a value into a name instead of building a sentence, and the popover lists the same names. The row never wraps
+   (a wrapped header is two rows of chrome) and never lets a long fact reflow the buttons: it clips its own overflow
+   at `max-width`. `font-variant-numeric` keeps a ticking rate from shuffling the digits.
+   THE DOT BETWEEN TWO FACTS IS THE LATER ONE'S PSEUDO-ELEMENT, matched only against a VISIBLE predecessor: a fact
+   that is switched off is display:none, so it can never leave a stray separator or a leading dot behind. */
+.top-stats {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
+/* THE FACTS AND THE FRAME STAMP, IN THEIR OWN WRAPPING ROW: the bar takes the width it is given and flows its facts
+   onto a second line when they do not fit, so no figure is ever cut in half and the chevron (outside this row) is
+   always reachable. */
+.top-stats-slots { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; white-space: nowrap; row-gap: 2px; }
+.top-stat, .top-stats-frame { flex: 0 0 auto; white-space: nowrap; }
+.top-stats [data-top-stat][hidden], .top-stats #frame-stamp[hidden] { display: none; }
+.top-stats [data-top-stat]:not([hidden]) ~ [data-top-stat]:not([hidden])::before,
+.top-stats [data-top-stat]:not([hidden]) ~ #frame-stamp:not([hidden])::before { content: "·"; margin: 0 6px; color: var(--dimmer); }
+.top-stat .ts-text { display: inline; }
+/* THE RATE'S HISTORY (queue row 1227): a short line beside the number it belongs to, so a dip is a shape rather
+   than an argument. It rides INSIDE the rowWrite slot, so hiding that fact hides its line; the popover's row draws
+   the same line from the same series while it is open. `currentColor` means the stroke follows the bar's colour. */
+.stream-spark { display: inline-block; vertical-align: -2px; margin-left: 6px; width: 96px; height: 14px; color: var(--dim); overflow: visible; }
+.stream-spark[hidden] { display: none; }
+/* THE CHEVRON AT THE END OF THE BAR: the press that shows every fact, drawn or not. It is a control, not a fact, so
+   it is quiet at rest and takes the bar's own ink: no button chrome until the pointer is on it. */
+.top-stats-more {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dimmer);
+  cursor: pointer;
+}
+.top-stats-more:hover, .top-stats-more:focus-visible { border-color: var(--line); color: var(--text); }
+.top-stats-more.is-open { color: var(--text); }
+.top-stats-more.is-open .ts-chevron { transform: rotate(180deg); }
+.ts-chevron { transition: transform 120ms ease; }
+/* THE POPOVER: every fact, live, grouped Status / Telemetry / Build. Fixed rather than absolute so the bar's own
+   `overflow: hidden` cannot clip it; public/app.js places it under the chevron when it opens. A fact the bar is not
+   drawing is dimmed by its label, never dropped: the number is the reason the reader pressed. */
+.top-stats-pop {
+  position: fixed;
+  z-index: 40;
+  width: 430px;
+  max-width: calc(100vw - 16px);
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 10px 28px #00000066;
+  white-space: normal;
+  color: var(--text);
+  font-size: 12px;
+}
+.top-stats-pop[hidden] { display: none; }
+.ts-group + .ts-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ts-group-head { font: 600 10px/1.2 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dimmer); margin-bottom: 4px; }
+.ts-row { display: flex; align-items: baseline; gap: 10px; padding: 2px 0; }
+.ts-label { flex: 0 0 106px; color: var(--dim); }
+.ts-row.is-off .ts-label { color: var(--dimmer); }
+/* In the popover the line is a flex item of the row, so it centres on the words rather than hanging below their
+   baseline; in the bar it is inline inside the slot and keeps the -2px nudge that sits it on the text. */
+.ts-row .stream-spark { align-self: center; margin-left: 8px; vertical-align: 0; flex: 0 0 auto; }
+.ts-value { flex: 1 1 auto; min-width: 0; text-align: right; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+/* THE LINE IS THE FACT'S OWN (queue row 1391): it is drawn inside the row-write slot, so a reader who switched that
+   fact on gets its history at every width. The old 1500px rule hid it because the bar's three figures shared a flex
+   line with the buttons; the bar now owns its own row, clips as a whole, and never wraps around one figure. */
 
 /* zoom control: the page owns a scale factor so Ctrl +/- keeps working inside a host that
    swallows the browser's own zoom shortcuts */
