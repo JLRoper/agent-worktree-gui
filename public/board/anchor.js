@@ -801,6 +801,23 @@ function refreshAnchorBaseline() {
   anchorScrollY = Math.round(window.scrollY);
 }
 
+// A repaint refreshes the baseline once PER PROJECT (renderProjectRows ends with it), and every refresh scans the whole
+// board - every job card, every open row, every project section - to find the reader's line again: 312 of the 463
+// geometry reads one repaint took on the instrument's board (queue row 1372). Only the LAST of those answers is ever
+// read: the repaint is one synchronous task, so nothing between two projects' refreshes can paint or scroll. So the
+// refresh is coalesced into the end of the task it was asked in, and the board pays one scan, not one per table. The
+// value is the same one the last call would have written; a caller that needs a baseline sooner is a later task and
+// gets it because the queue has already run.
+let anchorBaselineQueued = false;
+function scheduleAnchorBaseline() {
+  if (anchorBaselineQueued) return;
+  anchorBaselineQueued = true;
+  queueMicrotask(() => {
+    anchorBaselineQueued = false;
+    refreshAnchorBaseline();
+  });
+}
+
 // The correction lands in the frame the growth did. A ResizeObserver's callback runs after layout and BEFORE that
 // frame is painted, so compensating here means the reader's element is never drawn displaced; deferring the same
 // correction to requestAnimationFrame painted exactly one frame with the anchor moved and then put it back, which
