@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1447 - the queue card assertion moves to where the options live</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  ul{ margin:6px 0 6px 18px; padding:0; } li{ margin:4px 0; }
+  .note{ border-left:3px solid var(--warn); padding:8px 12px; background:rgba(240,198,116,.06); border-radius:0 8px 8px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1447 - the queue card assertion moves to where the options live</h1>
+<p class="sub">Measured at branch <code>20261222_1704_KEY-741984_pinnedCallShape</code>, test commit <code>72b488dd</code>, cut from origin/main <code>299a950a</code> (version 3.43.87).
+This page is frozen at that version: a later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1 red</b><span>the only red in the full suite on main (6543 tests)</span></div>
+  <div class="card"><b class="bad">17 / 18</b><span>this file on origin/main <code>299a950a</code>, before the edit</span></div>
+  <div class="card"><b class="ok">18 / 18</b><span>this file at <code>72b488dd</code>, after it</span></div>
+  <div class="card"><b class="ok">1 of 1</b><span>pinned copies of the inline-object shape in the test tree</span></div>
+</div>
+
+<h2>1. What the row asked, and what it forbade</h2>
+<p>Row 1445's first complete full-suite run on main (PR #1534) answered <code>6543 tests, 6534 pass, 1 fail, 8 skipped</code> in
+<code>20m 05s</code> at main <code>c297f76e</code> (version 3.43.86). The single red was
+<code>test/initiative-tasks.test.js:223</code>, assertion at <code>:233</code>, "the queue pane asks for the full one". The full run is
+written up in <code>docs/reports/full-suite-on-main-3.43.86-2026-12-22.html</code>, and that report names this row as its repair.</p>
+<p>The row calls it what it is: a source-shape assertion, not a behaviour change. The case requires the option object to be
+written inline at the call site, and row 1429's landing hoisted it into a constant. The product is already right, so this row
+changes <strong>no product file</strong>. It re-points the assertion at the property the case exists to protect - the queue asks
+<code>taskCardHtml</code> for <code>"full"</code> mode, with the options that name the queue's own holder set - without weakening it.</p>
+
+<h2>2. Why the assertion broke: the hoist row 1429 landed</h2>
+<p>Commit <code>a3c27f92</code> ("perf(queue): the first fill draws one slice and appends the rest after the paint", row 1429) split the
+queue paint into a synchronous slice and a deferred remainder. To do that it builds the card options once per paint and hands the
+same object to both halves. At <code>public/board/queue-detail.js</code> today:</p>
+<pre>881:    const cardOpts = { own: id, jobs: queueJobs.byThread, byId, alerts: state.assistant?.alerts || [] };
+882:    const cardHtml = (t) =&gt; taskCardHtml(t, "full", cardOpts);
+...
+924:    if (drawnNow &lt; visible.length) scheduleQueueFill(host, fillOwner, visible, drawnNow, cardOpts);
+...
+939:      tpl.innerHTML = rows.slice(at, end).map((t) =&gt; taskCardHtml(t, "full", opts)).join("");</pre>
+<p>Before <code>a3c27f92</code> the same paint had one call with a literal in it:</p>
+<pre>-  ${visible.map((t) =&gt; taskCardHtml(t, "full", { own: id, jobs: queueJobs.byThread, byId, alerts: state.assistant?.alerts || [] })).join("")}</pre>
+<p>The old assertion pinned that literal's opening characters:</p>
+<pre>assert.match(cardsSrc, /taskCardHtml\(t, "full", \{ own: id, jobs: queueJobs\.byThread, byId/, "the queue pane asks for the full one");</pre>
+<p>It cannot match a source that no longer contains <code>{ own: id</code> at a call site, and it never will again. What the case
+protects is still true: the queue asks for the full mode (now on both halves of the fill), the card renderer is still declared once
+(<code>test/initiative-tasks.test.js:224-225</code>), and the options still carry <code>own: id</code>,
+<code>jobs: queueJobs.byThread</code> and <code>byId</code> - just at the constant instead of inside the call.</p>
+
+<h2>3. The red, recorded on origin/main before the edit</h2>
+<p>This tree was cut at <code>299a950a</code>, and at that moment <code>git rev-parse HEAD</code> and <code>git rev-parse origin/main</code>
+both answered <code>299a950a1309563dc6a244181a38954aea5dc9c7</code>; <code>git diff --stat origin/main -- public/board/queue-detail.js test/initiative-tasks.test.js</code> was empty, so the file
+that answered the assertion was origin/main's own bytes, not a local edit. The run, before any change:</p>
+<pre>$ node --test test/initiative-tasks.test.js
+tests 18   pass 17   fail 1   duration_ms 246.8439   exit 1
+
+test at test\initiative-tasks.test.js:223:1
+<span class="bad">x</span> the queue and the Initiatives tab call ONE function, and the pane keeps no second copy of the card
+  AssertionError [ERR_ASSERTION]: the queue pane asks for the full one
+      at TestContext.&lt;anonymous&gt; (file:///&lt;tree&gt;/test/initiative-tasks.test.js:233:10)
+    expected: /taskCardHtml\(t, "full", \{ own: id, jobs: queueJobs\.byThread, byId/</pre>
+<p class="sub">The tree path is elided: a landed file may not carry a folder on one machine. Everything else is the runner's own text.</p>
+
+<h2>4. The re-pointed assertion</h2>
+<p>At <code>test/initiative-tasks.test.js:231-242</code>, the single assertion is replaced by a comment and three assertions. The comment is
+part of the deliverable: it says why the object is a constant now, so the next reader does not re-pin a literal the product does not have.</p>
+<pre>  // THE QUEUE'S OPTIONS ARE ONE CONSTANT, NOT AN INLINE OBJECT (queue row 1429). The first fill draws one slice of
+  // the list inside the click and appends the rest after that frame's paint, so a paint builds `cardOpts` once and
+  // both halves of the fill hand the SAME object to the card; an inline literal at the call site would be rebuilt in
+  // a deferred closure, which is why the hoist is the product's shape now. What this case protects has not moved: the
+  // queue asks for the full mode, with the options that name its own holder set. So the constant's contents are
+  // pinned where the constant is, and the mode token is pinned on both of the calls it makes - a change to either
+  // the mode or the holder set still reddens this test.
+  assert.match(cardsSrc, /const cardOpts = \{ own: id, jobs: queueJobs\.byThread, byId\b/, "the queue's card options name its own holder set");
+  assert.match(cardsSrc, /taskCardHtml\(t, "full", cardOpts\)/, "the queue pane asks for the full one");
+  assert.match(cardsSrc, /taskCardHtml\(t, "full", opts\)/, "and the fill's deferred half asks for the same one");</pre>
+<p>Each assertion refuses one wrong answer:</p>
+<table>
+  <tr><th>assertion</th><th>refuses</th></tr>
+  <tr><td>the <code>cardOpts</code> constant's contents</td><td>an options object that stops naming the queue's holder set: a different <code>own</code>, a <code>jobs</code> map from somewhere else, or <code>byId</code> dropped. The <code>\b</code> means a renamed property such as <code>byIdOf</code> does not slip past it.</td></tr>
+  <tr><td>the synchronous call's mode token</td><td>the first slice asking for <code>"compact"</code> or any mode other than <code>"full"</code>.</td></tr>
+  <tr><td>the deferred call's mode token</td><td>the tail of the list drawn at a different mode than its head - a defect the pre-hoist single call could not have had and a single-call assertion would now miss.</td></tr>
+</table>
+<p>The property name on the first assertion reads "holder set" because that is what the original case was named for: the options are
+the queue's own (<code>own: id</code> is the assistant whose queue this is), its job map (<code>jobs: queueJobs.byThread</code>) and its
+task index (<code>byId</code>). The trailing <code>alerts</code> property is deliberately left free of a pinned spelling, exactly as the old
+prefix assertion left it: the case is about the mode and the holders, and pinning an unrelated property would red a future row that
+changes alerts for reasons that have nothing to do with this one.</p>
+
+<h2>5. The assertion still bites: a mutation run</h2>
+<p>A harness copies the three regexes verbatim and applies them to the shipped file, then to six mutated copies of it. It touches
+nothing in the tree; it reads <code>public/board/queue-detail.js</code> and prints a table. The whole script is reproduced here so the
+result does not depend on a file that outlives this tree:</p>
+<pre>import { readFileSync } from "node:fs";
+const R_OPTS = /const cardOpts = \{ own: id, jobs: queueJobs\.byThread, byId\b/;
+const R_CALL = /taskCardHtml\(t, "full", cardOpts\)/;
+const R_DEFER = /taskCardHtml\(t, "full", opts\)/;
+const CHECKS = [["opts constant", R_OPTS], ["synchronous call", R_CALL], ["deferred call", R_DEFER]];
+const src = readFileSync(process.argv[2], "utf8");
+const mutations = {
+  baseline: src,
+  "mode token full -&gt; compact (sync)": src.replace('taskCardHtml(t, "full", cardOpts)', 'taskCardHtml(t, "compact", cardOpts)'),
+  "mode token full -&gt; compact (deferred)": src.replace('taskCardHtml(t, "full", opts)', 'taskCardHtml(t, "compact", opts)'),
+  "holder set own -&gt; otherId": src.replace("const cardOpts = { own: id,", "const cardOpts = { own: otherId,"),
+  "holder set jobs dropped": src.replace("jobs: queueJobs.byThread, ", ""),
+  "holder set byId dropped": src.replace("byId, alerts", "alerts"),
+  "constant renamed": src.replace(/cardOpts/g, "opts0"),
+};</pre>
+<table>
+  <tr><th>mutation</th><th>options constant</th><th>synchronous call</th><th>deferred call</th></tr>
+  <tr><td>baseline (shipped file)</td><td class="ok">pass</td><td class="ok">pass</td><td class="ok">pass</td></tr>
+  <tr><td>mode token <code>full</code> to <code>compact</code> on the synchronous call</td><td class="ok">pass</td><td class="bad">FAIL</td><td class="ok">pass</td></tr>
+  <tr><td>mode token <code>full</code> to <code>compact</code> on the deferred call</td><td class="ok">pass</td><td class="ok">pass</td><td class="bad">FAIL</td></tr>
+  <tr><td><code>own: id</code> becomes <code>own: otherId</code></td><td class="bad">FAIL</td><td class="ok">pass</td><td class="ok">pass</td></tr>
+  <tr><td><code>jobs: queueJobs.byThread</code> dropped</td><td class="bad">FAIL</td><td class="ok">pass</td><td class="ok">pass</td></tr>
+  <tr><td><code>byId</code> dropped</td><td class="bad">FAIL</td><td class="ok">pass</td><td class="ok">pass</td></tr>
+  <tr><td>the constant renamed everywhere</td><td class="bad">FAIL</td><td class="bad">FAIL</td><td class="ok">pass</td></tr>
+</table>
+<p>Every mutation of the two protected facts reddens at least one assertion; the unmodified file passes all three. The last row is
+the hoist itself being undone: with the constant gone, the two assertions that read it fail, which is the intended answer - this test
+now says the options are a constant, and undoing that is a deliberate change that must edit the test beside it.</p>
+
+<h2>6. The same pinned shape, elsewhere in the test tree</h2>
+<p>The row warned the hoist might have broken a second assertion nobody had run. It did not. Searches run over <code>test/</code> and
+<code>tools/</code> for source-shape pins of that call:</p>
+<table>
+  <tr><th>search</th><th>answer</th></tr>
+  <tr><td><code>assert.match(... taskCardHtml ...)</code> anywhere in <code>test/</code></td><td>five hits, all in <code>test/initiative-tasks.test.js</code>: the three re-pointed assertions at <code>:240-242</code>, and two on the compact fold's own inline <code>{ own }</code> at <code>:232</code> and <code>:371</code>, which read <code>public/assistant.js</code> - untouched by row 1429, and green in every run below.</td></tr>
+  <tr><td>the literal <code>{ own:</code> inside a regex, across <code>test/</code></td><td>22 hits in 5 files, of which exactly one was a source-shape pin (the repaired <code>:233</code>); the other 21 are runtime fixture arguments such as <code>card.taskCardHtml(row, "full", { own: "assistant-1" })</code>, which a hoist cannot break.</td></tr>
+  <tr><td><code>queueCardsSource()</code> as a source under test</td><td>one file only, <code>test/initiative-tasks.test.js:199</code>.</td></tr>
+  <tr><td>source-shape asserts over <code>public/board/queue-detail.js</code></td><td>two files read it as text: <code>test/assistant-queue.test.js:1374</code> (slices the <code>cardRunThread</code> function and calls it) and <code>test/queue-initiative-chip.test.js:26</code> (slices <code>queueInitiativeChips</code>). Neither names the card call or its options.</td></tr>
+  <tr><td><code>tools/verify-initiative-tasks.mjs</code></td><td>names no <code>taskCardHtml</code>, no <code>cardOpts</code> and no <code>byThread</code>.</td></tr>
+  <tr><td><code>tools/verify-queue-agents.mjs:91</code></td><td>slices the renderer out of <code>queueCardsSource()</code> and calls it; it pins no call shape.</td></tr>
+</table>
+<p>So the inline-object pin existed once, and it is repaired. The evidence that nothing neighbouring is red is a run of the seven
+queue-card test files together, below.</p>
+
+<h2>7. Runs at this commit</h2>
+<table>
+  <tr><th>run</th><th>answer</th></tr>
+  <tr><td><code>node --test test/initiative-tasks.test.js</code> after the edit</td><td class="ok">18 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code> (the project's fast gate)</td><td class="ok">1 file, 1 batch, 18 tests, 0.3 s, exit 0</td></tr>
+  <tr><td><code>npm run verify:row-chips</code> (the project's verify gate)</td><td class="ok">178 checks, 0 failed</td></tr>
+  <tr><td>the seven queue-card files together: initiative-tasks, assistant-queue, assistant-queue-pane, assistant-queue-ui, queue-first-fill, queue-initiative-chip, queue-drag-ui</td><td class="ok">167 tests, 0 fail, 5.0 s</td></tr>
+</table>
+<p>Files changed by this row: <code>test/initiative-tasks.test.js</code> and this page. No product file: <code>git diff --stat origin/main -- public/</code>
+is empty at the test commit, and <code>public/board/queue-detail.js</code> is byte-identical to origin/main's.</p>
+
+<h2>8. What this page does not claim</h2>
+<ul>
+  <li>It does not claim a fresh full-suite run. The row's gates are <code>test:changed</code> plus <code>verify:row-chips</code>; the full suite was run once on main at 3.43.86 by row 1445, and the next turnover landing is where it runs again.</li>
+  <li>It does not claim the product changed. The queue asked for the full mode before row 1429 and still does; only the spelling the test requires moved.</li>
+  <li>It does not claim the constant is the only way to write this call. It records that the constant is what the product has, that the test now says so on purpose, and why - so a future row that hoists or inlines this again edits one comment and three assertions rather than rediscovering a red in a full-suite run.</li>
+</ul>
+</main>
+</body>
+</html>
