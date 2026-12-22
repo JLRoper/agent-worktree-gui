@@ -11076,7 +11076,7 @@ function initConRowSpace() {
 // — dim in the 🧠 block, lavender in the 🌊 stream — and a stored copy of either would flatten the other). The console's
 // size is not here either: it is the existing Console size (--term-size, applyTermStyle), which this row now owns.
 const TEXT_STYLES = {
-  think: { colorKey: "wtgui.thinkColor", colorVar: "--think-color", color: "think-color", state: "think-color-state", fallback: "#b3a8cc" },
+  think: { colorKey: "wtgui.thinkColor", colorVar: "--think-color", color: "think-color", state: "think-color-state", fallback: "#9c94b4" },
   skill: { colorKey: "wtgui.skillColor", sizeKey: "wtgui.skillSize", colorVar: "--skill-color", sizeVar: "--skill-font-size", color: "skill-color", state: "skill-color-state", size: "skill-size-select", fallback: "#9aa4b2" },
   console: { colorKey: "wtgui.consoleColor", colorVar: "--con-color", color: "console-color", state: "console-color-state", fallback: "#e6e9ef" },
 };

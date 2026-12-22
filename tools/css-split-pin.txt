@@ -2,7 +2,8 @@
 # Written by `node tools/verify-css-split.mjs --pin`; read by that gate's HALF A. Do not edit by hand:
 # a rule line is `at-rule context|selector|declarations` exactly as the gate parses it, and this header is
 # checked against the lines, so a truncated file is refused rather than read as a shorter pin.
-# sheets 21, rules 3798, split sheets 19, split rules 3707
+# sheets 21, rules 3810, split sheets 19, split rules 3719
+# re-pin: 3.43.36, row 1389 - the reasoning row stops looking like a document: THREE rules edited and none added or removed of this row's own. `.jl-think` loses its `font-style: italic` and takes #9c94b4 as the --think-color fallback, `.jl-think .think-text` gains `max-width: 68ch` above its unchanged four-row max-height, and the Settings preview `.settings-preview.sample-think` follows both (its `font:` shortcut drops the italic and its fallback takes the same violet). All three are recorded in ACCEPTED_EDITS. The re-measure also absorbs TWELVE board-table.css rules that row 1383 landed without a re-pin (the turnover form's gone-branches table and its toggle), which is why the pin moves 3798 to 3810 and the 19 split sheets hold 3707 to 3719 rather than standing still
 # re-pin: 3.43.34, row 1386 - the strip beside an initiative title is a LEDGER: ONE HORIZONTAL BAR PER WAVE, 58px wide at every count, its rows min(8, max(1.5, 64 / waves)) tall, parked at half height. TEN rules removed (`.init-glyph i` and its nine per-dot state rules - the one-dot route mark they drew) and SIX added (`.init-bar`, its segment rule and its five state rules). The token block `#as-initiatives` (a 27px slot becomes 58px, the title gutter 45px becomes 76px) and the `.init-glyph` rule (a row of dots becomes a column of bars) are edited, both recorded in ACCEPTED_EDITS. The pin moves 3800 to 3798 and the 19 split sheets hold 3709 to 3707
 # re-pin: row 1308 - the reasoning rows' own side margin, a setting beside the console's: ONE rule added in console.css, `.jl-think.think-row` with margin-left and margin-right written as the DIFFERENCE between the row's own --con-thought-side and the console's --con-side, so an unset property draws the 0px the row has always had and the number is counted from the console's edge like every other console margin. The pin moves 3799 to 3800 and the 19 split sheets hold 3708 to 3709. Nothing was edited or removed, and the rule is one of the added-since rules, so ACCEPTED_EDITS needs no receipt for it
 # re-pin: row 1322 - the task card's price limit became a SETTING, and NO limit is a state: ONE rule added in queue.css, `.as-qpane .as-task-tally.is-unlimited`, the neutral face (the panel's `--dim` ink on `--panel-2` with a `--line` border) a total is drawn in when the limit is zero or empty. Nothing was edited or removed, so the pin moves 3798 to 3799 and the 19 split sheets hold 3708. The rule arrived after the split, so the ORIGIN half reads it as added since and ACCEPTED_EDITS needs no receipt for it
@@ -308,7 +309,7 @@
 |.settings-preview.sample-console|font:var(--term-size)/1.5 var(--term);font-weight:var(--term-weight);color:var(--con-color,#e6e9ef);
 |.settings-preview.sample-rows|font:var(--term-size)/var(--con-row-space,1.5) var(--term);font-weight:var(--term-weight);color:var(--con-color,#e6e9ef);
 |.settings-preview.sample-skill|font:var(--skill-font-size,var(--term-size))/1.5 var(--term);font-weight:var(--term-weight);color:var(--skill-color,var(--con-color,var(--dim)));
-|.settings-preview.sample-think|font:italic var(--term-size)/1.5 var(--term);font-weight:var(--term-weight);color:var(--think-color,#b3a8cc);
+|.settings-preview.sample-think|font:var(--term-size)/1.5 var(--term);font-weight:var(--term-weight);color:var(--think-color,#9c94b4);
 |.settings-preview|margin-top:10px;padding:9px 10px;border:1px dashed var(--line);border-radius:6px;font-size:13px;color:var(--text);
 |.settings-remote-empty|padding:4px 2px;font-size:11.5px;color:var(--dimmer);
 |.settings-remote-name|grid-column:2;grid-row:1;font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -1194,6 +1195,18 @@
 |.turnover-form .turnover-drop:hover|color:var(--text);border-color:#5a3030;
 |.turnover-form .turnover-drop|flex:0 0 auto;padding:1px 7px;border-radius:9px;border:1px solid var(--line);background:#20242c;color:var(--dimmer);cursor:pointer;
 |.turnover-form .turnover-empty|padding:1px 0;
+|.turnover-form .turnover-gone td|padding:1px 8px 1px 0;vertical-align:top;
+|.turnover-form .turnover-gone th|text-align:left;font-weight:normal;color:var(--dimmer);padding:1px 8px 1px 0;border-bottom:1px solid var(--line);
+|.turnover-form .turnover-gone-action|width:1%;white-space:nowrap;
+|.turnover-form .turnover-gone-branch|color:var(--dimmer);max-width:560px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+|.turnover-form .turnover-gone-line|display:flex;align-items:center;gap:6px;min-width:0;
+|.turnover-form .turnover-gone-notip|opacity:.55;
+|.turnover-form .turnover-gone-tip|white-space:nowrap;
+|.turnover-form .turnover-gone-toggle:focus-visible|outline:1px solid #7fb2e8;outline-offset:1px;
+|.turnover-form .turnover-gone-toggle:hover|color:var(--text);border-color:#3a4250;
+|.turnover-form .turnover-gone-toggle|padding:1px 7px;border-radius:9px;border:1px solid var(--line);background:#20242c;color:var(--dimmer);font:10.5px/1.6 var(--mono);cursor:pointer;white-space:nowrap;
+|.turnover-form .turnover-gone-verdict|color:var(--text);
+|.turnover-form .turnover-gone|border-collapse:collapse;width:100%;font:10.5px/1.5 var(--mono);
 |.turnover-form .turnover-hint|white-space:normal;
 |.turnover-form .turnover-input|flex:1 1 auto;min-width:160px;max-width:420px;
 |.turnover-form .turnover-key|flex:0 1 240px;min-width:140px;
@@ -1523,7 +1536,7 @@
 |.jl-think .think-live .jl-live|font-size:10px;
 |.jl-think .think-live|position:absolute;top:0;right:0;display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:10px;letter-spacing:.02em;color:var(--dimmer);
 |.jl-think .think-more|white-space:nowrap;
-|.jl-think .think-text|display:block;max-height:calc(1em * var(--con-row-space,1.5) * 4);overflow:hidden;
+|.jl-think .think-text|display:block;max-width:68ch;max-height:calc(1em * var(--con-row-space,1.5) * 4);overflow:hidden;
 |.jl-think.think-row.is-open .think-text|max-height:none;
 |.jl-think.think-row.is-open:not(:has(>.think-text))|max-height:none;
 |.jl-think.think-row:focus-visible|outline:1px solid #55407a;outline-offset:1px;
@@ -1531,7 +1544,7 @@
 |.jl-think.think-row:not(:has(>.think-text))|max-height:calc(1em * var(--con-row-space,1.5) * 4);overflow:hidden;
 |.jl-think.think-row|margin-left:calc(var(--con-thought-side,var(--con-side,10px)) - var(--con-side,10px));margin-right:calc(var(--con-thought-side,var(--con-side,10px)) - var(--con-side,10px));
 |.jl-think.think-row|position:relative;display:block;cursor:pointer;padding-right:92px;border-radius:2px;
-|.jl-think|color:var(--think-color,#b3a8cc);font-style:italic;font-size:var(--term-size);
+|.jl-think|color:var(--think-color,#9c94b4);font-size:var(--term-size);
 |.jl-tool-out|color:var(--con-color,var(--dim));padding-left:14px;white-space:pre-wrap;font-size:var(--term-size);
 |.jl-tool|color:#c8a6ff;
 |.jl|color:#b9c2ce;
