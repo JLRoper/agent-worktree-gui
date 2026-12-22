@@ -1,0 +1,7075 @@
+{
+  "row": "KEY-741984",
+  "title": "full suite verdict on origin/main",
+  "measured_on": {
+    "repo": "agent-worktree-gui",
+    "ref": "origin/main",
+    "sha": "c297f76eb83e9437972b787a7258689f05b0c3c4",
+    "version": "3.43.86",
+    "worktree": ".worktrees/20261222_1520_KEY-741984_fullSuiteVerdict (the turnover worktree at the repo root)",
+    "ahead_of_main": 0,
+    "behind_main": 0,
+    "tree_clean": true
+  },
+  "command": "node tools/reap-test-panels.mjs --quiet && node --test --test-concurrency=4 --test-timeout=600000 --test-reporter=spec --test-reporter-destination=<log>/fullsuite.spec.txt --test-reporter=tap --test-reporter-destination=<log>/fullsuite.tap.txt --test-reporter=junit --test-reporter-destination=<log>/fullsuite.junit.xml test/*.test.js",
+  "same_as": "npm run test:full (package.json), reporters added, nothing filtered, no early cut",
+  "runner_duration_ms": 1197493.448,
+  "runner_duration_human": "19m 57s",
+  "wall_seconds": 1205,
+  "wall_human": "20m 5s",
+  "started_utc": "2026-12-22T21:32:59Z",
+  "ended_utc": "2026-12-22T21:53:04Z",
+  "exit_code": 1,
+  "totals": {
+    "test_files": 773,
+    "tests": 6543,
+    "pass": 6534,
+    "fail": 1,
+    "cancelled": 0,
+    "skipped": 8,
+    "todo": 0,
+    "failing_files": 1,
+    "unattributed_cases": 37
+  },
+  "failing_files": [
+    {
+      "file": "test/initiative-tasks.test.js",
+      "failing_cases": 1,
+      "cases": [
+        {
+          "case": "the queue and the Initiatives tab call ONE function, and the pane keeps no second copy of the card",
+          "message": "the queue pane asks for the full one"
+        }
+      ]
+    }
+  ],
+  "per_file": [
+    {
+      "file": "(unknown)",
+      "tests": 37,
+      "pass": 37,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 0,
+      "failures": []
+    },
+    {
+      "file": "test/absolute-paths.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 41695,
+      "failures": []
+    },
+    {
+      "file": "test/active-button-toggle.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/activity-bounds.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 370,
+      "failures": []
+    },
+    {
+      "file": "test/activity.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 61,
+      "failures": []
+    },
+    {
+      "file": "test/agent-card-scroll-pin.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/agent-cleanup.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2437,
+      "failures": []
+    },
+    {
+      "file": "test/ahead-behind-cell.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/anchor-capture.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/answer-reaches-console.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/approval-command-summary.test.js",
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/approvals-dock-shape.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/approvals-tick-guard.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/approvals-window.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2264,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-alerts-owners.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 311,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-attachment-spawn.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27986,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-carry-key.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1507,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-charter-line.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 368,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-charter-target.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8291,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-command-card.test.js",
+      "tests": 27,
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 55,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-consolidate.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 319,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-delete.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1355,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-digest-route.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-digest.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 617,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-director.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4388,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-dock-setting.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 122,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-dock.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 65,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-event-wakes.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1449,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-float-header.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-gateway-picker-ui.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-hard-restart.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1322,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-journal-ids.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1733,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-markdown-briefing.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 78,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-message-attachments.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13167,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-messages-owners.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 84,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-no-thread-log.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-notes-cap.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3560,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-pad-and-watches.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 418,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-preamble.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 180,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-profile.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 367,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-queue-directive.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 657,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-queue-pane.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 61,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-queue-reattach.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 50276,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-queue-ui.test.js",
+      "tests": 30,
+      "pass": 30,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-queue.test.js",
+      "tests": 80,
+      "pass": 80,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10386,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-quiet-subject.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 99,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-rename.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1852,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-reset-ui.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-reset.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 588,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-responsiveness.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6329,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-restart-force.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 185,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-restart-line.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 395,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-restart-replay.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 75,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-resume-restored.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 136,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-role-editor.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 467,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-role-resolution.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 545,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-role-restart.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2743,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-rule-outcome.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 290,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-rule-owner.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 57,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-rules-briefing.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 148,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-say-origin.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2824,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-search-count.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-search-dismiss.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-search-items.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 32,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-search-merge.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 66,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-search-scroll.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-search.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-sentry-question.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1081,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-settings-split.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 184,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-steer-live-run.test.js",
+      "tests": 12,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 1,
+      "time_ms": 4104,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-stranded-alert.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 121,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-subtabs.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 23,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-sweep-settings.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-system-briefing.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 665,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-task-owner.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 118,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-thresholds.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-to-assistant-thread.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5595,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-to-replay.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5897,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-turn-admission.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1781,
+      "failures": []
+    },
+    {
+      "file": "test/assistant-wake-ladder.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1546,
+      "failures": []
+    },
+    {
+      "file": "test/auth-hold.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3806,
+      "failures": []
+    },
+    {
+      "file": "test/auth.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5241,
+      "failures": []
+    },
+    {
+      "file": "test/auto-cleanup.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/backfill-branch-kinds.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1883,
+      "failures": []
+    },
+    {
+      "file": "test/banner-timeout.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/base-branches.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35132,
+      "failures": []
+    },
+    {
+      "file": "test/base-ref.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1453,
+      "failures": []
+    },
+    {
+      "file": "test/board-fit-pass.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/board-folder-gap.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/board-header-widths.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/board-lookups.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34,
+      "failures": []
+    },
+    {
+      "file": "test/board-stick-offset.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/boot-budget.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8199,
+      "failures": []
+    },
+    {
+      "file": "test/boot-chunking.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1347,
+      "failures": []
+    },
+    {
+      "file": "test/boot-config-deferred.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27,
+      "failures": []
+    },
+    {
+      "file": "test/boot-frame-age.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/boot-row-cap.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 723,
+      "failures": []
+    },
+    {
+      "file": "test/boot-rows-before-answers.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2189,
+      "failures": []
+    },
+    {
+      "file": "test/boot-session-reconcile.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 233,
+      "failures": []
+    },
+    {
+      "file": "test/boot-slice.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/boot-spawns.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8455,
+      "failures": []
+    },
+    {
+      "file": "test/brain-three-position.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/branch-cell.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/branch-kind-inference.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/branch-kind.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 41004,
+      "failures": []
+    },
+    {
+      "file": "test/branch-link.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/branch-policy.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 28484,
+      "failures": []
+    },
+    {
+      "file": "test/brief-follows-the-policy.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35405,
+      "failures": []
+    },
+    {
+      "file": "test/briefing-budget.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 59,
+      "failures": []
+    },
+    {
+      "file": "test/briefing-refusals.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 107,
+      "failures": []
+    },
+    {
+      "file": "test/broadcast-idle.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/browser-module.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3266,
+      "failures": []
+    },
+    {
+      "file": "test/bug-promote-steps.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 85,
+      "failures": []
+    },
+    {
+      "file": "test/bugs-fold-chip.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1672,
+      "failures": []
+    },
+    {
+      "file": "test/bugs-page.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/bugs-route.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2168,
+      "failures": []
+    },
+    {
+      "file": "test/bugs-ui.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/build-http.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1619,
+      "failures": []
+    },
+    {
+      "file": "test/build-version-deadline.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 579,
+      "failures": []
+    },
+    {
+      "file": "test/build-version-hot-path.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 437,
+      "failures": []
+    },
+    {
+      "file": "test/build-version.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 435,
+      "failures": []
+    },
+    {
+      "file": "test/card-deliverables.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1798,
+      "failures": []
+    },
+    {
+      "file": "test/changelog-incremental.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 42622,
+      "failures": []
+    },
+    {
+      "file": "test/changelog-links.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 51852,
+      "failures": []
+    },
+    {
+      "file": "test/changelog-off-main.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 23696,
+      "failures": []
+    },
+    {
+      "file": "test/changelog-salvage.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 21246,
+      "failures": []
+    },
+    {
+      "file": "test/changelog-scope.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34289,
+      "failures": []
+    },
+    {
+      "file": "test/chart-columns.test.js",
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7294,
+      "failures": []
+    },
+    {
+      "file": "test/chart-held-pass.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 24,
+      "failures": []
+    },
+    {
+      "file": "test/chart-nesting.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10865,
+      "failures": []
+    },
+    {
+      "file": "test/chart-split-once.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/charter-append.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 83,
+      "failures": []
+    },
+    {
+      "file": "test/charter-model-resend.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 104,
+      "failures": []
+    },
+    {
+      "file": "test/check-env.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6299,
+      "failures": []
+    },
+    {
+      "file": "test/child-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 31082,
+      "failures": []
+    },
+    {
+      "file": "test/child-tree.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6761,
+      "failures": []
+    },
+    {
+      "file": "test/child-worktree.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17824,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-accept-path.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 140,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-answer-recorded.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 80,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-answer-reuse.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8483,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-ask-owner.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 87,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-body-view.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 70,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-cancelled-run.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 142,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-card-caret.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-card-clock.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-card-in-turn.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 427,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-cards.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 19,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-dead-card.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 68,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-double-draw.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 159,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-history-links.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 19,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-history-reask.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 54,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-history.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 69,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-hotkey.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-land-pane.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-late-answer.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-links.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-multi-question.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 78,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-no-preference.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 79,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-numbered-choices.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-owner.test.js",
+      "tests": 27,
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 78,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-popup-answer.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 41,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-popup-read.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 722,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-question-bound.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 249,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-question-link.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 71,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-question-links.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 128,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-reask-queued.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 57,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-reask.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3601,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-relative-base.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8805,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-resume-context.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-search.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-shape-gate.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 262,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-shape.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 96,
+      "failures": []
+    },
+    {
+      "file": "test/clarify-window.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2417,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup-chip.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup-drop-all.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup-plan.test.js",
+      "tests": 43,
+      "pass": 43,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup-report.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 23,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup-route.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 55193,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup-run.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20187,
+      "failures": []
+    },
+    {
+      "file": "test/cleanup.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1771,
+      "failures": []
+    },
+    {
+      "file": "test/client-log-file.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18,
+      "failures": []
+    },
+    {
+      "file": "test/client-log-route.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34,
+      "failures": []
+    },
+    {
+      "file": "test/client-log.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/clone-host.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7162,
+      "failures": []
+    },
+    {
+      "file": "test/collapse-cascade.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 28,
+      "failures": []
+    },
+    {
+      "file": "test/collision-card.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12559,
+      "failures": []
+    },
+    {
+      "file": "test/collision-count.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 85,
+      "failures": []
+    },
+    {
+      "file": "test/collision-history.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 45,
+      "failures": []
+    },
+    {
+      "file": "test/collision-notice.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 19,
+      "failures": []
+    },
+    {
+      "file": "test/collision-settle.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6345,
+      "failures": []
+    },
+    {
+      "file": "test/collision-version.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2871,
+      "failures": []
+    },
+    {
+      "file": "test/collisions.test.js",
+      "tests": 33,
+      "pass": 33,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 24,
+      "failures": []
+    },
+    {
+      "file": "test/command-audit-store.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 130,
+      "failures": []
+    },
+    {
+      "file": "test/command-audit-unverified.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 593,
+      "failures": []
+    },
+    {
+      "file": "test/command-audit.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 239,
+      "failures": []
+    },
+    {
+      "file": "test/compaction-status.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/config-write-atomic.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2193,
+      "failures": []
+    },
+    {
+      "file": "test/console-call-note.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/console-column-fit.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/console-command-card-look.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 943,
+      "failures": []
+    },
+    {
+      "file": "test/console-docked-markdown.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26,
+      "failures": []
+    },
+    {
+      "file": "test/console-fold-hold.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/console-gateway-wait.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/console-grip.test.js",
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20,
+      "failures": []
+    },
+    {
+      "file": "test/console-height-store.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/console-independence.test.js",
+      "tests": 31,
+      "pass": 31,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/console-input-path.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/console-input-scope.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/console-markdown.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/console-memory-bounds.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 30,
+      "failures": []
+    },
+    {
+      "file": "test/console-multi-block-line.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/console-ordered-stream.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/console-output-box.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14,
+      "failures": []
+    },
+    {
+      "file": "test/console-reply-buffer-reconcile.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/console-row-space.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 286,
+      "failures": []
+    },
+    {
+      "file": "test/console-row-text.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/console-stream-idempotent.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17,
+      "failures": []
+    },
+    {
+      "file": "test/console-tail-pin.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/console-task-links.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/console-typed-line.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/container-brief.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3024,
+      "failures": []
+    },
+    {
+      "file": "test/container-prune.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 104,
+      "failures": []
+    },
+    {
+      "file": "test/container-teardown.test.js",
+      "tests": 15,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 4,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/copy-full-value.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/css-split-origin.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 60,
+      "failures": []
+    },
+    {
+      "file": "test/css-split-pin.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26,
+      "failures": []
+    },
+    {
+      "file": "test/cut-attach.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17742,
+      "failures": []
+    },
+    {
+      "file": "test/cut-receipt.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17365,
+      "failures": []
+    },
+    {
+      "file": "test/cut-refusal.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20217,
+      "failures": []
+    },
+    {
+      "file": "test/dead-tree-liveness.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 58,
+      "failures": []
+    },
+    {
+      "file": "test/deliver-kinds.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/deliver-popup-frame.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/deliver-row-open.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 51,
+      "failures": []
+    },
+    {
+      "file": "test/deliver-rows-age.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 38,
+      "failures": []
+    },
+    {
+      "file": "test/deliver-scopes.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1548,
+      "failures": []
+    },
+    {
+      "file": "test/deliverables-append.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 43,
+      "failures": []
+    },
+    {
+      "file": "test/deliverables-brief.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8063,
+      "failures": []
+    },
+    {
+      "file": "test/deliverables-clarify.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 61,
+      "failures": []
+    },
+    {
+      "file": "test/deliverables-ui.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/deliverables.test.js",
+      "tests": 34,
+      "pass": 34,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 407,
+      "failures": []
+    },
+    {
+      "file": "test/diagnostics-phase-http.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6302,
+      "failures": []
+    },
+    {
+      "file": "test/discovery-tiers.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8936,
+      "failures": []
+    },
+    {
+      "file": "test/docs-shape-scan.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 565,
+      "failures": []
+    },
+    {
+      "file": "test/dogfood-chat.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 240,
+      "failures": []
+    },
+    {
+      "file": "test/element-assist.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 685,
+      "failures": []
+    },
+    {
+      "file": "test/engines.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 302,
+      "failures": []
+    },
+    {
+      "file": "test/ephemeral-settle.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1080,
+      "failures": []
+    },
+    {
+      "file": "test/eps-ring.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/eps-spark.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18,
+      "failures": []
+    },
+    {
+      "file": "test/errors.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1686,
+      "failures": []
+    },
+    {
+      "file": "test/example-config-host.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/exit-diagnostics.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 578,
+      "failures": []
+    },
+    {
+      "file": "test/exited-wake.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5236,
+      "failures": []
+    },
+    {
+      "file": "test/fetch-host-gate.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1506,
+      "failures": []
+    },
+    {
+      "file": "test/fetch-robustness.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1161,
+      "failures": []
+    },
+    {
+      "file": "test/fixed-card-default.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/focus-mode.test.js",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26,
+      "failures": []
+    },
+    {
+      "file": "test/forced-compaction.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 25,
+      "failures": []
+    },
+    {
+      "file": "test/frame-build-reading.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/frame-drop-race.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/frame-parts.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/fresh-base.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 67151,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-approval-on-the-panel.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 46,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-config-key.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 62,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-door-exercise.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1004,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-doors-default-base.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 135,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-permissions.test.js",
+      "tests": 16,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 1,
+      "time_ms": 2864,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-probe-retry.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 950,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-profile-drills.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5570,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-profile-job.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1007,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-profile-picker.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 199,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-profile.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 193,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-restart-card.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10205,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-unknown.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 108,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-wait-line.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6230,
+      "failures": []
+    },
+    {
+      "file": "test/gateway-wait-reasoning.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4759,
+      "failures": []
+    },
+    {
+      "file": "test/git-brief.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4555,
+      "failures": []
+    },
+    {
+      "file": "test/gone-marks.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/harness.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2140,
+      "failures": []
+    },
+    {
+      "file": "test/harvest-gate.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 459,
+      "failures": []
+    },
+    {
+      "file": "test/header-badge-removal.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/header-buttons-toggle.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/header-controls.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/header-stats.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/header-without-human.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/held-replies-store.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1152,
+      "failures": []
+    },
+    {
+      "file": "test/held-steer-survives-a-superior-turn.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5894,
+      "failures": []
+    },
+    {
+      "file": "test/hermes-activity-worker-multi.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 92,
+      "failures": []
+    },
+    {
+      "file": "test/hermes-activity-worker.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 97,
+      "failures": []
+    },
+    {
+      "file": "test/hermes-store-reads-worker.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 152,
+      "failures": []
+    },
+    {
+      "file": "test/hosts.test.js",
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2787,
+      "failures": []
+    },
+    {
+      "file": "test/hot-agent-binding.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 301,
+      "failures": []
+    },
+    {
+      "file": "test/hot-agent-header.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/hot-agent-landing.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/hot-agent-search.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/hot-mark.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 38,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-ask-line.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-chip-press.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-edit-form-placement.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-file-attach.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 124,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-fold.test.js",
+      "tests": 30,
+      "pass": 30,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-history.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 189,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-pages.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-permissions.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-pin-route.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 178,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-recency-pane.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-recency-store.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 190,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-settle-note.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 145,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-sort.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-stats.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 152,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-tags-fold.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-tags-route.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 145,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-tags-store.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 94,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-task.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/initiative-tasks.test.js",
+      "tests": 18,
+      "pass": 17,
+      "fail": 1,
+      "skipped": 0,
+      "time_ms": 28,
+      "failures": [
+        {
+          "case": "the queue and the Initiatives tab call ONE function, and the pane keeps no second copy of the card",
+          "message": "the queue pane asks for the full one"
+        }
+      ]
+    },
+    {
+      "file": "test/initiative-tier-route.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 542,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-card-controls.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-ctrl-move.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 32,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-find-hotkey.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-links-route.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 158,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-links-store.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 279,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-meta-read-hint.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-notes.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 157,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-order-archive.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 50,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-read-backoff.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-route.test.js",
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1326,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-scroll-keep.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-search.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-select.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/initiatives-store.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 99,
+      "failures": []
+    },
+    {
+      "file": "test/interactive-traffic.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1036,
+      "failures": []
+    },
+    {
+      "file": "test/job-line-tool-key.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/job-settle-state-agreement.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7264,
+      "failures": []
+    },
+    {
+      "file": "test/job-store-atomic.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2034,
+      "failures": []
+    },
+    {
+      "file": "test/jobs-part-commit.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8679,
+      "failures": []
+    },
+    {
+      "file": "test/jobs-persist-debounce.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2988,
+      "failures": []
+    },
+    {
+      "file": "test/jobs-stop-stranded.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1614,
+      "failures": []
+    },
+    {
+      "file": "test/json-chunks.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1552,
+      "failures": []
+    },
+    {
+      "file": "test/junctioned-node-modules.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 29019,
+      "failures": []
+    },
+    {
+      "file": "test/kind-lift-press.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/land-one.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 126943,
+      "failures": []
+    },
+    {
+      "file": "test/land-pr-command.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1274,
+      "failures": []
+    },
+    {
+      "file": "test/land-pr-repo.test.js",
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1380553,
+      "failures": []
+    },
+    {
+      "file": "test/land-pr.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/land-subject-dashes.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16407,
+      "failures": []
+    },
+    {
+      "file": "test/land.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 159953,
+      "failures": []
+    },
+    {
+      "file": "test/landing-cut.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 60415,
+      "failures": []
+    },
+    {
+      "file": "test/landing-gates.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 19427,
+      "failures": []
+    },
+    {
+      "file": "test/landing-policy.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7633,
+      "failures": []
+    },
+    {
+      "file": "test/legend-disclosure.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/link-add.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/link-kind.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18,
+      "failures": []
+    },
+    {
+      "file": "test/link-owner.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/link-search.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/link-task.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/linked-worktrees.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/links-owner-chip.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/links-route.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 116,
+      "failures": []
+    },
+    {
+      "file": "test/links-store.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 370,
+      "failures": []
+    },
+    {
+      "file": "test/links-tab-rule.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/links-task-key.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 62,
+      "failures": []
+    },
+    {
+      "file": "test/live-gateway-reattach.test.js",
+      "tests": 2,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 2,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/live-window-order.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/liveness.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/log-levels.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/looks-display-persist.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3904,
+      "failures": []
+    },
+    {
+      "file": "test/looks.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 116,
+      "failures": []
+    },
+    {
+      "file": "test/loop-lag-clock.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/loop-lag.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 22,
+      "failures": []
+    },
+    {
+      "file": "test/loop-steer.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 52,
+      "failures": []
+    },
+    {
+      "file": "test/loop-wake.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 129,
+      "failures": []
+    },
+    {
+      "file": "test/loop-watch.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 111,
+      "failures": []
+    },
+    {
+      "file": "test/maintenance.test.js",
+      "tests": 27,
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5403,
+      "failures": []
+    },
+    {
+      "file": "test/map-limit.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 57,
+      "failures": []
+    },
+    {
+      "file": "test/march-row.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 29,
+      "failures": []
+    },
+    {
+      "file": "test/matrix-bridge-turn.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 922,
+      "failures": []
+    },
+    {
+      "file": "test/matrix-bridge.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 705,
+      "failures": []
+    },
+    {
+      "file": "test/matrix-policy-http.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2328,
+      "failures": []
+    },
+    {
+      "file": "test/matrix-policy.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 77,
+      "failures": []
+    },
+    {
+      "file": "test/matrix-reminders-http.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1368,
+      "failures": []
+    },
+    {
+      "file": "test/matrix-reminders.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 50,
+      "failures": []
+    },
+    {
+      "file": "test/measure-contrast.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/memory-watch.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/merge-prompt.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26274,
+      "failures": []
+    },
+    {
+      "file": "test/merged-prs.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/meta-off-loop.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4752,
+      "failures": []
+    },
+    {
+      "file": "test/new-agent-reasoning.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/new-project-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15940,
+      "failures": []
+    },
+    {
+      "file": "test/open-url.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1286,
+      "failures": []
+    },
+    {
+      "file": "test/orphan-containers.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7655,
+      "failures": []
+    },
+    {
+      "file": "test/orphan-worktree-sweep.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 40955,
+      "failures": []
+    },
+    {
+      "file": "test/owner-cell.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 22,
+      "failures": []
+    },
+    {
+      "file": "test/package-json-change.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2789,
+      "failures": []
+    },
+    {
+      "file": "test/page-brief.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4927,
+      "failures": []
+    },
+    {
+      "file": "test/pane-containment.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/panel-clock-behaviours.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/panel-clock-clocks.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/panel-clock.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14,
+      "failures": []
+    },
+    {
+      "file": "test/panel-liveness-reattach.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2006,
+      "failures": []
+    },
+    {
+      "file": "test/panel-log.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5293,
+      "failures": []
+    },
+    {
+      "file": "test/panel-restart.test.js",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 65094,
+      "failures": []
+    },
+    {
+      "file": "test/panel-supervisor-respawn.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7590,
+      "failures": []
+    },
+    {
+      "file": "test/panel-testkit-boot.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4311,
+      "failures": []
+    },
+    {
+      "file": "test/panel-watch.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/parent-book-prune.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/parent-line.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12,
+      "failures": []
+    },
+    {
+      "file": "test/parents-tip-cache.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 21331,
+      "failures": []
+    },
+    {
+      "file": "test/paste-chip-undo.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 38,
+      "failures": []
+    },
+    {
+      "file": "test/paste-chip-word-delete.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35,
+      "failures": []
+    },
+    {
+      "file": "test/paths-http.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9170,
+      "failures": []
+    },
+    {
+      "file": "test/paths.test.js",
+      "tests": 39,
+      "pass": 39,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4953,
+      "failures": []
+    },
+    {
+      "file": "test/permissions-history.test.js",
+      "tests": 35,
+      "pass": 35,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 64,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-artifacts.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15594,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-assembly.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 119122,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-assign-route.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3190,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-bench.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 87879,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-bundle-import-route.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2760,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-bundle-import.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 53,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-bundle-repair.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 29,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-bundle-seed.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 708,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-bundle.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-cut-asks-no-kind.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5185,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-doc.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1937,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-fanout.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 30608,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-flow.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 65,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-git-workers.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20929,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-github-gate.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 49,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-import.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-ledger-defects.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-map-link.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-mermaid.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 29,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-modal.test.js",
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-pdl-map.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-review-loop.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-selfcheck.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1651,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-source.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4052,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-stage-trees.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34316,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-state.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1620,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-truth.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-wait.test.js",
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 269,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-window-route.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1927,
+      "failures": []
+    },
+    {
+      "file": "test/pipeline-window.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/placed-nodes.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3995,
+      "failures": []
+    },
+    {
+      "file": "test/poll-delta-sequence.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 41,
+      "failures": []
+    },
+    {
+      "file": "test/pool-retire.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1142,
+      "failures": []
+    },
+    {
+      "file": "test/port-guard.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4727,
+      "failures": []
+    },
+    {
+      "file": "test/pr-cell-none.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/pr-cell.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 368,
+      "failures": []
+    },
+    {
+      "file": "test/prev-turn-mode.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/project-event.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14,
+      "failures": []
+    },
+    {
+      "file": "test/project-frame-sig.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/project-gate.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15818,
+      "failures": []
+    },
+    {
+      "file": "test/project-landing-rules.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9527,
+      "failures": []
+    },
+    {
+      "file": "test/project-open-route.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 41689,
+      "failures": []
+    },
+    {
+      "file": "test/project-rules.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7297,
+      "failures": []
+    },
+    {
+      "file": "test/project-section-queue.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/project-turnover.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7989,
+      "failures": []
+    },
+    {
+      "file": "test/projects-boot-answer.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2905,
+      "failures": []
+    },
+    {
+      "file": "test/promotion-serialisation.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 131,
+      "failures": []
+    },
+    {
+      "file": "test/prompt-budget.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1262,
+      "failures": []
+    },
+    {
+      "file": "test/provider-profiles.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1083,
+      "failures": []
+    },
+    {
+      "file": "test/push-guard.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 60463,
+      "failures": []
+    },
+    {
+      "file": "test/push-permissions.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 90983,
+      "failures": []
+    },
+    {
+      "file": "test/queue-archive.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1020,
+      "failures": []
+    },
+    {
+      "file": "test/queue-attempts-card.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/queue-card-spend.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 155,
+      "failures": []
+    },
+    {
+      "file": "test/queue-card-spent-rows.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/queue-card-warmup.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/queue-drag-ui.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/queue-edit-door.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 75,
+      "failures": []
+    },
+    {
+      "file": "test/queue-first-fill.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 162,
+      "failures": []
+    },
+    {
+      "file": "test/queue-held-snapshot-race.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/queue-holds.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 53,
+      "failures": []
+    },
+    {
+      "file": "test/queue-initiative-chip.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/queue-order.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 72,
+      "failures": []
+    },
+    {
+      "file": "test/queue-prune.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/queue-row-budget.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9026,
+      "failures": []
+    },
+    {
+      "file": "test/queue-row-model.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/queue-row-owner.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 137,
+      "failures": []
+    },
+    {
+      "file": "test/queue-row-trees.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/queue-session-cost.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/queue-single-press.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 87,
+      "failures": []
+    },
+    {
+      "file": "test/queue-state-hold-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1363,
+      "failures": []
+    },
+    {
+      "file": "test/queue-sweep-backoff.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2860,
+      "failures": []
+    },
+    {
+      "file": "test/queue-sweep.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4704,
+      "failures": []
+    },
+    {
+      "file": "test/queue-task-refs.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/queue-thread-trees.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/queue-tree-window.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9,
+      "failures": []
+    },
+    {
+      "file": "test/queue-wave-id.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 44,
+      "failures": []
+    },
+    {
+      "file": "test/queue-wave-initiative.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 104,
+      "failures": []
+    },
+    {
+      "file": "test/queued-reply-attachments.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26,
+      "failures": []
+    },
+    {
+      "file": "test/quiet-alert.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 197,
+      "failures": []
+    },
+    {
+      "file": "test/read-cache.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1405,
+      "failures": []
+    },
+    {
+      "file": "test/reap-salvage.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15732,
+      "failures": []
+    },
+    {
+      "file": "test/reap-test-panels.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/reaper-gateway-alive.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 30,
+      "failures": []
+    },
+    {
+      "file": "test/reaper-tree-liveness.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 80,
+      "failures": []
+    },
+    {
+      "file": "test/reasoning-delta-pane.test.js",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/reasoning-delta.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 64,
+      "failures": []
+    },
+    {
+      "file": "test/reasoning-hold.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/reasoning-push.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/reasoning-runs.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5421,
+      "failures": []
+    },
+    {
+      "file": "test/reasoning.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/reattached-stream-lost.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 576,
+      "failures": []
+    },
+    {
+      "file": "test/rebase-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 24147,
+      "failures": []
+    },
+    {
+      "file": "test/rebase.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 32442,
+      "failures": []
+    },
+    {
+      "file": "test/reconcile-off-loop.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 392,
+      "failures": []
+    },
+    {
+      "file": "test/refresh-row-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6631,
+      "failures": []
+    },
+    {
+      "file": "test/refresh-row.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 130,
+      "failures": []
+    },
+    {
+      "file": "test/release-notes-failed-refresh.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20,
+      "failures": []
+    },
+    {
+      "file": "test/release-notes.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18,
+      "failures": []
+    },
+    {
+      "file": "test/release-request.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35,
+      "failures": []
+    },
+    {
+      "file": "test/release-sweep.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12619,
+      "failures": []
+    },
+    {
+      "file": "test/release-tags.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27,
+      "failures": []
+    },
+    {
+      "file": "test/remote-answers-yield.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/remote-backoff.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/remote-heads-gate.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7302,
+      "failures": []
+    },
+    {
+      "file": "test/remote-status.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2067,
+      "failures": []
+    },
+    {
+      "file": "test/remote-writes-review.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9566,
+      "failures": []
+    },
+    {
+      "file": "test/repair-turn-session.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2492,
+      "failures": []
+    },
+    {
+      "file": "test/reply-actions-container.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/reply-draft-send.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/reply-history-identity.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/reply-history-order.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/reply-history-record-stamp.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1170,
+      "failures": []
+    },
+    {
+      "file": "test/reply-sent-box-race.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/reply-tree.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16475,
+      "failures": []
+    },
+    {
+      "file": "test/report-brief.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10631,
+      "failures": []
+    },
+    {
+      "file": "test/report-footer.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3754,
+      "failures": []
+    },
+    {
+      "file": "test/reports-are-tracked.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5447,
+      "failures": []
+    },
+    {
+      "file": "test/reports-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 955,
+      "failures": []
+    },
+    {
+      "file": "test/respond-http.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 90,
+      "failures": []
+    },
+    {
+      "file": "test/restart-defender-guard.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 312,
+      "failures": []
+    },
+    {
+      "file": "test/restart-idempotence.test.js",
+      "tests": 32,
+      "pass": 32,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 52604,
+      "failures": []
+    },
+    {
+      "file": "test/restart-stop.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 22622,
+      "failures": []
+    },
+    {
+      "file": "test/restart.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 971,
+      "failures": []
+    },
+    {
+      "file": "test/restored-run-not-interrupted.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1330,
+      "failures": []
+    },
+    {
+      "file": "test/result-row-head.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/reuse-policy.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 53534,
+      "failures": []
+    },
+    {
+      "file": "test/review-inbox.test.js",
+      "tests": 25,
+      "pass": 25,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1058,
+      "failures": []
+    },
+    {
+      "file": "test/review-lane.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/roles.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 459,
+      "failures": []
+    },
+    {
+      "file": "test/root-7d-view.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/root-scan-chip.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/round-grouping-restart.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7745,
+      "failures": []
+    },
+    {
+      "file": "test/round-tree-names.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/row-actions-cell.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12,
+      "failures": []
+    },
+    {
+      "file": "test/row-attempts.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/row-chips-settled.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/row-chips.test.js",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 55,
+      "failures": []
+    },
+    {
+      "file": "test/row-flush.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 24,
+      "failures": []
+    },
+    {
+      "file": "test/row-title.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6847,
+      "failures": []
+    },
+    {
+      "file": "test/row-window.test.js",
+      "tests": 29,
+      "pass": 29,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 103,
+      "failures": []
+    },
+    {
+      "file": "test/rule-cap.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 80,
+      "failures": []
+    },
+    {
+      "file": "test/run-approval-permissions.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 87,
+      "failures": []
+    },
+    {
+      "file": "test/run-budget-steer.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 28,
+      "failures": []
+    },
+    {
+      "file": "test/run-initiative-fact.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 365,
+      "failures": []
+    },
+    {
+      "file": "test/run-ledger-tree-hold.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 32717,
+      "failures": []
+    },
+    {
+      "file": "test/run-refusal-402.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8664,
+      "failures": []
+    },
+    {
+      "file": "test/run-status-retry.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 23,
+      "failures": []
+    },
+    {
+      "file": "test/run-stream.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4917,
+      "failures": []
+    },
+    {
+      "file": "test/scan-cache.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11175,
+      "failures": []
+    },
+    {
+      "file": "test/scan-defer-backoff.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/scan-defer-retry.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 490,
+      "failures": []
+    },
+    {
+      "file": "test/scan-queue.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/scan-released-row.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3242,
+      "failures": []
+    },
+    {
+      "file": "test/scan-roots.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 19495,
+      "failures": []
+    },
+    {
+      "file": "test/scan-timing.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/scan-untouched-verdict.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/scan-upstream.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14045,
+      "failures": []
+    },
+    {
+      "file": "test/scan-yield.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/scheduler-yield.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 21,
+      "failures": []
+    },
+    {
+      "file": "test/search-popover.test.js",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 19,
+      "failures": []
+    },
+    {
+      "file": "test/session-cache-rate.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/session-continuation.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6543,
+      "failures": []
+    },
+    {
+      "file": "test/session-follow-latch.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14,
+      "failures": []
+    },
+    {
+      "file": "test/session-rate-gaps.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 273,
+      "failures": []
+    },
+    {
+      "file": "test/session-replace-on-unknown.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 260,
+      "failures": []
+    },
+    {
+      "file": "test/session-replaced-ui.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/session-spend-retention.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 40,
+      "failures": []
+    },
+    {
+      "file": "test/session-usage-store.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 303,
+      "failures": []
+    },
+    {
+      "file": "test/settings-enter-key.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/settings-general-route.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2695,
+      "failures": []
+    },
+    {
+      "file": "test/settings-glossary.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/settings-looks-route.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2779,
+      "failures": []
+    },
+    {
+      "file": "test/settings-maintenance.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 29,
+      "failures": []
+    },
+    {
+      "file": "test/settings-permissions-layout.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/settings-persist-boot.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4329,
+      "failures": []
+    },
+    {
+      "file": "test/settings-pipeline-tab-pdl.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26,
+      "failures": []
+    },
+    {
+      "file": "test/settings-tabs.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/settings-tree-caps-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 921,
+      "failures": []
+    },
+    {
+      "file": "test/settle-alert-dedupe.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2514,
+      "failures": []
+    },
+    {
+      "file": "test/settle-wake.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5266,
+      "failures": []
+    },
+    {
+      "file": "test/single-stream.test.js",
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/skills-search-chord.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 28,
+      "failures": []
+    },
+    {
+      "file": "test/skills.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 138,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-cache.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-commit.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4178,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-delta.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-frame-served.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-part-commit.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4189,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-push.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/snapshot-summary-shape.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3768,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-busy.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 22352,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-canary.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 137,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-cards.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 133,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-check-prohibition.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8575,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-check-wiring.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1030,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-check.test.js",
+      "tests": 27,
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 37133,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-drop-row-record.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 159,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-forms-suite.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 40883,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-from-ask-tree.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18253,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-from.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 32230,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-in-applied.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 213,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-in-hold.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6294,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-kind.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 32093,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-lane-project.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 227,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-lane.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2964,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-legal-forms.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 30652,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-line-dry-run.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20274,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-phrase.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-prose-row.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 89,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-queue-link.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 324,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-record-and-fit-tree.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34458,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-refusal-remedy.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2825,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-reuse.test.js",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 23214,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-row-prelift.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16365,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-row-scope.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17347,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-row-token.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7962,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-stage-landing.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11497,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-unparsed-wake.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 688,
+      "failures": []
+    },
+    {
+      "file": "test/spawn-watch.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1031,
+      "failures": []
+    },
+    {
+      "file": "test/sse-backpressure.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/sse-resync.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 66,
+      "failures": []
+    },
+    {
+      "file": "test/stage-tree-name.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/stale-store-scrub.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15067,
+      "failures": []
+    },
+    {
+      "file": "test/state-backup-brief.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3290,
+      "failures": []
+    },
+    {
+      "file": "test/state-backup.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 716,
+      "failures": []
+    },
+    {
+      "file": "test/state-during-boot.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/state-write.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/static-page-roots.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18,
+      "failures": []
+    },
+    {
+      "file": "test/steer-route.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2042,
+      "failures": []
+    },
+    {
+      "file": "test/steerable.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 42,
+      "failures": []
+    },
+    {
+      "file": "test/steward.test.js",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 38024,
+      "failures": []
+    },
+    {
+      "file": "test/store.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/stream-delta.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/stream-gone-settle.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2409,
+      "failures": []
+    },
+    {
+      "file": "test/stream-resume-seq.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3298,
+      "failures": []
+    },
+    {
+      "file": "test/stuck-turn-chip.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/stuck-turn-reaper.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 45,
+      "failures": []
+    },
+    {
+      "file": "test/sync-state.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/sync-store.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/sync-timing.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/tail-chip-shared-rule.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-assign.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 14,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-drive.test.js",
+      "tests": 62,
+      "pass": 62,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 22467,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-fanout.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2215,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-inputs.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1538,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-pins.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11944,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-sweep.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18739,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-verdict.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 34098,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-walk.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27872,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline-window-ui.test.js",
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 40,
+      "failures": []
+    },
+    {
+      "file": "test/task-pipeline.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/temp-dir-teardown.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 243,
+      "failures": []
+    },
+    {
+      "file": "test/terminal-brief.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2742,
+      "failures": []
+    },
+    {
+      "file": "test/test-batches.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 11,
+      "failures": []
+    },
+    {
+      "file": "test/test-changed.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/test-guard.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 270,
+      "failures": []
+    },
+    {
+      "file": "test/test-module.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4174,
+      "failures": []
+    },
+    {
+      "file": "test/test-processes.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9545,
+      "failures": []
+    },
+    {
+      "file": "test/test-select.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 136,
+      "failures": []
+    },
+    {
+      "file": "test/testing-brief.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4219,
+      "failures": []
+    },
+    {
+      "file": "test/text-styles.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/theme-hue.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/think-toggle-no-replay.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/think-toggle-one-key.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/thinking-paragraph.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1,
+      "failures": []
+    },
+    {
+      "file": "test/thinking.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 77,
+      "failures": []
+    },
+    {
+      "file": "test/ticket-watch.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/tier-signal-workers.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3042,
+      "failures": []
+    },
+    {
+      "file": "test/tiered-collapse.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 44,
+      "failures": []
+    },
+    {
+      "file": "test/tiers.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5753,
+      "failures": []
+    },
+    {
+      "file": "test/todo-drop-in.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 37,
+      "failures": []
+    },
+    {
+      "file": "test/todo-scope.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 42,
+      "failures": []
+    },
+    {
+      "file": "test/todo-tail.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1589,
+      "failures": []
+    },
+    {
+      "file": "test/todos.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 54,
+      "failures": []
+    },
+    {
+      "file": "test/token-cache-report.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/tool-call-rows.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15,
+      "failures": []
+    },
+    {
+      "file": "test/tool-group-key.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/tool-output-expand.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 46,
+      "failures": []
+    },
+    {
+      "file": "test/tool-timing.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2065,
+      "failures": []
+    },
+    {
+      "file": "test/tool-usage-group.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 36,
+      "failures": []
+    },
+    {
+      "file": "test/transient-status-read-watch.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 167,
+      "failures": []
+    },
+    {
+      "file": "test/tree-cache-reconcile.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 25,
+      "failures": []
+    },
+    {
+      "file": "test/tree-cache.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 31,
+      "failures": []
+    },
+    {
+      "file": "test/tree-cap-settings-row.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/tree-cap-silence.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3548,
+      "failures": []
+    },
+    {
+      "file": "test/tree-caps.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8815,
+      "failures": []
+    },
+    {
+      "file": "test/tree-list-row-rule.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/tree-repoint.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 25,
+      "failures": []
+    },
+    {
+      "file": "test/tree-scan-stamp.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12242,
+      "failures": []
+    },
+    {
+      "file": "test/turn-closed-form.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/turn-context-growth.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17,
+      "failures": []
+    },
+    {
+      "file": "test/turn-draw-carry.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8,
+      "failures": []
+    },
+    {
+      "file": "test/turn-final-message.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 42,
+      "failures": []
+    },
+    {
+      "file": "test/turn-fold.test.js",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/turn-header-tokens.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 16,
+      "failures": []
+    },
+    {
+      "file": "test/turn-latency-chip.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/turn-latency.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 101,
+      "failures": []
+    },
+    {
+      "file": "test/turn-origin-assistant-message.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/turn-own-send.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/turn-question-module.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27,
+      "failures": []
+    },
+    {
+      "file": "test/turn-search.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4,
+      "failures": []
+    },
+    {
+      "file": "test/turn-source-chip.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/turn-view-pin.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-ask-holds-row.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27347,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-bar-released.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-bar-text.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-base.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27281,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-container-rows.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7655,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-prune.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2739,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-ref.test.js",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 35620,
+      "failures": []
+    },
+    {
+      "file": "test/turnover-release.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6,
+      "failures": []
+    },
+    {
+      "file": "test/type-stream.test.js",
+      "tests": 32,
+      "pass": 32,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/unknown-fence.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13,
+      "failures": []
+    },
+    {
+      "file": "test/update-check.test.js",
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/verify-landed.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2858,
+      "failures": []
+    },
+    {
+      "file": "test/verify-profile-key.test.js",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1605,
+      "failures": []
+    },
+    {
+      "file": "test/verify-route.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 8147,
+      "failures": []
+    },
+    {
+      "file": "test/verify-runner.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10968,
+      "failures": []
+    },
+    {
+      "file": "test/verify-sweep.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 13234,
+      "failures": []
+    },
+    {
+      "file": "test/version-bump-taken.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 50153,
+      "failures": []
+    },
+    {
+      "file": "test/version-check.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 15804,
+      "failures": []
+    },
+    {
+      "file": "test/version-claim.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 87425,
+      "failures": []
+    },
+    {
+      "file": "test/version-gate.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 17094,
+      "failures": []
+    },
+    {
+      "file": "test/version-subject-dashes.test.js",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3348,
+      "failures": []
+    },
+    {
+      "file": "test/version-tags.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 107015,
+      "failures": []
+    },
+    {
+      "file": "test/wake-claim-refusal.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1797,
+      "failures": []
+    },
+    {
+      "file": "test/wake-times.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1574,
+      "failures": []
+    },
+    {
+      "file": "test/watchdog-owner-routing.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 170,
+      "failures": []
+    },
+    {
+      "file": "test/watchdog-turn-chip.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 3,
+      "failures": []
+    },
+    {
+      "file": "test/watchdog.test.js",
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 5,
+      "failures": []
+    },
+    {
+      "file": "test/wave-dot-opacity.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 10,
+      "failures": []
+    },
+    {
+      "file": "test/wave-evidence-cache.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 40105,
+      "failures": []
+    },
+    {
+      "file": "test/wave-evidence-scope.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 1235,
+      "failures": []
+    },
+    {
+      "file": "test/wave-evidence.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 76536,
+      "failures": []
+    },
+    {
+      "file": "test/wave-file-exists.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9794,
+      "failures": []
+    },
+    {
+      "file": "test/wave-fold.test.js",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 2,
+      "failures": []
+    },
+    {
+      "file": "test/wave-ledger.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/wave-open-route.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 178,
+      "failures": []
+    },
+    {
+      "file": "test/wave-suggest.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 87,
+      "failures": []
+    },
+    {
+      "file": "test/waves-auto.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 7,
+      "failures": []
+    },
+    {
+      "file": "test/waves-derive.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 25,
+      "failures": []
+    },
+    {
+      "file": "test/waves-drive.test.js",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 43,
+      "failures": []
+    },
+    {
+      "file": "test/waves-lane-fold.test.js",
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 45,
+      "failures": []
+    },
+    {
+      "file": "test/waves-lane.test.js",
+      "tests": 56,
+      "pass": 56,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 12,
+      "failures": []
+    },
+    {
+      "file": "test/waves-lanes-join.test.js",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 26287,
+      "failures": []
+    },
+    {
+      "file": "test/waves-route.test.js",
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 488,
+      "failures": []
+    },
+    {
+      "file": "test/waves-store.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 46,
+      "failures": []
+    },
+    {
+      "file": "test/waves-write.test.js",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 386,
+      "failures": []
+    },
+    {
+      "file": "test/windows-hide.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 934,
+      "failures": []
+    },
+    {
+      "file": "test/word-budget.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 24,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-assistant.test.js",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 57431,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-board.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-brief.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 6806,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-census.test.js",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 9147,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-count.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 18119,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-layer-rules.test.js",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 27787,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-lifecycle.test.js",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 20453,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-naming.test.js",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 4402,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-reap.test.js",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 39262,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-release.test.js",
+      "tests": 41,
+      "pass": 41,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 36692,
+      "failures": []
+    },
+    {
+      "file": "test/worktree-remove-retry.test.js",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "time_ms": 23596,
+      "failures": []
+    }
+  ],
+  "artifacts": {
+    "junit": "fullsuite.junit.xml",
+    "spec": "fullsuite.spec.txt",
+    "tap": "fullsuite.tap.txt"
+  },
+  "report": "docs/reports/full-suite-on-main-3.43.86-2026-12-22.html",
+  "skipped_tests": [
+    {
+      "file": "test/assistant-steer-live-run.test.js",
+      "case": "LIVE GATEWAY: a running run takes the steer and the same run, settled, is refused by name",
+      "reason": "set WAG_STEER_LIVE_GATEWAY=1 to spend one real turn"
+    },
+    {
+      "file": "test/container-teardown.test.js",
+      "case": "on a real daemon: a labelled container is stopped and removed at a settle, and an unlabelled one is left alone",
+      "reason": "no Docker daemon on this machine"
+    },
+    {
+      "file": "test/container-teardown.test.js",
+      "case": "on a real daemon: the refusal fires with its sentence, and a reason naming the container lets the close through",
+      "reason": "no Docker daemon on this machine"
+    },
+    {
+      "file": "test/container-teardown.test.js",
+      "case": "on a real daemon: the panel action stops and removes the named tree's containers, and a dry run leaves them",
+      "reason": "no Docker daemon on this machine"
+    },
+    {
+      "file": "test/container-teardown.test.js",
+      "case": "on a real daemon: the queue's done door is refused, and a close whose reason names the container goes through",
+      "reason": "no Docker daemon on this machine"
+    },
+    {
+      "file": "test/gateway-permissions.test.js",
+      "case": "a default boot, with no PANEL_CONFIG, still reads the checkout's config.json",
+      "reason": "this checkout carries no config.json (the file is gitignored)"
+    },
+    {
+      "file": "test/live-gateway-reattach.test.js",
+      "case": "the live gateway answers a real run as ALIVE, and the card is re-attached to it",
+      "reason": "set WAG_LIVE_GATEWAY=1 to ask the live gateway"
+    },
+    {
+      "file": "test/live-gateway-reattach.test.js",
+      "case": "the live gateway answers a made-up run as GONE, and that card is interrupted with the reason",
+      "reason": "set WAG_LIVE_GATEWAY=1 to ask the live gateway"
+    }
+  ],
+  "notes": {
+    "unattributed_cases": 37,
+    "unattributed_note": "37 cases carry no file attribute in the junit report: nested subtests declared inside another test. All 37 passed and they are counted in the 6543.",
+    "per_file_time_note": "node reports a parent case's time including its children, so per-file time_ms double counts and is not summed to the wall clock.",
+    "reporter_warning": "the runner printed MaxListenersExceededWarning (11 end listeners on TestsStream) because three reporters were attached; it is the reporter set, not the suite, and no case was affected.",
+    "discarded_attempt": "a first launch at 21:30Z was stopped after 2m15s because spec and tap on node 26 write no file attribution; nothing from it is in these numbers.",
+    "machine": "idle host: no sibling suite running, the panel's own server.js and its log supervisor were live. 773 files at four at a time."
+  }
+}

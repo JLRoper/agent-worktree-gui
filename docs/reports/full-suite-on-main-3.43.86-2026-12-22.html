@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The full suite on main at 3.43.86: 6543 tests, 1 red, 20m 05s</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#14161a; color:#d8dee9; font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif; margin:0; padding:32px 24px 64px; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size:24px; line-height:1.25; margin:0 0 4px; }
+  h2 { font-size:17px; margin:32px 0 8px; color:#8fbcbb; }
+  p, li { margin:8px 0; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size:13px; }
+  pre { background:#1b1e24; border:1px solid #2b3038; border-radius:6px; padding:12px; overflow:auto; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; }
+  th, td { border:1px solid #2b3038; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#1b1e24; color:#a3be8c; font-weight:600; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .ok { color:#a3be8c; }
+  .bad { color:#bf616a; font-weight:600; }
+  .muted { color:#7c8698; }
+  details { border:1px solid #2b3038; border-radius:6px; padding:10px 12px; margin:12px 0; background:#171a1f; }
+  summary { cursor:pointer; color:#8fbcbb; }
+  details table { font-size:12.5px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The full suite on main at 3.43.86: 6543 tests, 1 red, 20m 05s</h1>
+<p class="muted">Measured 2026-12-22 on <code>agent-worktree-gui</code> at <code>origin/main</code> <code>c297f76e</code>, version <b>3.43.86</b>, in the turnover worktree <code>.worktrees/20261222_1520_KEY-741984_fullSuiteVerdict</code>. The tree was clean and exactly on that commit (0 ahead, 0 behind) before the run, and <code>origin/main</code> still read <code>c297f76e</code> after it. Row KEY-741984.</p>
+
+<h2>1. What was run, and what it answered</h2>
+<pre>npm run test:full
+&gt; node tools/reap-test-panels.mjs --quiet &amp;&amp; node --test --test-concurrency=4 --test-timeout=600000 test/*.test.js</pre>
+<p>The run is that command with three reporters added, one per artifact: <code>spec</code> for a reader, <code>tap</code> for totals, <code>junit</code> for per-file and per-case attribution. Nothing was filtered, nothing was bailed, and nothing was cut: the process ran until node printed its own summary.</p>
+<p class="muted">A first launch at 21:30Z was stopped after 2m15s because spec and tap on node 26 write no file attribution anywhere in their output, so a red would have come back as a case name with no file. Nothing from that launch is in these numbers; everything below is the whole of the second run, 2026-12-22T21:32:59Z to 2026-12-22T21:53:04Z.</p>
+<p>The summary line, verbatim as node printed it:</p>
+<pre>tests 6543
+suites 1
+pass 6534
+fail 1
+cancelled 0
+skipped 8
+todo 0
+duration_ms 1197493.448</pre>
+<table>
+  <tr><th>Reading</th><th>Value</th></tr>
+  <tr><td>command</td><td><code>node tools/reap-test-panels.mjs --quiet &amp;&amp; node --test --test-concurrency=4 --test-timeout=600000 --test-reporter=spec --test-reporter=tap --test-reporter=junit test/*.test.js</code> (<code>npm run test:full</code>, reporters added)</td></tr>
+  <tr><td>wall time</td><td>20m 05s (start 2026-12-22T21:32:59Z, end 2026-12-22T21:53:04Z)</td></tr>
+  <tr><td>runner duration</td><td>1197493.448 ms = 19m 57s</td></tr>
+  <tr><td>total tests</td><td>6543 (6534 pass, 1 fail, 8 skipped, 0 cancelled, 0 todo)</td></tr>
+  <tr><td>test files</td><td>773 under <code>test/</code>, four running at once, every one of them reported</td></tr>
+  <tr><td>exit code</td><td class="bad">1</td></tr>
+  <tr><td>machine</td><td>idle: no sibling suite, no concurrent verification. The panel's own <code>server.js</code> and its log supervisor were live. 16 logical cores to share.</td></tr>
+</table>
+<p><b>main is not green.</b> One test of 6543 fails, and it fails the same way alone as it does in the suite.</p>
+
+<h2>2. The ceiling: 20m 05s against a twenty-minute budget</h2>
+<p>This row exists because ten landings today ended with "test:full was cancelled at the twenty-minute ceiling, so the whole suite has no verdict". This run answers what such a cancellation loses: <b>five seconds of work</b>, and the whole verdict. The wall clock was 1205 s against a 1200 s budget, and the runner's own duration was 1197.5 s.</p>
+<p>The brief for this row put the suite at about 48.5 minutes, and <code>docs/agents/driving-the-board.md:88</code> carries an earlier measurement of 39m 53s on 3.31.9 (726 files, with a sibling worktree running an 8-way <code>test:changed</code> alongside). This run measured <b>20m 05s</b> over <b>773 files</b> and 6543 tests on an idle host: 47 more files and 345 more tests than that run, in half the wall clock. The difference is load and machine state, not coverage, and this run cannot apportion it: what it can say is that the suite is between 20 and 40 minutes on this host depending on what else is running, and a twenty-minute cut lands inside that band either way.</p>
+<p>Nothing in <code>tools/</code> enforces twenty minutes (<code>docs/agents/driving-the-board.md:93</code>): it is a run budget a worker's own harness applies, so a run past it stops with no summary and says nothing about the code. The one ceiling the suite itself enforces is per file, <code>--test-timeout=600000</code> (ten minutes), and <b>no file reached it</b>: the single failure below is an assertion, not a timeout, and <code>cancelled</code> read 0.</p>
+
+<h2>3. The one red</h2>
+<table>
+  <tr><th>Test</th><th>What node reported</th><th>Reading</th></tr>
+  <tr>
+    <td><code>test/initiative-tasks.test.js:223</code><br><span class="muted">assertion at :233</span></td>
+    <td><code>AssertionError [ERR_ASSERTION]: the queue pane asks for the full one</code><br>
+        expected <code>/taskCardHtml\(t, &quot;full&quot;, \{ own: id, jobs: queueJobs\.byThread, byId/</code><br>
+        actual: the text of <code>public/board/queue-row.js</code>, quoted in full in the junit report</td>
+    <td><b>A source-shape assertion that the code moved out from under, not a behaviour change.</b> The case pins the literal spelling of one call. That call was hoisted: <code>public/board/queue-detail.js:881</code> now builds <code>const cardOpts = { own: id, jobs: queueJobs.byThread, byId, alerts: ... }</code> and <code>:882</code> calls <code>taskCardHtml(t, "full", cardOpts)</code>. The hoist landed in <code>a3c27f92</code> (2026-12-22, row 1429), which changed <code>queue-detail.js</code> and added <code>test/queue-first-fill.test.js</code> but did not touch <code>test/initiative-tasks.test.js</code>.</td>
+  </tr>
+</table>
+<p>The property the case is named for still holds: the queue asks for the <b>full</b> mode, at <code>queue-detail.js:882</code> and again at <code>:939</code>, and the card renderer is defined once (<code>queue-detail.js:402</code>). What broke is the assertion's second half, <code>assert.match(cardsSrc, /taskCardHtml\(t, "full", \{ own: id, jobs: queueJobs\.byThread, byId/)</code>, which requires the option object to be written inline at the call site. A hoisted constant is the same behaviour and a different string.</p>
+<p><b>Reproduced alone:</b> <code>node --test test/initiative-tasks.test.js</code> answers the same assertion with the same expected and actual, so this is deterministic, not a race under four-way load. <b>Not fixed here:</b> this row is the verdict, and the repair is its own row.</p>
+
+<h2>4. The eight that did not run</h2>
+<p>Eight cases were skipped, each by its own condition, and they are the only cases in the suite that executed nothing. None of them is a filter this run applied:</p>
+<table>
+  <tr><th>File</th><th>Case</th><th>Why</th></tr>
+  <tr><td><code>test/assistant-steer-live-run.test.js</code></td><td>LIVE GATEWAY: a running run takes the steer and the same run, settled, is refused by name</td><td><code>set WAG_STEER_LIVE_GATEWAY=1 to spend one real turn</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: a labelled container is stopped and removed at a settle, and an unlabelled one is left alone</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: the refusal fires with its sentence, and a reason naming the container lets the close through</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: the panel action stops and removes the named tree's containers, and a dry run leaves them</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: the queue's done door is refused, and a close whose reason names the container goes through</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/gateway-permissions.test.js</code></td><td>a default boot, with no PANEL_CONFIG, still reads the checkout's config.json</td><td><code>this checkout carries no config.json (the file is gitignored)</code></td></tr>
+  <tr><td><code>test/live-gateway-reattach.test.js</code></td><td>the live gateway answers a real run as ALIVE, and the card is re-attached to it</td><td><code>set WAG_LIVE_GATEWAY=1 to ask the live gateway</code></td></tr>
+  <tr><td><code>test/live-gateway-reattach.test.js</code></td><td>the live gateway answers a made-up run as GONE, and that card is interrupted with the reason</td><td><code>set WAG_LIVE_GATEWAY=1 to ask the live gateway</code></td></tr>
+</table>
+
+<h2>5. Coverage: 773 files, every one reported</h2>
+<table>
+  <tr><th>Reading</th><th>Value</th></tr>
+  <tr><td>files named to node (the glob <code>test/*.test.js</code>)</td><td>773</td></tr>
+  <tr><td>distinct file attributes in the junit report</td><td>773</td></tr>
+  <tr><td>cases</td><td>6543 (6534 pass, 8 skipped, 1 fail)</td></tr>
+  <tr><td>files with at least one failing case</td><td>1 (<code>test/initiative-tasks.test.js</code>)</td></tr>
+  <tr><td>cases with no file attribute</td><td>37, all passing: nested subtests declared inside another test, counted in the 6543</td></tr>
+</table>
+<p>The ledger beside this page, <code>docs/reports/full-suite-on-main-3.43.86-2026-12-22.json</code>, carries the command, the wall time, the totals, the exit code, the eight skips with their reasons, and a <code>per_file</code> entry for each of the 773 files with its tests, pass, fail and skipped counts. The table below is that same ledger, in full.</p>
+<details>
+<summary>The 773 files, each with its verdict</summary>
+<table>
+  <tr><th>File</th><th>tests</th><th>pass</th><th>fail</th><th>skipped</th></tr>
+<tr><td><code>absolute-paths.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>active-button-toggle.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>activity-bounds.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>activity.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>agent-card-scroll-pin.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>agent-cleanup.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>ahead-behind-cell.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>anchor-capture.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>answer-reaches-console.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>approval-command-summary.test.js</code></td><td class="num">21</td><td class="num">21</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>approvals-dock-shape.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>approvals-tick-guard.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>approvals-window.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-alerts-owners.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-attachment-spawn.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-carry-key.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-charter-line.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-charter-target.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-command-card.test.js</code></td><td class="num">27</td><td class="num">27</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-consolidate.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-delete.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-digest-route.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-digest.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-director.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-dock-setting.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-dock.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-event-wakes.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-float-header.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-gateway-picker-ui.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-hard-restart.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-journal-ids.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-markdown-briefing.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-message-attachments.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-messages-owners.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-no-thread-log.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-notes-cap.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-pad-and-watches.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-preamble.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-profile.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-queue-directive.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-queue-pane.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-queue-reattach.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-queue-ui.test.js</code></td><td class="num">30</td><td class="num">30</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-queue.test.js</code></td><td class="num">80</td><td class="num">80</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-quiet-subject.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-rename.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-reset-ui.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-reset.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-responsiveness.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-restart-force.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-restart-line.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-restart-replay.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-resume-restored.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-role-editor.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-role-resolution.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-role-restart.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-rule-outcome.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-rule-owner.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-rules-briefing.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-say-origin.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-search-count.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-search-dismiss.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-search-items.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-search-merge.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-search-scroll.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-search.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-sentry-question.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-settings-split.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-steer-live-run.test.js</code></td><td class="num">12</td><td class="num">11</td><td class="num">0</td><td class="num">1</td></tr>
+<tr><td><code>assistant-stranded-alert.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-subtabs.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-sweep-settings.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-system-briefing.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-task-owner.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-thresholds.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-to-assistant-thread.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-to-replay.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-turn-admission.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>assistant-wake-ladder.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>auth-hold.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>auth.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>auto-cleanup.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>backfill-branch-kinds.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>banner-timeout.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>base-branches.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>base-ref.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>board-fit-pass.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>board-folder-gap.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>board-header-widths.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>board-lookups.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>board-stick-offset.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-budget.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-chunking.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-config-deferred.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-frame-age.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-row-cap.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-rows-before-answers.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-session-reconcile.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-slice.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>boot-spawns.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>brain-three-position.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>branch-cell.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>branch-kind-inference.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>branch-kind.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>branch-link.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>branch-policy.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>brief-follows-the-policy.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>briefing-budget.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>briefing-refusals.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>broadcast-idle.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>browser-module.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>bug-promote-steps.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>bugs-fold-chip.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>bugs-page.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>bugs-route.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>bugs-ui.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>build-http.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>build-version-deadline.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>build-version-hot-path.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>build-version.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>card-deliverables.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>changelog-incremental.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>changelog-links.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>changelog-off-main.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>changelog-salvage.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>changelog-scope.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>chart-columns.test.js</code></td><td class="num">23</td><td class="num">23</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>chart-held-pass.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>chart-nesting.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>chart-split-once.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>charter-append.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>charter-model-resend.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>check-env.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>child-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>child-tree.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>child-worktree.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-accept-path.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-answer-recorded.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-answer-reuse.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-ask-owner.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-body-view.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-cancelled-run.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-card-caret.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-card-clock.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-card-in-turn.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-cards.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-dead-card.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-double-draw.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-history-links.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-history-reask.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-history.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-hotkey.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-land-pane.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-late-answer.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-links.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-multi-question.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-no-preference.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-numbered-choices.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-owner.test.js</code></td><td class="num">27</td><td class="num">27</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-popup-answer.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-popup-read.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-question-bound.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-question-link.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-question-links.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-reask-queued.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-reask.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-relative-base.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-resume-context.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-search.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-shape-gate.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-shape.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clarify-window.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup-chip.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup-drop-all.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup-plan.test.js</code></td><td class="num">43</td><td class="num">43</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup-report.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup-route.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup-run.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cleanup.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>client-log-file.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>client-log-route.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>client-log.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>clone-host.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collapse-cascade.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collision-card.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collision-count.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collision-history.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collision-notice.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collision-settle.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collision-version.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>collisions.test.js</code></td><td class="num">33</td><td class="num">33</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>command-audit-store.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>command-audit-unverified.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>command-audit.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>compaction-status.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>config-write-atomic.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-call-note.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-column-fit.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-command-card-look.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-docked-markdown.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-fold-hold.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-gateway-wait.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-grip.test.js</code></td><td class="num">19</td><td class="num">19</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-height-store.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-independence.test.js</code></td><td class="num">31</td><td class="num">31</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-input-path.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-input-scope.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-markdown.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-memory-bounds.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-multi-block-line.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-ordered-stream.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-output-box.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-reply-buffer-reconcile.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-row-space.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-row-text.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-stream-idempotent.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-tail-pin.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-task-links.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>console-typed-line.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>container-brief.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>container-prune.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>container-teardown.test.js</code></td><td class="num">15</td><td class="num">11</td><td class="num">0</td><td class="num">4</td></tr>
+<tr><td><code>copy-full-value.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>css-split-origin.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>css-split-pin.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cut-attach.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cut-receipt.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>cut-refusal.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>dead-tree-liveness.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliver-kinds.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliver-popup-frame.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliver-row-open.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliver-rows-age.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliver-scopes.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliverables-append.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliverables-brief.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliverables-clarify.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliverables-ui.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>deliverables.test.js</code></td><td class="num">34</td><td class="num">34</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>diagnostics-phase-http.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>discovery-tiers.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>docs-shape-scan.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>dogfood-chat.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>element-assist.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>engines.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>ephemeral-settle.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>eps-ring.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>eps-spark.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>errors.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>example-config-host.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>exit-diagnostics.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>exited-wake.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>fetch-host-gate.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>fetch-robustness.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>fixed-card-default.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>focus-mode.test.js</code></td><td class="num">20</td><td class="num">20</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>forced-compaction.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>frame-build-reading.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>frame-drop-race.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>frame-parts.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>fresh-base.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-approval-on-the-panel.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-config-key.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-door-exercise.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-doors-default-base.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-permissions.test.js</code></td><td class="num">16</td><td class="num">15</td><td class="num">0</td><td class="num">1</td></tr>
+<tr><td><code>gateway-probe-retry.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-profile-drills.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-profile-job.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-profile-picker.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-profile.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-restart-card.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-unknown.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-wait-line.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gateway-wait-reasoning.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>git-brief.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>gone-marks.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>harness.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>harvest-gate.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>header-badge-removal.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>header-buttons-toggle.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>header-controls.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>header-stats.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>header-without-human.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>held-replies-store.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>held-steer-survives-a-superior-turn.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hermes-activity-worker-multi.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hermes-activity-worker.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hermes-store-reads-worker.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hosts.test.js</code></td><td class="num">26</td><td class="num">26</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hot-agent-binding.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hot-agent-header.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hot-agent-landing.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hot-agent-search.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>hot-mark.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-ask-line.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-chip-press.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-edit-form-placement.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-file-attach.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-fold.test.js</code></td><td class="num">30</td><td class="num">30</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-history.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-pages.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-permissions.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-pin-route.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-recency-pane.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-recency-store.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-settle-note.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-sort.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-stats.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-tags-fold.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-tags-route.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-tags-store.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-task.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiative-tasks.test.js</code></td><td class="num">18</td><td class="num">17</td><td class="num bad">1</td><td class="num">0</td></tr>
+<tr><td><code>initiative-tier-route.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-card-controls.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-ctrl-move.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-find-hotkey.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-links-route.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-links-store.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-meta-read-hint.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-notes.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-order-archive.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-read-backoff.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-route.test.js</code></td><td class="num">19</td><td class="num">19</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-scroll-keep.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-search.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-select.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>initiatives-store.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>interactive-traffic.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>job-line-tool-key.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>job-settle-state-agreement.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>job-store-atomic.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>jobs-part-commit.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>jobs-persist-debounce.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>jobs-stop-stranded.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>json-chunks.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>junctioned-node-modules.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>kind-lift-press.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>land-one.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>land-pr-command.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>land-pr-repo.test.js</code></td><td class="num">23</td><td class="num">23</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>land-pr.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>land-subject-dashes.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>land.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>landing-cut.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>landing-gates.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>landing-policy.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>legend-disclosure.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>link-add.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>link-kind.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>link-owner.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>link-search.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>link-task.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>linked-worktrees.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>links-owner-chip.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>links-route.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>links-store.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>links-tab-rule.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>links-task-key.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>live-gateway-reattach.test.js</code></td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">2</td></tr>
+<tr><td><code>live-window-order.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>liveness.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>log-levels.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>looks-display-persist.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>looks.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>loop-lag-clock.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>loop-lag.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>loop-steer.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>loop-wake.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>loop-watch.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>maintenance.test.js</code></td><td class="num">27</td><td class="num">27</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>map-limit.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>march-row.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>matrix-bridge-turn.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>matrix-bridge.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>matrix-policy-http.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>matrix-policy.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>matrix-reminders-http.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>matrix-reminders.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>measure-contrast.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>memory-watch.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>merge-prompt.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>merged-prs.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>meta-off-loop.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>new-agent-reasoning.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>new-project-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>open-url.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>orphan-containers.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>orphan-worktree-sweep.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>owner-cell.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>package-json-change.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>page-brief.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pane-containment.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-clock-behaviours.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-clock-clocks.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-clock.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-liveness-reattach.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-log.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-restart.test.js</code></td><td class="num">20</td><td class="num">20</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-supervisor-respawn.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-testkit-boot.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>panel-watch.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>parent-book-prune.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>parent-line.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>parents-tip-cache.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>paste-chip-undo.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>paste-chip-word-delete.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>paths-http.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>paths.test.js</code></td><td class="num">39</td><td class="num">39</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>permissions-history.test.js</code></td><td class="num">35</td><td class="num">35</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-artifacts.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-assembly.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-assign-route.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-bench.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-bundle-import-route.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-bundle-import.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-bundle-repair.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-bundle-seed.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-bundle.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-cut-asks-no-kind.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-doc.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-fanout.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-flow.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-git-workers.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-github-gate.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-import.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-ledger-defects.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-map-link.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-mermaid.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-modal.test.js</code></td><td class="num">23</td><td class="num">23</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-pdl-map.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-review-loop.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-selfcheck.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-source.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-stage-trees.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-state.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-truth.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-wait.test.js</code></td><td class="num">24</td><td class="num">24</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-window-route.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pipeline-window.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>placed-nodes.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>poll-delta-sequence.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pool-retire.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>port-guard.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pr-cell-none.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>pr-cell.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>prev-turn-mode.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-event.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-frame-sig.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-gate.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-landing-rules.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-open-route.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-rules.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-section-queue.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>project-turnover.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>projects-boot-answer.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>promotion-serialisation.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>prompt-budget.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>provider-profiles.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>push-guard.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>push-permissions.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-archive.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-attempts-card.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-card-spend.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-card-spent-rows.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-card-warmup.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-drag-ui.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-edit-door.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-first-fill.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-held-snapshot-race.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-holds.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-initiative-chip.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-order.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-prune.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-row-budget.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-row-model.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-row-owner.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-row-trees.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-session-cost.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-single-press.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-state-hold-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-sweep-backoff.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-sweep.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-task-refs.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-thread-trees.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-tree-window.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-wave-id.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queue-wave-initiative.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>queued-reply-attachments.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>quiet-alert.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>read-cache.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reap-salvage.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reap-test-panels.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reaper-gateway-alive.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reaper-tree-liveness.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reasoning-delta-pane.test.js</code></td><td class="num">20</td><td class="num">20</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reasoning-delta.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reasoning-hold.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reasoning-push.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reasoning-runs.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reasoning.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reattached-stream-lost.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>rebase-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>rebase.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reconcile-off-loop.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>refresh-row-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>refresh-row.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>release-notes-failed-refresh.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>release-notes.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>release-request.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>release-sweep.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>release-tags.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>remote-answers-yield.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>remote-backoff.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>remote-heads-gate.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>remote-status.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>remote-writes-review.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>repair-turn-session.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-actions-container.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-draft-send.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-history-identity.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-history-order.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-history-record-stamp.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-sent-box-race.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reply-tree.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>report-brief.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>report-footer.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reports-are-tracked.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reports-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>respond-http.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>restart-defender-guard.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>restart-idempotence.test.js</code></td><td class="num">32</td><td class="num">32</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>restart-stop.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>restart.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>restored-run-not-interrupted.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>result-row-head.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>reuse-policy.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>review-inbox.test.js</code></td><td class="num">25</td><td class="num">25</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>review-lane.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>roles.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>root-7d-view.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>root-scan-chip.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>round-grouping-restart.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>round-tree-names.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-actions-cell.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-attempts.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-chips-settled.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-chips.test.js</code></td><td class="num">20</td><td class="num">20</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-flush.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-title.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>row-window.test.js</code></td><td class="num">29</td><td class="num">29</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>rule-cap.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-approval-permissions.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-budget-steer.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-initiative-fact.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-ledger-tree-hold.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-refusal-402.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-status-retry.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>run-stream.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-cache.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-defer-backoff.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-defer-retry.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-queue.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-released-row.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-roots.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-timing.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-untouched-verdict.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-upstream.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scan-yield.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>scheduler-yield.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>search-popover.test.js</code></td><td class="num">20</td><td class="num">20</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-cache-rate.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-continuation.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-follow-latch.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-rate-gaps.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-replace-on-unknown.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-replaced-ui.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-spend-retention.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>session-usage-store.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-enter-key.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-general-route.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-glossary.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-looks-route.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-maintenance.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-permissions-layout.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-persist-boot.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-pipeline-tab-pdl.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-tabs.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settings-tree-caps-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settle-alert-dedupe.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>settle-wake.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>single-stream.test.js</code></td><td class="num">24</td><td class="num">24</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>skills-search-chord.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>skills.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-cache.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-commit.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-delta.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-frame-served.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-part-commit.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-push.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>snapshot-summary-shape.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-busy.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-canary.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-cards.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-check-prohibition.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-check-wiring.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-check.test.js</code></td><td class="num">27</td><td class="num">27</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-drop-row-record.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-forms-suite.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-from-ask-tree.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-from.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-in-applied.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-in-hold.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-kind.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-lane-project.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-lane.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-legal-forms.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-line-dry-run.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-phrase.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-prose-row.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-queue-link.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-record-and-fit-tree.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-refusal-remedy.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-reuse.test.js</code></td><td class="num">20</td><td class="num">20</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-row-prelift.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-row-scope.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-row-token.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-stage-landing.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-unparsed-wake.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>spawn-watch.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>sse-backpressure.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>sse-resync.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stage-tree-name.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stale-store-scrub.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>state-backup-brief.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>state-backup.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>state-during-boot.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>state-write.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>static-page-roots.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>steer-route.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>steerable.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>steward.test.js</code></td><td class="num">16</td><td class="num">16</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>store.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stream-delta.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stream-gone-settle.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stream-resume-seq.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stuck-turn-chip.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>stuck-turn-reaper.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>sync-state.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>sync-store.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>sync-timing.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tail-chip-shared-rule.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-assign.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-drive.test.js</code></td><td class="num">62</td><td class="num">62</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-fanout.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-inputs.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-pins.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-sweep.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-verdict.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-walk.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline-window-ui.test.js</code></td><td class="num">19</td><td class="num">19</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>task-pipeline.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>temp-dir-teardown.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>terminal-brief.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>test-batches.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>test-changed.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>test-guard.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>test-module.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>test-processes.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>test-select.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>testing-brief.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>text-styles.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>theme-hue.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>think-toggle-no-replay.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>think-toggle-one-key.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>thinking-paragraph.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>thinking.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>ticket-watch.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tier-signal-workers.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tiered-collapse.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tiers.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>todo-drop-in.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>todo-scope.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>todo-tail.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>todos.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>token-cache-report.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tool-call-rows.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tool-group-key.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tool-output-expand.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tool-timing.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tool-usage-group.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>transient-status-read-watch.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-cache-reconcile.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-cache.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-cap-settings-row.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-cap-silence.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-caps.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-list-row-rule.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-repoint.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>tree-scan-stamp.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-closed-form.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-context-growth.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-draw-carry.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-final-message.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-fold.test.js</code></td><td class="num">14</td><td class="num">14</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-header-tokens.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-latency-chip.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-latency.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-origin-assistant-message.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-own-send.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-question-module.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-search.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-source-chip.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turn-view-pin.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-ask-holds-row.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-bar-released.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-bar-text.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-base.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-container-rows.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-prune.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-ref.test.js</code></td><td class="num">18</td><td class="num">18</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>turnover-release.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>type-stream.test.js</code></td><td class="num">32</td><td class="num">32</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>unknown-fence.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>update-check.test.js</code></td><td class="num">23</td><td class="num">23</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>verify-landed.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>verify-profile-key.test.js</code></td><td class="num">6</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>verify-route.test.js</code></td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>verify-runner.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>verify-sweep.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>version-bump-taken.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>version-check.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>version-claim.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>version-gate.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>version-subject-dashes.test.js</code></td><td class="num">2</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>version-tags.test.js</code></td><td class="num">15</td><td class="num">15</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wake-claim-refusal.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wake-times.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>watchdog-owner-routing.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>watchdog-turn-chip.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>watchdog.test.js</code></td><td class="num">26</td><td class="num">26</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-dot-opacity.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-evidence-cache.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-evidence-scope.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-evidence.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-file-exists.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-fold.test.js</code></td><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-ledger.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-open-route.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>wave-suggest.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-auto.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-derive.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-drive.test.js</code></td><td class="num">12</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-lane-fold.test.js</code></td><td class="num">19</td><td class="num">19</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-lane.test.js</code></td><td class="num">56</td><td class="num">56</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-lanes-join.test.js</code></td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-route.test.js</code></td><td class="num">8</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-store.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>waves-write.test.js</code></td><td class="num">22</td><td class="num">22</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>windows-hide.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>word-budget.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-assistant.test.js</code></td><td class="num">11</td><td class="num">11</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-board.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-brief.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-census.test.js</code></td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-count.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-layer-rules.test.js</code></td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-lifecycle.test.js</code></td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-naming.test.js</code></td><td class="num">17</td><td class="num">17</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-reap.test.js</code></td><td class="num">9</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-release.test.js</code></td><td class="num">41</td><td class="num">41</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>worktree-remove-retry.test.js</code></td><td class="num">7</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr>
+</table>
+</details>
+<p class="muted">Per-file times are in the ledger as <code>time_ms</code> but are not summed to the wall clock: node reports a parent case's time including its children's, so a sum over cases double counts.</p>
+
+<h2>6. What this run did not do</h2>
+<ul>
+  <li>It did not fix the red. It is diagnosed to the line above, and the fix is a test edit or a call-site spelling, but a fix landed unverified is worse than a red reported with its line.</li>
+  <li>It did not run <code>npm run test:changed</code> or <code>npm run verify:row-chips</code>: this branch adds two files under <code>docs/reports/</code> and changes no code, so the recorded gate has no changed file to judge.</li>
+  <li>It did not run the suite a second time: one run, one summary, quoted above.</li>
+  <li>It did not commit the raw junit, spec or tap logs: they are 1.7 MB of machine output in the run's scratch directory, and the command in section 1 regenerates them.</li>
+</ul>
+
+<h2>7. How to check this</h2>
+<p>Every number here is one command away on this commit: <code>git rev-parse origin/main</code> answers <code>c297f76e</code>, <code>node -p "require('./package.json').version"</code> answers <code>3.43.86</code>, and <code>npm run test:full</code> from a clean tree at that commit reproduces the summary. The red is one command away too: <code>node --test test/initiative-tasks.test.js</code>, and then <code>public/board/queue-detail.js:881</code> against <code>test/initiative-tasks.test.js:233</code>. The runner also printed <code>MaxListenersExceededWarning: 11 end listeners added to [TestsStream]</code>: that is the three-reporter set attached for this measurement, not the suite, and no case was affected.</p>
+</main>
+</body>
+</html>
