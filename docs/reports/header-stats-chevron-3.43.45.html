@@ -45,9 +45,9 @@ throwaway sandbox at 1341x900 with three hand-made repos and three seeded runs. 
 <code>tools/capture-header-stats.mjs</code>, which boots both trees on the same fixture; the pictures are that tool's own
 output, inlined.</p>
 <p class="sub">A landing's number is only settled at the merge: <code>npm run land:pr</code> reads this branch against
-<code>main</code> at merge time and moves the number when another lane landed above it (the base carried 3.43.43 when
-this branch was cut and 3.43.46 by the time it was pushed). So the changelog may name a number above 3.43.45 for this
-landing - the code measured here is the code that lands, and the one difference is that line.</p>
+<code>main</code> at merge time and moves the number when another lane landed above it - and the base kept moving under
+this branch while it was written (three landings above the one it was cut from). So the changelog may name a number
+above 3.43.45 for this landing; the code measured here is the code that lands, and the one difference is that line.</p>
 
 <div class="cards">
   <div class="card"><b>11</b><span>facts the bar can print, one name each</span></div>
