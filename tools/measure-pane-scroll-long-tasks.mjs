@@ -112,6 +112,9 @@ function pageInstrument() {
     gbcr: 0,
     current: null,
     err: [],
+    // WHO ASKED FOR THIS FRAME (queue row 1376). Off by default: a stack is only worth its cost while a window is
+    // open, and the question it answers is which scheduler queued a frame that does no visible work.
+    stacks: false,
     reset() {
       S.tasks.length = 0;
       S.frames.length = 0;
@@ -132,8 +135,9 @@ function pageInstrument() {
   }
   const realRaf = W.requestAnimationFrame.bind(W);
   W.requestAnimationFrame = function (fn) {
+    const sched = S.stacks ? String((new Error().stack || "")).split("\n").slice(2, 7).join(" <- ") : "";
     return realRaf(function (ts) {
-      const rec = { at: R(performance.now() - S.t0), ms: 0, rects: 0 };
+      const rec = { at: R(performance.now() - S.t0), ms: 0, rects: 0, sched };
       S.current = rec;
       const t0 = performance.now();
       try {
@@ -300,6 +304,7 @@ async function runArm(browser, arm, rounds) {
         const W = window.__ps;
         sc.scrollTop = from;
         W.reset();
+        W.stacks = true;
         const cdpMetrics = null;
         // A mutation census on the card: what the scroll ADDS and REMOVES, and under which parent.
         const muts = { added: 0, removed: 0, records: 0, addedTags: {}, parents: {} };
@@ -328,6 +333,7 @@ async function runArm(browser, arm, rounds) {
         sc.scrollTop = to;
         const writeMs = performance.now() - t0;
         await new Promise((r) => setTimeout(r, settle));
+        W.stacks = false;
         mo.disconnect();
         const after = keys();
         const beforeSet = new Set(before);
@@ -350,7 +356,7 @@ async function runArm(browser, arm, rounds) {
           longTasks: tasks,
           frameMs: s(frames.map((f) => f.ms)),
           frameGapMs: s(gaps),
-          slowFrames: frames.filter((f) => f.ms >= 16).map((f) => ({ at: f.at, ms: f.ms, apply: f.apply || 0, buildRow: f.buildRow || 0, rects: f.rects })),
+          slowFrames: frames.filter((f) => f.ms >= 16).map((f) => ({ at: f.at, ms: f.ms, apply: f.apply || 0, buildRow: f.buildRow || 0, rects: f.rects, sched: f.sched || "" })),
           framesTotal: frames.length,
           gbcr: W.gbcr,
           counts: W.counts,

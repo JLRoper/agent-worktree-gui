@@ -73,13 +73,19 @@ const chartTopName = (row) => String(row?.name || "").trim();
 // This is a total order over the rows as they stand — activity, then name, then path — so the same rows always give
 // the same top N whatever order the scan (or a fixture) happened to hand them over in.
 function chartTopOrder(rows) {
-  return [...rows].sort((a, b) => {
-    const byActivity = rowActivityAt(b) - rowActivityAt(a);
+  // The activity is read ONCE PER ROW, not once per comparison (queue row 1376): a comparator called rowActivityAt on
+  // both sides of every comparison, so the same row's date was parsed O(n log n) times - 18.9 ms self in one scroll
+  // window, plus 4.1 ms in the comparator itself. The order is identical: the decorate/sort/undecorate only moves
+  // when the answer is computed, never which answer wins.
+  const keyed = [...rows].map((row) => ({ row, at: rowActivityAt(row) }));
+  keyed.sort((a, b) => {
+    const byActivity = b.at - a.at;
     if (byActivity) return byActivity;
-    const byName = chartTopName(a).localeCompare(chartTopName(b), undefined, { sensitivity: "base" });
+    const byName = chartTopName(a.row).localeCompare(chartTopName(b.row), undefined, { sensitivity: "base" });
     if (byName) return byName;
-    return String(a.path || "").localeCompare(String(b.path || ""));
+    return String(a.row.path || "").localeCompare(String(b.row.path || ""));
   });
+  return keyed.map((e) => e.row);
 }
 
 // One project's rows, split the way its chart draws them: `top` is the first N of chartTopOrder, `held` the rest in
