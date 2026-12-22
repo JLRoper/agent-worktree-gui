@@ -54,8 +54,17 @@ const WORKDIR = path.resolve(opt("--workdir", path.join(process.env.TEMP || "/tm
 const JSON_OUT = opt("--json", "");
 
 // THE FILES THE ARMS SWAP. A changed client file that is not listed here is an arm that measures nothing, so the list
-// is asserted against the branch's diff below rather than trusted.
-const CLIENT_FILES = ["public/board/row-window.js", "public/app.js"];
+// is asserted against the branch's diff below rather than trusted. Row 1381's cuts live in a scheduler outside the
+// row-window module (that module is another card's), so the files it may touch are listed here.
+const CLIENT_FILES = [
+  "public/board/row-window.js",
+  "public/board/row-order.js",
+  "public/board/anchor.js",
+  "public/board/columns.js",
+  "public/board/project-order.js",
+  "public/core/sse.js",
+  "public/app.js",
+];
 
 const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,6 +73,11 @@ const gitOut = (args) =>
     .split(String.fromCharCode(13))
     .join("")
     .trim();
+// A FILE's own bytes, not gitOut's: gitOut drops carriage returns so its answers compare cleanly as one-line values, and
+// an arm served through it is origin/main's script with LF endings - the same program, not the same bytes. An arm whose
+// size is reported beside the tree's must be the commit's own file.
+const gitFile = (spec) =>
+  execFileSync("git", ["show", spec], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 function changedFiles() {
   try {
@@ -78,7 +92,7 @@ function armFiles(name) {
   mkdirSync(dir, { recursive: true });
   const files = [];
   for (const rel of CLIENT_FILES) {
-    const body = name === "base" ? gitOut(["show", `${BASE}:${rel}`]) : readFileSync(path.join(ROOT, rel), "utf8");
+    const body = name === "base" ? gitFile(`${BASE}:${rel}`) : readFileSync(path.join(ROOT, rel), "utf8");
     if (!body) throw new Error(`${name}: ${rel} is empty - the arm would silently serve the other build`);
     const marker = `\n;window.__paneScrollArm=(window.__paneScrollArm||[]).concat([${JSON.stringify(`${name}:${rel}`)}]);\n`;
     const file = path.join(dir, path.basename(rel));
@@ -103,6 +117,12 @@ async function routeArm(page, arm) {
 }
 
 // Installed before any page script: the long-task observer, the frame recorder and the geometry counter.
+//
+// A FRAME'S OWN CENSUS (queue row 1381). Every rAF the page runs while the window is open is recorded with the stack
+// of WHO ASKED FOR IT, the geometry reads it made (counted, and the reader sampled), the DOM it repainted (mutation
+// records taken synchronously at the end of the callback, plus every innerHTML assignment and its target), and the
+// named page functions that ran inside it. That is what turns "a 6.2 ms frame with 277 rects" into "100 more
+// projects' tables re-planned by flushProjectSectionsChunked, which is not the scroll".
 function pageInstrument() {
   const W = window;
   const R = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
@@ -112,17 +132,40 @@ function pageInstrument() {
     gbcr: 0,
     current: null,
     err: [],
-    // WHO ASKED FOR THIS FRAME (queue row 1376). Off by default: a stack is only worth its cost while a window is
-    // open, and the question it answers is which scheduler queued a frame that does no visible work.
+    scrolls: [],
+    // WHO ASKED FOR THIS FRAME (queue row 1376, extended by row 1381). Off by default: a stack is only worth its cost
+    // while a window is open, and the question it answers is which scheduler queued a frame.
     stacks: false,
     reset() {
       S.tasks.length = 0;
       S.frames.length = 0;
       S.gbcr = 0;
+      S.scrolls.length = 0;
       S.t0 = performance.now();
     },
   });
   S.t0 = performance.now();
+  // The stack text at the moment requestAnimationFrame is called, minus this wrapper. `by` is its first frame, which
+  // is the listener or scheduler that asked: `scheduleRowWindowSweep`, `flushProjectSectionsChunked`,
+  // `HTMLDocument.<anonymous>`, and so on.
+  const stackLines = (skip, depth) => {
+    const lines = String((new Error().stack) || "").split("\n");
+    const out = [];
+    for (let i = 1; i < lines.length && out.length < depth; i += 1) {
+      const line = lines[i].trim().replace(/^at\s+/, "");
+      if (!line) continue;
+      if (skip && skip(line)) continue;
+      out.push(line);
+    }
+    return out;
+  };
+  const notInstrument = (line) => /pageInstrument|stackLines|__ps/.test(line);
+  const notThisRead = (line) => notInstrument(line) || line.indexOf("getBoundingClientRect") !== -1;
+  // A reader label: the caller's function name and its file:line, so two calls from one function count once. Three
+  // frames deep, because the reader that reads the box is usually not the one that decided to: `nearestReadingLine`
+  // inside `readingAnchor` inside `refreshAnchorBaseline` is a different finding from `nearestReadingLine` alone.
+  const READER_SAMPLES = 16;
+  const readerLabel = (lines) => lines.map((l) => l.replace(/\s+\(http[^)]*:\d+:\d+\)$/, "").replace(/\s+\(<anonymous>:\d+:\d+\)$/, "")).join(" <- ");
   try {
     const po = new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
@@ -133,17 +176,90 @@ function pageInstrument() {
   } catch (e) {
     S.err.push(String(e));
   }
+  // The scroll events themselves, so a frame can be told from the burst that asked for it. Capture phase, passive,
+  // on the document: every scrollport's event passes through here, and this listener never calls preventDefault.
+  try {
+    document.addEventListener(
+      "scroll",
+      (ev) => {
+        if (!S.stacks) return;
+        const t = ev.target;
+        const desc = t === document ? "document" : t && t.nodeType === 1 ? `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ""}${t.className ? `.${String(t.className).split(" ").filter(Boolean).join(".")}` : ""}` : "?";
+        if (S.scrolls.length < 40) S.scrolls.push({ at: R(performance.now() - S.t0), on: desc });
+      },
+      { passive: true, capture: true },
+    );
+  } catch (e) {
+    S.err.push(String(e));
+  }
+  // WHAT A FRAME REPAINTED. Records are taken synchronously at the END of the rAF callback, so they describe the DOM
+  // this frame's own work did; anything queued before the callback is discarded at its start.
+  let mo = null;
+  try {
+    mo = new MutationObserver(() => {});
+    // The DOCUMENT, not documentElement: an init script runs before the document has a root element, and observing
+    // `null` throws into the swallow below - which is how the first attempt at this census reported "muts none" for a
+    // frame that wrote a 160 KB tbody.
+    mo.observe(document, { childList: true, subtree: true, attributes: true, characterData: false });
+  } catch (e) {
+    S.err.push(String(e));
+  }
+  const describe = (el) => {
+    if (!el || el.nodeType !== 1) return "?";
+    const cls = String(el.className || "").split(" ").filter(Boolean).slice(0, 2).join(".");
+    return `${String(el.tagName || "").toLowerCase()}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""}`;
+  };
+  const summarizeMuts = (recs) => {
+    const out = { added: 0, removed: 0, attrs: 0, tags: {}, where: {}, what: [] };
+    for (const r of recs) {
+      if (r.type === "attributes") {
+        out.attrs += 1;
+        const k = `${describe(r.target)}[${r.attributeName}]`;
+        if (out.what.length < 6 && out.what.indexOf(k) === -1) out.what.push(k);
+        continue;
+      }
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        out.added += 1;
+        const tag = String(n.tagName || "").toLowerCase();
+        out.tags[`+${tag}`] = (out.tags[`+${tag}`] || 0) + 1;
+        const w = describe(r.target);
+        out.where[w] = (out.where[w] || 0) + 1;
+        if (out.what.length < 6 && out.what.indexOf(`+${tag} in ${w}`) === -1) out.what.push(`+${tag} in ${w}`);
+      }
+      for (const n of r.removedNodes) {
+        if (n.nodeType !== 1) continue;
+        out.removed += 1;
+        const tag = String(n.tagName || "").toLowerCase();
+        out.tags[`-${tag}`] = (out.tags[`-${tag}`] || 0) + 1;
+      }
+    }
+    return out;
+  };
   const realRaf = W.requestAnimationFrame.bind(W);
   W.requestAnimationFrame = function (fn) {
-    const sched = S.stacks ? String((new Error().stack || "")).split("\n").slice(2, 7).join(" <- ") : "";
+    const sched = S.stacks ? stackLines(notInstrument, 8) : [];
     return realRaf(function (ts) {
-      const rec = { at: R(performance.now() - S.t0), ms: 0, rects: 0, sched };
+      const rec = {
+        at: R(performance.now() - S.t0),
+        ms: 0,
+        rects: 0,
+        sched: sched.join(" <- "),
+        by: sched.length ? sched[0] : "",
+        deep: sched.slice(1, 6).join(" <- "),
+        readers: {},
+        html: [],
+        muts: null,
+        qsa: 0,
+      };
       S.current = rec;
+      if (mo) mo.takeRecords(); // anything queued before this frame belongs to whatever ran before it
       const t0 = performance.now();
       try {
         return fn(ts);
       } finally {
         rec.ms = R(performance.now() - t0);
+        if (mo) rec.muts = summarizeMuts(mo.takeRecords());
         S.current = null;
         S.frames.push(rec);
       }
@@ -152,8 +268,28 @@ function pageInstrument() {
   const realBox = Element.prototype.getBoundingClientRect;
   Element.prototype.getBoundingClientRect = function () {
     S.gbcr += 1;
-    if (S.current) S.current.rects += 1;
+    if (S.current) {
+      S.current.rects += 1;
+      // Which code read the box: sampled, deduped, and capped per frame so the census does not become the cost.
+      const r = S.current;
+      if ((r._sampled || 0) < READER_SAMPLES) {
+        r._sampled = (r._sampled || 0) + 1;
+        const site = readerLabel(stackLines(notThisRead, 3)) || "?";
+        r.readers[site] = (r.readers[site] || 0) + 1;
+      }
+    }
     return realBox.apply(this, arguments);
+  };
+  // A DOM walk is work the frame did not have to do either, so it is counted beside the rect reads.
+  const realQsa = Document.prototype.querySelectorAll;
+  Document.prototype.querySelectorAll = function () {
+    if (S.current) S.current.qsa += 1;
+    return realQsa.apply(this, arguments);
+  };
+  const realEqsa = Element.prototype.querySelectorAll;
+  Element.prototype.querySelectorAll = function () {
+    if (S.current) S.current.qsa += 1;
+    return realEqsa.apply(this, arguments);
   };
 }
 
@@ -186,6 +322,22 @@ function wrapPageFns() {
   timeIt("rowWindowBuildRows", "buildRows");
   timeIt("syncChildGroups", "sync");
   timeIt("rowWindowMeasure", "measure");
+  // THE SCAN'S OWN PATH, named per frame (queue row 1381). A census that can say "424 rects" and not "how many times
+  // the anchor re-scanned the whole board" is a census that leaves the next card measuring again, so every function a
+  // scan repaint can reach is timed and counted onto the frame it ran in.
+  timeIt("placeRow", "placeRow");
+  timeIt("reorder", "reorder");
+  timeIt("refreshChips", "chips");
+  timeIt("renderProjectRows", "renderRows");
+  timeIt("refreshAnchorBaseline", "anchor");
+  timeIt("readingAnchor", "reading");
+  timeIt("nearestReadingLine", "nearLine");
+  timeIt("scheduleColumnFit", "colfit");
+  timeIt("fitColumns", "fit");
+  timeIt("naturalColumnWidths", "natural");
+  timeIt("reorderProjects", "reorderProjects");
+  timeIt("paintFocusSection", "focus");
+  timeIt("keepInPlace", "keepInPlace");
   // The derived facts the project answers once per row (queue row 1376): each is timed so the window can say whether
   // the memo is HIT and what a miss costs, rather than inferring it from a profile of the whole scroll.
   timeIt("childTreeOf", "childTree");
@@ -223,7 +375,9 @@ function wrapPageFns() {
     };
   }
   // innerHTML is the rebuild primitive: counted on the card only, so a row build inside the pane is not confused with
-  // a card the scroll replaced.
+  // a card the scroll replaced. While a window is open the assignment is also written onto the CURRENT FRAME's record
+  // (queue row 1381): which element was written and how many bytes, so "what it repainted" is the target and not just
+  // a count. Capped at six a frame: a frame that writes more than that is already described by its mutation census.
   const htmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
   if (htmlDesc && typeof htmlDesc.set === "function") {
     Object.defineProperty(Element.prototype, "innerHTML", {
@@ -231,6 +385,12 @@ function wrapPageFns() {
       get: htmlDesc.get,
       set(v) {
         if (S.carding) S.counts.htmlAssign += 1;
+        if (S.current && S.current.html.length < 6) {
+          const el = this;
+          const cls = String(el.className || "").split(" ").filter(Boolean).slice(0, 2).join(".");
+          const tag = String(el.tagName || "").toLowerCase();
+          S.current.html.push(`${tag}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""} (${String(v == null ? "" : v).length} B)`);
+        }
         return htmlDesc.set.call(this, v);
       },
     });
@@ -505,18 +665,36 @@ async function pair(browser, arm, rounds) {
         const sc = sec.querySelector(".wt-scroll");
         const before = [...sc.querySelectorAll("tr.row")].map((tr) => tr.dataset.key);
         window.__ps.reset();
+        // The census is only collected while the window is open, and it has to be on BEFORE the scroll is written:
+        // the scroll's own sweep frame is the first one recorded and it needs its stack like any other.
+        window.__ps.stacks = true;
         sc.scrollTop = to;
         await new Promise((r) => setTimeout(r, settle));
+        window.__ps.stacks = false;
         const after = [...sc.querySelectorAll("tr.row")].map((tr) => tr.dataset.key);
         const bs = new Set(before);
         return {
           draw: { before: before.length, after: after.length, replaced: after.filter((k) => !bs.has(k)).length },
           longTasks: window.__ps.tasks.slice(),
           frames: window.__ps.frames.length,
+          scrolls: window.__ps.scrolls.slice(),
+          err: window.__ps.err.slice(),
           counts: window.__ps.counts,
           ms: { buildRow: window.__ps.ms_buildRow || 0, sync: window.__ps.ms_sync || 0, measure: window.__ps.ms_measure || 0 },
           gbcr: window.__ps.gbcr,
-          frameDetail: window.__ps.frames.map((f) => ({ at: f.at, ms: f.ms, rects: f.rects, apply: f.apply || 0, buildRow: f.buildRow || 0, buildRows: f.buildRows || 0, sync: f.sync || 0, measure: f.measure || 0, rowHtml: f.rowHtml || 0, ms_rowHtml: f.ms_rowHtml || 0, ms_buildRows: f.ms_buildRows || 0, ms_buildRow: f.ms_buildRow || 0, ms_sync: f.ms_sync || 0, ms_measure: f.ms_measure || 0 })),
+          // EVERY frame in the window, with the census the instrument keeps for it (queue row 1381): who asked, the
+          // rects it read and by which caller, the DOM it repainted, and the named page functions that ran in it.
+          frameDetail: window.__ps.frames.map((f, i) => {
+            // Every bucket the census keeps, copied as it stands: a bucket added to the instrument must not have to be
+            // added here too, or the page would silently report yesterday's census.
+            const out = { n: i + 1, at: f.at, ms: f.ms, rects: f.rects, by: f.by || "", deep: f.deep || "", sched: f.sched || "", readers: f.readers || {}, html: f.html || [], muts: f.muts || null, qsa: f.qsa || 0 };
+            for (const k of Object.keys(f)) {
+              if (k === "readers" || k === "html" || k === "muts" || k === "sched" || k === "deep" || k === "by") continue;
+              if (k.startsWith("_")) continue;
+              if (typeof f[k] === "number" && !(k in out)) out[k] = f[k];
+            }
+            return out;
+          }),
         };
       },
       { name: PROJECT, to: TO, settle: SETTLE },
@@ -556,12 +734,35 @@ const main = async () => {
         console.log(
           `  round ${s.round}  long tasks: ${tasks}` +
             `\n    draw before ${s.draw.before} after ${s.draw.after} replaced ${s.draw.replaced}` +
-            `  frames ${s.frames}  gbcr ${s.gbcr}` +
+            `  frames ${s.frames}  gbcr ${s.gbcr}  scroll events ${(s.scrolls || []).length}` +
             `\n    ms: buildRow ${s.ms.buildRow} sync ${s.ms.sync} measure ${s.ms.measure}` +
             `  counts: ${JSON.stringify(s.counts.byProject || {})} rowHtml ${s.counts.rowHtml || 0} buildRows ${s.counts.buildRows || 0} buildRow ${s.counts.buildRow || 0}` +
             `\n    renderer: ${JSON.stringify(s.metrics)}` +
-            `\n    frames: ${JSON.stringify((s.frameDetail || []).slice(0, 10))}`,
+            (s.err && s.err.length ? `\n    INSTRUMENT ERR: ${s.err.join(" | ")}` : "") +
+            (s.pageErrors && s.pageErrors.length ? `\n    PAGE ERRORS: ${s.pageErrors.join(" | ")}` : "") +
+            `\n    scroll events: ${(s.scrolls || []).map((x) => `${x.at}@${x.on}`).join(" ") || "none"}`,
         );
+        // EVERY FRAME, in order: the census this row exists to produce. --frames prints the count and the deep stack,
+        // which is long; the default line is the frame's offset, its time, its rects and who asked for it.
+        for (const f of s.frameDetail || []) {
+          const where = (f.by || "?").replace(/\s+\(.*$/, "");
+          const wrote = f.html && f.html.length ? ` wrote ${f.html.join(", ")}` : "";
+          const muts = f.muts && (f.muts.added || f.muts.removed || f.muts.attrs)
+            ? ` muts +${f.muts.added}/-${f.muts.removed}/${f.muts.attrs}a ${JSON.stringify(f.muts.tags)}`
+            : " muts none";
+          const fns = [
+            "apply", "buildRows", "buildRow", "rowHtml", "sync", "measure",
+            "placeRow", "reorder", "chips", "renderRows", "anchor", "reading", "nearLine",
+            "colfit", "fit", "natural", "reorderProjects", "focus", "keepInPlace",
+          ]
+            .filter((k) => f[k])
+            .map((k) => `${k}:${f[k]}`)
+            .join(" ");
+          const readers = Object.keys(f.readers || {}).map((k) => `${f.readers[k]}x ${k}`).join("; ");
+          console.log(
+            `    F${f.n} +${f.at} ${f.ms}ms rects ${f.rects} qsa ${f.qsa} by ${where} ${fns}${wrote}${muts}` + (flag("--frames") ? `\n       stack: ${f.deep || f.by}\n       readers: ${readers || "-"}` : ""),
+          );
+        }
       }
     }
     return true;
