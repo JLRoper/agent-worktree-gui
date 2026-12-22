@@ -188,6 +188,50 @@ function judge(c, label, note = "") {
   return bad;
 }
 
+// ---- the nested scrollport's own case (queue row 1371) ---------------------------------------------------------
+// The pane's box in viewport px and every table inside it: the rows whose own boxes meet that box, against the slice
+// the table has mounted. A table's tbody is as tall as its whole table, because the two spacers stand for the rows
+// that are not drawn, so `firstVisible` is the index at the pane's top edge and `lastVisible` the one at its bottom,
+// both read from rects. `meets` is what makes the table this case's business at all.
+function readNested() {
+  const body = document.querySelector("#projects > .root-group > .root-body");
+  const out = { found: false, scrollY: window.scrollY, band: null, tables: [], drawnAll: 0 };
+  if (!body) return out;
+  const pr = body.getBoundingClientRect();
+  const boxTop = pr.top;
+  const boxH = Number(body.clientHeight) || 0;
+  const boxBottom = boxTop + boxH;
+  out.found = true;
+  out.band = { top: Math.round(boxTop), bottom: Math.round(boxBottom), port: `${body.tagName}.${String(body.className || "").slice(0, 20)}` };
+  for (const tbody of body.querySelectorAll("tbody[data-tbody]")) {
+    const project = tbody.getAttribute("data-tbody");
+    const entry = typeof rowWindowEntry === "function" ? rowWindowEntry(project) : null;
+    const total = entry && Array.isArray(entry.drawn) ? entry.drawn.length : 0;
+    const rowH = entry && Number(entry.rowH) > 0 ? Number(entry.rowH) : 29;
+    const tr = tbody.getBoundingClientRect();
+    const start = entry ? entry.start : 0;
+    const end = entry ? entry.end : 0;
+    const firstVisible = Math.max(0, Math.floor((boxTop - tr.top) / rowH));
+    const lastVisible = Math.min(Math.max(0, total - 1), Math.ceil((boxBottom - tr.top) / rowH) - 1);
+    const drawn = tbody.querySelectorAll("tr.row").length;
+    out.tables.push({
+      project,
+      total,
+      drawn,
+      start,
+      end,
+      rowH: Math.round(rowH * 100) / 100,
+      above: Math.round(start * rowH),
+      below: Math.round((total - end) * rowH),
+      firstVisible,
+      lastVisible,
+      meets: total > 0 && tr.top < boxBottom && tr.bottom > boxTop && firstVisible <= lastVisible,
+    });
+    out.drawnAll += drawn;
+  }
+  return out;
+}
+
 // ---- main ------------------------------------------------------------------------------------------------------
 let fixture;
 let panel;
@@ -408,6 +452,57 @@ await withBrowser(
             : "";
           armOut.cases[label] = c;
           result.failures.push(...judge(c, `${name} ${label}`, note));
+        }
+        // N: THE NESTED SCROLLPORT, ASSERTED (queue row 1371). P above records what a pane scroll does; this case
+        // decides it. The pane is the rows' OWN scrollport, so after its scrollTop moves the tables whose rows meet
+        // its box must be drawing those rows, and the frame that drew them must have been scheduled by the pane's
+        // scroll. `judge` cannot see this: it judges a table by its HEADER's box, and a table scrolled above the pane
+        // is skipped by the header test - which is how the blank pane passed a green run before this row. So the test
+        // here is the rows' own boxes: a table whose rows meet the pane's box draws a window that contains them.
+        // The pane must be ON SCREEN for its own scroll to be this case: at the sliver layout the board page still
+        // scrolls, and a pane left below the fold would be judged from a box the reader cannot see. This scroll is
+        // settled and the probe reset after it, so the counts below belong to the pane's own scroll alone.
+        await page.evaluate(() => {
+          const body = document.querySelector("#projects > .root-group > .root-body");
+          if (body) window.scrollTo(0, Math.round(body.getBoundingClientRect().top + window.scrollY - 8));
+        });
+        await settle(page, 400);
+        for (const [label, at] of [
+          ["nested@top", 0],
+          ["nested@middle", 0.5],
+          ["nested@bottom", 1],
+        ]) {
+          const before = await readPane();
+          await probeReset();
+          await page.evaluate((frac) => {
+            const body = document.querySelector("#projects > .root-group > .root-body");
+            body.scrollTop = Math.round(frac * (body.scrollHeight - body.clientHeight));
+          }, at);
+          await settle(page, 400);
+          const after = await readPane();
+          const counts = await probeRead();
+          const c = await page.evaluate(readNested);
+          const moved = before && after ? after.scrollTop - before.scrollTop : 0;
+          c.paneScroll = { before: before && before.scrollTop, after: after && after.scrollTop, moved, max: after && after.max };
+          c.paneBand = counts;
+          armOut.cases[label] = c;
+          if (!moved) {
+            result.errors.push(`${name} ${label}: the pane did not move, so its trigger was not measured`);
+            continue;
+          }
+          if (counts.reads < 1) {
+            result.failures.push(
+              `${name} ${label}: the pane's own scrollTop moved ${moved} px with the window still at ${c.scrollY} and the sweep read the band ${counts.reads} times - no frame was scheduled (public/board/row-window.js:484 binds the window only)`,
+            );
+          }
+          for (const t of c.tables) {
+            if (!t.meets) continue;
+            if (t.drawn === 0) {
+              result.failures.push(`${name} ${label}: ${t.project}'s rows ${t.firstVisible}..${t.lastVisible} meet the pane's box and it drew 0 of ${t.total} rows`);
+            } else if (!(t.start <= t.firstVisible && t.end > t.lastVisible)) {
+              result.failures.push(`${name} ${label}: ${t.project} shows rows ${t.firstVisible}..${t.lastVisible} in the pane and drew ${t.start}..${t.end}`);
+            }
+          }
         }
         // THE CONTROL: the same board, one pixel of the WINDOW's scroll, in the layout where the window really
         // scrolls. If this reads the band and the pane's scroll did not, the missing frame is the pane's, not the
