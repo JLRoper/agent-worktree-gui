@@ -192,6 +192,11 @@ popover's foot by <code>paintFrameStamp</code> (<code>app.js:6113</code>), besid
   <tr><td><code>node tools/capture-header-stats.mjs --before &lt;origin/main archive&gt;</code></td><td>27 checks, 0
     failed: the three photographs, the before/after measurement, the choice surviving a reload, the popover's eleven
     rows, the projection, the all-off bar.</td></tr>
+  <tr><td><code>test/header-buttons-toggle.test.js</code>, <code>test/hot-agent-header.test.js</code></td><td>two
+    anchors in the header's own tests follow the bar's new shape: the first pins the header's buttons, so it names the
+    chevron and says why it owns no General switch; the second's <code>controlsRow()</code> sliced the row to the first
+    <code>&lt;/div&gt;</code>, which is now the popover's own, so the slice runs to <code>&lt;/header&gt;</code>. Both
+    files' tests pass (10 of 10 together).</td></tr>
 </table>
 <p><code>npm run test:full</code> was not run for this landing (the row asks for targeted tests only, and the changed
 set already covers every file that names the touched surfaces).</p>
@@ -205,9 +210,12 @@ set already covers every file that names the touched surfaces).</p>
     (122.8px) for eleven facts; the after bar takes two for five. With the three defaults it is one row.</li>
   <li><b>The frame stamp is one press deeper.</b> It left the bar because it is not one of the eleven the reader chose;
     it is still in the bar's own hover, and in the popover's foot with the words and the age.</li>
-  <li><b>One file beyond the row's three.</b> <code>tools/verify-css-split.mjs</code> carries the pin's history
+  <li><b>Four files beyond the row's three.</b> <code>tools/verify-css-split.mjs</code> carries the pin's history
     (<code>PIN_REPINS</code>), so the re-pin note for this landing lives there - the same one-line addition every
-    re-pinning row makes.</li>
+    re-pinning row makes - and two anchors in the header's own tests follow the bar's new shape
+    (<code>test/header-buttons-toggle.test.js</code> names the chevron and says why it owns no General switch,
+    <code>test/hot-agent-header.test.js</code> slices the controls row to <code>&lt;/header&gt;</code> instead of the
+    first <code>&lt;/div&gt;</code>, which is now the popover's own).</li>
 </ul>
 
 <h2>Files this landing touches</h2>
@@ -226,6 +234,9 @@ set already covers every file that names the touched surfaces).</p>
     (<code>:85</code>-<code>:111</code>).</td></tr>
   <tr><td><code>test/header-stats.test.js</code></td><td>the new pins above.</td></tr>
   <tr><td><code>test/boot-frame-age.test.js</code></td><td>the frame stamp's new carriers.</td></tr>
+  <tr><td><code>test/header-buttons-toggle.test.js</code>, <code>test/hot-agent-header.test.js</code></td><td>the two
+    header anchors above: the chevron in the button list, and the controls row sliced to
+    <code>&lt;/header&gt;</code>.</td></tr>
   <tr><td><code>tools/capture-header-stats.mjs</code></td><td>the photographs and the measurement, reproducible on any
     checkout with <code>--before</code>.</td></tr>
   <tr><td><code>tools/css-split-pin.txt</code>, <code>tools/verify-css-split.mjs</code></td><td>the re-measured pin and
