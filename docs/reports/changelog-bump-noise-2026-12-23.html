@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The landing's version bump is the version line, not a changelog entry - 2026-12-23</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; color:var(--ink); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.file{ overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; max-height:520px; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .cols{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .cols>div{ min-width:0; }
+  pre{ max-width:100%; }
+  @media (max-width:900px){ .cols{ grid-template-columns:1fr; } }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The landing's version bump was published as a changelog entry - it is the version line now</h1>
+<p class="sub">agent-worktree-gui, row 1451, 2026-12-23. What this page measured: CHANGELOG.md as published at
+<code>c8768efe</code> (v3.43.92, 1348 releases), and the same walk rendered by the changed
+<code>tools/changelog.mjs</code>. The renderer is frozen here at that version: a later main is a new page.</p>
+
+<div class="cards">
+  <div class="card"><b>865</b><span>bump bullets in the published file</span></div>
+  <div class="card"><b>857</b><span>of them the release's own version (8 name a sibling lane's)</span></div>
+  <div class="card"><b>3</b><span>releases whose only entry was the bump</span></div>
+  <div class="card"><b>0</b><span>two in a row, so a fold would have collapsed nothing</span></div>
+  <div class="card"><b>31 to 23</b><span>entries in the newest eight releases</span></div>
+  <div class="card"><b>8</b><span>sections re-rendered, everything else kept</span></div>
+  <div class="card"><b>19</b><span>bump-shaped commits that carry a file, kept as entries</span></div>
+</div>
+
+<h2>The complaint, and what it was looking at</h2>
+<p>The reader's words: the newest releases read <em>"3.43.91 chore: 3.43.91 - the version this landing carries"</em>,
+the same shape at 3.43.90 and 3.43.89. Here is v3.43.91 as published, and as the same release reads after the
+change. The three entries that describe work are identical; the fourth line said what the heading above it said.</p>
+<div class="cols">
+  <div>
+    <h3 class="bad">before - v3.43.91 as published</h3>
+    <pre>## v3.43.91 — 2026-12-22 · 4 commits
+
+[`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d) · [compare v3.43.90...v3.43.91](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.90...v3.43.91)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1346 releases ([`ae484f6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae484f62be70d7485a3aaaf8aff218fe0ebbbe46))
+- test(row 1449): date the scan-cache fixture&#x27;s commits an hour apart ([`e07709b`](https://github.com/JLRoper/agent-worktree-gui/commit/e07709b5d81afa7b8b9c135fb52a58b0fa1c3325))
+- docs(row 1449): the report names the date flake, the pinned fixture dates and the 20-run proof ([`2c96d53`](https://github.com/JLRoper/agent-worktree-gui/commit/2c96d53382ffe0d05c7c8d1c976f3f7a0dc8a22b))
+
+### Other
+
+- chore: 3.43.91 - the version this landing carries ([`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d))</pre>
+  </div>
+  <div>
+    <h3 class="ok">after - the same release, same commits, same links</h3>
+    <pre>## v3.43.91 — 2026-12-22 · 3 commits
+
+[`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d) · [compare v3.43.90...v3.43.91](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.90...v3.43.91)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1346 releases ([`ae484f6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae484f62be70d7485a3aaaf8aff218fe0ebbbe46))
+- test(row 1449): date the scan-cache fixture&#x27;s commits an hour apart ([`e07709b`](https://github.com/JLRoper/agent-worktree-gui/commit/e07709b5d81afa7b8b9c135fb52a58b0fa1c3325))
+- docs(row 1449): the report names the date flake, the pinned fixture dates and the 20-run proof ([`2c96d53`](https://github.com/JLRoper/agent-worktree-gui/commit/2c96d53382ffe0d05c7c8d1c976f3f7a0dc8a22b))</pre>
+  </div>
+</div>
+
+<h2>The cause</h2>
+<p>The bump is a commit of its own, written by the landing tool:
+<code>chore: &lt;version&gt; - the version this landing carries</code> at <code>tools/land-pr.mjs:577</code>, with the
+same subject written by <code>tools/version.mjs:373</code> (apply) and <code>tools/version.mjs:868</code>
+(backfill). It is the commit the release tag anchors, so it is the first commit that declares the number.</p>
+<p>A section is one <code>git log &lt;previous-tag&gt;..&lt;tag&gt;</code>, and <code>collectReleases</code> listed every
+commit that range returned. <code>classify</code> reads the <code>chore:</code> prefix as <code>other</code>
+(<code>tools/changelog.mjs:99</code>), so the bump was published as a bullet under "### Other" in every release it
+landed in: 865 bullets across 1348 releases, 861 sections listing at least one, and 857 of those bullets naming the
+release's own number. In a release that carried nothing else it was the only bullet, which is the shape that made
+the reader ask what the changelog was for.</p>
+
+<h2>The rule now</h2>
+<p>One predicate, in the module that already holds this renderer's other two drops
+(<code>tools/changelog-scope.mjs</code>): <code>isLandingBumpSubject(subject, version)</code> at
+<code>tools/changelog-scope.mjs:121</code>-<code>125</code> over the pattern at <code>:116</code>, and
+<code>landingBumpCommit</code> at <code>:137</code>-<code>142</code>.
+It is the exact shape, not the class:</p>
+<p>The pattern itself, quoted as the file holds it:</p>
+<pre>/^chore: (\d+\.\d+\.\d+) \S+ the version this landing carries(?:$|[,;]|\s\()/</pre>
+<p>and the predicate over it:</p>
+<pre>export function isLandingBumpSubject(subject, version = null) {
+  const m = LANDING_BUMP_SUBJECT.exec(String(subject || "").trim());
+  if (!m) return false;
+  return version == null || m[1] === String(version).replace(/^v/, "");
+}</pre>
+<p>and the predicate over it:</p>
+<pre>export function isLandingBumpSubject(subject, version = null) {
+  const m = LANDING_BUMP_SUBJECT.exec(String(subject || "").trim());
+  if (!m) return false;
+  return version == null || m[1] === String(version).replace(/^v/, "");
+}</pre>
+<ul>
+  <li><b>The version must be the release's own.</b> A bump naming a different number - a sibling lane's, arrived
+  with a merge - is not this release's version line and stays listed. 8 of the published bullets are that shape.</li>
+  <li><b>The separator is one non-space token</b>, not a literal hyphen: the tool writes an ASCII hyphen today, and
+  every bump written before that rule carries an em dash. 155 of this line's 703 bumps carry the older character,
+  and pinning one character would have left them all listed.</li>
+  <li><b>A trailing reason is allowed</b> - a comma, a semicolon, or a parenthetical - because the tool appends one
+  when the number is not the next patch. 9 commits in this history do ("..., above main's 1.196.0").</li>
+  <li><b>The files decide, because a subject alone can lie.</b> 19 of this history's 862 bump-shaped subjects
+  carry another file folded into the bump commit - <code>lib/tree-liveness.js</code> and its test under 2.26.4, a
+  <code>docs/reports</code> page under 3.43.27 - and those commits ARE a change the release ships. So a subject match
+  is a candidate, and a changed path outside <code>package.json</code> makes it an entry again
+  (<code>tools/changelog-scope.mjs:137</code>-<code>142</code>). Dropping one of those would hide work, which is the
+  one outcome worse than the noise this removes.</li>
+  <li><b>A genuine chore stays.</b> <code>chore: tidy the boilerplate</code>, <code>chore(deps): raise the
+  parser</code> and a bare subject are still entries under Other, exactly as before; the tests pin both sides.</li>
+</ul>
+<p>The drop is in <code>collectReleases</code> at <code>tools/changelog.mjs:175</code>, counted apart from the
+scope's docs commits and the salvage commits as <code>bumped</code> (<code>:595</code>), and printed by the CLI
+(<code>:738</code>): <code>8 landing version bumps are the version line and were not listed</code>. One place, so
+the full render, the forward render, <code>--since</code> and the landing's own post-merge render all agree.</p>
+
+<h2>What a release left with nothing then does</h2>
+<p><b>It keeps its version line with no entries, and says so in one sentence.</b> <code>renderRelease</code> at
+<code>tools/changelog.mjs:266</code>-<code>284</code> now distinguishes the two nothings a section can have: a range
+with no commits at all still reads <code>_No commits between the two tags._</code>, and a range whose only commit was
+the landing's bump reads <code>_Only the landing's own version bump: this release carried nothing else._</code>.
+The heading above it is untouched - version number, date, the anchor commit and the compare link - so every version
+is still reported: 1348 headings before, 1348 after.</p>
+<p>This is a fixture render of exactly that release, from <code>test/changelog-bump.test.js</code>:</p>
+<pre>## v1.1.0 — 2026-12-22 · 0 commits
+
+[`9649f86`](https://github.com/acme/sandbox/commit/9649f86301c175adb08001b2693d0479c787e6f5) · [compare v1.0.0...v1.1.0](https://github.com/acme/sandbox/compare/v1.0.0...v1.1.0)
+
+_Only the landing&#x27;s own version bump: this release carried nothing else._</pre>
+<p><b>Why not fold consecutive bump-only releases into one line.</b> Measured on the published file: only 3 of the
+1348 releases are in this state (3.43.60, 1.80.0, 1.76.24) and no two of them are consecutive, so the longest run a
+fold could collapse is one release - it would buy nothing. Against that, one section per release is the contract
+<code>parseChangelog</code>'s <code>SECTION_HEADING</code> (<code>tools/changelog.mjs:191</code>) and the forward
+render's seed depend on; a fold heading naming several versions would make every later forward render re-derive that
+section. The cheap shape that keeps the parser is the one taken.</p>
+<p>Below v3.43.85 the file still carries the old shape, because a forward render keeps the sections the file already
+has. v3.43.60 is one of them, unchanged in this landing:</p>
+<pre>## v3.43.60 — 2026-12-22 · 1 commit
+
+[`d7c3d26`](https://github.com/JLRoper/agent-worktree-gui/commit/d7c3d268f53d805809568d8d1ddd7aa2c846e2b5) · [compare v3.43.58...v3.43.60](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.58...v3.43.60)
+
+### Other
+
+- chore: 3.43.60 - the version this landing carries ([`d7c3d26`](https://github.com/JLRoper/agent-worktree-gui/commit/d7c3d268f53d805809568d8d1ddd7aa2c846e2b5))</pre>
+
+<h2>The last eight releases, before and after</h2>
+<p>Both blocks are the newest eight sections of CHANGELOG.md: the left as committed at <code>c8768efe</code>, the
+right as this branch renders them. Same releases, same order, same links; the bump bullet and the group heading that
+held nothing else are gone, and each heading's count drops by exactly one.</p>
+<div class="cols">
+  <div>
+    <h3 class="bad">before - v3.43.92 down to v3.43.85</h3>
+    <pre>## v3.43.92 — 2026-12-22 · 4 commits
+
+[`7a46b37`](https://github.com/JLRoper/agent-worktree-gui/commit/7a46b37ffd43ddf084b8358285c421125fe647ab) · [compare v3.43.91...v3.43.92](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.91...v3.43.92)
+
+### Changed
+
+- refactor(board): the banner and the note move to public/board/banner.js (cut 1, row 1450) ([`22db306`](https://github.com/JLRoper/agent-worktree-gui/commit/22db3069fded4cdc40b5f87992caf20e28d7907b))
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1347 releases ([`7532e04`](https://github.com/JLRoper/agent-worktree-gui/commit/7532e0443561e2a309304565d2ccf37d949435b7))
+- docs(row 1450): the cut 1 report names the 189 lines, the two hashes and the card&#x27;s 195 ([`87bbce6`](https://github.com/JLRoper/agent-worktree-gui/commit/87bbce60bcf6b7d5ca1a64e1f409edabdd0e395b))
+
+### Other
+
+- chore: 3.43.92 - the version this landing carries ([`7a46b37`](https://github.com/JLRoper/agent-worktree-gui/commit/7a46b37ffd43ddf084b8358285c421125fe647ab))
+
+## v3.43.91 — 2026-12-22 · 4 commits
+
+[`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d) · [compare v3.43.90...v3.43.91](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.90...v3.43.91)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1346 releases ([`ae484f6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae484f62be70d7485a3aaaf8aff218fe0ebbbe46))
+- test(row 1449): date the scan-cache fixture&#x27;s commits an hour apart ([`e07709b`](https://github.com/JLRoper/agent-worktree-gui/commit/e07709b5d81afa7b8b9c135fb52a58b0fa1c3325))
+- docs(row 1449): the report names the date flake, the pinned fixture dates and the 20-run proof ([`2c96d53`](https://github.com/JLRoper/agent-worktree-gui/commit/2c96d53382ffe0d05c7c8d1c976f3f7a0dc8a22b))
+
+### Other
+
+- chore: 3.43.91 - the version this landing carries ([`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d))
+
+## v3.43.90 — 2026-12-22 · 3 commits
+
+[`89599b3`](https://github.com/JLRoper/agent-worktree-gui/commit/89599b3f62a28e88e4f086b386419241cf69ac62) · [compare v3.43.89...v3.43.90](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.89...v3.43.90)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1345 releases ([`8ca40fa`](https://github.com/JLRoper/agent-worktree-gui/commit/8ca40fa74e071b367536b0e0063971270d40b76a))
+- docs(reports): cite the test commit as main carries it, and say which sha the merge re-created (row 1447) ([`5cf1cfd`](https://github.com/JLRoper/agent-worktree-gui/commit/5cf1cfdd86f0588872a29c9b87eda3be6cd080b9))
+
+### Other
+
+- chore: 3.43.90 - the version this landing carries ([`89599b3`](https://github.com/JLRoper/agent-worktree-gui/commit/89599b3f62a28e88e4f086b386419241cf69ac62))
+
+## v3.43.89 — 2026-12-22 · 6 commits
+
+[`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641) · [compare v3.43.88...v3.43.89](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.88...v3.43.89)
+
+### Docs &amp; tests
+
+- docs(reports): the blank body under the header, measured at the reader&#x27;s frame (row 1446) ([`4bfb487`](https://github.com/JLRoper/agent-worktree-gui/commit/4bfb487214cb6192e59feba02052acec7abc91e3))
+- docs: render the changelog - 1344 releases ([`5900b21`](https://github.com/JLRoper/agent-worktree-gui/commit/5900b218e9c5f8a950ec929b20683e7133d92eae))
+- test(initiative-tasks): pin the queue&#x27;s full mode where the card options now live (row 1447) ([`844130c`](https://github.com/JLRoper/agent-worktree-gui/commit/844130c41af6e060c5bc7c4d3cba934623567ea5))
+- docs(reports): the queue card assertion, re-pointed - the red on main, the hoist, and what still bites (row 1447) ([`feefffe`](https://github.com/JLRoper/agent-worktree-gui/commit/feefffe944a6fdd005e4a00c74c317e8cd972047))
+- docs(reports): the turnover suite&#x27;s answer, and the sha of the rebased test commit it measured (row 1447) ([`c77b697`](https://github.com/JLRoper/agent-worktree-gui/commit/c77b697cf914ccd4243424488491bcbd3f03e0d6))
+
+### Other
+
+- chore: 3.43.89 - the version this landing carries ([`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641))
+
+## v3.43.88 — 2026-12-22 · 3 commits
+
+[`bee6574`](https://github.com/JLRoper/agent-worktree-gui/commit/bee657484983ae60b65fb10fc12b482053e59fee) · [compare v3.43.87...v3.43.88](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.87...v3.43.88)
+
+### Fixed
+
+- fix(row 1446): the row window keeps its spacers on the ends of the table ([`de8d23f`](https://github.com/JLRoper/agent-worktree-gui/commit/de8d23f4f93d3e5308ffd47ccae029b332bdf19d))
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1343 releases ([`299a950`](https://github.com/JLRoper/agent-worktree-gui/commit/299a950a1309563dc6a244181a38954aea5dc9c7))
+
+### Other
+
+- chore: 3.43.88 - the version this landing carries ([`bee6574`](https://github.com/JLRoper/agent-worktree-gui/commit/bee657484983ae60b65fb10fc12b482053e59fee))
+
+## v3.43.87 — 2026-12-22 · 4 commits
+
+[`b037162`](https://github.com/JLRoper/agent-worktree-gui/commit/b037162d4d21f0eb4f9a1cb6a3458ec5577ee3cb) · [compare v3.43.86...v3.43.87](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.86...v3.43.87)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1342 releases, and the ledger names its folders by role ([`b7f3e3c`](https://github.com/JLRoper/agent-worktree-gui/commit/b7f3e3c68cb742d753fca76c73dca6922801aae2))
+- docs: render the changelog - 1342 releases ([`c297f76`](https://github.com/JLRoper/agent-worktree-gui/commit/c297f76eb83e9437972b787a7258689f05b0c3c4))
+- docs(reports): the full suite on main at 3.43.86 - 6543 tests, 1 red, 20m 05s (KEY-741984) ([`2a44bc5`](https://github.com/JLRoper/agent-worktree-gui/commit/2a44bc56c74091bda41791d667c26829a56c6d3a))
+
+### Other
+
+- chore: 3.43.87 - the version this landing carries ([`b037162`](https://github.com/JLRoper/agent-worktree-gui/commit/b037162d4d21f0eb4f9a1cb6a3458ec5577ee3cb))
+
+## v3.43.86 — 2026-12-22 · 4 commits
+
+[`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435) · [compare v3.43.85...v3.43.86](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.85...v3.43.86)
+
+### Performance
+
+- perf(queue): lay one card out off-screen once, before the reader opens the tab (row 1444) ([`46b8e05`](https://github.com/JLRoper/agent-worktree-gui/commit/46b8e0590f7482f60f42689d299c8300a2aaa261))
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1341 releases ([`38831cc`](https://github.com/JLRoper/agent-worktree-gui/commit/38831cc5f06e030628b6ececfb286bb94a178843))
+
+### Other
+
+- test, docs(reports): the card warm-up, measured on a frozen sandbox in pairs against the current build (row 1444) ([`01364f8`](https://github.com/JLRoper/agent-worktree-gui/commit/01364f8a48d0992fed1cb058e9bc6532456b14b6))
+- chore: 3.43.86 - the version this landing carries ([`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435))
+
+## v3.43.85 — 2026-12-22 · 3 commits
+
+[`4614933`](https://github.com/JLRoper/agent-worktree-gui/commit/4614933f5e46b3d6c5812539ba57507562c21d78) · [compare v3.43.84...v3.43.85](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.84...v3.43.85)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1340 releases ([`49006a5`](https://github.com/JLRoper/agent-worktree-gui/commit/49006a5cc72f87760d82539f9127ac4b8fd18c9c))
+- docs(reports): the queue first fill, measured on the landed build on a frozen sandbox (row 1443) ([`1dcea6c`](https://github.com/JLRoper/agent-worktree-gui/commit/1dcea6c54cb61a13c026207ec4ac0bcd43a6b2e4))
+
+### Other
+
+- chore: 3.43.85 - the version this landing carries ([`4614933`](https://github.com/JLRoper/agent-worktree-gui/commit/4614933f5e46b3d6c5812539ba57507562c21d78))</pre>
+  </div>
+  <div>
+    <h3 class="ok">after - the same eight</h3>
+    <pre>## v3.43.92 — 2026-12-22 · 3 commits
+
+[`7a46b37`](https://github.com/JLRoper/agent-worktree-gui/commit/7a46b37ffd43ddf084b8358285c421125fe647ab) · [compare v3.43.91...v3.43.92](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.91...v3.43.92)
+
+### Changed
+
+- refactor(board): the banner and the note move to public/board/banner.js (cut 1, row 1450) ([`22db306`](https://github.com/JLRoper/agent-worktree-gui/commit/22db3069fded4cdc40b5f87992caf20e28d7907b))
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1347 releases ([`7532e04`](https://github.com/JLRoper/agent-worktree-gui/commit/7532e0443561e2a309304565d2ccf37d949435b7))
+- docs(row 1450): the cut 1 report names the 189 lines, the two hashes and the card&#x27;s 195 ([`87bbce6`](https://github.com/JLRoper/agent-worktree-gui/commit/87bbce60bcf6b7d5ca1a64e1f409edabdd0e395b))
+
+## v3.43.91 — 2026-12-22 · 3 commits
+
+[`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d) · [compare v3.43.90...v3.43.91](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.90...v3.43.91)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1346 releases ([`ae484f6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae484f62be70d7485a3aaaf8aff218fe0ebbbe46))
+- test(row 1449): date the scan-cache fixture&#x27;s commits an hour apart ([`e07709b`](https://github.com/JLRoper/agent-worktree-gui/commit/e07709b5d81afa7b8b9c135fb52a58b0fa1c3325))
+- docs(row 1449): the report names the date flake, the pinned fixture dates and the 20-run proof ([`2c96d53`](https://github.com/JLRoper/agent-worktree-gui/commit/2c96d53382ffe0d05c7c8d1c976f3f7a0dc8a22b))
+
+## v3.43.90 — 2026-12-22 · 2 commits
+
+[`89599b3`](https://github.com/JLRoper/agent-worktree-gui/commit/89599b3f62a28e88e4f086b386419241cf69ac62) · [compare v3.43.89...v3.43.90](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.89...v3.43.90)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1345 releases ([`8ca40fa`](https://github.com/JLRoper/agent-worktree-gui/commit/8ca40fa74e071b367536b0e0063971270d40b76a))
+- docs(reports): cite the test commit as main carries it, and say which sha the merge re-created (row 1447) ([`5cf1cfd`](https://github.com/JLRoper/agent-worktree-gui/commit/5cf1cfdd86f0588872a29c9b87eda3be6cd080b9))
+
+## v3.43.89 — 2026-12-22 · 5 commits
+
+[`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641) · [compare v3.43.88...v3.43.89](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.88...v3.43.89)
+
+### Docs &amp; tests
+
+- docs(reports): the blank body under the header, measured at the reader&#x27;s frame (row 1446) ([`4bfb487`](https://github.com/JLRoper/agent-worktree-gui/commit/4bfb487214cb6192e59feba02052acec7abc91e3))
+- docs: render the changelog - 1344 releases ([`5900b21`](https://github.com/JLRoper/agent-worktree-gui/commit/5900b218e9c5f8a950ec929b20683e7133d92eae))
+- test(initiative-tasks): pin the queue&#x27;s full mode where the card options now live (row 1447) ([`844130c`](https://github.com/JLRoper/agent-worktree-gui/commit/844130c41af6e060c5bc7c4d3cba934623567ea5))
+- docs(reports): the queue card assertion, re-pointed - the red on main, the hoist, and what still bites (row 1447) ([`feefffe`](https://github.com/JLRoper/agent-worktree-gui/commit/feefffe944a6fdd005e4a00c74c317e8cd972047))
+- docs(reports): the turnover suite&#x27;s answer, and the sha of the rebased test commit it measured (row 1447) ([`c77b697`](https://github.com/JLRoper/agent-worktree-gui/commit/c77b697cf914ccd4243424488491bcbd3f03e0d6))
+
+## v3.43.88 — 2026-12-22 · 2 commits
+
+[`bee6574`](https://github.com/JLRoper/agent-worktree-gui/commit/bee657484983ae60b65fb10fc12b482053e59fee) · [compare v3.43.87...v3.43.88](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.87...v3.43.88)
+
+### Fixed
+
+- fix(row 1446): the row window keeps its spacers on the ends of the table ([`de8d23f`](https://github.com/JLRoper/agent-worktree-gui/commit/de8d23f4f93d3e5308ffd47ccae029b332bdf19d))
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1343 releases ([`299a950`](https://github.com/JLRoper/agent-worktree-gui/commit/299a950a1309563dc6a244181a38954aea5dc9c7))
+
+## v3.43.87 — 2026-12-22 · 3 commits
+
+[`b037162`](https://github.com/JLRoper/agent-worktree-gui/commit/b037162d4d21f0eb4f9a1cb6a3458ec5577ee3cb) · [compare v3.43.86...v3.43.87](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.86...v3.43.87)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1342 releases, and the ledger names its folders by role ([`b7f3e3c`](https://github.com/JLRoper/agent-worktree-gui/commit/b7f3e3c68cb742d753fca76c73dca6922801aae2))
+- docs: render the changelog - 1342 releases ([`c297f76`](https://github.com/JLRoper/agent-worktree-gui/commit/c297f76eb83e9437972b787a7258689f05b0c3c4))
+- docs(reports): the full suite on main at 3.43.86 - 6543 tests, 1 red, 20m 05s (KEY-741984) ([`2a44bc5`](https://github.com/JLRoper/agent-worktree-gui/commit/2a44bc56c74091bda41791d667c26829a56c6d3a))
+
+## v3.43.86 — 2026-12-22 · 3 commits
+
+[`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435) · [compare v3.43.85...v3.43.86](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.85...v3.43.86)
+
+### Performance
+
+- perf(queue): lay one card out off-screen once, before the reader opens the tab (row 1444) ([`46b8e05`](https://github.com/JLRoper/agent-worktree-gui/commit/46b8e0590f7482f60f42689d299c8300a2aaa261))
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1341 releases ([`38831cc`](https://github.com/JLRoper/agent-worktree-gui/commit/38831cc5f06e030628b6ececfb286bb94a178843))
+
+### Other
+
+- test, docs(reports): the card warm-up, measured on a frozen sandbox in pairs against the current build (row 1444) ([`01364f8`](https://github.com/JLRoper/agent-worktree-gui/commit/01364f8a48d0992fed1cb058e9bc6532456b14b6))
+
+## v3.43.85 — 2026-12-22 · 2 commits
+
+[`4614933`](https://github.com/JLRoper/agent-worktree-gui/commit/4614933f5e46b3d6c5812539ba57507562c21d78) · [compare v3.43.84...v3.43.85](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.84...v3.43.85)
+
+### Docs &amp; tests
+
+- docs: render the changelog - 1340 releases ([`49006a5`](https://github.com/JLRoper/agent-worktree-gui/commit/49006a5cc72f87760d82539f9127ac4b8fd18c9c))
+- docs(reports): the queue first fill, measured on the landed build on a frozen sandbox (row 1443) ([`1dcea6c`](https://github.com/JLRoper/agent-worktree-gui/commit/1dcea6c54cb61a13c026207ec4ac0bcd43a6b2e4))</pre>
+  </div>
+</div>
+
+<h2>The snapshot: eight sections made again, the rest kept</h2>
+<p>The published file's own sections are history: a forward render keeps every one of them byte for byte, which is
+what lets a landing's post-merge render finish in 33 seconds instead of ninety minutes. So a renderer fix reaches
+only the sections a render MAKES. The eight newest sections were removed from the seed and rendered again by the
+changed tool (8 kept out, 8 rendered):</p>
+<pre>changelog: wrote CHANGELOG.md - 1348 releases (1340 kept, 8 rendered), 4663 commits, 1193249 chars,
+links from origin, 8 landing version bumps are the version line and were not listed</pre>
+<p>857 bump bullets remain in the sections below v3.43.85, including the three bump-only releases. Rewriting them is
+a deliberate <code>--full</code> run: the 8 sections here took 32.5 seconds, so 1348 is about 91 minutes at the
+measured 4.1 seconds per section, and it rewrites every section. That is its own decision, not a step this landing
+could pay for, and this landing does not claim it.</p>
+<p><code>npm run changelog:check</code> reads the committed file as current:
+<code>changelog: CHANGELOG.md is current - 1348 releases</code>.</p>
+
+<h2>The tests</h2>
+<p>New: <code>test/changelog-bump.test.js</code>, 6 tests, all passing.</p>
+<table>
+  <tr><th>Test</th><th>What it pins</th></tr>
+  <tr><td class="file">the predicate reads the subject the landing tool writes, for its own version only</td>
+      <td>The shape, both historical separators, the trailing reason, and the negatives: a genuine chore, a
+      <code>chore(deps):</code>, a sentence that merely starts the same way, and a bump naming another version.</td></tr>
+  <tr><td class="file">a bump-only release keeps its version line, lists no entries and says why</td>
+      <td>The heading keeps number, date and anchor, the count reads 0, the bump is not a bullet, no empty group
+      heading is left behind, the one-sentence body is there, and <code>render.bumped</code> is 1.</td></tr>
+  <tr><td class="file">a genuine chore still appears under Other, beside a bump that does not</td>
+      <td>The control the reader asked for: <code>chore: tidy the boilerplate</code> stays under
+      <code>### Other</code>, beside the feature that release shipped, and the heading counts both.</td></tr>
+  <tr><td class="file">a bump naming another version is a listed entry</td>
+      <td>A sibling lane's bump that arrived with a merge stays listed, because the rule is the release's own
+      number.</td></tr>
+  <tr><td class="file">a bump-shaped commit that carries work stays listed, so nothing this release ships disappears</td>
+      <td>The 2.26.4 shape: the bump also carries a code file, so the commit is listed and <code>bumped</code> is 0
+      for that release. This is the guard against a subject-only rule hiding a fix.</td></tr>
+  <tr><td class="file">collectReleases counts the bump apart from the scope and the salvage drops</td>
+      <td>Three different reasons for an omission stay three counters: <code>dropped</code>,
+      <code>salvaged</code>, <code>bumped</code>, and a kept release counts none of them.</td></tr>
+</table>
+<p>Two existing files had counts that were true before this change and are not now, and both were updated with a
+comment saying why: <code>test/changelog-salvage.test.js</code> (a range of five commits now lists 3, losing the
+salvage commit and the bump) and <code>test/changelog-scope.test.js</code> (the control section 2 entries to 1; the
+scoped section 1 to 0 with the new sentence; the deletion's release 2 to 1).</p>
+
+<h2>Gates, as run</h2>
+<table>
+  <tr><th>Gate</th><th>Answer</th></tr>
+  <tr><td class="file"><code>npm run test:changed</code></td><td><span class="ok">167 tests, 167 pass, 0 fail</span>, 18 files, 283.0 s, exit 0 - a complete run on this branch</td></tr>
+  <tr><td class="file"><code>npm run verify:row-chips</code></td><td><span class="ok">178 checks, 0 failed</span></td></tr>
+  <tr><td class="file"><code>npm run changelog:check</code></td><td><span class="ok">current, 1348 releases</span></td></tr>
+  <tr><td class="file"><code>npm run test:full</code></td><td><span class="warn">cancelled at 5,278 tests</span> under this row's budget. Its one
+      failure was <code>test/reports-are-tracked.test.js</code>, which names this page as on disk and not in the
+      index - the gate that stops an ignored <code>docs/reports</code> page being carried to a tree's grave. The page
+      is committed with <code>git add -f</code> in this landing, which is the fix that gate asks for.</td></tr>
+</table>
+
+<h2>What changed</h2>
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td class="file">tools/changelog-scope.mjs</td><td>The rule and its two exports, with the paragraph that
+      explains what the bump is and why a genuine chore is untouched.</td></tr>
+  <tr><td class="file">tools/changelog.mjs</td><td>The drop in <code>collectReleases</code>, the
+      <code>bumped</code> counter and its CLI line, the two nothings in <code>renderRelease</code>, and the header
+      prose that now says a count here means entries.</td></tr>
+  <tr><td class="file">test/changelog-bump.test.js</td><td>New: the 5 tests above.</td></tr>
+  <tr><td class="file">test/changelog-salvage.test.js, test/changelog-scope.test.js</td><td>Counts updated, each with
+      the reason in a comment.</td></tr>
+  <tr><td class="file">CHANGELOG.md</td><td>13 insertions, 40 deletions: the eight newest sections re-rendered and
+      the header prose.</td></tr>
+</table>
+
+<footer>
+Commands used, so every number above can be re-read:
+<code>node tools/changelog.mjs</code> (the forward render),
+<code>node tools/changelog.mjs --check</code>,
+<code>node --test test/changelog-bump.test.js</code>,
+<code>npm run test:changed</code>,
+<code>npm run verify:row-chips</code>.
+The before block is <code>git show c8768efe:CHANGELOG.md</code>; the counts are that text parsed for
+<code>^- chore: &lt;n&gt; - the version this landing carries</code> bullets and for
+<code>^## v&lt;version&gt; ... &lt;n&gt; commits</code> headings.
+</footer>
+
+</main>
+</body>
+</html>
