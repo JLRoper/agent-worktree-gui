@@ -1,0 +1,2776 @@
+{
+ "what": "The harness evidence behind docs/reports/rail-stale-height-2026-12-23.html (queue row 1487), trimmed from the run ledgers: per case the pad book's worst measured and worst estimated frame, every lost and compensated write, and the height book at setup and at the end. The full ledgers carry every animation frame; this file keeps the frames the report names.",
+ "frozen": {
+  "head": "b061dcd2",
+  "base": "origin/main 1a9b8780",
+  "version": "3.43.117",
+  "view": "1600x950",
+  "panel": "http://127.0.0.1:7331",
+  "source": "live board, arms served per request"
+ },
+ "runs": {
+  "rail": {
+   "file": "fin-rail-both.json",
+   "note": "canonical paired rail run, both arms, one page; exit 1 base, 0 branch",
+   "run": {
+    "at": "2026-12-23T20:54:03.251Z",
+    "head": "b061dcd2",
+    "base": {
+     "ref": "origin/main",
+     "sha": "1a9b8780"
+    },
+    "rail": true,
+    "view": {
+     "width": 1600,
+     "height": 950
+    },
+    "fixture": {
+     "live": true,
+     "panel": "http://127.0.0.1:7331"
+    },
+    "failures": [
+     "base rail Menu: 1 backward step(s) while scrolling DOWN (worst -48 px)",
+     "base rail Menu: 11 scroll write(s) not honoured and not a compensated anchor write (worst 96 px; one held a node in the sticky rail)",
+     "base rail Menu: the pads the page draws stand 2.4 px away from the rows they hide (6 child rows in them, 0.4 px per child row)",
+     "base rail Menu FOLDED: 3 backward step(s) while scrolling DOWN (worst -270 px)",
+     "base rail Menu FOLDED: 7 scroll write(s) not honoured and not a compensated anchor write (worst 324 px; one held a node in the sticky rail)",
+     "base rail ai-development-factory: 1 backward step(s) while scrolling DOWN (worst -67 px)",
+     "base rail ai-development-factory: 11 scroll write(s) not honoured and not a compensated anchor write (worst 134 px; one held a node in the sticky rail)"
+    ],
+    "errors": [],
+    "arms": {
+     "base": {
+      "name": "base",
+      "cases": [
+       {
+        "label": "base rail Menu",
+        "phase": "plain",
+        "board": 1088,
+        "table": 1220,
+        "rows": 49,
+        "rowH": 0,
+        "lostWrites": 11,
+        "worstLost": 96,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [
+         {
+          "want": 1610,
+          "dy": -48,
+          "from": 1658,
+          "to": 1610
+         }
+        ],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 2.4,
+        "estimatedPadErr": -56.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.4,
+        "book": 1,
+        "bookEnd": 48,
+        "bookAt": {
+         "old": 1
+        },
+        "bookAtEnd": {
+         "old": 48
+        },
+        "avgH": 0,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 49,
+         "rowH": 0,
+         "book": 1,
+         "bookAt": {
+          "old": 1
+         },
+         "avgH": 0,
+         "pageY": 0,
+         "lo": 1178,
+         "hi": 1750
+        },
+        "padBook": {
+         "worst": {
+          "phase": "up",
+          "want": 1322,
+          "above": 0,
+          "below": 505,
+          "planAbove": 0,
+          "planBelow": 505,
+          "padSum": 505,
+          "realHidden": 502.6,
+          "err": 2.4,
+          "estimated": 0,
+          "hiddenKids": 6,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": 0.4,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1226,
+          "above": 0,
+          "below": 145,
+          "planAbove": 0,
+          "planBelow": 145,
+          "padSum": 145,
+          "realHidden": 201.5,
+          "err": -56.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 29,
+          "tableW": 1220,
+          "perChild": -28.25,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 53,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [
+         {
+          "phase": "down",
+          "want": 1226,
+          "got": 1274,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1322,
+          "got": 1370,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1418,
+          "got": 1466,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1562,
+          "got": 1658,
+          "delta": 96,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1658,
+          "got": 1706,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1750,
+          "got": 1794,
+          "delta": 44,
+          "step": 44,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1658,
+          "got": 1610,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1514,
+          "got": 1466,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1418,
+          "got": 1370,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1322,
+          "got": 1274,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1226,
+          "got": 1178,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         }
+        ],
+        "comp": []
+       },
+       {
+        "label": "base rail Menu FOLDED",
+        "phase": "fold",
+        "board": 1088,
+        "table": 1220,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 7,
+        "worstLost": 324,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [
+         {
+          "want": 1340,
+          "dy": -108,
+          "from": 1394,
+          "to": 1286
+         },
+         {
+          "want": 1772,
+          "dy": -270,
+          "from": 2042,
+          "to": 1772
+         },
+         {
+          "want": 1827,
+          "dy": -53,
+          "from": 1880,
+          "to": 1827
+         }
+        ],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": -0.4,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": -0.2,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "old": 41
+        },
+        "bookAtEnd": {
+         "old": 49
+        },
+        "avgH": 39.15,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "old": 41
+         },
+         "avgH": 39.15,
+         "pageY": 1178,
+         "lo": 1178,
+         "hi": 1827
+        },
+        "padBook": {
+         "worst": {
+          "phase": "up",
+          "want": 1340,
+          "above": 0,
+          "below": 341,
+          "planAbove": 0,
+          "planBelow": 341,
+          "padSum": 341,
+          "realHidden": 341.4,
+          "err": -0.4,
+          "estimated": 0,
+          "hiddenKids": 2,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": -0.2,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1178,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 9,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [
+         {
+          "phase": "down",
+          "want": 1286,
+          "got": 1394,
+          "delta": 108,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1340,
+          "got": 1286,
+          "delta": -54,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1718,
+          "got": 2042,
+          "delta": 324,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1826,
+          "got": 1880,
+          "delta": 54,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1772,
+          "got": 1717,
+          "delta": -55,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1340,
+          "got": 1016,
+          "delta": -324,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1232,
+          "got": 1178,
+          "delta": -54,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         }
+        ],
+        "comp": []
+       },
+       {
+        "label": "base rail ai-development-factory",
+        "phase": "plain",
+        "board": 1088,
+        "table": 1220,
+        "rows": 43,
+        "rowH": 37.46875,
+        "lostWrites": 11,
+        "worstLost": 134,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [
+         {
+          "want": 1647,
+          "dy": -67,
+          "from": 1714,
+          "to": 1647
+         }
+        ],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": -0.6,
+        "estimatedPadErr": 19,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "old": 43
+        },
+        "bookAtEnd": {
+         "old": 43
+        },
+        "avgH": 38.51,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 43,
+         "rowH": 37.46875,
+         "book": 43,
+         "bookAt": {
+          "old": 43
+         },
+         "avgH": 38.51,
+         "pageY": 1178,
+         "lo": 1044,
+         "hi": 1846
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1846,
+          "above": 430,
+          "below": 0,
+          "planAbove": 430,
+          "planBelow": 0,
+          "padSum": 430,
+          "realHidden": 430.6,
+          "err": -0.6,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 11,
+          "rowH": 37.47,
+          "tableW": 1220,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1111,
+          "above": 0,
+          "below": 319,
+          "planAbove": 0,
+          "planBelow": 319,
+          "padSum": 319,
+          "realHidden": 300,
+          "err": 19,
+          "estimated": 8,
+          "hiddenKids": 0,
+          "hiddenParents": 8,
+          "rowH": 37.47,
+          "tableW": 1220,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 32,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [
+         {
+          "phase": "down",
+          "want": 1044,
+          "got": 910,
+          "delta": -134,
+          "step": 134,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1178,
+          "got": 1245,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1379,
+          "got": 1446,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1580,
+          "got": 1714,
+          "delta": 134,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1714,
+          "got": 1781,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1846,
+          "got": 1911,
+          "delta": 65,
+          "step": 65,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1714,
+          "got": 1647,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1580,
+          "got": 1513,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1379,
+          "got": 1245,
+          "delta": -134,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1245,
+          "got": 1178,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1111,
+          "got": 1044,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         }
+        ],
+        "comp": []
+       }
+      ]
+     },
+     "branch": {
+      "name": "branch",
+      "cases": [
+       {
+        "label": "branch rail Menu",
+        "phase": "plain",
+        "board": 1088,
+        "table": 1220,
+        "rows": 49,
+        "rowH": 0,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": null,
+        "estimatedPadErr": -11.6,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 1,
+        "bookEnd": 47,
+        "bookAt": {
+         "1220": 1
+        },
+        "bookAtEnd": {
+         "1220": 47
+        },
+        "avgH": 0,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 49,
+         "rowH": 0,
+         "book": 1,
+         "bookAt": {
+          "1220": 1
+         },
+         "avgH": 0,
+         "pageY": 0,
+         "lo": 1178,
+         "hi": 1750
+        },
+        "padBook": {
+         "worst": null,
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1322,
+          "above": 0,
+          "below": 472,
+          "planAbove": 0,
+          "planBelow": 472,
+          "padSum": 472,
+          "realHidden": 483.6,
+          "err": -11.6,
+          "estimated": 8,
+          "hiddenKids": 4,
+          "hiddenParents": 8,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": -2.9,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 92,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "branch rail Menu FOLDED",
+        "phase": "fold",
+        "board": 1088,
+        "table": 1220,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": -0.4,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": -0.03,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "1220": 41
+        },
+        "bookAtEnd": {
+         "1220": 49
+        },
+        "avgH": 39.11,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "1220": 41
+         },
+         "avgH": 39.11,
+         "pageY": 1178,
+         "lo": 1178,
+         "hi": 1827
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1772,
+          "above": 120,
+          "below": 0,
+          "planAbove": 120,
+          "planBelow": 0,
+          "padSum": 120,
+          "realHidden": 120.4,
+          "err": -0.4,
+          "estimated": 0,
+          "hiddenKids": 12,
+          "hiddenParents": 2,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": -0.03,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1178,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 12,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "branch rail ai-development-factory",
+        "phase": "plain",
+        "board": 1088,
+        "table": 1220,
+        "rows": 43,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 1,
+        "worstCompensated": 4,
+        "compensatedAnchors": [
+         "project:Menu"
+        ],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 1.5,
+        "estimatedPadErr": 19,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "1004": 33,
+         "1220": 10
+        },
+        "bookAtEnd": {
+         "1220": 43
+        },
+        "avgH": 39.3,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 43,
+         "rowH": 40.296875,
+         "book": 43,
+         "bookAt": {
+          "1004": 33,
+          "1220": 10
+         },
+         "avgH": 39.3,
+         "pageY": 2846,
+         "lo": 1044,
+         "hi": 1891
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1825,
+          "above": 313,
+          "below": 0,
+          "planAbove": 313,
+          "planBelow": 0,
+          "padSum": 313,
+          "realHidden": 311.5,
+          "err": 1.5,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 8,
+          "rowH": 37.47,
+          "tableW": 1220,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1115,
+          "above": 0,
+          "below": 319,
+          "planAbove": 0,
+          "planBelow": 319,
+          "padSum": 319,
+          "realHidden": 300,
+          "err": 19,
+          "estimated": 8,
+          "hiddenKids": 0,
+          "hiddenParents": 8,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 31,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": [
+         {
+          "phase": "down",
+          "want": 1044,
+          "got": 1040,
+          "delta": -4,
+          "step": 1802,
+          "anchor": "project:Menu",
+          "top": 1852,
+          "base": 1852
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  },
+  "wide": {
+   "file": "fin-wide-both2.json",
+   "note": "canonical paired wide run, both arms; exit 0 both",
+   "run": {
+    "at": "2026-12-23T20:55:36.425Z",
+    "head": "b061dcd2",
+    "base": {
+     "ref": "origin/main",
+     "sha": "1a9b8780"
+    },
+    "rail": false,
+    "view": {
+     "width": 1600,
+     "height": 950
+    },
+    "fixture": {
+     "live": true,
+     "panel": "http://127.0.0.1:7331"
+    },
+    "failures": [],
+    "errors": [],
+    "arms": {
+     "base": {
+      "name": "base",
+      "cases": [
+       {
+        "label": "base wide Menu",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 37.46875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 2,
+        "estimatedPadErr": -25.9,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.17,
+        "book": 8,
+        "bookEnd": 49,
+        "bookAt": {
+         "old": 8
+        },
+        "bookAtEnd": {
+         "old": 49
+        },
+        "avgH": 38.29,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 37.46875,
+         "book": 8,
+         "bookAt": {
+          "old": 8
+         },
+         "avgH": 38.29,
+         "pageY": 0,
+         "lo": 986,
+         "hi": 2001
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 2001,
+          "above": 534,
+          "below": 0,
+          "planAbove": 534,
+          "planBelow": 0,
+          "padSum": 534,
+          "realHidden": 532,
+          "err": 2,
+          "estimated": 0,
+          "hiddenKids": 12,
+          "hiddenParents": 2,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.17,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1071,
+          "above": 0,
+          "below": 498,
+          "planAbove": 0,
+          "planBelow": 498,
+          "padSum": 498,
+          "realHidden": 523.9,
+          "err": -25.9,
+          "estimated": 13,
+          "hiddenKids": 6,
+          "hiddenParents": 7,
+          "rowH": 37.47,
+          "tableW": 1484,
+          "perChild": -4.32,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 63,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "base wide Menu FOLDED",
+        "phase": "fold",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": -0.4,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": -0.03,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "old": 41
+        },
+        "bookAtEnd": {
+         "old": 49
+        },
+        "avgH": 39.15,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "old": 41
+         },
+         "avgH": 39.15,
+         "pageY": 986,
+         "lo": 986,
+         "hi": 1634
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1580,
+          "above": 120,
+          "below": 0,
+          "planAbove": 120,
+          "planBelow": 0,
+          "padSum": 120,
+          "realHidden": 120.4,
+          "err": -0.4,
+          "estimated": 0,
+          "hiddenKids": 12,
+          "hiddenParents": 2,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -0.03,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 986,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 12,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "base wide ai-development-factory",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 43,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 1,
+        "estimatedPadErr": 16.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "old": 43
+        },
+        "bookAtEnd": {
+         "old": 43
+        },
+        "avgH": 39.51,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 43,
+         "rowH": 40.296875,
+         "book": 43,
+         "bookAt": {
+          "old": 43
+         },
+         "avgH": 39.51,
+         "pageY": 2650,
+         "lo": 852,
+         "hi": 1654
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1654,
+          "above": 350,
+          "below": 0,
+          "planAbove": 350,
+          "planBelow": 0,
+          "padSum": 350,
+          "realHidden": 349,
+          "err": 1,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 9,
+          "rowH": 37.47,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 919,
+          "above": 0,
+          "below": 279,
+          "planAbove": 0,
+          "planBelow": 279,
+          "padSum": 279,
+          "realHidden": 262.5,
+          "err": 16.5,
+          "estimated": 7,
+          "hiddenKids": 0,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 29,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       }
+      ]
+     },
+     "branch": {
+      "name": "branch",
+      "cases": [
+       {
+        "label": "branch wide Menu",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 37.46875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 1.1,
+        "estimatedPadErr": -13.9,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.1,
+        "book": 8,
+        "bookEnd": 49,
+        "bookAt": {
+         "1484": 8
+        },
+        "bookAtEnd": {
+         "1484": 49
+        },
+        "avgH": 38.29,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 37.46875,
+         "book": 8,
+         "bookAt": {
+          "1484": 8
+         },
+         "avgH": 38.29,
+         "pageY": 0,
+         "lo": 986,
+         "hi": 2001
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1921,
+          "above": 453,
+          "below": 0,
+          "planAbove": 453,
+          "planBelow": 0,
+          "padSum": 453,
+          "realHidden": 451.9,
+          "err": 1.1,
+          "estimated": 0,
+          "hiddenKids": 11,
+          "hiddenParents": 1,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.1,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1071,
+          "above": 0,
+          "below": 510,
+          "planAbove": 0,
+          "planBelow": 510,
+          "padSum": 510,
+          "realHidden": 523.9,
+          "err": -13.9,
+          "estimated": 13,
+          "hiddenKids": 6,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -2.32,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 63,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "branch wide Menu FOLDED",
+        "phase": "fold",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 0.8,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.07,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "1484": 41
+        },
+        "bookAtEnd": {
+         "1484": 49
+        },
+        "avgH": 39.15,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "1484": 41
+         },
+         "avgH": 39.15,
+         "pageY": 986,
+         "lo": 986,
+         "hi": 1634
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1634,
+          "above": 161,
+          "below": 0,
+          "planAbove": 161,
+          "planBelow": 0,
+          "padSum": 161,
+          "realHidden": 160.2,
+          "err": 0.8,
+          "estimated": 0,
+          "hiddenKids": 12,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.07,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 986,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 12,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "branch wide ai-development-factory",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 43,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 1,
+        "estimatedPadErr": 16.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "1484": 43
+        },
+        "bookAtEnd": {
+         "1484": 43
+        },
+        "avgH": 39.51,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 43,
+         "rowH": 40.296875,
+         "book": 43,
+         "bookAt": {
+          "1484": 43
+         },
+         "avgH": 39.51,
+         "pageY": 2650,
+         "lo": 852,
+         "hi": 1654
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1654,
+          "above": 350,
+          "below": 0,
+          "planAbove": 350,
+          "planBelow": 0,
+          "padSum": 350,
+          "realHidden": 349,
+          "err": 1,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 9,
+          "rowH": 37.47,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 919,
+          "above": 0,
+          "below": 279,
+          "planAbove": 0,
+          "planBelow": 279,
+          "padSum": 279,
+          "realHidden": 262.5,
+          "err": 16.5,
+          "estimated": 7,
+          "hiddenKids": 0,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 30,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       }
+      ]
+     }
+    }
+   }
+  },
+  "wideRun1": {
+   "file": "fin-wide-both.json",
+   "note": "the wide pair one minute before the canonical one: branch Menu read 2.1 px (0.19/child) and exited 1, base Menu 1.1 px; the repeat above reads branch 1.1 / base 2.0, so the residue moves between arms",
+   "run": {
+    "at": "2026-12-23T20:54:40.530Z",
+    "head": "b061dcd2",
+    "base": {
+     "ref": "origin/main",
+     "sha": "1a9b8780"
+    },
+    "rail": false,
+    "view": {
+     "width": 1600,
+     "height": 950
+    },
+    "fixture": {
+     "live": true,
+     "panel": "http://127.0.0.1:7331"
+    },
+    "failures": [
+     "branch wide Menu: the pads the page draws stand 2.1 px away from the rows they hide (11 child rows in them, 0.19 px per child row)"
+    ],
+    "errors": [],
+    "arms": {
+     "base": {
+      "name": "base",
+      "cases": [
+       {
+        "label": "base wide Menu",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 37.46875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 1.1,
+        "estimatedPadErr": -13.9,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.1,
+        "book": 8,
+        "bookEnd": 49,
+        "bookAt": {
+         "old": 8
+        },
+        "bookAtEnd": {
+         "old": 49
+        },
+        "avgH": 38.29,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 37.46875,
+         "book": 8,
+         "bookAt": {
+          "old": 8
+         },
+         "avgH": 38.29,
+         "pageY": 0,
+         "lo": 986,
+         "hi": 2001
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1921,
+          "above": 453,
+          "below": 0,
+          "planAbove": 453,
+          "planBelow": 0,
+          "padSum": 453,
+          "realHidden": 451.9,
+          "err": 1.1,
+          "estimated": 0,
+          "hiddenKids": 11,
+          "hiddenParents": 1,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.1,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1071,
+          "above": 0,
+          "below": 510,
+          "planAbove": 0,
+          "planBelow": 510,
+          "padSum": 510,
+          "realHidden": 523.9,
+          "err": -13.9,
+          "estimated": 13,
+          "hiddenKids": 6,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -2.32,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 63,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "base wide Menu FOLDED",
+        "phase": "fold",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 0.8,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.07,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "old": 41
+        },
+        "bookAtEnd": {
+         "old": 49
+        },
+        "avgH": 39.15,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "old": 41
+         },
+         "avgH": 39.15,
+         "pageY": 986,
+         "lo": 986,
+         "hi": 1634
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1634,
+          "above": 161,
+          "below": 0,
+          "planAbove": 161,
+          "planBelow": 0,
+          "padSum": 161,
+          "realHidden": 160.2,
+          "err": 0.8,
+          "estimated": 0,
+          "hiddenKids": 12,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.07,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 986,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 12,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "base wide ai-development-factory",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 43,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 0.5,
+        "estimatedPadErr": 16.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "old": 43
+        },
+        "bookAtEnd": {
+         "old": 43
+        },
+        "avgH": 39.51,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 43,
+         "rowH": 40.296875,
+         "book": 43,
+         "bookAt": {
+          "old": 43
+         },
+         "avgH": 39.51,
+         "pageY": 2650,
+         "lo": 852,
+         "hi": 1654
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1589,
+          "above": 275,
+          "below": 0,
+          "planAbove": 275,
+          "planBelow": 0,
+          "padSum": 275,
+          "realHidden": 274.5,
+          "err": 0.5,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 7,
+          "rowH": 37.47,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 919,
+          "above": 0,
+          "below": 279,
+          "planAbove": 0,
+          "planBelow": 279,
+          "padSum": 279,
+          "realHidden": 262.5,
+          "err": 16.5,
+          "estimated": 7,
+          "hiddenKids": 0,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 30,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       }
+      ]
+     },
+     "branch": {
+      "name": "branch",
+      "cases": [
+       {
+        "label": "branch wide Menu",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 37.46875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 2.1,
+        "estimatedPadErr": -25.9,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.19,
+        "book": 8,
+        "bookEnd": 49,
+        "bookAt": {
+         "1484": 8
+        },
+        "bookAtEnd": {
+         "1484": 49
+        },
+        "avgH": 38.29,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 37.46875,
+         "book": 8,
+         "bookAt": {
+          "1484": 8
+         },
+         "avgH": 38.29,
+         "pageY": 0,
+         "lo": 986,
+         "hi": 2001
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1921,
+          "above": 454,
+          "below": 0,
+          "planAbove": 454,
+          "planBelow": 0,
+          "padSum": 454,
+          "realHidden": 451.9,
+          "err": 2.1,
+          "estimated": 0,
+          "hiddenKids": 11,
+          "hiddenParents": 1,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.19,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1071,
+          "above": 0,
+          "below": 498,
+          "planAbove": 0,
+          "planBelow": 498,
+          "padSum": 498,
+          "realHidden": 523.9,
+          "err": -25.9,
+          "estimated": 13,
+          "hiddenKids": 6,
+          "hiddenParents": 7,
+          "rowH": 37.47,
+          "tableW": 1484,
+          "perChild": -4.32,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 63,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "branch wide Menu FOLDED",
+        "phase": "fold",
+        "board": 1568,
+        "table": 1484,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 0.8,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.07,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "1484": 41
+        },
+        "bookAtEnd": {
+         "1484": 49
+        },
+        "avgH": 39.15,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "1484": 41
+         },
+         "avgH": 39.15,
+         "pageY": 986,
+         "lo": 986,
+         "hi": 1634
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1634,
+          "above": 161,
+          "below": 0,
+          "planAbove": 161,
+          "planBelow": 0,
+          "padSum": 161,
+          "realHidden": 160.2,
+          "err": 0.8,
+          "estimated": 0,
+          "hiddenKids": 12,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": 0.07,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 986,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 12,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       },
+       {
+        "label": "branch wide ai-development-factory",
+        "phase": "plain",
+        "board": 1568,
+        "table": 1484,
+        "rows": 43,
+        "rowH": 40.296875,
+        "lostWrites": 0,
+        "worstLost": 0,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 1,
+        "estimatedPadErr": 16.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "1484": 43
+        },
+        "bookAtEnd": {
+         "1484": 43
+        },
+        "avgH": 39.51,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1568,
+         "table": 1484,
+         "port": "page",
+         "total": 43,
+         "rowH": 40.296875,
+         "book": 43,
+         "bookAt": {
+          "1484": 43
+         },
+         "avgH": 39.51,
+         "pageY": 2650,
+         "lo": 852,
+         "hi": 1654
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1654,
+          "above": 350,
+          "below": 0,
+          "planAbove": 350,
+          "planBelow": 0,
+          "padSum": 350,
+          "realHidden": 349,
+          "err": 1,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 9,
+          "rowH": 37.47,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 919,
+          "above": 0,
+          "below": 279,
+          "planAbove": 0,
+          "planBelow": 279,
+          "padSum": 279,
+          "realHidden": 262.5,
+          "err": 16.5,
+          "estimated": 7,
+          "hiddenKids": 0,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1484,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 30,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [],
+        "comp": []
+       }
+      ]
+     }
+    }
+   }
+  },
+  "railBaseNamedFrame": {
+   "file": "live-rail-base2.json",
+   "note": "separate base-arm rail run in which the named frame recurred: pad 40 px on one child row that measures 37",
+   "run": {
+    "at": "2026-12-23T20:48:00.131Z",
+    "head": "b061dcd2",
+    "base": {
+     "ref": "origin/main",
+     "sha": "1a9b8780"
+    },
+    "rail": true,
+    "view": {
+     "width": 1600,
+     "height": 950
+    },
+    "fixture": {
+     "live": true,
+     "panel": "http://127.0.0.1:7331"
+    },
+    "failures": [
+     "base rail Menu: 10 scroll write(s) not honoured and not a compensated anchor write (worst 48 px; one held a node in the sticky rail)",
+     "base rail Menu: the pads the page draws stand 2.7 px away from the rows they hide (5 child rows in them, 0.54 px per child row)",
+     "base rail Menu FOLDED: 3 backward step(s) while scrolling DOWN (worst -162 px)",
+     "base rail Menu FOLDED: 7 scroll write(s) not honoured and not a compensated anchor write (worst 216 px; one held a node in the sticky rail)",
+     "base rail Menu FOLDED: the pads the page draws stand 3 px away from the rows they hide (1 child rows in them, 3 px per child row)",
+     "base rail ai-development-factory: 1 backward step(s) while scrolling DOWN (worst -2 px)",
+     "base rail ai-development-factory: 10 scroll write(s) not honoured and not a compensated anchor write (worst 134 px; one held a node in the sticky rail)"
+    ],
+    "errors": [],
+    "arms": {
+     "base": {
+      "name": "base",
+      "cases": [
+       {
+        "label": "base rail Menu",
+        "phase": "plain",
+        "board": 1088,
+        "table": 1220,
+        "rows": 49,
+        "rowH": 0,
+        "lostWrites": 10,
+        "worstLost": 48,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 2.7,
+        "estimatedPadErr": -56.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 0.54,
+        "book": 1,
+        "bookEnd": 48,
+        "bookAt": {
+         "old": 1
+        },
+        "bookAtEnd": {
+         "old": 48
+        },
+        "avgH": 0,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 49,
+         "rowH": 0,
+         "book": 1,
+         "bookAt": {
+          "old": 1
+         },
+         "avgH": 0,
+         "pageY": 0,
+         "lo": 1178,
+         "hi": 1750
+        },
+        "padBook": {
+         "worst": {
+          "phase": "up",
+          "want": 1370,
+          "above": 0,
+          "below": 465,
+          "planAbove": 0,
+          "planBelow": 465,
+          "padSum": 465,
+          "realHidden": 462.3,
+          "err": 2.7,
+          "estimated": 0,
+          "hiddenKids": 5,
+          "hiddenParents": 7,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": 0.54,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1226,
+          "above": 0,
+          "below": 145,
+          "planAbove": 0,
+          "planBelow": 145,
+          "padSum": 145,
+          "realHidden": 201.5,
+          "err": -56.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 29,
+          "tableW": 1220,
+          "perChild": -28.25,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 57,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [
+         {
+          "phase": "down",
+          "want": 1226,
+          "got": 1274,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1370,
+          "got": 1418,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1466,
+          "got": 1514,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1562,
+          "got": 1610,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1658,
+          "got": 1706,
+          "delta": 48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1750,
+          "got": 1794,
+          "delta": 44,
+          "step": 44,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1658,
+          "got": 1610,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1514,
+          "got": 1466,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1370,
+          "got": 1322,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1226,
+          "got": 1178,
+          "delta": -48,
+          "step": 48,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         }
+        ],
+        "comp": []
+       },
+       {
+        "label": "base rail Menu FOLDED",
+        "phase": "fold",
+        "board": 1088,
+        "table": 1220,
+        "rows": 49,
+        "rowH": 40.296875,
+        "lostWrites": 7,
+        "worstLost": 216,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [
+         {
+          "want": 1340,
+          "dy": -54,
+          "from": 1394,
+          "to": 1340
+         },
+         {
+          "want": 1772,
+          "dy": -162,
+          "from": 1934,
+          "to": 1772
+         },
+         {
+          "want": 1827,
+          "dy": -53,
+          "from": 1880,
+          "to": 1827
+         }
+        ],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 3,
+        "estimatedPadErr": -5.5,
+        "padWriteMismatch": 0,
+        "childPxPerRow": 3,
+        "book": 41,
+        "bookEnd": 49,
+        "bookAt": {
+         "old": 41
+        },
+        "bookAtEnd": {
+         "old": 49
+        },
+        "avgH": 39.15,
+        "foldDelta": -416,
+        "foldLabel": "hide the 11 worktrees cut from feature/menu-oauth2-gateway",
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 49,
+         "rowH": 40.296875,
+         "book": 41,
+         "bookAt": {
+          "old": 41
+         },
+         "avgH": 39.15,
+         "pageY": 1178,
+         "lo": 1178,
+         "hi": 1827
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1340,
+          "above": 0,
+          "below": 40,
+          "planAbove": 0,
+          "planBelow": 40,
+          "padSum": 40,
+          "realHidden": 37,
+          "err": 3,
+          "estimated": 0,
+          "hiddenKids": 1,
+          "hiddenParents": 0,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": 3,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1178,
+          "above": 0,
+          "below": 196,
+          "planAbove": 0,
+          "planBelow": 196,
+          "padSum": 196,
+          "realHidden": 201.5,
+          "err": -5.5,
+          "estimated": 5,
+          "hiddenKids": 2,
+          "hiddenParents": 3,
+          "rowH": 40.3,
+          "tableW": 1220,
+          "perChild": -2.75,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 9,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [
+         {
+          "phase": "down",
+          "want": 1286,
+          "got": 1394,
+          "delta": 108,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1394,
+          "got": 1448,
+          "delta": 54,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1718,
+          "got": 1934,
+          "delta": 216,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1826,
+          "got": 1880,
+          "delta": 54,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1772,
+          "got": 1717,
+          "delta": -55,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1664,
+          "got": 1610,
+          "delta": -54,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1340,
+          "got": 1124,
+          "delta": -216,
+          "step": 54,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         }
+        ],
+        "comp": []
+       },
+       {
+        "label": "base rail ai-development-factory",
+        "phase": "plain",
+        "board": 1088,
+        "table": 1220,
+        "rows": 43,
+        "rowH": 37.46875,
+        "lostWrites": 10,
+        "worstLost": 134,
+        "compensated": 0,
+        "worstCompensated": 0,
+        "compensatedAnchors": [],
+        "clamps": [],
+        "retro": [
+         {
+          "want": 1846,
+          "dy": -2,
+          "from": 1848,
+          "to": 1846
+         }
+        ],
+        "stick": 0,
+        "blank": 0,
+        "worstPadErr": 0.8,
+        "estimatedPadErr": 19,
+        "padWriteMismatch": 0,
+        "childPxPerRow": null,
+        "book": 43,
+        "bookEnd": 43,
+        "bookAt": {
+         "old": 43
+        },
+        "bookAtEnd": {
+         "old": 43
+        },
+        "avgH": 38.51,
+        "foldDelta": null,
+        "foldLabel": null,
+        "setup": {
+         "board": 1088,
+         "table": 1220,
+         "port": "page",
+         "total": 43,
+         "rowH": 37.46875,
+         "book": 43,
+         "bookAt": {
+          "old": 43
+         },
+         "avgH": 38.51,
+         "pageY": 1178,
+         "lo": 1044,
+         "hi": 1846
+        },
+        "padBook": {
+         "worst": {
+          "phase": "down",
+          "want": 1647,
+          "above": 236,
+          "below": 0,
+          "planAbove": 236,
+          "planBelow": 0,
+          "padSum": 236,
+          "realHidden": 235.2,
+          "err": 0.8,
+          "estimated": 0,
+          "hiddenKids": 0,
+          "hiddenParents": 6,
+          "rowH": 37.47,
+          "tableW": 1220,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "worstEstimated": {
+          "phase": "down",
+          "want": 1111,
+          "above": 0,
+          "below": 319,
+          "planAbove": 0,
+          "planBelow": 319,
+          "padSum": 319,
+          "realHidden": 300,
+          "err": 19,
+          "estimated": 8,
+          "hiddenKids": 0,
+          "hiddenParents": 8,
+          "rowH": 37.47,
+          "tableW": 1220,
+          "perChild": null,
+          "suspects": null,
+          "suspectPx": null
+         },
+         "estimatedRows": 34,
+         "suspects": [],
+         "padMismatch": []
+        },
+        "lost": [
+         {
+          "phase": "down",
+          "want": 1044,
+          "got": 910,
+          "delta": -134,
+          "step": 134,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1245,
+          "got": 1312,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1446,
+          "got": 1513,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1647,
+          "got": 1714,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "down",
+          "want": 1781,
+          "got": 1848,
+          "delta": 67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1714,
+          "got": 1647,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1580,
+          "got": 1513,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1379,
+          "got": 1245,
+          "delta": -134,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1245,
+          "got": 1178,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         },
+         {
+          "phase": "up",
+          "want": 1111,
+          "got": 1044,
+          "delta": -67,
+          "step": 67,
+          "anchor": "card:panel-assistant-r5",
+          "inRail": true,
+          "attributed": true,
+          "smallerThanStep": false
+         }
+        ],
+        "comp": []
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}
