@@ -453,6 +453,11 @@ function applySnapshotPanes(data) {
   // hand-edited config.json reaches the page on the first snapshot after a reload.
   applyConThoughtSide();
   paintConThoughtSideSetting();
+  // The reasoning block's own width (queue row 1475) rides the same payload for the same reason: the CSS variable is
+  // written here, so a tab opened before the reader moved the number draws the same column, and a hand-edited
+  // config.json reaches the page on the first snapshot after a reload.
+  applyConThoughtMeasure();
+  paintConThoughtMeasureSetting();
   // The folders list is drawn from `settings`, which every snapshot carries: repaint only when the list actually
   // moved (a settings write in another tab, a hand-edited config), so a board ticking every few seconds does not
   // rebuild the rows — or stat the folders — for nothing.
@@ -1016,6 +1021,9 @@ function applySettings(settings) {
   // tab, or a hand-edited config the panel re-broadcasts, has to move the drawn inset on this one without a reload.
   applyConThoughtSide();
   paintConThoughtSideSetting();
+  // ...and so does the block's own width: a save in another tab has to move the drawn column on this one at once.
+  applyConThoughtMeasure();
+  paintConThoughtMeasureSetting();
   // The two live-tree caps ride the same snapshot: a save in another tab, or a hand-edited config the panel
   // re-broadcasts, must move the boxes on this one without a reload.
   paintTreeCapSettings();
@@ -1225,3 +1233,98 @@ $("con-thought-side")?.addEventListener("change", (e) => void saveConThoughtSide
 // press under them puts all of them back rather than all but one. The listener is added here rather than in app.js's
 // own handler so nothing of the card's seven moves.
 $("cmd-look-reset")?.addEventListener("click", () => void resetConThoughtSide());
+
+// ---- the reasoning block's own WIDTH (queue row 1475) ------------------------------------------------------------
+//
+// The MEASURE of a thinking block: how many characters wide its reading column is. Rows 1461 and 1466 settled where
+// that column sits - the row's clamped inset and the centring - but its width was a hard-coded 68ch in
+// public/console.css, so "Thought side margin" could move the row and could never widen the column the reader was
+// looking at. This is that width as a PANEL setting (POST /api/settings/con-thought-measure), kept in this panel's
+// config.json beside the side margin, and drawn through one CSS variable (--con-thought-measure) that BOTH of the
+// sheet's hard-coded uses read: the block's max-width and the row's 92px live-mark reservation, so a wider column
+// reserves its own room instead of being drawn under the live mark.
+//
+// SIXTY-EIGHT IS THE DEFAULT AND IT WRITES NOTHING: 68ch is exactly the number the sheet hard-coded, so at 68 this
+// applier REMOVES the property and the sheet's fallback draws the row every reader already has. A panel that never
+// touches this row is byte-for-byte the console it drew before the setting existed. The range is 40..140: under 40
+// the column stops reading as the measure row 1389 built, and past 140 it no longer fits any console the board
+// draws, so the block fills the row and the dial would be lying about what it controls.
+const CON_THOUGHT_MEASURE_DEFAULT = 68;
+const CON_THOUGHT_MEASURE_MIN = 40;
+const CON_THOUGHT_MEASURE_MAX = 140;
+const CON_THOUGHT_MEASURE_VAR = "--con-thought-measure";
+
+function conThoughtMeasureStored() {
+  const raw = state.settings?.conThoughtMeasure;
+  if (raw === null || raw === "" || raw === undefined) return CON_THOUGHT_MEASURE_DEFAULT;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return CON_THOUGHT_MEASURE_DEFAULT;
+  return Math.min(CON_THOUGHT_MEASURE_MAX, Math.max(CON_THOUGHT_MEASURE_MIN, Math.round(n)));
+}
+
+// The one writer of the variable. `removeProperty` at the default is the whole of "no change for anyone who never
+// touches it": the sheet's fallback IS 68ch, so the absent property draws exactly the column it has always drawn.
+function applyConThoughtMeasure(ch = conThoughtMeasureStored()) {
+  const n = Number(ch);
+  const v = Number.isFinite(n) ? Math.min(CON_THOUGHT_MEASURE_MAX, Math.max(CON_THOUGHT_MEASURE_MIN, Math.round(n))) : CON_THOUGHT_MEASURE_DEFAULT;
+  const root = document.documentElement;
+  if (v === CON_THOUGHT_MEASURE_DEFAULT) root.style.removeProperty(CON_THOUGHT_MEASURE_VAR);
+  else root.style.setProperty(CON_THOUGHT_MEASURE_VAR, `${v}ch`);
+  return v;
+}
+
+// The box shows the store, never a half-typed keystroke: a clamp lands on the save, not on an input event.
+function paintConThoughtMeasureSetting() {
+  const input = $("con-thought-measure");
+  if (!input || document.activeElement === input) return;
+  const stored = String(conThoughtMeasureStored());
+  if (String(input.value) !== stored) input.value = stored;
+}
+
+// A save REPAINTS from the number the route answers with rather than from what was typed, so the box and the drawn
+// column cannot disagree after a refusal.
+async function saveConThoughtMeasure(value) {
+  const raw = String(value ?? "").trim();
+  const ch = raw === "" ? CON_THOUGHT_MEASURE_DEFAULT : Number(raw);
+  if (!Number.isInteger(ch) || ch < CON_THOUGHT_MEASURE_MIN || ch > CON_THOUGHT_MEASURE_MAX) {
+    showBanner(`thought width: ${JSON.stringify(raw)} is not a whole number of ch from ${CON_THOUGHT_MEASURE_MIN} to ${CON_THOUGHT_MEASURE_MAX}`);
+    applyConThoughtMeasure();
+    paintConThoughtMeasureSetting();
+    return;
+  }
+  try {
+    const r = await apiFetch(
+      "/api/settings/con-thought-measure",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ch }),
+      },
+      { timeoutMs: 10000 },
+    );
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    state.settings.conThoughtMeasure = Number.isFinite(Number(d.ch)) ? Number(d.ch) : ch;
+    applyConThoughtMeasure(state.settings.conThoughtMeasure);
+    paintConThoughtMeasureSetting();
+    showBanner(
+      state.settings.conThoughtMeasure === CON_THOUGHT_MEASURE_DEFAULT
+        ? "thought width: default - the reasoning block is its usual 68 characters"
+        : `thought width: ${state.settings.conThoughtMeasure}ch, the reasoning block only`,
+    );
+  } catch (err) {
+    applyConThoughtMeasure();
+    paintConThoughtMeasureSetting();
+    showBanner(`thought width: ${String((err && err.message) || err)}`);
+  }
+}
+
+// Back to the default THROUGH THE ROUTE, so the store says default rather than the page only looking as if it does.
+function resetConThoughtMeasure() {
+  return saveConThoughtMeasure(CON_THOUGHT_MEASURE_DEFAULT);
+}
+
+$("con-thought-measure")?.addEventListener("input", (e) => applyConThoughtMeasure(e.target.value));
+$("con-thought-measure")?.addEventListener("change", (e) => void saveConThoughtMeasure(e.target.value));
+// The same "use defaults" press puts the width back too: it stands in the same group, under both reasoning rows.
+$("cmd-look-reset")?.addEventListener("click", () => void resetConThoughtMeasure());

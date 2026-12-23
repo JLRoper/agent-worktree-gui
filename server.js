@@ -615,6 +615,23 @@ function conThoughtSideFrom(value) {
   return Math.min(CON_THOUGHT_SIDE_MAX, Math.max(CON_THOUGHT_SIDE_MIN, Math.round(n)));
 }
 
+// THE REASONING BLOCK'S WIDTH (queue row 1475), in characters: the measure the block's reading column is capped at.
+// It used to be a hard-coded 68ch in public/console.css, so no setting could widen the block the reader was looking
+// at; the sheet now reads --con-thought-measure with 68ch as its fallback and this is the key behind it. 68 is the
+// DEFAULT and it is exactly what the sheet drew before the row existed, so an absent key changes nobody's view.
+// A hand-edited file outside 40..140, or one that is not a number at all, is pulled into the range at boot (or back
+// to the default when it is unreadable) rather than drawn as typed - the same forgiving half the price limit and the
+// side margin get, and loadConfig names what it changed.
+const CON_THOUGHT_MEASURE_DEFAULT = 68;
+const CON_THOUGHT_MEASURE_MIN = 40;
+const CON_THOUGHT_MEASURE_MAX = 140;
+function conThoughtMeasureFrom(value) {
+  if (value === undefined || value === null || value === "") return CON_THOUGHT_MEASURE_DEFAULT;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return CON_THOUGHT_MEASURE_DEFAULT;
+  return Math.min(CON_THOUGHT_MEASURE_MAX, Math.max(CON_THOUGHT_MEASURE_MIN, Math.round(n)));
+}
+
 // How long a parent the reader collapsed stays a decision about everything under it before the page writes every
 // card inside into its remembered fold set (Settings → Board → Collapse cascade). 0 disables the cascade. An
 // unreadable value falls back to the DEFAULT rather than to 0, for the same reason the age threshold does: a typo
@@ -865,6 +882,23 @@ async function loadConfig() {
       await patchPanelConfig({ conThoughtSide: cfg.conThoughtSide });
     } catch (e) {
       log(`thought side margin: could not rewrite config.json (${String((e && e.message) || e)}) - ${cfg.conThoughtSide}px stays in force and the file still carries the old number`);
+    }
+  }
+  // THE REASONING BLOCK'S WIDTH (queue row 1475). The default is 68ch - the number the stylesheet hard-coded - so an
+  // absent key changes nothing. A hand-edited number outside 40..140 is pulled into the range in the number in force,
+  // in the Settings box and in the file, and this boot line names what it read: the same rule the side margin above
+  // follows, because a value the route would refuse must not be drawn silently instead.
+  const storedThoughtMeasure = cfg.conThoughtMeasure;
+  cfg.conThoughtMeasure = conThoughtMeasureFrom(storedThoughtMeasure);
+  if (storedThoughtMeasure !== undefined && storedThoughtMeasure !== null && storedThoughtMeasure !== "" && Number(storedThoughtMeasure) !== cfg.conThoughtMeasure) {
+    log(
+      `thought width: config.json's ${JSON.stringify(storedThoughtMeasure)} is outside ${CON_THOUGHT_MEASURE_MIN}..${CON_THOUGHT_MEASURE_MAX} - ` +
+        `${cfg.conThoughtMeasure}ch is in force and the file is being migrated to it`,
+    );
+    try {
+      await patchPanelConfig({ conThoughtMeasure: cfg.conThoughtMeasure });
+    } catch (e) {
+      log(`thought width: could not rewrite config.json (${String((e && e.message) || e)}) - ${cfg.conThoughtMeasure}ch stays in force and the file still carries the old number`);
     }
   }
   // THE TWO LIVE-TREE CAPS (Settings > Board). The compiled numbers are the defaults; a stored value in config.json is
@@ -4885,6 +4919,11 @@ const settingsOut = () => ({
   // (public/settings.js applySnapshotPanes). 10 is the default and is the console text side margin the reasoning rows
   // have always taken, so a panel that never saves this key draws exactly what it drew before the row existed.
   conThoughtSide: config.conThoughtSide,
+  // THE REASONING BLOCK'S OWN WIDTH (queue row 1475), in ch: the measure of a thinking block's reading column. It
+  // rides the same payload and the same applier hook as the side margin above, so a tab opened before the reader moved
+  // it draws the same column. 68 is the default and the stylesheet's own fallback, so a panel that never saves this
+  // key draws exactly the 68 characters row 1389 built.
+  conThoughtMeasure: config.conThoughtMeasure,
   hideOlderDaysIgnored: config.hideOlderDaysIgnored === true,
   // The two live-tree caps a SPAWN is refused on (Settings > Board). They travel with every snapshot for the same
   // reason the collapse cascade does: the page paints the numbers and says which cap would refuse a cut, and a tab
@@ -5051,7 +5090,7 @@ PREFIX_MOUNTS.push({
     dropBoardText,
     pushKindOf, setProjectPushSetting, setRepoPushSetting,
     readScanRootsBody, scanRootsOut, applyScanRoots,
-    chartTopCountFrom, collapseAfterSecondsFrom, taskPriceLimitUsdFrom, conThoughtSideFrom, rebuildPool,
+    chartTopCountFrom, collapseAfterSecondsFrom, taskPriceLimitUsdFrom, conThoughtSideFrom, conThoughtMeasureFrom, rebuildPool,
     CONFIG_PATH, HERE, DEFAULT_SCAN_ROOT,
     sendJson, readBody, authorised,
   }),

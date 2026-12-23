@@ -37,6 +37,7 @@
 //   POST /api/settings/collapse-after     {seconds} - how long a collapsed parent keeps its children's folds.
 //   POST /api/settings/task-price-limit  {usd} - the price a task card's total is warned against; 0 or empty is NO limit.
 //   POST /api/settings/con-thought-side  {px} - the reasoning rows' own side margin beside the console's text margin.
+//   POST /api/settings/con-thought-measure {ch} - the reasoning block's WIDTH, the measure of its reading column.
 //   GET  /api/settings/prompt-budget    the prompt's sections, caps and the three turns the Prompt tab draws.
 //   POST /api/settings/general            {threads?, worktreeSeconds?, briefingBudgetChars?} - the scan knobs.
 //   POST /api/settings/columns            {hidden} - which of the chart's columns are not drawn.
@@ -124,6 +125,7 @@ export function createSettingsRoutes({
   collapseAfterSecondsFrom,
   taskPriceLimitUsdFrom,
   conThoughtSideFrom,
+  conThoughtMeasureFrom,
   rebuildPool,
   CONFIG_PATH,
   HERE,
@@ -137,7 +139,7 @@ export function createSettingsRoutes({
   const functions = {
     getConfig, broadcast, snapshot, settingsOut, log, patchPanelConfig, pushKindOf, setProjectPushSetting,
     setRepoPushSetting, readScanRootsBody, scanRootsOut, applyScanRoots, chartTopCountFrom,
-    collapseAfterSecondsFrom, taskPriceLimitUsdFrom, conThoughtSideFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
+    collapseAfterSecondsFrom, taskPriceLimitUsdFrom, conThoughtSideFrom, conThoughtMeasureFrom, rebuildPool, dropBoardText, sendJson, readBody, authorised,
   };
   for (const [name, fn] of Object.entries(functions)) {
     if (typeof fn !== "function") throw new Error(`createSettingsRoutes needs ${name} from the composition root`);
@@ -893,6 +895,52 @@ export function createSettingsRoutes({
       log(`thought side margin: ${px}px - the reasoning rows keep their own inset (10px is the console text margin, and the floor)`);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, px, settings: settingsOut() });
+      return true;
+    }
+
+    // THE REASONING BLOCK'S OWN WIDTH (queue row 1475). The row's side margin above moves WHERE the thought sits;
+    // this is how WIDE it is, and until this row that width was a hard-coded 68ch in public/console.css that no
+    // setting could reach - the reader could widen the gutters and the column never moved. It is a PANEL setting for
+    // the same reason the side margin is: the dial has to survive a restart and reach every browser. The stylesheet
+    // reads it as one CSS variable (--con-thought-measure) with 68ch as the fallback, and BOTH of its hard-coded
+    // uses read that variable - the block's max-width and the row's 92px live-mark reservation - so a wider column
+    // reserves its own room instead of being drawn under the live mark. A panel that never saves it draws the 68
+    // characters everyone has had since row 1389.
+    //
+    // THE RANGE IS 40..140, AND BOTH ENDS ARE ABOUT WHAT THE DIAL CLAIMS: under 40 characters the column stops being
+    // the reading measure row 1389 built, and past 140 the block is wider than any console this board draws, so it
+    // fills the row whatever the number says - a dial that no longer moves what it names. A value that is not a
+    // whole number of ch inside the range is REFUSED BY NAME before anything is written, the rule the side margin and
+    // the caps follow. The boot normaliser (server.js conThoughtMeasureFrom) is the forgiving half, for a file edited
+    // by hand.
+    if (route === "/api/settings/con-thought-measure" && req.method === "POST") {
+      if (!authorised(req, config.token)) {
+        sendJson(res, 403, { error: "bad or missing x-panel-token" });
+        return true;
+      }
+      const body = await readBody(req).catch(() => ({}));
+      if (body.ch === undefined) {
+        sendJson(res, 400, { error: "pass ch (the reasoning block's width in characters, 40 to 140)" });
+        return true;
+      }
+      const asked = Number(body.ch);
+      if (body.ch === "" || body.ch === null || !Number.isFinite(asked) || asked !== Math.round(asked) || asked < 40 || asked > 140) {
+        sendJson(res, 400, {
+          error: `the thought width must be a whole number of ch from 40 to 140 - got ${JSON.stringify(body.ch)}`,
+        });
+        return true;
+      }
+      const ch = conThoughtMeasureFrom(asked);
+      try {
+        await patchPanelConfig({ conThoughtMeasure: ch });
+      } catch (e) {
+        sendJson(res, 500, { error: `could not write config.json: ${String((e && e.message) || e)}` });
+        return true;
+      }
+      config.conThoughtMeasure = ch;
+      log(`thought width: ${ch}ch - the reasoning block's reading column (68ch is the default and the sheet's fallback)`);
+      broadcast({ type: "settings", settings: settingsOut() });
+      sendJson(res, 200, { ok: true, ch, settings: settingsOut() });
       return true;
     }
 

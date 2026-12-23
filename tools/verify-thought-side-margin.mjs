@@ -35,6 +35,24 @@
 // row inherited) and the floor, the ceiling, the measure and the narrow console all pass while the four WIDE gutter
 // checks fail: that build hugs the left edge. The pair of ledgers and the captures are the evidence the report quotes.
 //
+// ROW 1475 ADDS THE WIDTH, and this gate measures it as a THIRD axis beside the two above. The block's measure is
+// Settings > Display > "Thought width" (40..140 ch, default 68), drawn through --con-thought-measure, which replaced
+// BOTH of the sheet's hard-coded 68ch uses: the block's max-width and the row's 92px live-mark reservation/ceiling
+// arithmetic. So every MEASURE state is read on every console width and prints the computed max-width, the block's
+// pixel width, both gutters and the block's scrollWidth against its clientWidth, and the checks are the ones the dial
+// promises:
+//
+//   (a) the computed measure IS the number set (within one character of the row's own face), and the block is
+//       min(measure, the row's room) - a cap that never overflows and never lies about the number;
+//   (b) where the measure FITS, the block is centred with equal gutters; where it does not, it FILLS the row's room,
+//       and neither the block nor the console scrolls sideways (the 140ch capture on the 378px console is that pair
+//       of claims at the far end of the dial);
+//   (c) the DEFAULT is the property-less state and it draws exactly what an explicit 68ch draws - which is the proof
+//       that nobody's current view moves until they touch the dial;
+//   (d) the reservation/ceiling math FOLLOWS the measure: on the 900px console 40ch leaves the row room and the
+//       reservation fades to 0, while 140ch no longer fits and the reservation stands at its 92px - the same numbers a
+//       hard-coded 68ch would have got wrong in both directions.
+//
 // WHAT IS DRIVEN. A sandbox panel of its own (tools/panel-testkit.mjs: own PANEL_CONFIG / HERMES_HOME / jobs.json, so
 // the reader's store is never touched), a stub Runs API playing one turn over real SSE, and /api/thinking answered by
 // this gate with the store's block at settle. The row is read out of the shipped page's DOM: its computed margins, its
@@ -81,10 +99,22 @@ const STATES = [
 // prints the client width it measured, not the number this file asked for.
 // Each series carries what row 1466 makes it PROVE: on a console wide enough for the measure the block is CENTRED
 // (equal gutters, and not pinned to the row's left edge), and on a console too narrow for it the block FILLS the row
-// (the cap does not bite, nothing clips, nothing scrolls).
+// (the cap does not bite, nothing clips, nothing scrolls). Row 1475 adds the two CONSOLE WIDTHS its brief names - 1440
+// and 900 - as their own pinned boxes beside the layout's own width, so the same measure is read on three widths.
+// A pinned box is set to client + 2 (the console carries a 1px border on each side); every reading prints the client
+// width it MEASURED, not the number this file asked for.
 const WIDTHS = [
+  { name: "wide", viewport: { width: 1600, height: 1000 }, box: 1442, centre: true, why: "a 1440px console, pinned" },
   { name: "default", viewport: { width: 1400, height: 1000 }, box: null, centre: true, why: "a default console, as the layout draws it" },
+  { name: "mid", viewport: { width: 1400, height: 1000 }, box: 902, centre: true, why: "a 900px console, pinned" },
   { name: "narrow", viewport: { width: 1400, height: 1000 }, box: 380, centre: false, why: "a narrow console: a 378px client box, where the measure cannot fit and the cap must not bite" },
+];
+// ROW 1475's dial: the three numbers the brief names. 68 is the DEFAULT and is drawn PROPERTY-LESS - that is the state
+// everyone is in today - and 40 and 140 are the ends of the range the route stores.
+const MEASURES = [
+  { ch: 40, value: "40ch", why: "the floor of the setting: a narrow reading column" },
+  { ch: 68, value: null, why: "the property-less default: the 68ch the sheet hard-coded" },
+  { ch: 140, value: "140ch", why: "the ceiling of the setting: the widest column the dial offers" },
 ];
 
 const SCRIPT = [
@@ -213,6 +243,7 @@ const READ = (thread) => {
     padRightRow: rs.paddingRight,
     inset: rs.getPropertyValue("--con-thought-inset").trim(),
     thoughtVar: rs.getPropertyValue("--con-thought-side").trim(),
+    measureVar: rs.getPropertyValue("--con-thought-measure").trim(),
     sideVar: rs.getPropertyValue("--con-side").trim(),
     // ROW 1466's reading: the block's own box, the two gutters it is centred by, and whether it fills the row.
     boxLeft: r2(boxRect.left),
@@ -263,6 +294,7 @@ const main = async () => {
     conSide: CON_SIDE,
     states: STATES.map((s) => s.name),
     widths: WIDTHS.map((w) => w.name),
+    measures: MEASURES.map((m) => m.ch),
     checks: results,
     readings: {},
     shots: [],
@@ -406,9 +438,20 @@ const main = async () => {
           root.style.setProperty("--con-side", `${side}px`);
           if (value === null) root.style.removeProperty("--con-thought-side");
           else root.style.setProperty("--con-thought-side", `${value}px`);
+          // The WIDTH axis is reset on every side-margin state: the two series are read one after the other and the
+          // side-margin checks are about today's 68ch column, not about a number a previous measure state left behind.
+          root.style.removeProperty("--con-thought-measure");
         },
         { side: CON_SIDE, value: thought },
       );
+
+    // ROW 1475's one writer: a measure in ch, or `null` for the property-less 68ch default everyone is in today.
+    const setMeasure = (value) =>
+      page.evaluate((v) => {
+        const root = document.documentElement;
+        if (v === null) root.style.removeProperty("--con-thought-measure");
+        else root.style.setProperty("--con-thought-measure", v);
+      }, value);
 
     const setBox = (px) =>
       page.evaluate(
@@ -535,16 +578,108 @@ const main = async () => {
           check(`${key}: a number far above the store's ceiling is capped at the room the row has`, ml <= Math.max(0, cap) + 1.5, `margin ${r.marginLeft}, cap ${Math.round(cap * 100) / 100}px, 1ch ${Math.round(chPx * 100) / 100}px`);
         }
       }
+
+      // ---- ROW 1475: the WIDTH dial, on this same console, at the three numbers the brief names ------------------
+      // The side margin is put back to its property-less default first, so the only thing that moves between these
+      // readings is the measure, and every reading prints the four numbers the claim is made of.
+      for (const m of MEASURES) {
+        await setVars(null);
+        await setMeasure(m.value);
+        await sleep(220);
+        const r = await page.evaluate(READ, thread);
+        const key = `${w.name}/w${m.ch}`;
+        if (!r) {
+          check(`${key}: the row and the console were read`, false, "no reading");
+          continue;
+        }
+        const measurePx = (r.chPx || 0) * m.ch;
+        const detail =
+          `console ${r.width}px, max-width ${r.measure} (${m.ch}ch of ${r.chPx}px = ${Math.round(measurePx * 100) / 100}px), ` +
+          `block ${r.boxWidth}px, gutters ${r.boxGutLeft} / ${r.boxGutRight}, reservation ${r.padRightRow}, ` +
+          `block scrollWidth ${r.boxScrollWidth} of clientWidth ${r.boxClientWidth}, console scrollWidth ${r.scrollWidth} of clientWidth ${r.clientWidth}`;
+        out.readings[key] = { measure: m, width: { ...w, boxWidth }, ...r };
+        // (a) the computed measure IS the number the dial holds, and the block is min(measure, the row's room).
+        check(
+          `${key}: the computed measure is ${m.ch}ch`,
+          r.chPx > 0 && Math.abs(parseFloat(r.measure) - measurePx) <= Math.max(1.5, r.chPx * 0.5),
+          detail,
+        );
+        check(`${key}: the block is min(measure, the row's room)`, Math.abs(r.boxWidth - Math.min(measurePx, r.rowContentWidth)) <= 1.5, detail);
+        // (b) nothing clips and nothing scrolls - the far end of the dial on the narrow console is the capture the
+        // brief asks for.
+        check(`${key}: the block does not clip its own text sideways`, r.boxScrollWidth <= r.boxClientWidth + 1, `block scrollWidth ${r.boxScrollWidth} of clientWidth ${r.boxClientWidth}`);
+        check(`${key}: the console does not scroll sideways`, !r.overflowX, `scrollWidth ${r.scrollWidth} of clientWidth ${r.clientWidth}`);
+        if (measurePx <= r.rowContentWidth - 1.5) {
+          check(
+            `${key}: the column fits, so it is centred - equal gutters either side of it`,
+            Math.abs(r.boxGutLeft - r.boxGutRight) <= 1.5,
+            `gutters ${r.boxGutLeft} / ${r.boxGutRight}px around a ${r.boxWidth}px block`,
+          );
+        } else {
+          check(
+            `${key}: the column is wider than the row, so it FILLS the row - nothing clips, nothing scrolls`,
+            r.boxWidth >= r.rowContentWidth - 1.5 && r.boxGutLeftOfRow <= 0.5,
+            `block ${r.boxWidth}px of the row's ${r.rowContentWidth}px of room`,
+          );
+        }
+        if (m.value === null) {
+          check(`${key}: the default writes no property at all`, r.measureVar === "", `--con-thought-measure reads ${JSON.stringify(r.measureVar)}`);
+          // ...and (c) the property-less default draws EXACTLY what an explicit 68ch draws. That is the proof that
+          // nobody's current view moves until they touch the dial: the sheet's fallback and the reader's 68 are one
+          // number. The explicit value is read, compared, and taken back off.
+          await setMeasure("68ch");
+          await sleep(160);
+          const explicit = await page.evaluate(READ, thread);
+          await setMeasure(null);
+          await sleep(120);
+          if (explicit) {
+            check(
+              `${key}: the default is exactly an explicit 68ch - nobody's view moves`,
+              explicit.measure === r.measure && Math.abs(explicit.boxWidth - r.boxWidth) <= 0.5 && Math.abs(explicit.boxGutLeft - r.boxGutLeft) <= 0.5 && Math.abs(explicit.boxGutRight - r.boxGutRight) <= 0.5,
+              `default block ${r.boxWidth}px at gutters ${r.boxGutLeft} / ${r.boxGutRight} against explicit 68ch block ${explicit.boxWidth}px at ${explicit.boxGutLeft} / ${explicit.boxGutRight}`,
+            );
+          } else {
+            check(`${key}: the explicit 68ch reading was taken`, false, "no reading");
+          }
+        } else {
+          check(`${key}: the variable reads the number the dial holds`, r.measureVar === m.value, `--con-thought-measure reads ${JSON.stringify(r.measureVar)}`);
+        }
+        const file = path.join(OUT, `${LABEL}-${w.name}-w${m.ch}.png`);
+        const loc = page.locator(`.job[data-thread="${thread}"] pre.job-out`);
+        await loc.scrollIntoViewIfNeeded();
+        await sleep(120);
+        await redact();
+        await loc.screenshot({ path: file });
+        out.shots.push({ key, file });
+        console.log(`SHOT ${file}`);
+        console.log(`READ ${key}  ${detail}`);
+      }
+      await setMeasure(null);
     }
 
-    // Row 1389's two deliberate properties are NOT this row's business and must be exactly what they were.
+    // (d) THE 92px RESERVATION AND THE CEILING MATH READ THE MEASURE. On the 900px console a 40ch column leaves the
+    // row room and the reservation fades to nothing; a 140ch column no longer fits, so it stands at its full 92px -
+    // the pair a hard-coded 68ch would have got wrong in both directions.
+    const mid40 = out.readings["mid/w40"];
+    const mid140 = out.readings["mid/w140"];
+    check(
+      "the live-mark reservation follows the measure: 0 at 40ch where the row has room, 92 at 140ch where it does not",
+      Boolean(mid40 && mid140) && parseFloat(mid40.padRightRow) < 0.5 && parseFloat(mid140.padRightRow) >= 91.5,
+      mid40 && mid140
+        ? `900px console: reservation ${mid40.padRightRow} at 40ch and ${mid140.padRightRow} at 140ch`
+        : "the mid series was not read",
+    );
+
+    // Row 1389's two deliberate properties are NOT this row's business and must be exactly what they were: the default
+    // measure is still 68 characters, and the row is still upright. Row 1475 only puts the number behind a variable.
     const last = out.readings[`${WIDTHS[0].name}/default`];
     const chars = last.chPx ? parseFloat(last.measure) / last.chPx : null;
     check(
-      "row 1389's 68ch measure is untouched",
+      "the default measure is still 68 characters",
       chars != null && Math.abs(chars - 68) < 1,
       `max-width ${last.measure} of ${last.chPx}px per character = ${chars == null ? "?" : Math.round(chars * 10) / 10} characters`,
     );
+    check("the default leaves the width variable unset", last.measureVar === "", `--con-thought-measure reads ${JSON.stringify(last.measureVar)}`);
     check("row 1389's upright face is untouched", last.fontStyle === "normal", `font-style ${last.fontStyle}`);
     check("the page threw nothing", out.errors.length === 0, out.errors.join(" | "));
   } catch (e) {
