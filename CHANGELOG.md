@@ -19,11 +19,11 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 ## v3.43.109 — 2026-12-23 · 2 commits
 
-[`fb0a21a`](https://github.com/JLRoper/agent-worktree-gui/commit/fb0a21adcb3bfa436891866b332713a5cfc570c5) · [compare v3.43.108...v3.43.109](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.108...v3.43.109)
+[`1280590`](https://github.com/JLRoper/agent-worktree-gui/commit/1280590317304fe1892f0b79b219287fc01b10f6) · [compare v3.43.108...v3.43.109](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.108...v3.43.109)
 
 ### Added
 
-- feat(board): a released container reads no-tree, with its own chip and real actions (row 1478) ([`8801e3f`](https://github.com/JLRoper/agent-worktree-gui/commit/8801e3ffb4fb252e4f0ac782959b855eaba90ce7))
+- feat(board): a released container reads no-tree, with its own chip and real actions (row 1478) ([`2e09b08`](https://github.com/JLRoper/agent-worktree-gui/commit/2e09b086870b6b5b11649c3ada68c94d8fc451b1))
 
 ### Docs & tests
 
