@@ -19,8 +19,10 @@
 //   (2) every frame where scrollTop moved and neither end of the window did (the STICK), and every frame where
 //       scrollHeight changed while scrollTop was being written (the BOUNCE);
 //   (3) the two tables side by side, so the child path can be named as the cause or cleared;
-//   (4) the plan's own height book: (above + below) against the real heights of the rows those pads stand for, and the
-//       error in pixels per child row.
+//   (4) the pad the page DRAWS: the DOM's own spacer heights against the real heights of the rows those pads stand
+//       for, and the error in pixels per child row. The plan's own numbers travel beside them, so a pad that does not
+//       match its plan is a page defect this run names rather than an average (queue row 1486: the frame record used to
+//       carry `start * rowH`, the uniform estimate row 1485's plan replaced, and read +443.7 px for a 40 px pad).
 //
 // THE TWO PANE WIDTHS are the board's own width, never the window's: the assistant rail is a flex item beside main, so
 // opening it narrows the board (measured 1568 -> 1088 px in this run) and re-flows every row. Each case prints the
@@ -208,8 +210,18 @@ const installRecorder = () => {
         end: e ? e.end : null,
         total: e && e.drawn ? e.drawn.length : null,
         rowH: Math.round(rowH * 100) / 100,
-        above: e ? Math.round(e.start * rowH) : null,
-        below: e ? Math.round((e.drawn.length - e.end) * rowH) : null,
+        // THE PAD THE PAGE DRAWS (queue row 1486). These two were `start * rowH` and `(total - end) * rowH` - the
+        // uniform estimate row 1485's plan replaced - so this table judged the page against arithmetic the page no
+        // longer runs. On a folded group it was wrong in both directions at once: the hidden children are mounted and
+        // display:none, so `heights` recorded them at 0 and the real sum charged them 0, while the estimate charged one
+        // whole row each. The fixed arm therefore read +443.7 px for pads that stood 40 px. The pad heights are read
+        // back from the DOM the plan wrote, and the plan's own numbers travel beside them so a pad that does not match
+        // its plan is a page defect the run names instead of averaging away. Only a page that keeps the per-row height
+        // book records its plan's spacers, so the pre-fix build carries no plan number and is judged on the DOM alone.
+        above: pads.filter((p) => p.where === "above").reduce((a, p) => a + p.h, 0),
+        below: pads.filter((p) => p.where === "below").reduce((a, p) => a + p.h, 0),
+        planAbove: e && e.heights instanceof Map && Number.isFinite(Number(e.above)) ? Number(e.above) : null,
+        planBelow: e && e.heights instanceof Map && Number.isFinite(Number(e.below)) ? Number(e.below) : null,
         pads,
         padSum: pads.reduce((a, p) => a + p.h, 0),
         tbTop: Math.round(tb.top * 10) / 10,
@@ -252,8 +264,18 @@ const readSettled = () => {
     end: e ? e.end : null,
     total: e && e.drawn ? e.drawn.length : null,
     rowH: Math.round(rowH * 100) / 100,
-    above: e ? Math.round(e.start * rowH) : null,
-    below: e ? Math.round((e.drawn.length - e.end) * rowH) : null,
+    // THE PAD THE PAGE DRAWS (queue row 1486). These two were `start * rowH` and `(total - end) * rowH` - the
+    // uniform estimate row 1485's plan replaced - so this table judged the page against arithmetic the page no
+    // longer runs. On a folded group it was wrong in both directions at once: the hidden children are mounted and
+    // display:none, so `heights` recorded them at 0 and the real sum charged them 0, while the estimate charged one
+    // whole row each. The fixed arm therefore read +443.7 px for pads that stood 40 px. The pad heights are read
+    // back from the DOM the plan wrote, and the plan's own numbers travel beside them so a pad that does not match
+    // its plan is a page defect the run names instead of averaging away. Only a page that keeps the per-row height
+    // book records its plan's spacers, so the pre-fix build carries no plan number and is judged on the DOM alone.
+    above: pads.filter((p) => p.where === "above").reduce((a, p) => a + p.h, 0),
+    below: pads.filter((p) => p.where === "below").reduce((a, p) => a + p.h, 0),
+    planAbove: e && e.heights instanceof Map && Number.isFinite(Number(e.above)) ? Number(e.above) : null,
+    planBelow: e && e.heights instanceof Map && Number.isFinite(Number(e.below)) ? Number(e.below) : null,
     pads,
     padSum: pads.reduce((a, p) => a + p.h, 0),
     tbTop: Math.round(tb.top * 10) / 10,
@@ -534,22 +556,31 @@ function judge(c, label) {
     }
   }
   c.blank = blank;
-  // (f) THE PLAN'S HEIGHT BOOK: (above + below) against the real heights of the rows those pads stand for. The real
-  // heights come from every row this pass drew; a row never drawn is counted from its group's own median and REPORTED
-  // as estimated rather than quoted as a measurement.
+  // (f) THE PAD THE PAGE DRAWS against the real heights of the rows it stands for (queue row 1486). The pads are the
+  // DOM's own heights - what the reader sees - and `planAbove`/`planBelow` are the plan's numbers, so a pad that does
+  // not match its plan is named as well. A hidden row's height is only a fact once THIS PASS has drawn it: the first
+  // frames of a pass stand their pads on rows the table has never painted, and the plan's own answer for those is the
+  // table's MEAN (row 1485's `rowWindowHeights`). Such a frame is counted and REPORTED as an estimate and kept out of
+  // the verdict, because the run would otherwise hold the page to a pixel number it never measured. A row this pass
+  // has already drawn - a folded child mounted at 0 included - is exact, and those frames are the verdict.
   const known = new Map();
-  for (const r of rows) for (const [k, h] of Object.entries(r.heights || {})) known.set(k, h);
   const kidOf = new Map();
   for (const r of rows) for (const [k, v] of Object.entries(r.kidOf || {})) kidOf.set(k, v);
   let worstPad = null;
+  let worstEstimated = null;
   let estimated = 0;
   let childErrSum = 0;
   let childErrN = 0;
+  const padMismatch = [];
   for (const r of rows) {
-    if (!r.total || !Array.isArray(r.keys) || !Array.isArray(c.order) || !c.order.length) continue;
+    if (!r.total || !Array.isArray(r.keys) || !Array.isArray(c.order) || !c.order.length) {
+      for (const [k, h] of Object.entries(r.heights || {})) known.set(k, h);
+      continue;
+    }
     const drawnSet = new Set(r.keys);
     const hiddenKeys = c.order.filter((k) => !drawnSet.has(k));
     let realHidden = 0;
+    let frameEstimated = 0;
     const kidHeights = [...known.entries()].filter(([k]) => kidOf.get(k)).map(([, h]) => h).sort((a, b) => a - b);
     const parHeights = [...known.entries()].filter(([k]) => !kidOf.get(k)).map(([, h]) => h).sort((a, b) => a - b);
     const medOf = (a) => (a.length ? a[Math.floor(a.length / 2)] : null);
@@ -558,6 +589,7 @@ function judge(c, label) {
       const h = known.get(k);
       if (h == null) {
         estimated += 1;
+        frameEstimated += 1;
         realHidden += fallback(k);
       } else realHidden += h;
     }
@@ -569,22 +601,43 @@ function judge(c, label) {
       want: r.want,
       above: r.above,
       below: r.below,
+      planAbove: r.planAbove,
+      planBelow: r.planBelow,
       padSum,
       realHidden: Math.round(realHidden * 10) / 10,
       err,
+      estimated: frameEstimated,
       hiddenKids,
       hiddenParents: hiddenKeys.length - hiddenKids,
       rowH: r.rowH,
       perChild: hiddenKids ? Math.round((err / hiddenKids) * 100) / 100 : null,
     };
-    if (!worstPad || Math.abs(err) > Math.abs(worstPad.err)) worstPad = frame;
+    // THE PLAN REACHES THE PAGE: when the entry carries the plan's own spacers, the pad the DOM holds must be them.
+    if (r.planAbove != null || r.planBelow != null) {
+      const planAbove = Number(r.planAbove) || 0;
+      const planBelow = Number(r.planBelow) || 0;
+      const dAbove = Math.abs(planAbove - Number(r.above || 0));
+      const dBelow = Math.abs(planBelow - Number(r.below || 0));
+      if (dAbove > 1.5 || dBelow > 1.5) padMismatch.push({ phase: r.phase, want: r.want, planAbove, planBelow, domAbove: r.above, domBelow: r.below });
+    }
+    if (frameEstimated) {
+      if (!worstEstimated || Math.abs(err) > Math.abs(worstEstimated.err)) worstEstimated = frame;
+    } else if (!worstPad || Math.abs(err) > Math.abs(worstPad.err)) worstPad = frame;
     if (hiddenKids) {
       childErrSum += err;
       childErrN += 1;
     }
     r.pad = frame;
+    for (const [k, h] of Object.entries(r.heights || {})) known.set(k, h);
   }
-  c.padBook = { worst: worstPad, estimatedRows: estimated, childPxPerRow: worstPad && worstPad.hiddenKids ? worstPad.perChild : null, framesWithChildren: childErrN };
+  c.padBook = {
+    worst: worstPad,
+    worstEstimated,
+    estimatedRows: estimated,
+    childPxPerRow: worstPad && worstPad.hiddenKids ? worstPad.perChild : null,
+    framesWithChildren: childErrN,
+    padMismatch,
+  };
   // ---- the verdicts -------------------------------------------------------------------------------------------
   const swing = rows.length ? Math.max(...rows.map((r) => r.tbH)) - Math.min(...rows.map((r) => r.tbH)) : 0;
   c.swing = Math.round(swing * 10) / 10;
@@ -592,7 +645,11 @@ function judge(c, label) {
   if (c.stick.length) bad.push(`${label}: ${c.stick.length} stick frame(s) - scrollTop moved and neither end of the window did`);
   if (c.blank.length) bad.push(`${label}: ${c.blank.length} frame(s) with a blank band where rows belong`);
   if (c.lostWrites.length) bad.push(`${label}: ${c.lostWrites.length} scroll write(s) not honoured (worst ${Math.max(...c.lostWrites.map((l) => Math.abs(l.delta)))} px)`);
-  if (worstPad && Math.abs(worstPad.err) > 2) bad.push(`${label}: the pads stand ${worstPad.err} px away from the rows they hide (${worstPad.hiddenKids} child rows in them, ${worstPad.perChild} px per child row)`);
+  if (c.padBook.padMismatch.length) {
+    const worst = c.padBook.padMismatch.reduce((a, m) => Math.max(a, Math.abs(m.planAbove - Number(m.domAbove || 0)), Math.abs(m.planBelow - Number(m.domBelow || 0))), 0);
+    bad.push(`${label}: ${c.padBook.padMismatch.length} frame(s) where the pad the page draws is not the plan's own spacer (worst ${Math.round(worst * 10) / 10} px) - the plan did not reach the page`);
+  }
+  if (worstPad && Math.abs(worstPad.err) > 2) bad.push(`${label}: the pads the page draws stand ${worstPad.err} px away from the rows they hide (${worstPad.hiddenKids} child rows in them, ${worstPad.perChild} px per child row)`);
   return bad;
 }
 
@@ -603,6 +660,12 @@ try {
       for (const [name, arm] of Object.entries(arms)) {
         const armOut = { name, cases: [] };
         await serveArm(page, arm);
+        // THE NARROW PANE IS THE PAGE'S OWN RAIL, FROM BOOT (queue row 1486). `--rail` used to change nothing but this
+        // run's label, so the narrow arm had never run. The rail is opened the way the reader has it - the remembered
+        // `wm.assistantOpen` flag, read by the page at boot - because opening it after the board has drawn moves the
+        // layout under the pass and its own async render lands pixels above the anchor mid-scroll (8 to 11
+        // `compensateAnchor` writes a pass): that would measure this run's own poke at the page, not the narrow pane.
+        if (RAIL) await page.addInitScript(() => { try { localStorage.setItem("wm.assistantOpen", "1"); } catch { /* private mode */ } });
         await page.goto(panel.base + "/", { waitUntil: "domcontentloaded", timeout: 180_000 });
         if (!PANEL) {
           await page.waitForFunction(() => typeof state !== "undefined" && state.rows && state.rows.size >= 20, null, { timeout: 240_000 });
@@ -614,6 +677,21 @@ try {
         const want = arm.files.map((f) => `${arm.name}:${f.rel}`).sort();
         const got = (served.marker || []).slice().sort();
         if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`arm ${arm.name} was not served: page carries ${JSON.stringify(served.marker)}`);
+        if (RAIL) {
+          const rail = await page.evaluate(async () => {
+            const el = document.querySelector("#assistant");
+            const board = document.querySelector("#projects");
+            return {
+              open: Boolean(state.assistantOpen) && !(el && el.hidden),
+              by: "wm.assistantOpen at boot",
+              board: board ? Math.round(board.getBoundingClientRect().width) : null,
+            };
+          });
+          if (!rail.open) throw new Error(`arm ${arm.name}: --rail asked for the narrow pane and the assistant rail is not open at boot (${JSON.stringify(rail)})`);
+          if (!(rail.board > 0)) throw new Error(`arm ${arm.name}: --rail opened the rail but the board did not resolve a width (${JSON.stringify(rail)})`);
+          result.railPane = rail;
+          console.log(`rail: open, by ${rail.by}, board ${rail.board} px`);
+        }
         await page.evaluate(installRecorder);
         const names = PANEL ? [WITH_NAME, WITHOUT_NAME] : ["with-kids", "flat"];
         for (const project of names) {
@@ -645,6 +723,8 @@ try {
               stick: c.stick.length,
               blank: c.blank.length,
               worstPadErr: c.padBook.worst ? c.padBook.worst.err : null,
+              estimatedPadErr: c.padBook.worstEstimated ? c.padBook.worstEstimated.err : null,
+              padWriteMismatch: c.padBook.padMismatch.length,
               childPxPerRow: c.padBook.childPxPerRow,
               estimatedRows: c.padBook.estimatedRows,
               book: c.setup.book,
@@ -655,7 +735,7 @@ try {
             };
             armOut.cases.push({ summary, detail: c });
             console.log(
-              `${label.padEnd(38)} board=${String(c.setup.board).padEnd(5)} table=${String(c.setup.table).padEnd(5)} port=${c.setup.port.padEnd(5)} rows=${String(c.setup.total).padEnd(3)} rowH=${String(c.setup.rowH).padEnd(8)} swing=${String(c.swing).padEnd(6)} shMoves=${String(summary.heightMoves).padEnd(3)} lost=${String(summary.lostWrites).padEnd(3)} worstLost=${String(summary.worstLost).padEnd(5)} clamp=${String(summary.clamps).padEnd(2)} retro=${String(summary.retro).padEnd(2)} stick=${String(summary.stick).padEnd(2)} blank=${String(summary.blank).padEnd(2)} padErr=${String(summary.worstPadErr).padEnd(7)} px/child=${String(summary.childPxPerRow).padEnd(6)} book=${summary.book}/${summary.bookEnd} avgH=${summary.avgH} foldΔ=${summary.foldDelta}`,
+              `${label.padEnd(38)} board=${String(c.setup.board).padEnd(5)} table=${String(c.setup.table).padEnd(5)} port=${c.setup.port.padEnd(5)} rows=${String(c.setup.total).padEnd(3)} rowH=${String(c.setup.rowH).padEnd(8)} swing=${String(c.swing).padEnd(6)} shMoves=${String(summary.heightMoves).padEnd(3)} lost=${String(summary.lostWrites).padEnd(3)} worstLost=${String(summary.worstLost).padEnd(5)} clamp=${String(summary.clamps).padEnd(2)} retro=${String(summary.retro).padEnd(2)} stick=${String(summary.stick).padEnd(2)} blank=${String(summary.blank).padEnd(2)} padErr=${String(summary.worstPadErr).padEnd(7)} estErr=${String(summary.estimatedPadErr).padEnd(7)} padWrite=${String(summary.padWriteMismatch).padEnd(2)} px/child=${String(summary.childPxPerRow).padEnd(6)} book=${summary.book}/${summary.bookEnd} avgH=${summary.avgH} foldΔ=${summary.foldDelta}`,
             );
           }
         }
@@ -682,5 +762,5 @@ if (result.errors.length) {
   if (!result.failures.length) exitCode = 2;
 }
 for (const f of result.failures) console.log(`FAIL  ${f}`);
-if (!result.failures.length && !result.errors.length) console.log("PASS  every case held: no backward step on a downward scroll, no stick frame, no blank band, every scroll write honoured, the pads within 2 px of the rows they hide (requests past the document end are counted as clamps, not failures)");
+if (!result.failures.length && !result.errors.length) console.log("PASS  every case held: no backward step on a downward scroll, no stick frame, no blank band, every scroll write honoured, every pad the page draws is the plan's own spacer, and those pads are within 2 px of the rows they hide (requests past the document end are counted as clamps, not failures; a frame whose pad stands on a row this pass never drew is reported as an estimate, not a failure)");
 process.exit(exitCode || (result.failures.length ? 1 : 0));
