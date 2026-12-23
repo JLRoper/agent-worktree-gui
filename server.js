@@ -196,13 +196,17 @@ import { artefactPaths, collectWaveEvidence, prByNumber } from "./lib/wave-evide
 import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
-import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, releasedFields, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, releasedFields, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverListSignature, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses, readTurnoverRefs } from "./lib/turnover-prune.js";
 // THE TURNOVER THE BOARD SHOWS IS CHECKED, NOT REMEMBERED (queue row 1217): resolve each named branch (or its recorded
 // tip) before presenting it, report a vanished one as absent with its sha and reason, follow a renamed one. The tip book
 // is the persisted half git cannot answer for a deleted ref.
 import { reflogRename, resolveTurnoverRefs, shortSha, turnoverAbsenceLine, turnoverReleaseLine, turnoverView } from "./lib/turnover-ref.js";
 import { releaseStamps as releaseStampsFor, withReleaseStamps } from "./lib/turnover-release.js";
+// THE RETIREMENT PLAN (queue row 1465): a pure module that takes the list, the ref answer, the proofs and the clock and
+// answers which names have PROVED they landed and may leave the record. Not the absence of a branch, ever.
+import { TURNOVER_RETIRE_WINDOW_DAYS, planTurnoverRetirement, turnoverDependants, turnoverRetirementLine, withoutTurnoverBranches } from "./lib/turnover-retire.js";
+import { turnoverLandingProofs } from "./lib/turnover-proofs.js";
 import { TurnoverTips } from "./lib/turnover-tips.js";
 // THE ASK AT THE CUT, END TO END: the one read of a permission record the queue's `permission` hold uses, and the
 // resume that cuts the feature's container and restarts the row when the reader allows it (lib/turnover-ask.js).
@@ -3293,7 +3297,15 @@ async function setProjectLanding(name, mode, { by = "reader" } = {}) {
 // `value` is the LIST (an array of names or `{ branch, key }`), the OLD single name, or `undefined` when the save only
 // changes the policy or the base-ref kind. Clearing is a real save: `[]` (or `""`) removes the keys, and the project
 // goes back to cutting from its checkout's own branch. The policy is written only when the caller names one.
-async function setProjectTurnover(name, value, { by = "reader", baseRefKind = undefined, policy = undefined } = {}) {
+// THE WRITE IS GUARDED BY WHAT THE CALLER READ (queue row 1465). A check holds the list it planned the retirement on;
+// a reader's save that lands between that read and this write would be overwritten by the plan's full-list write, and
+// the reader would watch their own edit vanish. `expect` is the signature of the list the caller planned from
+// (`turnoverListSignature`, in entry order), and a file whose list no longer matches is REFUSED rather than written:
+// the pass reports the refusal, the reader's save stands, and the next pass plans again from the list that survived.
+// Absent `expect` is the ordinary save: unchanged behaviour for the route and the settings bar. The signature itself is
+// lib/project-turnover.js `turnoverListSignature`, because the dry-run tool compares the same two lists before it writes.
+
+async function setProjectTurnover(name, value, { by = "reader", baseRefKind = undefined, policy = undefined, expect = undefined } = {}) {
   const project = (registry.projects || []).find((p) => p.name === name) || null;
   if (!project) return { status: 404, error: `unknown project: ${name || "(none)"} - a turnover branch belongs to a project on this board` };
   // The branches, checked BEFORE anything is written: `undefined` leaves them exactly as they are, an array replaces
@@ -3328,6 +3340,29 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   if (!Array.isArray(raw.projects)) raw.projects = [];
   const at = raw.projects.findIndex((p) => p && p.name === name);
   const existing = at >= 0 ? raw.projects[at] : null;
+  // THE EXPECT GUARD, read from the FILE that is about to be written. `expect` names the list the caller planned from;
+  // a file that now carries a different list (a save, a prune, another pass) is not the list the plan was made against,
+  // so nothing is written and the caller is told both lengths and the first name that moved.
+  if (expect !== undefined) {
+    const storedList = turnoverBranchesOf(existing);
+    const storedSig = turnoverListSignature(storedList);
+    const askedSig = String(expect ?? "");
+    if (storedSig !== askedSig) {
+      const storedNames = storedList.map((row) => String(row.branch || "").trim().toLowerCase());
+      const askedNames = askedSig.split("\n").map((row) => String(row).split("|")[0] || "").filter(Boolean);
+      const moved = askedNames.find((row, i) => row !== storedNames[i]) || askedNames.find((row) => !storedNames.includes(row)) || "";
+      log(
+        `project turnover: ${name}: refused the write (the list moved) - planned from ${askedNames.length} entries, the file holds ${storedNames.length}${moved ? `, first difference at ${moved}` : ""}`,
+      );
+      return {
+        status: 409,
+        ok: false,
+        refused: "the list moved",
+        error: `the stored list changed since it was read (planned ${askedNames.length}, stored ${storedNames.length}) - nothing was written`,
+        turnoverBranch: turnoverBranchOf(project),
+      };
+    }
+  }
   // The LIST is what every save writes, whichever shape the request used. `projectTurnoverRow` deletes the old single
   // key on an array write, so a row an older build stored with `turnoverBranch` loses it the first time it is saved
   // here - the file never carries two answers to one question.
@@ -3559,10 +3594,60 @@ async function mergedPrRecordsFor(project) {
         prs.push(pr);
       }
     }
+    // AN EMPTY INDEX IS NOT AN ANSWER (queue row 1465). `prIndex` answers an empty list for three different states - a
+    // project with no host mapping, a host held in backoff, and a read that failed and was swallowed - and an empty
+    // list can never prove a landing. Read as "nothing qualified", it is how the release stamp went unwritten while
+    // the pure rule stamped 173 of this project's 192 absent names from the same pull-request list: the pass computed
+    // the answer and dropped it, and an empty index (a 502 at 02:18 put the host in backoff) was indistinguishable
+    // from a repository with no merges. So an empty list is reported as no answer, which is the fail-closed direction.
+    if (!prs.length) {
+      return {
+        ok: false,
+        prs: [],
+        why: "the pull-request list answered empty - an empty list cannot prove a landing (an unmapped host, a host in backoff and a failed read all look the same from here)",
+      };
+    }
     return { ok: true, prs };
   } catch (error) {
     return { ok: false, prs: [], why: `the pull-request list could not be read (${String((error && error.message) || error)})` };
   }
+}
+
+// THE LANDING PROOFS AND THE DEPENDANTS GATE ARE THEIR OWN MODULES, so the check and the dry-run tool read ONE rule:
+// lib/turnover-proofs.js for the two git tiers (an injected git reader, a cache keyed by main's sha, a cap on the
+// content proofs) and lib/turnover-retire.js `turnoverDependants` for the books. What stays here is the wiring: the
+// panel's git reader, the panel's books, and the project's main.
+function turnoverDependantsFor(project) {
+  const name = String(project?.name || "").trim();
+  const prefix = String(project?.path || "").trim().toLowerCase().replace(/\u005c/g, "/");
+  const parentsRows = (() => {
+    try {
+      return parents?.rowsFor?.(name) || [];
+    } catch {
+      return [];
+    }
+  })();
+  const treeParents = (() => {
+    try {
+      const rows = [];
+      for (const rec of jobs?.treeParents?.values?.() || []) {
+        const tree = String(rec?.tree || "").trim().toLowerCase().replace(/\u005c/g, "/");
+        if (prefix && tree && !tree.startsWith(prefix)) continue;
+        rows.push(rec);
+      }
+      return rows;
+    } catch {
+      return [];
+    }
+  })();
+  const rows = (() => {
+    try {
+      return store?.rowsFor?.(name) || [];
+    } catch {
+      return [];
+    }
+  })();
+  return turnoverDependants({ parents: parentsRows, treeParents, rows });
 }
 
 // THE CHECK ITSELF: what every turnover entry the project names resolves to RIGHT NOW, stamped onto the board record
@@ -3643,21 +3728,69 @@ async function checkTurnoverRefs(project) {
       notStamped = unreleased.map((row) => ({ branch: row.branch, why: prs.why }));
     }
   }
-  // ONE WRITE FOR BOTH KINDS OF FOLLOWING: a rename moves the name and a release marks it, and a pass that does neither
-  // writes nothing at all. Every other field on an entry is carried through untouched.
+  // THE FIRST-ABSENCE CLOCK (queue row 1465), written into the tips book BEFORE the plan reads it: a name this pass finds
+  // gone for the first time starts its window now, and a name that resolves again clears its window. It is a FILE, not a
+  // field in memory, because a restart must not restart a thirty-day clock (this panel restarted four times in an hour
+  // while the reports were being written).
+  const absenceClocks = turnoverTips.noteAbsence(name, { absent: resolution.absent.map((row) => row.branch), at });
+  // ONE WRITE FOR EVERY KIND OF FOLLOWING: a rename moves the name, a release marks it, a retirement removes it, and a
+  // pass that does none of the three writes nothing at all. Every other field on an entry is carried through untouched.
   const renamedTo = new Map(resolution.renamed.map((row) => [String(row.from).toLowerCase(), String(row.to)]));
   const marked = withReleaseStamps({ entries, stamps: releaseStamps });
-  const next = marked.entries.map((entry) => {
+  const stampedList = marked.entries.map((entry) => {
     const to = renamedTo.get(String(entry.branch).toLowerCase());
     return to ? { ...entry, branch: to } : entry;
   });
+  // THE RETIREMENT PLAN (queue row 1465). The pure rule is handed every fact this pass already holds - the list as it
+  // would be written, the resolver's absent AND released records (a released name is absent from git as well), the
+  // stamps, the tips book's first-absence clock and the books that say what still hangs under a name - and it answers
+  // which names have PROVED their tip landed and whose window has closed. The proofs it cannot read for free (the tip on
+  // main, the tip's content on main) are asked for only for the names whose clock has closed, so a steady pass pays no
+  // git read for this at all.
+  const tipsForPlan = turnoverTips.get(name);
+  const proofReading = await turnoverLandingProofs(project, {
+    absent: [...resolution.absent, ...resolution.released],
+    tips: tipsForPlan,
+    now: at,
+  });
+  const plan = planTurnoverRetirement({
+    entries: stampedList,
+    absent: [...resolution.absent, ...resolution.released],
+    offered: resolution.offered,
+    tips: tipsForPlan,
+    proofs: proofReading.proofs,
+    dependants: turnoverDependantsFor(project),
+    now: at,
+  });
+  const next = withoutTurnoverBranches(stampedList, plan.retired.map((row) => row.branch));
   let renamedWritten = 0;
-  if (resolution.renamed.length || marked.applied) {
-    const written = await setProjectTurnover(name, next, { by: "the panel (the turnover branch was renamed or released)" });
-    if (written && written.ok) renamedWritten = resolution.renamed.length;
-    else log(`turnover ref: ${name}: could not write the ref answer (${String(written?.error || "the write did not answer ok")})`);
+  let retiredWritten = 0;
+  if (resolution.renamed.length || marked.applied || plan.retired.length) {
+    const written = await setProjectTurnover(name, next, {
+      by: "the panel (the turnover branch was renamed, released or retired)",
+      // THE GUARD: the list this plan was made from, so a reader's save that landed mid-pass is not overwritten.
+      expect: turnoverListSignature(entries),
+    });
+    if (written && written.ok) {
+      renamedWritten = resolution.renamed.length;
+      retiredWritten = plan.retired.length;
+    } else {
+      log(`turnover ref: ${name}: could not write the ref answer (${String(written?.error || "the write did not answer ok")})`);
+    }
   }
-  const stamp = { checkedAt: at, byBranch: resolution.byBranch, absent: resolution.absent, released: resolution.released, renamed: resolution.renamed };
+  const stamp = {
+    checkedAt: at,
+    byBranch: resolution.byBranch,
+    absent: resolution.absent,
+    released: resolution.released,
+    renamed: resolution.renamed,
+    // WHAT THE PLAN DID, for the wire, the report and the next pass's transition test. Bounded: only the names this pass
+    // retired, which is empty in the steady state.
+    retired: retiredWritten ? plan.retired.map((row) => ({ branch: row.branch, key: row.key || null, proof: row.proof, pr: row.releasedPr || 0, at: row.clockAt })) : [],
+    waiting: plan.waiting.length,
+    notStamped: notStamped.length,
+    clocks: absenceClocks,
+  };
   project.turnoverRef = stamp;
   store.patchProject(name, { turnoverRef: stamp });
   // THE TRANSITION IS THE NEWS, not the state: a check every 30 seconds that sees the same absent branch must not write
@@ -3672,7 +3805,48 @@ async function checkTurnoverRefs(project) {
   for (const row of resolution.absent) {
     if (before(row.branch) !== "absent") log(`turnover ref: ${name}: ${turnoverAbsenceLine(row)}`);
   }
-  return { ok: true, stamp, absent: resolution.absent, released: resolution.released, notStamped, stamps: releaseStamps, renamed: resolution.renamed };
+  // A RETIRED NAME LEAVES ONE LOG LINE AND ONE JOURNAL LINE, and only after the write answered ok: a planned name a
+  // refused write left in place is not retired, and saying so would be the lie this whole row is about.
+  for (const row of retiredWritten ? plan.retired : []) {
+    const line = turnoverRetirementLine(row, { project: name });
+    log(line);
+    try {
+      if (assistant && typeof assistant.journalAdd === "function") assistant.journalAdd("turnover-retire", null, line);
+    } catch {
+      /* a journal that cannot be written is not a reason to keep a retired name */
+    }
+  }
+  if (retiredWritten) {
+    const kept = plan.classes.live + plan.kept.length;
+    log(
+      `turnover registry: ${name}: retired ${retiredWritten}, kept ${kept} (${plan.classes.live} live, ${plan.kept.length} without a landing record)${
+        plan.waiting.length ? `, ${plan.waiting.length} waiting on the ${TURNOVER_RETIRE_WINDOW_DAYS}-day window` : ""
+      }`,
+    );
+  }
+  // THE REASON A STAMP WAS NOT WRITTEN IS ON THE BOARD (queue row 1465's first defect). `notStamped` was computed and
+  // thrown away, so a pass whose pull-request read answered nothing looked exactly like a pass where nothing qualified,
+  // and the 19 names whose recorded tip is not any merged head were never named anywhere. Said once, on the transition -
+  // a pass that keeps failing does not repeat the sentence every twenty minutes.
+  if (notStamped.length && prior?.notStamped !== notStamped.length) {
+    log(
+      `turnover ref: ${name}: ${notStamped.length} absent name${notStamped.length === 1 ? "" : "s"} earned no release stamp - ${
+        notStamped[0]?.why || "no reason recorded"
+      }${notStamped.length > 1 ? ` (and ${notStamped.length - 1} more)` : ""}`,
+    );
+  }
+  return {
+    ok: true,
+    stamp,
+    absent: resolution.absent,
+    released: resolution.released,
+    notStamped,
+    stamps: releaseStamps,
+    renamed: resolution.renamed,
+    plan,
+    retired: plan.retired,
+    waiting: plan.waiting,
+  };
 }
 
 async function pruneTurnoverForProject(project) {
@@ -6798,6 +6972,15 @@ function applyTreeKind(row, project = null) {
 function withTurnoverRefs(snap) {
   for (const project of snap.projects || []) {
     Object.assign(project, turnoverView(project));
+    // THE AGE OF THE ANSWER (queue row 1465). The chip carries the checked age, and it must mark a stamp that is older
+    // than twice the clock the check actually runs on. That clock is the PROJECT PASS (`slowSeconds`), not the
+    // 30-second guard inside it: the guard only skips a second call in one pass, so a mark at twice 30 s would be lit on
+    // every project between two passes and would say nothing. A stamp inherited across a restart is exactly the case
+    // this exists for - the row's own 51 dead containers were drawn off a stamp 19 minutes old.
+    const checkedAt = String(project?.turnoverRef?.checkedAt || "").trim();
+    if (checkedAt) project.turnoverCheckedAt = checkedAt;
+    else delete project.turnoverCheckedAt;
+    project.turnoverStaleAfterMs = 2 * Math.max(60_000, Number(config?.slowSeconds ?? 1200) * 1000);
     // THE RELEASED ROW'S LINK (queue row 1390): the bar draws the pull request number as a page, because "released" is a
     // claim a reader checks. Built from the project's host record - the same template machinery the PR cell uses - so a
     // GitHub `.../pull/<n>` and a Bitbucket Server `.../pull-requests/<n>` both come out right, and an unmapped host

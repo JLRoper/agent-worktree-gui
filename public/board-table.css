@@ -1605,6 +1605,10 @@ button.btn-turnover {
   text-overflow: ellipsis;
 }
 button.btn-turnover.has-turnover { color: #9fd7b4; border-color: #2b4736; }
+/* THE STALE MARK (queue row 1465): a stamp older than twice the check clock is not today's answer, and the chip says
+   so in colour as well as in words. Amber, not red: the list is still readable, it is just not fresh. */
+button.btn-turnover.is-stale { color: #d9bb8a; border-color: #4d3d24; }
+button.btn-turnover.is-stale.has-turnover { color: #d9bb8a; }
 button.btn-turnover:hover { color: var(--text); border-color: #3a4250; }
 button.btn-turnover:focus-visible { outline: 1px solid #7fb2e8; outline-offset: 1px; }
 /* The editor is a column like the rules bar: one row per branch (the branch, the initiative key it serves, and the ✕
