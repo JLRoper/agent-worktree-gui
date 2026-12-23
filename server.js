@@ -9769,7 +9769,12 @@ const server = createServer(async (req, res) => {
       if (resume && out.choice !== "deny") {
         try {
           resumed = await resume();
-          log(`remote-write ${id}: the granted write was resumed (${resumed?.status || "ok"})`);
+          // AN ALLOWANCE THAT STARTED NOTHING IS A FAILURE, and the log has to say so: a resume that answers `ok:
+          // false` (the container cut but no worker could be started, a branch allowed with no agent card) used to
+          // read `resumed (ok)` because the result carries no `status`, which is the record a reader trusts instead
+          // of the tree. The reason travels with it, so the row this answer is about can be found and finished.
+          if (resumed && resumed.ok === false) log(`remote-write ${id}: the granted write was NOT resumed - ${resumed.error || "the answer's own action started nothing"}`);
+          else log(`remote-write ${id}: the granted write was resumed (${resumed?.status || "ok"})`);
         } catch (e) {
           resumed = { status: 500, error: String((e && e.message) || e) };
           log(`remote-write ${id}: resuming the granted write failed — ${resumed.error}`);
