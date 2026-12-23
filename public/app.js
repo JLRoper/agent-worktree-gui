@@ -317,7 +317,7 @@ window.WMApp.spawn = {
 window.WMApp.worktrees = {
   TREE_LIST_ORDER_HOLD_MS, TREE_LIST_ORDER_SETTLE_MS, rowOrderHold, paintTreeListChips,
   applyTreeList, treeListComplete, rowForOwner, isPendingScanConv, isHomelessConv, homelessConversations,
-  pendingScanConversations, worktreeOptionsHtml, startTurnoverContainer, deletableWithoutAsking, showWorktreeConfirm, scanTick, waitForScanPass,
+  pendingScanConversations, worktreeOptionsHtml, startTurnoverContainer, showContainerBranchConfirm, deleteContainerBranch, deletableWithoutAsking, showWorktreeConfirm, scanTick, waitForScanPass,
   confirmDeleteWorktree, toggleWorktreeLock, rowConfirmSent, answerRowConfirm, renameWorktreePrompt, childPresses,
   cutDialog, closeCutDialog, cutDialogHtml, openCutDialog, cutSubmit, cutChildTree, kindConfirmEls, kindConfirmOf,
   closeKindConfirm, showKindConfirm, confirmKindLift,
@@ -7622,6 +7622,35 @@ document.addEventListener("click", async (e) => {
     e.stopPropagation();
     e.preventDefault();
     void startTurnoverContainer(startTurnover);
+    return;
+  }
+  // A RELEASED CONTAINER'S DELETE (queue row 1478): the card first, because the press can lose a ref; the route's own
+  // proof is what decides, and its refusal is what the banner prints. Cancel closes the card and touches nothing.
+  const delBranch = e.target.closest(".btn-del-container-branch");
+  if (delBranch) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (typeof showContainerBranchConfirm === "function") {
+      showContainerBranchConfirm(delBranch.dataset.delContainerBranch || "", delBranch.dataset.delContainerProject || "");
+    }
+    return;
+  }
+  const delBranchNo = e.target.closest("[data-del-branch-no]");
+  if (delBranchNo) {
+    e.stopPropagation();
+    e.preventDefault();
+    const key = delBranchNo.dataset.delBranchNo || "";
+    state.confirmEls.get(key)?.remove();
+    state.confirmEls.delete(key);
+    const row = state.rows.get(key);
+    if (row) row.branchCardOpen = false;
+    return;
+  }
+  const delBranchYes = e.target.closest("[data-del-branch-yes]");
+  if (delBranchYes) {
+    e.stopPropagation();
+    e.preventDefault();
+    void deleteContainerBranch(delBranchYes);
     return;
   }
   // THE ORPHAN GROUP'S DELETE PRESS (queue row 1175). It opens the card that names what deleting those branches would

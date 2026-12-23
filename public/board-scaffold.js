@@ -804,6 +804,26 @@ function turnoverReleasedList(name) {
   return out;
 }
 
+// THE TURNOVER BRANCHES WITH NO WORKTREE (queue row 1478): a container whose branch resolves and whose tree does not
+// stand. `turnoverNoTree` is the ledger's own written answer - the tip and the release record - so the bar can say
+// "released, no tree" from a fact rather than from a branch that merely resolved.
+function turnoverNoTreeList(name) {
+  const p = state.projects.get(name);
+  const out = [];
+  for (const row of Array.isArray(p?.turnoverNoTree) ? p.turnoverNoTree : []) {
+    const branch = String(row && typeof row === "object" ? row.branch || "" : row || "").trim();
+    if (!branch) continue;
+    out.push({
+      branch,
+      key: String((row && row.key) || "").trim(),
+      sha: String((row && row.sha) || "").trim(),
+      treeReleasedAt: String((row && row.treeReleasedAt) || "").trim(),
+      treeReleasedSha: String((row && row.treeReleasedSha) || "").trim(),
+    });
+  }
+  return out;
+}
+
 // WHAT A GONE BRANCH IS, in one short phrase: the table's verdict column. The WORDS are the view's, the FACTS are
 // lib/turnover-ref.js's (`verdict`, `carrier`, `carriers`) - so the table spends a column where the old bar spent a
 // 250-character sentence per branch, and the sentence itself is still one press away (the chip's tooltip, the cell's
@@ -849,8 +869,20 @@ function turnoverListing(name) {
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
   const released = turnoverReleasedList(name);
+  const noTree = turnoverNoTreeList(name);
   if (!entries.length && !absent.length && !released.length) return "no turnover branch";
   const said = [...entries.map(turnoverEntrySay), ...absent.map(turnoverAbsentSay)];
+  // ONE LINE PER CONTAINER WITH NO WORKTREE (queue row 1478), because it is the row's own answer: released, when, and at
+  // which tip - or that no tree was ever started. A count alone would leave the reader unable to tell the two apart.
+  for (const row of noTree) {
+    const when = row.treeReleasedAt ? `released at ${row.treeReleasedAt}` : "";
+    const tip = row.treeReleasedSha ? ` (tip ${row.treeReleasedSha.slice(0, 12)})` : "";
+    said.push(
+      when || tip
+        ? `${row.branch} - no tree: ${when}${tip}; the branch resolves and its row offers a fresh tree`
+        : `${row.branch} - no tree: no tree has been started on it yet; the branch resolves and its row offers the first one`,
+    );
+  }
   if (released.length) {
     said.push(
       `${released.length} released - ${released.length === 1 ? "its pull request merged" : "their pull requests merged"} and the head branch went with the merge; the bar lists each with its pull request`,
@@ -906,10 +938,17 @@ function turnoverKindShort(name) {
   // nowhere. The gone count is `turnoverAbsent` on this same record, and it is drawn even at 0 so the reader can see the
   // number that used to be invisible. Released names are not counted here - they landed, and the bar says so in its own
   // count; "gone" means gone with no landing record.
+  //
+  // THE NO-TREE COUNT IS THE ROWS' OWN STATE (queue row 1478). `entries` is what the chart draws a row for, and a
+  // container whose tree was released is one of them - so the count is stated beside the number it qualifies rather than
+  // left for the reader to notice a row with nothing on it. A project with none draws nothing extra, and the numbers now
+  // answer the same question the rows do: N branches means N container rows on the screen.
   const gone = absent.length;
+  const noTree = turnoverNoTreeList(name).length;
+  const noTreeSay = noTree ? ` (${noTree} no tree)` : "";
   if (!entries.length) return gone ? `0 branches, ${gone} gone` : turnoverReleasedList(name).length ? `0 branches, 0 gone, ${turnoverReleasedList(name).length} released` : "none";
-  if (entries.length === 1) return `${entries[0].branch}, ${gone} gone`;
-  return `${entries.length} branches, ${gone} gone`;
+  if (entries.length === 1) return `${entries[0].branch}${noTreeSay}, ${gone} gone`;
+  return `${entries.length} branches${noTreeSay}, ${gone} gone`;
 }
 
 // HOW OLD THE ANSWER IS, AND WHETHER IT IS TOO OLD TO READ AS TODAY'S (queue row 1465). `turnoverCheckedAt` is the
@@ -1013,8 +1052,11 @@ function turnoverChipSig(name) {
   const entries = turnoverEntries(name).map((e) => `${e.branch}=${e.key}`).join(",");
   const absent = turnoverAbsentList(name).map((e) => `${e.branch}=${e.sha}`).join(",");
   const released = turnoverReleasedList(name).map((e) => `${e.branch}=${e.releasedPr}`).join(",");
+  // A CONTAINER THAT GOES NO-TREE MUST REPAINT (queue row 1478): its state is on the chip's label, and a signature that
+  // only names the branches would leave the label saying "2 branches" over a row that has just been released.
+  const noTree = turnoverNoTreeList(name).map((e) => `${e.branch}=${e.treeReleasedAt || e.sha}`).join(",");
   const checked = turnoverChecked(name);
-  return `${entries}|${absent}|${released}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}|${checked.at}|${checked.stale ? "stale" : "fresh"}`;
+  return `${entries}|${absent}|${released}|${noTree}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}|${checked.at}|${checked.stale ? "stale" : "fresh"}`;
 }
 
 function turnoverChipHtml(name) {
@@ -1061,8 +1103,12 @@ function turnoverLine(name) {
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
   const released = turnoverReleasedList(name);
+  const noTree = turnoverNoTreeList(name);
   const gone = absent.length ? `; ${absent.length} no longer resolve` : "";
   const landed = released.length ? `; ${released.length} released` : "";
+  // A CONTAINER WITH NO WORKTREE IS SAID IN THE LINE TOO (queue row 1478): the count the reader acted on lives here, and
+  // a number that hid a released container would be the same defect in a different place.
+  const bare = noTree.length ? `; ${noTree.length} with no tree` : "";
   if (kind === "local-turnover") return `${name}: cut on ${turnoverKindLabel(kind)}`;
   if (!entries.length) {
     return absent.length || released.length
@@ -1071,7 +1117,7 @@ function turnoverLine(name) {
   }
   const keyed = entries.filter((e) => e.key).length;
   const branches = `${entries.length} turnover branch${entries.length === 1 ? "" : "es"}`;
-  return `${name}: ${branches}, ${keyed} keyed, ${entries.length - keyed} unkeyed${gone}${landed}`;
+  return `${name}: ${branches}, ${keyed} keyed, ${entries.length - keyed} unkeyed${bare}${gone}${landed}`;
 }
 
 // WHICH PROJECTS HAVE THE GONE TABLE OPEN. A Set rather than a flag on `state.turnoverBar`: every save and every policy

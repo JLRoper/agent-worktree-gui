@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1478 - a released container gets its own state, its own chip, and real actions - 2026-12-23</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1478 - a released container reads released, and its row carries real actions</h1>
+<p class="sub">agent-worktree-gui <b>v3.43.108</b>, measured 2026-12-23 in the turnover tree <code>20261223_0119_KEY-741984_releasedContainerRow</code> off main's <code>98da7e4</code> (v3.43.107). This page is frozen at that build: a later main is a new report. The reader reported it from the board, so both halves are measured - the two ledgers against the real branch on this host, and a booted panel over a real repository for the board's own answers.</p>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>state added: <code>no-tree</code></span></div>
+  <div class="card"><b>2</b><span>presses on the row: attach, delete branch</span></div>
+  <div class="card"><b>3</b><span>proofs that spent a branch: pr-at-tip, zero-ahead, content-on-main</span></div>
+  <div class="card"><b>0</b><span>branches this landing deleted on oauth2-multi</span></div>
+</div>
+
+<h2>The defect, as measured</h2>
+<p>The board drew <code>20261222_2348_ASSISTANT-2_oauth2BranchTriage</code> as a LIVE container in the oauth2-multi project: blue name, KIND <code>T</code>, verdict <code>container</code>, and no press anywhere on the row. It was not a tree - <code>git worktree list</code> held nothing on it - and it was not nothing either: the branch resolved two commits ahead of master.</p>
+<pre>browser.agent-worktree-gui$ git -C C:/ProjectDevelopment/oauth2-multi branch --list 20261222_2348_ASSISTANT-2_oauth2BranchTriage
+20261222_2348_ASSISTANT-2_oauth2BranchTriage 3865540
+$ git -C C:/ProjectDevelopment/oauth2-multi rev-list --count master..20261222_2348_ASSISTANT-2_oauth2BranchTriage
+2
+$ git -C C:/ProjectDevelopment/oauth2-multi worktree list
+C:/ProjectDevelopment/oauth2-multi                                2f42127 [master]
+C:/ProjectDevelopment/oauth2-multi/.worktrees/DMR-39015-turnover ec58ad3 [20260710_1338_DMR-39015_authorizationCodeFlowPCKE]</pre>
+<p>The cause was one line of reasoning in the ledger: <code>resolveTurnoverRefs</code> answered <code>live</code> when the NAME resolved, and nothing ever asked whether a worktree existed. A container's tree goes when its worktree is released (the row's own removal, a cleanup pass, a worker's RELEASE), and the branch stays - so the name kept resolving and the row kept reading live, for ever, with nothing to press.</p>
+
+<h2>What the two ledgers answer for that branch today</h2>
+<p>Same branch, same refs, same instant, the instant is pinned in both runs: main's ledger and this tree's. Main's signature has no worktree fact at all; this tree's reads git's own worktree list and answers the two states apart.</p>
+<pre>BEFORE main's ledger : {"branch":"20261222_2348_ASSISTANT-2_oauth2BranchTriage","key":"task assistant-2#1512","state":"live",
+                        "sha":"38655408ef80b55ff579e2d8b0463fad1da08859","remote":false,"at":"2026-12-23T06:57:48.836Z"}
+AFTER  this tree     : {"branch":"20261222_2348_ASSISTANT-2_oauth2BranchTriage","key":"task assistant-2#1512","state":"no-tree",
+                        "sha":"38655408ef80b55ff579e2d8b0463fad1da08859","remote":false,"tree":false,"at":"2026-12-23T06:57:48.836Z"}
+AFTER  noTree        : [{"branch":"20261222_2348_ASSISTANT-2_oauth2BranchTriage","key":"task assistant-2#1512",
+                         "sha":"38655408ef80b55ff579e2d8b0463fad1da08859","at":"2026-12-23T06:57:48.836Z"}]
+AFTER  offered       : [ ... "state":"no-tree", ... "tree":false ... ]   <- still OFFERED: a cut from it is legal</pre>
+<p class="muted">Reproduced with <code>git archive main lib/turnover-ref.js lib/project-turnover.js lib/turnover-tips.js lib/base-ref-kind.js lib/tree-slug.js</code> into a scratch folder, then both modules run over the real <code>for-each-ref</code> and <code>git worktree list</code> readings: 62 local heads, 2 remote, 2 worktrees.</p>
+
+<h2>The four clauses, and where each one lives</h2>
+<table>
+  <thead><tr><th>clause</th><th>what was built</th><th>where</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>1. a container with no worktree must not read live</td>
+      <td><code>no-tree</code> is a state of the ledger beside <code>live</code>, <code>renamed</code>, <code>absent</code> and <code>released</code>. The resolver takes the branches a worktree stands on (<code>trees</code>) and answers <code>live</code> only when one does; the entry stays OFFERED either way, because the branch is real and children are cut from it. A caller that passes no <code>trees</code> keeps the old answer, so a module nobody taught is never told a branch has no tree.</td>
+      <td><code>lib/turnover-ref.js:60</code>, <code>:145</code>, <code>:195</code></td>
+    </tr>
+    <tr>
+      <td>2. its row must carry an action</td>
+      <td>The container row's actions cell carries two presses now: <code>attach</code> - the existing <code>POST /api/worktree/turnover-start</code>, worded for a released container - and <code>delete branch…</code>, which opens the row's confirm and then asks <code>POST /api/project-turnover</code> with <code>action:"delete-branch"</code>. The delete is refused unless the branch is PROVED spent: a MERGED pull request at this tip, 0 commits ahead of the base, or every file the tip touched byte-identical on the base. A live branch with unlanded commits is refused, named and kept.</td>
+      <td><code>public/board/project-row.js:1009</code>, <code>public/board/worktrees.js:331</code>, <code>:357</code>, <code>routes/project-turnover.js:157</code>, <code>lib/turnover-branch-delete.js:71</code>, <code>:190</code></td>
+    </tr>
+    <tr>
+      <td>3. release writes the name down</td>
+      <td>The ref check reads git's worktree list with the refs, and on the transition <code>live -&gt; no-tree</code> writes <code>treeReleasedAt</code> (the instant) and <code>treeReleasedSha</code> (the tip the branch carried then) onto the entry, in the same single write that already carries renames and release stamps. A container that never had a tree gets no record - its chip says so - and the record survives a save from a page that never heard of it.</td>
+      <td><code>server.js:3629</code>, <code>:3809</code>, <code>:3868</code>, <code>:3929</code>, <code>lib/turnover-ref.js:441</code>, <code>lib/project-turnover.js:213</code>, <code>:640</code></td>
+    </tr>
+    <tr>
+      <td>4. the header count agrees with the rows drawn</td>
+      <td>The chip counts the SAME list the chart draws rows from. The chart used to synthesize a container row for every name the raw list carried - including the 12 a project had lost - while the chip counted only the ones git answers for; the gone names now keep their own surface (the bar's folded table, with tip, verdict and drop control) and draw no row. The count also states how many of the rows have no tree, so <code>2 branches (2 no tree)</code> means two container rows, two of them without a worktree.</td>
+      <td><code>public/board/project-row.js:135</code>, <code>public/board-scaffold.js:931</code>, <code>:947</code>, <code>:1111</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Evidence: the whole life of the fact, on a booted panel</h2>
+<p><code>test/turnover-no-tree-server.test.js</code> boots the real <code>server.js</code> over a real repository with two containers - one with a worktree and two commits of its own, one carrying nothing master lacks - and walks the states. The numbers below are that test's own assertions, printed from the run's answers.</p>
+<table>
+  <thead><tr><th>step</th><th>what the panel answered</th></tr></thead>
+  <tbody>
+    <tr><td>1. a tree stands on the branch</td><td><code>state: "live"</code>; the other container (never started) is already <code>no-tree</code> and claims no release: <code>treeReleasedAt</code> absent</td></tr>
+    <tr><td>2. the worktree is removed, the branch kept</td><td><code>state: "no-tree"</code>, <code>treeReleasedAt: 2026-12-23T06:53:46.304Z</code>, <code>treeReleasedSha: f5ac782b1d17…</code> = the branch tip; the config file carries both fields: <code>{"branch":"…BranchTriage","key":"task assistant-2#1512","treeReleasedAt":"…","treeReleasedSha":"…"}</code></td></tr>
+    <tr><td>3. the header and the rows</td><td>offered = 2, rows drawn = 2, chip = <code>2 branches (2 no tree), 0 gone</code></td></tr>
+    <tr><td>4a. delete the branch with two commits</td><td><span class="bad">409</span> <code>gate: "proof"</code>: <code>… is not proved spent: it is 2 commits ahead of the base, and no merged pull request names it at this tip</code> - the branch is still there, and the row still reads <code>no-tree</code></td></tr>
+    <tr><td>4b. delete the branch carrying nothing master lacks</td><td><span class="ok">200</span> <code>proof: "zero-ahead"</code> - the ref is gone and the name left the registry through the one writer, <code>setProjectTurnover</code></td></tr>
+    <tr><td>4c. delete a branch the project does not name</td><td><span class="bad">409</span> <code>master is not one of oauth2-multi's turnover branches - only a container's own branch is deleted from its row</code></td></tr>
+  </tbody>
+</table>
+<p class="muted">The transition is written by the panel's own pass, one check after the tree goes: the write is refused when the stored list moved under it (<code>expect</code>), and the state read is what it measured, never the write.</p>
+
+<h2>Evidence: the refusals on a real repository</h2>
+<p><code>test/turnover-branch-delete.test.js</code> drives <code>deleteTurnoverBranch</code> against a scratch repository with a bare origin:</p>
+<ul>
+  <li>a branch one commit ahead whose content is not on the base: <span class="bad">refused</span>, <code>it is 1 commit ahead of the base</code>, branch still present;</li>
+  <li>a worktree standing on it: <span class="bad">refused</span> before any proof, <code>has a worktree standing on it</code>;</li>
+  <li>an ancestor of the base: <span class="ok">deleted</span>, proof <code>zero-ahead</code>;</li>
+  <li>a branch whose own commit landed as a rewrite: <span class="ok">deleted</span>, proof <code>content-on-main</code>;</li>
+  <li>a branch a merged pull request names at exactly its tip, and pushed: <span class="ok">deleted</span>, proof <code>pr-at-tip</code>, local head and remote ref both gone, steps <code>worktree, proof, branch, remote</code>.</li>
+</ul>
+
+<h2>What this landing does NOT do</h2>
+<ul>
+  <li><b>It does not delete the oauth2-multi branch.</b> <code>20261222_2348_ASSISTANT-2_oauth2BranchTriage</code> still stands at <code>3865540</code>, two commits ahead of master, on this host after the landing - it carries commits and belongs to a person's decision. What changed is that its row now says so and offers the press.</li>
+  <li><b>It does not hide the row.</b> A live branch with unlanded commits is real work: it keeps its container row, its children keep hanging under it, and a cut from it is legal. Only a name that resolves NOWHERE (absent, or released by a landing) stops drawing a row, because a cut from it cannot work.</li>
+  <li><b>It does not conflate two releases.</b> <code>released</code> still means "its pull request merged and the merge took the head branch"; the new record is about the WORKTREE, and the two never overwrite each other.</li>
+  <li><b>It does not change the orphan fold.</b> A container whose branch exists only on the remote, with no local head, no live run and nothing uncommitted, is still gathered into the project's one "orphans" group by <code>public/core/orphan-containers.js</code>; each member is a row of its own behind the fold, and the released container's chip and its two presses are there with it. A container with a local head - the reported case - is never folded.</li>
+</ul>
+
+<h2>The gate this landing ran</h2>
+<pre>npm run test:changed          the targeted set for these files
+node --test test/turnover-no-tree-container.test.js  9 pass
+node --test test/turnover-branch-delete.test.js      4 pass
+node --test test/turnover-no-tree-server.test.js     1 pass (booted panel, 54 s)
+node --test test/row-actions-cell.test.js            9 pass
+npm run verify:row-chips       the project's verify:row-chips gate</pre>
+
+<h2>Files this landing touches</h2>
+<pre>lib/turnover-ref.js              the no-tree state, the view's turnoverNoTree, the release record writer, one sentence
+lib/project-turnover.js          treeReleasedAt/treeReleasedSha read, validated, written and carried by a save
+lib/turnover-branch-delete.js    NEW: the three spent proofs, the measurement, and the delete act
+server.js                        the worktree read with the refs, the transition write, the route's deleter
+routes/project-turnover.js       POST action:"delete-branch"
+public/board/project-row.js      the container chip, the two presses, and the rows that match the count
+public/board/worktrees.js        the confirm card and the press behind it
+public/board-scaffold.js         the chip's count, the listing's no-tree lines, the bar's line
+public/board-table.css           .chip-no-tree and .btn-del-container-branch
+public/app.js                    the three delegated presses, re-exported beside startTurnoverContainer
+test/turnover-no-tree-container.test.js   NEW: ledger, record, chip, rows
+test/turnover-branch-delete.test.js       NEW: the proofs and the act on a real repository
+test/turnover-no-tree-server.test.js      NEW: the booted panel end to end
+test/row-actions-cell.test.js             the container row's two controls</pre>
+
+<footer>Row 1478, agent-worktree-gui v3.43.108, turnover tree <code>20261223_0119_KEY-741984_releasedContainerRow</code>, 2026-12-23. Every number on this page was read from the host this build runs on, or from a panel this build booted; the before/after pair was produced by running main's ledger and this tree's over the same refs.</footer>
+
+</main>
+</body>
+</html>
