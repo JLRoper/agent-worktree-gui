@@ -25,8 +25,13 @@
 //     the green one is still there at 3.5s and gone by 4.6s
 //   * at 1954px with the rail open: the bar re-places itself against the narrower column without being re-shown, and
 //     the rail is what a press at its own centre lands on
-//   * at 1280px with the rail open: the topbar's measured height has changed (it wraps), the bar follows it, the rail
-//     is still unobstructed, and the board still does not move
+//   * at 1280px with the rail open and EVERY header fact on the bar (Settings > Display > Header bar, the OFF set
+//     empty): the topbar's measured height has changed (it wraps, 49px -> 122.8px on dbac5d7a), the bar follows it,
+//     the rail is still unobstructed, and the board still does not move. THE DEFAULT bar fits on one 49px row at 1280
+//     since row 1391 put eight of the eleven facts behind its chevron - measured on dbac5d7a as 49px at 1954 and 49px
+//     at 1280 with scrollWidth === clientWidth, so nothing is clipped. That case was the gate's own stale pin: it
+//     asserted a bar shape row 1391 retired. What it exists for is the LAYER following a MEASURED height, so it
+//     drives the reader's all-facts bar, which still wraps at 1280 on the same page.
 //
 // The browser half needs a Playwright install. Point the script at one with PANEL_PLAYWRIGHT_ROOT (a directory holding
 // node_modules/playwright, or the package itself); without one it says BROWSER-HALF-NOT-RUN and exits 2 rather than
@@ -77,7 +82,12 @@ const read = (page) =>
             x: x ? { hidden: x.hidden, display: cs(x).display, ...rect(x) } : null,
           }
         : null,
-      bar: rect(document.querySelector(".topbar")),
+      // The bar's own scroll and client widths, so a wrap can be told from a CLIP: a flex row that overflows its box
+      // reports scrollWidth above clientWidth, while a row that fits reports them equal whatever its height is.
+      bar: (() => {
+        const el = document.querySelector(".topbar");
+        return { ...rect(el), scrollW: el.scrollWidth, clientW: el.clientWidth };
+      })(),
       main: rect(document.querySelector(".shell > main")),
       rail: rail && !rail.hidden ? rect(rail) : null,
       agents: rect(document.getElementById("agents")),
@@ -89,10 +99,16 @@ const read = (page) =>
 
 const showRed = (page, msg = RED) => page.evaluate((m) => window.showBanner(m), msg);
 const showGreen = (page, msg) => page.evaluate((m) => window.showNote(m), msg);
-// Press the red bar's ✕. A page without one is a FAIL the summary can count, not a 30s Playwright timeout.
+// Press the red bar's ✕. A page without one is a FAIL the summary can count, not a 30s Playwright timeout - and so is
+// a ✕ that is there but cannot take the press (a bar placed behind the topbar has one and it is unreachable), which is
+// the state "the bar is still below the topbar" has already failed on. Either way the run reaches its own count.
 const dismiss = async (page) => {
   if (!(await page.locator("#banner .banner-x").count())) return false;
-  await page.click("#banner .banner-x");
+  try {
+    await page.click("#banner .banner-x", { timeout: 3000 });
+  } catch {
+    return false;
+  }
   await page.waitForTimeout(120);
   return true;
 };
@@ -220,12 +236,51 @@ async function main() {
         const railHit = await hits(page, openRail.rail.left + openRail.rail.width / 2, openRail.rail.top + 80, "#assistant");
         check(railHit, "a press in the middle of the rail lands on the rail, not on the banner");
 
-        // ---- 3. 1280px, rail open: the topbar wraps, so the top has to be re-measured -------------------------
+        // ---- 3. 1280px, rail open, EVERY fact on the bar: the topbar wraps, so the top has to be re-measured -----
+        // The default bar no longer wraps at 1280 (row 1391 put eight of the eleven facts behind its chevron, and the
+        // three that stay fit one 49px row: measured, not assumed - scrollWidth === clientWidth at both widths). The
+        // subject here is the LAYER following a MEASURED height, so the case is driven with the reader's own
+        // all-facts bar - Settings > Display > Header bar, whose OFF set is the browser key `wm.headerStatsOff` - which
+        // is 122.8px tall at 1280 against 49px at 1954 on this same page. A gate that pinned the DEFAULT bar's wrap
+        // would be measuring row 1391's choice instead of the layer, and would go red the day the bar got shorter.
+        await page.addInitScript(() => {
+          try {
+            localStorage.setItem("wm.headerStatsOff", "[]"); // the OFF set, empty: all eleven facts on the bar
+          } catch {
+            /* a context that refuses storage keeps the three-fact bar; the wrap check below says so if it never wraps */
+          }
+        });
+        await page.setViewportSize(WIDE);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.waitForSelector("#projects > *", { timeout: 30_000 });
+        await page.waitForTimeout(300);
+        // The rail's open/closed state survives the reload (the page keeps it), so press the button only when the
+        // rail is shut - a press on an open rail would CLOSE it and the next selector would time out.
+        const railShut = await page.evaluate(() => {
+          const rail = document.getElementById("assistant");
+          return Boolean(rail) && rail.hidden;
+        });
+        if (railShut) await page.click("#btn-assistant");
+        await page.waitForSelector("#assistant", { state: "visible", timeout: 10_000 });
+        await page.waitForTimeout(350);
+        const factsDrawn = await page.evaluate(() =>
+          [...document.querySelectorAll("#config-line [data-top-stat], .controls [data-top-stat]")].filter(
+            (el) => !el.hidden && getComputedStyle(el).display !== "none",
+          ).length,
+        );
+        const slots = await page.evaluate(() => document.querySelectorAll("#config-line [data-top-stat], .controls [data-top-stat]").length);
+        check(factsDrawn === slots, "every header fact the page has is drawn (the all-facts setting took)", `${factsDrawn} of ${slots} slots drawn`);
+        await showRed(page, "probe: every fact at the narrow width");
+        await page.waitForTimeout(200);
+        const wideFacts = await read(page);
         await page.setViewportSize(NARROW);
         await page.waitForTimeout(400);
         const narrow = await read(page);
-        note(`topbar height: ${wideBar}px at ${WIDE.width}, ${narrow.bar.height}px at ${NARROW.width}`);
-        check(narrow.bar.height > wideBar, "the topbar wraps at the narrow width (its height is not a constant)", `${wideBar} -> ${narrow.bar.height}`);
+        note(`topbar height: ${factsDrawn} facts ${wideFacts.bar.height}px at ${WIDE.width}, ${narrow.bar.height}px at ${NARROW.width}; the default bar was ${wideBar}px at ${WIDE.width}`);
+        check(narrow.bar.height > wideFacts.bar.height, "the topbar wraps at the narrow width when every fact is on (its height is not a constant)", `${wideFacts.bar.height} -> ${narrow.bar.height}`);
+        check(wideFacts.bar.scrollW === wideFacts.bar.clientW && narrow.bar.scrollW === narrow.bar.clientW,
+          "the bar never clips what it holds at either width (a wrap, not an overflow)",
+          `${wideFacts.bar.scrollW}/${wideFacts.bar.clientW} at ${WIDE.width}, ${narrow.bar.scrollW}/${narrow.bar.clientW} at ${NARROW.width}`);
         check(near(narrow.layer?.top ?? -1, narrow.bar.bottom), "the layer follows the measured height at 1280", `layer top ${narrow.layer?.top}, topbar bottom ${narrow.bar.bottom}`);
         check((narrow.banner?.top ?? -1) >= narrow.bar.bottom, "the bar is still below the topbar", `bar top ${narrow.banner?.top}`);
         check(near((narrow.banner?.left ?? -1), narrow.main.left + 16) && (narrow.banner?.right ?? 1e9) <= (narrow.rail ? narrow.rail.left : narrow.vw) + 0.5,
@@ -233,7 +288,8 @@ async function main() {
         const narrowRailHit = narrow.rail ? await hits(page, narrow.rail.left + narrow.rail.width / 2, narrow.rail.top + 80, "#assistant") : false;
         check(narrowRailHit, "the rail is unobstructed at 1280 too");
 
-        // ZERO REFLOW again, at the narrow width with the rail open.
+        // ZERO REFLOW again, at the narrow width with the rail open: the banner goes away and comes back to the same
+        // numbers (the reload above is what puts the banner down; the all-facts bar is the state this case drives).
         await dismiss(page);
         const noBanner = await read(page);
         await showRed(page, "probe: narrow width");
