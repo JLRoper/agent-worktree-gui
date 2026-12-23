@@ -3522,8 +3522,11 @@ jobs.discardHalfCut = (args = {}) => discardHalfCutTree({ ...args, leftoversFile
 
 /**
  * The boot sweep: trees a failed removal left standing are tried again, through the remover and therefore through
- * every guard it holds (the reader's lock, a live agent, the project's own checkout). It never touches a branch, and
- * it says in the log what it could not take, with the path, so a boot that still leaves a tree on disk says why.
+ * every guard it holds (the reader's lock, a live agent, the project's own checkout). The branch the same cut made
+ * goes with the directory when the ledger says the cut made it and nothing used it (queue row 1483) - a ref still at
+ * the cut's start commit, or 0 commits ahead of its base; a branch carrying a commit of its own, or one a registered
+ * worktree or a live run holds, is kept. It says in the log what it could not take, with the path, so a boot that
+ * still leaves a tree on disk says why.
  */
 async function sweepStandingRemovalsAtBoot() {
   const out = await sweepStandingRemovals({
@@ -3535,11 +3538,14 @@ async function sweepStandingRemovalsAtBoot() {
     onLog: log,
   });
   if (!out.tried) return out;
+  const branchesGone = (out.branches || []).filter((b) => b.deleted).length;
   log(
     `worktree removal sweep at boot: ${out.tried} recorded, ${out.removed.length} removed, ` +
-      `${out.failed.length} still standing${out.dropped.length ? `, ${out.dropped.length} dropped` : ""}`,
+      `${out.failed.length} still standing${branchesGone ? `, ${branchesGone} branch${branchesGone === 1 ? "" : "es"} deleted` : ""}` +
+      `${out.dropped.length ? `, ${out.dropped.length} dropped` : ""}`,
   );
   for (const f of out.failed) log(`worktree removal sweep at boot: ${f.path} is still standing: ${f.error}`);
+  for (const b of (out.branches || []).filter((x) => x.error)) log(`worktree removal sweep at boot: the branch ${b.branch} was kept by git: ${b.error}`);
   return out;
 }
 
