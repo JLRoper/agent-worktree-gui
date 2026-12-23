@@ -524,6 +524,75 @@ test("a row whose markup changed is measured again", () => {
   assert.ok(h.doc.rectReads > 0, `a changed row costs a measurement again (${h.doc.rectReads} rects, the last frame took ${first})`);
 });
 
+// ---- 2c. the table's own heights, which a child group makes unequal (queue row 1485) ---------------------------
+// A chart with child groups is not a table of one row height: a parent row carries the fold control, a child row hangs
+// one indent in with a tick instead, and a row whose chips wrap is taller than either. The window's spacers stand for
+// the rows that are not drawn, so a spacer built from ONE number is a table whose own height moves as the window moves -
+// which is what the reader feels as the chart sticking and bouncing.
+function giveRowsTheirOwnHeights(h, pxOfIndex, project = "alpha") {
+  const byKey = new Map(h.keysOf(project).map((k, i) => [k, pxOfIndex(i)]));
+  for (const tr of h.tbodyOf(project).querySelectorAll("tr.row")) {
+    const px = byKey.get(tr.dataset.key);
+    if (px != null) tr.rowHeight = px;
+  }
+  // The geometry moved the way a re-fit moves it: the signature is what says "nothing to re-read", so clearing it is the
+  // test saying the boxes it read last time are not the boxes on the page now.
+  const e = h.ctx.rowWindows.get(project);
+  if (e) e.sig = "";
+  h.ctx.rowWindowMeasure(project);
+  return byKey;
+}
+
+test("a table whose rows are not one height keeps the same total as the window moves", () => {
+  const h = harness({ rows: 40 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  // A child group in five: one parent row with four children under it, and the parent is the taller of the two.
+  const px = giveRowsTheirOwnHeights(h, (i) => (i % 5 === 0 ? 40 : 36));
+  const trueTotal = h.keys.reduce((a, k) => a + px.get(k), 0);
+  const slices = new Set();
+  for (const y of [0, 200, 600, 1100, 1800]) {
+    h.window.scrollY = y;
+    const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+    const drawnPx = plan.keys.reduce((a, k) => a + px.get(k), 0);
+    const tbH = plan.above + drawnPx + plan.below;
+    assert.ok(
+      Math.abs(tbH - trueTotal) <= 1,
+      `at scrollY ${y} the table stood ${tbH} px against the ${trueTotal} px of rows it holds (${plan.above} above + ${drawnPx} drawn + ${plan.below} below)`,
+    );
+    slices.add(`${plan.start}-${plan.end}`);
+  }
+  assert.ok(slices.size >= 3, `the window moved through ${slices.size} slices, so the total was measured against a moving table`);
+});
+
+test("a folded group's rows stand for no height, so the band never lands on rows nobody can see", () => {
+  const h = harness({ rows: 30 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  // One parent with nine children under it, and the reader has folded it shut.
+  const parent = h.keys[2];
+  const kids = h.keys.slice(3, 12);
+  h.ctx.childTreeOf = () => ({ parentOf: new Map(kids.map((k) => [k, parent])), childrenOf: new Map([[parent, kids]]) });
+  h.state.foldedParents.add(parent);
+  const px = giveRowsTheirOwnHeights(h, () => 30);
+  h.window.scrollY = 900;
+  const plan = h.ctx.rowWindowPlan("alpha", h.keys);
+  const hidden = new Set(kids);
+  const foldedBefore = h.keys.slice(0, plan.start).filter((k) => hidden.has(k)).length;
+  assert.ok(plan.start > 12 && foldedBefore > 0, `the band is below the folded group (start ${plan.start}, ${foldedBefore} folded rows above it), so the case is real`);
+  assert.equal(plan.above, Math.round((plan.start - foldedBefore) * (px.get(h.keys[0]) || 30)), `the ${foldedBefore} rows the fold hides stand for no height above the band`);
+  assert.ok(!hidden.has(plan.keys[0]), `the window does not open on ${plan.keys[0]}, a row the fold hides`);
+  assert.ok(plan.below <= (30 - plan.end) * 30, "and the rows below are a sum of rows that draw");
+});
+
+test("a resize drops every remembered row height, because a narrower board wraps the row", () => {
+  const h = harness({ rows: 30 });
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  giveRowsTheirOwnHeights(h, () => 30);
+  const e = h.ctx.rowWindows.get("alpha");
+  assert.ok(e && e.heights && Number(e.heights.size) > 0, "the measure pass remembered the rows it read");
+  h.ctx.onRowWindowResize();
+  assert.equal(e.heights.size, 0, "and a resize drops every one of them: a row's height is a fact about this width");
+});
+
 // ---- 3 and 4. a scroll is a reconciliation, not a rebuild -----------------------------------------------------
 test("scrolling 25 rows brings a later row in and leaves the shared rows the same nodes", () => {
   const h = harness();
