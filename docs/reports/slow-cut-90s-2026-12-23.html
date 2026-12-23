@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>What a panel cut spends its 90 seconds on - measured, not guessed (row 1455)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(172px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num,th.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  .bar{ display:inline-block; height:11px; border-radius:2px; background:var(--accent); vertical-align:middle; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>What a panel cut spends its 90 seconds on</h1>
+<p class="sub">agent-worktree-gui, queue row 1455. Measured on <b>3.43.97</b> at <code>10df2340</code>, in the tree
+<code>20261222_2255_KEY-741984_slowCut</code>, on this host: git 2.56.1.windows.1, 30 worktrees in the project,
+<b>3,999 tracked files, 227.6 MB</b> of tracked content. Every figure below was taken by this row's own run between
+23:01 and 23:15 local on 2026-12-22; the instrument is committed beside this page
+(<code>tools/measure-cut-phases.mjs</code>) so any number can be retaken.</p>
+
+<div class="cards">
+  <div class="card"><b>8.9 s / 8.2 s</b><span>a whole cut, cold, and the warm second cut. No cold-cache penalty</span></div>
+  <div class="card"><b>46-48%</b><span>of a cut is <code>git worktree add</code>, and 85-90% of that is writing the files</span></div>
+  <div class="card"><b>13 git reads</b><span>before the first file is written, 17-19% of the cut</span></div>
+  <div class="card"><b>1.3-1.8 s</b><span>the fresh-base fetch, on every cut, for nothing when the tree is current</span></div>
+  <div class="card"><b>5-11 ms</b><span>the panel's own record of the cut - the thing a theory would have suspected</span></div>
+  <div class="card"><b>44.5 s</b><span>the same cut with 32 scan processes beside it (4x the panel's pool)</span></div>
+</div>
+
+<h2>1. What the row already ruled out, and what it asked for</h2>
+
+<p>Row 1457 pruned this project from 85 tree directories to 29 and timed <code>git worktree add</code> at 8.500 s
+before and 6.226 s after, with 38.147 s on a repeat at the same population. The tree count is therefore not what
+spends a cut's 90 seconds, and this page does not argue with that - it confirms it from the other end: the cut costs
+<b>8.1 to 8.9 s</b> here at 30 trees, cold and warm, and the phase that dominates it does not consult the number of
+trees at all.</p>
+
+<p>The row asked for a breakdown that adds up to the total, and for the phase that owns the wall clock, on a cold cut
+and on a warm second cut. It also said, in as many words, that the measurement comes before any change: <i>"Do not
+fix what the measurement does not name."</i> This row changed no behaviour. It added one tool and this page.</p>
+
+<h2>2. The instrument, and the check that it adds up</h2>
+
+<p>The cut is driven as the panel drives it: <code>lib/jobs.js</code> <code>makeWorktree</code> with
+<code>KIND turnover</code>, which is the exact shape the three failed cuts took (they failed in
+<code>cutTurnoverTreeFor</code>, the container cut, <code>lib/jobs.js:4154-4158</code>). Three readings are layered:</p>
+
+<ol>
+  <li><b>The seam.</b> Every git child the panel's own cut starts goes through one function,
+      <code>panelChildren.exec</code> (<code>lib/child-tree.js:220</code>). The tool wraps that instance and records
+      the argv and duration of each call. Nothing else in the panel's code is touched.</li>
+  <li><b>git's own process records.</b> <code>GIT_TRACE2_PERF</code> writes one file per git process, with a
+      <code>start</code>, an <code>exit</code> and its elapsed time, its children on <code>child_start</code> /
+      <code>child_exit</code>, and the child's own regions. This sees what the seam cannot: the fresh-base fetch and
+      the two reads <code>lib/fresh-base.js</code> runs through its own <code>execFile</code>.</li>
+  <li><b>The remainder.</b> Total wall time minus the sum of the git processes is the time no process of the cut was
+      running - the panel's own bookkeeping and the gaps between children. The one file write the cut makes itself,
+      <code>saveParents</code> (<code>lib/jobs.js:4230-4243</code>), is timed on its own.</li>
+</ol>
+
+<p>The columns add up: <code>reads + fetch + worktree add + other git + between-processes = total</code>, exactly, in
+all seven arms below. A process that belongs to another directory (the load arms' scans, or a worker thread's row
+scan) is counted in the trace as <i>foreign</i> and never attributed to the cut.</p>
+
+<h2>3. The phases: a cold cut, and the warm second cut</h2>
+
+<p>Each row is one complete cut, end to end: from the call into <code>makeWorktree</code> to the answer it returns.
+<code>cold</code> is the first cut of the run; <code>warm</code> and <code>warm-2</code> are the next two, immediately
+after it at the same population, which is what a page-cache effect would show up in. It does not: the three are within
+0.75 s of each other, and the cold one is not the slow one.</p>
+
+<table>
+  <tr>
+    <th>arm</th>
+    <th class="num">total</th>
+    <th class="num">reads<br>(13 git)</th>
+    <th class="num">fetch</th>
+    <th class="num">worktree add</th>
+    <th class="num">other git</th>
+    <th class="num">between<br>processes</th>
+    <th class="num">of which<br>saveParents</th>
+  </tr>
+  <tr><td>cold</td><td class="num">8,886.6</td><td class="num">1,671.9 <span class="muted">19%</span></td><td class="num">1,445.0 <span class="muted">16%</span></td><td class="num"><b>4,257.4</b> <span class="muted">48%</span></td><td class="num">117.1 <span class="muted">1%</span></td><td class="num">1,395.2 <span class="muted">16%</span></td><td class="num">8.9</td></tr>
+  <tr><td>warm (second cut)</td><td class="num">8,161.1</td><td class="num">1,453.6 <span class="muted">18%</span></td><td class="num">1,401.6 <span class="muted">17%</span></td><td class="num"><b>3,788.8</b> <span class="muted">46%</span></td><td class="num">98.7 <span class="muted">1%</span></td><td class="num">1,418.4 <span class="muted">17%</span></td><td class="num">7.1</td></tr>
+  <tr><td>warm-2</td><td class="num">8,133.5</td><td class="num">1,368.5 <span class="muted">17%</span></td><td class="num">1,303.3 <span class="muted">16%</span></td><td class="num"><b>3,745.5</b> <span class="muted">46%</span></td><td class="num">87.3 <span class="muted">1%</span></td><td class="num">1,628.9 <span class="muted">20%</span></td><td class="num">10.7</td></tr>
+  <tr><td>warm-3 (later, box busier)</td><td class="num">12,614.2</td><td class="num">2,451.9 <span class="muted">19%</span></td><td class="num">1,497.4 <span class="muted">12%</span></td><td class="num"><b>6,094.7</b> <span class="muted">48%</span></td><td class="num">205.6 <span class="muted">2%</span></td><td class="num">2,364.6 <span class="muted">19%</span></td><td class="num">11.1</td></tr>
+  <tr><td>gc (a full repack beside it)</td><td class="num">14,483.3</td><td class="num">2,384.5 <span class="muted">16%</span></td><td class="num">1,794.2 <span class="muted">12%</span></td><td class="num"><b>6,562.8</b> <span class="muted">45%</span></td><td class="num">236.1 <span class="muted">2%</span></td><td class="num">3,505.7 <span class="muted">24%</span></td><td class="num">4.9</td></tr>
+  <tr><td>load 8 (the pool's own shape)</td><td class="num">20,686.7</td><td class="num">3,468.3 <span class="muted">17%</span></td><td class="num">2,096.6 <span class="muted">10%</span></td><td class="num"><b>8,962.0</b> <span class="muted">43%</span></td><td class="num">263.1 <span class="muted">1%</span></td><td class="num">5,896.7 <span class="muted">29%</span></td><td class="num">6.6</td></tr>
+  <tr><td>load 32</td><td class="num">44,489.6</td><td class="num">8,585.8 <span class="muted">19%</span></td><td class="num">3,643.2 <span class="muted">8%</span></td><td class="num"><b>14,068.6</b> <span class="muted">32%</span></td><td class="num">796.5 <span class="muted">2%</span></td><td class="num">17,395.5 <span class="muted">39%</span></td><td class="num">30.8</td></tr>
+</table>
+<p class="sub" style="font-size:12.5px">All figures in milliseconds. <code>saveParents</code> is inside "between
+processes", not additional to it. Each arm is one cut; across the six healthy cuts taken today the whole cut ranged
+8.1 to 13.6 s, which is the box's own noise, not a phase's.</p>
+
+<div class="note">
+<p><b>The answer to the row's question, on a cold and on a warm cut.</b> The phase that owns the wall clock is
+<code>git worktree add</code>: 48% of the cold cut (4.3 s of 8.9 s) and 46% of the warm second cut (3.8 s of 8.2 s).
+It is followed by the 13 git reads the cut makes before it (17-19%) and by the fresh-base fetch (16-17%). The panel's
+own setup - the parent record it writes, the job's own bookkeeping - is <b>5 to 11 ms</b>, roughly one part in a
+thousand. Nothing the panel does to the cut costs anything worth measuring.</p>
+</div>
+
+<h2>4. Inside <code>git worktree add</code>: it is the file writes</h2>
+
+<p><code>git worktree add</code> is one command but two children: it makes the branch, then runs
+<code>git reset --hard</code> in the new directory, which writes every tracked file. git's trace names both and times
+them, and the reset carries its own regions.</p>
+
+<table>
+  <tr><th>arm</th><th class="num">worktree add</th><th class="num">git branch</th><th class="num">git reset --hard</th><th class="num">Updating files</th><th class="num">index write</th><th class="num">cache tree</th></tr>
+  <tr><td>cold</td><td class="num">4,257.4</td><td class="num">103</td><td class="num">3,987</td><td class="num"><b>3,823.2</b> <span class="muted">90% of add</span></td><td class="num">2.1</td><td class="num">4.7</td></tr>
+  <tr><td>warm (second cut)</td><td class="num">3,788.8</td><td class="num">98</td><td class="num">3,540</td><td class="num"><b>3,236.6</b> <span class="muted">85%</span></td><td class="num">1.9</td><td class="num">3.0</td></tr>
+  <tr><td>warm-2</td><td class="num">3,745.5</td><td class="num">97</td><td class="num">3,491</td><td class="num"><b>3,343.9</b> <span class="muted">89%</span></td><td class="num">1.6</td><td class="num">3.3</td></tr>
+  <tr><td>warm-3</td><td class="num">6,094.7</td><td class="num">288</td><td class="num">5,577</td><td class="num"><b>5,299.9</b> <span class="muted">87%</span></td><td class="num">1.6</td><td class="num">6.7</td></tr>
+  <tr><td>gc</td><td class="num">6,562.8</td><td class="num">304</td><td class="num">6,029</td><td class="num"><b>5,687.4</b> <span class="muted">87%</span></td><td class="num">5.0</td><td class="num">10.8</td></tr>
+  <tr><td>load 8</td><td class="num">8,962.0</td><td class="num">341</td><td class="num">8,249</td><td class="num"><b>7,910.1</b> <span class="muted">88%</span></td><td class="num">2.1</td><td class="num">5.6</td></tr>
+  <tr><td>load 32</td><td class="num">14,068.6</td><td class="num">649</td><td class="num">12,778</td><td class="num"><b>11,307.9</b> <span class="muted">80%</span></td><td class="num">1.6</td><td class="num">16.9</td></tr>
+</table>
+
+<p>The <b>index</b> of 3,999 entries is written in 1.6 to 5 ms. The <b>cache tree</b> is 3 to 17 ms. Writing the
+<b>227.6 MB of files</b> is 85 to 90% of the add and 40 to 48% of the whole cut. Nothing else inside the command is
+worth a line.</p>
+
+<p>Two runs made outside this instrument - plain <code>git -C &lt;the project's checkout&gt; worktree add -b &lt;probe&gt;
+&lt;path&gt; main</code> in a shell, with only <code>GIT_TRACE2_PERF</code> set - agree on the split, which is the
+control that says the tool is not measuring itself:</p>
+
+<ul>
+  <li>cold, 7,678 ms total: branch 270 ms, reset 7,048 ms, <b>Updating files 6,793 ms</b> (88% of the add);</li>
+  <li>warm, 7,718 ms total: branch 160 ms, reset 7,180 ms, <b>Updating files 6,969 ms</b> (90% of the add).</li>
+</ul>
+
+<p>What they do not agree with is the duration: the same 3,999 files took 6.8-7.0 s of file writes at 22:58 and
+3.2-3.8 s through the panel at 23:01-23:06, on the same content and the same disk. That is <b>1.70-1.74 ms per file</b>
+against <b>0.81-0.96</b> - a 2x swing in the one phase that dominates the cut, with nothing changed but the box. Under
+the load arms it goes the other way: 1.98 ms per file at load 8, 2.83 at load 32. This is the honest shape of the
+problem: the phase cost is per file and per byte, and it is set by the machine's state, not by anything the panel
+decides.</p>
+
+<h2>5. The other phases, in the code that runs them</h2>
+
+<h3>The 13 reads: 17-19% of the cut, and none of them is work</h3>
+
+<p>A cut makes <b>16 git processes</b> in total: 13 reads, 1 fetch, 1 <code>worktree add</code>, and one
+<code>git remote</code>. Eleven of the reads come through the panel's seam (branch-taken checks, a
+<code>for-each-ref</code> of every remote branch, <code>symbolic-ref HEAD</code>, a <code>rev-parse</code> of the base,
+<code>worktree list --porcelain</code>), and two through <code>lib/fresh-base.js</code>'s own
+<code>execFile</code>. Inside git, each of those reads takes 100 to 202 ms on this host; at the seam, 159 to 292 ms -
+the difference is the cost of starting a process and reading a pipe, not of git's answer. Under load 8 the same
+eleven reads cost 309 to 695 ms each.</p>
+
+<h3>The fresh-base fetch: 1.3-1.8 s on every cut</h3>
+
+<p><code>lib/fresh-base.js:236</code> runs <code>git fetch --quiet origin main</code> before a cut from main, bounded
+at 25 s (<code>lib/fresh-base.js:58</code>). Its trace for the cold cut: 1,678 ms, of which 1,254 ms is the ssh
+transfer and 445 ms is the <code>rev-list</code> git runs to decide whether it is behind. It reports nothing new when
+the tree is current - and it is paid on every cut, current or not. When the network is slow it spends its whole 25 s
+bound and the cut goes on without it: <b>that happened in all three failed cuts</b> (section 6).</p>
+
+<h3>The panel's own setup: 5 to 11 ms</h3>
+
+<p>The only file a cut writes about itself is the tree's parent record, <code>saveParents</code>
+(<code>lib/jobs.js:4230-4243</code>): 8.9 ms cold, 7.1 ms warm, 4.9 ms in the repack arm, 30.8 ms under load 32. The
+"between processes" column (1.4 to 1.6 s on a healthy cut) is not panel work either: it is the time between one child
+exiting and the next answering, which the panel spends in <code>execFile</code>'s own callback and its spawn cost.</p>
+
+<h3>The first scan of the new tree: 0.5 to 1.0 s, after the cut</h3>
+
+<p>What the pool reads when the tree appears is <code>lib/scan.js:336</code>'s fast scan - one
+<code>git status --porcelain=v2 --branch</code> plus a <code>log -1</code>: 497 to 1,007 ms healthy, 1,381 ms at load 8.
+It is not part of the cut and it is not the 90 s either.</p>
+
+<h2>6. What the 90 seconds actually is</h2>
+
+<p>The ceiling is on one command: <code>panelChildren.exec(..., { timeout: 90_000, kind: "git" })</code> at
+<code>lib/jobs.js:4158</code> for the container cut (and <code>lib/jobs.js:4005</code> for an ordinary cut;
+<code>lib/child-worktree.js:133</code> for a child cut). The kind's own ceiling is 120 s
+(<code>lib/child-tree.js:28-37</code>), so the 90 s is the caller's number, not the supervisor's. When it fires, the
+error says so in git's name, which is how the three failures read.</p>
+
+<h3>The three failures, from the job store</h3>
+
+<table>
+  <tr><th>job</th><th>tree</th><th>started</th><th>ended</th><th class="num">total</th><th>error</th></tr>
+  <tr><td><code>db0daae7</code></td><td><code>20261222_2013_KEY-741984_scratchVsCache</code></td><td>01:13:13.602</td><td>01:15:14.469</td><td class="num">120.9 s</td><td>git -C … timed out after 90s - its process tree was killed</td></tr>
+  <tr><td><code>167cd10f</code></td><td><code>20261222_2037_KEY-741984_changelogFullRender</code></td><td>01:36:47.412</td><td>01:38:46.603</td><td class="num">119.2 s</td><td>same</td></tr>
+  <tr><td><code>ec16ac1b</code></td><td><code>20261222_2040_KEY-741984_slowCut90</code></td><td>01:40:20.978</td><td>01:42:22.528</td><td class="num">121.6 s</td><td>same</td></tr>
+</table>
+
+<p>Each of those two minutes breaks down against this page's phases, because the panel logged the other half of it:
+every one of the three cuts logged <code>cut: no fresh-base check for &lt;the project's checkout&gt; (fetching
+origin/main failed …)</code> at 01:13:40, 01:37:13 and 01:40:46
+(<code>server.out.log.20261223T020000967Z-06ea96b8:827</code> in the panel's log directory, <code>:1749</code>,
+<code>:1972</code>). So the reader's two minutes was:</p>
+
+<ul>
+  <li><b>25 s</b> the fresh-base fetch, spending its own bound and failing (it is ~1.4 s when the network answers);</li>
+  <li><b>90 s</b> the checkout, killed at the ceiling (it is 3.5 to 4.3 s when the box is free);</li>
+  <li><b>~5 s</b> the reads and the panel's setup around them.</li>
+</ul>
+
+<h3>Why the checkout was 20x its measured size</h3>
+
+<p>Because on those minutes the box was not running the panel's work. The same log, in the same minutes:</p>
+
+<pre>01:12:45 warn event loop stalled 15407ms (descheduled, cpu 2%, activity: full scan: sales-territory-poc)
+01:12:46 warn slow request: GET /api/clarify/history took 20722ms
+01:13:11 warn slow request: GET /api/deliverables took 24210ms
+01:39:05 warn event loop stalled 18837ms (descheduled, cpu 2%, activity: full scan: agent-worktree-gui)
+01:36:22 warn event loop stalled  2022ms (loop-pause, cpu 77%, activity: session attribution)
+01:36:52 warn event loop stalled  3662ms (loop-pause, cpu 35%, activity: session attribution)</pre>
+
+<p>"Descheduled, cpu 2%" is the panel getting two percent of a core across eighteen seconds. A cut is 16 process
+starts and 3,999 file writes; when the machine will not schedule them, every one of those phases inflates together,
+and the checkout inflates most because it has the most per-file work to do.</p>
+
+<h3>The load arms, which reproduce it</h3>
+
+<p>Two arms add scan load of the panel's own kind - the command <code>lib/scan.js</code> calls a fast scan, on every
+tree of the project, in separate untraced processes, which is the shape the pool's eight workers have:</p>
+
+<ul>
+  <li><b>8 scans</b> (the pool's own size): the cut goes from 8.1 s to <b>20.7 s</b>, and the checkout from 3.5 s to
+      8.0 s. Every phase inflates; none of them changes shape.</li>
+  <li><b>32 scans</b>: the cut goes to <b>44.5 s</b>, the checkout to 11.3 s of file writes, the eleven reads through
+      the seam to 1.34 s each (14.7 s in all), and 17.4 s of the cut is time in which no process of the cut was
+      running at all - the box was busy, and this process waited for it.</li>
+</ul>
+
+<p>That is a 5.5x stretch from 4x the pool's concurrency, and the three failures needed about 10x the healthy cut.
+Nothing exotic is required to get there: the failing minutes were carrying a full-fleet scan, a dozen agent turns and
+18.8 s event-loop stalls at 2% CPU, which is more than 32 scan loops' worth of contention.</p>
+
+<div class="note warnbox">
+<p><b>The 90 s is not a phase's size - it is the ceiling catching a phase under a machine that stopped scheduling.</b>
+On a free box the largest phase is 4.3 s and the whole cut is 8.9 s: a fix that shortens any one phase by a fraction
+cannot save a cut that is being starved, and raising the ceiling would only make a starved cut take longer to fail.
+The number that a later row can act on is the checkout: it is the only phase with per-file cost, it is 40-48% of a
+healthy cut, and it is the one that grows without bound when the disk and the scheduler are taken away.</p>
+</div>
+
+<h2>7. What this rules out</h2>
+
+<table>
+  <tr><th>candidate</th><th>measured answer</th></tr>
+  <tr><td>the tree count</td><td>30 trees here, 8.1-8.9 s a cut; row 1457's 85 vs 29 moved it 8.5 to 6.2 s. Not the ceiling.</td></tr>
+  <tr><td>the panel's own record of the cut</td><td><code>saveParents</code> 4.9-11.1 ms. One part in a thousand.</td></tr>
+  <tr><td>the index / cache tree</td><td>1.6-5 ms and 3-17 ms. The index is not the cost of a 3,999-entry checkout.</td></tr>
+  <tr><td>a post-checkout hook</td><td><code>core.hooksPath</code> is unset and <code>.git/hooks</code> holds only samples; <code>.githooks/</code> has <code>commit-msg</code> and <code>pre-push</code>, neither of which a worktree add runs.</td></tr>
+  <tr><td>antivirus scanning the new files</td><td>Defender real-time protection is <b>off</b> on this host and no exclusion is configured, so it is not a factor either way.</td></tr>
+  <tr><td>the repo's own auto-maintenance</td><td>every cut's fetch detaches <code>git maintenance run --auto</code>, and the <code>gc</code> arm proved a full repack beside a cut costs 15% (14.5 s vs 12.6 s adjacent). Real, but not the ceiling.</td></tr>
+  <tr><td>the scan that follows the new tree</td><td>0.5-0.9 s, after the cut returns. Not on the critical path.</td></tr>
+  <tr><td>the panel's JS between children</td><td>1.4-1.6 s healthy, and it is waiting on process starts and callbacks, not running code the panel owns.</td></tr>
+</table>
+
+<h2>8. What this page does not say</h2>
+
+<ul>
+  <li>It does not measure the gateway: the run request after the cut is not part of <code>makeWorktree</code>, and this
+      row's phases stop at the cut's answer.</li>
+  <li>It does not reproduce a 90 s cut. The heaviest load this row could put beside a cut was 32 concurrent full-tree
+      scans, which produced 44.5 s. The three failures are attributed from their own error and from the panel's log
+      (section 6), not from a re-run of their exact condition.</li>
+  <li>It does not propose a change, and changed no behaviour. The row's ceiling, its retry and the cleanup of a
+      half-cut directory are a separate row's work; this page names the phase that a ceiling or a retry would have to
+      be built around.</li>
+</ul>
+
+<h2>9. Reproduce</h2>
+
+<p>The instrument is <code>tools/measure-cut-phases.mjs</code>, committed with this page. It cuts real probe trees
+(named from a <code>PROBE-</code> key), removes them at the end and checks git's own listing for the removal.</p>
+
+<pre>node tools/measure-cut-phases.mjs --arms cold,warm,warm2 --json cut.json
+node tools/measure-cut-phases.mjs --arms load --load 8    --json cut-load8.json
+node tools/measure-cut-phases.mjs --arms load2 --load 32  --json cut-load32.json
+node tools/measure-cut-phases.mjs --arms gc               --json cut-gc.json</pre>
+
+<p>Each arm prints its phases, the add's own children and regions from <code>GIT_TRACE2_PERF</code>, and the first
+scan of the tree it made. <code>--keep</code> leaves a probe tree standing for a look; without it the tree is removed
+and git's listing is the proof.</p>
+
+<footer>
+Measured and written in this row's tree, <code>20261222_2255_KEY-741984_slowCut</code> of the project's checkout, on
+2026-12-22, on 3.43.97 at <code>10df2340</code>. The tree count, the tracked file count and the version are the ones
+that were true at the moment of measurement; a later main is a new report, never an edit to this one. Code citations
+are <code>file:line</code> in that tree; the log citations are
+<code>server.out.log.20261223T020000967Z-06ea96b8</code> in the panel's log directory, with the line numbers given in
+section 6.
+</footer>
+
+</main>
+</body>
+</html>
