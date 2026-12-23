@@ -61,6 +61,20 @@
 // base at all. The lines a file already carries are the file's own history (a forward render keeps them byte for
 // byte): a full render is what rewrites an old section, and that is a deliberate, minutes-long run.
 //
+// THE LANDING'S OWN VERSION BUMP IS NOT AN ENTRY, IT IS THE VERSION LINE. land:pr writes its bump as its own commit,
+// `chore: <version> - the version this landing carries`, and that commit is what the release tag anchors. A section
+// lists every commit between two tags, so the bump was published as a bullet - the only bullet of a release the
+// landing carried nothing else for, and one line of noise in every other release, which tells a reader what the
+// heading above it already said. `tools/changelog-scope.mjs`'s `isLandingBumpSubject` drops it by its exact shape
+// AND by naming the same version as the release, and counts it apart from the scope's docs commits and the salvage
+// commits (`bumped`), so the CLI can say how many were left out rather than the omission being silent. A release
+// left with nothing listed still reports its version: its heading keeps its number, date, anchor and compare link,
+// and its body is one line saying the range carried nothing but that bump. Releases are NOT folded together - one
+// section per release is what `parseChangelog` and the forward render seed on, and a bump-only release is rare
+// enough (the landing almost always carries work) that a fold would buy one line and cost the file's own shape.
+// A `chore:` commit that is not this bump - a real tidy-up, or a chore that names another version because a sibling
+// lane's bump arrived with a merge - does not match and stays listed under Other exactly as it did before.
+//
 // THE LINKS COME FROM THE CLONE'S OWN REMOTES. The resolver takes the first remote whose URL is a GitHub one,
 // preferring `origin` when it exists: a clone whose GitHub remote is named otherwise is still a clone of the same
 // repository, and its changelog deserves its links. With links on — the default — and no GitHub remote to take them
@@ -74,7 +88,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { branchesHolding, compareVersions, readReleaseHistory, repoRoot } from "./release-history.mjs";
-import { foreignCommit, loadScope, salvageCommit, sectionNamesForeignProject } from "./changelog-scope.mjs";
+import { foreignCommit, landingBumpCommit, loadScope, salvageCommit, sectionNamesForeignProject } from "./changelog-scope.mjs";
 
 // The order a reader scans a release in: what is new, what was fixed, what got faster, what moved, what is
 // housekeeping. A group with no commits is not printed.
@@ -125,6 +139,10 @@ export function groupCommits(commits) {
 // A SALVAGE commit is left out whatever the scope list says, and counted apart (`salvaged`): it is machine
 // provenance with no reader, so it must not be reported as another project's report. Only the commit itself is
 // dropped - the list keeps its own order, so the feature commit written after the salvage still renders.
+//
+// THE LANDING'S OWN BUMP is left out the same way and counted apart (`bumped`): it names the version the release
+// heading already reports, so as an entry it repeats the heading. The match is against THIS release's version, so a
+// sibling lane's bump that arrived with a merge (naming a number this release does not carry) is still listed.
 export function collectReleases(versions, listCommits, { startIndex = 0, skip = null, scope = null } = {}) {
   const seen = new Set();
   const releases = [];
@@ -132,7 +150,7 @@ export function collectReleases(versions, listCommits, { startIndex = 0, skip = 
     const v = versions[i];
     const previous = i ? versions[i - 1].version : null;
     if (skip && skip(v)) {
-      releases.push({ ...v, previous, commits: [], dropped: 0, salvaged: 0 });
+      releases.push({ ...v, previous, commits: [], dropped: 0, salvaged: 0, bumped: 0 });
       continue;
     }
     const from = i ? versions[i - 1].sha : null;
@@ -144,6 +162,7 @@ export function collectReleases(versions, listCommits, { startIndex = 0, skip = 
     const commits = [];
     let dropped = 0;
     let salvaged = 0;
+    let bumped = 0;
     for (const c of listed) {
       if (scope && foreignCommit(c, scope)) {
         dropped += 1;
@@ -153,9 +172,13 @@ export function collectReleases(versions, listCommits, { startIndex = 0, skip = 
         salvaged += 1;
         continue;
       }
+      if (landingBumpCommit(c, v.version)) {
+        bumped += 1;
+        continue;
+      }
       commits.push(c);
     }
-    releases.push({ ...v, previous, commits, dropped, salvaged });
+    releases.push({ ...v, previous, commits, dropped, salvaged, bumped });
   }
   return releases;
 }
@@ -240,6 +263,9 @@ export function parseChangelog(text) {
   };
 }
 
+const NO_COMMITS = "_No commits between the two tags._";
+const ONLY_THE_BUMP = "_Only the landing's own version bump: this release carried nothing else._";
+
 // One release's section, as lines. Shared by the full render and the forward one, so a section kept from the file
 // and a section rendered beside it cannot differ in shape.
 function renderRelease(r, repoUrl) {
@@ -250,7 +276,11 @@ function renderRelease(r, repoUrl) {
   else if (r.previous) meta.push(`the ${commits} commit${commits === 1 ? "" : "s"} after v${r.previous}`);
   lines.push(meta.join(" · "), "");
   if (!commits) {
-    lines.push("_No commits between the two tags._", "");
+    // Two different nothings, and the reader should not have to guess which one this release is: a range with no
+    // commits at all, or a range whose only commit was the landing's own version bump - which IS the version line,
+    // and would otherwise be published as the sole entry of the release it declares. Either way the heading above
+    // still reports the version number, the date and the anchor, which is what a reader came for.
+    lines.push(r.bumped ? ONLY_THE_BUMP : NO_COMMITS, "");
     return lines;
   }
   for (const [, label, group] of groupCommits(r.commits)) {
@@ -276,9 +306,11 @@ function renderHeader({ newest, oldest, releaseCount, commitCount }) {
   lines.push("```", "npm run changelog -- --since v0.80.0", "```", "");
   lines.push(
     `${releaseCount} releases from v${oldest.version} (${oldest.date}) to v${newest.version} (${newest.date}), ` +
-      `${commitCount} commits between the tags. Every release is anchored by an`,
-    "annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a",
-    "bump has no tag, or when a version tag names a commit main never carried.",
+      `${commitCount} commits listed between the tags. The landing's own version bump`,
+    "(`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an",
+    "entry, so a count here means entries; a release that carried nothing else says so under its own heading.",
+    "Every release is anchored by an annotated tag at the commit that first declared its version on main;",
+    "`npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.",
     "",
   );
   return lines;
@@ -300,7 +332,7 @@ export function renderChangelog({ releases, repoUrl = null, since = null }) {
       [
         `# Changes since v${since}`,
         "",
-        `${shown.length} release${shown.length === 1 ? "" : "s"} after v${since}, newest first — ${commitsShown} commit${commitsShown === 1 ? "" : "s"}.`,
+        `${shown.length} release${shown.length === 1 ? "" : "s"} after v${since}, newest first — ${commitsShown} commit${commitsShown === 1 ? "" : "s"} (the landing's own version bump not listed).`,
         "This is the same grouping CHANGELOG.md carries, cut at the build you are running.",
         "",
       ],
@@ -524,6 +556,7 @@ export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main
         rendered: forward.rendered,
         dropped: droppedOf(releases),
         salvaged: salvagedOf(releases),
+        bumped: bumpedOf(releases),
         mode: "forward",
       };
     }
@@ -540,6 +573,7 @@ export function renderRepo({ root = process.cwd(), ref = "HEAD", mainRef = "main
     rendered: releases.map((r) => r.version),
     dropped: droppedOf(releases),
     salvaged: salvagedOf(releases),
+    bumped: bumpedOf(releases),
     mode: "full",
   };
 }
@@ -554,6 +588,12 @@ function droppedOf(releases) {
 // an omission, and one sentence must not claim the other's number.
 function salvagedOf(releases) {
   return releases.reduce((n, r) => n + (r.salvaged || 0), 0);
+}
+
+// The landing's own version bumps left out of the entries, counted apart again: a release's own bump is not an
+// omission from its history (the heading still reports the version), it is a commit that never had a bullet.
+function bumpedOf(releases) {
+  return releases.reduce((n, r) => n + (r.bumped || 0), 0);
 }
 
 function readChangelog(file) {
@@ -633,6 +673,8 @@ function main(argv) {
     console.log("  The commit and compare links come from this clone's first GitHub remote (origin wins).");
     console.log("  A clone carrying no GitHub remote is REFUSED - the file would be link-less and --check could");
     console.log("  never agree with it. `--no-links` writes that file deliberately.");
+    console.log("  A release's own version bump (`chore: <version> - the version this landing carries`) is not listed");
+    console.log("  as an entry: it is the version line. A release that carried nothing else says so under its heading.");
     console.log("  A version tag for a release the render would write, naming a commit main never carried, is");
     console.log("  REFUSED too: the section would link a sha no reader of main can open.");
     return 0;
@@ -657,7 +699,7 @@ function main(argv) {
     console.error("changelog: package.json's history came back empty — refusing to render a changelog of nothing");
     return 2;
   }
-  const { releases, repoUrl, remote, text, releaseCount, kept, dropped, salvaged, rendered: renderedVersions, mode } = rendered;
+  const { releases, repoUrl, remote, text, releaseCount, kept, dropped, salvaged, bumped, rendered: renderedVersions, mode } = rendered;
 
   if (opt.since) {
     const want = opt.since.replace(/^v/, "");
@@ -694,7 +736,8 @@ function main(argv) {
     `changelog: wrote ${path.relative(root, out)} — ${releaseCount} releases (${how}), ${commits} commits, ` +
       `${text.length} chars${repoUrl ? `, links from ${remote}` : ", no links: --no-links was asked for"}` +
       (dropped ? `, ${dropped} docs commit${dropped === 1 ? "" : "s"} named another project and ${dropped === 1 ? "was" : "were"} left out` : "") +
-      (salvaged ? `, ${salvaged} salvage commit${salvaged === 1 ? "" : "s"} ${salvaged === 1 ? "was" : "were"} left out` : ""),
+      (salvaged ? `, ${salvaged} salvage commit${salvaged === 1 ? "" : "s"} ${salvaged === 1 ? "was" : "were"} left out` : "") +
+      (bumped ? `, ${bumped} landing version bump${bumped === 1 ? "" : "s"} ${bumped === 1 ? "is" : "are"} the version line and ${bumped === 1 ? "was" : "were"} not listed` : ""),
   );
   return 0;
 }

@@ -98,6 +98,39 @@ export function foreignCommit(commit, scope) {
   return null;
 }
 
+// THE LANDING TOOL'S OWN VERSION BUMP IS THE VERSION LINE, NOT AN ENTRY. `tools/version.mjs apply` and
+// `tools/land-pr.mjs` write `chore: <version> - the version this landing carries` as a commit of its own, one per
+// release, and that commit is the one the release tag anchors. A section lists every commit between two tags, so
+// the bump was published as a bullet: the only bullet in a release the landing carried nothing else for, and one
+// line of noise in every other release (the reader's complaint: 3.43.89 to 3.43.91 each listed it under Other,
+// which says nothing a version number does not already say). It is dropped from the entries and counted apart
+// (`bumped`), so the release keeps its version line and loses only the sentence that repeats it.
+//
+// The shape is pinned, not the class: `chore:` at the start (the exact spelling the tool writes, case included),
+// the version the release carries, one non-space separator, then the fixed sentence. The separator is one token
+// rather than a literal hyphen because every bump written before the hyphen rule carries an em dash, and it is the
+// same commit. A trailing reason is allowed - a comma or semicolon, or a parenthetical - because the tool appends
+// one when the number is not the next patch ("..., above main's 1.196.0", " (1.49.1 is claimed by wtgui/x)").
+// Anything else that starts with `chore:` - a real tidy-up, or a sentence that merely begins the same way - does
+// not match and stays listed under Other exactly as before.
+const LANDING_BUMP_SUBJECT = /^chore: (\d+\.\d+\.\d+) \S+ the version this landing carries(?:$|[,;]|\s\()/;
+
+// True when `subject` is the landing tool's own bump for `version`; with no version given, when it is such a bump
+// for any version (the probe shape `--subject` uses). A bump naming a DIFFERENT version than the release it fell in
+// is not this release's bump - a sibling lane's bump that arrived with a merge - and stays listed.
+export function isLandingBumpSubject(subject, version = null) {
+  const m = LANDING_BUMP_SUBJECT.exec(String(subject || "").trim());
+  if (!m) return false;
+  return version == null || m[1] === String(version).replace(/^v/, "");
+}
+
+// A commit is the landing's own version bump when its subject is one for the release being rendered. Returns {why}
+// or null, the same shape as foreignCommit and salvageCommit, so tools/changelog.mjs drops it in the same loop.
+export function landingBumpCommit(commit, version) {
+  if (!isLandingBumpSubject(commit?.subject, version)) return null;
+  return { why: "the landing's own version bump, which is the version line itself" };
+}
+
 // The panel's salvage subject, or a subject that names the run being salvaged. The writer (lib/jobs.js
 // `salvageMessageFor`) produces `wip: row <id> salvaged from run <run>` or `wip: salvaged from run <run>`; the two
 // halves are matched separately so a subject that begins `wip:` is caught even when it says nothing about a run,

@@ -110,7 +110,9 @@ test("a salvage commit is left out of its release and the feature commit written
     assert.match(v110, /feat: the capability the salvaged run was building/, "the feature commit after it still renders");
     assert.match(v110, /chore: tidy the boilerplate/, "an ordinary chore: is still a release entry");
     assert.match(v110, /a bare subject with no prefix/, "a bare subject is still a release entry");
-    assert.match(v110, /## v1\.1\.0 .* 4 commits$/m, "five commits in the range, one left out");
+    // Five commits in the range and two left out: the salvage commit, and the landing's own version bump, which is
+    // the release's version line rather than an entry (test/changelog-bump.test.js pins that half).
+    assert.match(v110, /## v1\.1\.0 .* 3 commits$/m, "five commits in the range, two left out");
     assert.equal(render.salvaged, 1, "the render says how many salvage commits it left out");
     assert.equal(render.dropped, 0, "a salvage commit is not reported as another project's report");
   } finally {
@@ -132,9 +134,11 @@ test("a forward render keeps a published section, so an old salvage line survive
     // The file as the unfixed renderer wrote it: the same section, plus the salvage bullet the old renderer added
     // under "### Other" (the shape CHANGELOG.md line 32 has under 2.26.0).
     const first = renderRepo({ root: dir, full: true });
+    // The section as the unfixed renderer wrote it: the feature bullet, plus the salvage bullet under Other.
+    const published = section(first.text, "1.1.0");
     const injected = first.text.replace(
-      "### Other\n",
-      `### Other\n\n- ${SALVAGE} ([\`8eadb8a\`](https://github.com/acme/sandbox/commit/8eadb8aeaf9a217f98ac0ad88f9e7abdbf072c02))\n`,
+      published,
+      `${published}\n\n### Other\n\n- ${SALVAGE} ([\`8eadb8a\`](https://github.com/acme/sandbox/commit/8eadb8aeaf9a217f98ac0ad88f9e7abdbf072c02))`,
     );
     assert.notEqual(injected, first.text, "the fixture carries the bullet the old renderer wrote");
     writeFileSync(path.join(dir, "CHANGELOG.md"), injected, "utf8");

@@ -11,11 +11,13 @@ Pass that version here and read only what came after it:
 npm run changelog -- --since v0.80.0
 ```
 
-1349 releases from v0.1.0 (2026-10-20) to v3.43.93 (2026-12-22), 4676 commits between the tags. Every release is anchored by an
-annotated tag at the commit that first declared its version on main; `npm run verify:version-tags` fails when a
-bump has no tag, or when a version tag names a commit main never carried.
+1349 releases from v0.1.0 (2026-10-20) to v3.43.93 (2026-12-22), 4667 commits listed between the tags. The landing's own version bump
+(`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
+entry, so a count here means entries; a release that carried nothing else says so under its own heading.
+Every release is anchored by an annotated tag at the commit that first declared its version on main;
+`npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
 
-## v3.43.93 — 2026-12-22 · 5 commits
+## v3.43.93 — 2026-12-22 · 4 commits
 
 [`d3461da`](https://github.com/JLRoper/agent-worktree-gui/commit/d3461da8760051f91a9760ac49d99f549f79b57e) · [compare v3.43.92...v3.43.93](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.92...v3.43.93)
 
@@ -28,9 +30,8 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 - Measure the banner layer against a bar that still wraps at 1280 ([`a3d308e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3d308ebef6f74fc48ad2099a167890ae350d16c))
 - Boot the console card test through the kit so the census stops counting it ([`ede0006`](https://github.com/JLRoper/agent-worktree-gui/commit/ede00062b3827d8af27fb009a5b3775a0f7b38d2))
-- chore: 3.43.93 - the version this landing carries ([`d3461da`](https://github.com/JLRoper/agent-worktree-gui/commit/d3461da8760051f91a9760ac49d99f549f79b57e))
 
-## v3.43.92 — 2026-12-22 · 4 commits
+## v3.43.92 — 2026-12-22 · 3 commits
 
 [`7a46b37`](https://github.com/JLRoper/agent-worktree-gui/commit/7a46b37ffd43ddf084b8358285c421125fe647ab) · [compare v3.43.91...v3.43.92](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.91...v3.43.92)
 
@@ -43,11 +44,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 - docs: render the changelog - 1347 releases ([`7532e04`](https://github.com/JLRoper/agent-worktree-gui/commit/7532e0443561e2a309304565d2ccf37d949435b7))
 - docs(row 1450): the cut 1 report names the 189 lines, the two hashes and the card's 195 ([`87bbce6`](https://github.com/JLRoper/agent-worktree-gui/commit/87bbce60bcf6b7d5ca1a64e1f409edabdd0e395b))
 
-### Other
-
-- chore: 3.43.92 - the version this landing carries ([`7a46b37`](https://github.com/JLRoper/agent-worktree-gui/commit/7a46b37ffd43ddf084b8358285c421125fe647ab))
-
-## v3.43.91 — 2026-12-22 · 4 commits
+## v3.43.91 — 2026-12-22 · 3 commits
 
 [`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d) · [compare v3.43.90...v3.43.91](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.90...v3.43.91)
 
@@ -57,11 +54,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 - test(row 1449): date the scan-cache fixture's commits an hour apart ([`e07709b`](https://github.com/JLRoper/agent-worktree-gui/commit/e07709b5d81afa7b8b9c135fb52a58b0fa1c3325))
 - docs(row 1449): the report names the date flake, the pinned fixture dates and the 20-run proof ([`2c96d53`](https://github.com/JLRoper/agent-worktree-gui/commit/2c96d53382ffe0d05c7c8d1c976f3f7a0dc8a22b))
 
-### Other
-
-- chore: 3.43.91 - the version this landing carries ([`a6bf034`](https://github.com/JLRoper/agent-worktree-gui/commit/a6bf0345f0bd94c1880363a9b02a741d0401030d))
-
-## v3.43.90 — 2026-12-22 · 3 commits
+## v3.43.90 — 2026-12-22 · 2 commits
 
 [`89599b3`](https://github.com/JLRoper/agent-worktree-gui/commit/89599b3f62a28e88e4f086b386419241cf69ac62) · [compare v3.43.89...v3.43.90](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.89...v3.43.90)
 
@@ -70,11 +63,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 - docs: render the changelog - 1345 releases ([`8ca40fa`](https://github.com/JLRoper/agent-worktree-gui/commit/8ca40fa74e071b367536b0e0063971270d40b76a))
 - docs(reports): cite the test commit as main carries it, and say which sha the merge re-created (row 1447) ([`5cf1cfd`](https://github.com/JLRoper/agent-worktree-gui/commit/5cf1cfdd86f0588872a29c9b87eda3be6cd080b9))
 
-### Other
-
-- chore: 3.43.90 - the version this landing carries ([`89599b3`](https://github.com/JLRoper/agent-worktree-gui/commit/89599b3f62a28e88e4f086b386419241cf69ac62))
-
-## v3.43.89 — 2026-12-22 · 6 commits
+## v3.43.89 — 2026-12-22 · 5 commits
 
 [`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641) · [compare v3.43.88...v3.43.89](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.88...v3.43.89)
 
@@ -86,11 +75,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 - docs(reports): the queue card assertion, re-pointed - the red on main, the hoist, and what still bites (row 1447) ([`feefffe`](https://github.com/JLRoper/agent-worktree-gui/commit/feefffe944a6fdd005e4a00c74c317e8cd972047))
 - docs(reports): the turnover suite's answer, and the sha of the rebased test commit it measured (row 1447) ([`c77b697`](https://github.com/JLRoper/agent-worktree-gui/commit/c77b697cf914ccd4243424488491bcbd3f03e0d6))
 
-### Other
-
-- chore: 3.43.89 - the version this landing carries ([`67cbfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/67cbfb04345c2816177a17f5f5a3c9c2b4e59641))
-
-## v3.43.88 — 2026-12-22 · 3 commits
+## v3.43.88 — 2026-12-22 · 2 commits
 
 [`bee6574`](https://github.com/JLRoper/agent-worktree-gui/commit/bee657484983ae60b65fb10fc12b482053e59fee) · [compare v3.43.87...v3.43.88](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.87...v3.43.88)
 
@@ -102,11 +87,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 - docs: render the changelog - 1343 releases ([`299a950`](https://github.com/JLRoper/agent-worktree-gui/commit/299a950a1309563dc6a244181a38954aea5dc9c7))
 
-### Other
-
-- chore: 3.43.88 - the version this landing carries ([`bee6574`](https://github.com/JLRoper/agent-worktree-gui/commit/bee657484983ae60b65fb10fc12b482053e59fee))
-
-## v3.43.87 — 2026-12-22 · 4 commits
+## v3.43.87 — 2026-12-22 · 3 commits
 
 [`b037162`](https://github.com/JLRoper/agent-worktree-gui/commit/b037162d4d21f0eb4f9a1cb6a3458ec5577ee3cb) · [compare v3.43.86...v3.43.87](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.86...v3.43.87)
 
@@ -116,11 +97,7 @@ bump has no tag, or when a version tag names a commit main never carried.
 - docs: render the changelog - 1342 releases ([`c297f76`](https://github.com/JLRoper/agent-worktree-gui/commit/c297f76eb83e9437972b787a7258689f05b0c3c4))
 - docs(reports): the full suite on main at 3.43.86 - 6543 tests, 1 red, 20m 05s (KEY-741984) ([`2a44bc5`](https://github.com/JLRoper/agent-worktree-gui/commit/2a44bc56c74091bda41791d667c26829a56c6d3a))
 
-### Other
-
-- chore: 3.43.87 - the version this landing carries ([`b037162`](https://github.com/JLRoper/agent-worktree-gui/commit/b037162d4d21f0eb4f9a1cb6a3458ec5577ee3cb))
-
-## v3.43.86 — 2026-12-22 · 4 commits
+## v3.43.86 — 2026-12-22 · 3 commits
 
 [`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435) · [compare v3.43.85...v3.43.86](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.85...v3.43.86)
 
@@ -135,9 +112,8 @@ bump has no tag, or when a version tag names a commit main never carried.
 ### Other
 
 - test, docs(reports): the card warm-up, measured on a frozen sandbox in pairs against the current build (row 1444) ([`01364f8`](https://github.com/JLRoper/agent-worktree-gui/commit/01364f8a48d0992fed1cb058e9bc6532456b14b6))
-- chore: 3.43.86 - the version this landing carries ([`39cff00`](https://github.com/JLRoper/agent-worktree-gui/commit/39cff00b75edaa0e7bdce5ae85c27ee272fa7435))
 
-## v3.43.85 — 2026-12-22 · 3 commits
+## v3.43.85 — 2026-12-22 · 2 commits
 
 [`4614933`](https://github.com/JLRoper/agent-worktree-gui/commit/4614933f5e46b3d6c5812539ba57507562c21d78) · [compare v3.43.84...v3.43.85](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.84...v3.43.85)
 
@@ -145,10 +121,6 @@ bump has no tag, or when a version tag names a commit main never carried.
 
 - docs: render the changelog - 1340 releases ([`49006a5`](https://github.com/JLRoper/agent-worktree-gui/commit/49006a5cc72f87760d82539f9127ac4b8fd18c9c))
 - docs(reports): the queue first fill, measured on the landed build on a frozen sandbox (row 1443) ([`1dcea6c`](https://github.com/JLRoper/agent-worktree-gui/commit/1dcea6c54cb61a13c026207ec4ac0bcd43a6b2e4))
-
-### Other
-
-- chore: 3.43.85 - the version this landing carries ([`4614933`](https://github.com/JLRoper/agent-worktree-gui/commit/4614933f5e46b3d6c5812539ba57507562c21d78))
 
 ## v3.43.84 — 2026-12-22 · 3 commits
 
