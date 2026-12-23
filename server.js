@@ -1136,7 +1136,7 @@ loopLag.start();
 // Nothing is created lazily any more: a boot that dies between "store opened" and "attachment saved" used to leave
 // a half-made `logs/`, and the next boot could not tell that from a fresh install. `ensureDirs` is `mkdir -p`, so
 // two panels racing on one data directory is a no-op rather than a failure.
-const madeDirs = ensureDirs(config);
+const madeDirs = ensureDirs(config, { onLog: log });
 for (const target of madeDirs.made) log(`created ${target}`);
 log(`data directory: ${config.dataDir} (${config.dataDirSource}) · scratch directory: ${config.scratchDir} (${config.scratchDirSource}) · cache directory: ${config.cacheDir} (${config.cacheDirSource})`);
 // ---- the one-time move off the checkout -----------------------------------------------------------
@@ -1149,6 +1149,9 @@ const stateMigration = migrateState({
   stateFile: config.jobsFile,
   legacyDir: path.join(CONFIG_DIR, "logs"),
   layout: config.dataLayout,
+  // The three cache files row 1459 moved are copied into the cache root, not into `state/`: that is where the registry
+  // and the tier book open them, so a copy beside the job store would be a file nothing reads.
+  cacheDir: config.cacheDir,
   onLog: log,
 });
 // A second instance (PANEL_CONFIG, no dataDir) has nothing to move, and saying so on every sandbox boot is noise.

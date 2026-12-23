@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
-import { boot, post, ROOT, stopBootedPanels } from "../tools/panel-testkit.mjs";
+import { boot, configureRepo, post, ROOT, stopBootedPanels } from "../tools/panel-testkit.mjs";
 
 // One file-level hook, registered once and never per test: boot()'s registry, swept after the last test.
 after(stopBootedPanels);
@@ -148,6 +148,81 @@ test("naming dataDir opts a second instance into the split layout; the first boo
   assert.ok(ids2.includes("seed0001") && ids2.includes("seed0002"), "the store in the data directory is still the one the board reads");
   assert.equal(JSON.parse(readFileSync(path.join(dataDir, "state", "migrations.json"), "utf8")).entries.length, 1, "a boot that copied nothing writes no second entry");
   assert.doesNotMatch(second.log(), /state-migrated: copied/);
+});
+
+test("the three caches in state/ are adopted into the cache root on the first boot, and the panel reads them there", async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-cacheadopt-"));
+  const dataDir = path.join(dir, "data");
+  const stateDir = path.join(dataDir, "state");
+  const cacheDir = path.join(dataDir, "cache");
+  const repo = path.join(dir, "repos", "adopted");
+  mkdirSync(repo, { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo, stdio: "ignore" });
+  configureRepo(repo);
+  writeFileSync(path.join(repo, "README.md"), "adopted\n");
+  execFileSync("git", ["add", "-A"], { cwd: repo, stdio: "ignore" });
+  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-q", "-m", "seed"], { cwd: repo, stdio: "ignore" });
+
+  // An install from BEFORE row 1459: the three caches are in state/, and jobs.json is there too, so the checkout
+  // migration has nothing to do and only the adoption can move them.
+  mkdirSync(stateDir, { recursive: true });
+  const key = repo.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const seeded = {
+    "projects.json": JSON.stringify({ savedAt: "2026-12-01T00:00:00.000Z", projects: [{ name: "Adopted", path: repo, mainBranch: "main", activityAt: new Date().toISOString() }] }),
+    // The seeded entry says `old` with a checkedAt nothing else could write. The boot recomputes the tier (`recent`,
+    // because the seeded activityAt is now) and PRESERVES checkedAt only when it loaded this file: both facts together
+    // are what proves the tier book opened the adopted copy, not a fresh one.
+    "tiers.json": JSON.stringify({ savedAt: "2026-12-01T00:00:00.000Z", buckets: 60, repos: { [key]: { tier: "old", at: 1, checkedAt: 1111111111111, baseline: null } } }),
+    "model-prices.json": JSON.stringify({ fetchedAt: "2026-12-01T00:00:00.000Z", models: {} }),
+    "jobs.json": JSON.stringify({ version: 1, savedAt: "2026-12-01T00:00:00.000Z", jobs: [] }),
+  };
+  for (const [name, text] of Object.entries(seeded)) writeFileSync(path.join(stateDir, name), text);
+  // The kit names jobsFile / assistantFile / projectsCacheFile for a sandbox; an `undefined` drops the key from the JSON,
+  // so the data directory's own resolution is what answers.
+  const config = { dataDir, jobsFile: undefined, assistantFile: undefined, projectsCacheFile: undefined };
+
+  const first = await boot({ dir, config, keep: true });
+  let second = null;
+  t.after(async () => {
+    await first.stop();
+    if (second) await second.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const s1 = await stateWhen(first, (s) => s.paths?.dataMeasuredAt);
+  assert.equal(s1.paths.cacheDir, cacheDir, "the cache root is the data directory's own");
+  const line = first.log();
+  assert.match(line, /cache-adopted: projects\.json, tiers\.json, model-prices\.json copied from .*state into .*cache/, "the boot says what it adopted and where it came from");
+  assert.match(line, /discovery cache: 1 project\(s\) from .*cache[\\/]projects\.json/, "the registry read the ADOPTED projects.json, not a scan");
+  for (const name of ["projects.json", "tiers.json", "model-prices.json"]) {
+    assert.ok(existsSync(path.join(cacheDir, name)), `${name} reached the cache root`);
+    // Copied, never moved: the old copy is exactly what it was, for a downgrade or a tool still reading that path.
+    assert.equal(readFileSync(path.join(stateDir, name), "utf8"), seeded[name], `${name} is still in state/, byte for byte`);
+  }
+  // The tier book carried the seeded entry forward into the cache root's copy.
+  let book = null;
+  for (let i = 0; i < 150; i += 1) {
+    try {
+      book = JSON.parse(readFileSync(path.join(cacheDir, "tiers.json"), "utf8"));
+    } catch {
+      book = null;
+    }
+    const entry = book && book.repos && book.repos[key];
+    if (entry && Number(entry.checkedAt) === 1111111111111) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(book?.repos?.[key]?.tier, "recent", "the boot re-stamped the tier from the project it was given");
+  assert.equal(Number(book?.repos?.[key]?.checkedAt), 1111111111111, "and carried the checkedAt only the ADOPTED copy held");
+  // One adoption per state directory, recorded where a later boot can read it.
+  const journal = JSON.parse(readFileSync(path.join(stateDir, "migrations.json"), "utf8")).entries;
+  assert.equal(journal.filter((e) => e.kind === "cache-files").length, 1);
+  await first.stop();
+
+  // A restart on the same folders: the cache root holds its copies, so nothing is adopted again and nothing is journaled.
+  second = await boot({ dir, config, keep: true });
+  await stateWhen(second, (s) => s.paths?.dataMeasuredAt);
+  assert.doesNotMatch(second.log(), /cache-adopted:/);
+  assert.equal(JSON.parse(readFileSync(path.join(stateDir, "migrations.json"), "utf8")).entries.length, 1, "a boot that adopted nothing writes no second entry");
 });
 
 test("Clean scratch over HTTP: it empties the folder the panel made, and refuses everything else with the reason", async (t) => {

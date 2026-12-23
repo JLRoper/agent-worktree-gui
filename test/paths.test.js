@@ -17,6 +17,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  adoptCacheFiles,
+  CACHE_ADOPT_KIND,
+  CACHE_FILE_KEYS,
+  CACHE_FILE_NAMES,
   cleanScratch,
   dirSize,
   ensureDirs,
@@ -299,7 +303,6 @@ test("every state file lands under the data directory", () => {
     treeNamesFile: "tree-names.json",
     descriptionsFile: "descriptions.json",
     labelsFile: "labels.json",
-    modelPricingFile: "model-prices.json",
     // The spend of every session on a card, kept per session id so a cleaned-up one still carries its figure
     // (queue row 1337: lib/jobs.js writes it, so lib/paths.js has to name it).
     sessionSpendFile: "session-spend.json",
@@ -308,7 +311,6 @@ test("every state file lands under the data directory", () => {
     gatewayRestartLog: "gateway-restart.log",
     threadModelsFile: "thread-models.json",
     threadContextFile: "thread-context.json",
-    projectsCacheFile: "projects.json",
     // The records main added while this module was waiting to land.
     locksFile: "locks.json",
     parentsFile: "parents.json",
@@ -319,6 +321,22 @@ test("every state file lands under the data directory", () => {
   for (const [key, name] of Object.entries(expected)) {
     assert.equal(p[key], path.join(stateDir, name), `${key} belongs in <dataDir>/state`);
   }
+  // THE THREE CACHES ROW 1459 MOVED: projects.json, tiers.json and model-prices.json are regenerable, so they resolve
+  // into the cache root rather than beside the job store, and the size prune can name one folder and reach them.
+  const cacheDir = path.join(dataDir, "cache");
+  const cached = { projectsCacheFile: "projects.json", tiersFile: "tiers.json", modelPricingFile: "model-prices.json" };
+  for (const [key, name] of Object.entries(cached)) {
+    assert.equal(p[key], path.join(cacheDir, name), `${key} is a cache and belongs in <dataDir>/cache`);
+    assert.ok(CACHE_FILE_NAMES.includes(name), `${name} is on the list the adoption walks`);
+    assert.equal(CACHE_FILE_KEYS[name], key, `${name} resolves through ${key}`);
+    // Still on the migration list: an install that ran from a checkout has the file, and migrateState carries it to
+    // the cache root when the caller names one.
+    assert.ok(STATE_FILE_NAMES.includes(name), `${name} is still carried off the checkout by the migration`);
+  }
+  // A config that names one of them still wins, exactly as it does for every other path here.
+  const named = statePaths({ dataDir, projectsCacheFile: "/elsewhere/projects.json" });
+  assert.equal(named.projectsCacheFile, "/elsewhere/projects.json");
+  assert.equal(named.tiersFile, path.join(cacheDir, "tiers.json"), "naming one cache file does not move the others");
   assert.equal(p.stewardDir, stateDir, "the steward's plans/ folder sits beside the store, as it did beside logs/jobs.json");
   assert.equal(p.attachmentsDir, path.join(dataDir, "attachments"));
   assert.equal(p.logsDir, path.join(dataDir, "logs"));
@@ -326,6 +344,68 @@ test("every state file lands under the data directory", () => {
   // silently left behind in the checkout by every install that upgrades.
   for (const name of Object.values(expected)) assert.ok(STATE_FILE_NAMES.includes(name), `${name} is on the migration list`);
   for (const name of ["assistant-cwd", "steward"]) assert.ok(STATE_DIR_NAMES.includes(name), `${name}/ is on the migration list`);
+});
+
+// ---- the three caches row 1459 moved: adopted once, copied and never moved -----------------------------------------
+// `projects.json`, `tiers.json` and `model-prices.json` used to sit in `state/` beside the job store. They resolve into the
+// cache root now, and an install that ran before the move still has them where they were: the first boot COPIES each into
+// the cache root and leaves the original alone, so a downgrade, a second build or a tool reading the old path still finds
+// its file and no reader loses its tiers on the first boot after the change.
+test("an old cache file in state/ is adopted into the cache root on the first boot, and the original stays where it was", () => {
+  const dataDir = tmp();
+  try {
+    const stateDir = path.join(dataDir, "state");
+    mkdirSync(stateDir, { recursive: true });
+    const written = {
+      "projects.json": JSON.stringify({ savedAt: "2026-12-01T00:00:00.000Z", projects: [{ name: "old", path: path.join(dataDir, "old") }] }),
+      "tiers.json": JSON.stringify({ version: 1, repos: { [path.join(dataDir, "old")]: { tier: "old", at: 1 } } }),
+      "model-prices.json": JSON.stringify({ fetchedAt: "2026-12-01T00:00:00.000Z", models: { "a/b": { input: 1, output: 2 } } }),
+    };
+    for (const [name, text] of Object.entries(written)) writeFileSync(path.join(stateDir, name), text);
+    const cacheDir = path.join(dataDir, "cache");
+
+    const made = ensureDirs({ dataDir });
+
+    assert.deepEqual(made.adopted.adopted.slice().sort(), CACHE_FILE_NAMES.slice().sort(), "all three were adopted");
+    for (const name of CACHE_FILE_NAMES) {
+      assert.equal(readFileSync(path.join(cacheDir, name), "utf8"), written[name], `${name} reached the cache root byte for byte`);
+      assert.equal(readFileSync(path.join(stateDir, name), "utf8"), written[name], `${name} was copied, never moved`);
+    }
+    // One record per state directory: a cache file the size prune later removes is REBUILT on the next write, never
+    // resurrected from a stale copy the state directory still holds.
+    const entry = readMigrationJournal(stateDir).find((e) => e.kind === CACHE_ADOPT_KIND);
+    assert.ok(entry, "the adoption is in the state directory's own journal");
+    assert.equal(entry.to, cacheDir);
+    rmSync(path.join(cacheDir, "tiers.json"), { force: true });
+    const again = ensureDirs({ dataDir });
+    assert.deepEqual(again.adopted.adopted, [], "the second boot adopts nothing");
+    assert.equal(existsSync(path.join(cacheDir, "tiers.json")), false, "a pruned cache stays gone until something rebuilds it");
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test("a fresh install adopts nothing, and a cache path the config names is never copied over", () => {
+  const dataDir = tmp();
+  try {
+    const fresh = ensureDirs({ dataDir });
+    assert.deepEqual([fresh.adopted.adopted.length, fresh.adopted.failed.length], [0, 0]);
+    assert.equal(readMigrationJournal(path.join(dataDir, "state")).length, 0, "nothing was adopted, so nothing is journaled");
+
+    // A config that names its own projects cache is the reader's decision: the state copy is not copied over it.
+    const stateDir = path.join(dataDir, "state");
+    writeFileSync(path.join(stateDir, "projects.json"), JSON.stringify({ projects: [] }));
+    const named = path.join(dataDir, "mine", "projects.json");
+    const got = ensureDirs({ dataDir, projectsCacheFile: named });
+    assert.deepEqual(got.adopted.adopted, [], "a path the config names is not adopted");
+    assert.equal(existsSync(named), false);
+    // And the file the reader named is still what statePaths answers, while the other two keep the cache root.
+    const p = statePaths({ dataDir, projectsCacheFile: named });
+    assert.equal(p.projectsCacheFile, named);
+    assert.equal(p.tiersFile, path.join(dataDir, "cache", "tiers.json"));
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });
 
 // ---- drift guards: how this change broke the first time main moved under it ----------------------------------------
@@ -617,6 +697,33 @@ test("an existing install's logs/ is COPIED into the data directory, journaled, 
     assert.match(line, /state-migrated/);
     assert.match(line, /copied 4 file\(s\)/);
     assert.ok(line.includes(legacy) && line.includes(path.join(dataDir, "state")), line);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the checkout migration puts the three cache files in the cache root, and every other name in state/", () => {
+  const root = tmp();
+  try {
+    const legacy = path.join(root, "checkout", "logs");
+    const dataDir = path.join(root, "data");
+    const cacheDir = path.join(dataDir, "cache");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(path.join(legacy, "jobs.json"), JSON.stringify({ jobs: [] }));
+    writeFileSync(path.join(legacy, "todos.json"), "{}");
+    writeFileSync(path.join(legacy, "tiers.json"), JSON.stringify({ version: 1, repos: {} }));
+    writeFileSync(path.join(legacy, "projects.json"), JSON.stringify({ projects: [] }));
+    writeFileSync(path.join(legacy, "model-prices.json"), JSON.stringify({ models: {} }));
+
+    const out = migrateState({ dataDir, legacyDir: legacy, cacheDir });
+
+    assert.equal(out.migrated, true);
+    for (const name of CACHE_FILE_NAMES) {
+      assert.ok(existsSync(path.join(cacheDir, name)), `${name} landed in the cache root, where the panel reads it`);
+      assert.equal(existsSync(path.join(dataDir, "state", name)), false, `${name} is not left in state/ where nothing reads it`);
+      assert.ok(existsSync(path.join(legacy, name)), `${name} is still in the checkout: copied, never moved`);
+    }
+    assert.ok(existsSync(path.join(dataDir, "state", "todos.json")), "everything else follows the job store into state/");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
