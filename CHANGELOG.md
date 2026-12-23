@@ -4,18 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.105 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.106 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1360 releases from v0.1.0 (2026-10-20) to v3.43.105 (2026-12-23), 3846 commits listed between the tags. The landing's own version bump
+1361 releases from v0.1.0 (2026-10-20) to v3.43.106 (2026-12-23), 3850 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.106 — 2026-12-23 · 4 commits
+
+[`b324309`](https://github.com/JLRoper/agent-worktree-gui/commit/b324309fb4dd7d4cab6058911f1f6990094adc8f) · [compare v3.43.105...v3.43.106](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.105...v3.43.106)
+
+### Docs & tests
+
+- docs: render the changelog - 1360 releases ([`c4ffdca`](https://github.com/JLRoper/agent-worktree-gui/commit/c4ffdca3e159c817e6fd7fff51561cb287918903))
+- docs(row 1454): the full render is refused by 8 off-main tags, and its diff is not bump-only ([`c251136`](https://github.com/JLRoper/agent-worktree-gui/commit/c251136990241bcbfec9ff1675970106a3f591cf))
+- docs(changelog): the full render, 863 bump bullets to 30 across 1360 releases (row 1454) ([`590f21b`](https://github.com/JLRoper/agent-worktree-gui/commit/590f21b1a6e17f407402485a2a12c78bed0de132))
+- docs(reports): the full render's landing page, with the 24 non-bump lines named one by one (row 1454) ([`f8eb3c8`](https://github.com/JLRoper/agent-worktree-gui/commit/f8eb3c8134917aed36caf5c2e75a788249faffa5))
 
 ## v3.43.105 — 2026-12-23 · 3 commits
 
