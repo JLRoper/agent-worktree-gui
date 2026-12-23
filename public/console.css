@@ -483,14 +483,28 @@ body.is-out-gripping * { cursor: nwse-resize; }
 .jl-think.think-row { position: relative; display: block; cursor: pointer; padding-right: 92px; border-radius: 2px; }
 .jl-think.think-row:hover { background: rgba(157, 180, 208, .05); }
 .jl-think.think-row:focus-visible { outline: 1px solid #55407a; outline-offset: 1px; }
-/* The reasoning rows' OWN side margin (Settings > Display, "Thought side margin", queue row 1308): the inset a thought
-   keeps inside the console's box. It is counted from the console's edge the same way "Console text side margin" counts
-   the rest of its text, so the row's own margin is the DIFFERENCE between the two - the console's box already spends
-   --con-side as its padding, and a thought that added its number instead would stack the two. An unset
-   --con-thought-side resolves to the console's text margin through the fallback, which is the 0px this row has always
-   drawn (the settings applier writes no property for its default, public/settings.js); 0 in the row runs the thought
-   out to the box's edge, and the copy button's 92px reservation above is unchanged by either. */
-.jl-think.think-row { margin-left: calc(var(--con-thought-side, var(--con-side, 10px)) - var(--con-side, 10px)); margin-right: calc(var(--con-thought-side, var(--con-side, 10px)) - var(--con-side, 10px)); }
+/* The reasoning rows' OWN side margin (Settings > Display, "Thought side margin", queue rows 1308 and 1461): an
+   ABSOLUTE inset counted from the console's box edge - the same edge "Console text side margin" counts the rest of
+   the text from, which is what the Settings copy says and what this rule now computes. The console's box already
+   spends --con-side as its padding, so the row's own margin is the DIFFERENCE between the two, and that difference is
+   CLAMPED at both ends:
+   - the FLOOR is 0, so a number at or below the console's text margin draws the row ON the console's text column,
+     which is the 0px this row has always drawn (the applier writes no property for its default, public/settings.js,
+     so an unset --con-thought-side resolves to the console's text margin through the fallback and the floor is never
+     even reached). A NEGATIVE margin is impossible here, and that is the point of row 1461: the difference with no
+     floor went below zero for any setting under the console's margin, and the reasoning slid out over the console's
+     left padding.
+   - the CEILING is the room the row has, not a number: its own 92px copy-button reservation (the rule above) and 24
+     characters of reasoning stay on every console width, so a large number on a NARROW console cannot squeeze the
+     thought to nothing. clamp() keeps the floor even when the ceiling itself comes out negative, which is what a
+     console narrower than that room produces.
+   The 68ch measure below is the row's own cap and is not this inset: the inset moves the row's left edge, the measure
+   caps how wide its text grows. */
+.jl-think.think-row {
+  --con-thought-inset: clamp(0px, calc(var(--con-thought-side, var(--con-side, 10px)) - var(--con-side, 10px)), calc((100% - 92px - 24ch) / 2));
+  margin-left: var(--con-thought-inset);
+  margin-right: var(--con-thought-inset);
+}
 /* The thought's own MEASURE (row 1389): 68 characters, so a long thought wraps earlier and reads as a paragraph of
    reasoning rather than as a justified document running the console's full width. It is a cap, not a width - a
    narrow console still draws the row at the console's width - and it is in `ch`, so it moves with the console's size

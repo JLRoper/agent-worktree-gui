@@ -849,13 +849,19 @@ export function createSettingsRoutes({
       return true;
     }
 
-    // THE REASONING ROWS' OWN SIDE MARGIN (queue row 1308). A thinking row's inset was the console text side margin
-    // (--con-side, 10px) and nothing else, so the reader could not set the reasoning apart from the output under it:
-    // moving the console's text moved every line with it. Ten px is the DEFAULT (CON_THOUGHT_SIDE_DEFAULT, server.js),
-    // which is exactly the inset the rows take today, so a panel that never saves this route draws what it drew before
-    // the row existed.
+    // THE REASONING ROWS' OWN SIDE MARGIN (queue row 1308, floor and ceiling settled by row 1461). A thinking row's
+    // inset was the console text side margin (--con-side, 10px) and nothing else, so the reader could not set the
+    // reasoning apart from the output under it: moving the console's text moved every line with it. Ten px is the
+    // DEFAULT (CON_THOUGHT_SIDE_DEFAULT, server.js), which is exactly the inset the rows take today, so a panel that
+    // never saves this route draws what it drew before the row existed.
     //
-    // A value that is not a whole number of px inside 0..60 is REFUSED BY NAME before anything is written, the rule the
+    // THE RANGE IS 10..60 AND ITS FLOOR IS NOT ARBITRARY: the number is an inset counted from the console's box edge,
+    // and the console spends its own --con-side as padding, so the row's margin is the difference - anything under ten
+    // is a NEGATIVE margin on a console at its default margin, which is how the reasoning came to sit over the
+    // console's left padding. A stored 0..9 from row 1308's wider range is migrated up to ten at boot (server.js
+    // loadConfig), so this route never has to write one.
+    //
+    // A value that is not a whole number of px inside 10..60 is REFUSED BY NAME before anything is written, the rule the
     // caps and the price limit follow: a save that quietly stored something else would leave the box showing one number
     // while the reasoning is drawn at another. The boot normaliser (server.js conThoughtSideFrom) is the forgiving half,
     // for a file edited by hand.
@@ -866,13 +872,13 @@ export function createSettingsRoutes({
       }
       const body = await readBody(req).catch(() => ({}));
       if (body.px === undefined) {
-        sendJson(res, 400, { error: "pass px (the reasoning rows' side margin in pixels, 0 to 60)" });
+        sendJson(res, 400, { error: "pass px (the reasoning rows' side margin in pixels, 10 to 60)" });
         return true;
       }
       const asked = Number(body.px);
-      if (body.px === "" || body.px === null || !Number.isFinite(asked) || asked !== Math.round(asked) || asked < 0 || asked > 60) {
+      if (body.px === "" || body.px === null || !Number.isFinite(asked) || asked !== Math.round(asked) || asked < 10 || asked > 60) {
         sendJson(res, 400, {
-          error: `the thought side margin must be a whole number of px from 0 to 60 - got ${JSON.stringify(body.px)}`,
+          error: `the thought side margin must be a whole number of px from 10 to 60 - got ${JSON.stringify(body.px)}; under 10 the row would be a negative margin, outside the console's text column`,
         });
         return true;
       }
@@ -884,7 +890,7 @@ export function createSettingsRoutes({
         return true;
       }
       config.conThoughtSide = px;
-      log(`thought side margin: ${px}px - the reasoning rows keep their own inset (10px is the console text margin)`);
+      log(`thought side margin: ${px}px - the reasoning rows keep their own inset (10px is the console text margin, and the floor)`);
       broadcast({ type: "settings", settings: settingsOut() });
       sendJson(res, 200, { ok: true, px, settings: settingsOut() });
       return true;
