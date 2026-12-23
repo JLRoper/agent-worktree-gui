@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1478's landing, verified - the one failing test named, and the row-chips gate run - 2026-12-23</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:11.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 4px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .verdict{ display:inline-block; font-weight:700; font-size:11.5px; letter-spacing:.06em; padding:2px 8px; border-radius:99px; border:1px solid var(--rule); }
+  .v-fix{ color:var(--ok); border-color:#2f6b4a; }
+  .v-pre{ color:var(--warn); border-color:#6b5a2f; }
+  p{ margin:8px 0; } ul{ margin:8px 0; padding-left:20px; } li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1478's landing, verified: the failing test is named, and it is 1478's</h1>
+<p class="sub">agent-worktree-gui <b>3.43.110</b> (commit <code>e0c5800e</code>, the version this tree sits on). Frozen at this version: a later main is a new measurement. Measured 2026-12-23 on the machine this panel runs on, Node 26 on Windows 11. Every count below is a real run on this host; nothing is estimated. Row 1478 landed at 3.43.109 (<code>12805903</code>, feature commit <code>2e09b086</code>); its <code>test:changed</code> was answered after the landing, its output truncated, and one of its two batches failed with the failing test never named.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">1</b><span>failing test in the 279-file set, named below</span></div>
+  <div class="card"><b>2,661</b><span>tests re-run over that set (279 files), 1 failed</span></div>
+  <div class="card"><b class="ok">23/23</b><span>chart-columns tests on main before row 1478 (3.43.108)</span></div>
+  <div class="card"><b class="ok">178</b><span>verify:row-chips checks, 0 failed</span></div>
+  <div class="card"><b class="ok">58</b><span>test:changed tests after the fix, 0 failed</span></div>
+</div>
+
+<h2>1. The failing test, named</h2>
+<p>The batch was never named in the worker's output, so this row rebuilt the set and re-ran it: the selection <code>npm run test:changed</code> made for row 1478's own diff is reproducible from the landing's commit range, and it comes out at exactly the 279 files the landing reported.</p>
+
+<table>
+  <tr><th>what</th><th>value</th></tr>
+  <tr><td>selection rebuilt from</td><td><code>git diff --name-only 8110b866 12805903</code> (16 changed paths, <code>package.json</code> set aside as version-only per <code>tools/package-json-change.mjs</code>), run through <code>selectTests</code> in <code>tools/test-select.mjs</code></td></tr>
+  <tr><td>set size</td><td>279 test files, matching the landing's own count</td></tr>
+  <tr><td>run 1 (the 276 files that take <code>--test-force-exit</code>)</td><td class="bad">2,624 tests, 2,623 pass, <b>1 fail</b>, 342,899 ms</td></tr>
+  <tr><td>run 2 (the three files on <code>NO_FORCE_EXIT</code>: interactive-traffic, maintenance, panel-liveness-reattach)</td><td class="ok">37 tests, 37 pass, 3,222 ms</td></tr>
+  <tr><td>total</td><td>2,661 tests, one red</td></tr>
+</table>
+
+<h3>The test</h3>
+<table>
+  <tr><th>field</th><th>value</th></tr>
+  <tr><td>file</td><td><code>test/chart-columns.test.js</code></td></tr>
+  <tr><td>test</td><td>every column-spanning row asks for the shown count, never a literal 10</td></tr>
+  <tr><td>line</td><td><code>test/chart-columns.test.js:332</code> (test declared at <code>:318</code>)</td></tr>
+  <tr><td>assertion</td><td><code>assert.equal((spanning.match(/colspan="\$\{wtColspan\(\)\}"/g) || []).length, 5)</code></td></tr>
+  <tr><td>failure</td><td class="bad">ERR_ASSERTION, <code>Expected values to be strictly equal: 6 !== 5</code> (expected 5, actual 6)</td></tr>
+</table>
+<p>The test's first assertion, that no row carries a literal <code>colspan="10"</code>, <span class="ok">passed</span> in every run. The red is the second assertion only: the pin on how many rows span the table.</p>
+
+<h2>2. Whose fault it is: row 1478's</h2>
+<p>The same test file was run on a clean checkout of main <b>without</b> row 1478's changes, and on the landing commit itself. Both trees were produced with <code>git archive</code> (no worktree was cut, no branch moved) and neither needs <code>node_modules</code>: this repo's tests import nothing but <code>node:</code> modules.</p>
+
+<table>
+  <tr><th>tree</th><th>version</th><th>test/chart-columns.test.js</th></tr>
+  <tr><td><code>8110b866</code>: main before row 1478</td><td>3.43.108</td><td class="ok">23 tests, 23 pass, 0 fail (3,425 ms)</td></tr>
+  <tr><td><code>12805903</code>: row 1478's landing</td><td>3.43.109</td><td class="bad">23 tests, 22 pass, <b>1 fail</b> - the same assertion, 6 !== 5</td></tr>
+  <tr><td><code>e0c5800e</code>: main (HEAD of this tree)</td><td>3.43.110</td><td class="bad">the same test, the same 6 !== 5 (from the 279-file run above)</td></tr>
+</table>
+
+<p>So it passes before row 1478 and fails from row 1478 on: the fault is that landing's, and it is fixed here.</p>
+
+<h3>What row 1478 did</h3>
+<p>Feature commit <code>2e09b086</code> added <code>showContainerBranchConfirm</code> to <code>public/board/worktrees.js</code>: the released container row's turnover-branch delete question. It is a legitimate sixth full-width row and it asks for the shown count correctly, <code>colspan="${wtColspan()}"</code> at <code>public/board/worktrees.js:344</code>. Nothing in the page is wrong; the <b>pin</b> in the test still said five rows.</p>
+
+<pre>public/app.js                    0   (no spanning row left in the page file)
+public/board-scaffold.js         2   the expanded detail row, the refresh offer
+public/board/worktrees.js        4   the lock refusal, the delete confirm, the cut dialog, and
+                                      showContainerBranchConfirm (new in 2e09b086, :344)
+                                 ---
+                                 6   the test read these three files and asserted 5</pre>
+
+<p class="note">A row was added and the pin that counts rows was not moved with it. The gate is right to be a pin: it exists so a row that hard-codes <code>colspan="10"</code> is caught, and the count is what makes a newly added row ask the question. The fix is to move the pin and name the row it now counts, never to weaken the literal assertion.</p>
+
+<h3>The fix in this tree</h3>
+<pre>test/chart-columns.test.js
+  -  // Five rows widen to the whole table: the delete question, the lock refusal, the refresh offer,
+  -  // an expanded worktree's detail, and the kind's lift question.
+  +  // Six rows widen to the whole table: the delete question, the lock refusal, the refresh offer,
+  +  // an expanded worktree's detail, the kind's lift question, and the container's turnover-branch
+  +  // delete question that row 1478 added in public/board/worktrees.js (showContainerBranchConfirm).
+  -  assert.equal((spanning.match(/colspan="\$\{wtColspan\(\)\}"/g) || []).length, 5);
+  +  assert.equal((spanning.match(/colspan="\$\{wtColspan\(\)\}"/g) || []).length, 6);</pre>
+<p>After the fix: <code>node --test test/chart-columns.test.js</code> <span class="ok">23 tests, 23 pass, 0 fail</span>, and <code>npm run test:changed</code> <span class="ok">58 tests, 0 fail, exit 0</span> (46.5 s). The no-literal-<code>colspan="10"</code> assertion is untouched.</p>
+
+<h2>3. <code>npm run verify:row-chips</code>: 178 checks, 0 failed</h2>
+<p>Never run for row 1478's landing. It boots a throwaway panel over a real three-worktree fixture and drives the board in headless Chromium.</p>
+<table>
+  <tr><th>run</th><th>result</th></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">-- 178 checks, 0 failed</td></tr>
+  <tr><td>exit code</td><td class="ok">0</td></tr>
+  <tr><td>screenshots</td><td><code>.shots/</code> in the tree (gitignored)</td></tr>
+</table>
+<p>The checks driven include one control per cell, one collision diamond per row including the row carrying two pairs, the diamond's state words on both the accessible name and the title, the 24x24 box and its keyboard path, the collapsed result chip, the row's height, the card behind the diamond opening for every pair, the repaint keeping an open card, and the pending-share bar. All 178 passed on the first run.</p>
+
+<h2>4. What this row answered, and what it did not run</h2>
+<table>
+  <tr><th>gate</th><th>answer</th></tr>
+  <tr><td>the failing batch, named</td><td class="ok">1 test: <code>test/chart-columns.test.js</code> "every column-spanning row asks for the shown count, never a literal 10", 6 !== 5</td></tr>
+  <tr><td>whose fault</td><td class="ok">row 1478's: green at 3.43.108, red at 3.43.109 and on main</td></tr>
+  <tr><td>fix</td><td class="ok">the pin moved 5 to 6 with the new row named; 23/23 and 58/58 green</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="ok">58 tests, 0 failed, exit 0</td></tr>
+  <tr><td><code>npm run test:full</code></td><td class="muted">not run, and deliberately: row 1480 bounds this verification to the batch alone or file by file, never the whole suite, inside a 20 minute ceiling. The 279-file set above is that batch, re-run in full.</td></tr>
+  <tr><td>row 1478's feature</td><td class="muted">not re-landed and not changed: no source file of it is touched here</td></tr>
+  <tr><td>the oauth2-multi branch</td><td class="muted">not touched</td></tr>
+</table>
+
+<p>Two gates that were open at row 1478's landing are now answered: the aggregate set is proven (2,661 tests, one red, and the red is fixed), and the row-chips gate was run and is green.</p>
+
+<footer>Row 1480 verification of row 1478's landing. Measured on agent-worktree-gui 3.43.110, <code>e0c5800e</code>, 2026-12-23. Commands run from this turnover tree: the rebuilt 279-file selection in two bounded <code>node --test</code> runs, <code>node tools/test-changed.mjs</code>, and <code>node tools/verify-row-chips.mjs</code>. Evidence files (TAP logs) live in the run's scratch directory and are not kept in the repo; the counts above are their summaries.</footer>
+
+</main>
+</body>
+</html>
