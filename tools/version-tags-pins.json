@@ -1,83 +1,104 @@
 {
-  "version": 1,
-  "read": "2026-12-23, main at 90411d3a, 1358 version bumps - the eight off-main release tags were written (v1.76.22, v1.76.23, v1.91.2, v1.92.4, v1.142.2, v1.169.9, v1.170.5, v1.189.0), each re-pointed at the commit main carries and proves an ancestor of main, so the seven wrong-commit pins and the v1.189.0 missing pin were removed; the five stale off-main pins below predate this repair and are untouched",
-  "why": "A gate that fails every landing with the same historical findings is not a signal: a worker cannot tell the defect it caused from the ones history already carried. verify-version-tags still computes and prints every finding in this file, with its reason, on every run and on both refs; a pin only stops that one finding from failing the exit code. A pin that names no finding any more fails the gate, so this file can describe history and can never hide a new defect.",
-  "note": "The identity of a pin is kind + version + sha + (for wrong-commit) the tag's commit. A tag moved onto a different wrong commit, a different declaring commit, or a finding that disappears is therefore a new fact, not this pin. A real defect pinned here carries the tag write that repairs it; when that write lands, the finding goes and the pin must be deleted, or the gate reports it as a stale pin.",
+  "version": 2,
+  "read": "2026-12-23, main at 98da7e4d, 1362 version bumps - every entry here says class, and no entry means 'this is broken and I could not fix it'. The 2026-12-23 repair (row 1454) wrote the eight off-main release tags it was authorised for, and this reread removed the five off-main pins whose branches no longer hold their commits (v1.203.27, v1.203.4, v1.203.24, v1.229.2, v1.231.0): the finding they named is gone because no branch holds the commit any more, the gate prints those tags as fossils rather than claims, and a pin that names nothing would have failed the gate it sits in. Four off-main tags that main never carried and a branch still holds were classified allowed, each with the branch and the number main read instead; the five missing releases are class repair, so this gate is red until those five tags are written.",
+  "why": "A gate that fails every landing with the same historical findings is not a signal: a worker cannot tell the defect it caused from the ones history already carried. So a pin names one finding by identity and the gate prints it with its reason on every run. A pin may never mean 'this is broken and I could not fix it', though: every entry is class allowed (a fact about this history that a person decided is not a defect) or class repair (a defect whose fix is a command somebody still has to run), and a repair entry FAILS the gate, naming its tag, the commit it points at and the command. A pin that names no finding any more fails too, and so does a pin whose tag now resolves on main, so the file can describe history and can never hide a new defect or hold a permission after its anchor was repaired.",
+  "note": "The identity of a pin is kind + version + sha + (for wrong-commit) the tag's commit. A tag moved onto a different wrong commit, a different declaring commit, or a finding that disappears is therefore a new fact, not this pin. An allowed entry says the anchor cannot sit on main and never will: main never carried that number, so there is no commit on main to re-point the tag at and the branch named in the reason is where the release can be found. A repair entry names the command that ends it, and the pin must be deleted in the commit that runs that command, or the gate reports it as a stale pin.",
   "pins": [
     {
       "kind": "backwards",
       "version": "1.78.0",
       "sha": "bf4b57b0d7401677f13c35027a903459355ee96e",
+      "class": "allowed",
       "reason": "A patch on the 1.78 line landed after main already read 1.79.0: the commit's own patch replaces 1.79.0 with 1.78.0, its annotated tag v1.78.0 is at that commit on main, and CHANGELOG.md renders the section with \"compare v1.79.0...v1.78.0\". The decrease is the release shape - the number, its tag and its changelog section all agree, so nothing here is unanchored. The check stays so a future decrease is still visible."
     },
     {
       "kind": "backwards",
       "version": "1.169.9",
       "sha": "ff9f02f850bf5d01144b0d158d64205c56e140e7",
+      "class": "allowed",
       "reason": "A hotfix to the 1.169 line landed after main read 1.170.0: the commit's own patch replaces 1.170.0 with 1.169.9 and CHANGELOG.md renders \"compare v1.170.0...v1.169.9\". The number shipped and has its section; its tag named the hotfix branch's pre-rebase copy until the 2026-12-23 repair re-pointed it at this commit, and its wrong-commit pin was removed with the repair."
     },
     {
       "kind": "backwards",
       "version": "1.170.5",
       "sha": "9641ef62ddfa8a5965b810546fe29889a2d72b23",
+      "class": "allowed",
       "reason": "A hotfix to the 1.170 line landed after main read 1.171.0: the commit's own patch replaces 1.171.0 with 1.170.5 and CHANGELOG.md renders \"compare v1.171.0...v1.170.5\". Same shape as v1.169.9 (one release train, one evening); its tag was re-pointed at this commit by the same 2026-12-23 repair, and its wrong-commit pin was removed with it."
     },
     {
       "kind": "missing",
       "version": "1.82.2",
       "sha": "87291111c8681382818b066fd2c8cc99693e519e",
-      "reason": "main first declared 1.82.2 at 87291111c8 and neither origin nor this checkout has a v1.82.2 tag; CHANGELOG.md carries its section. Real: a released number with no anchor at all. Waiting on a tag write.",
-      "repair": "git tag -a v1.82.2 87291111c8 -m \"v1.82.2\" && git push origin v1.82.2"
+      "class": "repair",
+      "reason": "main first declared 1.82.2 at 87291111c8 and neither origin nor this checkout has a v1.82.2 tag; CHANGELOG.md carries its section, so the release exists and its anchor does not. A released number with no tag at all: the gate is red until the command beside this entry runs.",
+      "repair": "git tag -a v1.82.2 87291111c8681382818b066fd2c8cc99693e519e -m \"v1.82.2\" && git push origin v1.82.2"
     },
     {
       "kind": "missing",
       "version": "1.173.2",
       "sha": "7a8227c53e016407e892c64fdbf95553af9704a9",
-      "reason": "main first declared 1.173.2 at 7a8227c53e and no v1.173.2 exists on origin or in this checkout; CHANGELOG.md carries its section. Real: a released number with no anchor. Waiting on a tag write.",
-      "repair": "git tag -a v1.173.2 7a8227c53e -m \"v1.173.2\" && git push origin v1.173.2"
+      "class": "repair",
+      "reason": "main first declared 1.173.2 at 7a8227c53e on 2026-11-24 and no v1.173.2 exists on origin or in this checkout; CHANGELOG.md carries its section. A released number with no tag at all: the gate is red until the command beside this entry runs.",
+      "repair": "git tag -a v1.173.2 7a8227c53e016407e892c64fdbf95553af9704a9 -m \"v1.173.2\" && git push origin v1.173.2"
     },
     {
       "kind": "missing",
       "version": "1.191.0",
       "sha": "db287788d601342a2ac46f0c364281cd2ba85deb",
-      "reason": "main first declared 1.191.0 at db287788d6 (the CSS split landing, #940) and no v1.191.0 exists on origin or in this checkout; CHANGELOG.md carries its section. Real: a released number with no anchor. Waiting on a tag write.",
-      "repair": "git tag -a v1.191.0 db287788d6 -m \"v1.191.0\" && git push origin v1.191.0"
+      "class": "repair",
+      "reason": "main first declared 1.191.0 at db287788d6 (the CSS split landing, #940) and no v1.191.0 exists on origin or in this checkout; CHANGELOG.md carries its section. A released number with no tag at all: the gate is red until the command beside this entry runs.",
+      "repair": "git tag -a v1.191.0 db287788d601342a2ac46f0c364281cd2ba85deb -m \"v1.191.0\" && git push origin v1.191.0"
+    },
+    {
+      "kind": "missing",
+      "version": "3.43.14",
+      "sha": "ae377e60caaf477001dac688449fe0448f50ecba",
+      "class": "repair",
+      "reason": "main declared 3.43.14 at ae377e60ca on 2026-12-21 and no v3.43.14 exists on origin or in this checkout, while the next release main read was 3.43.17: the number shipped with its changelog section and its tag never followed it. The gate is red until the command beside this entry runs.",
+      "repair": "git tag -a v3.43.14 ae377e60caaf477001dac688449fe0448f50ecba -m \"v3.43.14\" && git push origin v3.43.14"
+    },
+    {
+      "kind": "missing",
+      "version": "3.43.58",
+      "sha": "c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2",
+      "class": "repair",
+      "reason": "main declared 3.43.58 at c09c8fb23d on 2026-12-22 and no v3.43.58 exists on origin or in this checkout, while the next release main read was 3.43.60: the number shipped with its changelog section and its tag never followed it. The gate is red until the command beside this entry runs.",
+      "repair": "git tag -a v3.43.58 c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2 -m \"v3.43.58\" && git push origin v3.43.58"
     },
     {
       "kind": "off-main",
       "version": "1.201.7",
       "sha": "0358d41ece60e28444b536083bfaf1b45f131143",
+      "class": "allowed",
       "reason": "A branch's number that main moved past, audited 2026-12-01: 1.201.7 was claimed on wtgui/read-row-733-s-detail-first-593f9f, which still holds this commit on origin, while main carried 1.201.5 at 5ae3229ccf and then 1.201.8 at ec15087428, so the number was renumbered at landing rather than released from this commit. Pinned with the branch named and no tag write owed: re-pointing is impossible because main never carried 1.201.7, and deleting the tag would leave the commit's only name a branch that may be cut away."
     },
     {
       "kind": "off-main",
-      "version": "1.203.27",
-      "sha": "c2fe26d830b1edb1b50ee9e88fb4354fe4770a78",
-      "reason": "The same shape, audited 2026-12-01: 1.203.27 was claimed on 20261130_0021_testBoardLookupsTestJsFails3TestsMain, which holds this commit locally and on origin with tip 78dbe80e, while main carried 1.203.26 at 661e5e27b5 and then 1.203.28 at 8dea1c3cae. Pinned with the branch named and no tag write owed: main never carried 1.203.27, and the branch that still holds it is where a reader can find the commit."
+      "version": "2.22.3",
+      "sha": "15da4c4fa990b96b9f089649062c5f344457d09e",
+      "class": "allowed",
+      "reason": "main never carried 2.22.3: its walk reads 2.22.2 and then 2.22.4, while the number was claimed on 20261211_0151_KEY-741984_settingsPersist, which still holds this commit and whose annotated tag v2.22.3 names it. The landing renumbered rather than releasing from this commit, so there is no commit on main to re-point the tag at, and the branch is where a reader can find the release. Audited 2026-12-23."
     },
     {
       "kind": "off-main",
-      "version": "1.203.4",
-      "sha": "aa84efb227b4d9a67795e115dfaa2114536a6668",
-      "reason": "The same shape, audited 2026-12-01: 1.203.4 was claimed on 20261129_2108_TASK-787_row-787-read-its-full-de, a local branch whose origin copy is gone and whose tip 6bde96ee still holds this commit, while main carried 1.203.3 at 1294385ad0 and then 1.203.5 at d1a223d69d. Pinned with the branch named, like v1.202.17: main never carried 1.203.4, so the tag can be kept or deleted but never re-pointed."
+      "version": "3.2.1",
+      "sha": "9e8cf5ecea4210afc7413c8ba2a505b2f954e803",
+      "class": "allowed",
+      "reason": "main never carried 3.2.1: its walk reads 3.2.0 and then 3.2.2, while the number was claimed on backup/row1174-pre-rebase, a pre-rebase copy that still holds this commit and whose annotated tag v3.2.1 names it. The landing renumbered rather than releasing from this commit, so the tag is foreign to main's history by construction and there is nothing on main to re-point it at. Audited 2026-12-23."
     },
     {
       "kind": "off-main",
-      "version": "1.203.24",
-      "sha": "aff9833fde7173ddea53d352382a9a4ce3fbc763",
-      "reason": "The same shape, audited 2026-12-09: 1.203.24 was claimed on 20261130_0021_testBoardLookupsTestJsFails3TestsMain, whose origin copy still holds this commit, while main carried 1.203.23 at df94c942 and then 1.203.25 at a97b6ee5 on 2026-11-30, so the number was renumbered at landing rather than released from it. Pinned with the branch named and no tag write owed: main never carried 1.203.24, so there is no commit to re-point the tag at, and deleting it would leave the commit's only name a branch that may be cut away."
+      "version": "3.35.1",
+      "sha": "c9925b0bfe4faf3ea6ce63967945756134d046ee",
+      "class": "allowed",
+      "reason": "main never carried 3.35.1: its walk reads 3.35.0 and then 3.35.4, while the number was claimed on keep/row1344-pre-replay, a pre-replay copy that still holds this commit and whose annotated tag v3.35.1 names it. The landing renumbered rather than releasing from this commit, so no commit main carries declares this number and the tag cannot sit on main. Audited 2026-12-23."
     },
     {
       "kind": "off-main",
-      "version": "1.229.2",
-      "sha": "69f2f2560a0f652afd6dcc273d866112b102535a",
-      "reason": "The same shape, audited 2026-12-09: 1.229.2 was claimed on 20261203_2250_KEY-741984_cleanupTurnoverDrop, a local branch whose tip still holds this commit and whose origin copy is gone, while main carried 1.229.1 at 58e9ba03 and then 1.229.4 at 7a8ae53f on 2026-12-03, so 1.229.2 and 1.229.3 were both renumbered at landing. Pinned with the branch named and no tag write owed: main never carried 1.229.2, so the tag can be kept or deleted but never re-pointed."
-    },
-    {
-      "kind": "off-main",
-      "version": "1.231.0",
-      "sha": "60c49bb614ac21f680e919767cb8886079fb8b23",
-      "reason": "The same shape, audited 2026-12-09: 1.231.0 was claimed on origin/20261204_0039_KEY-741984_spawnLineDryRun, which still holds this commit, while main's last 1.x bump was 1.230.0 at f8eac74a and the next release on 2026-12-04 was 2.0.0 at 916df67a, so main never read 1.231.0 at all. Pinned with the branch named and no tag write owed: there is no commit on main to re-point the tag at, and that branch is where a reader can find the commit."
+      "version": "3.41.4",
+      "sha": "2cb04fdb7cbbbdc1359143fc7c5c3ecd54722999",
+      "class": "allowed",
+      "reason": "main never carried 3.41.4: its walk reads 3.41.3 and then 3.42.0, while the number was claimed on 20261221_0122_KEY-741984_lastFramePerTreeKeys and backup-row1345-prebase, both of which still hold this commit and whose annotated tag v3.41.4 names it. The landing renumbered rather than releasing from this commit, so main has no commit declaring 3.41.4 and the tag is foreign to its history. Audited 2026-12-23."
     }
   ]
 }
