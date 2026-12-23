@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The full render lands: eight tags written, eight pins removed, 863 bump bullets to 30</title>
+<style>
+  :root { --bg:#0d1117; --panel:#121821; --line:#232b36; --text:#c9d1d9; --dim:#8b949e; --green:#3fb950; --red:#e5534b; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1120px; margin:0 auto; padding:34px 22px 70px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 6px; }
+  h2 { font-size:16px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--blue); }
+  p, li { margin:8px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code, pre { font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:12.5px; }
+  code { color:#a5d6ff; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#c9d1d9; }
+  dl.facts { display:grid; grid-template-columns:170px 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:18px 0 6px; }
+  dl.facts dt { color:var(--dim); font-size:12.5px; }
+  dl.facts dd { margin:0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n { font-family:Consolas,monospace; white-space:nowrap; }
+  tr.gone td { color:var(--dim); }
+  .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--amber); }
+  .verdict { border-left:3px solid var(--blue); padding:8px 0 8px 12px; margin:14px 0; background:linear-gradient(90deg,rgba(88,166,255,.07),transparent); }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  .small { font-size:12.5px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+<h1>The full render lands: eight tags written, eight pins removed, 863 bump bullets to 30</h1>
+<p class="sub">agent-worktree-gui <b>3.43.105</b> at <code>c4ffdca3</code> (origin/main, 2026-12-23), branch <code>20261222_2324_KEY-741984_changelogPurge</code>. Row 1454. Everything here was measured on this tree after it was rebased onto <code>c4ffdca3</code>; the render is frozen at the history it walked. The page this one answers is <code>docs/reports/changelog-full-render-blocked-2026-12-23.html</code>, frozen at v3.43.99 - it measured the refusal and named the blockers, this one performs the repair it asked for.</p>
+
+<dl class="facts">
+  <dt>8 release tags written</dt><dd>each re-pointed at the commit main carries, annotated, pushed, and proved an ancestor of <code>origin/main</code> with <code>git merge-base --is-ancestor</code></dd>
+  <dt>8 pins removed</dt><dd>the seven <code>wrong-commit</code> entries and the v1.189.0 entry, whose finding the write made disappear</dd>
+  <dt>225 s</dt><dd>the full render's wall time, exit 0, against the row's 91-minute estimate and the predecessor's 169 s refusal</dd>
+  <dt>864 to 30</dt><dd>lines naming the landing bump: the header sentence plus 29 deliberate keeps</dd>
+  <dt>4,699 to 3,846</dt><dd>bullets listed, across the same 1,360 releases in the same order</dd>
+  <dt>24 non-bump lines</dt><dd>removed, listed one by one in section 6 (6 salvage, 1 foreign-project, 13 duplicate listings, 4 compare lines), with 6 written in their place and the consequential heading and sentence changes listed apart</dd>
+  <dt>11 findings</dt><dd>still on <code>npm run verify:version-tags</code>, every one pre-existing; none is this repair's</dd>
+</dl>
+
+<h2>1. What the row asked, and what the reader authorised</h2>
+<p>Row 1454 asked for the deliberate full render and its landing, with the before and after counts recorded, and it said to stop rather than land if the diff ran outside the bump lines. The predecessor ran it, was refused by eight version tags that named commits main never carried, and measured that a full render costs minutes rather than the 91 minutes the row assumed. The reader then authorised the repair in a fixed order:</p>
+<ul>
+  <li>write the eight missing release tags (<code>v1.76.22</code>, <code>v1.76.23</code>, <code>v1.91.2</code>, <code>v1.92.4</code>, <code>v1.142.2</code>, <code>v1.169.9</code>, <code>v1.170.5</code>, <code>v1.189.0</code>) so each names the commit its release was actually cut from;</li>
+  <li>delete the seven wrong-commit entries from <code>tools/version-tags-pins.json</code> and pin v1.189.0 correctly;</li>
+  <li>run the deliberate full render and land the result, listing the 24 non-bump lines one by one.</li>
+</ul>
+<p>The three steps ran in that order. Nothing was forced past a refusal: every tag push was accepted, and the repair was not widened to the findings outside the authorised eight (section 9).</p>
+
+<h2>2. The eight tag writes</h2>
+<p>A version tag is the anchor a changelog section links: <code>tools/changelog.mjs:507-513</code> refuses to write a section for a release whose tag names a commit main never carried, and <code>tools/changelog.mjs:565</code> runs that check on every release a full render writes. Each tag was recreated annotated, carrying the two paragraphs every tag in this repository carries, and pushed with a lease against the old object:</p>
+<pre>git tag -f -a &lt;tag&gt; &lt;commit main carries&gt; -m "&lt;tag&gt;" -m "package.json first carried &lt;version&gt; at &lt;sha10&gt; (&lt;subject&gt;)"
+git push --force-with-lease=refs/tags/&lt;tag&gt;:&lt;old tag object&gt; origin refs/tags/&lt;tag&gt;</pre>
+<table>
+  <tr><th>tag</th><th>named before</th><th>names now</th><th>annotated</th><th>origin peels it to</th><th>ancestor of main</th><th>the commit it names</th></tr>
+  <tr><td class="n">v1.76.22</td><td class="n">3fc0f3660f</td><td class="n">a129ffdc7f</td><td class="ok">yes</td><td class="n">a129ffdc7f</td><td class="ok">yes</td><td>2026-11-09 chore: 1.76.22 - the version this landing carries</td></tr>
+  <tr><td class="n">v1.76.23</td><td class="n">445ef5aa62</td><td class="n">e1ed843c86</td><td class="ok">yes</td><td class="n">e1ed843c86</td><td class="ok">yes</td><td>2026-11-09 chore: 1.76.23 - the version this landing carries</td></tr>
+  <tr><td class="n">v1.91.2</td><td class="n">8c1e7e7286</td><td class="n">89a1ad34ab</td><td class="ok">yes</td><td class="n">89a1ad34ab</td><td class="ok">yes</td><td>2026-11-12 chore: 1.91.2 - the version this landing carries</td></tr>
+  <tr><td class="n">v1.92.4</td><td class="n">13c03f42d8</td><td class="n">8fdbf46312</td><td class="ok">yes</td><td class="n">8fdbf46312</td><td class="ok">yes</td><td>2026-11-13 chore: 1.92.4 - the version this landing carries</td></tr>
+  <tr><td class="n">v1.142.2</td><td class="n">38bd89d4bf</td><td class="n">f66432cc13</td><td class="ok">yes</td><td class="n">f66432cc13</td><td class="ok">yes</td><td>2026-11-20 Resolve a collision card's counterpart, and retire a report its landing has passed (#816)</td></tr>
+  <tr><td class="n">v1.169.9</td><td class="n">9fff99366b</td><td class="n">ff9f02f850</td><td class="ok">yes</td><td class="n">ff9f02f850</td><td class="ok">yes</td><td>2026-11-24 perf(scan): one context per project, not one per row</td></tr>
+  <tr><td class="n">v1.170.5</td><td class="n">488da3d1e2</td><td class="n">9641ef62dd</td><td class="ok">yes</td><td class="n">9641ef62dd</td><td class="ok">yes</td><td>2026-11-24 perf(queue): one job/row summary per read, not one per assistant</td></tr>
+  <tr><td class="n">v1.189.0</td><td class="n">63ca119a15</td><td class="n">623f386458</td><td class="ok">yes</td><td class="n">623f386458</td><td class="ok">yes</td><td>2026-11-27 Land the turnover branch 20261127_1422_TASK-371_build-the-initiative-tag (1.189.0) (#937)</td></tr>
+</table>
+<p>Each target commit was checked before the write: <code>package.json</code> at that commit declares the version, and its parent declares a different one, so the commit is the one that first wrote the number. Seven of the eight are bump commits; v1.142.2's declaring commit is a landing commit that also carried <code>public/core/row-chips.js</code> and its test, which is why its subject does not read as a bump - the number is still first declared there.</p>
+<p>After the push, all eight read back the same three ways: <code>git rev-parse &lt;tag&gt;^{commit}</code> is the target, <code>git ls-remote origin refs/tags/&lt;tag&gt;^{}</code> peels to the same sha, and <code>git merge-base --is-ancestor &lt;sha&gt; origin/main</code> exits 0. No remote refused a write, so nothing was pushed with <code>--no-verify</code> and nothing was deleted and recreated to dodge a refusal.</p>
+
+<h2>3. The pins file after the writes</h2>
+<p>The pins file exists so a historical finding does not fail every landing, and its own note says a pin must go when the write that repairs its finding lands: a pin that names no finding is itself a failure (<code>tools/verify-version-tags.mjs:308</code> lists the pin kinds, and the stale-pin rule is what makes the file honest). After the eight writes, the gate reported the seven <code>wrong-commit</code> pins and the <code>missing</code> v1.189.0 pin as stale, so all eight entries were removed.</p>
+<p>The v1.189.0 entry is the one the reader's order names separately. It was pinned as <code>missing</code> with the declaring commit <code>623f386458</code>, and by the time this run started it was already stale: origin had picked up the branch twin's tag, so the live finding was <code>wrong-commit</code>, not <code>missing</code>. Writing the tag at <code>623f386458</code> removed the finding altogether. Pinning v1.189.0 correctly is therefore no entry at all - the gate's own rule for a repaired anchor - and that is what the file now carries.</p>
+<p>Two reasons under the <code>backwards</code> pins for 1.169.9 and 1.170.5 said "the tag for it is the separate wrong-commit finding, pinned below with its repair". That sentence was true before the write and false after it, so both now say the tag was re-pointed at the declaring commit by this repair. The file's <code>read</code> line records the date, the base and what moved. Diff: 3 insertions, 66 deletions, and no other pin touched.</p>
+<table>
+  <tr><th>gate state</th><th>findings</th><th>of which stale pins</th><th>verdict</th></tr>
+  <tr><td>base, before this repair</td><td class="n">13</td><td class="n">6</td><td class="bad">FAIL</td></tr>
+  <tr><td>after the eight tag writes, before the pin edit</td><td class="n">19</td><td class="n">13</td><td class="bad">FAIL</td></tr>
+  <tr><td>after the pin edit (this landing)</td><td class="n">11</td><td class="n">5</td><td class="bad">FAIL, all pre-existing, section 9</td></tr>
+</table>
+
+<h2>4. The full render, measured</h2>
+<p>The command was the plain one, run as a background process with its start and end taken from <code>date +%s</code>, and its own output kept:</p>
+<pre>node tools/changelog.mjs --full
+changelog: wrote CHANGELOG.md - 1360 releases (full rebuild), 3846 commits, 1058049 chars, links from origin,
+  3 docs commits named another project and were left out, 6 salvage commits were left out,
+  851 landing version bumps are the version line and were not listed
+exit=0   wall=225s</pre>
+<table>
+  <tr><th>measurement</th><th>wall time</th><th>what it did</th></tr>
+  <tr><td class="n">225 s</td><td class="ok">this run</td><td>the full render, exit 0, writing <code>CHANGELOG.md</code></td></tr>
+  <tr><td class="n">169 s</td><td>predecessor</td><td>the same render, refused at the tag gate after the walk</td></tr>
+  <tr><td class="n">367 s</td><td>predecessor</td><td>a read-only release-walk probe, 1,355 ranges</td></tr>
+  <tr><td class="n">502 s</td><td>predecessor</td><td>the same walk plus rendering the text to scratch</td></tr>
+  <tr><td class="n">5,460 s</td><td class="bad">the row's estimate</td><td>4.1 s a section over 1,348 releases, never measured</td></tr>
+</table>
+<p>The row's 91 minutes was 24 times the measured cost here. The predecessor already said the estimate was wrong (169 s for the refused run, 502 s for the would-be text), and this run lands between them at 225 s: a full render is a three-to-eight-minute operation on this history, and the case for the incremental path cannot rest on its cost.</p>
+
+<h2>5. Before and after</h2>
+<table>
+  <tr><th>what</th><th>before (c4ffdca3)</th><th>after (this render)</th></tr>
+  <tr><td>release sections</td><td class="n">1,360</td><td class="n">1,360</td></tr>
+  <tr><td>order of versions, and every date</td><td colspan="2">identical, v3.43.105 down to v0.1.0</td></tr>
+  <tr><td>bullets listed</td><td class="n">4,699</td><td class="n">3,846</td></tr>
+  <tr><td>sum of the headings' own commit counts</td><td class="n">4,699</td><td class="n">3,846</td></tr>
+  <tr><td>lines naming the landing bump</td><td class="n">864 (863 bullets + 1 header sentence)</td><td class="n">30 (29 bullets + 1 header sentence)</td></tr>
+  <tr><td>... naming their own release's version</td><td class="n">848</td><td class="n">17, each keeping a file it carried</td></tr>
+  <tr><td>... naming a sibling lane's version</td><td class="n">8</td><td class="n">5</td></tr>
+  <tr><td>... not bump-shaped at all</td><td class="n">7</td><td class="n">7</td></tr>
+  <tr><td>bump-shaped commits that carry a file (real bumps)</td><td class="n">19</td><td class="n">19, every one still an entry</td></tr>
+  <tr><td>releases whose only bullet was the bump</td><td class="n">3</td><td class="n">3, each with its one sentence</td></tr>
+  <tr><td>bullet shas listed in two sections</td><td class="n">16</td><td class="n">0</td></tr>
+  <tr><td>group headings</td><td class="n">681 more</td><td class="n">681 groups lost their last bullet and went with it; 1 group added</td></tr>
+</table>
+<p>The 29 kept entries are deliberate keeps, not leftovers: 17 name their own version but carry a file besides <code>package.json</code>, 5 name a sibling lane's version (a bump that arrived with a merge, which <code>tools/changelog-scope.mjs:116-123</code> keeps by design), and 7 merely quote the phrase - five docs reports, one report naming another row, and <code>chore: 0.90.0 - the version this landing carries over 0.87.0</code>, whose subject the shape does not match. The literal phrase cannot reach zero without deleting the 19 real bumps the row protects.</p>
+
+<h2>6. The 24 non-bump lines, one by one</h2>
+<p>Measured by parsing both files into sections and comparing each section's bullets and meta line. 24 non-bump lines are removed and 6 are written. Each is named below with the section it left.</p>
+
+<h3>6.1 Six salvage bullets removed</h3>
+<p><code>tools/changelog-scope.mjs</code> drops a reaped run's salvaged working tree, which the old sections predate; the renderer counted all six (<code>6 salvage commits were left out</code>).</p>
+<table>
+  <tr><th>section</th><th>sha</th><th>subject</th></tr>
+  <tr class="gone"><td class="n">2.26.0</td><td class="n">8eadb8a</td><td>wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848</td></tr>
+  <tr class="gone"><td class="n">2.17.1</td><td class="n">11be9d9</td><td>wip: salvaged from run run_4acd02022ffa4f6a84c1564b5692f055</td></tr>
+  <tr class="gone"><td class="n">2.17.1</td><td class="n">21a13eb</td><td>wip: salvaged from run run_1346f2084c054907af87c63b2c8dd69d</td></tr>
+  <tr class="gone"><td class="n">2.10.7</td><td class="n">d8a0703</td><td>wip: salvaged from run run_3269365f49b8498abfd21276ca411752</td></tr>
+  <tr class="gone"><td class="n">2.9.0</td><td class="n">c09e9fa</td><td>wip: salvaged from run run_89274002437a4c4b9c122d3fa34d8142</td></tr>
+  <tr class="gone"><td class="n">1.0.1</td><td class="n">5d8e5d5</td><td>wip: per-assistant split in progress (notes file, pad routing, watch owners)</td></tr>
+</table>
+
+<h3>6.2 One foreign-project bullet removed</h3>
+<p>The commit carries a PictureViewer SSO retest report, and <code>tools/changelog-scope.json</code> names that project so a reader of this panel's changelog does not get its report. The renderer counted three such docs commits left out in all; this is the one the published file had listed.</p>
+<table>
+  <tr><th>section</th><th>sha</th><th>subject</th><th>what it carries</th></tr>
+  <tr class="gone"><td class="n">1.76.25</td><td class="n">64f6eaa</td><td>docs: name the retest evidence without machine paths</td><td><code>...ng-pictureviewer-pmw-sso-retest-2026-11-09.html</code></td></tr>
+</table>
+
+<h3>6.3 Thirteen duplicate listings removed, one commit re-filed</h3>
+<p>Sixteen shas were listed in two sections. A full render lists each commit once, in the section whose range carried it; a forward render keeps the old sections byte for byte, which is why the copies survived until now. Thirteen are ordinary entries removed from the later section and kept where the commit landed:</p>
+<table>
+  <tr><th>left</th><th>sha</th><th>subject</th><th>kept in</th></tr>
+  <tr class="gone"><td class="n">1.76.18</td><td class="n">d937726</td><td>fix: the host hold covers every path, and a restart helper no longer kills itself</td><td class="n">1.76.15</td></tr>
+  <tr class="gone"><td class="n">1.76.14</td><td class="n">e6a1a70</td><td>feat: read the fleet's token cache story out of agent.log</td><td class="n">1.76.13</td></tr>
+  <tr class="gone"><td class="n">1.76.12</td><td class="n">b2fc094</td><td>docs: render the changelog - 503 releases</td><td class="n">1.76.13</td></tr>
+  <tr class="gone"><td class="n">1.71.12</td><td class="n">69fcca3</td><td>docs: the gui-improve walk, measured from row 256's own records</td><td class="n">1.71.9</td></tr>
+  <tr class="gone"><td class="n">1.71.12</td><td class="n">d4f8217</td><td>docs: count the report's evidence in blobs, and keep its commands relative</td><td class="n">1.71.9</td></tr>
+  <tr class="gone"><td class="n">1.32.6</td><td class="n">e06e119</td><td>docs: render the changelog - 335 releases</td><td class="n">1.32.5</td></tr>
+  <tr class="gone"><td class="n">1.32.6</td><td class="n">6910deb</td><td>docs: trace every version point in the panel's own automation</td><td class="n">1.32.5</td></tr>
+  <tr class="gone"><td class="n">1.32.6</td><td class="n">d7ee126</td><td>docs: record the gate's own refusal in the lane E trace</td><td class="n">1.32.5</td></tr>
+  <tr class="gone"><td class="n">1.32.6</td><td class="n">9b2dd48</td><td>docs: the version and tag sentences a careful worker can obey into a wrong version</td><td class="n">1.32.5</td></tr>
+  <tr class="gone"><td class="n">1.32.6</td><td class="n">f61739f</td><td>docs: the version gate's own refusal, quoted from this lane's first push</td><td class="n">1.32.5</td></tr>
+  <tr class="gone"><td class="n">1.32.6</td><td class="n">1c68bf6</td><td>docs: explain the stale changelog and the panel's boot-frozen version</td><td class="n">1.32.5</td></tr>
+  <tr class="gone"><td class="n">1.32.4</td><td class="n">603617b</td><td>docs: v1.30.4 is anchored at main's release commit</td><td class="n">1.32.3</td></tr>
+  <tr class="gone"><td class="n">1.32.4</td><td class="n">f6f0c2f</td><td>docs: render the changelog - 334 releases</td><td class="n">1.32.3</td></tr>
+</table>
+<p>Three more duplicated shas are bump-shaped, and they are counted with the bump bullets rather than here: <code>00039bc</code> (chore: 1.76.15) listed in 1.76.18 and 1.76.15, <code>897dc66</code> (chore: 1.76.13) listed in 1.76.14 and 1.76.13, and <code>36537ce</code> (chore: 1.71.9) listed in 1.71.12 and 1.71.9. Each lost both listings: the one in the later section as a duplicate, the one in its own section as that release's version line. With them, sixteen duplicate listings go, which is the honest number.</p>
+<p>One commit is written that the published file never listed. <code>1.202.2</code>'s compare line named <code>v1.202.3</code> as its neighbour, so its range skipped the commit that actually preceded it; the corrected range is <code>v1.202.1...v1.202.2</code> and the commit is listed again, once:</p>
+<table>
+  <tr><th>added to</th><th>sha</th><th>subject</th><th>listed before</th></tr>
+  <tr><td class="n">1.202.2</td><td class="n">3736305</td><td>docs: render the changelog - 819 releases</td><td>nowhere</td></tr>
+</table>
+
+<h3>6.4 Four compare lines changed</h3>
+<p>Each section's meta line names the commit it is anchored at and the tag it compares against. The anchor sha is unchanged in all four; the neighbour the comparison names is what the corrected range fixed.</p>
+<table>
+  <tr><th>section</th><th>before</th><th>after</th></tr>
+  <tr><td class="n">1.202.2</td><td class="n">compare v1.202.3...v1.202.2</td><td class="n">compare v1.202.1...v1.202.2</td></tr>
+  <tr><td class="n">1.76.12</td><td class="n">compare v1.76.11...v1.76.12</td><td class="n">compare v1.76.13...v1.76.12</td></tr>
+  <tr><td class="n">1.32.6</td><td class="n">compare v1.32.4...v1.32.6</td><td class="n">compare v1.32.5...v1.32.6</td></tr>
+  <tr><td class="n">1.32.4</td><td class="n">compare v1.32.1...v1.32.4</td><td class="n">compare v1.32.3...v1.32.4</td></tr>
+</table>
+
+<h3>6.5 What else moves with the bump removals</h3>
+<table>
+  <tr><th>change</th><th>count</th><th>why it is not a separate decision</th></tr>
+  <tr><td>section heading commit counts</td><td class="n">835</td><td>the count is the bullets listed, and bump bullets went</td></tr>
+  <tr><td>group headings removed</td><td class="n">681</td><td>the last bullet in each was a bump, so the group emptied and went</td></tr>
+  <tr><td>group heading added</td><td class="n">1</td><td>"Docs &amp; tests" in 1.202.2, for the re-filed commit</td></tr>
+  <tr><td>the preface's "N commits listed" line</td><td class="n">1</td><td>4,699 to 3,846, the count of the bullets it describes</td></tr>
+  <tr><td>"only the bump" sentences</td><td class="n">3</td><td>v3.43.60, v1.80.0, v1.76.24 keep their version line, anchor and compare link and say so in one sentence instead of one bullet (<code>tools/changelog.mjs:267</code>)</td></tr>
+</table>
+
+<h2>7. The checks the row asked for</h2>
+<table>
+  <tr><th>check</th><th>answer</th><th>evidence</th></tr>
+  <tr><td>a release whose range carried only its own bump keeps its version line and one sentence</td><td class="ok">3 of 3</td><td>v3.43.60, v1.80.0 and v1.76.24 each read <code>## v... - date - 0 commits</code>, their anchor and compare line, then <i>Only the landing's own version bump: this release carried nothing else.</i></td></tr>
+  <tr><td>the 19 bump-shaped subjects that carry a fix or a report are still entries</td><td class="ok">19 of 19</td><td>none changed: 17 are listed under their own version, 2 under the later release they merged into</td></tr>
+  <tr><td>every version number still present</td><td class="ok">1,360 of 1,360</td><td>same order, same dates</td></tr>
+  <tr><td>no bump line left beyond the deliberate keeps</td><td class="ok">29 bullets + 1 header sentence</td><td>17 carry a file, 5 name a sibling lane, 7 are not bump-shaped</td></tr>
+  <tr><td>the diff stays inside what the reader accepted</td><td class="ok">yes</td><td>every changed line classified: 834 bump bullets, 6 salvage, 1 foreign, 13 duplicates, 4 compare, 3 sentences, 681 group headings, 835 heading counts, 1 preface count, 1 re-filed bullet and its group; nothing else</td></tr>
+  <tr><td>CHANGELOG.md was written and is current</td><td class="ok">yes</td><td>the render's own line, then <code>npm run changelog:check</code> reads <i>CHANGELOG.md is current - 1360 releases</i> on this tree</td></tr>
+</table>
+
+<h2>8. Where the measured count differs from the row's split</h2>
+<p>The row says the render changes 24 non-bump lines and gives the split as 6 salvage, 1 foreign-project, 14 duplicate listings and 4 compare lines. The measured composition is:</p>
+<ul>
+  <li><b>6 salvage bullets</b> - matches.</li>
+  <li><b>1 foreign-project bullet</b> - matches.</li>
+  <li><b>13 duplicate listings removed, plus 1 commit re-filed</b> - 14 lines, which is what the row's "14" counts. Three further duplicate listings are bump-shaped and are counted with the bump bullets, so the total duplicates that go is 16.</li>
+  <li><b>4 compare lines</b> - matches.</li>
+</ul>
+<p>6 + 1 + 13 + 4 is 24, which is the number the row states. Its own parenthetical (6 + 1 + 14 + 4) adds to 25, so the one-line difference is in that sentence, not in the render: the 14 counts the re-filed commit as well as the 13 removals. Nothing was trimmed to fit either number.</p>
+
+<h2>9. What is still red, and is not this repair</h2>
+<p><code>npm run verify:version-tags</code> still exits 1 with 11 findings after the pin edit. None of them is a finding this repair created, and none is in the authorised eight:</p>
+<ul>
+  <li><b>5 stale off-main pins</b> - v1.203.27, v1.203.4, v1.203.24, v1.229.2, v1.231.0. The gate read them as stale before this run started; their tags were never in this repair's scope.</li>
+  <li><b>2 missing tags</b> - v3.43.14 at <code>ae377e60ca</code> and v3.43.58 at <code>c09c8fb23d</code>, numbers main released after the eight were chosen. A tag write for them is a decision nobody made.</li>
+  <li><b>4 off-main tags</b> - v2.22.3, v3.2.1, v3.35.1, v3.41.4, each held by a branch rather than cut from main. They did not block the render, which only judges releases it writes (<code>tools/changelog.mjs:507-513</code>), and the gate's own advice for them is a delete or a re-point that only a reader can authorise.</li>
+</ul>
+<p>Those are listed here rather than fixed: the reader authorised eight tag writes, not eleven, and a repair that widened itself is the one thing this row's instructions rule out.</p>
+
+<h2>10. The landing</h2>
+<p>Pull request <b>#1552</b>. The work is one branch, <code>20261222_2324_KEY-741984_changelogPurge</code> based on <code>c4ffdca3</code>, touching <code>CHANGELOG.md</code>, <code>tools/version-tags-pins.json</code> and this page. It lands through <code>npm run land:pr -- 1552</code> as the signed-in user, which merges the pull request, renders the changelog forward at the merged tip and moves the release tag the landing owns. The row closes only on the MERGED read-back with these paths on origin/main; that read-back is recorded in the row's final message rather than edited into this page, because a page is frozen at the render it measured.</p>
+<p class="small">Report for agent-worktree-gui row 1454, 2026-12-23. Sources: the render's own output on this tree, <code>git rev-parse</code>, <code>git ls-remote origin</code> and <code>git merge-base --is-ancestor</code> for the eight tags, <code>npm run verify:version-tags --ref origin/main</code> before and after each edit, and a line-by-line comparison of <code>CHANGELOG.md</code> at <code>c4ffdca3</code> with the rendered file.</p>
+</main>
+</body>
+</html>
