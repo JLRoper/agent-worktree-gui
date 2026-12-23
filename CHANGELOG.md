@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.95 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.96 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1351 releases from v0.1.0 (2026-10-20) to v3.43.95 (2026-12-22), 4674 commits listed between the tags. The landing's own version bump
+1352 releases from v0.1.0 (2026-10-20) to v3.43.96 (2026-12-22), 4677 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.96 — 2026-12-22 · 3 commits
+
+[`08dd460`](https://github.com/JLRoper/agent-worktree-gui/commit/08dd4604760e9cbc5442738d740370c386a073e6) · [compare v3.43.95...v3.43.96](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.95...v3.43.96)
+
+### Fixed
+
+- fix(console): floor and cap the reasoning rows' side margin, and settle what the number means (row 1461) ([`c2be703`](https://github.com/JLRoper/agent-worktree-gui/commit/c2be7034f611d987b52443e6dd769aa62d3e4d86))
+
+### Docs & tests
+
+- docs: render the changelog - 1351 releases ([`a3893cc`](https://github.com/JLRoper/agent-worktree-gui/commit/a3893cc49dd66a7197f2865d83ba4f0c6d33626a))
+- docs: the reasoning row's side margin, measured on the page at two console widths (row 1461) ([`ee8db15`](https://github.com/JLRoper/agent-worktree-gui/commit/ee8db15c8777baa360f305d439192cc71ca031ff))
 
 ## v3.43.95 — 2026-12-22 · 2 commits
 
