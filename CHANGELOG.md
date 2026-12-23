@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.93 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.94 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1349 releases from v0.1.0 (2026-10-20) to v3.43.93 (2026-12-22), 4667 commits listed between the tags. The landing's own version bump
+1350 releases from v0.1.0 (2026-10-20) to v3.43.94 (2026-12-22), 4672 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.94 — 2026-12-22 · 5 commits
+
+[`c5f9a43`](https://github.com/JLRoper/agent-worktree-gui/commit/c5f9a43a2de77bb53be291dbd3e4c66cbfab19da) · [compare v3.43.93...v3.43.94](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.93...v3.43.94)
+
+### Fixed
+
+- fix(changelog): the landing's own version bump is the version line, not an entry (row 1451) ([`7db1bc7`](https://github.com/JLRoper/agent-worktree-gui/commit/7db1bc7c9d87451935c05976e43bfbb23e7ec439))
+- fix(changelog): a bump that carries a file is an entry, not the version line (row 1451) ([`a5d38fb`](https://github.com/JLRoper/agent-worktree-gui/commit/a5d38fbdb7f61a290c501fe3877657799661bb0d))
+
+### Docs & tests
+
+- docs: render the changelog - 1349 releases ([`a3251a5`](https://github.com/JLRoper/agent-worktree-gui/commit/a3251a5df252272e8ff7f1d37c748d8864e3c13b))
+- docs(row 1451): the report names the 865 bump bullets, the two renders of the last eight releases and the 3 bump-only releases ([`17adcdf`](https://github.com/JLRoper/agent-worktree-gui/commit/17adcdfb3256feb2b116d1badcd408f5021a4520))
+- docs(row 1451): the report names the rebase onto v3.43.93, so its counts say which base they measured ([`93bb0a1`](https://github.com/JLRoper/agent-worktree-gui/commit/93bb0a16b25b292dca524953dc856b32b8992f77))
 
 ## v3.43.93 — 2026-12-22 · 4 commits
 
