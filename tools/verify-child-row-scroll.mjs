@@ -108,7 +108,13 @@ function buildFixture(root) {
   if (existsSync(marker)) {
     try {
       const saved = JSON.parse(readFileSync(marker, "utf8"));
-      if (saved.groups === GROUPS && saved.kids === KIDS && saved.flat === FLAT && existsSync(saved.repos)) return { ...saved, built: false };
+      // THE MARKER MUST CARRY THE CUT BOOK (queue row 1486). A marker written by the first version of this file held
+      // only the paths, so a second run reused the repositories and then wrote `undefined` as the book the panel reads
+      // at boot - the fixture arm crashed before its first case, which made the red-then-green pair that this row needs
+      // impossible to run twice. A marker without the book is a stale marker: rebuild it.
+      if (saved.groups === GROUPS && saved.kids === KIDS && saved.flat === FLAT && saved.book && saved.withKids && existsSync(saved.repos)) {
+        return { ...saved, built: false };
+      }
     } catch {
       /* rebuild */
     }
@@ -148,7 +154,7 @@ function buildFixture(root) {
     git(flat, ["worktree", "add", "-q", "-b", b, path.join(flat, ".worktrees", b), "HEAD"]);
   }
   const out = { groups: GROUPS, kids: KIDS, flat: FLAT, repos, withKids, flatRepo: flat, book, rows: { with: GROUPS * (KIDS + 1) + 1, without: FLAT + 1 }, built: true, buildMs: Date.now() - started, builtAt: new Date().toISOString() };
-  writeFileSync(marker, JSON.stringify({ groups: GROUPS, kids: KIDS, flat: FLAT, repos, withKids, flatRepo: flat, rows: out.rows, builtAt: out.builtAt }), "utf8");
+  writeFileSync(marker, JSON.stringify({ groups: GROUPS, kids: KIDS, flat: FLAT, repos, withKids, flatRepo: flat, rows: out.rows, builtAt: out.builtAt, book }), "utf8");
   return out;
 }
 
