@@ -418,6 +418,12 @@ async function runCase(page, { arm, project, label, fold = false }) {
   // ONE table in the document: every other project folded, the chart's top N off, so the scroll this case drives is
   // this table's own span and nothing else competes for the height.
   const setup = await page.evaluate(async (name) => {
+    // THE FOLD BOOK STARTS EMPTY (queue row 1487, finish). `state.foldedParents` is remembered in localStorage
+    // ("wtgui.foldedParents"), so in a run that serves both arms from one page the second arm's FOLDED case pressed an
+    // ALREADY folded group - it unfolded it (fold delta +414 px) and the case measured the opposite of what its name
+    // says. A case that claims a fold folds a group that was open.
+    if (state.foldedParents) state.foldedParents.clear();
+    try { localStorage.removeItem("wtgui.foldedParents"); } catch { /* private mode */ }
     for (const n of state.projects.keys()) if (state.expandedProjects.has(n)) toggleProject(n);
     state.settings.chartTopCount = 0;
     state.unfiledMode = false;
@@ -514,6 +520,10 @@ async function runCase(page, { arm, project, label, fold = false }) {
   await page.evaluate(() => {
     window.__frs.frames.length = 0;
     window.__frs.writes.length = 0;
+    // WHERE THE PAGE STOOD WHEN THE PASS STARTED (queue row 1487, finish). The first down request is `setup.lo`, so a
+    // step measured from that request is zero - and no compensated write on the first frame could ever be accepted.
+    // The reader's real move into the first frame is from the position the page held before it, which is this.
+    window.__frs.startY = Math.round(window.scrollY);
     window.__frs.on = true;
   });
   const settled = [];
@@ -545,9 +555,9 @@ async function runCase(page, { arm, project, label, fold = false }) {
       }
       return out;
     })();
-    return { frames: window.__frs.frames, writes: window.__frs.writes, book: e && e.heights ? e.heights.size : null, bookAt, avgH: e ? Math.round(Number(e.avgH || 0) * 100) / 100 : null };
+    return { frames: window.__frs.frames, writes: window.__frs.writes, startY: window.__frs.startY, book: e && e.heights ? e.heights.size : null, bookAt, avgH: e ? Math.round(Number(e.avgH || 0) * 100) / 100 : null };
   });
-  return { setup, step, down, up, settled, frames: run.frames, writes: run.writes, foldPress, bookEnd: run.book, bookAtEnd: run.bookAt, avgEnd: run.avgH };
+  return { setup, step, down, up, settled, frames: run.frames, writes: run.writes, startY: run.startY, foldPress, bookEnd: run.book, bookAtEnd: run.bookAt, avgEnd: run.avgH };
 }
 
 // The per-case verdict. Every number here is read from the case's own frames.
@@ -597,7 +607,12 @@ function judge(c, label) {
     const prevAt = i > 0 && Number.isFinite(rows[i - 1].at) ? rows[i - 1].at - 2 : 0;
     const attributed = (c.writes || []).some((w) => /compensateAnchor/.test(String(w.st || "")) && Number(w.at) >= prevAt && Number(w.at) <= Number(r.at) + 2);
     const held = Boolean(r.anchor && r.anchor.inMain && !r.anchor.inRail && Math.abs(Number(r.anchor.top) - Number(r.anchor.base)) <= 1);
-    const stepFrom = i > 0 ? Number(rows[i - 1].y) : Number(c.setup && c.setup.lo);
+    // THE STEP IS THE MOVE THE READER MADE, INCLUDING THE FIRST ONE (queue row 1487, finish). `setup.lo` IS the first
+    // down request, so a step measured from it is zero and no compensated write on that frame can ever be accepted:
+    // the ai-development-factory case's one 4 px hold was refused by that arithmetic alone. The first down frame steps
+    // from the position the page held when the pass started (`startY`); every later frame steps from the previous
+    // settled position, and the first up frame from the last down one. The pin bound below is unchanged.
+    const stepFrom = i > 0 && rows[i - 1].phase === r.phase ? Number(rows[i - 1].y) : Number(r.phase === "down" ? c.startY : rows[i - 1] && rows[i - 1].y);
     const step = Number.isFinite(stepFrom) ? Math.abs(r.want - stepFrom) : 0;
     const smallerThanStep = step >= 3 ? Math.abs(d) <= step - 3 : false;
     if (attributed && held && smallerThanStep) comps.push({ phase: r.phase, want: r.want, got: r.y, delta: d, step, anchor: r.anchor.target, top: r.anchor.top, base: r.anchor.base });

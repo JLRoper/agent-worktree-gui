@@ -793,9 +793,11 @@ function intentAnchorNode() {
 // rebuild.
 function readingAnchor() {
   if (state.anchorThread) {
-    const pinned = document.querySelector(`.job[data-thread="${CSS.escape(state.anchorThread)}"]`);
-    // A pinned thread whose only card is in the rail is not a place in the page (anchorOnPage, queue row 1487).
-    if (pinned && anchorOnPage(pinned)) return { el: pinned, pinned: true, target: { kind: "card", id: state.anchorThread } };
+    // A thread can be drawn twice - the board's card and the rail's own session card - and the rail's copy never
+    // moves with the page (anchorOnPage, queue row 1487). Ask every card, not the first in DOM order, so a pinned
+    // thread whose rail copy happens to come first still resolves to the page's card.
+    const pinned = [...document.querySelectorAll(`.job[data-thread="${CSS.escape(state.anchorThread)}"]`)].find(anchorOnPage);
+    if (pinned) return { el: pinned, pinned: true, target: { kind: "card", id: state.anchorThread } };
   }
   const intent = intentAnchorNode();
   if (intent) return { el: intent.el, pinned: false, intent: true, target: intent.target };
