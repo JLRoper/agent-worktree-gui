@@ -78,7 +78,7 @@ function projectRowFactsSig(project) {
   const parts = [String(p?.mainBranch || "")];
   for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) {
     const isObj = entry && typeof entry === "object";
-    parts.push(`T${String(isObj ? entry.branch || "" : entry || "").trim()}\u0001${String((isObj && entry.key) || "")}`);
+    parts.push(`T${String(isObj ? entry.branch || "" : entry || "").trim()}\u0001${String((isObj && entry.key) || "")}\u0001${String((isObj && entry.state) || "")}`);
   }
   for (const c of Array.isArray(p?.turnoverContainers) ? p.turnoverContainers : []) {
     const flag = (v) => (v === true ? "1" : v === false ? "0" : "-");
@@ -124,6 +124,14 @@ function inRowFacts(project, fn) {
 // Every turnover branch the project names, lowercased -> its own spelling. The list is `project.turnoverBranches`
 // (lib/project-turnover.js `turnoverBranchesOf`, merged onto the record by lib/projects.js); the old single key is read
 // once, at the config-file boundary, and arrives here as one entry of that list. The page does not read the singular.
+//
+// A NAME THE CHECK FOUND GONE IS NOT A ROW (queue row 1478). The chip counts with `turnoverEntries` (public/board-
+// scaffold.js), which drops the entries the ref check answered `absent` or `released` - a name git answers nothing for
+// cannot be cut from, so it is not a container on the chart. This function used to add every name the raw list carried,
+// so a project with 12 gone names drew 12 rows nobody could press while the chip said "1 branch, 12 gone": the count and
+// the rows were answering two different questions. They read ONE rule now, and the gone names keep their own surface -
+// the bar's folded table, with each one's tip, verdict and drop control. A `no-tree` entry STAYS: its branch resolves,
+// its children are still cut from it, and its row is the one this landing gives real actions to.
 function turnoverBranchNames(project) {
   return inRowFacts(project, (entry) => {
     if (entry.names) return entry.names;
@@ -131,12 +139,34 @@ function turnoverBranchNames(project) {
     const out = new Map();
     const add = (entry0) => {
       const name = String(entry0 && typeof entry0 === "object" ? entry0.branch || "" : entry0 || "").trim();
-      if (name && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), name);
+      const gone = entry0 && typeof entry0 === "object" && (entry0.state === "absent" || entry0.state === "released");
+      if (name && !gone && !out.has(name.toLowerCase())) out.set(name.toLowerCase(), name);
     };
     for (const e of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) add(e);
     entry.names = out;
     return out;
   });
+}
+
+// WHAT THE CHECK SAID ABOUT ONE CONTAINER: its state (`no-tree` for a released container whose branch stands, `live`,
+// `renamed`, or "" unchecked) and the release record the ledger wrote, if any. Read from the same list
+// `turnoverBranchNames` walks, so the row and the chip cannot disagree about which entries exist.
+function turnoverEntryFacts(project, branch) {
+  const p = state.projects?.get?.(project);
+  const want = String(branch || "").trim().toLowerCase();
+  if (!want) return { state: "", treeReleasedAt: "", treeReleasedSha: "", key: "" };
+  for (const entry of Array.isArray(p?.turnoverBranches) ? p.turnoverBranches : []) {
+    const name = String(entry && typeof entry === "object" ? entry.branch || "" : entry || "").trim().toLowerCase();
+    if (name !== want) continue;
+    const isObj = entry && typeof entry === "object";
+    return {
+      state: String((isObj && entry.state) || "").trim(),
+      treeReleasedAt: String((isObj && entry.treeReleasedAt) || "").trim(),
+      treeReleasedSha: String((isObj && entry.treeReleasedSha) || "").trim(),
+      key: String((isObj && entry.key) || "").trim(),
+    };
+  }
+  return { state: "", treeReleasedAt: "", treeReleasedSha: "", key: "" };
 }
 
 // The feature key a named turnover branch carries, when the project's list records one. Used by the start press, so
@@ -165,10 +195,18 @@ function isTurnoverBranchRow(row) {
 }
 
 // A turnover branch with no worktree gets a row of its own so the chart can hang its children under it. It is NOT a
-// worktree: `placeholder` says nothing may be read, renamed, locked, deleted or started IN it, and the one control it
-// carries is the press that makes it one (`btn-start-turnover`, POST /api/worktree/turnover-start).
+// worktree: `placeholder` says nothing may be read, renamed, locked, deleted or started IN it, and the two controls it
+// carries are the press that makes it one (`btn-start-turnover`, POST /api/worktree/turnover-start) and - for a
+// container whose tree was released and whose branch stands - the delete that only a PROVED SPENT branch earns
+// (`btn-del-container-branch`, POST /api/project-turnover action delete-branch).
+//
+// ITS STATE TRAVELS WITH IT (queue row 1478). `containerState` is the ledger's answer for the branch - `no-tree` for a
+// released container, `live` for an armed one, "" when the check has not run - and `treeReleasedAt`/`treeReleasedSha`
+// are the record of when its tree went. The row draws its own chip from these, so a container with no worktree can never
+// be mistaken for one that is armed and startable.
 function turnoverPlaceholderRow(project, branch) {
   const key = turnoverKeyOf(project, branch);
+  const facts = turnoverEntryFacts(project, branch);
   return {
     project,
     path: turnoverRowPath(branch),
@@ -180,6 +218,9 @@ function turnoverPlaceholderRow(project, branch) {
     placeholder: true,
     turnoverBranch: branch,
     turnoverKey: key || null,
+    containerState: facts.state || "unchecked",
+    treeReleasedAt: facts.treeReleasedAt || "",
+    treeReleasedSha: facts.treeReleasedSha || "",
     parent: null,
     parentSource: "unknown",
   };
@@ -363,6 +404,12 @@ function applyTurnoverRows(project) {
     if (standing.has(lower)) continue;
     const key = keyOf(name, turnoverRowPath(branch));
     const row = state.rows.get(key) || turnoverPlaceholderRow(name, branch);
+    // THE STATE IS RE-READ EVERY PASS: a reused row is the same node, and a container that was released (or re-attached)
+    // since it was made must not keep the chip it was born with. Nothing else on the row is rewritten.
+    const facts = turnoverEntryFacts(name, branch);
+    row.containerState = facts.state || "unchecked";
+    row.treeReleasedAt = facts.treeReleasedAt || "";
+    row.treeReleasedSha = facts.treeReleasedSha || "";
     state.rows.set(key, row);
     out.push(row);
   }
@@ -879,6 +926,38 @@ function initiativeCellHtml(row) {
   return `<td class="initiative">${chips}</td>`;
 }
 
+// ---- the container's own chip: armed, released, or never started ---------------------------------
+// A CONTAINER WITH NO WORKTREE MUST NOT READ LIVE (queue row 1478). The ledger answered "live" from the branch resolving,
+// so a released container - the panel removed its tree and the branch stood - was drawn as an armed container for ever,
+// on a row with nothing to press. The states are the row's own, read from the placeholder's facts:
+//
+//   released, no tree   the ledger wrote a release record (`treeReleasedAt`/`treeReleasedSha`): its tree went, the branch
+//                       stands, and the row offers a fresh tree and a delete once the branch is proved spent
+//   no tree yet          the branch resolves and no tree has ever stood on it: a container cut and not yet started
+//   container            the check has not run for this project (`containerState: "unchecked"`), so the row says what it
+//                       always said rather than inventing a state it did not measure
+//
+// IT IS THE VERDICT CELL, not a badge beside one: the cell answers "what is this row", and the answer for a released
+// container is that chip. The words are the reader's own from the row that reported this, `released / no tree`.
+function containerChipHtml(row) {
+  const at = String(row?.treeReleasedAt || "").trim();
+  const sha = String(row?.treeReleasedSha || "").trim().slice(0, 12);
+  const state = String(row?.containerState || "").trim();
+  const when = at ? ` at ${at}` : "";
+  const atTip = sha ? `${when ? " and" : " at"} ${sha}` : "";
+  if (at || sha) {
+    return `<span class="chip chip-no-tree" title="${esc(
+      `${row.branch} - released, no tree: the container's worktree was released${when}${atTip}, and the branch still resolves. Nothing runs here and nothing is read here. A cut from the branch is legal, its children are still drawn under it, and its press puts a fresh tree on it; the branch may be deleted only once it is proved spent - a merged pull request at its tip, 0 commits ahead of the base, or every file it touched byte-identical on the base.`,
+    )}">released, no tree</span>`;
+  }
+  if (state === "no-tree") {
+    return `<span class="chip chip-no-tree is-never-started" title="${esc(
+      `${row.branch} - no tree yet: the branch resolves and no worktree stands on it, so nothing runs here. It is a container, not a tree: its press puts the first tree on it, and its children are drawn under it while none stands there.`,
+    )}">no tree yet</span>`;
+  }
+  return `<span class="dim" title="a turnover branch drawn as its own row: children are cut from it and merge back into it, and no worktree stands on it yet">container</span>`;
+}
+
 function rowHtml(row, forceOwner = false) {
   const isOpen = rowDrawsOpen(keyOf(row.project, row.path));
   // A CONTAINER WITH NO WORKTREE. It is a chart row for a turnover BRANCH, not a tree: every control that acts on a
@@ -906,14 +985,30 @@ function rowHtml(row, forceOwner = false) {
   const badge = group
     ? `<span class="dim" title="these branches exist only on the remote: no worktree stands on one, no live run holds one and nothing in them is uncommitted. Open the fold to read each branch and its ahead count, or press delete to read what deleting them would lose - nothing is deleted from that card">orphans</span>`
     : container
-    ? `<span class="dim" title="a turnover branch drawn as its own row: children are cut from it and merge back into it, and no worktree stands on it yet">container</span>`
+    ? containerChipHtml(row)
     : verdictHtml(row);
   // The project's own checkout is not a worktree anyone may delete or rename from here: it keeps the folder's name.
   const isProjectRoot = isProjectRootRow(row);
   // The start press, in the row's own words: what it starts and what it refuses are both in the tooltip, because a
   // control that silently refuses is the same as one that does nothing.
+  //
+  // A RELEASED CONTAINER SAYS `attach` (queue row 1478): its tree was released and its branch stands, so the press starts
+  // a FRESH tree on that branch rather than opening a container for the first time. The route is the same one, because
+  // the act is the same act; only the word the reader needs differs.
+  const released = Boolean(row.treeReleasedAt || row.treeReleasedSha);
   const startTurnoverBtn = container
-    ? `<button class="btn-start-turnover" type="button" data-start-turnover="${esc(row.branch)}" data-start-project="${esc(row.project)}" data-start-key="${esc(row.turnoverKey || "")}" title="start this turnover container: put a worktree on ${esc(row.branch)} so its children can be rolled into it and reconciled. It cuts no commit and no branch, starts no agent, pushes nothing, opens no pull request and lands nothing. It refuses a branch this project does not name as a turnover branch, and it refuses when git cannot put a worktree on this one - the error says which.">start</button>`
+    ? `<button class="btn-start-turnover" type="button" data-start-turnover="${esc(row.branch)}" data-start-project="${esc(row.project)}" data-start-key="${esc(row.turnoverKey || "")}" title="${esc(`${
+        released ? `re-attach a tree to ${row.branch} - its tree was released${row.treeReleasedAt ? ` at ${row.treeReleasedAt}` : ""}${row.treeReleasedSha ? ` at ${String(row.treeReleasedSha).slice(0, 12)}` : ""} and the branch still resolves` : `start this turnover container: put a worktree on ${row.branch} so its children can be rolled into it and reconciled`
+      }. It cuts no commit and no branch, starts no agent, pushes nothing, opens no pull request and lands nothing. It refuses a branch this project does not name as a turnover branch, and it refuses when git cannot put a worktree on this one - the error says which.`)}">${released ? "attach" : "start"}</button>`
+    : "";
+  // THE DELETE A PROVED-SPENT BRANCH EARNS (queue row 1478). The press opens the row's own confirm (public/board/
+  // worktrees.js showContainerBranchConfirm), and the server refuses unless the branch is proved spent - a MERGED pull
+  // request at this tip, 0 commits ahead of the base, or every file it touched byte-identical on the base. A live branch
+  // with unlanded commits is REAL WORK: the refusal names what it measured rather than hiding the row.
+  const delBranchBtn = container
+    ? `<button class="btn-del-container-branch" type="button" data-del-container-branch="${esc(row.branch)}" data-del-container-project="${esc(row.project)}" title="${esc(
+        `delete the turnover branch ${row.branch} - refused unless it is proved spent: a merged pull request at its tip, 0 commits ahead of the base, or every file it touched byte-identical on the base. A branch with unlanded commits is real work and stays. A worktree standing on it refuses first; nothing is deleted without the confirm this press opens.`,
+      )}">delete\u2026</button>`
     : "";
   // THE GROUP'S ONE CONTROL, and the place a delete lives. The press opens the card that names what the delete would
   // lose - the ahead count, the last commit's subject and date, and whether the branch's own touched files are
@@ -1013,7 +1108,7 @@ function rowHtml(row, forceOwner = false) {
     // "reviewed" moved out. The collision side is ONE diamond button in this line - it replaced both the per-pair
     // marks and the counts chip that used to sit after them, so the width those two spent is the name's again.
     name: `<td class="name" data-copy-value="${esc(shownName)}"><div class="name-line"><span class="row-lead"></span>${container || group ? "" : `<button class="btn-row-agent" data-agent-path="${esc(row.path)}" data-agent-name="${esc(row.name)}" data-agent-project="${esc(row.project)}"
-      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(group ? `${row.name} - the container rows whose branches exist only on the remote; each one is a row behind this fold, with its branch name and its ahead count` : container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it yet; press start to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${parentGapHtml(row)}${container || group ? "" : collisionDiamondHtml(row, delKey)}${container || group ? "" : reviewRowMarkHtml(row)}${container || group ? "" : agentBadgeHtml(row)}</div></td>`,
+      title="probe every NOT-RUNNING agent in this worktree — sends 'Continue if you can, exit if you are done' to each of them (the + under the agents starts a new one)">\u25b6</button>`}<span class="row-name${onTurnoverBranch ? " is-turnover" : ""}"${onTurnoverBranch ? ' style="color:var(--blue)"' : ""} title="${esc(group ? `${row.name} - the container rows whose branches exist only on the remote; each one is a row behind this fold, with its branch name and its ahead count` : container ? `${row.branch} - one of this project's turnover branches, drawn as its own row because no worktree stands on it${released ? ` - its tree was released${row.treeReleasedAt ? ` at ${row.treeReleasedAt}` : ""}${row.treeReleasedSha ? ` at ${String(row.treeReleasedSha).slice(0, 12)}` : ""} and the branch still resolves` : ""}; press ${released ? "attach" : "start"} to make the container tree` : row.path)}">${esc(shownName)}</span>${goneMarkHtml(row)}${parentGapHtml(row)}${container || group ? "" : collisionDiamondHtml(row, delKey)}${container || group ? "" : reviewRowMarkHtml(row)}${container || group ? "" : agentBadgeHtml(row)}</div></td>`,
     // THE SECOND REVIEW CHIP, in a cell of its own (CHART_COLUMNS `reviewedExtra`). Off means the whole column is
     // absent - header, cell and colspan - so there is no empty cell to leave behind; the amber mark in the name line
     // is a different chip with its own switch. A row with no delivery draws the chart's usual dash, never a blank.
@@ -1038,7 +1133,7 @@ function rowHtml(row, forceOwner = false) {
     // cell it clipped the words the reader needs (the badge is what says ON MAIN or MERGED). Empty is the honest
     // answer for a row with no record: the column says "nothing recorded", and no letter is invented for it.
     kind: `<td class="kind">${group ? `<span class="dimmer" title="no kind is recorded for a group of branches: the members behind the fold carry their own">—</span>` : kindMarkHtml(row)}</td>`,
-    actions: `<td class="row-actions">${group ? orphanDeleteBtn : container ? startTurnoverBtn : `${renameBtn}${treeLockBtn}${isProjectRoot ? "" : `${childBtn}<button class="btn-refresh-tree" data-refresh-tree="${esc(delKey)}" type="button" title="reconcile this one worktree — re-read its git state (dirty, ahead/behind, cherry, verdict, PR), then check its TODO list against what the tree now contains (a proposal, nothing closed) and its description, re-derived only if it has gone stale; every action is journalled under the row">\u27f3</button><button class="btn-del-tree${delDirect ? " is-direct" : ""}" data-del-tree="${esc(delKey)}" title="${delDirect ? "this worktree is merged and clean — deletes it straight away, its files go to the Recycle Bin and git's record is pruned" : "remove this worktree — asks first; its files go to the Recycle Bin and git's record of it is pruned"}">✕</button>`}`}</td>`,
+    actions: `<td class="row-actions">${group ? orphanDeleteBtn : container ? `${startTurnoverBtn}${delBranchBtn}` : `${renameBtn}${treeLockBtn}${isProjectRoot ? "" : `${childBtn}<button class="btn-refresh-tree" data-refresh-tree="${esc(delKey)}" type="button" title="reconcile this one worktree — re-read its git state (dirty, ahead/behind, cherry, verdict, PR), then check its TODO list against what the tree now contains (a proposal, nothing closed) and its description, re-derived only if it has gone stale; every action is journalled under the row">\u27f3</button><button class="btn-del-tree${delDirect ? " is-direct" : ""}" data-del-tree="${esc(delKey)}" title="${delDirect ? "this worktree is merged and clean — deletes it straight away, its files go to the Recycle Bin and git's record is pruned" : "remove this worktree — asks first; its files go to the Recycle Bin and git's record of it is pruned"}">✕</button>`}`}</td>`,
   };
   // The lane is read through `typeof`: a scope without it reads as "no delivery" instead of throwing. The amber left
   // edge is part of the reviewed chip, so it goes when the chip's switch is off: a row still banded amber beside a

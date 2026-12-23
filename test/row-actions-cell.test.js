@@ -42,6 +42,9 @@ const groupCode = sliceBetween(projects, "// ---- children under their parent", 
 // The page loads project-row.js whole, so the name is there at runtime; this harness slices the template out, so it has
 // to carry that function too rather than stub it - the row's own call is what would break.
 const goneMarkCode = sliceBetween(projects, "function goneMarkHtml(row) {", "\n// The initiative column");
+// The container row's own chip (queue row 1478): the row template calls it, so this harness carries the page's function
+// rather than a stub - a stub would let the row ship whatever chip the test wrote instead of the one the page draws.
+const containerChipCode = sliceBetween(projects, "function containerChipHtml(row) {", "\nfunction rowHtml(row, forceOwner = false) {");
 
 const CHART_COLUMNS = new Function(`${columnsCode}; return CHART_COLUMNS;`)();
 
@@ -96,6 +99,7 @@ function harness({ turnoverBranches = [{ branch: TURNOVER, key: null }] } = {}) 
      ${columnsCode}
      ${groupCode}
      ${goneMarkCode}
+     ${containerChipCode}
      ${rowCode}
      return { rowHtml };`,
   )(ctx);
@@ -144,6 +148,7 @@ const stripOrder = (html) =>
     if (/data-refresh-tree/.test(tag)) return "refresh";
     if (/data-del-tree/.test(tag)) return "delete";
     if (/data-start-turnover/.test(tag)) return "start";
+    if (/data-del-container-branch/.test(tag)) return "deleteBranch";
     return "other";
   });
 
@@ -303,15 +308,18 @@ test("a locked tree's padlock offers the unlock, and the row keeps its amber nam
   assert.doesNotMatch(t.html, /color:/, "the button carries no colour of its own: the ink is the stylesheet's");
 });
 
-test("the container row still draws only its start press, and no strip controls", () => {
+test("the container row carries its two real controls and no strip controls", () => {
   const { rowHtml } = harness();
   // A turnover branch with no worktree is a CONTAINER row: `placeholder` is the server's flag (lib/scan.js).
   const html = rowHtml(rowOf({ path: "turnover:20261112_0900_WAG-1_the-turnover-branch", placeholder: true, branch: TURNOVER }));
 
-  assert.deepEqual(stripOrder(html), ["start"], "the container's one control is the press that makes its tree");
+  assert.deepEqual(stripOrder(html), ["start", "deleteBranch"], "the container's controls are the press that makes its tree and the delete only a proved-spent branch earns (queue row 1478)");
   assert.equal(buttonIn(html, "data-rename-tree"), null, "nothing may be renamed from the branch's own row");
   assert.equal(buttonIn(html, 'data-lock-scope="tree"'), null, "and nothing may be locked on it");
   assert.equal(html.includes("\u21c4"), false, "and the mark is gone from the container row too");
+  // THE UNCHECKED CONTAINER keeps the word it always had: no release record and no measured state is NOT "released".
+  assert.match(html, />container</, "a container the check has not answered for still says container");
+  assert.doesNotMatch(html, /chip-no-tree/, "and wears no no-tree chip it did not earn");
 });
 
 test("the project's own checkout keeps its padlock and never grows an ✎ or a ✕", () => {

@@ -196,12 +196,13 @@ import { artefactPaths, collectWaveEvidence, prByNumber } from "./lib/wave-evide
 import { countOperation, noteFact } from "./lib/read-profile.js";
 // A project's turnover branch: the branch its work rolls up into, named by the reader in the project settings. The
 // row shape and validation live with the module; the config write lives here; the wire shape is its own route.
-import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, releasedFields, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverListSignature, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
+import { baseRefKindLookup, baseRefKindOf, planTurnoverCut, projectTurnoverRow, releasedFields, treeReleasedFields, turnoverBranchForKey, turnoverBranchOf, turnoverBranchesOf, turnoverKeyFrom, turnoverKeyOwner, turnoverListSignature, turnoverLookup, turnoverPolicyOf, validateBaseRefKind, validateTurnoverBranch, validateTurnoverBranches, TURNOVER_POLICIES } from "./lib/project-turnover.js";
 import { containerFactsFrom, orphanTurnoverEntries, pruneProjectTurnover, readContainerLosses, readTurnoverRefs } from "./lib/turnover-prune.js";
 // THE TURNOVER THE BOARD SHOWS IS CHECKED, NOT REMEMBERED (queue row 1217): resolve each named branch (or its recorded
 // tip) before presenting it, report a vanished one as absent with its sha and reason, follow a renamed one. The tip book
 // is the persisted half git cannot answer for a deleted ref.
-import { reflogRename, resolveTurnoverRefs, shortSha, turnoverAbsenceLine, turnoverReleaseLine, turnoverView } from "./lib/turnover-ref.js";
+import { deleteTurnoverBranch } from "./lib/turnover-branch-delete.js";
+import { reflogRename, resolveTurnoverRefs, shortSha, turnoverAbsenceLine, turnoverNoTreeLine, turnoverReleaseLine, turnoverView, withTreeReleaseRecords } from "./lib/turnover-ref.js";
 import { releaseStamps as releaseStampsFor, withReleaseStamps } from "./lib/turnover-release.js";
 // THE RETIREMENT PLAN (queue row 1465): a pure module that takes the list, the ref answer, the proofs and the clock and
 // answers which names have PROVED they landed and may leave the record. Not the absence of a branch, ever.
@@ -3411,9 +3412,12 @@ async function setProjectTurnover(name, value, { by = "reader", baseRefKind = un
   if (Array.isArray(entries) && existing) {
     const stored = new Map(turnoverBranchesOf(existing).map((row) => [String(row.branch).toLowerCase(), row]));
     entries = entries.map((row) => {
-      if (row.releasedAt || row.releasedPr) return row;
       const prior = stored.get(String(row.branch).toLowerCase());
-      return prior && (prior.releasedAt || prior.releasedPr) ? { ...row, ...releasedFields(prior) } : row;
+      const keepRelease = !row.releasedAt && !row.releasedPr && prior && (prior.releasedAt || prior.releasedPr) ? releasedFields(prior) : {};
+      // ...and the TREE-release record on the same rule (queue row 1478): a save from a page that never heard of it must
+      // not turn a released container back into one that was never started.
+      const keepTree = !row.treeReleasedAt && !row.treeReleasedSha && prior && (prior.treeReleasedAt || prior.treeReleasedSha) ? treeReleasedFields(prior) : {};
+      return Object.keys(keepRelease).length || Object.keys(keepTree).length ? { ...row, ...keepRelease, ...keepTree } : row;
     });
   }
   const entry = projectTurnoverRow(existing, name, entries, askedKind, { policy });
@@ -3615,7 +3619,19 @@ async function turnoverRefsFor(project, { maxAgeMs = TURNOVER_REF_CACHE_MS } = {
   const now = Date.now();
   const cached = turnoverRefReads.get(name);
   if (cached && cached.path === path && now - cached.at < maxAgeMs) return cached.out;
-  const out = await readTurnoverRefs(project, { git: gitIn });
+  const read = await readTurnoverRefs(project, { git: gitIn });
+  // WHICH BRANCHES HAVE A WORKTREE (queue row 1478). A resolving name is a branch; a CONTAINER is a branch with a tree.
+  // The ledger used to answer "live" from the ref list alone, so a released container - its tree removed, its branch
+  // left standing - read live for ever on a row with nothing to press. This is the fact that separates the two, read
+  // from git's own registry in one process per project (cached with the refs, so the check and the prune share it).
+  // A read that fails attaches NOTHING (`trees: null`): the resolver then answers every resolving entry `live`, which
+  // is the old answer and never a false "released".
+  let trees = null;
+  if (read && read.ok === true) {
+    const listed = await worktreeList(path).catch(() => null);
+    if (Array.isArray(listed)) trees = listed.map((w) => String(w?.branch || "").trim()).filter(Boolean);
+  }
+  const out = { ...read, trees };
   turnoverRefReads.set(name, { at: now, path, out });
   return out;
 }
@@ -3697,9 +3713,10 @@ function turnoverDependantsFor(project) {
 // THE CHECK ITSELF: what every turnover entry the project names resolves to RIGHT NOW, stamped onto the board record
 // where `/api/state` reads it (`project.turnoverRef`) and where `jobs.turnoverBranchFor` asks before a cut.
 //
-// The stamp is `{ checkedAt, byBranch: { <lower configured name>: { state, branch, sha, at, reason } }, absent,
-// renamed }`, the resolver's own answer. `byBranch` is keyed by the name the LIST carries, so the presentation can
-// annotate each raw entry without a second git read; a renamed entry is keyed under both its old and its new name.
+// The stamp is `{ checkedAt, byBranch: { <lower configured name>: { state, branch, sha, at, tree, ... } }, absent,
+// released, noTree, renamed }`, the resolver's own answer. `byBranch` is keyed by the name the LIST carries, so the
+// presentation can annotate each raw entry without a second git read; a renamed entry is keyed under both its old and its
+// new name. `noTree` holds the containers whose branch resolves with NO worktree standing on it (queue row 1478).
 //
 // A RENAME IS FOLLOWED IN THE REGISTRY TOO: the entry is rewritten to the branch that now holds the recorded commit, so
 // the settings row and the next cut read the live name without depending on this stamp. That is a config write, not a
@@ -3743,6 +3760,7 @@ async function checkTurnoverRefs(project) {
     shas: refs.shas,
     tips,
     confirmed,
+    trees: refs.trees,
     at,
   });
   // THE TIP IS RECORDED BEFORE THE RENAME WRITE: the book is what a LATER read needs to follow the same branch again if
@@ -3781,7 +3799,22 @@ async function checkTurnoverRefs(project) {
   // pass that does none of the three writes nothing at all. Every other field on an entry is carried through untouched.
   const renamedTo = new Map(resolution.renamed.map((row) => [String(row.from).toLowerCase(), String(row.to)]));
   const marked = withReleaseStamps({ entries, stamps: releaseStamps });
-  const stampedList = marked.entries.map((entry) => {
+  // A CONTAINER'S TREE LEFT AND ITS BRANCH STOOD (queue row 1478). The state is what the resolver just measured, and this
+  // is the RECORD of how the name got there: an entry the previous stamp said was `live` - a worktree stood on it - and
+  // that this read finds with no worktree is a released container, so its tip and the instant are written onto the entry
+  // (`treeReleasedAt`/`treeReleasedSha`). The transition test is what keeps the record honest: a container that has never
+  // had a tree gets no record (its row says "never started"), and an entry whose stamp was lost is not claimed as a
+  // release this panel never saw.
+  const priorState = (name) => String(prior?.byBranch?.[String(name || "").toLowerCase()]?.state || "");
+  const treeTransitions = [];
+  for (const row of resolution.noTree) {
+    const name = String(row?.branch ?? "").trim().toLowerCase();
+    if (!name) continue;
+    if (priorState(name) !== "live") continue;
+    treeTransitions.push({ branch: row.branch, sha: row.sha || "", at });
+  }
+  const treeMarked = withTreeReleaseRecords({ entries: marked.entries, records: treeTransitions });
+  const stampedList = treeMarked.entries.map((entry) => {
     const to = renamedTo.get(String(entry.branch).toLowerCase());
     return to ? { ...entry, branch: to } : entry;
   });
@@ -3809,15 +3842,17 @@ async function checkTurnoverRefs(project) {
   const next = withoutTurnoverBranches(stampedList, plan.retired.map((row) => row.branch));
   let renamedWritten = 0;
   let retiredWritten = 0;
-  if (resolution.renamed.length || marked.applied || plan.retired.length) {
+  let treeWritten = 0;
+  if (resolution.renamed.length || marked.applied || treeMarked.applied || plan.retired.length) {
     const written = await setProjectTurnover(name, next, {
-      by: "the panel (the turnover branch was renamed, released or retired)",
+      by: "the panel (the turnover branch was renamed, released or retired, or its container's tree was released)",
       // THE GUARD: the list this plan was made from, so a reader's save that landed mid-pass is not overwritten.
       expect: turnoverListSignature(entries),
     });
     if (written && written.ok) {
       renamedWritten = resolution.renamed.length;
       retiredWritten = plan.retired.length;
+      treeWritten = treeMarked.applied;
     } else {
       log(`turnover ref: ${name}: could not write the ref answer (${String(written?.error || "the write did not answer ok")})`);
     }
@@ -3827,6 +3862,10 @@ async function checkTurnoverRefs(project) {
     byBranch: resolution.byBranch,
     absent: resolution.absent,
     released: resolution.released,
+    // THE CONTAINERS WITH NO WORKTREE, written rather than inferred (queue row 1478): each one's tip, the instant the
+    // panel answered it, and the release record the entry carries. The board reads this to draw a no-tree container's
+    // own chip and its own words; `released` above stays what it always was - a branch that LANDED.
+    noTree: resolution.noTree,
     renamed: resolution.renamed,
     // WHAT THE PLAN DID, for the wire, the report and the next pass's transition test. Bounded: only the names this pass
     // retired, which is empty in the steady state.
@@ -3842,6 +3881,9 @@ async function checkTurnoverRefs(project) {
   const before = (branch) => prior?.byBranch?.[String(branch).toLowerCase()]?.state || null;
   for (const row of resolution.renamed) {
     if (renamedWritten) log(`turnover ref: ${name}: ${row.from} was renamed - following it to ${row.to} (recorded tip ${shortSha(row.sha)})`);
+  }
+  for (const row of treeTransitions) {
+    if (treeWritten) log(`turnover ref: ${name}: ${turnoverNoTreeLine({ ...row, treeReleasedAt: row.at, treeReleasedSha: row.sha })}`);
   }
   for (const row of releaseStamps) {
     if (before(row.branch) !== "released") log(`turnover ref: ${name}: ${turnoverReleaseLine(row)}`);
@@ -3884,6 +3926,8 @@ async function checkTurnoverRefs(project) {
     stamp,
     absent: resolution.absent,
     released: resolution.released,
+    noTree: resolution.noTree,
+    treeReleased: treeTransitions,
     notStamped,
     stamps: releaseStamps,
     renamed: resolution.renamed,
@@ -3891,6 +3935,65 @@ async function checkTurnoverRefs(project) {
     retired: plan.retired,
     waiting: plan.waiting,
   };
+}
+
+// THE ONE ACT A NO-TREE CONTAINER'S ROW OFFERS THAT CHANGES A REF (queue row 1478): delete its branch, and only when the
+// branch is PROVED spent. The gate is lib/turnover-branch-delete.js; this is the wiring - the project record, the
+// worktrees standing on the branch (git's own list, never a row's word), the panel's pull-request index, and the one
+// writer that owns config.json, the registry and the store patch. A refusal is handed back verbatim: the row's banner
+// prints the proof it measured or the reason it could not.
+//
+// THE REGISTRY WRITE COMES AFTER THE REF IS GONE. A failed `git branch -D` leaves the entry in place and says so, because
+// a registry that forgot a branch git still holds is the shape of a name nobody can find again. The entry is dropped by
+// name (a delete is the reader's explicit act, not the absence rule's inference), the tip book keeps its record, and the
+// ref check runs once more so the chip and the rows move on the same press.
+async function deleteTurnoverBranchFor({ project = "", branch = "", by = "the turnover row" } = {}) {
+  const wanted = String(branch || "").trim();
+  const found = (registry.projects || []).find((p) => p && p.name === project) || null;
+  if (!found) return { ok: false, gate: "project", error: `unknown project: ${project}` };
+  const entries = turnoverBranchesOf(found);
+  const entry = entries.find((e) => String(e.branch || "").trim().toLowerCase() === wanted.toLowerCase()) || null;
+  if (!entry) {
+    return {
+      ok: false,
+      gate: "branch",
+      error: `${wanted} is not one of ${project}'s turnover branches - only a container's own branch is deleted from its row`,
+    };
+  }
+  const standing = (await worktreeList(found.path).catch(() => []))
+    .filter((w) => String(w?.branch || "").trim().toLowerCase() === wanted.toLowerCase())
+    .map((w) => String(w?.path || "").trim())
+    .filter(Boolean);
+  const prRead = await mergedPrRecordsFor(found);
+  const out = await deleteTurnoverBranch({
+    project: found,
+    branch: entry.branch,
+    git: gitIn,
+    prs: prRead.ok ? prRead.prs : [],
+    trees: standing,
+    log: (line) => log(`turnover delete: ${line}`),
+  });
+  if (!out.ok) {
+    // A pull-request read that FAILED is part of the sentence: "no merged pull request names it" is true of the data
+    // this pass held, and the reader has to know that tier was unavailable rather than empty.
+    const why = prRead.ok ? out.error : `${out.error}; and the pull-request list could not be read (${prRead.why})`;
+    return { ...out, error: why };
+  }
+  const kept = entries.filter((e) => String(e.branch || "").trim().toLowerCase() !== wanted.toLowerCase());
+  const written = await setProjectTurnover(project, kept, { by: `the turnover row (${by})` });
+  if (written && written.error) {
+    return { ...out, ok: false, gate: "registry", error: `${entry.branch} was deleted, but the registry could not be written - ${written.error}` };
+  }
+  const line = `turnover registry: deleted ${entry.branch} of ${project} - ${out.proof?.why || "proved spent"}${entry.key ? ` (key ${entry.key})` : ""}`;
+  log(line);
+  try {
+    if (assistant && typeof assistant.journalAdd === "function") assistant.journalAdd("turnover-delete", null, line);
+  } catch {
+    /* a journal that cannot be written is not a reason to keep a spent branch in the list */
+  }
+  // The next read draws the truth from git; this makes the press visible at once rather than one pass later.
+  await checkTurnoverRefs(found).catch(() => null);
+  return { ...out, registryDropped: true, kept: kept.length };
 }
 
 async function pruneTurnoverForProject(project) {
@@ -4674,7 +4777,7 @@ const PREFIX_MOUNTS = [
   },
   // The turnover prefix (routes/project-turnover.js): the branch a project's work rolls up into, drawn in the project
   // settings and read by every cut. Same writer, same transport, its own path.
-  { prefix: TURNOVER_PATH, handles: createProjectTurnoverRoutes({ getConfig: () => config, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites, log }) },
+  { prefix: TURNOVER_PATH, handles: createProjectTurnoverRoutes({ getConfig: () => config, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites, deleteBranch: deleteTurnoverBranchFor, log }) },
   // The collision prefix (routes/collisions.js): every pair the panel knows about with its evidence, the reader's
   // "bring this to me", and the ruling that both assistants are told about. The book, the sweep and the queue write
   // are this file's, so the handler is resolved per request (see `collisionsHandle` above).

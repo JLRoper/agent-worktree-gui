@@ -323,9 +323,63 @@ function showWorktreeConfirm(key) {
   markUnder(confirm, key);
 }
 
-// The scanner runs on its own clock, so the board only knows a worktree is gone once a pass has been
-// round it. Waiting for the counter to move is what stops a row reappearing from a pass that began
-// before the delete.
+// THE CONTAINER'S DELETE, ASKED BEFORE IT IS ATTEMPTED (queue row 1478). A container row whose branch stands and whose
+// tree was released carries one control that can lose a ref, so it opens this card first: the card says what the server
+// will prove (a merged pull request at the tip, 0 commits ahead of the base, or every file it touched byte-identical on
+// the base) and that a branch with unlanded commits is refused and stays. Nothing is deleted from this card; the Delete
+// button is the press that asks the route, and the route's own refusal is what the banner prints.
+function showContainerBranchConfirm(branch, project) {
+  const name = String(branch || "").trim();
+  const proj = String(project || "").trim();
+  if (!name || !proj) return;
+  const key = keyOf(proj, turnoverRowPath(name));
+  for (const el of document.querySelectorAll("tr.row-confirm")) el.remove();
+  state.confirmEls?.clear?.();
+  const rowEl = document.querySelector(`tr.row[data-key="${CSS.escape(key)}"]`);
+  const row = state.rows.get(key);
+  if (!rowEl || !row) return;
+  const card = document.createElement("tr");
+  card.className = "row-confirm row-branch-confirm";
+  card.dataset.confirmRow = key;
+  card.innerHTML = `<td colspan="${wtColspan()}">
+      <div class="row-confirm-cell">
+        <span class="rc-msg"><span class="dimmer">Delete the turnover branch</span> <b class="mono">${esc(name)}</b> <span class="dimmer">of</span> <b>${esc(proj)}</b><span class="dimmer">? It is refused unless the branch is PROVED spent: a merged pull request at its tip, 0 commits ahead of the base, or every file it touched byte-identical on the base. A branch with unlanded commits is real work - it is refused, named, and kept. Nothing is deleted until the server has measured that proof.</span></span>
+        <span class="rc-actions"><button class="btn-del-no" type="button" data-del-branch-no="${esc(key)}">Cancel</button><button class="btn-del-yes" type="button" data-del-branch-yes="${esc(name)}" data-del-branch-project="${esc(proj)}">Delete branch</button></span>
+      </div>
+    </td>`;
+  state.confirmEls.set(key, card);
+  rowEl.after(card);
+  if (typeof markUnder === "function") markUnder(card, key);
+}
+
+// The press behind that card. The route answers with the proof it measured or the reason it refused, and the banner says
+// which - a refusal is information here, not a failure the reader has to decode from a status code.
+async function deleteContainerBranch(button) {
+  const branch = button?.dataset?.delBranchYes || "";
+  const project = button?.dataset?.delBranchProject || "";
+  if (!branch || !project) return;
+  button.disabled = true;
+  try {
+    const res = await apiFetch("/api/project-turnover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project, branch, action: "delete-branch", by: "the turnover row" }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.ok === false) {
+      showBanner(`${project}: ${branch} kept - ${body.error || `HTTP ${res.status}`}`);
+      return;
+    }
+    showBanner(`${project}: deleted ${branch} - proved spent: ${body.detail || body.proof?.why || "the proof answered"}`);
+  } catch (e) {
+    showBanner(`${project}: delete of ${branch} failed - ${String((e && e.message) || e)}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// The scanner runs on its own clock, so the board only knows a worktree is gone once a pass has been round it. Waiting
+// for the counter to move is what stops a row reappearing from a pass that began before the delete.
 async function scanTick() {
   try {
     const s = await apiFetch("/api/stats").then((r) => r.json());

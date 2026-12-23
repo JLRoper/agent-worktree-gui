@@ -728,6 +728,30 @@ tr.row:hover .btn-child-tree { opacity: 1; }
 }
 .btn-start-turnover:hover { background: #16211d; border-color: #2f4a3f; color: #8fe0bd; opacity: 1; }
 .btn-start-turnover:disabled { cursor: progress; opacity: .5; }
+/* THE CONTAINER'S DELETE (queue row 1478): the branch of a released container, refused unless it is proved spent. It is
+   drawn in the row's own small control shape and never in the delete's red - the gate answers first, and a press on a
+   live branch with unlanded commits loses nothing. */
+.btn-del-container-branch {
+  margin-left: 4px;
+  border: 1px solid var(--line);
+  background: #15181e;
+  color: var(--dimmer);
+  border-radius: 4px;
+  font: 10.5px/1.4 var(--mono);
+  padding: 0 5px;
+  cursor: pointer;
+}
+.btn-del-container-branch:hover { background: #221518; border-color: #5c2a30; color: #e08a8a; }
+.btn-del-container-branch:disabled { cursor: progress; opacity: .5; }
+/* THE NO-TREE CHIP (queue row 1478): a container whose branch resolves and whose worktree does not exist. Muted on
+   purpose - it is a state, not a warning: "released, no tree" is the shipped fact, `is-never-started` the container that
+   was cut and never given one. Neither wears the live violet an armed row wears. */
+.chip.chip-no-tree {
+  color: #c9b98a;
+  border-color: #4a4230;
+  background: #1a1813;
+}
+.chip.chip-no-tree.is-never-started { color: var(--dimmer); border-color: var(--line); background: #15181e; }
 /* THE ∅ MARK: the row attaches nowhere, and its tooltip carries the cut book's own reason. Amber is the panel's
    "look at this" ink; it is deliberately neither the review's ▣ nor the delete's red - it is a fact about the picture. */
 .parent-gap {

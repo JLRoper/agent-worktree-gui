@@ -97,7 +97,7 @@ export function turnoverOut(registry, project = null) {
   };
 }
 
-export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites = null, log = null } = {}) {
+export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTurnover, sendJson, readBody, authorised, remoteWrites = null, deleteBranch = null, log = null } = {}) {
   // Every seam is named on the way in: a missing one is a boot-time error rather than a 500 on the first press, and
   // the message names the half the composition root forgot.
   if (typeof getConfig !== "function") throw new Error("createProjectTurnoverRoutes needs getConfig from the composition root");
@@ -147,6 +147,38 @@ export function createProjectTurnoverRoutes({ getConfig, registry, setProjectTur
       const found = registry.projects.find((p) => p.name === project) || null;
       if (!found) {
         sendJson(res, 404, { ...turnoverOut(registry, project), error: `unknown project: ${project} - a turnover branch belongs to a project on this board` });
+        return true;
+      }
+      // DELETING A CONTAINER'S BRANCH (queue row 1478). This is not a save: it is the act a no-tree container's row
+      // offers, and the composition root's `deleteBranch` owns the gate (lib/turnover-branch-delete.js: the branch must
+      // be PROVED spent, its worktree must be gone, and the registry write is the one writer). The route validates the
+      // request shape and hands back the answer verbatim, refusals included, so the row's banner prints the proof or the
+      // reason rather than a status code.
+      if (String(payload.action || "").trim().toLowerCase() === "delete-branch") {
+        const branch = String(payload.branch || "").trim();
+        if (!branch) {
+          sendJson(res, 400, { ok: false, error: "action delete-branch needs `branch`: the turnover branch to delete" });
+          return true;
+        }
+        if (typeof deleteBranch !== "function") {
+          sendJson(res, 501, {
+            ok: false,
+            error: "this panel has no branch deleter wired - the composition root must hand the turnover routes `deleteBranch` (lib/turnover-branch-delete.js)",
+          });
+          return true;
+        }
+        const answer = await deleteBranch({ project, branch, by: String(payload.by || "").trim() || "the turnover row" });
+        const ok = Boolean(answer && answer.ok);
+        say(
+          ok
+            ? `turnover: deleted ${branch} of ${project} - ${answer.detail || answer.proof?.why || "proved spent"}`
+            : `turnover: refused to delete ${branch} of ${project} - ${String((answer && (answer.error || answer.detail)) || "the delete did not answer")}`,
+        );
+        sendJson(res, ok ? 200 : 409, {
+          ...(answer && typeof answer === "object" ? answer : { ok: false, error: "the delete did not answer" }),
+          ...turnoverOut(registry, project),
+          ok,
+        });
         return true;
       }
       const hasList = payload.turnoverBranches !== undefined;
