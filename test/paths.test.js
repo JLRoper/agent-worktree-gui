@@ -35,8 +35,10 @@ import {
   SCRATCH_MARKER,
   scratchLine,
   scratchProblem,
+  scratchRunDir,
   sizeOf,
   statePaths,
+  sweepRunScratch,
   STATE_DIR_NAMES,
   STATE_FILE_NAMES,
   walkSize,
@@ -90,6 +92,130 @@ test("a ~ path in the config or the environment is expanded, not resolved into a
   assert.equal(expandHome("~", home), home);
   const got = resolveDirs({ config: {}, env: { WAG_HOME: "~/mine" }, home, tmpdir: home });
   assert.equal(got.dataDir, path.join(home, "mine"));
+});
+
+// ---- the cache root, and the per-run folder's lifetime (queue row 1453) ------------------------------------------
+// Two lifetimes, and each one is a different question about a path: where does a cache that must SURVIVE live, and when
+// does a run's own folder STOP existing. Both are answered by lib/paths.js so nothing else has to guess.
+test("the cache root resolves like the state directory and never under the throwaway tmpdir", () => {
+  const home = path.join("C:", "Users", "someone");
+  const scratchRoot = path.join(home, "AppData", "Local", "Temp");
+  const envCache = path.join(home, "cache-from-env");
+  const configCache = path.join(home, "cache-from-config");
+
+  const plain = resolveDirs({ config: {}, env: {}, home, tmpdir: scratchRoot });
+  assert.equal(plain.cacheDir, path.join(home, ".wag", "cache"), "under the data directory, not under the OS temp dir");
+  assert.equal(plain.cacheSource, "default");
+  assert.equal(plain.cacheDir.startsWith(scratchRoot), false, "a disk cleaner can empty the temp folder; a warm start must survive it");
+
+  const fromEnv = resolveDirs({ config: {}, env: { WAG_CACHE: envCache }, home, tmpdir: scratchRoot });
+  assert.deepEqual([fromEnv.cacheDir, fromEnv.cacheSource], [path.resolve(envCache), "env"]);
+
+  const fromConfig = resolveDirs({ config: { cacheDir: configCache }, env: { WAG_CACHE: envCache }, home, tmpdir: scratchRoot });
+  assert.deepEqual([fromConfig.cacheDir, fromConfig.cacheSource], [path.resolve(configCache), "config"], "the config wins over the environment, as it does for dataDir");
+});
+
+test("a second instance keeps its cache inside its own folder, and statePaths derives the two warm-start files from it", () => {
+  const cfgDir = path.join(os.tmpdir(), "wtgui-sandbox-config");
+  const readersCache = path.join(cfgDir, "the-readers-cache");
+  const got = resolveDirs({ config: {}, env: { WAG_CACHE: readersCache }, home: cfgDir, tmpdir: cfgDir, configSource: "PANEL_CONFIG", configDir: cfgDir });
+  assert.equal(got.cacheDir, path.join(cfgDir, "logs", "cache"));
+  assert.equal(got.cacheSource, "PANEL_CONFIG");
+
+  const p = statePaths({ dataDir: got.dataDir, dataLayout: got.dataLayout, cacheDir: got.cacheDir });
+  assert.equal(p.treeCacheFile, path.join(got.cacheDir, "tree-cache.json"));
+  assert.equal(p.snapshotCacheFile, path.join(got.cacheDir, "snapshot-cache.json"));
+  assert.notEqual(path.dirname(p.snapshotCacheFile), p.stateDir, "the snapshot is a cache, so it is NOT written beside the job store");
+});
+
+test("a settled run's folder is removed WITH whatever token file a worker left in it", async () => {
+  const root = tmp();
+  try {
+    const scratch = path.join(root, "wag");
+    mkdirSync(scratch, { recursive: true });
+    writeFileSync(path.join(scratch, ".wag-scratch"), "", "utf8");
+    const run = path.join(scratch, "ab12cd34");
+    mkdirSync(path.join(run, "shots"), { recursive: true });
+    // The finding this row was filed for, in the shape it was measured in: one line, a bearer header, no other content.
+    writeFileSync(path.join(run, "curlrc.txt"), 'header = "Authorization: Bearer not-a-real-key"\n', "utf8");
+    writeFileSync(path.join(run, "shots", "top.png"), "png", "utf8");
+
+    const out = await sweepRunScratch({ scratchDir: scratch, id: "ab12cd34", jobs: [], tmpdir: root });
+    assert.equal(out.ok, true);
+    assert.equal(out.removed, true);
+    assert.equal(existsSync(run), false, "the run's folder went with the run");
+    assert.equal(existsSync(path.join(scratch, ".wag-scratch")), true, "the marker is the panel's, not the run's");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a folder a live run still holds, and a folder that is not the panel's own, are both left alone", async () => {
+  const root = tmp();
+  try {
+    const scratch = path.join(root, "wag");
+    mkdirSync(path.join(scratch, "b2"), { recursive: true });
+    writeFileSync(path.join(scratch, ".wag-scratch"), "", "utf8");
+    const held = await sweepRunScratch({
+      scratchDir: scratch,
+      id: "ab12cd34",
+      jobs: [{ id: "ab12cd34", status: "running", cwd: path.join(scratch, "ab12cd34") }],
+      tmpdir: root,
+    });
+    assert.equal(held.removed, false, "a live run's folder is never swept");
+
+    // No marker and not the default folder: a run id is not a licence to delete somebody's directory.
+    const elsewhere = path.join(root, "somebody-elses-folder");
+    mkdirSync(path.join(elsewhere, "ab12cd34"), { recursive: true });
+    const refused = await sweepRunScratch({ scratchDir: elsewhere, id: "ab12cd34", jobs: [], tmpdir: root });
+    assert.equal(refused.removed, false);
+    assert.match(refused.reason, /not the panel's own scratch folder/);
+    assert.equal(existsSync(path.join(elsewhere, "ab12cd34")), true);
+
+    // A name that would climb out of the scratch folder is not a run folder at all.
+    assert.equal(scratchRunDir(scratch, ".."), null);
+    assert.equal(scratchRunDir(scratch, ""), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the REAL settle removes the run's folder, so no run's files outlive it without a press", async () => {
+  const root = tmp();
+  try {
+    const scratchDir = path.join(root, "wag");
+    mkdirSync(scratchDir, { recursive: true });
+    writeFileSync(path.join(scratchDir, ".wag-scratch"), "", "utf8");
+    const run = path.join(scratchDir, "ab12cd34");
+    mkdirSync(run, { recursive: true });
+    writeFileSync(path.join(run, "curlrc.txt"), 'header = "Authorization: Bearer not-a-real-key"\n', "utf8");
+
+    const lines = [];
+    const jobs = new Jobs({
+      config: { jobsFile: path.join(root, "state", "jobs.json"), scratchDir },
+      onEvent: () => {},
+      onLog: (line) => lines.push(String(line)),
+    });
+    // The card's own rendering and the tree measurement are other modules' business, and a bare card has none of the
+    // fields they read. What this test is about is the SETTLE BODY: the sweep line sits inside it, on the real path.
+    jobs.emit = () => {};
+    jobs.finalise = () => {};
+    jobs.sweepArtifacts = () => {};
+    jobs.measureTree = () => {};
+    const card = { id: "ab12cd34", status: "running", thread: "probe-thread", eventCount: 1, cwd: root };
+    jobs.jobs.set(card.id, card);
+    jobs.settle(card, "completed", {});
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    assert.equal(card.status, "done", "the card settled");
+    assert.equal(existsSync(run), false, "and the run's folder went with it, with no press");
+    assert.ok(
+      lines.some((line) => /scratch: run ab12cd34 settled - its folder .* removed/.test(line)),
+      `the settle said what it removed: ${lines.filter((l) => l.startsWith("scratch:")).join(" | ")}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // ---- a second instance must never resolve to the reader's board -----------------------------------

@@ -954,6 +954,10 @@ async function loadConfig() {
   cfg.dataLayout = dirs.dataLayout;
   cfg.scratchDir = dirs.scratchDir;
   cfg.scratchDirSource = dirs.scratchSource;
+  // THE THIRD ROOT (queue row 1453): the caches a warm start replays, kept out of the throwaway scratch tree and
+  // pruned by size. Resolved before statePaths so the two warm-start files below derive from it.
+  cfg.cacheDir = dirs.cacheDir;
+  cfg.cacheDirSource = dirs.cacheSource;
   Object.assign(cfg, statePaths(cfg));
   // The assistant's `assistant` block is an optional set of knobs (mode, model, rule escalations) that the page can
   // also change at runtime. It is not a path, but it is read by the same callers, so it is resolved here too.
@@ -1104,7 +1108,7 @@ loopLag.start();
 // two panels racing on one data directory is a no-op rather than a failure.
 const madeDirs = ensureDirs(config);
 for (const target of madeDirs.made) log(`created ${target}`);
-log(`data directory: ${config.dataDir} (${config.dataDirSource}) · scratch directory: ${config.scratchDir} (${config.scratchDirSource})`);
+log(`data directory: ${config.dataDir} (${config.dataDirSource}) · scratch directory: ${config.scratchDir} (${config.scratchDirSource}) · cache directory: ${config.cacheDir} (${config.cacheDirSource})`);
 // ---- the one-time move off the checkout -----------------------------------------------------------
 // An install that has been running from a checkout keeps its whole history in `<repo>/logs`. The first boot with a
 // data directory that holds no store COPIES it across. Never moved, never deleted: a downgrade, a second build, or a
@@ -1125,6 +1129,7 @@ if (!stateMigration.migrated && stateMigration.reason && stateMigration.reason !
 // waiting. They are async walks: a scratch folder holding a copied checkout must not hold up the listener.
 void measureSize(config.dataDir).catch(() => {});
 void measureSize(config.scratchDir).catch(() => {});
+void measureSize(config.cacheDir).catch(() => {});
 // What the data directory's own journal says about where its board came from. Read once, here: the journal only
 // changes at boot, and /api/state is polled far too often to read a file for it.
 const lastMigration = readMigrationJournal(config.stateDir).slice(-1)[0] || null;
@@ -1312,7 +1317,7 @@ function startMemoryWatch() {
 // here is state of the same shape the tree cache is (createSnapshotFile in lib/snapshot-cache.js): written when the
 // board changes, on its own throttle, and read here once. Nothing is built for it, and a file that cannot be trusted is
 // ignored by its reader, with the reason in the log, so the boot falls back to the build it always did.
-const snapshotFile = createSnapshotFile({ file: path.join(config.stateDir, "snapshot-cache.json"), log });
+const snapshotFile = createSnapshotFile({ file: config.snapshotCacheFile, log });
 // THE TEXT IS ASSEMBLED IN PARTS, NOT SERIALISED WHOLE (queue row 1352, plan item 1). This board is 6.0 MB over 132
 // projects and 701 rows, of which the projects are 4.4 MB; a write moves one project, and the frame used to be
 // re-serialised from the first byte to the last for it. lib/frame-parts.js keeps one blob per project, keyed on the row
@@ -7024,6 +7029,7 @@ function withTreeNames(snap) {
 function pathsInfo() {
   const data = sizeOf(config.dataDir);
   const scratch = sizeOf(config.scratchDir);
+  const cache = sizeOf(config.cacheDir);
   const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
   return {
     dataDir: config.dataDir,
@@ -7042,6 +7048,14 @@ function pathsInfo() {
     scratchMeasuredAt: iso(scratch.at),
     // Whether Clean scratch will work at all: it refuses a folder the panel did not make (paths.js, SCRATCH_MARKER).
     scratchMarked: existsSync(path.join(config.scratchDir, SCRATCH_MARKER)),
+    // THE CACHE ROOT (queue row 1453): the settings and board snapshots a warm start reads, resolved like the state
+    // directory and pruned by size in lib/maintenance.js. Its size rides here so the Data tab can show the third
+    // folder beside the two it already paints, from the same 60 s cached walk.
+    cacheDir: config.cacheDir,
+    cacheSource: config.cacheDirSource,
+    cacheBytes: cache.bytes,
+    cacheFiles: cache.files,
+    cacheMeasuredAt: iso(cache.at),
     // Where the pieces sit, so the row can say "the job store is under state/" without the reader guessing.
     stateDir: config.stateDir,
     attachmentsDir: config.attachmentsDir,
@@ -8390,8 +8404,17 @@ const server = createServer(async (req, res) => {
       if (!authorised(req, config.token)) return sendJson(res, 403, { error: "bad or missing x-panel-token" });
       const body = await readBody(req).catch(() => ({}));
       const which = String(body.which || "data").trim().toLowerCase();
-      const target = which === "data" ? config.dataDir : which === "scratch" ? config.scratchDir : which === "logs" ? config.logsDir : null;
-      if (!target) return sendJson(res, 400, { error: `unknown folder “${which}” — one of data, scratch, logs` });
+      const target =
+        which === "data"
+          ? config.dataDir
+          : which === "scratch"
+            ? config.scratchDir
+            : which === "cache"
+              ? config.cacheDir
+              : which === "logs"
+                ? config.logsDir
+                : null;
+      if (!target) return sendJson(res, 400, { error: `unknown folder “${which}” — one of data, scratch, cache, logs` });
       // Created before it is opened: the button says "open the folder", and a folder that exists but is empty is
       // a better answer than "there is no such folder" on a panel that has simply not written anything yet.
       try {

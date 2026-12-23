@@ -1,8 +1,9 @@
 // The Settings -> General "Storage & cleanup" prefix: what this panel's own machinery leaves on disk, and one bounded
 // clean per target.
 //
-//   GET  /api/maintenance         no token, like every other Settings read — the five targets, their sizes, and a
-//                                 read-only census of sandbox panels and test runners.
+//   GET  /api/maintenance         no token, like every other Settings read — the six targets (per-run scratch, the
+//                                 between-runs cache, the two leftover kinds, and the two Hermes stores), their sizes,
+//                                 and a read-only census of sandbox panels and test runners.
 //   POST /api/maintenance/clean   { target, dryRun, olderThanHours? } — the panel token, like every other Settings
 //                                 write. `olderThanHours` applies to `hermes-sessions` only; the lib clamps it.
 //
@@ -75,6 +76,7 @@ export function createMaintenanceRoutes({
     here,
     configDir,
     config.stateDir,
+    config.cacheDir,
     config.attachmentsDir,
     config.logsDir,
     config.defaultCwd,
