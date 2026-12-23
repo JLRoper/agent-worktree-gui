@@ -510,8 +510,29 @@ body.is-out-gripping * { cursor: nwse-resize; }
    narrow console still draws the row at the console's width - and it is in `ch`, so it moves with the console's size
    and a card's Ctrl+wheel zoom instead of pinning a pixel count. The cut's measuring probe (thinkProbe,
    public/board/console-stream.js) is given this box's clientWidth, so the four-line cut is measured at the same
-   measure the reader sees. */
-.jl-think .think-text { display: block; max-width: 68ch; max-height: calc(1em * var(--con-row-space, 1.5) * 4); overflow: hidden; }
+   measure the reader sees - and with the centred box below, clientWidth IS that measure on a wide console, where
+   the row's own width is far larger.
+   THE COLUMN IS CENTRED (row 1466). The measure is a reading column, so the row's leftover width is split evenly
+   instead of all falling on the right: auto side margins centre the capped box in the row's content box. The row's
+   own inset (the rule above) still places the ROW's box - its hover band and focus outline - as the difference
+   between the setting and the console's text margin, on both sides, clamped exactly as row 1461 left it, so the
+   block keeps equal gutters on a console wide enough for the measure. This is a deliberate choice over insetting
+   the row further: an inset can only move the row's edges, and the leftover width stays on the right whatever the
+   inset is, which is the hug the reader photographed.
+   THE ONE ASYMMETRY, AND HOW IT IS PAID FOR. The row reserves 92px on the right for its live mark (the rule
+   above), so centring inside that content box would put the block 46px LEFT of the console's centre. The
+   reservation is therefore only what the mark NEEDS: it stays in full while the row is too narrow to leave the
+   column 92px of clearance, and fades to nothing once the row has room for the measure plus that clearance at both
+   sides - 68ch + 184px (184 = the reservation twice). That width is the ROW's, so the calculation takes the row's
+   own inset back off the console's content box: 100% here is the console's content box (the edge the row's inset is
+   counted from) and 2 x --con-thought-inset is what the two margins took off it. A row narrower than that keeps
+   the reservation in full and draws the thought across the room it has, exactly as it did before this row - the
+   ceiling's 92px + 24ch is untouched, and no thought is ever drawn under the live mark. */
+.jl-think .think-text { display: block; max-width: 68ch; margin-left: auto; margin-right: auto; max-height: calc(1em * var(--con-row-space, 1.5) * 4); overflow: hidden; }
+/* The row's 92px live-mark reservation, faded where the row no longer needs it: see the measure's comment. A row
+   without a `.think-text` box of its own keeps the full reservation, because that row draws its text at the row's
+   own width and has no centred column to protect. */
+.jl-think.think-row:has(> .think-text) { padding-right: clamp(0px, calc(68ch + 184px - 100% + 2 * var(--con-thought-inset)), 92px); }
 .jl-think.think-row.is-open .think-text { max-height: none; }
 /* The measuring surface a FOLDED row's four-line cut is found on (thinkLidCut/thinkProbe in
    public/board/console.js): one hidden box on <body>, given the row's own computed text properties and the box's width

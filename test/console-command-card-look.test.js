@@ -368,6 +368,13 @@ function thoughtPage() {
 //   3. the SERVER - the default and the floor (10), the ceiling (60), the boot normaliser that MIGRATES a stored 0..9 up
 //      to the floor and says so, the published key, and the route that refuses a value outside the range by name;
 //   4. the APPLIER - no property at all for the default, which is what leaves the row on the console's text margin.
+//
+// ROW 1466 THEN CENTRED THE COLUMN. The 68ch block is a reading column, so the row's leftover width is split evenly
+// instead of all falling on the right (the text box's own auto side margins), and the row's 92px live-mark
+// reservation fades to nothing once the console has room for the measure plus that clearance at both sides. The
+// number keeps its absolute-inset meaning, its floor, its ceiling and its 10..60 range: on a console wide enough for
+// the measure it is a clearance the centred column already clears, and on a narrow one it is what visibly insets the
+// thought. The measure is still 68ch - the reader asked for the block to be centred, not resized.
 test("the thought margin is a setting of its own: 10 follows the console's text margin, and the card's press puts it back", async () => {
   // 1. THE ROW, in the family it joins.
   const at = html.indexOf('id="con-thought-side"');
@@ -404,6 +411,22 @@ test("the thought margin is a setting of its own: 10 follows the console's text 
   );
   assert.match(css, /\n  padding: 8px var\(--con-side, 10px\);/, "the console's own margin is still the 10px the default names");
   assert.match(css.slice(css.indexOf("/* The thought's own MEASURE")), /max-width: 68ch;/, "row 1389's measure is untouched");
+
+  // 2b. ROW 1466 CENTRES THE COLUMN, and the setting keeps its meaning while it does. The block is placed by the text
+  // box's OWN auto side margins - a 68ch cap alone left every one of the wide console's spare pixels on the right,
+  // which is the hug the reader photographed - and the row's 92px live-mark reservation fades to nothing once the
+  // console has room for the measure plus that clearance at both sides, so the two gutters are equal where the
+  // column is centred. The measure itself is NOT resized: it is still the 68ch of row 1389.
+  const measureRule = (css.match(/\.jl-think \.think-text \{[^}]*max-width: 68ch;[^}]*\}/) || [""])[0];
+  assert.ok(measureRule.length, "the thought's block rule is in the stylesheet");
+  assert.match(measureRule, /margin-left: auto;/);
+  assert.match(measureRule, /margin-right: auto;/);
+  assert.match(measureRule, /max-width: 68ch;/, "centred, not resized: the measure is still 68ch");
+  const reserveRule = (css.match(/\.jl-think\.think-row:has\(> \.think-text\) \{[^}]*padding-right[^}]*\}/) || [""])[0];
+  assert.ok(reserveRule.length, "the live-mark reservation fades to nothing where the console has room for the column");
+  assert.match(reserveRule, /padding-right: clamp\(0px, calc\(68ch \+ 184px - 100% \+ 2 \* var\(--con-thought-inset\)\), 92px\);/);
+  assert.match(row, /centred in the room the console gives it/, "the copy says what the number now means: the clearance a centred column keeps");
+  assert.match(row, /a floor under it rather than a nudge to one side/, "the copy says plainly that a wide console is not moved by the number");
 
   // 3. THE SERVER owns the number, its default, its FLOOR and its ceiling, migrates a stored below-floor value at boot,
   // and publishes the key on every snapshot.

@@ -2,7 +2,7 @@
 // HARNESS: LIVE GATE
 //
 // The reasoning rows' side margin, measured on the page: floored at the console's text column, capped at the room the
-// row has, on a default console and on a narrow one (queue row 1461).
+// row has, and centred in the room that is left (queue rows 1461 and 1466).
 //
 //   node tools/verify-thought-side-margin.mjs                              # this checkout, label "run"
 //   node tools/verify-thought-side-margin.mjs --tree <dir> --label before --out <dir>
@@ -21,10 +21,19 @@
 //   (3) the DEFAULT is still the property-less follow-the-console state that draws the 0px the row has always had,
 //       and the 68ch measure and upright face of row 1389 are untouched by any of it.
 //
+// ROW 1466 ADDS THE CENTRING, and this gate measures the two things it added. The 68ch block is a READING COLUMN
+// centred in the room the row has, so on a console wide enough for the measure the two gutters either side of it are
+// equal - it used to hug the left edge with the whole leftover on the right - and on a console too narrow for the
+// measure the block still fills the row: the cap must never bite, clip or scroll. The row's 92px live-mark
+// reservation fades to nothing once the ROW has room for the measure plus that clearance at both sides, which is
+// what makes the wide gutters equal; a row the ceiling has squeezed keeps the reservation in full, and every reading
+// prints the reservation it computed, so the fade is measured and not assumed.
+//
 // A BASE BUILD IS EXPECTED TO FAIL THE FLOOR CHECKS. Point --tree at a `git archive` of a3893cc4 (row 1308's rule) and
 // the minimum state reads margin -10px with the row's left edge 10px LEFT of the console's text column - the reader's
-// screenshot - while the default and the large state pass. The pair of ledgers and the captures are the evidence the
-// report quotes.
+// screenshot - while the default and the large state pass. Point it at 6c0faf0e (row 1461's landing, the build this
+// row inherited) and the floor, the ceiling, the measure and the narrow console all pass while the four WIDE gutter
+// checks fail: that build hugs the left edge. The pair of ledgers and the captures are the evidence the report quotes.
 //
 // WHAT IS DRIVEN. A sandbox panel of its own (tools/panel-testkit.mjs: own PANEL_CONFIG / HERMES_HOME / jobs.json, so
 // the reader's store is never touched), a stub Runs API playing one turn over real SSE, and /api/thinking answered by
@@ -67,10 +76,15 @@ const STATES = [
 ];
 // A NARROW CONSOLE IS THE CONSOLE'S OWN BOX, NARROWED: the board's layout keeps a minimum width, so a viewport resize
 // left the console at 1440px (measured, not assumed), and what a narrow pane really narrows is this box. The default
-// series leaves the box as the layout draws it.
+// series leaves the box as the layout draws it. The narrow series pins the box to 380px so the console's own client
+// box reads the 378px the row's brief names (the console carries a 1px border on each side), and the reading below
+// prints the client width it measured, not the number this file asked for.
+// Each series carries what row 1466 makes it PROVE: on a console wide enough for the measure the block is CENTRED
+// (equal gutters, and not pinned to the row's left edge), and on a console too narrow for it the block FILLS the row
+// (the cap does not bite, nothing clips, nothing scrolls).
 const WIDTHS = [
-  { name: "default", viewport: { width: 1400, height: 1000 }, box: null, why: "a default console, as the layout draws it" },
-  { name: "narrow", viewport: { width: 1400, height: 1000 }, box: 380, why: "a narrow console: 380px, where the room cap has room to bite" },
+  { name: "default", viewport: { width: 1400, height: 1000 }, box: null, centre: true, why: "a default console, as the layout draws it" },
+  { name: "narrow", viewport: { width: 1400, height: 1000 }, box: 380, centre: false, why: "a narrow console: a 378px client box, where the measure cannot fit and the cap must not bite" },
 ];
 
 const SCRIPT = [
@@ -146,8 +160,9 @@ const check = (name, ok, detail = "") => {
 };
 
 // Every reading a state quotes, in ONE evaluate so no repaint can move one of them: the console's box and its padding
-// edge (where the console's own text starts), the row's box and computed margins, the first character of the row's text,
-// and the first character of a line of the console's own text beside it.
+// edge (where the console's own text starts), the row's box, its computed margins and its live-mark reservation, the
+// TEXT BLOCK's own box and the two gutters that centring is judged on, the first character of the row's text, and the
+// first character of a line of the console's own text beside it.
 const READ = (thread) => {
   const card = document.querySelector(`.job[data-thread="${CSS.escape(thread)}"]`);
   const out = card && card.querySelector("pre.job-out");
@@ -156,14 +171,18 @@ const READ = (thread) => {
   const box = row.querySelector(":scope > .think-text") || row;
   const rs = getComputedStyle(row);
   const os_ = getComputedStyle(out);
+  const bs = getComputedStyle(box);
   const outRect = out.getBoundingClientRect();
   const rowRect = row.getBoundingClientRect();
+  const boxRect = box.getBoundingClientRect();
   const borderLeft = parseFloat(os_.borderLeftWidth) || 0;
   const borderRight = parseFloat(os_.borderRightWidth) || 0;
   const padLeft = parseFloat(os_.paddingLeft) || 0;
   const padRight = parseFloat(os_.paddingRight) || 0;
   const textEdge = outRect.left + borderLeft + padLeft;
   const rightEdge = outRect.right - borderRight - padRight;
+  const padRightRow = parseFloat(rs.paddingRight) || 0;
+  const r2 = (n) => Math.round(n * 100) / 100;
   const firstChar = (el) => {
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let n = walk.nextNode();
@@ -179,20 +198,32 @@ const READ = (thread) => {
   const other = [...out.querySelectorAll(".jl")].find((el) => el !== row && !el.classList.contains("jl-think") && el.textContent.trim().length);
   return {
     width: out.clientWidth,
-    consoleLeft: Math.round(outRect.left * 100) / 100,
-    consoleRight: Math.round(outRect.right * 100) / 100,
-    textEdge: Math.round(textEdge * 100) / 100,
-    rightEdge: Math.round(rightEdge * 100) / 100,
+    consoleLeft: r2(outRect.left),
+    consoleRight: r2(outRect.right),
+    textEdge: r2(textEdge),
+    rightEdge: r2(rightEdge),
     padLeft,
     padRight,
-    rowLeft: Math.round(rowRect.left * 100) / 100,
-    rowRight: Math.round(rowRect.right * 100) / 100,
-    rowWidth: Math.round(rowRect.width * 100) / 100,
+    rowLeft: r2(rowRect.left),
+    rowRight: r2(rowRect.right),
+    rowWidth: r2(rowRect.width),
+    rowContentWidth: r2(rowRect.width - (parseFloat(rs.paddingLeft) || 0) - padRightRow),
     marginLeft: rs.marginLeft,
     marginRight: rs.marginRight,
+    padRightRow: rs.paddingRight,
     inset: rs.getPropertyValue("--con-thought-inset").trim(),
     thoughtVar: rs.getPropertyValue("--con-thought-side").trim(),
     sideVar: rs.getPropertyValue("--con-side").trim(),
+    // ROW 1466's reading: the block's own box, the two gutters it is centred by, and whether it fills the row.
+    boxLeft: r2(boxRect.left),
+    boxRight: r2(boxRect.right),
+    boxWidth: r2(boxRect.width),
+    boxGutLeft: r2(boxRect.left - textEdge),
+    boxGutRight: r2(rightEdge - boxRect.right),
+    boxGutLeftOfRow: r2(boxRect.left - rowRect.left),
+    boxGutRightOfRow: r2(rowRect.right - boxRect.right),
+    boxScrollWidth: box.scrollWidth,
+    boxClientWidth: box.clientWidth,
     rowTextLeft: firstChar(box),
     refTextLeft: other ? firstChar(other) : null,
     refClass: other ? other.className : null,
@@ -200,14 +231,14 @@ const READ = (thread) => {
     overflowX: out.scrollWidth > out.clientWidth,
     scrollWidth: out.scrollWidth,
     clientWidth: out.clientWidth,
-    measure: getComputedStyle(box).maxWidth,
+    measure: bs.maxWidth,
+    marginAuto: `${bs.marginLeft}|${bs.marginRight}`,
     chPx: (() => {
-      const cs = getComputedStyle(box);
       const c = document.createElement("canvas").getContext("2d");
-      c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      c.font = `${bs.fontStyle} ${bs.fontWeight} ${bs.fontSize} ${bs.fontFamily}`;
       return Math.round(c.measureText("0").width * 1000) / 1000;
     })(),
-    fontStyle: getComputedStyle(box).fontStyle,
+    fontStyle: bs.fontStyle,
     consoleText: (out.textContent || "").slice(0, 80),
   };
 };
@@ -425,11 +456,64 @@ const main = async () => {
         console.log(`SHOT ${file}`);
         const ml = parseFloat(r.marginLeft);
         const mr = parseFloat(r.marginRight);
-        const detail = `console ${r.width}px, margin-left ${r.marginLeft}, margin-right ${r.marginRight}, inset ${r.inset}, row ${r.rowLeft}..${r.rowRight}, text edge ${r.textEdge}..${r.rightEdge}`;
+        const detail =
+          `console ${r.width}px, margin-left ${r.marginLeft}, margin-right ${r.marginRight}, inset ${r.inset}, ` +
+          `row ${r.rowLeft}..${r.rowRight} (reservation ${r.padRightRow}), block ${r.boxLeft}..${r.boxRight} = ${r.boxWidth}px, ` +
+          `gutters ${r.boxGutLeft} / ${r.boxGutRight}, text edge ${r.textEdge}..${r.rightEdge}`;
         check(`${key}: the computed margin is never negative`, ml >= 0 && mr >= 0, detail);
         check(`${key}: the row's box stays inside the console's text column`, r.rowLeft >= r.textEdge - 0.5 && r.rowRight <= r.rightEdge + 0.5, detail);
         check(`${key}: the row's first character is inside its own box`, r.rowTextLeft != null && r.rowTextLeft >= r.rowLeft - 0.5 && r.rowTextLeft >= r.textEdge - 0.5, detail);
         check(`${key}: the console does not scroll sideways`, !r.overflowX, `scrollWidth ${r.scrollWidth} of clientWidth ${r.clientWidth}`);
+        // ROW 1466: the block is a reading column, not a left-aligned run of text. It draws inside the row (no clip,
+        // no overflow of its own) and its first character is at the block's own left edge on a console wide enough
+        // for the column, whatever the setting is.
+        check(
+          `${key}: the thought block draws inside the row's box`,
+          r.boxLeft >= r.rowLeft - 0.5 && r.boxRight <= r.rowRight - parseFloat(r.padRightRow) + 0.5,
+          `block ${r.boxLeft}..${r.boxRight}, row ${r.rowLeft}..${r.rowRight} less its ${r.padRightRow} reservation`,
+        );
+        check(
+          `${key}: the thought block does not clip its own text sideways`,
+          r.boxScrollWidth <= r.boxClientWidth + 1,
+          `block scrollWidth ${r.boxScrollWidth} of clientWidth ${r.boxClientWidth}`,
+        );
+        // THE WIDE CONSOLE: equal gutters either side of the column, and the block is nowhere near the row's left
+        // edge - the two things the reader asked for. A row squeezed by the ceiling (the 600 probe) has no leftover
+        // to centre, so there the check is row 1461's own: the 92px live-mark reservation stands and the column
+        // clears it.
+        if (w.centre) {
+          const reserve = parseFloat(r.padRightRow) || 0;
+          if (reserve < 0.5) {
+            check(
+              `${key}: the block is centred - its left and right gutters are equal`,
+              Math.abs(r.boxGutLeft - r.boxGutRight) <= 1.5,
+              `gutters ${r.boxGutLeft} / ${r.boxGutRight}px around a ${r.boxWidth}px block`,
+            );
+          } else {
+            check(
+              `${key}: a row with no leftover keeps row 1461's reservation, and the column clears it`,
+              reserve >= 91.5 && r.boxGutRight >= 91.5 && r.boxGutLeftOfRow <= 0.5,
+              `reservation ${r.padRightRow}, clearance ${r.boxGutRight}px, block ${r.boxWidth}px filling the row's content box`,
+            );
+          }
+          const capsAt68 = r.chPx > 0 && Math.abs(r.boxWidth / r.chPx - 68) < 1;
+          if (capsAt68) {
+            check(
+              `${key}: the block is not pinned to the row's left edge`,
+              r.boxGutLeftOfRow > 1 && Math.abs(r.boxGutLeftOfRow - r.boxGutRightOfRow) <= 1.5,
+              `inside the row: ${r.boxGutLeftOfRow} left, ${r.boxGutRightOfRow} right, block ${r.boxWidth}px`,
+            );
+          }
+        }
+        // THE NARROW CONSOLE: the measure cannot fit, so the cap must not bite - the block fills the row's room and
+        // reaches both of its edges, which is the full width the reader asked to keep.
+        if (!w.centre) {
+          check(
+            `${key}: the block fills the narrow row - the measure cap does not bite`,
+            r.boxWidth >= r.rowContentWidth - 1.5 && r.boxGutLeftOfRow <= 0.5 && r.boxGutRightOfRow - parseFloat(r.padRightRow) <= 0.5,
+            `block ${r.boxWidth}px of the row's ${r.rowContentWidth}px of room, ${r.boxGutLeftOfRow} left and ${r.boxGutRightOfRow} right inside the row`,
+          );
+        }
         if (s.name === "min" || s.name === "default") {
           check(`${key}: the default and the floor both draw ON the console's text column`, Math.abs(ml) < 0.5 && Math.abs(r.rowLeft - r.textEdge) < 0.6, detail);
         }
