@@ -317,10 +317,11 @@ test("the browser proof is wired the way the repo reads a harness, and its commi
 function thoughtPage() {
   const vars = new Map();
   const posts = [];
-  let reset = null;
+  const resets = [];
   const els = {
     "con-thought-side": { value: "", addEventListener: () => {} },
-    "cmd-look-reset": { addEventListener: (type, fn) => { if (type === "click") reset = fn; } },
+    "con-thought-measure": { value: "", addEventListener: () => {} },
+    "cmd-look-reset": { addEventListener: (type, fn) => { if (type === "click") resets.push(fn); } },
   };
   const src = read("../public/settings.js");
   const start = src.indexOf("// ---- the reasoning rows' own side margin (queue rows 1308 and 1461)");
@@ -347,7 +348,7 @@ function thoughtPage() {
   vm.runInContext(src.slice(start), ctx);
   ctx.vars = vars;
   ctx.posts = posts;
-  ctx.clickReset = () => reset && reset();
+  ctx.clickReset = () => resets.forEach((fn) => fn());
   return ctx;
 }
 
@@ -410,21 +411,21 @@ test("the thought margin is a setting of its own: 10 follows the console's text 
     "the unclamped difference - row 1461's negative margin - is gone",
   );
   assert.match(css, /\n  padding: 8px var\(--con-side, 10px\);/, "the console's own margin is still the 10px the default names");
-  assert.match(css.slice(css.indexOf("/* The thought's own MEASURE")), /max-width: 68ch;/, "row 1389's measure is untouched");
+  assert.match(css.slice(css.indexOf("/* The thought's own MEASURE")), /max-width: var\(--con-thought-measure, 68ch\);/, "row 1389's measure is still the default the variable falls back to");
 
   // 2b. ROW 1466 CENTRES THE COLUMN, and the setting keeps its meaning while it does. The block is placed by the text
   // box's OWN auto side margins - a 68ch cap alone left every one of the wide console's spare pixels on the right,
   // which is the hug the reader photographed - and the row's 92px live-mark reservation fades to nothing once the
   // console has room for the measure plus that clearance at both sides, so the two gutters are equal where the
   // column is centred. The measure itself is NOT resized: it is still the 68ch of row 1389.
-  const measureRule = (css.match(/\.jl-think \.think-text \{[^}]*max-width: 68ch;[^}]*\}/) || [""])[0];
+  const measureRule = (css.match(/\.jl-think \.think-text \{[^}]*max-width: var\(--con-thought-measure, 68ch\);[^}]*\}/) || [""])[0];
   assert.ok(measureRule.length, "the thought's block rule is in the stylesheet");
   assert.match(measureRule, /margin-left: auto;/);
   assert.match(measureRule, /margin-right: auto;/);
-  assert.match(measureRule, /max-width: 68ch;/, "centred, not resized: the measure is still 68ch");
+  assert.match(measureRule, /max-width: var\(--con-thought-measure, 68ch\);/, "centred, not resized: the measure is the variable, and the variable's default is the 68ch of row 1389");
   const reserveRule = (css.match(/\.jl-think\.think-row:has\(> \.think-text\) \{[^}]*padding-right[^}]*\}/) || [""])[0];
   assert.ok(reserveRule.length, "the live-mark reservation fades to nothing where the console has room for the column");
-  assert.match(reserveRule, /padding-right: clamp\(0px, calc\(68ch \+ 184px - 100% \+ 2 \* var\(--con-thought-inset\)\), 92px\);/);
+  assert.match(reserveRule, /padding-right: clamp\(0px, calc\(var\(--con-thought-measure, 68ch\) \+ 184px - 100% \+ 2 \* var\(--con-thought-inset\)\), 92px\);/);
   assert.match(row, /centred in the room the console gives it/, "the copy says what the number now means: the clearance a centred column keeps");
   assert.match(row, /a floor under it rather than a nudge to one side/, "the copy says plainly that a wide console is not moved by the number");
 
@@ -524,5 +525,147 @@ test("a config.json that still carries row 1308's below-floor number is migrated
     assert.equal(JSON.parse(readFileSync(panel.configPath, "utf8")).conThoughtSide, 10, "and the file itself was rewritten");
   } finally {
     await panel.stop();
+  }
+});
+
+// ---- the reasoning block's own WIDTH (queue row 1475) ------------------------------------------------------------
+//
+// Rows 1461 and 1466 settled WHERE the reasoning block sits - its inset and its centring - but its width was a
+// hard-coded 68ch in public/console.css that no setting could reach, so the reader's "Thought side margin" moved the
+// row and the column never widened. The width is a setting of its own now, and this file is the contract for the four
+// halves of it: the ROW beside the side margin (40..140 ch, no shipped value), the STYLESHEET reading one variable
+// with 68ch as the fallback in BOTH of its hard-coded uses (the measure and the 92px live-mark reservation), the
+// SERVER owning the default, the range, the boot normaliser and the published key, and the APPLIER writing nothing at
+// 68 - which is what leaves everyone's current view exactly as it was.
+test("the thought width is a setting of its own: 68ch is the default, 40 to 140 the range, and the side margin says it is the clearance", async () => {
+  // 1. THE ROW, in the same group and right after the side margin it is the partner of.
+  const at = html.indexOf('id="con-thought-measure"');
+  assert.ok(at > 0, "the thought width row is in the markup");
+  const row = html.slice(html.lastIndexOf("<label", at), html.indexOf("</label>", at) + "</label>".length);
+  assert.match(row, /<span>Thought width /);
+  assert.match(row, /<input id="con-thought-measure" type="number" inputmode="numeric" step="1" min="40" max="140">/);
+  assert.doesNotMatch(row, /<input id="con-thought-measure"[^>]* value=/, "the box draws the store, not a shipped value");
+  assert.match(row, /The reasoning block's WIDTH/, "the copy names what the dial is");
+  assert.match(row, /Thought side margin above is the CLEARANCE/, "the copy says which dial is clearance and which is width");
+  assert.match(row, /68 is the default and exactly the width the thoughts have always drawn/, "the copy says the default changes nothing");
+  // ...and the side margin says the same thing from its side, so neither row can be read as the other.
+  const sideAt = html.indexOf('id="con-thought-side"');
+  const sideRow = html.slice(html.lastIndexOf("<label", sideAt), html.indexOf("</label>", sideAt) + "</label>".length);
+  assert.match(sideRow, /the CLEARANCE, not the width/, "the side margin is named as the clearance");
+  assert.match(sideRow, /The width of the block itself is the next row, Thought width/, "and it points at the width row");
+  const display = html.slice(html.indexOf('id="settings-panel-display"'), html.indexOf('id="settings-panel-cards"'));
+  assert.ok(display.indexOf('id="con-thought-side"') < display.indexOf('id="con-thought-measure"'), "the width follows the side margin");
+  assert.ok(display.indexOf('id="con-thought-measure"') < display.indexOf('id="cmd-look-reset"'), "and stands above the press that resets it");
+
+  // 2. THE STYLESHEET reads ONE variable in BOTH places the 68ch used to be typed: the measure itself and the
+  // reservation/ceiling arithmetic, which is what makes a wider column reserve its own room instead of being drawn
+  // under the live mark.
+  const measureRule = (css.match(/\.jl-think \.think-text \{[^}]*\}/) || [""])[0];
+  assert.match(measureRule, /max-width: var\(--con-thought-measure, 68ch\);/, "the measure is the variable, falling back to 68ch");
+  const reserveRule = (css.match(/\.jl-think\.think-row:has\(> \.think-text\) \{[^}]*\}/) || [""])[0];
+  assert.match(reserveRule, /calc\(var\(--con-thought-measure, 68ch\) \+ 184px - 100% \+ 2 \* var\(--con-thought-inset\)\)/, "the reservation and ceiling math read the same variable");
+  assert.doesNotMatch(css, /\.jl-think \.think-text \{[^}]*max-width: 68ch;/, "no hard-coded measure is left in the block's rule");
+  assert.doesNotMatch(css, /padding-right: clamp\(0px, calc\(68ch[^)]*\)/, "no hard-coded measure is left in the reservation");
+
+  // 3. THE SERVER owns the default, the range and the boot normaliser, publishes the key on every snapshot, and hands
+  // the normaliser to the route.
+  const server = read("../server.js");
+  assert.match(server, /const CON_THOUGHT_MEASURE_DEFAULT = 68;/);
+  assert.match(server, /const CON_THOUGHT_MEASURE_MIN = 40;/);
+  assert.match(server, /const CON_THOUGHT_MEASURE_MAX = 140;/);
+  assert.match(server, /function conThoughtMeasureFrom\(value\)/);
+  assert.match(server, /cfg\.conThoughtMeasure = conThoughtMeasureFrom\(storedThoughtMeasure\);/, "the key is normalised at boot");
+  assert.match(server, /await patchPanelConfig\(\{ conThoughtMeasure: cfg\.conThoughtMeasure \}\);/, "an out-of-range stored value is MIGRATED, not merely clamped in memory");
+  assert.match(server, /  conThoughtMeasure: config\.conThoughtMeasure,/, "the snapshot carries it");
+  assert.match(server, /conThoughtSideFrom, conThoughtMeasureFrom, rebuildPool/, "and the route gets the normaliser");
+
+  // 4. THE ROUTE refuses outside 40..140 by name and stores inside it.
+  const routeSrc = read("../routes/settings.js");
+  assert.match(routeSrc, /if \(route === "\/api\/settings\/con-thought-measure" && req\.method === "POST"\)/);
+  assert.match(routeSrc, /asked < 40 \|\| asked > 140/);
+  assert.match(routeSrc, /from 40 to 140/);
+  assert.match(routeSrc, /conThoughtMeasureFrom,/);
+  assert.match(routeSrc, /await patchPanelConfig\(\{ conThoughtMeasure: ch \}\);/, "the file is the durable half");
+
+  // 5. THE APPLIER: 68 writes NOTHING (the sheet's fallback is the default), a chosen number is written in ch, and the
+  // same press that resets the side margin resets the width.
+  const settingsSrc = read("../public/settings.js");
+  assert.match(settingsSrc, /const CON_THOUGHT_MEASURE_DEFAULT = 68;/);
+  assert.match(settingsSrc, /const CON_THOUGHT_MEASURE_MIN = 40;/);
+  assert.match(settingsSrc, /const CON_THOUGHT_MEASURE_MAX = 140;/);
+  assert.match(settingsSrc, /root\.style\.removeProperty\(CON_THOUGHT_MEASURE_VAR\)/);
+  assert.match(settingsSrc, /root\.style\.setProperty\(CON_THOUGHT_MEASURE_VAR, `\$\{v\}ch`\)/);
+  assert.match(settingsSrc, /applyConThoughtMeasure\(\);\s+paintConThoughtMeasureSetting\(\);/, "the snapshot hook paints it");
+  assert.match(settingsSrc, /\$\("cmd-look-reset"\)\?\.addEventListener\("click", \(\) => void resetConThoughtMeasure\(\)\);/, "the card's press resets it through the route");
+});
+
+test("the width applier writes no property at 68, writes 40ch and 96ch at those numbers, and never draws outside 40..140", async () => {
+  const page = thoughtPage();
+  assert.equal(page.applyConThoughtMeasure(), 68, "the store's absent key is the default");
+  assert.equal(page.vars.has("--con-thought-measure"), false, "the default writes nothing: the sheet's 68ch fallback draws the row everyone has");
+  page.state.settings.conThoughtMeasure = 96;
+  assert.equal(page.applyConThoughtMeasure(), 96);
+  assert.equal(page.vars.get("--con-thought-measure"), "96ch", "a chosen value is the one property written, in ch");
+  page.state.settings.conThoughtMeasure = 40;
+  assert.equal(page.applyConThoughtMeasure(), 40);
+  assert.equal(page.vars.get("--con-thought-measure"), "40ch", "the floor of the range is a real measure");
+  page.state.settings.conThoughtMeasure = 140;
+  assert.equal(page.applyConThoughtMeasure(), 140);
+  assert.equal(page.vars.get("--con-thought-measure"), "140ch", "and so is its ceiling");
+  // A store outside the range - a hand-edited file - is pulled into it rather than drawn as typed.
+  page.state.settings.conThoughtMeasure = 999;
+  assert.equal(page.applyConThoughtMeasure(), 140);
+  assert.equal(page.vars.get("--con-thought-measure"), "140ch");
+  page.state.settings.conThoughtMeasure = 12;
+  assert.equal(page.applyConThoughtMeasure(), 40);
+  page.state.settings.conThoughtMeasure = 68;
+  assert.equal(page.applyConThoughtMeasure(), 68);
+  assert.equal(page.vars.has("--con-thought-measure"), false, "and 68 is the property-less default, so nothing of the old number survives");
+  // THE CARD'S PRESS resets BOTH reasoning rows, each through its own route.
+  page.state.settings.conThoughtMeasure = 120;
+  page.applyConThoughtMeasure();
+  page.clickReset();
+  await new Promise((r) => setTimeout(r, 20));
+  const saved = page.posts.find((c) => c.route === "/api/settings/con-thought-measure");
+  assert.ok(saved, "the press posts to the width row's own route");
+  assert.equal(JSON.parse(saved.body).ch, 68, "the press saves the default, not a second guess at it");
+  assert.equal(page.state.settings.conThoughtMeasure, 68);
+  assert.equal(page.vars.has("--con-thought-measure"), false, "and the drawing is back to the width everyone has");
+});
+
+test("the thought width route stores the number, refuses anything outside 40..140, and migrates a stored one at boot", async () => {
+  const panel = await boot({ config: { conThoughtMeasure: 96 } });
+  try {
+    const published = await (await fetch(`${panel.base}/api/config`)).json();
+    assert.equal(published.conThoughtMeasure, 96, "config.json's number is what the boot publishes");
+    const saved = await post(panel.base, "/api/settings/con-thought-measure", { body: { ch: 120 } });
+    assert.equal(saved.status, 200, saved.text);
+    assert.equal(saved.json.ch, 120);
+    assert.equal(saved.json.settings.conThoughtMeasure, 120, "the snapshot's own key carries it");
+    assert.equal(JSON.parse(readFileSync(panel.configPath, "utf8")).conThoughtMeasure, 120, "the file is the durable half");
+    for (const bad of [39, 141, 0, 200, 12.5, "wide", ""]) {
+      const refused = await post(panel.base, "/api/settings/con-thought-measure", { body: { ch: bad } });
+      assert.equal(refused.status, 400, `ch ${JSON.stringify(bad)} is refused: ${refused.text}`);
+      assert.match(refused.json.error, /40 to 140/);
+    }
+    const missing = await post(panel.base, "/api/settings/con-thought-measure", { body: {} });
+    assert.equal(missing.status, 400);
+    assert.match(missing.json.error, /pass ch/);
+    assert.equal(
+      JSON.parse(readFileSync(panel.configPath, "utf8")).conThoughtMeasure,
+      120,
+      "a refused write leaves the last good value in the file",
+    );
+  } finally {
+    await panel.stop();
+  }
+  // A hand-edited number outside the range is migrated into it in the file, and the boot says so.
+  const clamped = await boot({ config: { conThoughtMeasure: 500 } });
+  try {
+    const published = await (await fetch(`${clamped.base}/api/config`)).json();
+    assert.equal(published.conThoughtMeasure, 140, "the number in force is the ceiling");
+    assert.equal(JSON.parse(readFileSync(clamped.configPath, "utf8")).conThoughtMeasure, 140, "and the file itself was rewritten");
+  } finally {
+    await clamped.stop();
   }
 });

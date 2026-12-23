@@ -159,7 +159,7 @@ test("the reasoning row is upright and measured at 68 characters, and nothing in
   assert.doesNotMatch(think, /font-style\s*:/, "the reasoning row sets no slant of its own");
   assert.match(think, /color:\s*var\(--think-color,\s*#9c94b4\)/, "and a reader's --think-color still wins");
   const box = css.match(/\.jl-think \.think-text\s*\{([^}]*)\}/)[1];
-  assert.match(box, /max-width:\s*68ch/, "the thought is capped at about 68 characters");
+  assert.match(box, /max-width:\s*var\(--con-thought-measure,\s*68ch\)/, "the thought is capped at about 68 characters by default, and its width is the reader's variable");
   assert.match(box, /max-height:\s*calc\(1em \* var\(--con-row-space, 1\.5\) \* 4\)/, "the four-row lid is unchanged");
   // The sibling sheet is checked at the source: no rule there may slant a container the thought row sits in.
   const turns = read("public/console-turns.css").replace(/\/\*[\s\S]*?\*\//g, "");
