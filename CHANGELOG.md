@@ -19,11 +19,11 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 ## v3.43.116 — 2026-12-23 · 2 commits
 
-[`60fbf62`](https://github.com/JLRoper/agent-worktree-gui/commit/60fbf628cfb07436ff0420928ac666c2839ee7de) · [compare v3.43.115...v3.43.116](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.115...v3.43.116)
+[`5bdea35`](https://github.com/JLRoper/agent-worktree-gui/commit/5bdea35426591cff28eaa378914b3cc37402d07a) · [compare v3.43.115...v3.43.116](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.115...v3.43.116)
 
 ### Fixed
 
-- fix(board): the pad error is measured from the pad the page draws, not the estimate row 1485 replaced (row 1486) ([`374ab23`](https://github.com/JLRoper/agent-worktree-gui/commit/374ab2362035ac41ee93a4acd074e9ec7e0c97b9))
+- fix(board): the pad error is measured from the pad the page draws, not the estimate row 1485 replaced (row 1486) ([`1024410`](https://github.com/JLRoper/agent-worktree-gui/commit/10244102f3d5997ad150379f5ac8e48c867b519b))
 
 ### Docs & tests
 
