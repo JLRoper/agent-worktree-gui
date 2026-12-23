@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.104 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.105 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1359 releases from v0.1.0 (2026-10-20) to v3.43.104 (2026-12-23), 4696 commits listed between the tags. The landing's own version bump
+1360 releases from v0.1.0 (2026-10-20) to v3.43.105 (2026-12-23), 4699 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.105 — 2026-12-23 · 3 commits
+
+[`4a5512e`](https://github.com/JLRoper/agent-worktree-gui/commit/4a5512e346c544363298c03b7f99d093d66e7204) · [compare v3.43.104...v3.43.105](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.104...v3.43.105)
+
+### Added
+
+- feat(cut): state the checkout's ceiling, and take a half-cut tree back (row 1468) ([`d504a24`](https://github.com/JLRoper/agent-worktree-gui/commit/d504a2427ba6d3bdbf5c26686e1c83375dcb17ed))
+
+### Docs & tests
+
+- docs: render the changelog - 1359 releases ([`a301e12`](https://github.com/JLRoper/agent-worktree-gui/commit/a301e12cd034ae94b09af8c8183d17d6322beff9))
+- docs: the cut-ceiling report - what a starved cut now says, and what it leaves (row 1468) ([`7c2bd8e`](https://github.com/JLRoper/agent-worktree-gui/commit/7c2bd8e8ff554a635d1f533bff8febb4bf204aed))
 
 ## v3.43.104 — 2026-12-23 · 2 commits
 
