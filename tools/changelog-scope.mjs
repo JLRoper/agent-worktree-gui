@@ -124,10 +124,20 @@ export function isLandingBumpSubject(subject, version = null) {
   return version == null || m[1] === String(version).replace(/^v/, "");
 }
 
-// A commit is the landing's own version bump when its subject is one for the release being rendered. Returns {why}
-// or null, the same shape as foreignCommit and salvageCommit, so tools/changelog.mjs drops it in the same loop.
+// A commit is the landing's own version bump when its subject is one for the release being rendered AND it changed
+// nothing but package.json - the tool commits that one path and stops. Returns {why} or null, the same shape as
+// foreignCommit and salvageCommit, so tools/changelog.mjs drops it in the same loop.
+//
+// THE FILES DECIDE, AND THEY ARE NOT DECORATION. 19 of this history's 862 bump-shaped subjects carry a report or a
+// code file folded into the bump commit (lib/tree-liveness.js and its test under 2.26.4, a docs/reports page under
+// 3.43.27, several others). Those commits are a change the release ships, and dropping one by its subject would
+// hide it from the changelog - the one outcome worse than the noise this rule removes. So a subject match is a
+// candidate, and a file outside package.json makes it an entry again. A call with no `files` (a unit probe, not a
+// render) carries no evidence either way and is judged by the subject.
 export function landingBumpCommit(commit, version) {
   if (!isLandingBumpSubject(commit?.subject, version)) return null;
+  const paths = (commit?.files || []).map((f) => String(f?.path || "")).filter(Boolean);
+  if (paths.some((p) => p !== "package.json")) return null;
   return { why: "the landing's own version bump, which is the version line itself" };
 }
 
