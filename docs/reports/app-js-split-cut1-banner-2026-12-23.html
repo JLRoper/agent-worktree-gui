@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, cut 1: the banner and the note (row 1450)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, cut 1: the banner and the note</h1>
+<p class="meta">Queue row 1450, tree <code>20261222_1925_KEY-741984_bannerCutOne</code>. Measured at commit
+<code>ee2a4233</code>, whose base is <code>origin/main</code> at <code>7532e044</code>. A later main is a new
+report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 189 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/banner.js</code>: the banner layer that floats under the sticky topbar, the Board tab's seconds row
+behind it, the red failure's clock with its pointer and keyboard holds, the green note's four seconds, and the
+listeners, first paint and ResizeObserver that place and time them. <code>readNow</code> stayed in
+<code>public/app.js</code>: it is the toolbar's POST helper and the only thing in the band that reads
+<code>apiFetch</code> and <code>resync</code>.</p>
+<p><b>The numbers.</b> <code>public/app.js</code> 13,552 lines before, <b>13,391</b> after. The new file is
+<b>233 lines, 12,082 bytes</b>. <code>public/index.html</code> 2,322 lines before, 2,329 after: one comment and one
+script tag.</p>
+</div>
+
+<h2>1. The seam, name by name</h2>
+<p>The map's card (<code>docs/reports/app-js-module-map-2026-12-22.html</code>, section 4, cut 1) names 17 top-level
+names. Sixteen moved; <code>readNow</code> stayed.</p>
+<table>
+<thead><tr><th>What</th><th>The names</th><th class="n">Lines at base</th></tr></thead>
+<tbody>
+<tr><td>the layer's place</td><td><code>placeBanner</code></td><td class="n">6,456</td></tr>
+<tr><td>the setting</td><td><code>BANNER_SECONDS_KEY</code>, <code>BANNER_SECONDS_DEFAULT</code>,
+  <code>BANNER_SECONDS_MAX</code>, <code>BANNER_NOTE_MS</code>, <code>bannerSeconds</code></td><td class="n">6,476</td></tr>
+<tr><td>the red bar's clock</td><td><code>noteTimer</code>, <code>bannerTimer</code>, <code>stopBannerTimer</code>,
+  <code>bannerHeld</code>, <code>armBannerTimer</code>, <code>hideBanner</code>, <code>showBanner</code></td>
+  <td class="n">6,497</td></tr>
+<tr><td>the Settings row</td><td><code>paintBannerSetting</code>, <code>saveBannerSetting</code></td>
+  <td class="n">6,558</td></tr>
+<tr><td>the green note</td><td><code>showNote</code></td><td class="n">6,615</td></tr>
+<tr><td>stays behind</td><td><code>readNow</code> (the toolbar's POST helper)</td><td class="n">6,645</td></tr>
+</tbody>
+</table>
+<p>What it reaches out for, by name at call time: <code>$</code>, declared at
+<code>public/core/dom-format.js:30</code> and loaded at <code>public/index.html:1607</code>, plus the browser's own
+<code>document</code>, <code>window</code>, <code>localStorage</code>, <code>getComputedStyle</code> and
+<code>ResizeObserver</code>. It reads no <code>state</code>, at load or after, which is what makes it liftable.</p>
+
+<h2>2. The card against the measurement</h2>
+<table>
+<thead><tr><th>The card says</th><th>Measured on 7532e044</th><th>Reconciled</th></tr></thead>
+<tbody>
+<tr><td>band 6,450-6,663, 214 lines</td><td>same block, same bounds</td><td class="ok">agrees</td></tr>
+<tr><td>195 lines move, readNow stays</td><td>189 lines move</td><td class="warn">the 6-line difference is named below</td></tr>
+<tr><td><code>readNow</code> 6,645-6,663, 19 lines</td><td>same</td><td class="ok">agrees</td></tr>
+</tbody>
+</table>
+<p>The card's 195 is 214 minus readNow's 19-line function. That subtraction leaves two separator blank lines
+(<code>public/app.js:6450</code> at the base and <code>:6640</code>) and the four-line comment at
+<code>public/app.js:6641-6644</code> inside "the moving" count. The comment introduces <code>readNow</code> ("The two
+read-now gestures ..."), and <code>readNow</code> stays, so the comment stays with it. The prose is the cut's
+identity and it says the module is the bar: <b>189 + 19 + 4 + 2 = 214</b>, and 189 moved. Nothing was dropped for the
+count: the arithmetic is written into the module header at <code>public/board/banner.js:39-43</code> so the next reader
+reconciles it instead of re-measuring the file.</p>
+
+<h2>3. Byte identity</h2>
+<p>The moved span is the base's lines 6,451-6,639, byte for byte. Both forms are given because the blob is LF and this
+checkout is CRLF, and a lone hash invites a mismatch that reads as a fabricated number.</p>
+<table>
+<thead><tr><th>Form</th><th>sha256</th></tr></thead>
+<tbody>
+<tr><td>LF (what git stores; <code>git show ee2a4233:public/board/banner.js</code> reproduces it)</td>
+  <td class="mono">3f4b76df8e47dae41ad38baf7e45d2b4c925b399f5c8194f9c6be38245212127</td></tr>
+<tr><td>CRLF (the checkout's bytes)</td>
+  <td class="mono">7a1700d2b8409fe96c85a259e0c58b7c4a093f5a35baf168de9c699c50cef415</td></tr>
+</tbody>
+</table>
+<pre>git show 7532e044:public/app.js | sed -n '6451,6639p' | tr -d '\r' &gt; /tmp/block
+sha256sum /tmp/block          # 3f4b76df...212127, the same 189 lines in public/board/banner.js</pre>
+<p class="sml">The moved block carries em dashes and the bar's close glyph in its own prose; those characters predate
+this run and travelled with the lines unchanged. Every line this run WROTE (the module header, the door, the note and
+the script tag's comment) uses plain ASCII hyphens.</p>
+
+<h2>4. Load order</h2>
+<table>
+<thead><tr><th>public/index.html</th><th>What</th></tr></thead>
+<tbody>
+<tr><td class="n">1607</td><td><code>/core/dom-format.js</code>, which declares <code>$</code></td></tr>
+<tr><td class="n">1978</td><td><code>/dom.js</code></td></tr>
+<tr><td class="n">2195-2200</td><td>the new comment: what the file holds and why it is loaded here</td></tr>
+<tr><td class="n">2201</td><td><b><code>/board/banner.js</code></b>, the one tag this cut adds</td></tr>
+<tr><td class="n">2202</td><td><code>/app.js</code>, which calls every moved name by bare name</td></tr>
+</tbody>
+</table>
+<p>It has to be BEFORE <code>/app.js</code>, not after: <code>public/app.js:470</code> builds
+<code>window.WMApp.banner</code> while it loads, and a door that reads a later script's <code>const</code> would throw in
+the temporal dead zone. It is declarative for the same reason the two tags above it are: a top-level
+<code>function</code> in a classic script is a window property and a top-level <code>let</code> is a script binding
+every later script reads by bare name, so the page's global scope is the re-export and no call site changed.</p>
+<p>The two places that are not the move, both named in the commit: <code>public/app.js:459-474</code> is the
+<code>window.WMApp.banner</code> door, the 17th beside the 16 already in that block;
+<code>public/app.js:6468-6478</code> is the note left where the band was, naming the file, the range and the hash.</p>
+
+<h2>5. The proofs</h2>
+<table>
+<thead><tr><th>P</th><th>What was run</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>P1</td><td>top-level name parity, <code>grep -oE</code> over <code>public/app.js</code> then
+  <code>public/app.js</code> + <code>public/board/banner.js</code></td>
+  <td class="ok">636 names both sides, <code>diff</code> prints nothing</td></tr>
+<tr><td>P1</td><td>the page's surface in one context, on a base export and on this tree (Playwright, the page's own
+  scripts)</td><td class="ok">16 door keys; identical <code>typeof</code> map for all 17 names; constants equal
+  (<code>wtgui.bannerSeconds</code>, 5, 30, 4000); <code>bannerSeconds()</code> 5; the row painted 5; 2 projects drawn;
+  page errors 0 - the same on both sides</td></tr>
+<tr><td>P2</td><td><code>npm run verify:row-chips</code></td>
+  <td class="ok">178 checks, 0 failed, 0 page errors. The base export answers the same 178 / 0</td></tr>
+<tr><td>P3</td><td>boot and draw: the panel this checkout serves is booted by both browser gates and by the probe</td>
+  <td class="ok">the board draws its projects and rows, and no page error is raised on either tree</td></tr>
+<tr><td>P4</td><td><code>grep -n 'board/banner.js\|"/app.js"' public/index.html</code></td>
+  <td class="ok">2201 then 2202, above app.js and below dom.js; plain classic tags, no async, defer or module</td></tr>
+<tr><td>P5</td><td><code>npm run verify:banner-timeout</code></td>
+  <td class="ok">36/36: the bar shows, counts down, saves the Board tab's seconds (clamped 0-30), survives a reload,
+  and the green note keeps its own four seconds</td></tr>
+<tr><td>-</td><td><code>node tools/verify-banner-float.mjs</code>, both trees</td>
+  <td class="warn">35/36 on both, with the SAME single FAIL (see section 7)</td></tr>
+<tr><td>-</td><td>the tests that name <code>public/index.html</code> (the shell edit is what widens the set):
+  99 files</td><td class="ok">982 tests, 0 failed, 56 s</td></tr>
+<tr><td>-</td><td>the banner's neighbourhood: the 19 test files naming banner, readNow or btn-refresh</td>
+  <td class="ok">203 tests, 0 failed</td></tr>
+<tr><td>-</td><td><code>node --test test/banner-timeout.test.js</code> (repaired: it slices the two files in the page's
+  order now, no assertion changed)</td><td class="ok">7 tests, 0 failed</td></tr>
+</tbody>
+</table>
+
+<h2>6. What was not run, and why</h2>
+<p><code>npm run test:changed</code> selects <b>187 files</b> on this diff, because the diff touches
+<code>public/index.html</code> and its tests name the shell. The tool's own plan line reads "about 21 min to 36 min at
+6.8 to 11.6 s/file: fits the 45 min budget", followed by "even the fast end is past the 20 min ceiling a cancelled
+suite run answers nothing at". It was not run, and the number is quoted here rather than replaced by a green word.
+What stands in for it: the 99 files that name <code>public/index.html</code> (982 tests, 0 failed) plus the banner's
+own neighbourhood (19 files, 203 tests, 0 failed). The full suite is <code>npm run test:full</code>, and it belongs to
+the turnover landing, not to this cut.</p>
+
+<h2>7. Reds that are not this cut's</h2>
+<p>Both were re-run on a <code>git archive 7532e044</code> export and answer the same thing there, so neither is a
+regression this cut can be blamed for:</p>
+<ul>
+<li><code>node tools/verify-banner-float.mjs</code>: 35/36, the FAIL is "the topbar wraps at the narrow width (its
+  height is not a constant) 49 -&gt; 49". The topbar no longer wraps at 1280 px in this build, so the gate's premise
+  aged; the banner itself passes every placement check at both widths on both trees.</li>
+<li><code>node tools/panel-boot-audit.mjs --fail</code> (<code>npm run verify:panel-boot</code>): FAIL, "1 exposed
+  panel-booting file(s) not on boot(): test/console-command-card-look.test.js". A census of test files that call
+  <code>startPanel</code>, untouched by this cut.</li>
+</ul>
+
+<h2>8. What is left</h2>
+<p>Nothing of cut 1. The map's cuts 2-6 are later rows and were not started in this tree: the held turn's figures
+(<code>public/board/turn-words.js</code>), the agent's question, deliverable popovers and the stats row, the rate
+history and reorder clock, and Settings &gt; Display. The block is not a second convention: it has the four-part header
+the other 29 files under <code>public/board/</code> carry, it declares only, and it is re-exported on one
+<code>window.WMApp</code> door.</p>
+
+<h2>9. Reproduce</h2>
+<pre>wc -l public/app.js public/board/banner.js public/index.html
+git show 7532e044:public/app.js | sed -n '6451,6639p' | tr -d '\r' | sha256sum
+npm run verify:row-chips
+npm run verify:banner-timeout
+node tools/verify-banner-float.mjs
+node --test test/banner-timeout.test.js
+grep -oE '^(async )?function [A-Za-z_$][A-Za-z0-9_$]*|^(const|let|var) [A-Za-z_$][A-Za-z0-9_$]*' public/app.js public/board/banner.js | awk '{print $NF}' | sort -u | wc -l</pre>
+
+<p class="sml">Written 2026-12-23 for queue row 1450. Evidence is quoted from the commands above, run in the
+<code>20261222_1925_KEY-741984_bannerCutOne</code> worktree at <code>ee2a4233</code> and in a
+<code>git archive 7532e044</code> export of this repository.</p>
+
+</body>
+</html>
