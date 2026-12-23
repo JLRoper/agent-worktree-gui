@@ -11,7 +11,7 @@ Pass that version here and read only what came after it:
 npm run changelog -- --since v0.80.0
 ```
 
-1360 releases from v0.1.0 (2026-10-20) to v3.43.105 (2026-12-23), 4699 commits listed between the tags. The landing's own version bump
+1360 releases from v0.1.0 (2026-10-20) to v3.43.105 (2026-12-23), 3846 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
@@ -261,7 +261,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1340 releases ([`49006a5`](https://github.com/JLRoper/agent-worktree-gui/commit/49006a5cc72f87760d82539f9127ac4b8fd18c9c))
 - docs(reports): the queue first fill, measured on the landed build on a frozen sandbox (row 1443) ([`1dcea6c`](https://github.com/JLRoper/agent-worktree-gui/commit/1dcea6c54cb61a13c026207ec4ac0bcd43a6b2e4))
 
-## v3.43.84 — 2026-12-22 · 3 commits
+## v3.43.84 — 2026-12-22 · 2 commits
 
 [`717ac90`](https://github.com/JLRoper/agent-worktree-gui/commit/717ac902e460a271d9e165224908c2a03e90bf6b) · [compare v3.43.83...v3.43.84](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.83...v3.43.84)
 
@@ -273,11 +273,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1339 releases ([`8470d18`](https://github.com/JLRoper/agent-worktree-gui/commit/8470d18d23175776c5f50884282716863151a3e1))
 
-### Other
-
-- chore: 3.43.84 - the version this landing carries ([`717ac90`](https://github.com/JLRoper/agent-worktree-gui/commit/717ac902e460a271d9e165224908c2a03e90bf6b))
-
-## v3.43.83 — 2026-12-22 · 4 commits
+## v3.43.83 — 2026-12-22 · 3 commits
 
 [`ebb8643`](https://github.com/JLRoper/agent-worktree-gui/commit/ebb86436f2d224e1552d781e418e730d71f2fab6) · [compare v3.43.82...v3.43.83](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.82...v3.43.83)
 
@@ -290,11 +286,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1338 releases ([`e2f5369`](https://github.com/JLRoper/agent-worktree-gui/commit/e2f5369120811f75e34a5fb01841a9e98da3cd49))
 - test: the first-fill test's one fixture path is allowlisted, and says why ([`b309507`](https://github.com/JLRoper/agent-worktree-gui/commit/b3095076cdec1a0ac3560826f2c4de308af333ef))
 
-### Other
-
-- chore: 3.43.83 - the version this landing carries ([`ebb8643`](https://github.com/JLRoper/agent-worktree-gui/commit/ebb86436f2d224e1552d781e418e730d71f2fab6))
-
-## v3.43.82 — 2026-12-22 · 3 commits
+## v3.43.82 — 2026-12-22 · 2 commits
 
 [`942263c`](https://github.com/JLRoper/agent-worktree-gui/commit/942263c5b2004403c7397d0e92b48f1a27b07ca0) · [compare v3.43.81...v3.43.82](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.81...v3.43.82)
 
@@ -303,11 +295,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1337 releases ([`2361ee4`](https://github.com/JLRoper/agent-worktree-gui/commit/2361ee440390cb8d19be8a536fcfd8928496156e))
 - docs(reports): the app.js module map lands, re-read at 13,552 lines (row 1440) ([`277df40`](https://github.com/JLRoper/agent-worktree-gui/commit/277df40d18008ed41b7c8487bd604784535f4cb2))
 
-### Other
-
-- chore: 3.43.82 - the version this landing carries ([`942263c`](https://github.com/JLRoper/agent-worktree-gui/commit/942263c5b2004403c7397d0e92b48f1a27b07ca0))
-
-## v3.43.81 — 2026-12-22 · 4 commits
+## v3.43.81 — 2026-12-22 · 3 commits
 
 [`f9bad9a`](https://github.com/JLRoper/agent-worktree-gui/commit/f9bad9a2dacc698dbe5e28589bb5d17e0d9b6c7e) · [compare v3.43.80...v3.43.81](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.80...v3.43.81)
 
@@ -319,9 +307,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allow the wide-arm report's evidence paths (row 1439) ([`0d730d1`](https://github.com/JLRoper/agent-worktree-gui/commit/0d730d1a1981f2c218c56cd42fa2057f4add2d49))
-- chore: 3.43.81 - the version this landing carries ([`f9bad9a`](https://github.com/JLRoper/agent-worktree-gui/commit/f9bad9a2dacc698dbe5e28589bb5d17e0d9b6c7e))
 
-## v3.43.80 — 2026-12-22 · 3 commits
+## v3.43.80 — 2026-12-22 · 2 commits
 
 [`07dc69e`](https://github.com/JLRoper/agent-worktree-gui/commit/07dc69eb16660231f245e7a7da1ae1eaaf945d29) · [compare v3.43.79...v3.43.80](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.79...v3.43.80)
 
@@ -332,10 +319,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1335 releases ([`9f6ea67`](https://github.com/JLRoper/agent-worktree-gui/commit/9f6ea67fa7952f042d338e8bef5000f5bdff2154))
-
-### Other
-
-- chore: 3.43.80 - the version this landing carries ([`07dc69e`](https://github.com/JLRoper/agent-worktree-gui/commit/07dc69eb16660231f245e7a7da1ae1eaaf945d29))
 
 ## v3.43.79 — 2026-12-22 · 2 commits
 
@@ -361,7 +344,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Ask the listener-table read again before calling the port free (row 1436) (#1525) ([`44bbae8`](https://github.com/JLRoper/agent-worktree-gui/commit/44bbae87dc6774aa71f52f89e5ba9168c7b0d79a))
 
-## v3.43.77 — 2026-12-22 · 3 commits
+## v3.43.77 — 2026-12-22 · 2 commits
 
 [`2d57ddd`](https://github.com/JLRoper/agent-worktree-gui/commit/2d57dddf9db438c36b470dcf93622fd3b13db12c) · [compare v3.43.76...v3.43.77](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.76...v3.43.77)
 
@@ -373,11 +356,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1332 releases ([`4249d6f`](https://github.com/JLRoper/agent-worktree-gui/commit/4249d6f941dbbb6fda650a532de1c81c8bce755e))
 
-### Other
-
-- chore: 3.43.77 - the version this landing carries ([`2d57ddd`](https://github.com/JLRoper/agent-worktree-gui/commit/2d57dddf9db438c36b470dcf93622fd3b13db12c))
-
-## v3.43.76 — 2026-12-22 · 3 commits
+## v3.43.76 — 2026-12-22 · 2 commits
 
 [`6c11f6e`](https://github.com/JLRoper/agent-worktree-gui/commit/6c11f6e4a13787b83d9181d87f9a0f8829d7869d) · [compare v3.43.75...v3.43.76](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.75...v3.43.76)
 
@@ -389,11 +368,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1331 releases ([`6ae3704`](https://github.com/JLRoper/agent-worktree-gui/commit/6ae3704881da903d68aaf3cea773b31cefce3c5d))
 
-### Other
-
-- chore: 3.43.76 - the version this landing carries ([`6c11f6e`](https://github.com/JLRoper/agent-worktree-gui/commit/6c11f6e4a13787b83d9181d87f9a0f8829d7869d))
-
-## v3.43.75 — 2026-12-22 · 3 commits
+## v3.43.75 — 2026-12-22 · 2 commits
 
 [`4782736`](https://github.com/JLRoper/agent-worktree-gui/commit/47827362d17ef7123432b55b172b910d0ecdc829) · [compare v3.43.74...v3.43.75](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.74...v3.43.75)
 
@@ -405,11 +380,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1330 releases ([`0c0bafe`](https://github.com/JLRoper/agent-worktree-gui/commit/0c0bafe0c63630e720ac36aaf8ae9cb27e89be15))
 
-### Other
-
-- chore: 3.43.75 - the version this landing carries ([`4782736`](https://github.com/JLRoper/agent-worktree-gui/commit/47827362d17ef7123432b55b172b910d0ecdc829))
-
-## v3.43.74 — 2026-12-22 · 3 commits
+## v3.43.74 — 2026-12-22 · 2 commits
 
 [`7921165`](https://github.com/JLRoper/agent-worktree-gui/commit/7921165c0f7c8e1070eabe712bb61e9441f65ea8) · [compare v3.43.73...v3.43.74](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.73...v3.43.74)
 
@@ -420,9 +391,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Match the bound verdict to the child's own pid (row 1433) ([`06795f1`](https://github.com/JLRoper/agent-worktree-gui/commit/06795f10cfb475b5c4b362192946e21007a05530))
-- chore: 3.43.74 - the version this landing carries ([`7921165`](https://github.com/JLRoper/agent-worktree-gui/commit/7921165c0f7c8e1070eabe712bb61e9441f65ea8))
 
-## v3.43.73 — 2026-12-22 · 3 commits
+## v3.43.73 — 2026-12-22 · 2 commits
 
 [`504eccf`](https://github.com/JLRoper/agent-worktree-gui/commit/504eccf21ed47d7a8726890b5384ac779345ca23) · [compare v3.43.72...v3.43.73](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.72...v3.43.73)
 
@@ -434,11 +404,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1328 releases ([`03e2562`](https://github.com/JLRoper/agent-worktree-gui/commit/03e2562dfa784e1b14a8bd94ef1c826a22bfd0c9))
 
-### Other
-
-- chore: 3.43.73 - the version this landing carries ([`504eccf`](https://github.com/JLRoper/agent-worktree-gui/commit/504eccf21ed47d7a8726890b5384ac779345ca23))
-
-## v3.43.72 — 2026-12-22 · 3 commits
+## v3.43.72 — 2026-12-22 · 2 commits
 
 [`ddecd35`](https://github.com/JLRoper/agent-worktree-gui/commit/ddecd357976e476b93645f0f15ed766917cd095f) · [compare v3.43.70...v3.43.72](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.70...v3.43.72)
 
@@ -450,11 +416,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1327 releases ([`26ddd7b`](https://github.com/JLRoper/agent-worktree-gui/commit/26ddd7b69b381e7874833779e15d2c444ea6c2fc))
 
-### Other
-
-- chore: 3.43.72 - the version this landing carries ([`ddecd35`](https://github.com/JLRoper/agent-worktree-gui/commit/ddecd357976e476b93645f0f15ed766917cd095f))
-
-## v3.43.70 — 2026-12-22 · 3 commits
+## v3.43.70 — 2026-12-22 · 2 commits
 
 [`1b911b2`](https://github.com/JLRoper/agent-worktree-gui/commit/1b911b2b686c461e710a9f2768641888fc3ae3f7) · [compare v3.43.69...v3.43.70](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.69...v3.43.70)
 
@@ -466,11 +428,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1326 releases ([`e6f5725`](https://github.com/JLRoper/agent-worktree-gui/commit/e6f57255911d59ca038354cbbc269bc5d63a4e88))
 
-### Other
-
-- chore: 3.43.70 - the version this landing carries ([`1b911b2`](https://github.com/JLRoper/agent-worktree-gui/commit/1b911b2b686c461e710a9f2768641888fc3ae3f7))
-
-## v3.43.69 — 2026-12-22 · 4 commits
+## v3.43.69 — 2026-12-22 · 3 commits
 
 [`d8fe774`](https://github.com/JLRoper/agent-worktree-gui/commit/d8fe774d1f226cd0efb895dadcf7e2493f537460) · [compare v3.43.68...v3.43.69](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.68...v3.43.69)
 
@@ -482,9 +440,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Keep the exit code when a replacement dies before it binds (row 1424) ([`dcd63a6`](https://github.com/JLRoper/agent-worktree-gui/commit/dcd63a6ba89e528c47f37f9a2c6e3bab993fdc3d))
 - Record the full run that carried the case, before the landing ([`dc7a9d8`](https://github.com/JLRoper/agent-worktree-gui/commit/dc7a9d88a7c26a0d8b403d0daf7ce5e0db793b3d))
-- chore: 3.43.69 - the version this landing carries ([`d8fe774`](https://github.com/JLRoper/agent-worktree-gui/commit/d8fe774d1f226cd0efb895dadcf7e2493f537460))
 
-## v3.43.68 — 2026-12-22 · 4 commits
+## v3.43.68 — 2026-12-22 · 3 commits
 
 [`3c3a7cf`](https://github.com/JLRoper/agent-worktree-gui/commit/3c3a7cfb545a247b804f8a52e72f8015fcea6e43) · [compare v3.43.67...v3.43.68](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.67...v3.43.68)
 
@@ -494,11 +451,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the two repository cases judge the commit, not the checkout a landing is writing ([`1725e21`](https://github.com/JLRoper/agent-worktree-gui/commit/1725e2173c66dae3581b950f390555dcf328031d))
 - docs: the report - the two reds were one committed report, and the cases now judge the commit ([`cc5b7e9`](https://github.com/JLRoper/agent-worktree-gui/commit/cc5b7e9f4f08a53aa052b89277f56ef51599e8cb))
 
-### Other
-
-- chore: 3.43.68 - the version this landing carries ([`3c3a7cf`](https://github.com/JLRoper/agent-worktree-gui/commit/3c3a7cfb545a247b804f8a52e72f8015fcea6e43))
-
-## v3.43.67 — 2026-12-22 · 3 commits
+## v3.43.67 — 2026-12-22 · 2 commits
 
 [`cdef26b`](https://github.com/JLRoper/agent-worktree-gui/commit/cdef26b90dc577398147f591b06264daa50e55bb) · [compare v3.43.66...v3.43.67](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.66...v3.43.67)
 
@@ -507,11 +460,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1323 releases ([`003a2ea`](https://github.com/JLRoper/agent-worktree-gui/commit/003a2ea13492166ad8c1e53f2db97c993b4ae21f))
 - docs(reports): the row 1407 page cites the landed commit and records the merge ([`aaebf11`](https://github.com/JLRoper/agent-worktree-gui/commit/aaebf11cd37503a45fb6636bf60e7b40a8de3c27))
 
-### Other
-
-- chore: 3.43.67 - the version this landing carries ([`cdef26b`](https://github.com/JLRoper/agent-worktree-gui/commit/cdef26b90dc577398147f591b06264daa50e55bb))
-
-## v3.43.66 — 2026-12-22 · 4 commits
+## v3.43.66 — 2026-12-22 · 3 commits
 
 [`723449c`](https://github.com/JLRoper/agent-worktree-gui/commit/723449cad34359d482fdad3e51b621b8a813e068) · [compare v3.43.65...v3.43.66](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.65...v3.43.66)
 
@@ -524,11 +473,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the row 1407 count reads over the tip the landing carries ([`7c6def6`](https://github.com/JLRoper/agent-worktree-gui/commit/7c6def6fadbe621e58818e280ee586f5fb644228))
 - docs: render the changelog - 1322 releases ([`9ed9942`](https://github.com/JLRoper/agent-worktree-gui/commit/9ed9942c6e0d3f403697f947af362b8080a766c1))
 
-### Other
-
-- chore: 3.43.66 - the version this landing carries ([`723449c`](https://github.com/JLRoper/agent-worktree-gui/commit/723449cad34359d482fdad3e51b621b8a813e068))
-
-## v3.43.65 — 2026-12-22 · 5 commits
+## v3.43.65 — 2026-12-22 · 4 commits
 
 [`6301d33`](https://github.com/JLRoper/agent-worktree-gui/commit/6301d33e33619a9746aa29c9adad3b2392e6eec1) · [compare v3.43.64...v3.43.65](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.64...v3.43.65)
 
@@ -547,9 +492,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: 3.43.64 - the version this landing carries ([`8827374`](https://github.com/JLRoper/agent-worktree-gui/commit/8827374eab7d2c2ee717ad5cb007b6265425020c))
-- chore: 3.43.65 - the version this landing carries ([`6301d33`](https://github.com/JLRoper/agent-worktree-gui/commit/6301d33e33619a9746aa29c9adad3b2392e6eec1))
 
-## v3.43.64 — 2026-12-22 · 4 commits
+## v3.43.64 — 2026-12-22 · 3 commits
 
 [`536420f`](https://github.com/JLRoper/agent-worktree-gui/commit/536420fcfcda305f2c5c187fab7fb6315086553d) · [compare v3.43.63...v3.43.64](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.63...v3.43.64)
 
@@ -561,10 +505,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1320 releases ([`f7fc168`](https://github.com/JLRoper/agent-worktree-gui/commit/f7fc16893858448dfa29f0e14b4dda2ae6f13c3b))
 - docs(reports): the chart-top click phase, what it used to measure and what it measures now (row 1416) ([`8ae5d32`](https://github.com/JLRoper/agent-worktree-gui/commit/8ae5d32e55deadb19127e2a69edc286fff5c25de))
-
-### Other
-
-- chore: 3.43.64 - the version this landing carries ([`536420f`](https://github.com/JLRoper/agent-worktree-gui/commit/536420fcfcda305f2c5c187fab7fb6315086553d))
 
 ## v3.43.63 — 2026-12-22 · 2 commits
 
@@ -578,7 +518,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1319 releases ([`62fcb01`](https://github.com/JLRoper/agent-worktree-gui/commit/62fcb01674bfe9ac6adf9107dbbb302dbb3e0353))
 
-## v3.43.62 — 2026-12-22 · 3 commits
+## v3.43.62 — 2026-12-22 · 2 commits
 
 [`166bd55`](https://github.com/JLRoper/agent-worktree-gui/commit/166bd55fdbd93245e530c710369df17e78294744) · [compare v3.43.61...v3.43.62](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.61...v3.43.62)
 
@@ -590,11 +530,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1318 releases ([`3bb48c3`](https://github.com/JLRoper/agent-worktree-gui/commit/3bb48c3fce9b9dd0c5ac777291f7f641f28e0b73))
 
-### Other
-
-- chore: 3.43.62 - the version this landing carries ([`166bd55`](https://github.com/JLRoper/agent-worktree-gui/commit/166bd55fdbd93245e530c710369df17e78294744))
-
-## v3.43.61 — 2026-12-22 · 4 commits
+## v3.43.61 — 2026-12-22 · 3 commits
 
 [`83a62a8`](https://github.com/JLRoper/agent-worktree-gui/commit/83a62a80e588a72fa2ce10d3a7b9d400c86cfb7b) · [compare v3.43.60...v3.43.61](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.60...v3.43.61)
 
@@ -607,19 +543,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the released report re-measured after a build rewrote the store (row 1390) ([`16cad50`](https://github.com/JLRoper/agent-worktree-gui/commit/16cad50a1704485857de7787460847d9241206c4))
 - docs: render the changelog - 1317 releases ([`9cbf6d6`](https://github.com/JLRoper/agent-worktree-gui/commit/9cbf6d664eef3811c0ae1bb9bfaf6c957d0404d7))
 
-### Other
-
-- chore: 3.43.61 - the version this landing carries ([`83a62a8`](https://github.com/JLRoper/agent-worktree-gui/commit/83a62a80e588a72fa2ce10d3a7b9d400c86cfb7b))
-
-## v3.43.60 — 2026-12-22 · 1 commit
+## v3.43.60 — 2026-12-22 · 0 commits
 
 [`d7c3d26`](https://github.com/JLRoper/agent-worktree-gui/commit/d7c3d268f53d805809568d8d1ddd7aa2c846e2b5) · [compare v3.43.58...v3.43.60](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.58...v3.43.60)
 
-### Other
+_Only the landing's own version bump: this release carried nothing else._
 
-- chore: 3.43.60 - the version this landing carries ([`d7c3d26`](https://github.com/JLRoper/agent-worktree-gui/commit/d7c3d268f53d805809568d8d1ddd7aa2c846e2b5))
-
-## v3.43.58 — 2026-12-22 · 5 commits
+## v3.43.58 — 2026-12-22 · 4 commits
 
 [`c09c8fb`](https://github.com/JLRoper/agent-worktree-gui/commit/c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2) · [compare v3.43.57...v3.43.58](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.57...v3.43.58)
 
@@ -633,11 +563,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the frame's per-project cost, before and after, with the chip that did move (row 1398) ([`87b114c`](https://github.com/JLRoper/agent-worktree-gui/commit/87b114ce2bad5ce1c40dd6f7fa4f94675b171849))
 - test(row-chips): the popup sweep's pin follows the project it is scoped to (row 1398) ([`8c8e35a`](https://github.com/JLRoper/agent-worktree-gui/commit/8c8e35a212e1cf82a3696a3a33d5dd5b33493537))
 
-### Other
-
-- chore: 3.43.58 - the version this landing carries ([`c09c8fb`](https://github.com/JLRoper/agent-worktree-gui/commit/c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2))
-
-## v3.43.57 — 2026-12-22 · 4 commits
+## v3.43.57 — 2026-12-22 · 3 commits
 
 [`03fb49e`](https://github.com/JLRoper/agent-worktree-gui/commit/03fb49e03aed0ee635f3237c414a288269fe7eec) · [compare v3.43.56...v3.43.57](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.56...v3.43.57)
 
@@ -650,11 +576,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1314 releases ([`7518c52`](https://github.com/JLRoper/agent-worktree-gui/commit/7518c522d4dbb6fc4dc8bf72e2f9538605ce01fd))
 - docs(reports): the six reds, the two anchors, and the mutation that makes each case bite (row 1408) ([`714754a`](https://github.com/JLRoper/agent-worktree-gui/commit/714754abf3c7f53363d1de857a640ee46b9eb55a))
 
-### Other
-
-- chore: 3.43.57 - the version this landing carries ([`03fb49e`](https://github.com/JLRoper/agent-worktree-gui/commit/03fb49e03aed0ee635f3237c414a288269fe7eec))
-
-## v3.43.56 — 2026-12-22 · 3 commits
+## v3.43.56 — 2026-12-22 · 2 commits
 
 [`9237770`](https://github.com/JLRoper/agent-worktree-gui/commit/92377709349de83f1e0170d0ad55f23d9f8d556c) · [compare v3.43.54...v3.43.56](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.54...v3.43.56)
 
@@ -666,11 +588,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1313 releases ([`8693818`](https://github.com/JLRoper/agent-worktree-gui/commit/8693818752b6cf3cbeb647b9e99e732c4690ad0c))
 
-### Other
-
-- chore: 3.43.56 - the version this landing carries ([`9237770`](https://github.com/JLRoper/agent-worktree-gui/commit/92377709349de83f1e0170d0ad55f23d9f8d556c))
-
-## v3.43.54 — 2026-12-22 · 3 commits
+## v3.43.54 — 2026-12-22 · 2 commits
 
 [`a128327`](https://github.com/JLRoper/agent-worktree-gui/commit/a128327e81b65c525d31c8dd7f84b4de8eda6da0) · [compare v3.43.52...v3.43.54](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.52...v3.43.54)
 
@@ -682,11 +600,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1312 releases ([`31ea9ba`](https://github.com/JLRoper/agent-worktree-gui/commit/31ea9baae42128ba9f9d8c054e29ad96cd29be56))
 
-### Other
-
-- chore: 3.43.54 - the version this landing carries ([`a128327`](https://github.com/JLRoper/agent-worktree-gui/commit/a128327e81b65c525d31c8dd7f84b4de8eda6da0))
-
-## v3.43.52 — 2026-12-22 · 5 commits
+## v3.43.52 — 2026-12-22 · 4 commits
 
 [`41a99a1`](https://github.com/JLRoper/agent-worktree-gui/commit/41a99a12c49b08aaf83bdd8a775706f56d368f36) · [compare v3.43.51...v3.43.52](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.51...v3.43.52)
 
@@ -700,11 +614,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the filter's numbers and the drawn-set proof, both arms (row 1395) ([`43f563e`](https://github.com/JLRoper/agent-worktree-gui/commit/43f563e73bccc9a2c2387a69df1bcda50b77f5d2))
 - docs(reports): the page names the commit it measured, not a landing's number (row 1395) ([`a0f4214`](https://github.com/JLRoper/agent-worktree-gui/commit/a0f421415e4cf67fe3b453f27c2c0c7fb6fd9d70))
 
-### Other
-
-- chore: 3.43.52 - the version this landing carries ([`41a99a1`](https://github.com/JLRoper/agent-worktree-gui/commit/41a99a12c49b08aaf83bdd8a775706f56d368f36))
-
-## v3.43.51 — 2026-12-22 · 4 commits
+## v3.43.51 — 2026-12-22 · 3 commits
 
 [`2cc8717`](https://github.com/JLRoper/agent-worktree-gui/commit/2cc87177592aa689163f69bc73b0f048ff1e0b4c) · [compare v3.43.50...v3.43.51](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.50...v3.43.51)
 
@@ -717,11 +627,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1310 releases ([`352f775`](https://github.com/JLRoper/agent-worktree-gui/commit/352f775f7a5265e91fd016090d0c268716174633))
 - docs(reports): the page names the version it measured and predicts no landing number ([`cf96036`](https://github.com/JLRoper/agent-worktree-gui/commit/cf96036c843889fd0f13d66e2eac709dc5820a14))
 
-### Other
-
-- chore: 3.43.51 - the version this landing carries ([`2cc8717`](https://github.com/JLRoper/agent-worktree-gui/commit/2cc87177592aa689163f69bc73b0f048ff1e0b4c))
-
-## v3.43.50 — 2026-12-22 · 4 commits
+## v3.43.50 — 2026-12-22 · 3 commits
 
 [`f526a3f`](https://github.com/JLRoper/agent-worktree-gui/commit/f526a3f3a9818b8eaa6762d7d64062da0d640fa8) · [compare v3.43.49...v3.43.50](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.49...v3.43.50)
 
@@ -734,11 +640,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1309 releases ([`731fe1e`](https://github.com/JLRoper/agent-worktree-gui/commit/731fe1e78ccaf9ace5837463db14d3703613cb13))
 - docs(reports): the header before and after, and the sentence that carries 16 held rows (row 1388) ([`b7811ad`](https://github.com/JLRoper/agent-worktree-gui/commit/b7811ad347fcd813d831eeebbe04e890c7726f58))
 
-### Other
-
-- chore: 3.43.50 - the version this landing carries ([`f526a3f`](https://github.com/JLRoper/agent-worktree-gui/commit/f526a3f3a9818b8eaa6762d7d64062da0d640fa8))
-
-## v3.43.49 — 2026-12-22 · 4 commits
+## v3.43.49 — 2026-12-22 · 3 commits
 
 [`1b8afa4`](https://github.com/JLRoper/agent-worktree-gui/commit/1b8afa42b0eb81ce38d653ede7dcfdc0baca11ac) · [compare v3.43.48...v3.43.49](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.48...v3.43.49)
 
@@ -751,11 +653,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1308 releases ([`0b934c8`](https://github.com/JLRoper/agent-worktree-gui/commit/0b934c8803912ffc0a6e647220df3dd358cb327a))
 - docs: the report names what the full suite answered before the 20-minute ceiling ([`50a52fb`](https://github.com/JLRoper/agent-worktree-gui/commit/50a52fbe796a53aeccbd41ea861ff3dd831cd423))
 
-### Other
-
-- chore: 3.43.49 - the version this landing carries ([`1b8afa4`](https://github.com/JLRoper/agent-worktree-gui/commit/1b8afa42b0eb81ce38d653ede7dcfdc0baca11ac))
-
-## v3.43.48 — 2026-12-22 · 7 commits
+## v3.43.48 — 2026-12-22 · 6 commits
 
 [`6f073ad`](https://github.com/JLRoper/agent-worktree-gui/commit/6f073adc586fdb88798cb90feb581f85b4555a84) · [compare v3.43.47...v3.43.48](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.47...v3.43.48)
 
@@ -771,11 +669,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the page says how its measured number relates to the landing's (row 1391) ([`fbf1ae0`](https://github.com/JLRoper/agent-worktree-gui/commit/fbf1ae0ed7811145ac90f5a36a5d015f3d60aab5))
 - docs(reports): the page does not predict the landing's number (row 1391) ([`c4b4817`](https://github.com/JLRoper/agent-worktree-gui/commit/c4b48179d44d5ef6ac9e2dfd88caaa11dc4b1742))
 
-### Other
-
-- chore: 3.43.48 - the version this landing carries ([`6f073ad`](https://github.com/JLRoper/agent-worktree-gui/commit/6f073adc586fdb88798cb90feb581f85b4555a84))
-
-## v3.43.47 — 2026-12-22 · 3 commits
+## v3.43.47 — 2026-12-22 · 2 commits
 
 [`e6f11cb`](https://github.com/JLRoper/agent-worktree-gui/commit/e6f11cbdaa40353c4c34d74a35ad83077f9b530e) · [compare v3.43.46...v3.43.47](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.46...v3.43.47)
 
@@ -784,11 +678,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1306 releases ([`d9080b1`](https://github.com/JLRoper/agent-worktree-gui/commit/d9080b1254df6dc69fbb877041d98f272ac71836))
 - docs: the frame-build report names the commit that carries the fix, and the version it lands as (row 1400) ([`b002542`](https://github.com/JLRoper/agent-worktree-gui/commit/b002542be6db3fb92471613f3f38ec3a7d647214))
 
-### Other
-
-- chore: 3.43.47 - the version this landing carries ([`e6f11cb`](https://github.com/JLRoper/agent-worktree-gui/commit/e6f11cbdaa40353c4c34d74a35ad83077f9b530e))
-
-## v3.43.46 — 2026-12-22 · 5 commits
+## v3.43.46 — 2026-12-22 · 4 commits
 
 [`0826541`](https://github.com/JLRoper/agent-worktree-gui/commit/08265415cfe9d26b841c8846e3dd0af8b2038efb) · [compare v3.43.44...v3.43.46](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.44...v3.43.46)
 
@@ -802,11 +692,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1305 releases ([`8857e39`](https://github.com/JLRoper/agent-worktree-gui/commit/8857e396ebb83826392537df241fd781c09ddf81))
 - docs: the frame-build chronicle, with the cold arm's removal proved side by side (row 1400) ([`ad43766`](https://github.com/JLRoper/agent-worktree-gui/commit/ad437668c2228eb7e7429727ae8dedb9bc1bfb1c))
 
-### Other
-
-- chore: 3.43.46 - the version this landing carries ([`0826541`](https://github.com/JLRoper/agent-worktree-gui/commit/08265415cfe9d26b841c8846e3dd0af8b2038efb))
-
-## v3.43.44 — 2026-12-22 · 7 commits
+## v3.43.44 — 2026-12-22 · 6 commits
 
 [`38a8aaf`](https://github.com/JLRoper/agent-worktree-gui/commit/38a8aaf9a02c4ae8a6c59804cbf6deb6a9dfaf0d) · [compare v3.43.43...v3.43.44](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.43...v3.43.44)
 
@@ -824,9 +710,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(test): the verify seed comment uses a plain hyphen (row 1387) ([`bc17edc`](https://github.com/JLRoper/agent-worktree-gui/commit/bc17edcedb30381954c51f8fb147bb06a7468eba))
-- chore: 3.43.44 - the version this landing carries ([`38a8aaf`](https://github.com/JLRoper/agent-worktree-gui/commit/38a8aaf9a02c4ae8a6c59804cbf6deb6a9dfaf0d))
 
-## v3.43.43 — 2026-12-22 · 3 commits
+## v3.43.43 — 2026-12-22 · 2 commits
 
 [`b337d6d`](https://github.com/JLRoper/agent-worktree-gui/commit/b337d6d52685041deb56620357a12fa1cac6710e) · [compare v3.43.41...v3.43.43](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.41...v3.43.43)
 
@@ -838,11 +723,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1303 releases ([`79cbe6a`](https://github.com/JLRoper/agent-worktree-gui/commit/79cbe6a4fe8fce5b7a3019b03b71f715ada15635))
 
-### Other
-
-- chore: 3.43.43 - the version this landing carries ([`b337d6d`](https://github.com/JLRoper/agent-worktree-gui/commit/b337d6d52685041deb56620357a12fa1cac6710e))
-
-## v3.43.41 — 2026-12-22 · 3 commits
+## v3.43.41 — 2026-12-22 · 2 commits
 
 [`f78a12c`](https://github.com/JLRoper/agent-worktree-gui/commit/f78a12c382d5fafab6a0c11c70c0453ae414a34a) · [compare v3.43.40...v3.43.41](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.40...v3.43.41)
 
@@ -854,11 +735,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1302 releases ([`1f7708e`](https://github.com/JLRoper/agent-worktree-gui/commit/1f7708ed914c714788759c6c0acdcf3cb81035c5))
 
-### Other
-
-- chore: 3.43.41 - the version this landing carries ([`f78a12c`](https://github.com/JLRoper/agent-worktree-gui/commit/f78a12c382d5fafab6a0c11c70c0453ae414a34a))
-
-## v3.43.40 — 2026-12-22 · 3 commits
+## v3.43.40 — 2026-12-22 · 2 commits
 
 [`2238be5`](https://github.com/JLRoper/agent-worktree-gui/commit/2238be5b198b9b3fca670951934c6055582b09fb) · [compare v3.43.39...v3.43.40](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.39...v3.43.40)
 
@@ -869,9 +746,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - The turnover verify tool asks the cut the product makes, in its two presses (row 1393) ([`abcbea5`](https://github.com/JLRoper/agent-worktree-gui/commit/abcbea5b1cabe9625d98edef8c7382cef4ff48df))
-- chore: 3.43.40 - the version this landing carries ([`2238be5`](https://github.com/JLRoper/agent-worktree-gui/commit/2238be5b198b9b3fca670951934c6055582b09fb))
 
-## v3.43.39 — 2026-12-22 · 3 commits
+## v3.43.39 — 2026-12-22 · 2 commits
 
 [`138c4d5`](https://github.com/JLRoper/agent-worktree-gui/commit/138c4d5ea1700d360725c9b794ceb75becb044e3) · [compare v3.43.38...v3.43.39](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.38...v3.43.39)
 
@@ -883,11 +759,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1300 releases ([`b55bd39`](https://github.com/JLRoper/agent-worktree-gui/commit/b55bd39f5302a8bbebcbb70d768ff5a4da1bd3c6))
 
-### Other
-
-- chore: 3.43.39 - the version this landing carries ([`138c4d5`](https://github.com/JLRoper/agent-worktree-gui/commit/138c4d5ea1700d360725c9b794ceb75becb044e3))
-
-## v3.43.38 — 2026-12-22 · 3 commits
+## v3.43.38 — 2026-12-22 · 2 commits
 
 [`338d775`](https://github.com/JLRoper/agent-worktree-gui/commit/338d7756106af87c3f4c415f28657cc7f454cb87) · [compare v3.43.37...v3.43.38](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.37...v3.43.38)
 
@@ -898,9 +770,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Stop the scroll plan reading layout from inside its frame (row 1385) ([`275fae5`](https://github.com/JLRoper/agent-worktree-gui/commit/275fae5315411708a015b8dd5e636e506498b82d))
-- chore: 3.43.38 - the version this landing carries ([`338d775`](https://github.com/JLRoper/agent-worktree-gui/commit/338d7756106af87c3f4c415f28657cc7f454cb87))
 
-## v3.43.37 — 2026-12-22 · 3 commits
+## v3.43.37 — 2026-12-22 · 2 commits
 
 [`8b0781d`](https://github.com/JLRoper/agent-worktree-gui/commit/8b0781d977a2be03fa43158d2cc4a3f3a1675c6c) · [compare v3.43.36...v3.43.37](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.36...v3.43.37)
 
@@ -912,11 +783,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1298 releases ([`4ca8fb2`](https://github.com/JLRoper/agent-worktree-gui/commit/4ca8fb22808538fa9bc7a9b8d6d2d8626727c4d8))
 
-### Other
-
-- chore: 3.43.37 - the version this landing carries ([`8b0781d`](https://github.com/JLRoper/agent-worktree-gui/commit/8b0781d977a2be03fa43158d2cc4a3f3a1675c6c))
-
-## v3.43.36 — 2026-12-22 · 3 commits
+## v3.43.36 — 2026-12-22 · 2 commits
 
 [`4c07e10`](https://github.com/JLRoper/agent-worktree-gui/commit/4c07e1023d73eeca1d2e5f239f63766a76c9db76) · [compare v3.43.35...v3.43.36](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.35...v3.43.36)
 
@@ -927,9 +794,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - the turnover bar counts its branches and folds the gone ones into a table (row 1383) ([`5830325`](https://github.com/JLRoper/agent-worktree-gui/commit/5830325865bbb9d37247d9bfe7fe48b82e919fa8))
-- chore: 3.43.36 - the version this landing carries ([`4c07e10`](https://github.com/JLRoper/agent-worktree-gui/commit/4c07e1023d73eeca1d2e5f239f63766a76c9db76))
 
-## v3.43.35 — 2026-12-22 · 3 commits
+## v3.43.35 — 2026-12-22 · 2 commits
 
 [`e53fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/e53fe44db9689170814af4dd9d60a27c5b387a17) · [compare v3.43.34...v3.43.35](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.34...v3.43.35)
 
@@ -941,11 +807,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1296 releases ([`ab90844`](https://github.com/JLRoper/agent-worktree-gui/commit/ab90844f35eb7035ce64e92692f5261a65fe2be9))
 
-### Other
-
-- chore: 3.43.35 - the version this landing carries ([`e53fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/e53fe44db9689170814af4dd9d60a27c5b387a17))
-
-## v3.43.34 — 2026-12-22 · 5 commits
+## v3.43.34 — 2026-12-22 · 4 commits
 
 [`6287709`](https://github.com/JLRoper/agent-worktree-gui/commit/628770970fbd964f454b201fde9b6b6d861a05cb) · [compare v3.43.33...v3.43.34](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.33...v3.43.34)
 
@@ -961,9 +823,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - meas(scroll): each rAF in the window, with its stack, its readers and what it repainted ([`bc8a9da`](https://github.com/JLRoper/agent-worktree-gui/commit/bc8a9da7bc8436fac4677134bb47f86916b71321))
-- chore: 3.43.34 - the version this landing carries ([`6287709`](https://github.com/JLRoper/agent-worktree-gui/commit/628770970fbd964f454b201fde9b6b6d861a05cb))
 
-## v3.43.33 — 2026-12-22 · 3 commits
+## v3.43.33 — 2026-12-22 · 2 commits
 
 [`c31358c`](https://github.com/JLRoper/agent-worktree-gui/commit/c31358cd9608dec600b6596144b56200207ba574) · [compare v3.43.32...v3.43.33](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.32...v3.43.33)
 
@@ -972,11 +833,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1294 releases ([`43357ac`](https://github.com/JLRoper/agent-worktree-gui/commit/43357acb636494d2fd27c180cf5efe757500fa24))
 - docs(row 1380): the row pool measured and refused - the churn is 3.7 ms, not 55 ([`d594bda`](https://github.com/JLRoper/agent-worktree-gui/commit/d594bdac2ae73ff4e7e2bed2577bbe24f06a068a))
 
-### Other
-
-- chore: 3.43.33 - the version this landing carries ([`c31358c`](https://github.com/JLRoper/agent-worktree-gui/commit/c31358cd9608dec600b6596144b56200207ba574))
-
-## v3.43.32 — 2026-12-22 · 4 commits
+## v3.43.32 — 2026-12-22 · 3 commits
 
 [`6590fe7`](https://github.com/JLRoper/agent-worktree-gui/commit/6590fe7fa36c83878b354f176b617fa5ee77a8f8) · [compare v3.43.31...v3.43.32](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.31...v3.43.32)
 
@@ -989,11 +846,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1293 releases ([`28a3539`](https://github.com/JLRoper/agent-worktree-gui/commit/28a35390dfd5570795137c8dc4c63970fe1f1794))
 - docs(reports): row 1379 - the five proofs the landing gate has to show ([`0807a1f`](https://github.com/JLRoper/agent-worktree-gui/commit/0807a1f65f14d76fd3a0582e7d6e866ee0257a99))
 
-### Other
-
-- chore: 3.43.32 - the version this landing carries ([`6590fe7`](https://github.com/JLRoper/agent-worktree-gui/commit/6590fe7fa36c83878b354f176b617fa5ee77a8f8))
-
-## v3.43.31 — 2026-12-22 · 3 commits
+## v3.43.31 — 2026-12-22 · 2 commits
 
 [`3c52566`](https://github.com/JLRoper/agent-worktree-gui/commit/3c52566ba701fcf49e139ae94e097443596aea80) · [compare v3.43.30...v3.43.31](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.30...v3.43.31)
 
@@ -1002,11 +855,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1292 releases ([`78ce6d0`](https://github.com/JLRoper/agent-worktree-gui/commit/78ce6d0585931ae58cd12fcf27af070c67a10c2e))
 - docs: the architecture line says where the version gate now sits ([`b7a04f8`](https://github.com/JLRoper/agent-worktree-gui/commit/b7a04f88f72bbf23b25d154cab80325debe544ba))
 
-### Other
-
-- chore: 3.43.31 - the version this landing carries ([`3c52566`](https://github.com/JLRoper/agent-worktree-gui/commit/3c52566ba701fcf49e139ae94e097443596aea80))
-
-## v3.43.30 — 2026-12-21 · 5 commits
+## v3.43.30 — 2026-12-21 · 4 commits
 
 [`58c316e`](https://github.com/JLRoper/agent-worktree-gui/commit/58c316ede56e263f9174e2fd0bd55fe1a3c463b1) · [compare v3.43.29...v3.43.30](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.29...v3.43.30)
 
@@ -1020,11 +869,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1291 releases ([`9c88a12`](https://github.com/JLRoper/agent-worktree-gui/commit/9c88a121f83cadebdef91eee68cd98953543dca8))
 - docs(row 1376): the derived-fact memo, both arms of the long task, and the refusal named ([`a2bafa8`](https://github.com/JLRoper/agent-worktree-gui/commit/a2bafa8c2bb000dc750b661275f93313ea8ca5b4))
 
-### Other
-
-- chore: 3.43.30 - the version this landing carries ([`58c316e`](https://github.com/JLRoper/agent-worktree-gui/commit/58c316ede56e263f9174e2fd0bd55fe1a3c463b1))
-
-## v3.43.29 — 2026-12-21 · 3 commits
+## v3.43.29 — 2026-12-21 · 2 commits
 
 [`48e303c`](https://github.com/JLRoper/agent-worktree-gui/commit/48e303cf58920e739eab6db3c1156c11d66c3f28) · [compare v3.43.28...v3.43.29](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.28...v3.43.29)
 
@@ -1036,11 +881,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1290 releases ([`238d019`](https://github.com/JLRoper/agent-worktree-gui/commit/238d019cbb37afb9d9bbb938a3a3a14906f93d83))
 
-### Other
-
-- chore: 3.43.29 - the version this landing carries ([`48e303c`](https://github.com/JLRoper/agent-worktree-gui/commit/48e303cf58920e739eab6db3c1156c11d66c3f28))
-
-## v3.43.28 — 2026-12-21 · 3 commits
+## v3.43.28 — 2026-12-21 · 2 commits
 
 [`6e76dc1`](https://github.com/JLRoper/agent-worktree-gui/commit/6e76dc153f51a9b2ae46c80dbb8099f8e764064f) · [compare v3.43.27...v3.43.28](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.27...v3.43.28)
 
@@ -1051,10 +892,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1289 releases ([`b3e35a0`](https://github.com/JLRoper/agent-worktree-gui/commit/b3e35a0d9885ae0e8e870215119d57a0881f5e54))
-
-### Other
-
-- chore: 3.43.28 - the version this landing carries ([`6e76dc1`](https://github.com/JLRoper/agent-worktree-gui/commit/6e76dc153f51a9b2ae46c80dbb8099f8e764064f))
 
 ## v3.43.27 — 2026-12-21 · 3 commits
 
@@ -1069,7 +906,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 3.43.27 - the version this landing carries ([`b034854`](https://github.com/JLRoper/agent-worktree-gui/commit/b034854653ea74ef41b4cb7b5b58125761ac1f57))
 
-## v3.43.25 — 2026-12-21 · 3 commits
+## v3.43.25 — 2026-12-21 · 2 commits
 
 [`12fcb2d`](https://github.com/JLRoper/agent-worktree-gui/commit/12fcb2d7fa1c3163f1b81aeceefa1225d0cdb4f3) · [compare v3.43.23...v3.43.25](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.23...v3.43.25)
 
@@ -1081,11 +918,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1287 releases ([`306bf3f`](https://github.com/JLRoper/agent-worktree-gui/commit/306bf3f6e06ab04e37f1778e9bd86a4a6552248a))
 
-### Other
-
-- chore: 3.43.25 - the version this landing carries ([`12fcb2d`](https://github.com/JLRoper/agent-worktree-gui/commit/12fcb2d7fa1c3163f1b81aeceefa1225d0cdb4f3))
-
-## v3.43.23 — 2026-12-21 · 3 commits
+## v3.43.23 — 2026-12-21 · 2 commits
 
 [`77e51ac`](https://github.com/JLRoper/agent-worktree-gui/commit/77e51ac537361aaf54a5909a706550f91c0ef7b3) · [compare v3.43.22...v3.43.23](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.22...v3.43.23)
 
@@ -1096,10 +929,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1286 releases ([`0c4e60d`](https://github.com/JLRoper/agent-worktree-gui/commit/0c4e60d8ef4213e5c493a5ac4e471799586fb1f6))
-
-### Other
-
-- chore: 3.43.23 - the version this landing carries ([`77e51ac`](https://github.com/JLRoper/agent-worktree-gui/commit/77e51ac537361aaf54a5909a706550f91c0ef7b3))
 
 ## v3.43.22 — 2026-12-21 · 4 commits
 
@@ -1115,7 +944,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(row 1371): the pane's scroll, before 7 stale rows and after 14 of 14 ([`6cba1ec`](https://github.com/JLRoper/agent-worktree-gui/commit/6cba1ecc618a1103a9f491af68d16cfa62549b05))
 - docs: render the changelog - 1285 releases ([`6504b17`](https://github.com/JLRoper/agent-worktree-gui/commit/6504b174c6ca77f129326aca8ee202acb4f6bcb5))
 
-## v3.43.21 — 2026-12-21 · 5 commits
+## v3.43.21 — 2026-12-21 · 4 commits
 
 [`b707f2a`](https://github.com/JLRoper/agent-worktree-gui/commit/b707f2ab7ee0896cabe78f758e74bc1a381a0dd2) · [compare v3.43.20...v3.43.21](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.20...v3.43.21)
 
@@ -1131,7 +960,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - tools(measure-main-loop): the viewport is applied and measured, not declared (row 1370) ([`5afcf6b`](https://github.com/JLRoper/agent-worktree-gui/commit/5afcf6b68731c06db8f17c6e3519e713a87d558c))
-- chore: 3.43.21 - the version this landing carries ([`b707f2a`](https://github.com/JLRoper/agent-worktree-gui/commit/b707f2ab7ee0896cabe78f758e74bc1a381a0dd2))
 
 ## v3.43.20 — 2026-12-21 · 3 commits
 
@@ -1146,7 +974,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 3.43.20 - the version this landing carries ([`33ac528`](https://github.com/JLRoper/agent-worktree-gui/commit/33ac528696b876a7b1526a807b3c0f8f5560fd20))
 
-## v3.43.18 — 2026-12-21 · 3 commits
+## v3.43.18 — 2026-12-21 · 2 commits
 
 [`2a38d14`](https://github.com/JLRoper/agent-worktree-gui/commit/2a38d1467a1c16cffffee18440ee4b5f00ef6834) · [compare v3.43.17...v3.43.18](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.17...v3.43.18)
 
@@ -1157,7 +985,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - proof(row 1366): the row window's trigger is the window, not the pane (row-window.js:484) ([`f62e1de`](https://github.com/JLRoper/agent-worktree-gui/commit/f62e1de74c3e3e0ddd2729f3f9ae009b00bb42f1))
-- chore: 3.43.18 - the version this landing carries ([`2a38d14`](https://github.com/JLRoper/agent-worktree-gui/commit/2a38d1467a1c16cffffee18440ee4b5f00ef6834))
 
 ## v3.43.17 — 2026-12-21 · 1 commit
 
@@ -1167,7 +994,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - spawn-dropped: judge a cut by the row's own record, never the slug alone (row 1369) (#1471) ([`93d62e4`](https://github.com/JLRoper/agent-worktree-gui/commit/93d62e419d032a9ccf4758ee566f8f43846fbf80))
 
-## v3.43.14 — 2026-12-21 · 3 commits
+## v3.43.14 — 2026-12-21 · 2 commits
 
 [`ae377e6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae377e60caaf477001dac688449fe0448f50ecba) · [compare v3.43.13...v3.43.14](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.13...v3.43.14)
 
@@ -1176,11 +1003,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1280 releases ([`eb52a48`](https://github.com/JLRoper/agent-worktree-gui/commit/eb52a48b3a102bdaa731b75ce688428e2d0bd2ed))
 - docs(reports): the product measured at 3.43.13, per path, with both arms (row 1363) ([`b6f7de2`](https://github.com/JLRoper/agent-worktree-gui/commit/b6f7de2396b00beb882430d4753953b49f2199e0))
 
-### Other
-
-- chore: 3.43.14 - the version this landing carries ([`ae377e6`](https://github.com/JLRoper/agent-worktree-gui/commit/ae377e60caaf477001dac688449fe0448f50ecba))
-
-## v3.43.13 — 2026-12-21 · 3 commits
+## v3.43.13 — 2026-12-21 · 2 commits
 
 [`b5d82bd`](https://github.com/JLRoper/agent-worktree-gui/commit/b5d82bdc206865b2806cefd8938f16dcb73800df) · [compare v3.43.12...v3.43.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.12...v3.43.13)
 
@@ -1188,10 +1011,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1279 releases ([`a830701`](https://github.com/JLRoper/agent-worktree-gui/commit/a8307015388126a4c07017dea7b73dc474222952))
 - docs(reports): the one-clock sub-line names each reading's own viewport (row 1360) ([`8f68d4d`](https://github.com/JLRoper/agent-worktree-gui/commit/8f68d4d98a1b2c9ad06c96a685f71d16d8b48968))
-
-### Other
-
-- chore: 3.43.13 - the version this landing carries ([`b5d82bd`](https://github.com/JLRoper/agent-worktree-gui/commit/b5d82bdc206865b2806cefd8938f16dcb73800df))
 
 ## v3.43.12 — 2026-12-21 · 2 commits
 
@@ -1223,7 +1042,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - tools: name the tar quirk without a drive path in the file ([`c5d580e`](https://github.com/JLRoper/agent-worktree-gui/commit/c5d580e733afcafec7240bb206bc7d231033e489))
 - chore: 3.43.11 - the version this landing carries ([`b9fb991`](https://github.com/JLRoper/agent-worktree-gui/commit/b9fb9911243124afeed0b6020abf8e72e1f27730))
 
-## v3.43.10 — 2026-12-21 · 4 commits
+## v3.43.10 — 2026-12-21 · 3 commits
 
 [`dc5f9f5`](https://github.com/JLRoper/agent-worktree-gui/commit/dc5f9f54413dd1c861518d079362da9d1020dbdb) · [compare v3.43.9...v3.43.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.9...v3.43.10)
 
@@ -1238,9 +1057,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - tools: the state read after a save priced on both arms (row 1358) ([`f326cdc`](https://github.com/JLRoper/agent-worktree-gui/commit/f326cdc3f603dc3f0a2b79ab916be9b8dac5e224))
-- chore: 3.43.10 - the version this landing carries ([`dc5f9f5`](https://github.com/JLRoper/agent-worktree-gui/commit/dc5f9f54413dd1c861518d079362da9d1020dbdb))
 
-## v3.43.9 — 2026-12-21 · 6 commits
+## v3.43.9 — 2026-12-21 · 5 commits
 
 [`d1f3b85`](https://github.com/JLRoper/agent-worktree-gui/commit/d1f3b85cb43028b7823753ffdbb9310ae21b5007) · [compare v3.43.8...v3.43.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.8...v3.43.9)
 
@@ -1257,9 +1075,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - tools: the band-read harness prices one read of each kind (row 1357) ([`38a013d`](https://github.com/JLRoper/agent-worktree-gui/commit/38a013d5de738f559cc5e95c9f7eb2b4b8d12cbe))
-- chore: 3.43.9 - the version this landing carries ([`d1f3b85`](https://github.com/JLRoper/agent-worktree-gui/commit/d1f3b85cb43028b7823753ffdbb9310ae21b5007))
 
-## v3.43.8 — 2026-12-21 · 5 commits
+## v3.43.8 — 2026-12-21 · 4 commits
 
 [`d2fab1c`](https://github.com/JLRoper/agent-worktree-gui/commit/d2fab1cc645c53fd46ae4eadb5e20799b21062f1) · [compare v3.43.7...v3.43.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.7...v3.43.8)
 
@@ -1273,11 +1090,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the worktree count page states what ran and what did not (row 1457) ([`b3fb895`](https://github.com/JLRoper/agent-worktree-gui/commit/b3fb89527bbef63675d1b575e175932931750ee3))
 - docs: render the changelog - 1274 releases ([`96ea252`](https://github.com/JLRoper/agent-worktree-gui/commit/96ea2521a663b439d6aec754517f2a7ee9de57e2))
 
-### Other
-
-- chore: 3.43.8 - the version this landing carries ([`d2fab1c`](https://github.com/JLRoper/agent-worktree-gui/commit/d2fab1cc645c53fd46ae4eadb5e20799b21062f1))
-
-## v3.43.7 — 2026-12-21 · 3 commits
+## v3.43.7 — 2026-12-21 · 2 commits
 
 [`e4155f4`](https://github.com/JLRoper/agent-worktree-gui/commit/e4155f4b2722309c5d53fbfabf3e4cd10a16f59d) · [compare v3.43.6...v3.43.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.6...v3.43.7)
 
@@ -1289,11 +1102,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1273 releases ([`b747a1d`](https://github.com/JLRoper/agent-worktree-gui/commit/b747a1defb051ccfcefdffc581c5350e01adea47))
 
-### Other
-
-- chore: 3.43.7 - the version this landing carries ([`e4155f4`](https://github.com/JLRoper/agent-worktree-gui/commit/e4155f4b2722309c5d53fbfabf3e4cd10a16f59d))
-
-## v3.43.6 — 2026-12-21 · 3 commits
+## v3.43.6 — 2026-12-21 · 2 commits
 
 [`eedb561`](https://github.com/JLRoper/agent-worktree-gui/commit/eedb56115b63164a98d3bbb96ee19830e0d80096) · [compare v3.43.5...v3.43.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.5...v3.43.6)
 
@@ -1302,11 +1111,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the reproduce block names the live config by its checkout, not a drive-letter path (row 1354) ([`bc0ce3e`](https://github.com/JLRoper/agent-worktree-gui/commit/bc0ce3e28663937657a9402ce9312ddd74b1e8e6))
 - docs(reports): the viewport page points at its own numbers table, not at JSON nobody kept (row 1356) ([`f1942a4`](https://github.com/JLRoper/agent-worktree-gui/commit/f1942a4bae351344a92cc8d66ec4a61e909c8b1b))
 
-### Other
-
-- chore: 3.43.6 - the version this landing carries ([`eedb561`](https://github.com/JLRoper/agent-worktree-gui/commit/eedb56115b63164a98d3bbb96ee19830e0d80096))
-
-## v3.43.5 — 2026-12-21 · 4 commits
+## v3.43.5 — 2026-12-21 · 3 commits
 
 [`b37c21d`](https://github.com/JLRoper/agent-worktree-gui/commit/b37c21d103bc7e39f2169f06efe1e30fd09e6d72) · [compare v3.43.4...v3.43.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.4...v3.43.5)
 
@@ -1319,11 +1124,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(boot): the fixture's folders sit under /roots and /panel, not on one machine's drive ([`6b1e661`](https://github.com/JLRoper/agent-worktree-gui/commit/6b1e66106aaff0c85131d4d68bc3741627dd8527))
 - docs(reports): the boot that stopped waiting on GET /api/config, measured before and after (row 1353) ([`851eedf`](https://github.com/JLRoper/agent-worktree-gui/commit/851eedf1f515fa11a345f60810ed3e68a6c7c6b9))
 
-### Other
-
-- chore: 3.43.5 - the version this landing carries ([`b37c21d`](https://github.com/JLRoper/agent-worktree-gui/commit/b37c21d103bc7e39f2169f06efe1e30fd09e6d72))
-
-## v3.43.4 — 2026-12-21 · 5 commits
+## v3.43.4 — 2026-12-21 · 4 commits
 
 [`e4d7e5e`](https://github.com/JLRoper/agent-worktree-gui/commit/e4d7e5ef76864533570537a80c15e7c871137bb4) · [compare v3.43.3...v3.43.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.3...v3.43.4)
 
@@ -1337,11 +1138,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the frame per project measured, and what the audit's 846 ms really was (row 1352) ([`7f07bf9`](https://github.com/JLRoper/agent-worktree-gui/commit/7f07bf9ed43caf39d35a2161c2be9bb37c343fc6))
 - docs(reports): the frame page's audit attribution, sandbox rate and phase nesting corrected (row 1352) ([`54e3dd7`](https://github.com/JLRoper/agent-worktree-gui/commit/54e3dd759364dc2b0fbc656e15682bdf694d6339))
 
-### Other
-
-- chore: 3.43.4 - the version this landing carries ([`e4d7e5e`](https://github.com/JLRoper/agent-worktree-gui/commit/e4d7e5ef76864533570537a80c15e7c871137bb4))
-
-## v3.43.3 — 2026-12-21 · 3 commits
+## v3.43.3 — 2026-12-21 · 2 commits
 
 [`f0d69fe`](https://github.com/JLRoper/agent-worktree-gui/commit/f0d69fe80fd3dbc15d0de6157d4e6d3ea59e1a0c) · [compare v3.43.2...v3.43.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.2...v3.43.3)
 
@@ -1352,10 +1149,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1269 releases ([`06e9a04`](https://github.com/JLRoper/agent-worktree-gui/commit/06e9a04b34525ffc78ea4c803e62389546d00d68))
-
-### Other
-
-- chore: 3.43.3 - the version this landing carries ([`f0d69fe`](https://github.com/JLRoper/agent-worktree-gui/commit/f0d69fe80fd3dbc15d0de6157d4e6d3ea59e1a0c))
 
 ## v3.43.2 — 2026-12-21 · 3 commits
 
@@ -1373,7 +1166,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 3.43.2 - the version this landing carries ([`d419859`](https://github.com/JLRoper/agent-worktree-gui/commit/d419859a4034d3229f4642c112f97c06b23d51c7))
 
-## v3.43.1 — 2026-12-21 · 5 commits
+## v3.43.1 — 2026-12-21 · 4 commits
 
 [`30859fa`](https://github.com/JLRoper/agent-worktree-gui/commit/30859fa9f167c9cd882c3632b5b288f33a0b95ad) · [compare v3.43.0...v3.43.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.0...v3.43.1)
 
@@ -1387,11 +1180,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1267 releases ([`770eb87`](https://github.com/JLRoper/agent-worktree-gui/commit/770eb8725bb36821851065ecff97912db3a972eb))
 - docs(reports): the one clock measured, 23 timers to 11 and no timer long task (row 1344) ([`fc82ace`](https://github.com/JLRoper/agent-worktree-gui/commit/fc82ace6ed19c0d66cf5a91c2eaa35502353a134))
 
-### Other
-
-- chore: 3.43.1 - the version this landing carries ([`30859fa`](https://github.com/JLRoper/agent-worktree-gui/commit/30859fa9f167c9cd882c3632b5b288f33a0b95ad))
-
-## v3.43.0 — 2026-12-21 · 3 commits
+## v3.43.0 — 2026-12-21 · 2 commits
 
 [`f9cefd8`](https://github.com/JLRoper/agent-worktree-gui/commit/f9cefd8aa36ee1706d905f9ace5bedd1e9149d42) · [compare v3.42.1...v3.43.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.42.1...v3.43.0)
 
@@ -1403,11 +1192,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - perf(state): the poll carries a delta with a sequence, not the whole board (row 1343) ([`ee9f40d`](https://github.com/JLRoper/agent-worktree-gui/commit/ee9f40df2836b9eab0985afb9170d40a4ac1d8f4))
 
-### Other
-
-- chore: 3.43.0 - the version this landing carries ([`f9cefd8`](https://github.com/JLRoper/agent-worktree-gui/commit/f9cefd8aa36ee1706d905f9ace5bedd1e9149d42))
-
-## v3.42.1 — 2026-12-21 · 5 commits
+## v3.42.1 — 2026-12-21 · 4 commits
 
 [`6bd05cb`](https://github.com/JLRoper/agent-worktree-gui/commit/6bd05cb6719e97f1e115d960d6551302de0d2fa9) · [compare v3.42.0...v3.42.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.42.0...v3.42.1)
 
@@ -1421,11 +1206,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): land the two STEER evidence pages (row 1349) ([`c6137f4`](https://github.com/JLRoper/agent-worktree-gui/commit/c6137f461afce6e8d7a066e4c7006f6b2777e897))
 - docs(reports): land the main-loop audit and its three measure scripts (row 1341) ([`97d55a4`](https://github.com/JLRoper/agent-worktree-gui/commit/97d55a40b5dc499bf2c7fad6304f25c396c80f49))
 
-### Other
-
-- chore: 3.42.1 - the version this landing carries ([`6bd05cb`](https://github.com/JLRoper/agent-worktree-gui/commit/6bd05cb6719e97f1e115d960d6551302de0d2fa9))
-
-## v3.42.0 — 2026-12-21 · 3 commits
+## v3.42.0 — 2026-12-21 · 2 commits
 
 [`e8ba787`](https://github.com/JLRoper/agent-worktree-gui/commit/e8ba787cf2cab17772902ca28ec59627b4d75664) · [compare v3.41.3...v3.42.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.41.3...v3.42.0)
 
@@ -1437,11 +1218,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1264 releases ([`cb4f88d`](https://github.com/JLRoper/agent-worktree-gui/commit/cb4f88d7deda6c0fe92ccbd014ac61e98cc97865))
 
-### Other
-
-- chore: 3.42.0 - the version this landing carries ([`e8ba787`](https://github.com/JLRoper/agent-worktree-gui/commit/e8ba787cf2cab17772902ca28ec59627b4d75664))
-
-## v3.41.3 — 2026-12-21 · 4 commits
+## v3.41.3 — 2026-12-21 · 3 commits
 
 [`91f51e8`](https://github.com/JLRoper/agent-worktree-gui/commit/91f51e873d86bc9e632eb042ee529088a26ef965) · [compare v3.41.2...v3.41.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.41.2...v3.41.3)
 
@@ -1454,11 +1231,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1263 releases ([`2f41efc`](https://github.com/JLRoper/agent-worktree-gui/commit/2f41efc6197c7aa83a188eb0316166d853ba825a))
 - docs(reports): the worktree cleanup round - 36 trees judged, 24 removed, 10 salvaged ([`a4d9ce5`](https://github.com/JLRoper/agent-worktree-gui/commit/a4d9ce58df478ae3b917e2d9ab688b5b97ea9067))
 
-### Other
-
-- chore: 3.41.3 - the version this landing carries ([`91f51e8`](https://github.com/JLRoper/agent-worktree-gui/commit/91f51e873d86bc9e632eb042ee529088a26ef965))
-
-## v3.41.2 — 2026-12-21 · 3 commits
+## v3.41.2 — 2026-12-21 · 2 commits
 
 [`e88475f`](https://github.com/JLRoper/agent-worktree-gui/commit/e88475f13d3fee8554520b994ce223534dc6cdcb) · [compare v3.41.1...v3.41.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.41.1...v3.41.2)
 
@@ -1470,11 +1243,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1262 releases ([`ec63d64`](https://github.com/JLRoper/agent-worktree-gui/commit/ec63d644145b7fefb4dd4ca25ce27c013c802e95))
 
-### Other
-
-- chore: 3.41.2 - the version this landing carries ([`e88475f`](https://github.com/JLRoper/agent-worktree-gui/commit/e88475f13d3fee8554520b994ce223534dc6cdcb))
-
-## v3.41.1 — 2026-12-21 · 3 commits
+## v3.41.1 — 2026-12-21 · 2 commits
 
 [`9e0451d`](https://github.com/JLRoper/agent-worktree-gui/commit/9e0451d6e38a667d1e11c019a8a39c18931088d8) · [compare v3.41.0...v3.41.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.41.0...v3.41.1)
 
@@ -1483,11 +1252,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1261 releases ([`48d880b`](https://github.com/JLRoper/agent-worktree-gui/commit/48d880b69027bf4fb0aaba0e6134410c03216db0))
 - test(initiative-tasks): the title pin holds both attributes, not their order (row 1336) ([`abdd076`](https://github.com/JLRoper/agent-worktree-gui/commit/abdd0762eab41ba66a5b44861d305dbbeb7e4210))
 
-### Other
-
-- chore: 3.41.1 - the version this landing carries ([`9e0451d`](https://github.com/JLRoper/agent-worktree-gui/commit/9e0451d6e38a667d1e11c019a8a39c18931088d8))
-
-## v3.41.0 — 2026-12-21 · 3 commits
+## v3.41.0 — 2026-12-21 · 2 commits
 
 [`9d8d337`](https://github.com/JLRoper/agent-worktree-gui/commit/9d8d3379102d674f71b71bce33b375c89aa2ba4a) · [compare v3.40.1...v3.41.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.40.1...v3.41.0)
 
@@ -1499,11 +1264,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1260 releases ([`5bb0055`](https://github.com/JLRoper/agent-worktree-gui/commit/5bb0055171062a843788072057d81eebe423aaa4))
 
-### Other
-
-- chore: 3.41.0 - the version this landing carries ([`9d8d337`](https://github.com/JLRoper/agent-worktree-gui/commit/9d8d3379102d674f71b71bce33b375c89aa2ba4a))
-
-## v3.40.1 — 2026-12-21 · 3 commits
+## v3.40.1 — 2026-12-21 · 2 commits
 
 [`5802ed0`](https://github.com/JLRoper/agent-worktree-gui/commit/5802ed063308df608dd931929c69fad6a2ff10ab) · [compare v3.40.0...v3.40.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.40.0...v3.40.1)
 
@@ -1515,11 +1276,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1259 releases ([`29c8a8e`](https://github.com/JLRoper/agent-worktree-gui/commit/29c8a8e20347cec70aef3ddcb0ba345f02c40f92))
 
-### Other
-
-- chore: 3.40.1 - the version this landing carries ([`5802ed0`](https://github.com/JLRoper/agent-worktree-gui/commit/5802ed063308df608dd931929c69fad6a2ff10ab))
-
-## v3.40.0 — 2026-12-21 · 3 commits
+## v3.40.0 — 2026-12-21 · 2 commits
 
 [`b31770e`](https://github.com/JLRoper/agent-worktree-gui/commit/b31770eb139db477035c90af35ff72f9f368ad42) · [compare v3.39.0...v3.40.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.39.0...v3.40.0)
 
@@ -1531,11 +1288,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1258 releases ([`4c5b1db`](https://github.com/JLRoper/agent-worktree-gui/commit/4c5b1db181d5362d9c4ab50c0be278021d016604))
 
-### Other
-
-- chore: 3.40.0 - the version this landing carries ([`b31770e`](https://github.com/JLRoper/agent-worktree-gui/commit/b31770eb139db477035c90af35ff72f9f368ad42))
-
-## v3.39.0 — 2026-12-20 · 3 commits
+## v3.39.0 — 2026-12-20 · 2 commits
 
 [`2f7668e`](https://github.com/JLRoper/agent-worktree-gui/commit/2f7668e36709785a5a0a45749ab97fe3f5af9d41) · [compare v3.38.0...v3.39.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.38.0...v3.39.0)
 
@@ -1547,11 +1300,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1257 releases ([`9414c1c`](https://github.com/JLRoper/agent-worktree-gui/commit/9414c1ca76da9aa089791f71ff201d1e10cd06e3))
 
-### Other
-
-- chore: 3.39.0 - the version this landing carries ([`2f7668e`](https://github.com/JLRoper/agent-worktree-gui/commit/2f7668e36709785a5a0a45749ab97fe3f5af9d41))
-
-## v3.38.0 — 2026-12-20 · 4 commits
+## v3.38.0 — 2026-12-20 · 3 commits
 
 [`b078b96`](https://github.com/JLRoper/agent-worktree-gui/commit/b078b96794b0f7d3259b9ba1c6865ba3251e220b) · [compare v3.37.1...v3.38.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.37.1...v3.38.0)
 
@@ -1563,10 +1312,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1256 releases ([`49c912a`](https://github.com/JLRoper/agent-worktree-gui/commit/49c912a1e9e7c05a2353fbbdad9ead783c90f22b))
 - docs: render the changelog - 1256 releases ([`7a7aaeb`](https://github.com/JLRoper/agent-worktree-gui/commit/7a7aaeb205ce76251e49d8eb512ad34fd90c6f39))
-
-### Other
-
-- chore: 3.38.0 - the version this landing carries ([`b078b96`](https://github.com/JLRoper/agent-worktree-gui/commit/b078b96794b0f7d3259b9ba1c6865ba3251e220b))
 
 ## v3.37.1 — 2026-12-20 · 2 commits
 
@@ -1580,7 +1325,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1255 releases ([`8ae37fd`](https://github.com/JLRoper/agent-worktree-gui/commit/8ae37fd8165ac08d015eeac2fa7d1c45c469bde8))
 
-## v3.37.0 — 2026-12-20 · 3 commits
+## v3.37.0 — 2026-12-20 · 2 commits
 
 [`1e0025e`](https://github.com/JLRoper/agent-worktree-gui/commit/1e0025e427aaa0574b08172bddd30af0ef05a012) · [compare v3.36.3...v3.37.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.36.3...v3.37.0)
 
@@ -1592,11 +1337,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1254 releases ([`9f90b3e`](https://github.com/JLRoper/agent-worktree-gui/commit/9f90b3ea8a4a04ceb912078f3fd4e6c3ca9c390c))
 
-### Other
-
-- chore: 3.37.0 - the version this landing carries ([`1e0025e`](https://github.com/JLRoper/agent-worktree-gui/commit/1e0025e427aaa0574b08172bddd30af0ef05a012))
-
-## v3.36.3 — 2026-12-20 · 4 commits
+## v3.36.3 — 2026-12-20 · 3 commits
 
 [`099524a`](https://github.com/JLRoper/agent-worktree-gui/commit/099524a3828d61050424999509d034fb0b042ee6) · [compare v3.36.2...v3.36.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.36.2...v3.36.3)
 
@@ -1609,11 +1350,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): row 1363 - the 14 row-chips reds were fixed by row 1320, and the fixture now proves its three heads (3.36.2) ([`4597da6`](https://github.com/JLRoper/agent-worktree-gui/commit/4597da6328f64bb4f4c103cdf4e5891db2df0c0c))
 - docs: render the changelog - 1253 releases ([`4d65a63`](https://github.com/JLRoper/agent-worktree-gui/commit/4d65a63196b92cec15ff02954ff4e3b3fb0e8d04))
 
-### Other
-
-- chore: 3.36.3 - the version this landing carries ([`099524a`](https://github.com/JLRoper/agent-worktree-gui/commit/099524a3828d61050424999509d034fb0b042ee6))
-
-## v3.36.2 — 2026-12-20 · 3 commits
+## v3.36.2 — 2026-12-20 · 2 commits
 
 [`53c49d0`](https://github.com/JLRoper/agent-worktree-gui/commit/53c49d06b43520ad120bb2a085c423ebc3a3fd63) · [compare v3.36.1...v3.36.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.36.1...v3.36.2)
 
@@ -1622,11 +1359,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1252 releases ([`78bff81`](https://github.com/JLRoper/agent-worktree-gui/commit/78bff81d6c7c575327166f928708b3528a961ba8))
 - test(harness): the row-chips fixture prints its three heads and proves the pair it compares (row 1363) ([`23782f4`](https://github.com/JLRoper/agent-worktree-gui/commit/23782f454249e0398f9e3b73b56870b0c94edd4f))
 
-### Other
-
-- chore: 3.36.2 - the version this landing carries ([`53c49d0`](https://github.com/JLRoper/agent-worktree-gui/commit/53c49d06b43520ad120bb2a085c423ebc3a3fd63))
-
-## v3.36.1 — 2026-12-20 · 3 commits
+## v3.36.1 — 2026-12-20 · 2 commits
 
 [`bb4931a`](https://github.com/JLRoper/agent-worktree-gui/commit/bb4931a2edaadd8d74162ccc80a23b8cb52e5819) · [compare v3.36.0...v3.36.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.36.0...v3.36.1)
 
@@ -1638,11 +1371,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1251 releases ([`ba83580`](https://github.com/JLRoper/agent-worktree-gui/commit/ba8358084278658d071fb0694b6fab6680c1e766))
 
-### Other
-
-- chore: 3.36.1 - the version this landing carries ([`bb4931a`](https://github.com/JLRoper/agent-worktree-gui/commit/bb4931a2edaadd8d74162ccc80a23b8cb52e5819))
-
-## v3.36.0 — 2026-12-20 · 3 commits
+## v3.36.0 — 2026-12-20 · 2 commits
 
 [`6e7762d`](https://github.com/JLRoper/agent-worktree-gui/commit/6e7762d072d71d4ee782f2ab4f7e93b0c6ee98fb) · [compare v3.35.14...v3.36.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.14...v3.36.0)
 
@@ -1654,11 +1383,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1250 releases ([`a05abd9`](https://github.com/JLRoper/agent-worktree-gui/commit/a05abd9306746a09886fcbd228025b2c264aa16c))
 
-### Other
-
-- chore: 3.36.0 - the version this landing carries ([`6e7762d`](https://github.com/JLRoper/agent-worktree-gui/commit/6e7762d072d71d4ee782f2ab4f7e93b0c6ee98fb))
-
-## v3.35.14 — 2026-12-20 · 4 commits
+## v3.35.14 — 2026-12-20 · 3 commits
 
 [`785f262`](https://github.com/JLRoper/agent-worktree-gui/commit/785f262abd4f194fdf9110de0b8ee8ff36037d8f) · [compare v3.35.13...v3.35.14](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.13...v3.35.14)
 
@@ -1671,11 +1396,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1249 releases ([`24f3138`](https://github.com/JLRoper/agent-worktree-gui/commit/24f3138a53fee27e92fa72f21f70cf7eaaebae6e))
 - docs(reports): row 1341 - the forced-exit class, three panel-booting files out of it (3.35.14) ([`b984f28`](https://github.com/JLRoper/agent-worktree-gui/commit/b984f280b270930a16218e18df1d0a71cf6999b0))
 
-### Other
-
-- chore: 3.35.14 - the version this landing carries ([`785f262`](https://github.com/JLRoper/agent-worktree-gui/commit/785f262abd4f194fdf9110de0b8ee8ff36037d8f))
-
-## v3.35.13 — 2026-12-20 · 4 commits
+## v3.35.13 — 2026-12-20 · 3 commits
 
 [`6955745`](https://github.com/JLRoper/agent-worktree-gui/commit/695574599d423a0b338710adf533dc05c01393f4) · [compare v3.35.11...v3.35.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.11...v3.35.13)
 
@@ -1685,11 +1406,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(harness): each side of both verify fixtures stands on its own commit (row 1320) ([`d1c7678`](https://github.com/JLRoper/agent-worktree-gui/commit/d1c76785cd9cf7c364766cbfd43981c7e45467d1))
 - docs(report): the landing tree re-read both gates green at 3.35.5 (row 1320) ([`e9370a0`](https://github.com/JLRoper/agent-worktree-gui/commit/e9370a01e2260e562019ab639339bf5b09e6f532))
 
-### Other
-
-- chore: 3.35.13 - the version this landing carries ([`6955745`](https://github.com/JLRoper/agent-worktree-gui/commit/695574599d423a0b338710adf533dc05c01393f4))
-
-## v3.35.11 — 2026-12-20 · 4 commits
+## v3.35.11 — 2026-12-20 · 3 commits
 
 [`8adbbc2`](https://github.com/JLRoper/agent-worktree-gui/commit/8adbbc25f67126d212e8a7c80daf90fc6870f9e2) · [compare v3.35.9...v3.35.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.9...v3.35.11)
 
@@ -1702,11 +1419,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1247 releases ([`627d759`](https://github.com/JLRoper/agent-worktree-gui/commit/627d759e4cdd252fd4812d18f4f757f048f19fc9))
 - docs(reports): row 1344 - batch 4 green with the file inside it, and the window it closed ([`c4eb031`](https://github.com/JLRoper/agent-worktree-gui/commit/c4eb031106c3187fdd7b41eaf2f442bbc48c2493))
 
-### Other
-
-- chore: 3.35.11 - the version this landing carries ([`8adbbc2`](https://github.com/JLRoper/agent-worktree-gui/commit/8adbbc25f67126d212e8a7c80daf90fc6870f9e2))
-
-## v3.35.9 — 2026-12-20 · 3 commits
+## v3.35.9 — 2026-12-20 · 2 commits
 
 [`12ec246`](https://github.com/JLRoper/agent-worktree-gui/commit/12ec2467413b62faf732fbb40dbc65e569dda92d) · [compare v3.35.7...v3.35.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.7...v3.35.9)
 
@@ -1717,10 +1430,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1246 releases ([`9f09183`](https://github.com/JLRoper/agent-worktree-gui/commit/9f0918340a69dca7d111fdc954cfa36e30cdaa38))
-
-### Other
-
-- chore: 3.35.9 - the version this landing carries ([`12ec246`](https://github.com/JLRoper/agent-worktree-gui/commit/12ec2467413b62faf732fbb40dbc65e569dda92d))
 
 ## v3.35.7 — 2026-12-20 · 2 commits
 
@@ -1734,7 +1443,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1245 releases ([`6979cb1`](https://github.com/JLRoper/agent-worktree-gui/commit/6979cb15763a0023883fcae148deebba59e28c54))
 
-## v3.35.6 — 2026-12-20 · 4 commits
+## v3.35.6 — 2026-12-20 · 3 commits
 
 [`b8b028d`](https://github.com/JLRoper/agent-worktree-gui/commit/b8b028d0dffaaf0d96c73154fa3e8175815d9a36) · [compare v3.35.4...v3.35.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.4...v3.35.6)
 
@@ -1744,11 +1453,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1244 releases ([`8e1bf21`](https://github.com/JLRoper/agent-worktree-gui/commit/8e1bf2181ad8c1b363b4ea96a7feafd88580a8d6))
 - docs(reports): the tag v3.34.0 anchor, measured - what it named, what it names, and the render's own answer (row 1321) ([`a4588d5`](https://github.com/JLRoper/agent-worktree-gui/commit/a4588d5fe86bcc144e89e892cffa0fea645dd324))
 
-### Other
-
-- chore: 3.35.6 - the version this landing carries ([`b8b028d`](https://github.com/JLRoper/agent-worktree-gui/commit/b8b028d0dffaaf0d96c73154fa3e8175815d9a36))
-
-## v3.35.4 — 2026-12-20 · 3 commits
+## v3.35.4 — 2026-12-20 · 2 commits
 
 [`a16c7ba`](https://github.com/JLRoper/agent-worktree-gui/commit/a16c7ba704ecde6c47b9a702bab8a563b85e10a8) · [compare v3.35.0...v3.35.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.35.0...v3.35.4)
 
@@ -1760,11 +1465,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1243 releases ([`ad2d34e`](https://github.com/JLRoper/agent-worktree-gui/commit/ad2d34e447f1df797b7094855c8b147a76716908))
 
-### Other
-
-- chore: 3.35.4 - the version this landing carries ([`a16c7ba`](https://github.com/JLRoper/agent-worktree-gui/commit/a16c7ba704ecde6c47b9a702bab8a563b85e10a8))
-
-## v3.35.0 — 2026-12-20 · 3 commits
+## v3.35.0 — 2026-12-20 · 2 commits
 
 [`8ed646a`](https://github.com/JLRoper/agent-worktree-gui/commit/8ed646a4a1c2a100b15f26a0b7a4e88e3f6272f9) · [compare v3.34.7...v3.35.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.7...v3.35.0)
 
@@ -1776,11 +1477,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1242 releases ([`32c43f1`](https://github.com/JLRoper/agent-worktree-gui/commit/32c43f1adc59841261a102332efd8e10265c888f))
 
-### Other
-
-- chore: 3.35.0 - the version this landing carries ([`8ed646a`](https://github.com/JLRoper/agent-worktree-gui/commit/8ed646a4a1c2a100b15f26a0b7a4e88e3f6272f9))
-
-## v3.34.7 — 2026-12-20 · 6 commits
+## v3.34.7 — 2026-12-20 · 5 commits
 
 [`411cf48`](https://github.com/JLRoper/agent-worktree-gui/commit/411cf480ce2f338cb725b3dab10969a5b4993225) · [compare v3.34.6...v3.34.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.6...v3.34.7)
 
@@ -1795,11 +1492,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the boot-window page records the gate run it actually got (row 1340) ([`831cf92`](https://github.com/JLRoper/agent-worktree-gui/commit/831cf9227ce1e7df936acaceaa724ddc0e2d3061))
 - docs(reports): the rebased tree's verify baseline, measured on main (row 1340) ([`b1c6a31`](https://github.com/JLRoper/agent-worktree-gui/commit/b1c6a3175df04d30b7c2721690793baad0a14291))
 
-### Other
-
-- chore: 3.34.7 - the version this landing carries ([`411cf48`](https://github.com/JLRoper/agent-worktree-gui/commit/411cf480ce2f338cb725b3dab10969a5b4993225))
-
-## v3.34.6 — 2026-12-20 · 3 commits
+## v3.34.6 — 2026-12-20 · 2 commits
 
 [`27025c6`](https://github.com/JLRoper/agent-worktree-gui/commit/27025c6d8499fd659d14252b44e0f939850a60d8) · [compare v3.34.5...v3.34.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.5...v3.34.6)
 
@@ -1811,11 +1504,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1240 releases ([`0cb6a0d`](https://github.com/JLRoper/agent-worktree-gui/commit/0cb6a0d979b1c13ce93fd18d6cca2118ce92a19a))
 
-### Other
-
-- chore: 3.34.6 - the version this landing carries ([`27025c6`](https://github.com/JLRoper/agent-worktree-gui/commit/27025c6d8499fd659d14252b44e0f939850a60d8))
-
-## v3.34.5 — 2026-12-20 · 5 commits
+## v3.34.5 — 2026-12-20 · 4 commits
 
 [`8a4b721`](https://github.com/JLRoper/agent-worktree-gui/commit/8a4b72112d149ac5184b19d8a1cc148fc30439c5) · [compare v3.34.4...v3.34.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.4...v3.34.5)
 
@@ -1829,11 +1518,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): queue row 1343 measured on main - the test drifted, the signature did not ([`55a4bd3`](https://github.com/JLRoper/agent-worktree-gui/commit/55a4bd3776850a373ef0b9c03d5b540e51a914d1))
 - docs(report): the batch, the fast gate and the one gate this landing did not run (row 1343) ([`b9f6849`](https://github.com/JLRoper/agent-worktree-gui/commit/b9f684901d2387e60c967793a9d95c29a5346ec7))
 
-### Other
-
-- chore: 3.34.5 - the version this landing carries ([`8a4b721`](https://github.com/JLRoper/agent-worktree-gui/commit/8a4b72112d149ac5184b19d8a1cc148fc30439c5))
-
-## v3.34.4 — 2026-12-20 · 4 commits
+## v3.34.4 — 2026-12-20 · 3 commits
 
 [`3757837`](https://github.com/JLRoper/agent-worktree-gui/commit/37578372ff093db52cd11ef96306e0b241823dbc) · [compare v3.34.3...v3.34.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.3...v3.34.4)
 
@@ -1846,11 +1531,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: row 1301 stops at its claim - the price limit is a setting in four files it does not hold (row 1301) ([`8bd392f`](https://github.com/JLRoper/agent-worktree-gui/commit/8bd392fd21299365025dc83f514a684b6a2bec0f))
 - docs(report): row 1301 measured - the price total as the meta line's first chip, its three bands, and the card's height before and after ([`b0654fa`](https://github.com/JLRoper/agent-worktree-gui/commit/b0654fab07105cda589a9fe4fecc1fea62c20bbb))
 
-### Other
-
-- chore: 3.34.4 - the version this landing carries ([`3757837`](https://github.com/JLRoper/agent-worktree-gui/commit/37578372ff093db52cd11ef96306e0b241823dbc))
-
-## v3.34.3 — 2026-12-20 · 5 commits
+## v3.34.3 — 2026-12-20 · 4 commits
 
 [`b87ee7c`](https://github.com/JLRoper/agent-worktree-gui/commit/b87ee7cd08e79f0ea62e51f6041ae8ead6357f7d) · [compare v3.34.0...v3.34.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.34.0...v3.34.3)
 
@@ -1864,11 +1545,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(board): the bugs chip slot's comment names the chip it follows (row 1309) ([`bf99b7c`](https://github.com/JLRoper/agent-worktree-gui/commit/bf99b7cffb9c5510fbc5c038cac2a20b578ced07))
 - docs(reports): the bugs chip page at the tree that lands, re-measured after the rebase (row 1309) ([`473d0a5`](https://github.com/JLRoper/agent-worktree-gui/commit/473d0a5608189ac09c04c30fbed72be9b5b7bcbb))
 
-### Other
-
-- chore: 3.34.3 - the version this landing carries ([`b87ee7c`](https://github.com/JLRoper/agent-worktree-gui/commit/b87ee7cd08e79f0ea62e51f6041ae8ead6357f7d))
-
-## v3.34.0 — 2026-12-20 · 4 commits
+## v3.34.0 — 2026-12-20 · 3 commits
 
 [`6c0f885`](https://github.com/JLRoper/agent-worktree-gui/commit/6c0f885e29e87c6e353c102da157ff0bacc251bb) · [compare v3.32.18...v3.34.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.18...v3.34.0)
 
@@ -1880,10 +1557,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1236 releases ([`e6eb121`](https://github.com/JLRoper/agent-worktree-gui/commit/e6eb121204787232cc087bda41df3c4f2a7f4f97))
 - docs(reports): the bugs chip on the open card, measured on the live page (row 1309) ([`66debb2`](https://github.com/JLRoper/agent-worktree-gui/commit/66debb241d6e0cc20e2bdcb7264938b71c64eec1))
-
-### Other
-
-- chore: 3.34.0 - the version this landing carries ([`6c0f885`](https://github.com/JLRoper/agent-worktree-gui/commit/6c0f885e29e87c6e353c102da157ff0bacc251bb))
 
 ## v3.32.18 — 2026-12-20 · 2 commits
 
@@ -1897,7 +1570,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1235 releases ([`36c48b4`](https://github.com/JLRoper/agent-worktree-gui/commit/36c48b49c5055cd45c3c231576c74f5adf670308))
 
-## v3.32.17 — 2026-12-20 · 4 commits
+## v3.32.17 — 2026-12-20 · 3 commits
 
 [`b60459a`](https://github.com/JLRoper/agent-worktree-gui/commit/b60459a6a5b95ba538c4171affe8109059d8c230) · [compare v3.32.14...v3.32.17](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.14...v3.32.17)
 
@@ -1909,10 +1582,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1234 releases ([`b8f2c1f`](https://github.com/JLRoper/agent-worktree-gui/commit/b8f2c1fb6271cddb6222d8f030103e9f3ec48e82))
 - docs(report): name the version the report measured, not the one it lands in (row 1311) ([`a79b23d`](https://github.com/JLRoper/agent-worktree-gui/commit/a79b23dab7dad61c171e64dc2b55ef2e0d0b0793))
-
-### Other
-
-- chore: 3.32.17 - the version this landing carries ([`b60459a`](https://github.com/JLRoper/agent-worktree-gui/commit/b60459a6a5b95ba538c4171affe8109059d8c230))
 
 ## v3.32.14 — 2026-12-20 · 2 commits
 
@@ -1926,7 +1595,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - the collision badge stops counting pairs it cannot compare (row 1307) (#1410) ([`ecd0ac9`](https://github.com/JLRoper/agent-worktree-gui/commit/ecd0ac9c68aa0de5c50ab48b12d846c428b19749))
 
-## v3.32.13 — 2026-12-20 · 3 commits
+## v3.32.13 — 2026-12-20 · 2 commits
 
 [`8ecfedb`](https://github.com/JLRoper/agent-worktree-gui/commit/8ecfedb9ea48cdf7eb887209b85c4676bb41d75b) · [compare v3.32.10...v3.32.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.10...v3.32.13)
 
@@ -1935,11 +1604,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1232 releases ([`eab423f`](https://github.com/JLRoper/agent-worktree-gui/commit/eab423f053011f7cdde7070b5d94f2fd90297cb9))
 - docs: row 1310 measured - the bind host, the LAN refusal and the boot warning ([`8e4fe11`](https://github.com/JLRoper/agent-worktree-gui/commit/8e4fe11d4430adcb8f934e894062e003a50a5c5e))
 
-### Other
-
-- chore: 3.32.13 - the version this landing carries ([`8ecfedb`](https://github.com/JLRoper/agent-worktree-gui/commit/8ecfedb9ea48cdf7eb887209b85c4676bb41d75b))
-
-## v3.32.10 — 2026-12-20 · 4 commits
+## v3.32.10 — 2026-12-20 · 3 commits
 
 [`2bd0adb`](https://github.com/JLRoper/agent-worktree-gui/commit/2bd0adba685cb32c529ec84f54fd9afe89226809) · [compare v3.32.7...v3.32.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.7...v3.32.10)
 
@@ -1949,11 +1614,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(turnover-ref): both panels boot through the kit, so the boot gate can see them (row 1337) ([`2e071cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2e071cdc15a165777a77ab5128dc8ad5f19d1092))
 - docs(reports): the before and after capture for the panel-boot gate, row 1337 ([`6a3d18d`](https://github.com/JLRoper/agent-worktree-gui/commit/6a3d18d2621ce05d11f5d5eb46f07d4681b31f91))
 
-### Other
-
-- chore: 3.32.10 - the version this landing carries ([`2bd0adb`](https://github.com/JLRoper/agent-worktree-gui/commit/2bd0adba685cb32c529ec84f54fd9afe89226809))
-
-## v3.32.7 — 2026-12-20 · 4 commits
+## v3.32.7 — 2026-12-20 · 3 commits
 
 [`d632b48`](https://github.com/JLRoper/agent-worktree-gui/commit/d632b486a7a162d5bc38cfed7bec920afcbabab9) · [compare v3.32.6...v3.32.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.6...v3.32.7)
 
@@ -1965,10 +1626,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1230 releases ([`d4c2638`](https://github.com/JLRoper/agent-worktree-gui/commit/d4c26381f47c1ca489e7be998d19be0cdc453258))
-
-### Other
-
-- chore: 3.32.7 - the version this landing carries ([`d632b48`](https://github.com/JLRoper/agent-worktree-gui/commit/d632b486a7a162d5bc38cfed7bec920afcbabab9))
 
 ## v3.32.6 — 2026-12-20 · 2 commits
 
@@ -1982,7 +1639,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1229 releases ([`9a1885c`](https://github.com/JLRoper/agent-worktree-gui/commit/9a1885c1512ccc5f43017a7dd123f9cc7e10164d))
 
-## v3.32.4 — 2026-12-20 · 3 commits
+## v3.32.4 — 2026-12-20 · 2 commits
 
 [`0dd4cb7`](https://github.com/JLRoper/agent-worktree-gui/commit/0dd4cb79e565813384d596ef39f3639adf5b840b) · [compare v3.32.2...v3.32.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.2...v3.32.4)
 
@@ -1991,11 +1648,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1228 releases ([`d82d324`](https://github.com/JLRoper/agent-worktree-gui/commit/d82d3246d9166f99264c21c6b467d72f2cb2af67))
 - test(release-sweep): a board per test, so a neighbour's cache cannot answer (row 1324) ([`41c468d`](https://github.com/JLRoper/agent-worktree-gui/commit/41c468d29105983feee0e71b4cb1b1b85142314c))
 
-### Other
-
-- chore: 3.32.4 - the version this landing carries ([`0dd4cb7`](https://github.com/JLRoper/agent-worktree-gui/commit/0dd4cb79e565813384d596ef39f3639adf5b840b))
-
-## v3.32.2 — 2026-12-20 · 4 commits
+## v3.32.2 — 2026-12-20 · 3 commits
 
 [`4d05749`](https://github.com/JLRoper/agent-worktree-gui/commit/4d05749ac0a64f963659161db22e56aee77ba841) · [compare v3.32.0...v3.32.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.32.0...v3.32.2)
 
@@ -2008,11 +1661,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the three-position evidence record names the build, not a folder ([`9f07df3`](https://github.com/JLRoper/agent-worktree-gui/commit/9f07df32f3472cfccd201e020fc24a2fc7ebb8e6))
 - docs: render the changelog - 1227 releases ([`f736df7`](https://github.com/JLRoper/agent-worktree-gui/commit/f736df74b32f507958d61fd184ae482ce96c7d26))
 
-### Other
-
-- chore: 3.32.2 - the version this landing carries ([`4d05749`](https://github.com/JLRoper/agent-worktree-gui/commit/4d05749ac0a64f963659161db22e56aee77ba841))
-
-## v3.32.0 — 2026-12-20 · 3 commits
+## v3.32.0 — 2026-12-20 · 2 commits
 
 [`2b76eab`](https://github.com/JLRoper/agent-worktree-gui/commit/2b76eab42cfc08e548346ba331df6abb17b8fdac) · [compare v3.31.17...v3.32.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.17...v3.32.0)
 
@@ -2024,11 +1673,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1226 releases ([`10f612d`](https://github.com/JLRoper/agent-worktree-gui/commit/10f612d9e111987b0b7143982bf80082638f8df9))
 
-### Other
-
-- chore: 3.32.0 - the version this landing carries ([`2b76eab`](https://github.com/JLRoper/agent-worktree-gui/commit/2b76eab42cfc08e548346ba331df6abb17b8fdac))
-
-## v3.31.17 — 2026-12-20 · 3 commits
+## v3.31.17 — 2026-12-20 · 2 commits
 
 [`300e745`](https://github.com/JLRoper/agent-worktree-gui/commit/300e745a89af37006fb7260fd5f75eef13942118) · [compare v3.31.15...v3.31.17](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.15...v3.31.17)
 
@@ -2036,10 +1681,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1225 releases ([`c5c6306`](https://github.com/JLRoper/agent-worktree-gui/commit/c5c6306c1c670a8107979ef06162e6030157834b))
 - docs(reports): the 7 day worktree cleanup by real birth stamp, 40 trees deleted and 5 kept ([`d057de7`](https://github.com/JLRoper/agent-worktree-gui/commit/d057de7be0b192b51533ff5a059eb58c25f57b9b))
-
-### Other
-
-- chore: 3.31.17 - the version this landing carries ([`300e745`](https://github.com/JLRoper/agent-worktree-gui/commit/300e745a89af37006fb7260fd5f75eef13942118))
 
 ## v3.31.15 — 2026-12-20 · 5 commits
 
@@ -2071,7 +1712,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1223 releases ([`898f7ab`](https://github.com/JLRoper/agent-worktree-gui/commit/898f7ab7b07782d1fe0038e79d079bcbe3e3e3c0))
 
-## v3.31.12 — 2026-12-19 · 3 commits
+## v3.31.12 — 2026-12-19 · 2 commits
 
 [`a15e474`](https://github.com/JLRoper/agent-worktree-gui/commit/a15e474c9eb2a3c78c02dbbe175850fa699f5b27) · [compare v3.31.11...v3.31.12](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.11...v3.31.12)
 
@@ -2083,10 +1724,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1222 releases ([`11959f8`](https://github.com/JLRoper/agent-worktree-gui/commit/11959f859484048e0f81550b00c489ff620863d9))
 
-### Other
-
-- chore: 3.31.12 - the version this landing carries ([`a15e474`](https://github.com/JLRoper/agent-worktree-gui/commit/a15e474c9eb2a3c78c02dbbe175850fa699f5b27))
-
 ## v3.31.11 — 2026-12-19 · 2 commits
 
 [`243f17f`](https://github.com/JLRoper/agent-worktree-gui/commit/243f17febdaa1a483f60e9974383f3be10d7ea44) · [compare v3.31.10...v3.31.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.10...v3.31.11)
@@ -2096,7 +1733,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1221 releases ([`cff08f8`](https://github.com/JLRoper/agent-worktree-gui/commit/cff08f825a1e7a0e40d21017bd445ab4eef28fd7))
 - docs: the full suite answers in 40 minutes, and main is red on three (row 1293) ([`243f17f`](https://github.com/JLRoper/agent-worktree-gui/commit/243f17febdaa1a483f60e9974383f3be10d7ea44))
 
-## v3.31.10 — 2026-12-19 · 4 commits
+## v3.31.10 — 2026-12-19 · 3 commits
 
 [`5bbc7d7`](https://github.com/JLRoper/agent-worktree-gui/commit/5bbc7d73a6c6c34abd202724cc27e8df9ae16ae2) · [compare v3.31.9...v3.31.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.9...v3.31.10)
 
@@ -2111,10 +1748,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1220 releases ([`12452a2`](https://github.com/JLRoper/agent-worktree-gui/commit/12452a233bb17654cf0f27b207aba86e9649f5a2))
-
-### Other
-
-- chore: 3.31.10 - the version this landing carries ([`5bbc7d7`](https://github.com/JLRoper/agent-worktree-gui/commit/5bbc7d73a6c6c34abd202724cc27e8df9ae16ae2))
 
 ## v3.31.9 — 2026-12-19 · 2 commits
 
@@ -2152,7 +1785,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1217 releases ([`aaa97af`](https://github.com/JLRoper/agent-worktree-gui/commit/aaa97af354ed3224d17a1c715287792eae60c43a))
 
-## v3.31.6 — 2026-12-19 · 5 commits
+## v3.31.6 — 2026-12-19 · 4 commits
 
 [`85b006d`](https://github.com/JLRoper/agent-worktree-gui/commit/85b006d369facbbfe7a823f3f66a17668719f68c) · [compare v3.31.5...v3.31.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.5...v3.31.6)
 
@@ -2166,10 +1799,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): row 1287's before and after, with the stall class measured first ([`f122000`](https://github.com/JLRoper/agent-worktree-gui/commit/f122000f4ee4c8f72260755f91a29fe99d85e7db))
 - docs(report): name the second gate run and the naming flake it met ([`60b7867`](https://github.com/JLRoper/agent-worktree-gui/commit/60b786768ac49383b2f4dc0613658a7068f816e8))
 
-### Other
-
-- chore: 3.31.6 - the version this landing carries ([`85b006d`](https://github.com/JLRoper/agent-worktree-gui/commit/85b006d369facbbfe7a823f3f66a17668719f68c))
-
 ## v3.31.5 — 2026-12-19 · 2 commits
 
 [`3a4ef58`](https://github.com/JLRoper/agent-worktree-gui/commit/3a4ef5812c80b4a85dce15a7c86fd627a50a9a27) · [compare v3.31.4...v3.31.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.4...v3.31.5)
@@ -2182,7 +1811,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Queue row 1297: the naming 409 asks for a folder the boot sweep cannot reclaim (3.31.5) (#1397) ([`3a4ef58`](https://github.com/JLRoper/agent-worktree-gui/commit/3a4ef5812c80b4a85dce15a7c86fd627a50a9a27))
 
-## v3.31.4 — 2026-12-19 · 3 commits
+## v3.31.4 — 2026-12-19 · 2 commits
 
 [`3148656`](https://github.com/JLRoper/agent-worktree-gui/commit/314865656a3093fa36b62266bc687a98084b0827) · [compare v3.31.2...v3.31.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.2...v3.31.4)
 
@@ -2193,9 +1822,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Queue row 1292: the two red queue gates rewritten to main's shape, each proved by a broken layout ([`91544ce`](https://github.com/JLRoper/agent-worktree-gui/commit/91544ce789b2ef5f64bc071fe5062d7b525e78c3))
-- chore: 3.31.4 - the version this landing carries ([`3148656`](https://github.com/JLRoper/agent-worktree-gui/commit/314865656a3093fa36b62266bc687a98084b0827))
 
-## v3.31.2 — 2026-12-19 · 4 commits
+## v3.31.2 — 2026-12-19 · 3 commits
 
 [`42a0d66`](https://github.com/JLRoper/agent-worktree-gui/commit/42a0d6611cf995cb0e5d4be45357c040a6e17747) · [compare v3.31.0...v3.31.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.31.0...v3.31.2)
 
@@ -2208,11 +1836,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1213 releases ([`fed144b`](https://github.com/JLRoper/agent-worktree-gui/commit/fed144b76b1241b5c615e1d4b5cf61bcfb9e3c72))
 - docs(report): row 1288's before and after - 438 to 296 git processes a boot, the row block halved ([`dde7c35`](https://github.com/JLRoper/agent-worktree-gui/commit/dde7c3580693690eefbda38adc99ae1f8e5e132d))
 
-### Other
-
-- chore: 3.31.2 - the version this landing carries ([`42a0d66`](https://github.com/JLRoper/agent-worktree-gui/commit/42a0d6611cf995cb0e5d4be45357c040a6e17747))
-
-## v3.31.0 — 2026-12-19 · 4 commits
+## v3.31.0 — 2026-12-19 · 3 commits
 
 [`8da6488`](https://github.com/JLRoper/agent-worktree-gui/commit/8da648831bd69fe5a5a3b559327e3506d48bcbb3) · [compare v3.30.3...v3.31.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.30.3...v3.31.0)
 
@@ -2225,11 +1849,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): name 3.30.3 in row 1290's page and in its two receipts ([`0c0934f`](https://github.com/JLRoper/agent-worktree-gui/commit/0c0934feaf7c50226a7ebef4b06bf5d0471b5d81))
 - docs: render the changelog - 1212 releases ([`160a82a`](https://github.com/JLRoper/agent-worktree-gui/commit/160a82aedb565dcdbc872967c2ac1ee1e69ea46d))
 
-### Other
-
-- chore: 3.31.0 - the version this landing carries ([`8da6488`](https://github.com/JLRoper/agent-worktree-gui/commit/8da648831bd69fe5a5a3b559327e3506d48bcbb3))
-
-## v3.30.3 — 2026-12-19 · 8 commits
+## v3.30.3 — 2026-12-19 · 7 commits
 
 [`a334a79`](https://github.com/JLRoper/agent-worktree-gui/commit/a334a7940742822264d000791cc44726435e972f) · [compare v3.30.1...v3.30.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.30.1...v3.30.3)
 
@@ -2248,9 +1868,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: re-pin the css split for row 1290's head, title and label ([`1599939`](https://github.com/JLRoper/agent-worktree-gui/commit/1599939c535274d92af706dcb966099d3ed3a939))
-- chore: 3.30.3 - the version this landing carries ([`a334a79`](https://github.com/JLRoper/agent-worktree-gui/commit/a334a7940742822264d000791cc44726435e972f))
 
-## v3.30.1 — 2026-12-19 · 5 commits
+## v3.30.1 — 2026-12-19 · 4 commits
 
 [`cd03691`](https://github.com/JLRoper/agent-worktree-gui/commit/cd03691f5064a37b4c55a6c1a5d2d76398669a18) · [compare v3.30.0...v3.30.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.30.0...v3.30.1)
 
@@ -2264,11 +1883,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1210 releases ([`5b0a840`](https://github.com/JLRoper/agent-worktree-gui/commit/5b0a84001ea3ca5bd7c60881404c0864cfbbc954))
 - test(header): the pool rule over live runs, the two figures, and the sparkline's attribute (row 1286) ([`9522336`](https://github.com/JLRoper/agent-worktree-gui/commit/952233657a8bbdfd0765a555917af57cbe38652e))
 
-### Other
-
-- chore: 3.30.1 - the version this landing carries ([`cd03691`](https://github.com/JLRoper/agent-worktree-gui/commit/cd03691f5064a37b4c55a6c1a5d2d76398669a18))
-
-## v3.30.0 — 2026-12-19 · 5 commits
+## v3.30.0 — 2026-12-19 · 4 commits
 
 [`95eccde`](https://github.com/JLRoper/agent-worktree-gui/commit/95eccde066bb9d30c096ea4c271aba3c4adbb869) · [compare v3.29.3...v3.30.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.3...v3.30.0)
 
@@ -2282,11 +1897,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1209 releases ([`8a6c070`](https://github.com/JLRoper/agent-worktree-gui/commit/8a6c070e388472f51395415df71d255447d2a372))
 - docs(report): the session figures' before and after, against the records they read (row 1285) ([`185098d`](https://github.com/JLRoper/agent-worktree-gui/commit/185098d41a44238bd734979ba8cb3f62f469e9d0))
 
-### Other
-
-- chore: 3.30.0 - the version this landing carries ([`95eccde`](https://github.com/JLRoper/agent-worktree-gui/commit/95eccde066bb9d30c096ea4c271aba3c4adbb869))
-
-## v3.29.3 — 2026-12-19 · 3 commits
+## v3.29.3 — 2026-12-19 · 2 commits
 
 [`68fe87b`](https://github.com/JLRoper/agent-worktree-gui/commit/68fe87b54acf9e85553dfdb4e86f1a6bf20e8f4f) · [compare v3.29.2...v3.29.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.2...v3.29.3)
 
@@ -2297,10 +1908,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1208 releases ([`301c8fc`](https://github.com/JLRoper/agent-worktree-gui/commit/301c8fc6421e6a5a99c672ed698993f3f4a4929b))
-
-### Other
-
-- chore: 3.29.3 - the version this landing carries ([`68fe87b`](https://github.com/JLRoper/agent-worktree-gui/commit/68fe87b54acf9e85553dfdb4e86f1a6bf20e8f4f))
 
 ## v3.29.2 — 2026-12-19 · 3 commits
 
@@ -2315,7 +1922,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Queue row 1284: the card's title on the first row, wrapping before the presses (3.29.2) (#1388) ([`08d8b3e`](https://github.com/JLRoper/agent-worktree-gui/commit/08d8b3e8e0ca3cb2f8a6fdc394d417bb11b78553))
 
-## v3.29.1 — 2026-12-19 · 4 commits
+## v3.29.1 — 2026-12-19 · 3 commits
 
 [`47d9a9c`](https://github.com/JLRoper/agent-worktree-gui/commit/47d9a9ca629fe4208b6503bea748fb319bcc8c73) · [compare v3.29.0...v3.29.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.29.0...v3.29.1)
 
@@ -2328,11 +1935,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1206 releases ([`2cc7851`](https://github.com/JLRoper/agent-worktree-gui/commit/2cc7851b648f4193559ae2c3363b76a52bc55fc7))
 - docs(report): name the boot's remote wait, and the cause of the four 21.47 s projects (row 1283) ([`d4f05e2`](https://github.com/JLRoper/agent-worktree-gui/commit/d4f05e26251d709013ace250502e7b65d6fd3564))
 
-### Other
-
-- chore: 3.29.1 - the version this landing carries ([`47d9a9c`](https://github.com/JLRoper/agent-worktree-gui/commit/47d9a9ca629fe4208b6503bea748fb319bcc8c73))
-
-## v3.29.0 — 2026-12-19 · 5 commits
+## v3.29.0 — 2026-12-19 · 4 commits
 
 [`ddc0277`](https://github.com/JLRoper/agent-worktree-gui/commit/ddc02770eb5fd5ab7ec0836d956745732aee3d1d) · [compare v3.27.2...v3.29.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.27.2...v3.29.0)
 
@@ -2346,11 +1949,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1205 releases ([`0998066`](https://github.com/JLRoper/agent-worktree-gui/commit/0998066d8d80394b1ba7774d178117f9a841fe58))
 - docs(report): the two gates that never ran, and the landing that now meets them (row 1280) ([`8fde1b9`](https://github.com/JLRoper/agent-worktree-gui/commit/8fde1b9e5367a3e98d610fdd524048ed4d99c806))
 
-### Other
-
-- chore: 3.29.0 - the version this landing carries ([`ddc0277`](https://github.com/JLRoper/agent-worktree-gui/commit/ddc02770eb5fd5ab7ec0836d956745732aee3d1d))
-
-## v3.27.2 — 2026-12-19 · 3 commits
+## v3.27.2 — 2026-12-19 · 2 commits
 
 [`ab5abe6`](https://github.com/JLRoper/agent-worktree-gui/commit/ab5abe6e3756ae254c5f52f260dcb05c7dafb9c4) · [compare v3.27.1...v3.27.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.27.1...v3.27.2)
 
@@ -2362,11 +1961,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1204 releases ([`ae16fb4`](https://github.com/JLRoper/agent-worktree-gui/commit/ae16fb40b9e82a8442685e84e60c3fb7c1944c6f))
 
-### Other
-
-- chore: 3.27.2 - the version this landing carries ([`ab5abe6`](https://github.com/JLRoper/agent-worktree-gui/commit/ab5abe6e3756ae254c5f52f260dcb05c7dafb9c4))
-
-## v3.27.1 — 2026-12-19 · 4 commits
+## v3.27.1 — 2026-12-19 · 3 commits
 
 [`2a982f7`](https://github.com/JLRoper/agent-worktree-gui/commit/2a982f7dec16253f1ecaf4fb018ec156627fc68f) · [compare v3.27.0...v3.27.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.27.0...v3.27.1)
 
@@ -2379,11 +1974,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): the final base, the final counts, and the gate that is intermittent by name ([`4f85482`](https://github.com/JLRoper/agent-worktree-gui/commit/4f854826d758d33541944b7b71f97903d9978836))
 - docs: render the changelog - 1203 releases ([`b6df436`](https://github.com/JLRoper/agent-worktree-gui/commit/b6df4364028986ab852b07270b7b9df97301b5d5))
 
-### Other
-
-- chore: 3.27.1 - the version this landing carries ([`2a982f7`](https://github.com/JLRoper/agent-worktree-gui/commit/2a982f7dec16253f1ecaf4fb018ec156627fc68f))
-
-## v3.27.0 — 2026-12-18 · 7 commits
+## v3.27.0 — 2026-12-18 · 6 commits
 
 [`3086207`](https://github.com/JLRoper/agent-worktree-gui/commit/30862070a6a7ea8a73c9de87bbfcbbc44af27d75) · [compare v3.26.3...v3.27.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.26.3...v3.27.0)
 
@@ -2401,9 +1992,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore(absolute-paths): record the two records row 1273 landed (row 1276) ([`82e835b`](https://github.com/JLRoper/agent-worktree-gui/commit/82e835bf35a8aa9a4bbc037a20f5255618edbc8c))
 - chore(css): re-measure the split pin for the chip's seven rules, on top of row 1276's re-pin ([`9d05c9c`](https://github.com/JLRoper/agent-worktree-gui/commit/9d05c9c4499230fb47838d37b033d4ed5be468fc))
-- chore: 3.27.0 - the version this landing carries ([`3086207`](https://github.com/JLRoper/agent-worktree-gui/commit/30862070a6a7ea8a73c9de87bbfcbbc44af27d75))
 
-## v3.26.3 — 2026-12-18 · 3 commits
+## v3.26.3 — 2026-12-18 · 2 commits
 
 [`d498c1d`](https://github.com/JLRoper/agent-worktree-gui/commit/d498c1db7862aa17fa33dfe1c771e074f5c58c97) · [compare v3.26.2...v3.26.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.26.2...v3.26.3)
 
@@ -2415,11 +2005,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1201 releases ([`17bae19`](https://github.com/JLRoper/agent-worktree-gui/commit/17bae1925fbdf4538c81a76a0ab013a7a36f3d2f))
 
-### Other
-
-- chore: 3.26.3 - the version this landing carries ([`d498c1d`](https://github.com/JLRoper/agent-worktree-gui/commit/d498c1db7862aa17fa33dfe1c771e074f5c58c97))
-
-## v3.26.2 — 2026-12-18 · 3 commits
+## v3.26.2 — 2026-12-18 · 2 commits
 
 [`9766183`](https://github.com/JLRoper/agent-worktree-gui/commit/9766183513423ac2388d63c6342c471afaf04206) · [compare v3.26.1...v3.26.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.26.1...v3.26.2)
 
@@ -2431,11 +2017,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1200 releases ([`19e6b8b`](https://github.com/JLRoper/agent-worktree-gui/commit/19e6b8bf8455d16b5fc2a1a9262ad337c24be0f5))
 
-### Other
-
-- chore: 3.26.2 - the version this landing carries ([`9766183`](https://github.com/JLRoper/agent-worktree-gui/commit/9766183513423ac2388d63c6342c471afaf04206))
-
-## v3.26.1 — 2026-12-18 · 3 commits
+## v3.26.1 — 2026-12-18 · 2 commits
 
 [`77dd388`](https://github.com/JLRoper/agent-worktree-gui/commit/77dd3880884c7f4cd205c9b79155b6b7f36f53f1) · [compare v3.26.0...v3.26.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.26.0...v3.26.1)
 
@@ -2447,11 +2029,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1199 releases ([`da35438`](https://github.com/JLRoper/agent-worktree-gui/commit/da354387fa7849a927ed23a51439c9e127d7c1a2))
 
-### Other
-
-- chore: 3.26.1 - the version this landing carries ([`77dd388`](https://github.com/JLRoper/agent-worktree-gui/commit/77dd3880884c7f4cd205c9b79155b6b7f36f53f1))
-
-## v3.26.0 — 2026-12-18 · 5 commits
+## v3.26.0 — 2026-12-18 · 4 commits
 
 [`d7eac9f`](https://github.com/JLRoper/agent-worktree-gui/commit/d7eac9f8dec5e220c7cbaeea877e5864fcf72c0c) · [compare v3.25.1...v3.26.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.25.1...v3.26.0)
 
@@ -2465,11 +2043,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the bug list's five decisions, by real acts ([`71e3b3c`](https://github.com/JLRoper/agent-worktree-gui/commit/71e3b3c6c86672c4401d5cc1abfde8cd3a22ae31))
 - docs: the bug list's second slice, with its five captures ([`17bb923`](https://github.com/JLRoper/agent-worktree-gui/commit/17bb92301ec93c9db726eab4345c8d8f022fe634))
 
-### Other
-
-- chore: 3.26.0 - the version this landing carries ([`d7eac9f`](https://github.com/JLRoper/agent-worktree-gui/commit/d7eac9f8dec5e220c7cbaeea877e5864fcf72c0c))
-
-## v3.25.1 — 2026-12-18 · 6 commits
+## v3.25.1 — 2026-12-18 · 5 commits
 
 [`474e248`](https://github.com/JLRoper/agent-worktree-gui/commit/474e248245cf136ea72ad932c76306ce2077fc31) · [compare v3.25.0...v3.25.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.25.0...v3.25.1)
 
@@ -2487,11 +2061,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the bug list's proof page, with the five captures ([`e26c085`](https://github.com/JLRoper/agent-worktree-gui/commit/e26c0858786c169d95e6e644a769c9eedfbb1ef0))
 - docs: render the changelog - 1197 releases ([`2539d36`](https://github.com/JLRoper/agent-worktree-gui/commit/2539d36a2f3e82f5b23d397aed1a4bb384ad3331))
 
-### Other
-
-- chore: 3.25.1 - the version this landing carries ([`474e248`](https://github.com/JLRoper/agent-worktree-gui/commit/474e248245cf136ea72ad932c76306ce2077fc31))
-
-## v3.25.0 — 2026-12-18 · 3 commits
+## v3.25.0 — 2026-12-18 · 2 commits
 
 [`1b0d455`](https://github.com/JLRoper/agent-worktree-gui/commit/1b0d4558a82bafd0f5841efe64646852357414b8) · [compare v3.24.2...v3.25.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.24.2...v3.25.0)
 
@@ -2503,11 +2073,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1196 releases ([`56620aa`](https://github.com/JLRoper/agent-worktree-gui/commit/56620aa3f9d3ea0f7c2b9c5805839ac8490b6183))
 
-### Other
-
-- chore: 3.25.0 - the version this landing carries ([`1b0d455`](https://github.com/JLRoper/agent-worktree-gui/commit/1b0d4558a82bafd0f5841efe64646852357414b8))
-
-## v3.24.2 — 2026-12-18 · 3 commits
+## v3.24.2 — 2026-12-18 · 2 commits
 
 [`5227722`](https://github.com/JLRoper/agent-worktree-gui/commit/52277227b2666ec3f26024793865279b6fd27c3c) · [compare v3.24.1...v3.24.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.24.1...v3.24.2)
 
@@ -2519,11 +2085,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1195 releases ([`4703f6e`](https://github.com/JLRoper/agent-worktree-gui/commit/4703f6ec8ae2434508b8d65007b0afead818fc41))
 
-### Other
-
-- chore: 3.24.2 - the version this landing carries ([`5227722`](https://github.com/JLRoper/agent-worktree-gui/commit/52277227b2666ec3f26024793865279b6fd27c3c))
-
-## v3.24.1 — 2026-12-18 · 4 commits
+## v3.24.1 — 2026-12-18 · 3 commits
 
 [`04d08cd`](https://github.com/JLRoper/agent-worktree-gui/commit/04d08cd7e475971afe103666edabdd5da1879a24) · [compare v3.24.0...v3.24.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.24.0...v3.24.1)
 
@@ -2536,11 +2098,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1194 releases ([`51992c3`](https://github.com/JLRoper/agent-worktree-gui/commit/51992c3056653e7046370ce0cde60f2b8aabec02))
 - docs: the npm route's reproduction, both routes side by side (row 1082) ([`3dce669`](https://github.com/JLRoper/agent-worktree-gui/commit/3dce6697cac6aa13b413b5c216408f26638aff4b))
 
-### Other
-
-- chore: 3.24.1 - the version this landing carries ([`04d08cd`](https://github.com/JLRoper/agent-worktree-gui/commit/04d08cd7e475971afe103666edabdd5da1879a24))
-
-## v3.24.0 — 2026-12-18 · 4 commits
+## v3.24.0 — 2026-12-18 · 3 commits
 
 [`e16355e`](https://github.com/JLRoper/agent-worktree-gui/commit/e16355ede929500956e71ec2d6d3597ea3ce807b) · [compare v3.23.1...v3.24.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.23.1...v3.24.0)
 
@@ -2553,11 +2111,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1193 releases ([`59f023f`](https://github.com/JLRoper/agent-worktree-gui/commit/59f023f0d02b7d29268cb478b2ac087e462b4cdc))
 - docs: the per-host dial interval, measured (row 1081) ([`b7ee38c`](https://github.com/JLRoper/agent-worktree-gui/commit/b7ee38cedcb78a31b850e35c02b755fb6b5a00d2))
 
-### Other
-
-- chore: 3.24.0 - the version this landing carries ([`e16355e`](https://github.com/JLRoper/agent-worktree-gui/commit/e16355ede929500956e71ec2d6d3597ea3ce807b))
-
-## v3.23.1 — 2026-12-18 · 4 commits
+## v3.23.1 — 2026-12-18 · 3 commits
 
 [`4c58331`](https://github.com/JLRoper/agent-worktree-gui/commit/4c58331f68ac394b28914346c8081f10762c4c44) · [compare v3.23.0...v3.23.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.23.0...v3.23.1)
 
@@ -2567,11 +2121,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1192 releases ([`4d11054`](https://github.com/JLRoper/agent-worktree-gui/commit/4d110542c30e81cb796b0c2f4dd3afdcd7847901))
 - docs(report): row 1237 - 22 turnover containers older than 2026-12-04 judged file by file against origin/main ([`1ebdbcd`](https://github.com/JLRoper/agent-worktree-gui/commit/1ebdbcdf35bb0b17c00a848443cae494fa636d8a))
 
-### Other
-
-- chore: 3.23.1 - the version this landing carries ([`4c58331`](https://github.com/JLRoper/agent-worktree-gui/commit/4c58331f68ac394b28914346c8081f10762c4c44))
-
-## v3.23.0 — 2026-12-18 · 5 commits
+## v3.23.0 — 2026-12-18 · 4 commits
 
 [`f717ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/f717ff3722c92fe6ee33d9556c31c77a2f54a262) · [compare v3.22.0...v3.23.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.22.0...v3.23.0)
 
@@ -2585,11 +2135,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1191 releases ([`c7a9c5e`](https://github.com/JLRoper/agent-worktree-gui/commit/c7a9c5e505d6c8b2634adb921169c637b8661608))
 - docs: the ls-remote dial gate, measured (row 1080) ([`23b7438`](https://github.com/JLRoper/agent-worktree-gui/commit/23b7438c6c451008f8687b4655a6b931838ca2a1))
 
-### Other
-
-- chore: 3.23.0 - the version this landing carries ([`f717ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/f717ff3722c92fe6ee33d9556c31c77a2f54a262))
-
-## v3.22.0 — 2026-12-18 · 3 commits
+## v3.22.0 — 2026-12-18 · 2 commits
 
 [`035ee18`](https://github.com/JLRoper/agent-worktree-gui/commit/035ee18141163e52a985e493370886f0f0bc811a) · [compare v3.21.0...v3.22.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.21.0...v3.22.0)
 
@@ -2601,11 +2147,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1190 releases ([`b2a5e0f`](https://github.com/JLRoper/agent-worktree-gui/commit/b2a5e0f709674e637df820ab4b079ef65b6eea83))
 
-### Other
-
-- chore: 3.22.0 - the version this landing carries ([`035ee18`](https://github.com/JLRoper/agent-worktree-gui/commit/035ee18141163e52a985e493370886f0f0bc811a))
-
-## v3.21.0 — 2026-12-18 · 3 commits
+## v3.21.0 — 2026-12-18 · 2 commits
 
 [`88dca0a`](https://github.com/JLRoper/agent-worktree-gui/commit/88dca0a96df03a01b296c7c5ea73cad1435762a8) · [compare v3.20.0...v3.21.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.20.0...v3.21.0)
 
@@ -2617,11 +2159,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1189 releases ([`424d478`](https://github.com/JLRoper/agent-worktree-gui/commit/424d478be43e9d2a3d799b9e7b5543a2051fac07))
 
-### Other
-
-- chore: 3.21.0 - the version this landing carries ([`88dca0a`](https://github.com/JLRoper/agent-worktree-gui/commit/88dca0a96df03a01b296c7c5ea73cad1435762a8))
-
-## v3.20.0 — 2026-12-18 · 3 commits
+## v3.20.0 — 2026-12-18 · 2 commits
 
 [`d48fe35`](https://github.com/JLRoper/agent-worktree-gui/commit/d48fe35a6b2adc4223aa2129c49e49c9d03c774b) · [compare v3.19.15...v3.20.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.15...v3.20.0)
 
@@ -2633,11 +2171,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1188 releases ([`05019ed`](https://github.com/JLRoper/agent-worktree-gui/commit/05019ed578fd53c6aff7e361d282d1e4a36f210d))
 
-### Other
-
-- chore: 3.20.0 - the version this landing carries ([`d48fe35`](https://github.com/JLRoper/agent-worktree-gui/commit/d48fe35a6b2adc4223aa2129c49e49c9d03c774b))
-
-## v3.19.15 — 2026-12-18 · 3 commits
+## v3.19.15 — 2026-12-18 · 2 commits
 
 [`365f52f`](https://github.com/JLRoper/agent-worktree-gui/commit/365f52fdb931885dd39d7736247f3f4b59a9ad46) · [compare v3.19.14...v3.19.15](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.14...v3.19.15)
 
@@ -2646,11 +2180,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1187 releases ([`fc78f3e`](https://github.com/JLRoper/agent-worktree-gui/commit/fc78f3edadb37a08241d742efd282b5670eb2c07))
 - docs(report): row 1267, the changed-set gate names the form actually run ([`8783348`](https://github.com/JLRoper/agent-worktree-gui/commit/878334829f805853eca4c6988dcad6fb0de3fe37))
 
-### Other
-
-- chore: 3.19.15 - the version this landing carries ([`365f52f`](https://github.com/JLRoper/agent-worktree-gui/commit/365f52fdb931885dd39d7736247f3f4b59a9ad46))
-
-## v3.19.14 — 2026-12-18 · 3 commits
+## v3.19.14 — 2026-12-18 · 2 commits
 
 [`3918bdb`](https://github.com/JLRoper/agent-worktree-gui/commit/3918bdb8628016200ba3b55699ac12ba0e45eb0a) · [compare v3.19.13...v3.19.14](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.13...v3.19.14)
 
@@ -2662,11 +2192,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1186 releases ([`f7decd8`](https://github.com/JLRoper/agent-worktree-gui/commit/f7decd8fb346b814d0d05dd9fc098e12ce9d6df7))
 
-### Other
-
-- chore: 3.19.14 - the version this landing carries ([`3918bdb`](https://github.com/JLRoper/agent-worktree-gui/commit/3918bdb8628016200ba3b55699ac12ba0e45eb0a))
-
-## v3.19.13 — 2026-12-18 · 6 commits
+## v3.19.13 — 2026-12-18 · 5 commits
 
 [`c988b8a`](https://github.com/JLRoper/agent-worktree-gui/commit/c988b8aba318398e2a98286b11477b6a430765f5) · [compare v3.19.12...v3.19.13](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.12...v3.19.13)
 
@@ -2681,10 +2207,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: end a run the way the panel does, so the ledger releases its tree (row 1265) ([`a2c214f`](https://github.com/JLRoper/agent-worktree-gui/commit/a2c214f91c7cf61677c8e667ae5136112b1053f8))
 - docs(report): row 1265, the ledger that outlives the store, and the gates actually run ([`c932556`](https://github.com/JLRoper/agent-worktree-gui/commit/c932556185f66e341ab36c228a99e41cc7105c40))
 
-### Other
-
-- chore: 3.19.13 - the version this landing carries ([`c988b8a`](https://github.com/JLRoper/agent-worktree-gui/commit/c988b8aba318398e2a98286b11477b6a430765f5))
-
 ## v3.19.12 — 2026-12-18 · 3 commits
 
 [`4472798`](https://github.com/JLRoper/agent-worktree-gui/commit/447279880f32a54274fee88d9810619eefdd8196) · [compare v3.19.11...v3.19.12](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.11...v3.19.12)
@@ -2698,7 +2220,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): the reproduction command names no machine folder (row 1266) ([`a7991c7`](https://github.com/JLRoper/agent-worktree-gui/commit/a7991c7aa0358ca427319adc24b43ca54c8fb405))
 - docs: render the changelog - 1184 releases ([`07fc937`](https://github.com/JLRoper/agent-worktree-gui/commit/07fc93734dd405765758af93f568db20486b8742))
 
-## v3.19.11 — 2026-12-18 · 5 commits
+## v3.19.11 — 2026-12-18 · 4 commits
 
 [`b73bc41`](https://github.com/JLRoper/agent-worktree-gui/commit/b73bc4122902daa17e35ab783b1a7c5db6c7489d) · [compare v3.19.9...v3.19.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.9...v3.19.11)
 
@@ -2711,9 +2233,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(css): re-pin the split rules console.css gained at 0f7a1924 (row 1266) ([`73b05a1`](https://github.com/JLRoper/agent-worktree-gui/commit/73b05a1691a26ecde109e265af5fa653ede1e212))
-- chore: 3.19.11 - the version this landing carries ([`b73bc41`](https://github.com/JLRoper/agent-worktree-gui/commit/b73bc4122902daa17e35ab783b1a7c5db6c7489d))
 
-## v3.19.9 — 2026-12-18 · 6 commits
+## v3.19.9 — 2026-12-18 · 5 commits
 
 [`8bc1717`](https://github.com/JLRoper/agent-worktree-gui/commit/8bc1717d4f593463a9168eeaba92862d63f359fa) · [compare v3.19.8...v3.19.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.8...v3.19.9)
 
@@ -2728,11 +2249,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1182 releases ([`8730956`](https://github.com/JLRoper/agent-worktree-gui/commit/8730956e811a33e029dd99689a08bc9349977ce9))
 - docs(report): row 1259, the loss measured red, the probe that reproduces it, and the gates actually run (row 1259) ([`3c93726`](https://github.com/JLRoper/agent-worktree-gui/commit/3c93726dbe5d75236734df295f9d9ea2b13b5469))
 
-### Other
-
-- chore: 3.19.9 - the version this landing carries ([`8bc1717`](https://github.com/JLRoper/agent-worktree-gui/commit/8bc1717d4f593463a9168eeaba92862d63f359fa))
-
-## v3.19.8 — 2026-12-18 · 5 commits
+## v3.19.8 — 2026-12-18 · 4 commits
 
 [`4d8fd07`](https://github.com/JLRoper/agent-worktree-gui/commit/4d8fd07206efed237f820ee1820ec40107a2521e) · [compare v3.19.6...v3.19.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.6...v3.19.8)
 
@@ -2746,11 +2263,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1181 releases ([`ba470de`](https://github.com/JLRoper/agent-worktree-gui/commit/ba470def67d1dfaf9c47479b6c0e28fa070bb944))
 - docs(report): row 1262, the offsets, the four mutations and the browser half's two causes ([`ef37e47`](https://github.com/JLRoper/agent-worktree-gui/commit/ef37e4798e51f88b13fdc67b51973b498f2f0c62))
 
-### Other
-
-- chore: 3.19.8 - the version this landing carries ([`4d8fd07`](https://github.com/JLRoper/agent-worktree-gui/commit/4d8fd07206efed237f820ee1820ec40107a2521e))
-
-## v3.19.6 — 2026-12-18 · 4 commits
+## v3.19.6 — 2026-12-18 · 3 commits
 
 [`8c25a73`](https://github.com/JLRoper/agent-worktree-gui/commit/8c25a73b95bb3dc4591cc80a9447378bb1624377) · [compare v3.19.5...v3.19.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.5...v3.19.6)
 
@@ -2763,11 +2276,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): name the bump this landing carries, 3.19.5, and why it is not 3.19.3 ([`f1dea87`](https://github.com/JLRoper/agent-worktree-gui/commit/f1dea87c41d7c346d60daccb8f3d61c851543602))
 - docs: render the changelog - 1180 releases ([`16e523f`](https://github.com/JLRoper/agent-worktree-gui/commit/16e523f937b3ec0c12648bd2544b4c798297cd80))
 
-### Other
-
-- chore: 3.19.6 - the version this landing carries ([`8c25a73`](https://github.com/JLRoper/agent-worktree-gui/commit/8c25a73b95bb3dc4591cc80a9447378bb1624377))
-
-## v3.19.5 — 2026-12-18 · 4 commits
+## v3.19.5 — 2026-12-18 · 3 commits
 
 [`15a4d00`](https://github.com/JLRoper/agent-worktree-gui/commit/15a4d009dbba68e40f6df0686d87bca695877f2f) · [compare v3.19.3...v3.19.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.3...v3.19.5)
 
@@ -2780,11 +2289,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1179 releases ([`486958c`](https://github.com/JLRoper/agent-worktree-gui/commit/486958c9989138aa27347141afc489943a163b41))
 - docs(report): row 1261, the squash route proved and the assertion named as the wrong side ([`a9047b9`](https://github.com/JLRoper/agent-worktree-gui/commit/a9047b94d38c2ab86b9cae99c5daf38ccfad19ca))
 
-### Other
-
-- chore: 3.19.5 - the version this landing carries ([`15a4d00`](https://github.com/JLRoper/agent-worktree-gui/commit/15a4d009dbba68e40f6df0686d87bca695877f2f))
-
-## v3.19.3 — 2026-12-18 · 4 commits
+## v3.19.3 — 2026-12-18 · 3 commits
 
 [`3ae1631`](https://github.com/JLRoper/agent-worktree-gui/commit/3ae16318c5768ccceac54891c9578a12a29582c1) · [compare v3.19.2...v3.19.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.2...v3.19.3)
 
@@ -2797,11 +2302,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): name the checkout as a placeholder, so no machine folder is in the page (row 1260) ([`e0ee6a2`](https://github.com/JLRoper/agent-worktree-gui/commit/e0ee6a2dc4f81a0a0ee8372cc0d33ca172ab97ac))
 - docs: render the changelog - 1178 releases ([`5ecc16f`](https://github.com/JLRoper/agent-worktree-gui/commit/5ecc16f45427692aa8d7ed1936045cad91d7e9da))
 
-### Other
-
-- chore: 3.19.3 - the version this landing carries ([`3ae1631`](https://github.com/JLRoper/agent-worktree-gui/commit/3ae16318c5768ccceac54891c9578a12a29582c1))
-
-## v3.19.2 — 2026-12-18 · 3 commits
+## v3.19.2 — 2026-12-18 · 2 commits
 
 [`e0a86d9`](https://github.com/JLRoper/agent-worktree-gui/commit/e0a86d979ce1dc697ac7d1efc6bb6555abab57f0) · [compare v3.19.0...v3.19.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.19.0...v3.19.2)
 
@@ -2812,10 +2313,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1177 releases ([`1679ea0`](https://github.com/JLRoper/agent-worktree-gui/commit/1679ea0068c8d044fa47b2f4a06148acdfa1aace))
-
-### Other
-
-- chore: 3.19.2 - the version this landing carries ([`e0a86d9`](https://github.com/JLRoper/agent-worktree-gui/commit/e0a86d979ce1dc697ac7d1efc6bb6555abab57f0))
 
 ## v3.19.0 — 2026-12-18 · 2 commits
 
@@ -2829,7 +2326,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1176 releases ([`7232681`](https://github.com/JLRoper/agent-worktree-gui/commit/7232681f9966892693c62d271a11877ead1273bf))
 
-## v3.18.4 — 2026-12-18 · 3 commits
+## v3.18.4 — 2026-12-18 · 2 commits
 
 [`b32b825`](https://github.com/JLRoper/agent-worktree-gui/commit/b32b825bcf78a9f2de9ef8b0ada5ac3d00086c77) · [compare v3.18.3...v3.18.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.3...v3.18.4)
 
@@ -2841,11 +2338,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1175 releases ([`fbc18e4`](https://github.com/JLRoper/agent-worktree-gui/commit/fbc18e4a2a0753961a8400d9852707e578374186))
 
-### Other
-
-- chore: 3.18.4 - the version this landing carries ([`b32b825`](https://github.com/JLRoper/agent-worktree-gui/commit/b32b825bcf78a9f2de9ef8b0ada5ac3d00086c77))
-
-## v3.18.3 — 2026-12-18 · 3 commits
+## v3.18.3 — 2026-12-18 · 2 commits
 
 [`5a6abd3`](https://github.com/JLRoper/agent-worktree-gui/commit/5a6abd388bcd4ef8f63351ff3d49ed8bc88e1316) · [compare v3.18.2...v3.18.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.2...v3.18.3)
 
@@ -2857,11 +2350,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1174 releases ([`d8f2052`](https://github.com/JLRoper/agent-worktree-gui/commit/d8f2052f85bc987ff69eaca9bcf2ee2ea66377f6))
 
-### Other
-
-- chore: 3.18.3 - the version this landing carries ([`5a6abd3`](https://github.com/JLRoper/agent-worktree-gui/commit/5a6abd388bcd4ef8f63351ff3d49ed8bc88e1316))
-
-## v3.18.2 — 2026-12-18 · 3 commits
+## v3.18.2 — 2026-12-18 · 2 commits
 
 [`0aec65a`](https://github.com/JLRoper/agent-worktree-gui/commit/0aec65a7f19193f32848f00a242790396802dfb8) · [compare v3.18.1...v3.18.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.1...v3.18.2)
 
@@ -2873,11 +2362,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1173 releases ([`2eef6a7`](https://github.com/JLRoper/agent-worktree-gui/commit/2eef6a734a995450fd20cc9a63e2b49c2753e85a))
 
-### Other
-
-- chore: 3.18.2 - the version this landing carries ([`0aec65a`](https://github.com/JLRoper/agent-worktree-gui/commit/0aec65a7f19193f32848f00a242790396802dfb8))
-
-## v3.18.1 — 2026-12-18 · 3 commits
+## v3.18.1 — 2026-12-18 · 2 commits
 
 [`9449fc3`](https://github.com/JLRoper/agent-worktree-gui/commit/9449fc3554ad1504c6c9b34061c24690920893b7) · [compare v3.18.0...v3.18.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.18.0...v3.18.1)
 
@@ -2888,10 +2373,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1172 releases ([`b072c97`](https://github.com/JLRoper/agent-worktree-gui/commit/b072c97502c242471348e9ff1e2a7d3e7a685fb6))
-
-### Other
-
-- chore: 3.18.1 - the version this landing carries ([`9449fc3`](https://github.com/JLRoper/agent-worktree-gui/commit/9449fc3554ad1504c6c9b34061c24690920893b7))
 
 ## v3.18.0 — 2026-12-18 · 2 commits
 
@@ -2905,7 +2386,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1171 releases ([`f27a26e`](https://github.com/JLRoper/agent-worktree-gui/commit/f27a26e8daaecc34770866ea0cbfd3bba862d3f8))
 
-## v3.17.0 — 2026-12-18 · 3 commits
+## v3.17.0 — 2026-12-18 · 2 commits
 
 [`6806825`](https://github.com/JLRoper/agent-worktree-gui/commit/6806825ca6b85e51821358caf16e60634d5584be) · [compare v3.15.3...v3.17.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.15.3...v3.17.0)
 
@@ -2917,11 +2398,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1170 releases ([`4e803fa`](https://github.com/JLRoper/agent-worktree-gui/commit/4e803fafbd0fbed4f269f2b923ec1f99d4614c6e))
 
-### Other
-
-- chore: 3.17.0 - the version this landing carries ([`6806825`](https://github.com/JLRoper/agent-worktree-gui/commit/6806825ca6b85e51821358caf16e60634d5584be))
-
-## v3.15.3 — 2026-12-18 · 4 commits
+## v3.15.3 — 2026-12-18 · 3 commits
 
 [`5c6fd46`](https://github.com/JLRoper/agent-worktree-gui/commit/5c6fd46fabd8c450ea203407989cfe285c729c33) · [compare v3.15.1...v3.15.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.15.1...v3.15.3)
 
@@ -2933,7 +2410,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Read the reply brief's run bodies by their session, not by index (row 1250) ([`24cbff2`](https://github.com/JLRoper/agent-worktree-gui/commit/24cbff208f5d181bc84d2d06a9c328be605ca3cf))
 - A card says when the ending it already reported is withdrawn (row 1250) ([`bb39d6f`](https://github.com/JLRoper/agent-worktree-gui/commit/bb39d6f8c909da30a2b9d248598f6f81b312871e))
-- chore: 3.15.3 - the version this landing carries ([`5c6fd46`](https://github.com/JLRoper/agent-worktree-gui/commit/5c6fd46fabd8c450ea203407989cfe285c729c33))
 
 ## v3.15.1 — 2026-12-18 · 2 commits
 
@@ -2947,7 +2423,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1168 releases ([`7da1de0`](https://github.com/JLRoper/agent-worktree-gui/commit/7da1de01a70b808928d58019eca76203a042891d))
 
-## v3.15.0 — 2026-12-18 · 3 commits
+## v3.15.0 — 2026-12-18 · 2 commits
 
 [`4ce3c35`](https://github.com/JLRoper/agent-worktree-gui/commit/4ce3c3501f9dd45decd4b41fe3d7f438098c85e8) · [compare v3.14.0...v3.15.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.14.0...v3.15.0)
 
@@ -2959,11 +2435,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1167 releases ([`76335ae`](https://github.com/JLRoper/agent-worktree-gui/commit/76335aef909b9ecde2221918f4202eeba2b5d20c))
 
-### Other
-
-- chore: 3.15.0 - the version this landing carries ([`4ce3c35`](https://github.com/JLRoper/agent-worktree-gui/commit/4ce3c3501f9dd45decd4b41fe3d7f438098c85e8))
-
-## v3.14.0 — 2026-12-18 · 7 commits
+## v3.14.0 — 2026-12-18 · 6 commits
 
 [`5e78ac9`](https://github.com/JLRoper/agent-worktree-gui/commit/5e78ac9d58e1d916cd94b412b2a5ba84012e4372) · [compare v3.13.4...v3.14.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.13.4...v3.14.0)
 
@@ -2981,9 +2453,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Name the helper unit test's fake folder without a path a reader cannot open ([`f36f1a6`](https://github.com/JLRoper/agent-worktree-gui/commit/f36f1a6835b306976989caa655eddde241f5408f))
-- chore: 3.14.0 - the version this landing carries ([`5e78ac9`](https://github.com/JLRoper/agent-worktree-gui/commit/5e78ac9d58e1d916cd94b412b2a5ba84012e4372))
 
-## v3.13.4 — 2026-12-18 · 5 commits
+## v3.13.4 — 2026-12-18 · 4 commits
 
 [`d8d8b83`](https://github.com/JLRoper/agent-worktree-gui/commit/d8d8b833a0c2d86126f6ff6175990ed299a18621) · [compare v3.13.2...v3.13.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.13.2...v3.13.4)
 
@@ -2996,9 +2467,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Give the suite one retrying temp-dir teardown that records the shape it met ([`d79fd01`](https://github.com/JLRoper/agent-worktree-gui/commit/d79fd018079f3c1b0a8bee9c1dba81b9dcb8a109))
 - Stop the teardown flake: order the removal after its writers, and never force-exit a file that closes a panel ([`f183921`](https://github.com/JLRoper/agent-worktree-gui/commit/f18392148dddfca315707175f98ee0146465db17))
-- chore: 3.13.4 - the version this landing carries ([`d8d8b83`](https://github.com/JLRoper/agent-worktree-gui/commit/d8d8b833a0c2d86126f6ff6175990ed299a18621))
 
-## v3.13.2 — 2026-12-18 · 3 commits
+## v3.13.2 — 2026-12-18 · 2 commits
 
 [`a7c55f0`](https://github.com/JLRoper/agent-worktree-gui/commit/a7c55f0ef3bb03fec8986cc73ac64a3a7cff32e7) · [compare v3.13.1...v3.13.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.13.1...v3.13.2)
 
@@ -3009,9 +2479,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Keep a watch open when a run's status read cannot be answered (row 1222) ([`2f9c785`](https://github.com/JLRoper/agent-worktree-gui/commit/2f9c785149c57d59e0f0cb1cf651e9397c953bf4))
-- chore: 3.13.2 - the version this landing carries ([`a7c55f0`](https://github.com/JLRoper/agent-worktree-gui/commit/a7c55f0ef3bb03fec8986cc73ac64a3a7cff32e7))
 
-## v3.13.1 — 2026-12-18 · 5 commits
+## v3.13.1 — 2026-12-18 · 4 commits
 
 [`8846075`](https://github.com/JLRoper/agent-worktree-gui/commit/88460752c08257b88d99093515014905945c24b8) · [compare v3.13.0...v3.13.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.13.0...v3.13.1)
 
@@ -3025,11 +2494,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): row 1235's evidence, the reproduction and the two repairs ([`97b0674`](https://github.com/JLRoper/agent-worktree-gui/commit/97b0674156c4e70535ce6074068eb5d8c1f5c24d))
 - docs(report): describe the host paths instead of naming them, so the absolute-paths gate reads clean ([`bf61348`](https://github.com/JLRoper/agent-worktree-gui/commit/bf613485a79022cb32b8736ef1fc93c18caa2fdb))
 
-### Other
-
-- chore: 3.13.1 - the version this landing carries ([`8846075`](https://github.com/JLRoper/agent-worktree-gui/commit/88460752c08257b88d99093515014905945c24b8))
-
-## v3.13.0 — 2026-12-18 · 3 commits
+## v3.13.0 — 2026-12-18 · 2 commits
 
 [`25374f6`](https://github.com/JLRoper/agent-worktree-gui/commit/25374f69cc58979de97bd6d6eafb5d958c00fa54) · [compare v3.11.0...v3.13.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.11.0...v3.13.0)
 
@@ -3041,11 +2506,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1162 releases ([`a0aa20f`](https://github.com/JLRoper/agent-worktree-gui/commit/a0aa20ffa12e93f39db1c12cc69f2d7632de207d))
 
-### Other
-
-- chore: 3.13.0 - the version this landing carries ([`25374f6`](https://github.com/JLRoper/agent-worktree-gui/commit/25374f69cc58979de97bd6d6eafb5d958c00fa54))
-
-## v3.11.0 — 2026-12-18 · 3 commits
+## v3.11.0 — 2026-12-18 · 2 commits
 
 [`2c8328f`](https://github.com/JLRoper/agent-worktree-gui/commit/2c8328fccbabb94f9600aaa6f29a947a4684e492) · [compare v3.9.3...v3.11.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.3...v3.11.0)
 
@@ -3056,9 +2517,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Give an assistant turn one sanctioned way to hand a file over (row 1231) ([`a7048f3`](https://github.com/JLRoper/agent-worktree-gui/commit/a7048f333fb883ffdbd7946f1c76dbe8f0ac12c1))
-- chore: 3.11.0 - the version this landing carries ([`2c8328f`](https://github.com/JLRoper/agent-worktree-gui/commit/2c8328fccbabb94f9600aaa6f29a947a4684e492))
 
-## v3.9.3 — 2026-12-18 · 4 commits
+## v3.9.3 — 2026-12-18 · 3 commits
 
 [`5b80920`](https://github.com/JLRoper/agent-worktree-gui/commit/5b809200f1b67f67206d80818e7ce5418fc0f637) · [compare v3.9.2...v3.9.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.2...v3.9.3)
 
@@ -3071,11 +2531,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1160 releases ([`9860433`](https://github.com/JLRoper/agent-worktree-gui/commit/986043320fa23f0bd5d1efc4ad6093392f926697))
 
-### Other
-
-- chore: 3.9.3 - the version this landing carries ([`5b80920`](https://github.com/JLRoper/agent-worktree-gui/commit/5b809200f1b67f67206d80818e7ce5418fc0f637))
-
-## v3.9.2 — 2026-12-18 · 3 commits
+## v3.9.2 — 2026-12-18 · 2 commits
 
 [`d6b22c5`](https://github.com/JLRoper/agent-worktree-gui/commit/d6b22c54de456ab3f757f5bd220947da9b6f08f5) · [compare v3.9.1...v3.9.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.1...v3.9.2)
 
@@ -3087,11 +2543,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1159 releases ([`93d7f83`](https://github.com/JLRoper/agent-worktree-gui/commit/93d7f83b7454df3048213ddaf35a14c575dfa5ea))
 
-### Other
-
-- chore: 3.9.2 - the version this landing carries ([`d6b22c5`](https://github.com/JLRoper/agent-worktree-gui/commit/d6b22c54de456ab3f757f5bd220947da9b6f08f5))
-
-## v3.9.1 — 2026-12-18 · 3 commits
+## v3.9.1 — 2026-12-18 · 2 commits
 
 [`463f7ce`](https://github.com/JLRoper/agent-worktree-gui/commit/463f7cedf5f0e5aa3ef93ddcae33107966d143c9) · [compare v3.9.0...v3.9.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.9.0...v3.9.1)
 
@@ -3102,9 +2554,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Make the run-stream fixture's answer the text its deltas streamed (row 1228) ([`634fbc2`](https://github.com/JLRoper/agent-worktree-gui/commit/634fbc23c4dc69a0c0dbdaabdcc3333ceef15ea2))
-- chore: 3.9.1 - the version this landing carries ([`463f7ce`](https://github.com/JLRoper/agent-worktree-gui/commit/463f7cedf5f0e5aa3ef93ddcae33107966d143c9))
 
-## v3.9.0 — 2026-12-17 · 4 commits
+## v3.9.0 — 2026-12-17 · 3 commits
 
 [`fef68a1`](https://github.com/JLRoper/agent-worktree-gui/commit/fef68a183085dc9a86d0b1dc42f2fd403e65800d) · [compare v3.8.7...v3.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.7...v3.9.0)
 
@@ -3119,9 +2570,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allowlist the reaper's own paths and its fixture roots ([`4380c4b`](https://github.com/JLRoper/agent-worktree-gui/commit/4380c4bd0e04cb396fe1316815db973821c7444d))
-- chore: 3.9.0 - the version this landing carries ([`fef68a1`](https://github.com/JLRoper/agent-worktree-gui/commit/fef68a183085dc9a86d0b1dc42f2fd403e65800d))
 
-## v3.8.7 — 2026-12-17 · 4 commits
+## v3.8.7 — 2026-12-17 · 3 commits
 
 [`e19d5a8`](https://github.com/JLRoper/agent-worktree-gui/commit/e19d5a8f886cfb43131132f38175d8b955b26ce4) · [compare v3.8.6...v3.8.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.6...v3.8.7)
 
@@ -3134,21 +2584,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1155 releases ([`16e3443`](https://github.com/JLRoper/agent-worktree-gui/commit/16e3443bf4375163d449801bfc298c07b2c08eb2))
 - docs: render the changelog - 1156 releases ([`23244cb`](https://github.com/JLRoper/agent-worktree-gui/commit/23244cbedb2f134e40bf968bf4e6e1a27cc7c129))
 
-### Other
-
-- chore: 3.8.7 - the version this landing carries ([`e19d5a8`](https://github.com/JLRoper/agent-worktree-gui/commit/e19d5a8f886cfb43131132f38175d8b955b26ce4))
-
-## v3.8.6 — 2026-12-17 · 2 commits
+## v3.8.6 — 2026-12-17 · 1 commit
 
 [`e41fa4a`](https://github.com/JLRoper/agent-worktree-gui/commit/e41fa4a2d5d2985ac8e5c358d5708db3a94b82c9) · [compare v3.8.5...v3.8.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.5...v3.8.6)
 
 ### Fixed
 
 - fix(console): a tool line's key is computed before the replay check reads it (row KEY-741984) ([`e4c5720`](https://github.com/JLRoper/agent-worktree-gui/commit/e4c5720f5987981c357bf3a7e7332697c7cc594a))
-
-### Other
-
-- chore: 3.8.6 - the version this landing carries ([`e41fa4a`](https://github.com/JLRoper/agent-worktree-gui/commit/e41fa4a2d5d2985ac8e5c358d5708db3a94b82c9))
 
 ## v3.8.5 — 2026-12-17 · 3 commits
 
@@ -3163,7 +2605,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(report): row 1224's page names the number this landing actually took, 3.8.3 ([`5481872`](https://github.com/JLRoper/agent-worktree-gui/commit/54818720c2bb14acae69ecd7b7a14de93d74b7a1))
 - docs: render the changelog - 1154 releases ([`c6ac5ff`](https://github.com/JLRoper/agent-worktree-gui/commit/c6ac5ffc50c78dc9098e0af75a7b8173a78def40))
 
-## v3.8.3 — 2026-12-17 · 3 commits
+## v3.8.3 — 2026-12-17 · 2 commits
 
 [`cb04e84`](https://github.com/JLRoper/agent-worktree-gui/commit/cb04e844ac56008f203396f6cfbe2d28f25b36b3) · [compare v3.8.1...v3.8.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.1...v3.8.3)
 
@@ -3175,11 +2617,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1153 releases ([`3bead4b`](https://github.com/JLRoper/agent-worktree-gui/commit/3bead4ba5b4b6ce67cdc8f9643b94e557720be69))
 
-### Other
-
-- chore: 3.8.3 - the version this landing carries ([`cb04e84`](https://github.com/JLRoper/agent-worktree-gui/commit/cb04e844ac56008f203396f6cfbe2d28f25b36b3))
-
-## v3.8.1 — 2026-12-17 · 3 commits
+## v3.8.1 — 2026-12-17 · 2 commits
 
 [`847ba6a`](https://github.com/JLRoper/agent-worktree-gui/commit/847ba6a2777e9762c2894483e1135bb023d1a082) · [compare v3.8.0...v3.8.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.8.0...v3.8.1)
 
@@ -3191,11 +2629,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1152 releases ([`4229711`](https://github.com/JLRoper/agent-worktree-gui/commit/4229711e8ac37158145e0b91ee82d3be63e9044e))
 
-### Other
-
-- chore: 3.8.1 - the version this landing carries ([`847ba6a`](https://github.com/JLRoper/agent-worktree-gui/commit/847ba6a2777e9762c2894483e1135bb023d1a082))
-
-## v3.8.0 — 2026-12-17 · 3 commits
+## v3.8.0 — 2026-12-17 · 2 commits
 
 [`76f0ee7`](https://github.com/JLRoper/agent-worktree-gui/commit/76f0ee76818a81d89231361f00a63c8621091684) · [compare v3.7.0...v3.8.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.7.0...v3.8.0)
 
@@ -3206,10 +2640,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1151 releases ([`1b76065`](https://github.com/JLRoper/agent-worktree-gui/commit/1b760655159c90f3bb92769b9dbe4762ce3b8fed))
-
-### Other
-
-- chore: 3.8.0 - the version this landing carries ([`76f0ee7`](https://github.com/JLRoper/agent-worktree-gui/commit/76f0ee76818a81d89231361f00a63c8621091684))
 
 ## v3.7.0 — 2026-12-17 · 2 commits
 
@@ -3223,7 +2653,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1150 releases ([`59c8508`](https://github.com/JLRoper/agent-worktree-gui/commit/59c850836f14146c7886cdfd00d91b43245b6be0))
 
-## v3.6.9 — 2026-12-17 · 4 commits
+## v3.6.9 — 2026-12-17 · 3 commits
 
 [`fb8d986`](https://github.com/JLRoper/agent-worktree-gui/commit/fb8d986bb550be6e2bbad4eeb57cdb47af610412) · [compare v3.6.8...v3.6.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.8...v3.6.9)
 
@@ -3238,9 +2668,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(tests): allowlist the verbatim 1612 prompt's report path ([`85d4ec0`](https://github.com/JLRoper/agent-worktree-gui/commit/85d4ec084b1637ff8fe7038c023434b4f3fda033))
-- chore: 3.6.9 - the version this landing carries ([`fb8d986`](https://github.com/JLRoper/agent-worktree-gui/commit/fb8d986bb550be6e2bbad4eeb57cdb47af610412))
 
-## v3.6.8 — 2026-12-17 · 4 commits
+## v3.6.8 — 2026-12-17 · 3 commits
 
 [`9a4e815`](https://github.com/JLRoper/agent-worktree-gui/commit/9a4e8156fe0354aea975333f9a7171aa6a55f6b6) · [compare v3.6.7...v3.6.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.7...v3.6.8)
 
@@ -3250,11 +2679,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1148 releases ([`3a1e044`](https://github.com/JLRoper/agent-worktree-gui/commit/3a1e044d66cf6440343996c80c42bdf3d6696457))
 - docs(reports): rescue the worktree reap stage 1 and stage 2 pages from their research trees ([`76febc6`](https://github.com/JLRoper/agent-worktree-gui/commit/76febc653882d086f0f0ee5299141c7097b47fc7))
 
-### Other
-
-- chore: 3.6.8 - the version this landing carries ([`9a4e815`](https://github.com/JLRoper/agent-worktree-gui/commit/9a4e8156fe0354aea975333f9a7171aa6a55f6b6))
-
-## v3.6.7 — 2026-12-17 · 4 commits
+## v3.6.7 — 2026-12-17 · 3 commits
 
 [`2979163`](https://github.com/JLRoper/agent-worktree-gui/commit/29791637fcf7b983595cac3c75910d6ab36f7be2) · [compare v3.6.6...v3.6.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.6...v3.6.7)
 
@@ -3266,9 +2691,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Resolve a re-attached run against the runs API, and hold nothing while the answer is owed (row 1207) ([`2b58636`](https://github.com/JLRoper/agent-worktree-gui/commit/2b586362b470508ff92f02218bf60387e236b009))
-- chore: 3.6.7 - the version this landing carries ([`2979163`](https://github.com/JLRoper/agent-worktree-gui/commit/29791637fcf7b983595cac3c75910d6ab36f7be2))
 
-## v3.6.6 — 2026-12-17 · 3 commits
+## v3.6.6 — 2026-12-17 · 2 commits
 
 [`d1c0c68`](https://github.com/JLRoper/agent-worktree-gui/commit/d1c0c68620f857ec1e2a86b508604af02b364084) · [compare v3.6.5...v3.6.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.5...v3.6.6)
 
@@ -3279,10 +2703,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1146 releases ([`87d81ec`](https://github.com/JLRoper/agent-worktree-gui/commit/87d81ec2d9821375925bcce69d01cf063ba1cd0d))
-
-### Other
-
-- chore: 3.6.6 - the version this landing carries ([`d1c0c68`](https://github.com/JLRoper/agent-worktree-gui/commit/d1c0c68620f857ec1e2a86b508604af02b364084))
 
 ## v3.6.5 — 2026-12-17 · 2 commits
 
@@ -3309,7 +2729,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1144 releases ([`330fd5b`](https://github.com/JLRoper/agent-worktree-gui/commit/330fd5b1afc415c6f0a6ae262c030136390888c7))
 
-## v3.6.2 — 2026-12-17 · 2 commits
+## v3.6.2 — 2026-12-17 · 1 commit
 
 [`4ffcf5d`](https://github.com/JLRoper/agent-worktree-gui/commit/4ffcf5d1e23a57743e2e8efbf4bb5a2aa922cd7f) · [compare v3.6.1...v3.6.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.1...v3.6.2)
 
@@ -3317,11 +2737,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the remote-branch delete reads git's cause, not its summary (row 1205) ([`2964133`](https://github.com/JLRoper/agent-worktree-gui/commit/2964133b1aa46cc4f88513a508e220513b628850))
 
-### Other
-
-- chore: 3.6.2 - the version this landing carries ([`4ffcf5d`](https://github.com/JLRoper/agent-worktree-gui/commit/4ffcf5d1e23a57743e2e8efbf4bb5a2aa922cd7f))
-
-## v3.6.1 — 2026-12-17 · 3 commits
+## v3.6.1 — 2026-12-17 · 2 commits
 
 [`68baf93`](https://github.com/JLRoper/agent-worktree-gui/commit/68baf93ab76c98ed6d5ec17ba917469503ccef46) · [compare v3.6.0...v3.6.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.6.0...v3.6.1)
 
@@ -3333,11 +2749,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1142 releases ([`9be6a42`](https://github.com/JLRoper/agent-worktree-gui/commit/9be6a427341a302c920349ca7af06b7b5d7f1a65))
 
-### Other
-
-- chore: 3.6.1 - the version this landing carries ([`68baf93`](https://github.com/JLRoper/agent-worktree-gui/commit/68baf93ab76c98ed6d5ec17ba917469503ccef46))
-
-## v3.6.0 — 2026-12-17 · 3 commits
+## v3.6.0 — 2026-12-17 · 2 commits
 
 [`e08bfcd`](https://github.com/JLRoper/agent-worktree-gui/commit/e08bfcd0995c0d59ba43cea7500df8309c1a2930) · [compare v3.5.12...v3.6.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.12...v3.6.0)
 
@@ -3349,11 +2761,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1141 releases ([`af26e49`](https://github.com/JLRoper/agent-worktree-gui/commit/af26e496e8e8a85a9d0da879f9a102a8b09f6917))
 
-### Other
-
-- chore: 3.6.0 - the version this landing carries ([`e08bfcd`](https://github.com/JLRoper/agent-worktree-gui/commit/e08bfcd0995c0d59ba43cea7500df8309c1a2930))
-
-## v3.5.12 — 2026-12-17 · 7 commits
+## v3.5.12 — 2026-12-17 · 6 commits
 
 [`9c3e21d`](https://github.com/JLRoper/agent-worktree-gui/commit/9c3e21d9a536719cadcf8a545f1e70f46fa9c9c7) · [compare v3.5.11...v3.5.12](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.11...v3.5.12)
 
@@ -3369,11 +2777,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1140 releases ([`f4a27f6`](https://github.com/JLRoper/agent-worktree-gui/commit/f4a27f6835ac54f713ef55db78d859377a42ed31))
 - docs(reports): the row-1202 page carries the ten reds, their causes and the before/after counts (row 1202) ([`1f1b0be`](https://github.com/JLRoper/agent-worktree-gui/commit/1f1b0be4f814d70339320ab37487ad3a1b193d4f))
 
-### Other
-
-- chore: 3.5.12 - the version this landing carries ([`9c3e21d`](https://github.com/JLRoper/agent-worktree-gui/commit/9c3e21d9a536719cadcf8a545f1e70f46fa9c9c7))
-
-## v3.5.11 — 2026-12-17 · 3 commits
+## v3.5.11 — 2026-12-17 · 2 commits
 
 [`5861041`](https://github.com/JLRoper/agent-worktree-gui/commit/5861041caf6e916b61428b8607714bbab84b99de) · [compare v3.5.10...v3.5.11](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.10...v3.5.11)
 
@@ -3385,11 +2789,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1139 releases ([`3812669`](https://github.com/JLRoper/agent-worktree-gui/commit/3812669846c36ce08719c29eefa56561f282f4df))
 
-### Other
-
-- chore: 3.5.11 - the version this landing carries ([`5861041`](https://github.com/JLRoper/agent-worktree-gui/commit/5861041caf6e916b61428b8607714bbab84b99de))
-
-## v3.5.10 — 2026-12-17 · 4 commits
+## v3.5.10 — 2026-12-17 · 3 commits
 
 [`dc382f1`](https://github.com/JLRoper/agent-worktree-gui/commit/dc382f17040f7d2164711c1c0fe410fae3fd890a) · [compare v3.5.9...v3.5.10](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.9...v3.5.10)
 
@@ -3399,11 +2799,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1138 releases ([`076cb74`](https://github.com/JLRoper/agent-worktree-gui/commit/076cb74bb6c0201360efa8e892446797246734f2))
 - docs(reports): the owed gates at 3.5.9, run to completion on a quiet box (row 1178) ([`28245ef`](https://github.com/JLRoper/agent-worktree-gui/commit/28245ef52d01dda2136e9410aa4739f6e023f0ad))
 
-### Other
-
-- chore: 3.5.10 - the version this landing carries ([`dc382f1`](https://github.com/JLRoper/agent-worktree-gui/commit/dc382f17040f7d2164711c1c0fe410fae3fd890a))
-
-## v3.5.9 — 2026-12-17 · 4 commits
+## v3.5.9 — 2026-12-17 · 3 commits
 
 [`3fa380d`](https://github.com/JLRoper/agent-worktree-gui/commit/3fa380d4086e85327a3ab21e7ee38172376b8251) · [compare v3.5.8...v3.5.9](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.8...v3.5.9)
 
@@ -3416,11 +2812,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the batch argv page names the landing's own number (row 1199) ([`2b8865b`](https://github.com/JLRoper/agent-worktree-gui/commit/2b8865bf052c1f771865dbd0108ab9e27a274f77))
 - docs: render the changelog - 1137 releases ([`42455ff`](https://github.com/JLRoper/agent-worktree-gui/commit/42455ffeefc36158cb4cb772accfbce0a97cd2a4))
 
-### Other
-
-- chore: 3.5.9 - the version this landing carries ([`3fa380d`](https://github.com/JLRoper/agent-worktree-gui/commit/3fa380d4086e85327a3ab21e7ee38172376b8251))
-
-## v3.5.8 — 2026-12-17 · 3 commits
+## v3.5.8 — 2026-12-17 · 2 commits
 
 [`f4474f9`](https://github.com/JLRoper/agent-worktree-gui/commit/f4474f966af734cad6cc5a45ae71a040c4fae87d) · [compare v3.5.7...v3.5.8](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.7...v3.5.8)
 
@@ -3432,11 +2824,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1136 releases ([`a46e2ac`](https://github.com/JLRoper/agent-worktree-gui/commit/a46e2acfc3163824275e4f61d1256b340bf228f6))
 
-### Other
-
-- chore: 3.5.8 - the version this landing carries ([`f4474f9`](https://github.com/JLRoper/agent-worktree-gui/commit/f4474f966af734cad6cc5a45ae71a040c4fae87d))
-
-## v3.5.7 — 2026-12-17 · 3 commits
+## v3.5.7 — 2026-12-17 · 2 commits
 
 [`21c3a6a`](https://github.com/JLRoper/agent-worktree-gui/commit/21c3a6aff868d943fa9b7491b2a372847bbbd7c1) · [compare v3.5.6...v3.5.7](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.6...v3.5.7)
 
@@ -3448,11 +2836,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1135 releases ([`165daa8`](https://github.com/JLRoper/agent-worktree-gui/commit/165daa85fa1ca4df889adf25a2ebb74b3cd7fc61))
 
-### Other
-
-- chore: 3.5.7 - the version this landing carries ([`21c3a6a`](https://github.com/JLRoper/agent-worktree-gui/commit/21c3a6aff868d943fa9b7491b2a372847bbbd7c1))
-
-## v3.5.6 — 2026-12-17 · 4 commits
+## v3.5.6 — 2026-12-17 · 3 commits
 
 [`4a520f1`](https://github.com/JLRoper/agent-worktree-gui/commit/4a520f12a2568e0de46d0c5a9c8d3577916fabe5) · [compare v3.5.5...v3.5.6](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.5...v3.5.6)
 
@@ -3465,11 +2849,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(css): the receipts page names the landing's own number (row 1195) ([`85773d9`](https://github.com/JLRoper/agent-worktree-gui/commit/85773d9537e9461f0a7e5ba95b4c44db5871151d))
 - docs: render the changelog - 1134 releases ([`f932d9f`](https://github.com/JLRoper/agent-worktree-gui/commit/f932d9ff85f5aae534dc2b12c4c1f981e9d7fe92))
 
-### Other
-
-- chore: 3.5.6 - the version this landing carries ([`4a520f1`](https://github.com/JLRoper/agent-worktree-gui/commit/4a520f12a2568e0de46d0c5a9c8d3577916fabe5))
-
-## v3.5.5 — 2026-12-17 · 3 commits
+## v3.5.5 — 2026-12-17 · 2 commits
 
 [`efe8444`](https://github.com/JLRoper/agent-worktree-gui/commit/efe8444e1dd754ae69b577f9751c784085d86318) · [compare v3.5.4...v3.5.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.4...v3.5.5)
 
@@ -3481,11 +2861,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1133 releases ([`3a885a2`](https://github.com/JLRoper/agent-worktree-gui/commit/3a885a2b2f8e032cbe16cd53c21c0c707d2681fc))
 
-### Other
-
-- chore: 3.5.5 - the version this landing carries ([`efe8444`](https://github.com/JLRoper/agent-worktree-gui/commit/efe8444e1dd754ae69b577f9751c784085d86318))
-
-## v3.5.4 — 2026-12-17 · 4 commits
+## v3.5.4 — 2026-12-17 · 3 commits
 
 [`e274db2`](https://github.com/JLRoper/agent-worktree-gui/commit/e274db2cccaebb4a35b0625066efe13373364964) · [compare v3.5.3...v3.5.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.3...v3.5.4)
 
@@ -3495,11 +2871,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1132 releases ([`d00ac94`](https://github.com/JLRoper/agent-worktree-gui/commit/d00ac941c22aea0b01e49e00c7f93eb96391fe82))
 - docs(reports): the 3.4.0 changelog render was owed a tag, and the tag is repaired (row 1190) ([`8312208`](https://github.com/JLRoper/agent-worktree-gui/commit/83122088f78e800fd3b1614c78eb7c1530047f19))
 
-### Other
-
-- chore: 3.5.4 - the version this landing carries ([`e274db2`](https://github.com/JLRoper/agent-worktree-gui/commit/e274db2cccaebb4a35b0625066efe13373364964))
-
-## v3.5.3 — 2026-12-17 · 3 commits
+## v3.5.3 — 2026-12-17 · 2 commits
 
 [`ffb2c69`](https://github.com/JLRoper/agent-worktree-gui/commit/ffb2c692364914233a68a1f7cbe8f010fd274cd0) · [compare v3.5.2...v3.5.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.2...v3.5.3)
 
@@ -3511,11 +2883,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1131 releases ([`16feb91`](https://github.com/JLRoper/agent-worktree-gui/commit/16feb91fcc79f523a9b529235754a6ebf47cc894))
 
-### Other
-
-- chore: 3.5.3 - the version this landing carries ([`ffb2c69`](https://github.com/JLRoper/agent-worktree-gui/commit/ffb2c692364914233a68a1f7cbe8f010fd274cd0))
-
-## v3.5.2 — 2026-12-17 · 3 commits
+## v3.5.2 — 2026-12-17 · 2 commits
 
 [`6b62e18`](https://github.com/JLRoper/agent-worktree-gui/commit/6b62e1831704f9851159d28ed658f4bf060f1499) · [compare v3.5.1...v3.5.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.1...v3.5.2)
 
@@ -3524,11 +2892,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1130 releases ([`f843a59`](https://github.com/JLRoper/agent-worktree-gui/commit/f843a59eb9a960d33bde9f8ca8304defec15ae9a))
 - docs(css): judge the pin's four losses and six additions (row 1187) ([`83bef12`](https://github.com/JLRoper/agent-worktree-gui/commit/83bef12c072ddfc44e635250fe882c4d138d2a06))
 
-### Other
-
-- chore: 3.5.2 - the version this landing carries ([`6b62e18`](https://github.com/JLRoper/agent-worktree-gui/commit/6b62e1831704f9851159d28ed658f4bf060f1499))
-
-## v3.5.1 — 2026-12-17 · 3 commits
+## v3.5.1 — 2026-12-17 · 2 commits
 
 [`56c92b7`](https://github.com/JLRoper/agent-worktree-gui/commit/56c92b7011f87e5da6d38e7d12150a23885f3083) · [compare v3.5.0...v3.5.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.5.0...v3.5.1)
 
@@ -3540,11 +2904,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1129 releases ([`4f26096`](https://github.com/JLRoper/agent-worktree-gui/commit/4f2609678a801f33148414fe02583f85b7b98d42))
 
-### Other
-
-- chore: 3.5.1 - the version this landing carries ([`56c92b7`](https://github.com/JLRoper/agent-worktree-gui/commit/56c92b7011f87e5da6d38e7d12150a23885f3083))
-
-## v3.5.0 — 2026-12-17 · 3 commits
+## v3.5.0 — 2026-12-17 · 2 commits
 
 [`34d3229`](https://github.com/JLRoper/agent-worktree-gui/commit/34d3229247371117680861f082a5d3ddb187e1ee) · [compare v3.4.2...v3.5.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.4.2...v3.5.0)
 
@@ -3556,11 +2916,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1128 releases ([`9910082`](https://github.com/JLRoper/agent-worktree-gui/commit/991008286af91b2d67ee3b4e5d18647c65574782))
 
-### Other
-
-- chore: 3.5.0 - the version this landing carries ([`34d3229`](https://github.com/JLRoper/agent-worktree-gui/commit/34d3229247371117680861f082a5d3ddb187e1ee))
-
-## v3.4.2 — 2026-12-17 · 3 commits
+## v3.4.2 — 2026-12-17 · 2 commits
 
 [`0cc83a1`](https://github.com/JLRoper/agent-worktree-gui/commit/0cc83a1c98c9a690cb8cceded74a5d05918da530) · [compare v3.4.0...v3.4.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.4.0...v3.4.2)
 
@@ -3572,11 +2928,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test(deliverables): the gate waits for the browser window, and the report carries the second run (row 1166) ([`8deaa2b`](https://github.com/JLRoper/agent-worktree-gui/commit/8deaa2bc0777ed3ecf52687089b9541b5b7e6844))
 
-### Other
-
-- chore: 3.4.2 - the version this landing carries ([`0cc83a1`](https://github.com/JLRoper/agent-worktree-gui/commit/0cc83a1c98c9a690cb8cceded74a5d05918da530))
-
-## v3.4.0 — 2026-12-17 · 3 commits
+## v3.4.0 — 2026-12-17 · 2 commits
 
 [`8233996`](https://github.com/JLRoper/agent-worktree-gui/commit/8233996985e97e0aa26aa394f2ecaa41696f3487) · [compare v3.3.2...v3.4.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.3.2...v3.4.0)
 
@@ -3588,11 +2940,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1126 releases ([`51a4aef`](https://github.com/JLRoper/agent-worktree-gui/commit/51a4aef1938f528259f3046402c062ee9761a4ec))
 
-### Other
-
-- chore: 3.4.0 - the version this landing carries ([`8233996`](https://github.com/JLRoper/agent-worktree-gui/commit/8233996985e97e0aa26aa394f2ecaa41696f3487))
-
-## v3.3.2 — 2026-12-17 · 4 commits
+## v3.3.2 — 2026-12-17 · 3 commits
 
 [`e409499`](https://github.com/JLRoper/agent-worktree-gui/commit/e40949947bc7cac763689cc0e8aac245c6c4c1ce) · [compare v3.3.0...v3.3.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.3.0...v3.3.2)
 
@@ -3607,9 +2955,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(css): re-pin the split rules on the base this landing carries (row 1175) ([`87f189c`](https://github.com/JLRoper/agent-worktree-gui/commit/87f189cd1a1ab66b75755db804baaaef13f902a3))
-- chore: 3.3.2 - the version this landing carries ([`e409499`](https://github.com/JLRoper/agent-worktree-gui/commit/e40949947bc7cac763689cc0e8aac245c6c4c1ce))
 
-## v3.3.0 — 2026-12-17 · 3 commits
+## v3.3.0 — 2026-12-17 · 2 commits
 
 [`c0db39d`](https://github.com/JLRoper/agent-worktree-gui/commit/c0db39d5206f7db10b06feda72bab51322e2316f) · [compare v3.2.4...v3.3.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.2.4...v3.3.0)
 
@@ -3620,10 +2967,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1124 releases ([`db49e4d`](https://github.com/JLRoper/agent-worktree-gui/commit/db49e4d77de3a4182a7eff7b276b23fa1b758f7e))
-
-### Other
-
-- chore: 3.3.0 - the version this landing carries ([`c0db39d`](https://github.com/JLRoper/agent-worktree-gui/commit/c0db39d5206f7db10b06feda72bab51322e2316f))
 
 ## v3.2.4 — 2026-12-17 · 3 commits
 
@@ -3638,7 +2981,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the landing carries 3.2.3 ([`b3e494d`](https://github.com/JLRoper/agent-worktree-gui/commit/b3e494d341bc20084104230814b622b116456bad))
 - docs: render the changelog - 1123 releases ([`9173a3b`](https://github.com/JLRoper/agent-worktree-gui/commit/9173a3b47d7c80aad9d0c442d2ee38cb1b77ff6a))
 
-## v3.2.3 — 2026-12-17 · 5 commits
+## v3.2.3 — 2026-12-17 · 4 commits
 
 [`b3a6ec0`](https://github.com/JLRoper/agent-worktree-gui/commit/b3a6ec0835b64f7e2b4f678618d3c6c2b5b43ed7) · [compare v3.2.2...v3.2.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.2.2...v3.2.3)
 
@@ -3652,11 +2995,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1122 releases ([`39c064f`](https://github.com/JLRoper/agent-worktree-gui/commit/39c064f24e4629972a98550aa27810de601466be))
 - docs(reports): the row 1181 stale-comment report ([`3f7134b`](https://github.com/JLRoper/agent-worktree-gui/commit/3f7134b71e3de911631439e59e4f0f6266c920a8))
 
-### Other
-
-- chore: 3.2.3 - the version this landing carries ([`b3a6ec0`](https://github.com/JLRoper/agent-worktree-gui/commit/b3a6ec0835b64f7e2b4f678618d3c6c2b5b43ed7))
-
-## v3.2.2 — 2026-12-17 · 3 commits
+## v3.2.2 — 2026-12-17 · 2 commits
 
 [`b4e75ad`](https://github.com/JLRoper/agent-worktree-gui/commit/b4e75ad6a12330a6f2dcb189a884c3ea434dd2f1) · [compare v3.2.0...v3.2.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.2.0...v3.2.2)
 
@@ -3668,11 +3007,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1121 releases ([`830bc52`](https://github.com/JLRoper/agent-worktree-gui/commit/830bc52899db6fd2fd34baf288296b9c1d22671b))
 
-### Other
-
-- chore: 3.2.2 - the version this landing carries ([`b4e75ad`](https://github.com/JLRoper/agent-worktree-gui/commit/b4e75ad6a12330a6f2dcb189a884c3ea434dd2f1))
-
-## v3.2.0 — 2026-12-17 · 4 commits
+## v3.2.0 — 2026-12-17 · 3 commits
 
 [`a11853d`](https://github.com/JLRoper/agent-worktree-gui/commit/a11853da7af2d15d98438e3487957440197f52f8) · [compare v3.1.5...v3.2.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.1.5...v3.2.0)
 
@@ -3685,10 +3020,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1120 releases ([`20b8077`](https://github.com/JLRoper/agent-worktree-gui/commit/20b8077a2f1646490d4d80c08f93af6000b3b0c1))
 - docs(reports): the worktree row actions report (row 1172) ([`1de4269`](https://github.com/JLRoper/agent-worktree-gui/commit/1de4269565440ec5f40a207eff9d16fea9e783e1))
 
-### Other
-
-- chore: 3.2.0 - the version this landing carries ([`a11853d`](https://github.com/JLRoper/agent-worktree-gui/commit/a11853da7af2d15d98438e3487957440197f52f8))
-
 ## v3.1.5 — 2026-12-17 · 2 commits
 
 [`5482a74`](https://github.com/JLRoper/agent-worktree-gui/commit/5482a7404330b58d3fe3e652030086122d87c766) · [compare v3.1.4...v3.1.5](https://github.com/JLRoper/agent-worktree-gui/compare/v3.1.4...v3.1.5)
@@ -3698,7 +3029,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1119 releases ([`43e1260`](https://github.com/JLRoper/agent-worktree-gui/commit/43e126078b62234d52578f186d634df807da7645))
 - test(gates): the chord gates measure Shift+Enter and the steer, and the parked fixture runs (row 1173) (#1299) ([`5482a74`](https://github.com/JLRoper/agent-worktree-gui/commit/5482a7404330b58d3fe3e652030086122d87c766))
 
-## v3.1.4 — 2026-12-17 · 3 commits
+## v3.1.4 — 2026-12-17 · 2 commits
 
 [`c1596c6`](https://github.com/JLRoper/agent-worktree-gui/commit/c1596c6913f756b6437fc156d142892e8f2d5bef) · [compare v3.1.3...v3.1.4](https://github.com/JLRoper/agent-worktree-gui/compare/v3.1.3...v3.1.4)
 
@@ -3710,11 +3041,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1118 releases ([`a3eb28e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3eb28ec959a7497cedb830be2f3fa0a1047ff23))
 
-### Other
-
-- chore: 3.1.4 - the version this landing carries ([`c1596c6`](https://github.com/JLRoper/agent-worktree-gui/commit/c1596c6913f756b6437fc156d142892e8f2d5bef))
-
-## v3.1.3 — 2026-12-17 · 4 commits
+## v3.1.3 — 2026-12-17 · 3 commits
 
 [`1f52507`](https://github.com/JLRoper/agent-worktree-gui/commit/1f52507e322ad006094e34f47bab2431676d567d) · [compare v3.1.1...v3.1.3](https://github.com/JLRoper/agent-worktree-gui/compare/v3.1.1...v3.1.3)
 
@@ -3726,10 +3053,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1117 releases ([`b09e9db`](https://github.com/JLRoper/agent-worktree-gui/commit/b09e9db2624a0f17bbb6fa85feb71a048f20638c))
 - test(queue): the clarify-reask harness carries the press's own record id (row 1164) ([`39ddb95`](https://github.com/JLRoper/agent-worktree-gui/commit/39ddb956d1e5ee4f317f40c45361e1ce291822cc))
-
-### Other
-
-- chore: 3.1.3 - the version this landing carries ([`1f52507`](https://github.com/JLRoper/agent-worktree-gui/commit/1f52507e322ad006094e34f47bab2431676d567d))
 
 ## v3.1.1 — 2026-12-17 · 2 commits
 
@@ -3743,7 +3066,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1116 releases ([`e8a8a26`](https://github.com/JLRoper/agent-worktree-gui/commit/e8a8a26e82e3e15a0c5171fafcdfcfa3e18f9be2))
 
-## v3.1.0 — 2026-12-17 · 2 commits
+## v3.1.0 — 2026-12-17 · 1 commit
 
 [`7a71273`](https://github.com/JLRoper/agent-worktree-gui/commit/7a712731bbbc922a9d4cc4e929089f94629aee6e) · [compare v3.0.2...v3.1.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.0.2...v3.1.0)
 
@@ -3751,11 +3074,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat(panel): collisions read red, never Clarify's violet (row 1170) ([`decf79e`](https://github.com/JLRoper/agent-worktree-gui/commit/decf79eebab0c714b401b141aa2e5ce7531d488d))
 
-### Other
-
-- chore: 3.1.0 - the version this landing carries ([`7a71273`](https://github.com/JLRoper/agent-worktree-gui/commit/7a712731bbbc922a9d4cc4e929089f94629aee6e))
-
-## v3.0.2 — 2026-12-17 · 3 commits
+## v3.0.2 — 2026-12-17 · 2 commits
 
 [`7530853`](https://github.com/JLRoper/agent-worktree-gui/commit/753085375136897a55a0835f2744a568bb556f31) · [compare v3.0.1...v3.0.2](https://github.com/JLRoper/agent-worktree-gui/compare/v3.0.1...v3.0.2)
 
@@ -3766,10 +3085,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1114 releases ([`13ce164`](https://github.com/JLRoper/agent-worktree-gui/commit/13ce1649b50865bf4dfa1671ab515ad179e452d8))
-
-### Other
-
-- chore: 3.0.2 - the version this landing carries ([`7530853`](https://github.com/JLRoper/agent-worktree-gui/commit/753085375136897a55a0835f2744a568bb556f31))
 
 ## v3.0.1 — 2026-12-17 · 3 commits
 
@@ -3801,7 +3116,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1111 releases ([`4b20d17`](https://github.com/JLRoper/agent-worktree-gui/commit/4b20d177047dd027868099bb0ffc070aba973b54))
 
-## v2.35.0 — 2026-12-17 · 3 commits
+## v2.35.0 — 2026-12-17 · 2 commits
 
 [`44756bf`](https://github.com/JLRoper/agent-worktree-gui/commit/44756bfff44c3e4cf8c1d6ac780e8ee47e22ab9e) · [compare v2.34.0...v2.35.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.34.0...v2.35.0)
 
@@ -3812,10 +3127,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1110 releases ([`103b901`](https://github.com/JLRoper/agent-worktree-gui/commit/103b901d46606ab460196d075424c94d98b36857))
-
-### Other
-
-- chore: 2.35.0 - the version this landing carries ([`44756bf`](https://github.com/JLRoper/agent-worktree-gui/commit/44756bfff44c3e4cf8c1d6ac780e8ee47e22ab9e))
 
 ## v2.34.0 — 2026-12-17 · 2 commits
 
@@ -3841,7 +3152,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1108 releases ([`cdf5ec7`](https://github.com/JLRoper/agent-worktree-gui/commit/cdf5ec757b81fe614ffb00b481704074295882d6))
 
-## v2.32.0 — 2026-12-17 · 3 commits
+## v2.32.0 — 2026-12-17 · 2 commits
 
 [`f01ee9d`](https://github.com/JLRoper/agent-worktree-gui/commit/f01ee9d2dc098fc83908d99e9463f35029d00496) · [compare v2.31.1...v2.32.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.31.1...v2.32.0)
 
@@ -3853,11 +3164,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1107 releases ([`e8ae817`](https://github.com/JLRoper/agent-worktree-gui/commit/e8ae81775ce3971dd4b500b6e28129c5aad08c22))
 
-### Other
-
-- chore: 2.32.0 - the version this landing carries ([`f01ee9d`](https://github.com/JLRoper/agent-worktree-gui/commit/f01ee9d2dc098fc83908d99e9463f35029d00496))
-
-## v2.31.1 — 2026-12-17 · 3 commits
+## v2.31.1 — 2026-12-17 · 2 commits
 
 [`c3dcc17`](https://github.com/JLRoper/agent-worktree-gui/commit/c3dcc17884048df840de38f43af76a59679e2827) · [compare v2.31.0...v2.31.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.31.0...v2.31.1)
 
@@ -3868,10 +3175,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1106 releases ([`9b9917c`](https://github.com/JLRoper/agent-worktree-gui/commit/9b9917c80cd8d07018408f642d30d25cd7f3643e))
-
-### Other
-
-- chore: 2.31.1 - the version this landing carries ([`c3dcc17`](https://github.com/JLRoper/agent-worktree-gui/commit/c3dcc17884048df840de38f43af76a59679e2827))
 
 ## v2.31.0 — 2026-12-17 · 2 commits
 
@@ -3909,7 +3212,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1103 releases ([`d4dfdf8`](https://github.com/JLRoper/agent-worktree-gui/commit/d4dfdf8c0e9bc25e7a2d5d0059bdc0e68a727d00))
 
-## v2.30.4 — 2026-12-16 · 3 commits
+## v2.30.4 — 2026-12-16 · 2 commits
 
 [`753a401`](https://github.com/JLRoper/agent-worktree-gui/commit/753a401658d10f79c30b9fca7b059dad59d6d040) · [compare v2.30.3...v2.30.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.30.3...v2.30.4)
 
@@ -3921,11 +3224,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1102 releases ([`0645963`](https://github.com/JLRoper/agent-worktree-gui/commit/06459634ff1f0e01d27d42a6d7625cf120d69d27))
 
-### Other
-
-- chore: 2.30.4 - the version this landing carries ([`753a401`](https://github.com/JLRoper/agent-worktree-gui/commit/753a401658d10f79c30b9fca7b059dad59d6d040))
-
-## v2.30.3 — 2026-12-16 · 3 commits
+## v2.30.3 — 2026-12-16 · 2 commits
 
 [`3884d39`](https://github.com/JLRoper/agent-worktree-gui/commit/3884d395c46346e78e27155c515bcfc2bd2ec8b1) · [compare v2.30.2...v2.30.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.30.2...v2.30.3)
 
@@ -3937,10 +3236,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1101 releases ([`b99876f`](https://github.com/JLRoper/agent-worktree-gui/commit/b99876f4d8bd85b483a505e6332de6353045dec1))
 
-### Other
-
-- chore: 2.30.3 - the version this landing carries ([`3884d39`](https://github.com/JLRoper/agent-worktree-gui/commit/3884d395c46346e78e27155c515bcfc2bd2ec8b1))
-
 ## v2.30.2 — 2026-12-16 · 2 commits
 
 [`57747d0`](https://github.com/JLRoper/agent-worktree-gui/commit/57747d0dd73751ad206ea46252fc1d34db89af2d) · [compare v2.30.1...v2.30.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.30.1...v2.30.2)
@@ -3950,7 +3245,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1100 releases ([`3a0e627`](https://github.com/JLRoper/agent-worktree-gui/commit/3a0e627c293d39a55ac9d02db7ca2dc11c1779d9))
 - docs(reports): the three naked digit runs are epoch stamps, written in threes (row 1153) ([`57747d0`](https://github.com/JLRoper/agent-worktree-gui/commit/57747d0dd73751ad206ea46252fc1d34db89af2d))
 
-## v2.30.1 — 2026-12-16 · 3 commits
+## v2.30.1 — 2026-12-16 · 2 commits
 
 [`0abc879`](https://github.com/JLRoper/agent-worktree-gui/commit/0abc8798b7321a3cbaee47aa5e124e3fe0f34bf6) · [compare v2.30.0...v2.30.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.30.0...v2.30.1)
 
@@ -3959,11 +3254,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1099 releases ([`3a2e0b0`](https://github.com/JLRoper/agent-worktree-gui/commit/3a2e0b06062add59319370a3dabda87f0ee5d1b4))
 - test(reports): name the host ignore face in reports-route's header (row 1152) ([`4efef31`](https://github.com/JLRoper/agent-worktree-gui/commit/4efef31462623262214264b291cb9f0b0ec161dc))
 
-### Other
-
-- chore: 2.30.1 - the version this landing carries ([`0abc879`](https://github.com/JLRoper/agent-worktree-gui/commit/0abc8798b7321a3cbaee47aa5e124e3fe0f34bf6))
-
-## v2.30.0 — 2026-12-16 · 6 commits
+## v2.30.0 — 2026-12-16 · 5 commits
 
 [`66dee9e`](https://github.com/JLRoper/agent-worktree-gui/commit/66dee9e720fbdeb52014ada2b183becef87f8622) · [compare v2.29.1...v2.30.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.29.1...v2.30.0)
 
@@ -3981,10 +3272,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1098 releases ([`d2ae9f2`](https://github.com/JLRoper/agent-worktree-gui/commit/d2ae9f2c00fec043e5ed6f225cf5bae446f30620))
 - docs(reports): the landing record for row 1142's option 2, at 2.30.0 ([`51886f4`](https://github.com/JLRoper/agent-worktree-gui/commit/51886f45ee7be477561fea7fb2a82618511c677e))
 
-### Other
-
-- chore: 2.30.0 - the version this landing carries ([`66dee9e`](https://github.com/JLRoper/agent-worktree-gui/commit/66dee9e720fbdeb52014ada2b183becef87f8622))
-
 ## v2.29.1 — 2026-12-16 · 2 commits
 
 [`032956c`](https://github.com/JLRoper/agent-worktree-gui/commit/032956c6615bf66d802bc63a7e8306a5dc14ed7b) · [compare v2.29.0...v2.29.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.29.0...v2.29.1)
@@ -3997,7 +3284,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1097 releases ([`8f94d32`](https://github.com/JLRoper/agent-worktree-gui/commit/8f94d32bfd15ac63695778f3726eb5d582f4fa2d))
 
-## v2.29.0 — 2026-12-16 · 3 commits
+## v2.29.0 — 2026-12-16 · 2 commits
 
 [`86302f7`](https://github.com/JLRoper/agent-worktree-gui/commit/86302f7fa9d53797d7e9a2b9009b700b08efb735) · [compare v2.28.4...v2.29.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.28.4...v2.29.0)
 
@@ -4009,11 +3296,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1096 releases ([`5bd6f91`](https://github.com/JLRoper/agent-worktree-gui/commit/5bd6f91f8fa569ab96a6ed97b4d4228d87416e82))
 
-### Other
-
-- chore: 2.29.0 - the version this landing carries ([`86302f7`](https://github.com/JLRoper/agent-worktree-gui/commit/86302f7fa9d53797d7e9a2b9009b700b08efb735))
-
-## v2.28.4 — 2026-12-16 · 4 commits
+## v2.28.4 — 2026-12-16 · 3 commits
 
 [`89f19f0`](https://github.com/JLRoper/agent-worktree-gui/commit/89f19f0a15a3b8f636c49fb13b82e8a1f0bccfdf) · [compare v2.28.3...v2.28.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.28.3...v2.28.4)
 
@@ -4025,10 +3308,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1095 releases ([`fd2e203`](https://github.com/JLRoper/agent-worktree-gui/commit/fd2e203d6a684e6ceae7cbb9ad21e005b1c3d761))
 - docs: render the changelog - 1095 releases ([`6cb7436`](https://github.com/JLRoper/agent-worktree-gui/commit/6cb74365f7117dac7632dd85712af39d598e92ea))
-
-### Other
-
-- chore: 2.28.4 - the version this landing carries ([`89f19f0`](https://github.com/JLRoper/agent-worktree-gui/commit/89f19f0a15a3b8f636c49fb13b82e8a1f0bccfdf))
 
 ## v2.28.3 — 2026-12-16 · 2 commits
 
@@ -4042,7 +3321,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1094 releases ([`9f042ed`](https://github.com/JLRoper/agent-worktree-gui/commit/9f042ed6ef55e3366b89634a7eccac8f2c69aad5))
 
-## v2.28.2 — 2026-12-16 · 3 commits
+## v2.28.2 — 2026-12-16 · 2 commits
 
 [`b750154`](https://github.com/JLRoper/agent-worktree-gui/commit/b75015435f64ce71eb1a57087b551fb975bbd42e) · [compare v2.28.1...v2.28.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.28.1...v2.28.2)
 
@@ -4053,10 +3332,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1093 releases ([`e9da201`](https://github.com/JLRoper/agent-worktree-gui/commit/e9da2010724ccbf8e2d01fed453a50f9181e8d9f))
-
-### Other
-
-- chore: 2.28.2 - the version this landing carries ([`b750154`](https://github.com/JLRoper/agent-worktree-gui/commit/b75015435f64ce71eb1a57087b551fb975bbd42e))
 
 ## v2.28.1 — 2026-12-16 · 2 commits
 
@@ -4070,7 +3345,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1092 releases ([`32e25ea`](https://github.com/JLRoper/agent-worktree-gui/commit/32e25ead2f90e97ac4bd0b6ef42c6c053fbbe5a7))
 
-## v2.28.0 — 2026-12-16 · 3 commits
+## v2.28.0 — 2026-12-16 · 2 commits
 
 [`2ec713c`](https://github.com/JLRoper/agent-worktree-gui/commit/2ec713c20d6497aab288c03288568d1ff4189977) · [compare v2.27.13...v2.28.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.13...v2.28.0)
 
@@ -4082,11 +3357,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1091 releases ([`cafcc72`](https://github.com/JLRoper/agent-worktree-gui/commit/cafcc723daa1d18ee7e5050b68c13f8da4387c5c))
 
-### Other
-
-- chore: 2.28.0 - the version this landing carries ([`2ec713c`](https://github.com/JLRoper/agent-worktree-gui/commit/2ec713c20d6497aab288c03288568d1ff4189977))
-
-## v2.27.13 — 2026-12-16 · 3 commits
+## v2.27.13 — 2026-12-16 · 2 commits
 
 [`3d7564a`](https://github.com/JLRoper/agent-worktree-gui/commit/3d7564ab3b1296320816d904a16cbb525738ac57) · [compare v2.27.12...v2.27.13](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.12...v2.27.13)
 
@@ -4095,11 +3366,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1090 releases ([`83ae7ef`](https://github.com/JLRoper/agent-worktree-gui/commit/83ae7eff4bf1f5ac80ae1406f9629e2b2d49fe40))
 - test(panel): the root refusal carries implementation-at-root, not spawn-failed (row 1040) ([`72dcb05`](https://github.com/JLRoper/agent-worktree-gui/commit/72dcb0594f5747bb8f04c22b7da3cf508044492e))
 
-### Other
-
-- chore: 2.27.13 - the version this landing carries ([`3d7564a`](https://github.com/JLRoper/agent-worktree-gui/commit/3d7564ab3b1296320816d904a16cbb525738ac57))
-
-## v2.27.12 — 2026-12-16 · 3 commits
+## v2.27.12 — 2026-12-16 · 2 commits
 
 [`c466588`](https://github.com/JLRoper/agent-worktree-gui/commit/c4665884dc67028b160a5a8ac0b8d52162ad3ea6) · [compare v2.27.11...v2.27.12](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.11...v2.27.12)
 
@@ -4111,11 +3378,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1089 releases ([`0d09a3e`](https://github.com/JLRoper/agent-worktree-gui/commit/0d09a3eed9bc76850a249cda5c5003e924678c23))
 
-### Other
-
-- chore: 2.27.12 - the version this landing carries ([`c466588`](https://github.com/JLRoper/agent-worktree-gui/commit/c4665884dc67028b160a5a8ac0b8d52162ad3ea6))
-
-## v2.27.11 — 2026-12-15 · 3 commits
+## v2.27.11 — 2026-12-15 · 2 commits
 
 [`24caf17`](https://github.com/JLRoper/agent-worktree-gui/commit/24caf17113ce384243d9641830dc528b6d8d33eb) · [compare v2.27.10...v2.27.11](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.10...v2.27.11)
 
@@ -4127,11 +3390,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1088 releases ([`691183b`](https://github.com/JLRoper/agent-worktree-gui/commit/691183bd09d5ba935505545bbe7ee734342d1566))
 
-### Other
-
-- chore: 2.27.11 - the version this landing carries ([`24caf17`](https://github.com/JLRoper/agent-worktree-gui/commit/24caf17113ce384243d9641830dc528b6d8d33eb))
-
-## v2.27.10 — 2026-12-15 · 5 commits
+## v2.27.10 — 2026-12-15 · 4 commits
 
 [`faeb834`](https://github.com/JLRoper/agent-worktree-gui/commit/faeb834a300981e9875b0920dff7c101a4593698) · [compare v2.27.9...v2.27.10](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.9...v2.27.10)
 
@@ -4145,11 +3404,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1087 releases ([`3ba5a32`](https://github.com/JLRoper/agent-worktree-gui/commit/3ba5a3274161fc39a612cd7a7225f3931b22a5ce))
 - docs(reports): the 8-wide numbers the landing gate's bounds now sit above (row 1136) ([`a8909da`](https://github.com/JLRoper/agent-worktree-gui/commit/a8909da9613f0b4587bc1b1cbffde8c33d1b7138))
 
-### Other
-
-- chore: 2.27.10 - the version this landing carries ([`faeb834`](https://github.com/JLRoper/agent-worktree-gui/commit/faeb834a300981e9875b0920dff7c101a4593698))
-
-## v2.27.9 — 2026-12-15 · 3 commits
+## v2.27.9 — 2026-12-15 · 2 commits
 
 [`62c724d`](https://github.com/JLRoper/agent-worktree-gui/commit/62c724dddaf140863466b8cb338a774c717ac57a) · [compare v2.27.8...v2.27.9](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.8...v2.27.9)
 
@@ -4161,11 +3416,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1086 releases ([`a1a5a51`](https://github.com/JLRoper/agent-worktree-gui/commit/a1a5a5170392972585ff91365ddc57fc144f75b6))
 
-### Other
-
-- chore: 2.27.9 - the version this landing carries ([`62c724d`](https://github.com/JLRoper/agent-worktree-gui/commit/62c724dddaf140863466b8cb338a774c717ac57a))
-
-## v2.27.8 — 2026-12-15 · 3 commits
+## v2.27.8 — 2026-12-15 · 2 commits
 
 [`cf0c447`](https://github.com/JLRoper/agent-worktree-gui/commit/cf0c4477d43fc14108b7f640655ef7b4093cc82c) · [compare v2.27.7...v2.27.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.7...v2.27.8)
 
@@ -4176,9 +3427,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Read the turn head's span as the shape it emits, not a bare needle ([`f85975d`](https://github.com/JLRoper/agent-worktree-gui/commit/f85975dc1b40c581d0827bfba0ad15c537b9ffa4))
-- chore: 2.27.8 - the version this landing carries ([`cf0c447`](https://github.com/JLRoper/agent-worktree-gui/commit/cf0c4477d43fc14108b7f640655ef7b4093cc82c))
 
-## v2.27.7 — 2026-12-15 · 3 commits
+## v2.27.7 — 2026-12-15 · 2 commits
 
 [`9f80bb4`](https://github.com/JLRoper/agent-worktree-gui/commit/9f80bb403aa22a5f5d1a2077b8aaf1c95cd7d466) · [compare v2.27.5...v2.27.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.5...v2.27.7)
 
@@ -4190,11 +3440,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1084 releases ([`91d5753`](https://github.com/JLRoper/agent-worktree-gui/commit/91d5753c1c633d7b32e17dd9dbf7b2197c604b73))
 
-### Other
-
-- chore: 2.27.7 - the version this landing carries ([`9f80bb4`](https://github.com/JLRoper/agent-worktree-gui/commit/9f80bb403aa22a5f5d1a2077b8aaf1c95cd7d466))
-
-## v2.27.5 — 2026-12-15 · 4 commits
+## v2.27.5 — 2026-12-15 · 3 commits
 
 [`7041ca4`](https://github.com/JLRoper/agent-worktree-gui/commit/7041ca456259b43148b9e70046c3d371e299ac71) · [compare v2.27.4...v2.27.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.4...v2.27.5)
 
@@ -4207,11 +3453,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the build-http cache case measured order-independent at 2.27.4 ([`2b2bff7`](https://github.com/JLRoper/agent-worktree-gui/commit/2b2bff75965447e49e51545d49be48602e0a8b13))
 - docs: render the changelog - 1083 releases ([`f6e20c7`](https://github.com/JLRoper/agent-worktree-gui/commit/f6e20c726b1fab7e43f637ac26ba3b9eb44d9518))
 
-### Other
-
-- chore: 2.27.5 - the version this landing carries ([`7041ca4`](https://github.com/JLRoper/agent-worktree-gui/commit/7041ca456259b43148b9e70046c3d371e299ac71))
-
-## v2.27.4 — 2026-12-15 · 3 commits
+## v2.27.4 — 2026-12-15 · 2 commits
 
 [`2f4c6cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2f4c6cd1b2c111e87e83cd19c10403e61c4389b3) · [compare v2.27.3...v2.27.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.3...v2.27.4)
 
@@ -4222,10 +3464,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1082 releases ([`77b3106`](https://github.com/JLRoper/agent-worktree-gui/commit/77b3106b45f7b7e39a8b0b95b4f18ccd12e593a7))
-
-### Other
-
-- chore: 2.27.4 - the version this landing carries ([`2f4c6cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2f4c6cd1b2c111e87e83cd19c10403e61c4389b3))
 
 ## v2.27.3 — 2026-12-15 · 3 commits
 
@@ -4243,7 +3481,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 2.27.3 ([`0b947df`](https://github.com/JLRoper/agent-worktree-gui/commit/0b947df42c8bc2d3a1d6ffb88f822b8e2223056b))
 
-## v2.27.2 — 2026-12-15 · 3 commits
+## v2.27.2 — 2026-12-15 · 2 commits
 
 [`c08be57`](https://github.com/JLRoper/agent-worktree-gui/commit/c08be57eb0863be7b485a540ea2d7855fdb08c30) · [compare v2.27.1...v2.27.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.27.1...v2.27.2)
 
@@ -4254,10 +3492,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog on main after the 2.27.1 landing (#1259) ([`6974b62`](https://github.com/JLRoper/agent-worktree-gui/commit/6974b629b93f6f23871b234a30361362a7075e88))
-
-### Other
-
-- chore: 2.27.2 - the version this landing carries ([`c08be57`](https://github.com/JLRoper/agent-worktree-gui/commit/c08be57eb0863be7b485a540ea2d7855fdb08c30))
 
 ## v2.27.1 — 2026-12-15 · 2 commits
 
@@ -4295,7 +3529,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1077 releases ([`d49b2ce`](https://github.com/JLRoper/agent-worktree-gui/commit/d49b2ce31744f5e92c4206be1aeafdf37048740f))
 
-## v2.26.7 — 2026-12-15 · 3 commits
+## v2.26.7 — 2026-12-15 · 2 commits
 
 [`1b4217c`](https://github.com/JLRoper/agent-worktree-gui/commit/1b4217c9c73420f179015f5bfd761da056a5eddf) · [compare v2.26.6...v2.26.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.6...v2.26.7)
 
@@ -4307,11 +3541,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1076 releases ([`d88f778`](https://github.com/JLRoper/agent-worktree-gui/commit/d88f778a9c9e0b7aa9540a6edf47e6dfab81534a))
 
-### Other
-
-- chore: 2.26.7 - the version this landing carries ([`1b4217c`](https://github.com/JLRoper/agent-worktree-gui/commit/1b4217c9c73420f179015f5bfd761da056a5eddf))
-
-## v2.26.6 — 2026-12-15 · 3 commits
+## v2.26.6 — 2026-12-15 · 2 commits
 
 [`7506889`](https://github.com/JLRoper/agent-worktree-gui/commit/750688916a77dabd5cb277bc9565a55c891e9223) · [compare v2.26.5...v2.26.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.5...v2.26.6)
 
@@ -4320,11 +3550,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1075 releases ([`3bd7bfb`](https://github.com/JLRoper/agent-worktree-gui/commit/3bd7bfb245146d1375bf22130df0597d31ff0423))
 - test(console): the settled read is driven, not pinned by source adjacency ([`aee9142`](https://github.com/JLRoper/agent-worktree-gui/commit/aee914252be6608384112a5797d90f80c899fb92))
 
-### Other
-
-- chore: 2.26.6 - the version this landing carries ([`7506889`](https://github.com/JLRoper/agent-worktree-gui/commit/750688916a77dabd5cb277bc9565a55c891e9223))
-
-## v2.26.5 — 2026-12-15 · 3 commits
+## v2.26.5 — 2026-12-15 · 2 commits
 
 [`1c1e479`](https://github.com/JLRoper/agent-worktree-gui/commit/1c1e47942d70d10e897a5dbd6f853e8c68c59c04) · [compare v2.26.4...v2.26.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.4...v2.26.5)
 
@@ -4335,10 +3561,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1074 releases ([`75e093e`](https://github.com/JLRoper/agent-worktree-gui/commit/75e093e6dda90e81c976b63eca0cbffbe8cc2f54))
-
-### Other
-
-- chore: 2.26.5 - the version this landing carries ([`1c1e479`](https://github.com/JLRoper/agent-worktree-gui/commit/1c1e47942d70d10e897a5dbd6f853e8c68c59c04))
 
 ## v2.26.4 — 2026-12-15 · 3 commits
 
@@ -4353,7 +3575,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - reaper: read the run's tree before a reap, and size the budget by kind ([`fa094c5`](https://github.com/JLRoper/agent-worktree-gui/commit/fa094c5b9d00541f4d2436b1dd4da23d0e6a60a3))
 - chore: 2.26.4 - the version this landing carries ([`40a0cf0`](https://github.com/JLRoper/agent-worktree-gui/commit/40a0cf055835afa43e63341409c723395b2e6ddc))
 
-## v2.26.3 — 2026-12-15 · 3 commits
+## v2.26.3 — 2026-12-15 · 2 commits
 
 [`ae02063`](https://github.com/JLRoper/agent-worktree-gui/commit/ae02063565b271d5030d97b057a56048b45ce974) · [compare v2.26.2...v2.26.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.2...v2.26.3)
 
@@ -4362,11 +3584,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1072 releases ([`531edff`](https://github.com/JLRoper/agent-worktree-gui/commit/531edff28e8a6d192f7e606b020c7c503d0b593a))
 - test(land-pr): split the landing gate so the fast half is a second ([`9d5190b`](https://github.com/JLRoper/agent-worktree-gui/commit/9d5190b6bfc295e877e0c9afb6bd54dcbf2ab6b1))
 
-### Other
-
-- chore: 2.26.3 - the version this landing carries ([`ae02063`](https://github.com/JLRoper/agent-worktree-gui/commit/ae02063565b271d5030d97b057a56048b45ce974))
-
-## v2.26.2 — 2026-12-15 · 3 commits
+## v2.26.2 — 2026-12-15 · 2 commits
 
 [`f261b5c`](https://github.com/JLRoper/agent-worktree-gui/commit/f261b5ca87918efdfd63d149a145495619ac83da) · [compare v2.26.1...v2.26.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.1...v2.26.2)
 
@@ -4375,11 +3593,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1071 releases ([`a86890f`](https://github.com/JLRoper/agent-worktree-gui/commit/a86890f3173e13eec6bc9bb65b40d24048359065))
 - test(land-pr): make the gate run, print and fail loudly ([`ea0b880`](https://github.com/JLRoper/agent-worktree-gui/commit/ea0b880979555f59c73361a12fbb38ed2da10f8d))
 
-### Other
-
-- chore: 2.26.2 - the version this landing carries ([`f261b5c`](https://github.com/JLRoper/agent-worktree-gui/commit/f261b5ca87918efdfd63d149a145495619ac83da))
-
-## v2.26.1 — 2026-12-15 · 4 commits
+## v2.26.1 — 2026-12-15 · 3 commits
 
 [`1a1a60d`](https://github.com/JLRoper/agent-worktree-gui/commit/1a1a60d99bd2223b9f63c1236cf0875cfa5ec13f) · [compare v2.26.0...v2.26.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.26.0...v2.26.1)
 
@@ -4392,11 +3606,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1070 releases ([`699654a`](https://github.com/JLRoper/agent-worktree-gui/commit/699654a2a94b3bf1533a91ce4d3481ebdd7e127a))
 
-### Other
-
-- chore: 2.26.1 - the version this landing carries ([`1a1a60d`](https://github.com/JLRoper/agent-worktree-gui/commit/1a1a60d99bd2223b9f63c1236cf0875cfa5ec13f))
-
-## v2.26.0 — 2026-12-15 · 4 commits
+## v2.26.0 — 2026-12-15 · 2 commits
 
 [`7765ae5`](https://github.com/JLRoper/agent-worktree-gui/commit/7765ae52c3eccdbc665863b80c145b45979e399c) · [compare v2.25.0...v2.26.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.25.0...v2.26.0)
 
@@ -4408,12 +3618,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1069 releases ([`65e0c91`](https://github.com/JLRoper/agent-worktree-gui/commit/65e0c91348b1d583ec24526c3c4e7634a38344a7))
 
-### Other
-
-- wip: row 1112 salvaged from run run_32f9464ac3fb43d99960321de4d3a848 ([`8eadb8a`](https://github.com/JLRoper/agent-worktree-gui/commit/8eadb8aeaf9a217f98ac0ad88f9e7abdbf072c02))
-- chore: 2.26.0 - the version this landing carries ([`7765ae5`](https://github.com/JLRoper/agent-worktree-gui/commit/7765ae52c3eccdbc665863b80c145b45979e399c))
-
-## v2.25.0 — 2026-12-15 · 3 commits
+## v2.25.0 — 2026-12-15 · 2 commits
 
 [`1885ee5`](https://github.com/JLRoper/agent-worktree-gui/commit/1885ee5c4e40d4865322ffd76690fe5ff0531b6b) · [compare v2.24.1...v2.25.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.24.1...v2.25.0)
 
@@ -4425,11 +3630,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1068 releases ([`21e46ea`](https://github.com/JLRoper/agent-worktree-gui/commit/21e46ea3bfeb7539d7cf36500794cbfb81cfe238))
 
-### Other
-
-- chore: 2.25.0 - the version this landing carries ([`1885ee5`](https://github.com/JLRoper/agent-worktree-gui/commit/1885ee5c4e40d4865322ffd76690fe5ff0531b6b))
-
-## v2.24.1 — 2026-12-15 · 3 commits
+## v2.24.1 — 2026-12-15 · 2 commits
 
 [`d8f9e5f`](https://github.com/JLRoper/agent-worktree-gui/commit/d8f9e5fe6f3958fa6dad7c54edec3e73ed473113) · [compare v2.24.0...v2.24.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.24.0...v2.24.1)
 
@@ -4441,11 +3642,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1067 releases ([`866feb2`](https://github.com/JLRoper/agent-worktree-gui/commit/866feb28070978b184c8be72871e5e90343dd880))
 
-### Other
-
-- chore: 2.24.1 - the version this landing carries ([`d8f9e5f`](https://github.com/JLRoper/agent-worktree-gui/commit/d8f9e5fe6f3958fa6dad7c54edec3e73ed473113))
-
-## v2.24.0 — 2026-12-15 · 3 commits
+## v2.24.0 — 2026-12-15 · 2 commits
 
 [`6f71977`](https://github.com/JLRoper/agent-worktree-gui/commit/6f71977541dcc7448843dbdcf6b52a51410c3631) · [compare v2.23.12...v2.24.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.12...v2.24.0)
 
@@ -4457,11 +3654,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1066 releases ([`0e2c18b`](https://github.com/JLRoper/agent-worktree-gui/commit/0e2c18b54d1a23d83ff047674b6778149a2dc378))
 
-### Other
-
-- chore: 2.24.0 - the version this landing carries ([`6f71977`](https://github.com/JLRoper/agent-worktree-gui/commit/6f71977541dcc7448843dbdcf6b52a51410c3631))
-
-## v2.23.12 — 2026-12-14 · 3 commits
+## v2.23.12 — 2026-12-14 · 2 commits
 
 [`5cdba00`](https://github.com/JLRoper/agent-worktree-gui/commit/5cdba00b6ede31849264855f20375786ff14d404) · [compare v2.23.11...v2.23.12](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.11...v2.23.12)
 
@@ -4473,11 +3666,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1065 releases ([`dfd3d0c`](https://github.com/JLRoper/agent-worktree-gui/commit/dfd3d0cc65a7b20b75ec3a64ed8dcedfce574234))
 
-### Other
-
-- chore: 2.23.12 - the version this landing carries ([`5cdba00`](https://github.com/JLRoper/agent-worktree-gui/commit/5cdba00b6ede31849264855f20375786ff14d404))
-
-## v2.23.11 — 2026-12-14 · 4 commits
+## v2.23.11 — 2026-12-14 · 3 commits
 
 [`e23a4a6`](https://github.com/JLRoper/agent-worktree-gui/commit/e23a4a6cef54a2a3a0f148b641603e1647dd4901) · [compare v2.23.10...v2.23.11](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.10...v2.23.11)
 
@@ -4492,9 +3681,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allow the clarify double draw report's measured store path ([`7937104`](https://github.com/JLRoper/agent-worktree-gui/commit/79371043ebfc96129800a622b945801405f866e4))
-- chore: 2.23.11 - the version this landing carries ([`e23a4a6`](https://github.com/JLRoper/agent-worktree-gui/commit/e23a4a6cef54a2a3a0f148b641603e1647dd4901))
 
-## v2.23.10 — 2026-12-14 · 4 commits
+## v2.23.10 — 2026-12-14 · 3 commits
 
 [`ace1ae1`](https://github.com/JLRoper/agent-worktree-gui/commit/ace1ae1af7f6c397d1c4cb8fd0984cb2e84d3a61) · [compare v2.23.9...v2.23.10](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.9...v2.23.10)
 
@@ -4507,11 +3695,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1063 releases ([`dd80547`](https://github.com/JLRoper/agent-worktree-gui/commit/dd805475f4164dff9a2999ffe39a42ae2711c5db))
 - docs(reports): the clarify double draw, measured on the real records ([`3369df6`](https://github.com/JLRoper/agent-worktree-gui/commit/3369df6a13a64330f9c000b5393dc9d2f085ff76))
 
-### Other
-
-- chore: 2.23.10 - the version this landing carries ([`ace1ae1`](https://github.com/JLRoper/agent-worktree-gui/commit/ace1ae1af7f6c397d1c4cb8fd0984cb2e84d3a61))
-
-## v2.23.9 — 2026-12-14 · 3 commits
+## v2.23.9 — 2026-12-14 · 2 commits
 
 [`65c8a56`](https://github.com/JLRoper/agent-worktree-gui/commit/65c8a560c4a2890b778c33eb2006aa9b7199452d) · [compare v2.23.8...v2.23.9](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.8...v2.23.9)
 
@@ -4523,11 +3707,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1062 releases ([`020e92f`](https://github.com/JLRoper/agent-worktree-gui/commit/020e92fe6a651ec68e13150f425ed86c55d5fc45))
 
-### Other
-
-- chore: 2.23.9 - the version this landing carries ([`65c8a56`](https://github.com/JLRoper/agent-worktree-gui/commit/65c8a560c4a2890b778c33eb2006aa9b7199452d))
-
-## v2.23.8 — 2026-12-14 · 4 commits
+## v2.23.8 — 2026-12-14 · 3 commits
 
 [`5394e3c`](https://github.com/JLRoper/agent-worktree-gui/commit/5394e3c7b2d80ff1c476a47feb381c2327a0abb9) · [compare v2.23.7...v2.23.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.7...v2.23.8)
 
@@ -4540,11 +3720,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): name the store and the cache without this machine's drive letter ([`3fc5d14`](https://github.com/JLRoper/agent-worktree-gui/commit/3fc5d142e452de01a23eef8d872708d385a7a12f))
 - docs: render the changelog - 1061 releases ([`3ee4648`](https://github.com/JLRoper/agent-worktree-gui/commit/3ee464899d62e32625214066acc62ef80ab6e2cd))
 
-### Other
-
-- chore: 2.23.8 - the version this landing carries ([`5394e3c`](https://github.com/JLRoper/agent-worktree-gui/commit/5394e3c7b2d80ff1c476a47feb381c2327a0abb9))
-
-## v2.23.7 — 2026-12-14 · 4 commits
+## v2.23.7 — 2026-12-14 · 3 commits
 
 [`05153ce`](https://github.com/JLRoper/agent-worktree-gui/commit/05153cea9004116069ce15d1dea590c4f8f590e0) · [compare v2.23.6...v2.23.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.6...v2.23.7)
 
@@ -4557,11 +3733,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1060 releases ([`e2ee768`](https://github.com/JLRoper/agent-worktree-gui/commit/e2ee7686c7f05896cf4b3b1fe4a32983e958d62b))
 - docs(reports): the numbers the cache-read rate and the model pick moved ([`3391dd6`](https://github.com/JLRoper/agent-worktree-gui/commit/3391dd60b8eb3d5bdd8e29cd21c409509f534303))
 
-### Other
-
-- chore: 2.23.7 - the version this landing carries ([`05153ce`](https://github.com/JLRoper/agent-worktree-gui/commit/05153cea9004116069ce15d1dea590c4f8f590e0))
-
-## v2.23.6 — 2026-12-14 · 5 commits
+## v2.23.6 — 2026-12-14 · 4 commits
 
 [`37f7ffd`](https://github.com/JLRoper/agent-worktree-gui/commit/37f7ffd560f4bc9c0c2074feb22788f55bb87e43) · [compare v2.23.5...v2.23.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.5...v2.23.6)
 
@@ -4575,11 +3747,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): say which of the measured entries the store still held ([`e1fc7ff`](https://github.com/JLRoper/agent-worktree-gui/commit/e1fc7ff023a0dfcd9723a4f08d2817846655234e))
 - docs: render the changelog - 1059 releases ([`dfeb7d3`](https://github.com/JLRoper/agent-worktree-gui/commit/dfeb7d323e14cb6a5587db88ae319ed63c600623))
 
-### Other
-
-- chore: 2.23.6 - the version this landing carries ([`37f7ffd`](https://github.com/JLRoper/agent-worktree-gui/commit/37f7ffd560f4bc9c0c2074feb22788f55bb87e43))
-
-## v2.23.5 — 2026-12-14 · 4 commits
+## v2.23.5 — 2026-12-14 · 3 commits
 
 [`ab55862`](https://github.com/JLRoper/agent-worktree-gui/commit/ab55862744bedee7716adf09915d8a38c9f6eebc) · [compare v2.23.4...v2.23.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.4...v2.23.5)
 
@@ -4592,11 +3760,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): name the merge the numbers were re-measured on ([`631d59e`](https://github.com/JLRoper/agent-worktree-gui/commit/631d59ed4d8dc4549da005385571078b41299146))
 - docs: render the changelog - 1058 releases ([`d48581f`](https://github.com/JLRoper/agent-worktree-gui/commit/d48581f3b8f868127ee88631e6397e0a9c5cb9c2))
 
-### Other
-
-- chore: 2.23.5 - the version this landing carries ([`ab55862`](https://github.com/JLRoper/agent-worktree-gui/commit/ab55862744bedee7716adf09915d8a38c9f6eebc))
-
-## v2.23.4 — 2026-12-14 · 5 commits
+## v2.23.4 — 2026-12-14 · 4 commits
 
 [`b8cbf8c`](https://github.com/JLRoper/agent-worktree-gui/commit/b8cbf8c0d017d11c3ffe044e63fdcd25171431e6) · [compare v2.23.3...v2.23.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.3...v2.23.4)
 
@@ -4612,7 +3776,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allow the measured job store path in the clarify report ([`d1f7ed2`](https://github.com/JLRoper/agent-worktree-gui/commit/d1f7ed281512143db671f517834de955dc97a488))
-- chore: 2.23.4 - the version this landing carries ([`b8cbf8c`](https://github.com/JLRoper/agent-worktree-gui/commit/b8cbf8c0d017d11c3ffe044e63fdcd25171431e6))
 
 ## v2.23.3 — 2026-12-14 · 3 commits
 
@@ -4630,7 +3793,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 2.23.1 - the version this landing carries ([`f9ea487`](https://github.com/JLRoper/agent-worktree-gui/commit/f9ea487f64ea421e32469a49201721695f634002))
 
-## v2.23.2 — 2026-12-14 · 3 commits
+## v2.23.2 — 2026-12-14 · 2 commits
 
 [`ada261e`](https://github.com/JLRoper/agent-worktree-gui/commit/ada261e37ca2b8e2e54ef3ed8820df28b8ea33aa) · [compare v2.23.0...v2.23.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.23.0...v2.23.2)
 
@@ -4639,11 +3802,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1055 releases ([`827e476`](https://github.com/JLRoper/agent-worktree-gui/commit/827e476b4eac02f0a839e92645582863da1d1adf))
 - docs: one page for how the board is driven, and a short AGENTS.md ([`26d8614`](https://github.com/JLRoper/agent-worktree-gui/commit/26d8614c4089d8db9bd37c838bea7403c790ad4e))
 
-### Other
-
-- chore: 2.23.2 - the version this landing carries ([`ada261e`](https://github.com/JLRoper/agent-worktree-gui/commit/ada261e37ca2b8e2e54ef3ed8820df28b8ea33aa))
-
-## v2.23.0 — 2026-12-14 · 3 commits
+## v2.23.0 — 2026-12-14 · 2 commits
 
 [`4bc7272`](https://github.com/JLRoper/agent-worktree-gui/commit/4bc72723b9ffd34a87ee7ac58e59d15a4c347a0c) · [compare v2.22.15...v2.23.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.15...v2.23.0)
 
@@ -4654,9 +3813,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Steer a run whose PR landed itself, and a stalled one once ([`de053b9`](https://github.com/JLRoper/agent-worktree-gui/commit/de053b950c680cbb1be60e07bbab4e090753705d))
-- chore: 2.23.0 - the version this landing carries ([`4bc7272`](https://github.com/JLRoper/agent-worktree-gui/commit/4bc72723b9ffd34a87ee7ac58e59d15a4c347a0c))
 
-## v2.22.15 — 2026-12-14 · 3 commits
+## v2.22.15 — 2026-12-14 · 2 commits
 
 [`363c0c9`](https://github.com/JLRoper/agent-worktree-gui/commit/363c0c9aa16117a4d252595c8cc1bb32de0b4955) · [compare v2.22.14...v2.22.15](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.14...v2.22.15)
 
@@ -4668,11 +3826,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1053 releases ([`7959ef3`](https://github.com/JLRoper/agent-worktree-gui/commit/7959ef3c8308a3f300b936111a4b08e15788820c))
 
-### Other
-
-- chore: 2.22.15 - the version this landing carries ([`363c0c9`](https://github.com/JLRoper/agent-worktree-gui/commit/363c0c9aa16117a4d252595c8cc1bb32de0b4955))
-
-## v2.22.14 — 2026-12-14 · 6 commits
+## v2.22.14 — 2026-12-14 · 5 commits
 
 [`97d7548`](https://github.com/JLRoper/agent-worktree-gui/commit/97d754848ed5410e5048577a4a762d96c6b3dce7) · [compare v2.22.13...v2.22.14](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.13...v2.22.14)
 
@@ -4686,9 +3840,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - A thought ends the gateway wait row, not just a stream event ([`b146f37`](https://github.com/JLRoper/agent-worktree-gui/commit/b146f3702626be4fb514254058571c9ddec64e14))
-- chore: 2.22.14 - the version this landing carries ([`97d7548`](https://github.com/JLRoper/agent-worktree-gui/commit/97d754848ed5410e5048577a4a762d96c6b3dce7))
 
-## v2.22.13 — 2026-12-14 · 5 commits
+## v2.22.13 — 2026-12-14 · 4 commits
 
 [`8757c9e`](https://github.com/JLRoper/agent-worktree-gui/commit/8757c9ea7d41eebae80f6909c1448bb0ce61f52f) · [compare v2.22.12...v2.22.13](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.12...v2.22.13)
 
@@ -4702,11 +3855,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1051 releases ([`e6cb7fe`](https://github.com/JLRoper/agent-worktree-gui/commit/e6cb7fe0035370b3848d44bf74bb2168b7f7a784))
 - docs: where the cut builds its touched-file set, frozen at 2ba4460b ([`ac9ffa5`](https://github.com/JLRoper/agent-worktree-gui/commit/ac9ffa5e1b063cf18a6d3748ab28b2e8145b2676))
 
-### Other
-
-- chore: 2.22.13 - the version this landing carries ([`8757c9e`](https://github.com/JLRoper/agent-worktree-gui/commit/8757c9ea7d41eebae80f6909c1448bb0ce61f52f))
-
-## v2.22.12 — 2026-12-14 · 3 commits
+## v2.22.12 — 2026-12-14 · 2 commits
 
 [`e5228cc`](https://github.com/JLRoper/agent-worktree-gui/commit/e5228cce9a945ebf2989c223d8862e403473e3af) · [compare v2.22.11...v2.22.12](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.11...v2.22.12)
 
@@ -4718,11 +3867,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1050 releases ([`e4c6aa8`](https://github.com/JLRoper/agent-worktree-gui/commit/e4c6aa8268d3cbd15c0010cb4ebb93048d450b74))
 
-### Other
-
-- chore: 2.22.12 - the version this landing carries ([`e5228cc`](https://github.com/JLRoper/agent-worktree-gui/commit/e5228cce9a945ebf2989c223d8862e403473e3af))
-
-## v2.22.11 — 2026-12-14 · 3 commits
+## v2.22.11 — 2026-12-14 · 2 commits
 
 [`b32aad3`](https://github.com/JLRoper/agent-worktree-gui/commit/b32aad3099b8ec6368d01346d5282d53df6e2499) · [compare v2.22.10...v2.22.11](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.10...v2.22.11)
 
@@ -4733,10 +3878,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1049 releases ([`756e179`](https://github.com/JLRoper/agent-worktree-gui/commit/756e179d2e70e673578c0fec0a8426534bd474d1))
-
-### Other
-
-- chore: 2.22.11 - the version this landing carries ([`b32aad3`](https://github.com/JLRoper/agent-worktree-gui/commit/b32aad3099b8ec6368d01346d5282d53df6e2499))
 
 ## v2.22.10 — 2026-12-14 · 2 commits
 
@@ -4750,7 +3891,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1048 releases ([`cbc0d0b`](https://github.com/JLRoper/agent-worktree-gui/commit/cbc0d0b6cd73e140f45b8359c430ffdf4537d8ee))
 
-## v2.22.9 — 2026-12-14 · 3 commits
+## v2.22.9 — 2026-12-14 · 2 commits
 
 [`916d14c`](https://github.com/JLRoper/agent-worktree-gui/commit/916d14ce54f69c2e1a57c54e63d508f0b35228b5) · [compare v2.22.8...v2.22.9](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.8...v2.22.9)
 
@@ -4762,11 +3903,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1047 releases ([`3a9f8e8`](https://github.com/JLRoper/agent-worktree-gui/commit/3a9f8e85dbd4b3700ef68b368d2254e85cc2fc7f))
 
-### Other
-
-- chore: 2.22.9 - the version this landing carries ([`916d14c`](https://github.com/JLRoper/agent-worktree-gui/commit/916d14ce54f69c2e1a57c54e63d508f0b35228b5))
-
-## v2.22.8 — 2026-12-14 · 3 commits
+## v2.22.8 — 2026-12-14 · 2 commits
 
 [`d861b59`](https://github.com/JLRoper/agent-worktree-gui/commit/d861b59039d294920ef1fe52f2dbe2a01c3e8ff8) · [compare v2.22.7...v2.22.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.7...v2.22.8)
 
@@ -4778,11 +3915,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1046 releases ([`ae6dbd7`](https://github.com/JLRoper/agent-worktree-gui/commit/ae6dbd78ab81f0fc5f560bc406300ea150dd9ce4))
 
-### Other
-
-- chore: 2.22.8 - the version this landing carries ([`d861b59`](https://github.com/JLRoper/agent-worktree-gui/commit/d861b59039d294920ef1fe52f2dbe2a01c3e8ff8))
-
-## v2.22.7 — 2026-12-14 · 4 commits
+## v2.22.7 — 2026-12-14 · 3 commits
 
 [`1e3311f`](https://github.com/JLRoper/agent-worktree-gui/commit/1e3311faf04ae5d2be8420d6286c323b31bcca1d) · [compare v2.22.6...v2.22.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.6...v2.22.7)
 
@@ -4795,11 +3928,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(assistant): name the fixture tree relatively, so the absolute-path gate stays clean ([`83e71ac`](https://github.com/JLRoper/agent-worktree-gui/commit/83e71acca0f293d634dedab387a3277c9293eb8a))
 - docs: render the changelog - 1045 releases ([`678d3c3`](https://github.com/JLRoper/agent-worktree-gui/commit/678d3c340548f62c57a94f9526bc4232f831f907))
 
-### Other
-
-- chore: 2.22.7 - the version this landing carries ([`1e3311f`](https://github.com/JLRoper/agent-worktree-gui/commit/1e3311faf04ae5d2be8420d6286c323b31bcca1d))
-
-## v2.22.6 — 2026-12-14 · 3 commits
+## v2.22.6 — 2026-12-14 · 2 commits
 
 [`ad824b3`](https://github.com/JLRoper/agent-worktree-gui/commit/ad824b30054251f5570385d24618e7c7a2e0f4a8) · [compare v2.22.5...v2.22.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.5...v2.22.6)
 
@@ -4811,11 +3940,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1044 releases ([`1f04bb1`](https://github.com/JLRoper/agent-worktree-gui/commit/1f04bb16b951e9e7aa41cc63e579c75db61e7430))
 
-### Other
-
-- chore: 2.22.6 - the version this landing carries ([`ad824b3`](https://github.com/JLRoper/agent-worktree-gui/commit/ad824b30054251f5570385d24618e7c7a2e0f4a8))
-
-## v2.22.5 — 2026-12-14 · 4 commits
+## v2.22.5 — 2026-12-14 · 3 commits
 
 [`bce4810`](https://github.com/JLRoper/agent-worktree-gui/commit/bce4810b61dbb625c9faed6f49a0776ab86a19e0) · [compare v2.22.4...v2.22.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.4...v2.22.5)
 
@@ -4828,11 +3953,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1043 releases ([`6e77ede`](https://github.com/JLRoper/agent-worktree-gui/commit/6e77ede710ed6a9b7831c56cbd6b3284f6982a6f))
 - test(jobs): the three fake-gateway cases, the budget test, and the verifier ([`5a91b08`](https://github.com/JLRoper/agent-worktree-gui/commit/5a91b08821ed2a1958042f95e1d72fae4d1d3ef3))
 
-### Other
-
-- chore: 2.22.5 - the version this landing carries ([`bce4810`](https://github.com/JLRoper/agent-worktree-gui/commit/bce4810b61dbb625c9faed6f49a0776ab86a19e0))
-
-## v2.22.4 — 2026-12-11 · 6 commits
+## v2.22.4 — 2026-12-11 · 5 commits
 
 [`f59fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/f59fdc90c62e1e83905ccbe7b97572eda812c6f7) · [compare v2.22.2...v2.22.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.2...v2.22.4)
 
@@ -4847,11 +3968,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(settings): the restart proof now covers the panel's looks, and waits for the debounced store ([`c777a77`](https://github.com/JLRoper/agent-worktree-gui/commit/c777a770b66bd2bd022711b868b2d7c4f933e1ef))
 - docs(reports): the settings restart sweep, and why the reader's colours were never on the server ([`8b69fb1`](https://github.com/JLRoper/agent-worktree-gui/commit/8b69fb1ec1b5ea36113602751a6ac7a16cdeac0f))
 
-### Other
-
-- chore: 2.22.4 - the version this landing carries ([`f59fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/f59fdc90c62e1e83905ccbe7b97572eda812c6f7))
-
-## v2.22.2 — 2026-12-11 · 3 commits
+## v2.22.2 — 2026-12-11 · 2 commits
 
 [`ecd54b4`](https://github.com/JLRoper/agent-worktree-gui/commit/ecd54b438696be0890e91be961a3218e548506a9) · [compare v2.22.1...v2.22.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.1...v2.22.2)
 
@@ -4863,11 +3980,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1041 releases ([`b3459b7`](https://github.com/JLRoper/agent-worktree-gui/commit/b3459b7e486ce197e4d2ec02adf5b0bc49ab55fc))
 
-### Other
-
-- chore: 2.22.2 - the version this landing carries ([`ecd54b4`](https://github.com/JLRoper/agent-worktree-gui/commit/ecd54b438696be0890e91be961a3218e548506a9))
-
-## v2.22.1 — 2026-12-10 · 3 commits
+## v2.22.1 — 2026-12-10 · 2 commits
 
 [`43082e1`](https://github.com/JLRoper/agent-worktree-gui/commit/43082e184e25a9d19cc729d2766dcb2de9e4cf13) · [compare v2.22.0...v2.22.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.22.0...v2.22.1)
 
@@ -4879,11 +3992,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1040 releases ([`3eea490`](https://github.com/JLRoper/agent-worktree-gui/commit/3eea490ee4ade6ce133eeea43a6a559516ce275e))
 
-### Other
-
-- chore: 2.22.1 - the version this landing carries ([`43082e1`](https://github.com/JLRoper/agent-worktree-gui/commit/43082e184e25a9d19cc729d2766dcb2de9e4cf13))
-
-## v2.22.0 — 2026-12-10 · 6 commits
+## v2.22.0 — 2026-12-10 · 5 commits
 
 [`4bb15f9`](https://github.com/JLRoper/agent-worktree-gui/commit/4bb15f979f8b575c4432f7b5548ba501532533d2) · [compare v2.21.9...v2.22.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.9...v2.22.0)
 
@@ -4903,9 +4012,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: render the pipeline map at 2.21.9 ([`77ddef2`](https://github.com/JLRoper/agent-worktree-gui/commit/77ddef23c3fdc6aa0b8575f9e28db96050c206b2))
-- chore: 2.22.0 - the version this landing carries ([`4bb15f9`](https://github.com/JLRoper/agent-worktree-gui/commit/4bb15f979f8b575c4432f7b5548ba501532533d2))
 
-## v2.21.9 — 2026-12-10 · 4 commits
+## v2.21.9 — 2026-12-10 · 3 commits
 
 [`37ccb84`](https://github.com/JLRoper/agent-worktree-gui/commit/37ccb84ac43e0a29fefd612aefaf0764e375eb7e) · [compare v2.21.8...v2.21.9](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.8...v2.21.9)
 
@@ -4920,9 +4028,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: render the pipeline map at 2.21.8 ([`7a91501`](https://github.com/JLRoper/agent-worktree-gui/commit/7a915019f7dd7c07e6fb0ea37285d9b413b541f7))
-- chore: 2.21.9 - the version this landing carries ([`37ccb84`](https://github.com/JLRoper/agent-worktree-gui/commit/37ccb84ac43e0a29fefd612aefaf0764e375eb7e))
 
-## v2.21.8 — 2026-12-10 · 3 commits
+## v2.21.8 — 2026-12-10 · 2 commits
 
 [`78a4146`](https://github.com/JLRoper/agent-worktree-gui/commit/78a4146db23bc16e169243a41a94ca341412d0f2) · [compare v2.21.7...v2.21.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.7...v2.21.8)
 
@@ -4934,11 +4041,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1037 releases ([`eaed295`](https://github.com/JLRoper/agent-worktree-gui/commit/eaed2953ba8406b3ab1fcba15b90d5fb4efacf6f))
 
-### Other
-
-- chore: 2.21.8 - the version this landing carries ([`78a4146`](https://github.com/JLRoper/agent-worktree-gui/commit/78a4146db23bc16e169243a41a94ca341412d0f2))
-
-## v2.21.7 — 2026-12-10 · 3 commits
+## v2.21.7 — 2026-12-10 · 2 commits
 
 [`9ec7da5`](https://github.com/JLRoper/agent-worktree-gui/commit/9ec7da5bc1253ab787233c40514f041b75accf99) · [compare v2.21.6...v2.21.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.6...v2.21.7)
 
@@ -4950,11 +4053,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1036 releases ([`0da695f`](https://github.com/JLRoper/agent-worktree-gui/commit/0da695fc2b7407a35417e99681218259babe7bbb))
 
-### Other
-
-- chore: 2.21.7 - the version this landing carries ([`9ec7da5`](https://github.com/JLRoper/agent-worktree-gui/commit/9ec7da5bc1253ab787233c40514f041b75accf99))
-
-## v2.21.6 — 2026-12-10 · 3 commits
+## v2.21.6 — 2026-12-10 · 2 commits
 
 [`d075122`](https://github.com/JLRoper/agent-worktree-gui/commit/d07512230c8a5cda884cbddf8035f8d14292b23a) · [compare v2.21.5...v2.21.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.5...v2.21.6)
 
@@ -4966,11 +4065,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1035 releases ([`018cc9d`](https://github.com/JLRoper/agent-worktree-gui/commit/018cc9dcb81dad7d2825cb3897260d2a40dd7c3f))
 
-### Other
-
-- chore: 2.21.6 - the version this landing carries ([`d075122`](https://github.com/JLRoper/agent-worktree-gui/commit/d07512230c8a5cda884cbddf8035f8d14292b23a))
-
-## v2.21.5 — 2026-12-10 · 4 commits
+## v2.21.5 — 2026-12-10 · 3 commits
 
 [`8e7d336`](https://github.com/JLRoper/agent-worktree-gui/commit/8e7d336c2a206af1b402064524e33d57df798243) · [compare v2.21.4...v2.21.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.4...v2.21.5)
 
@@ -4983,11 +4078,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the added stamp's report, frozen at 2.21.4 ([`40dab6c`](https://github.com/JLRoper/agent-worktree-gui/commit/40dab6cb345e5a0d3939259d5a89a8a142ee9762))
 - docs: render the changelog - 1034 releases ([`3a71cdc`](https://github.com/JLRoper/agent-worktree-gui/commit/3a71cdc478b3d12c5da5449c9f15936fa1d3e8f3))
 
-### Other
-
-- chore: 2.21.5 - the version this landing carries ([`8e7d336`](https://github.com/JLRoper/agent-worktree-gui/commit/8e7d336c2a206af1b402064524e33d57df798243))
-
-## v2.21.4 — 2026-12-10 · 5 commits
+## v2.21.4 — 2026-12-10 · 4 commits
 
 [`85400fd`](https://github.com/JLRoper/agent-worktree-gui/commit/85400fdc2bb70bee124c61ff4890cacdfe5d9faa) · [compare v2.21.3...v2.21.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.3...v2.21.4)
 
@@ -5001,11 +4092,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1033 releases ([`39141e5`](https://github.com/JLRoper/agent-worktree-gui/commit/39141e53b1349ee5dde8d524f92a0db6b9b129fa))
 - test(initiatives): the links gate proves the added stamp on every kind ([`4945350`](https://github.com/JLRoper/agent-worktree-gui/commit/494535085397178b9214f1c2508dead9aabd954c))
 
-### Other
-
-- chore: 2.21.4 - the version this landing carries ([`85400fd`](https://github.com/JLRoper/agent-worktree-gui/commit/85400fdc2bb70bee124c61ff4890cacdfe5d9faa))
-
-## v2.21.3 — 2026-12-09 · 5 commits
+## v2.21.3 — 2026-12-09 · 4 commits
 
 [`116e524`](https://github.com/JLRoper/agent-worktree-gui/commit/116e524154c37566908f54979538eab9fcd06e72) · [compare v2.21.2...v2.21.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.2...v2.21.3)
 
@@ -5018,19 +4105,14 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(version-tags): the four anchor defects and the stale pin ([`d6ca20c`](https://github.com/JLRoper/agent-worktree-gui/commit/d6ca20cbb1c1a22e04fb18e21082e473d012df38))
-- chore: 2.21.3 - the version this landing carries ([`116e524`](https://github.com/JLRoper/agent-worktree-gui/commit/116e524154c37566908f54979538eab9fcd06e72))
 
-## v2.21.2 — 2026-12-09 · 2 commits
+## v2.21.2 — 2026-12-09 · 1 commit
 
 [`13f4956`](https://github.com/JLRoper/agent-worktree-gui/commit/13f4956cc57c7d73c989a4c1b571fde6f23f1fba) · [compare v2.21.1...v2.21.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.21.1...v2.21.2)
 
 ### Docs & tests
 
 - docs: render the changelog - 1031 releases ([`a792a43`](https://github.com/JLRoper/agent-worktree-gui/commit/a792a433c6f4aa92ff349ca9cf25b53f5e6735e4))
-
-### Other
-
-- chore: 2.21.2 - the version this landing carries ([`13f4956`](https://github.com/JLRoper/agent-worktree-gui/commit/13f4956cc57c7d73c989a4c1b571fde6f23f1fba))
 
 ## v2.21.1 — 2026-12-09 · 3 commits
 
@@ -5042,7 +4124,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1030 releases ([`4958a03`](https://github.com/JLRoper/agent-worktree-gui/commit/4958a03d16e845408ca7508b5677c291649c803a))
 - docs(reports): the profile exit gate at 2.21.1 (#1208) ([`5a78e5c`](https://github.com/JLRoper/agent-worktree-gui/commit/5a78e5c9eedbf48b42f39a49e8f882e584316a6d))
 
-## v2.21.0 — 2026-12-09 · 4 commits
+## v2.21.0 — 2026-12-09 · 3 commits
 
 [`b4a8f58`](https://github.com/JLRoper/agent-worktree-gui/commit/b4a8f5850998780680188adad8d8ced5e9c418c3) · [compare v2.20.6...v2.21.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.6...v2.21.0)
 
@@ -5055,11 +4137,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the boot session reconcile at 2.20.6 ([`030f761`](https://github.com/JLRoper/agent-worktree-gui/commit/030f761634882033d76543b2aed9c2927a6a1f00))
 - docs: render the changelog - 1029 releases ([`af02635`](https://github.com/JLRoper/agent-worktree-gui/commit/af026350028c014e8aeb5b62537cf287ca6aba9a))
 
-### Other
-
-- chore: 2.21.0 - the version this landing carries ([`b4a8f58`](https://github.com/JLRoper/agent-worktree-gui/commit/b4a8f5850998780680188adad8d8ced5e9c418c3))
-
-## v2.20.6 — 2026-12-09 · 3 commits
+## v2.20.6 — 2026-12-09 · 2 commits
 
 [`4595a17`](https://github.com/JLRoper/agent-worktree-gui/commit/4595a177d79b9883499db50ac4e01710c3e1b877) · [compare v2.20.5...v2.20.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.5...v2.20.6)
 
@@ -5071,11 +4149,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1028 releases ([`06e1871`](https://github.com/JLRoper/agent-worktree-gui/commit/06e18715a19dc48abcddbe550380eb4df2b88193))
 
-### Other
-
-- chore: 2.20.6 - the version this landing carries ([`4595a17`](https://github.com/JLRoper/agent-worktree-gui/commit/4595a177d79b9883499db50ac4e01710c3e1b877))
-
-## v2.20.5 — 2026-12-09 · 4 commits
+## v2.20.5 — 2026-12-09 · 3 commits
 
 [`07d5a9d`](https://github.com/JLRoper/agent-worktree-gui/commit/07d5a9d9a1f7b124c8403f0c1cb453970460af03) · [compare v2.20.4...v2.20.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.4...v2.20.5)
 
@@ -5085,11 +4159,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1027 releases ([`70de129`](https://github.com/JLRoper/agent-worktree-gui/commit/70de12988b6bb5dfc78a14db1423c2aa8191a573))
 - docs(reports): the clarify card report at its landed version, 2.20.4 ([`1757984`](https://github.com/JLRoper/agent-worktree-gui/commit/175798412c4845c0e69b64270167b996d4a486f3))
 
-### Other
-
-- chore: 2.20.5 - the version this landing carries ([`07d5a9d`](https://github.com/JLRoper/agent-worktree-gui/commit/07d5a9d9a1f7b124c8403f0c1cb453970460af03))
-
-## v2.20.4 — 2026-12-09 · 4 commits
+## v2.20.4 — 2026-12-09 · 3 commits
 
 [`b77cba7`](https://github.com/JLRoper/agent-worktree-gui/commit/b77cba7e7bed8874eea0bae5e77aa38ad531e17a) · [compare v2.20.3...v2.20.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.3...v2.20.4)
 
@@ -5102,11 +4172,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1026 releases ([`b1dfd87`](https://github.com/JLRoper/agent-worktree-gui/commit/b1dfd87772205ce34f6c1ed076a43d973a7d88c4))
 - docs(reports): the clarify card at 2.20.3 - the fold, the lift, the free-text box and the shape bounce ([`90369f0`](https://github.com/JLRoper/agent-worktree-gui/commit/90369f033ab95324220d2c5df35c0d64bbdd1a98))
 
-### Other
-
-- chore: 2.20.4 - the version this landing carries ([`b77cba7`](https://github.com/JLRoper/agent-worktree-gui/commit/b77cba7e7bed8874eea0bae5e77aa38ad531e17a))
-
-## v2.20.3 — 2026-12-09 · 2 commits
+## v2.20.3 — 2026-12-09 · 1 commit
 
 [`54ebcb1`](https://github.com/JLRoper/agent-worktree-gui/commit/54ebcb11b5b2811fd8ecb1bf08c7be6e8fbf1375) · [compare v2.20.2...v2.20.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.2...v2.20.3)
 
@@ -5114,11 +4180,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix(clarify): a queued re-ask's turn is a re-ask, not an answer ([`1458fca`](https://github.com/JLRoper/agent-worktree-gui/commit/1458fca19c6ce2ff206f9260ddbcbcd6a56ad4d1))
 
-### Other
-
-- chore: 2.20.3 - the version this landing carries ([`54ebcb1`](https://github.com/JLRoper/agent-worktree-gui/commit/54ebcb11b5b2811fd8ecb1bf08c7be6e8fbf1375))
-
-## v2.20.2 — 2026-12-09 · 3 commits
+## v2.20.2 — 2026-12-09 · 2 commits
 
 [`b332377`](https://github.com/JLRoper/agent-worktree-gui/commit/b3323779650360dc29db5b7a6b99f156c5436dd3) · [compare v2.20.1...v2.20.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.1...v2.20.2)
 
@@ -5127,11 +4189,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1024 releases ([`fa1205b`](https://github.com/JLRoper/agent-worktree-gui/commit/fa1205b0303f102736d8c8dec0e8c370355a96ff))
 - docs(reports): the seven SPAWN canaries and the six refusals at 2.20.0 (#1075) ([`330f979`](https://github.com/JLRoper/agent-worktree-gui/commit/330f97999d4f2eabc026d14806cca8955d6539d0))
 
-### Other
-
-- chore: 2.20.2 - the version this landing carries ([`b332377`](https://github.com/JLRoper/agent-worktree-gui/commit/b3323779650360dc29db5b7a6b99f156c5436dd3))
-
-## v2.20.1 — 2026-12-09 · 5 commits
+## v2.20.1 — 2026-12-09 · 4 commits
 
 [`a11c4ad`](https://github.com/JLRoper/agent-worktree-gui/commit/a11c4add15a8b820e8a4e12280fd8a0cff016a0d) · [compare v2.20.0...v2.20.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.20.0...v2.20.1)
 
@@ -5145,11 +4203,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1023 releases ([`dac8376`](https://github.com/JLRoper/agent-worktree-gui/commit/dac8376bfe502fb64fa88bd30a5e6e5405623083))
 - docs: the re-ask popup capture at the build this gate proved ([`3816d4f`](https://github.com/JLRoper/agent-worktree-gui/commit/3816d4f2c4464dcd933728fa0514723d6eb37f93))
 
-### Other
-
-- chore: 2.20.1 - the version this landing carries ([`a11c4ad`](https://github.com/JLRoper/agent-worktree-gui/commit/a11c4add15a8b820e8a4e12280fd8a0cff016a0d))
-
-## v2.20.0 — 2026-12-08 · 3 commits
+## v2.20.0 — 2026-12-08 · 2 commits
 
 [`363b39a`](https://github.com/JLRoper/agent-worktree-gui/commit/363b39a132738693fe936f74f4488f20ad6862a7) · [compare v2.19.4...v2.20.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.19.4...v2.20.0)
 
@@ -5157,10 +4211,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1022 releases ([`75c610f`](https://github.com/JLRoper/agent-worktree-gui/commit/75c610fd6b49ea55cb29fc1f16475a679ca273ff))
 - test(spawn): the form suite the initiative is judged by (#1053) ([`3cd3ecb`](https://github.com/JLRoper/agent-worktree-gui/commit/3cd3ecbc59b3195afebf2e61f0ab04bcf10328b0))
-
-### Other
-
-- chore: 2.20.0 - the version this landing carries ([`363b39a`](https://github.com/JLRoper/agent-worktree-gui/commit/363b39a132738693fe936f74f4488f20ad6862a7))
 
 ## v2.19.4 — 2026-12-08 · 2 commits
 
@@ -5215,7 +4265,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: render the pipeline map at 2.19.0 ([`f21985f`](https://github.com/JLRoper/agent-worktree-gui/commit/f21985f3d3a4eff259f426028f2285e6bccd26a0))
 
-## v2.19.0 — 2026-12-08 · 3 commits
+## v2.19.0 — 2026-12-08 · 2 commits
 
 [`d6eed7c`](https://github.com/JLRoper/agent-worktree-gui/commit/d6eed7ce0d7365f899e839ecd424a89aba82504c) · [compare v2.18.1...v2.19.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.18.1...v2.19.0)
 
@@ -5226,10 +4276,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 1017 releases ([`8285720`](https://github.com/JLRoper/agent-worktree-gui/commit/82857206fa3472ff06a3f49851e13e12c13efcae))
-
-### Other
-
-- chore: 2.19.0 - the version this landing carries ([`d6eed7c`](https://github.com/JLRoper/agent-worktree-gui/commit/d6eed7ce0d7365f899e839ecd424a89aba82504c))
 
 ## v2.18.1 — 2026-12-08 · 6 commits
 
@@ -5250,7 +4296,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: table every refusal a SPAWN line can hit at 2.17.2 (#1191) ([`a936272`](https://github.com/JLRoper/agent-worktree-gui/commit/a9362725e114894602b94e01bd64ea83e0d91434))
 - docs: the SPAWN form matrix at 2.17.2 - 24 lines, 24 parsed, 2 green ones the cut refuses (#1192) ([`850d18b`](https://github.com/JLRoper/agent-worktree-gui/commit/850d18b47480bf6813cdceb4eaf56415e89790c7))
 
-## v2.17.4 — 2026-12-08 · 4 commits
+## v2.17.4 — 2026-12-08 · 3 commits
 
 [`2a7d715`](https://github.com/JLRoper/agent-worktree-gui/commit/2a7d715e15ef21f7515b2875e404cdc3dad188c2) · [compare v2.17.3...v2.17.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.3...v2.17.4)
 
@@ -5265,9 +4311,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the rendered changelog's made-up C:/trees fixture root is named in the absolute-path guard ([`df28bc8`](https://github.com/JLRoper/agent-worktree-gui/commit/df28bc87fb99e94134b37d479b4346e89b06fd1c))
-- chore: 2.17.4 - the version this landing carries ([`2a7d715`](https://github.com/JLRoper/agent-worktree-gui/commit/2a7d715e15ef21f7515b2875e404cdc3dad188c2))
 
-## v2.17.3 — 2026-12-08 · 5 commits
+## v2.17.3 — 2026-12-08 · 4 commits
 
 [`6221739`](https://github.com/JLRoper/agent-worktree-gui/commit/62217390ddb51b0fbf9043a02661c02541f4a71e) · [compare v2.17.2...v2.17.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.2...v2.17.3)
 
@@ -5283,9 +4328,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: render the pipeline map at 2.17.2 ([`ca6f2c2`](https://github.com/JLRoper/agent-worktree-gui/commit/ca6f2c26ba096f2b195866427985b6446a4dcac5))
-- chore: 2.17.3 - the version this landing carries ([`6221739`](https://github.com/JLRoper/agent-worktree-gui/commit/62217390ddb51b0fbf9043a02661c02541f4a71e))
 
-## v2.17.2 — 2026-12-08 · 4 commits
+## v2.17.2 — 2026-12-08 · 3 commits
 
 [`c87772c`](https://github.com/JLRoper/agent-worktree-gui/commit/c87772cb47cbf4f3fb9701413d03738b3ea3b173) · [compare v2.17.1...v2.17.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.1...v2.17.2)
 
@@ -5300,9 +4344,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the command audit's made-up C:/trees fixtures are named in the absolute-path guard ([`580c8bf`](https://github.com/JLRoper/agent-worktree-gui/commit/580c8bf2f4166828af614815186c19c431dde311))
-- chore: 2.17.2 - the version this landing carries ([`c87772c`](https://github.com/JLRoper/agent-worktree-gui/commit/c87772cb47cbf4f3fb9701413d03738b3ea3b173))
 
-## v2.17.1 — 2026-12-08 · 5 commits
+## v2.17.1 — 2026-12-08 · 2 commits
 
 [`cb804ef`](https://github.com/JLRoper/agent-worktree-gui/commit/cb804ef6ea0effc5c75ac1064323c8c35a76f05f) · [compare v2.17.0...v2.17.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.17.0...v2.17.1)
 
@@ -5313,12 +4356,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Changed
 
 - style: a plain hyphen in the audit's journal sentence, so the landing ships no long dash ([`08d18ad`](https://github.com/JLRoper/agent-worktree-gui/commit/08d18ad631ad0479e2800e44d5c46e1a5b356880))
-
-### Other
-
-- wip: salvaged from run run_4acd02022ffa4f6a84c1564b5692f055 ([`11be9d9`](https://github.com/JLRoper/agent-worktree-gui/commit/11be9d9dfb9004cfc663231bed4cad658070bdd5))
-- wip: salvaged from run run_1346f2084c054907af87c63b2c8dd69d ([`21a13eb`](https://github.com/JLRoper/agent-worktree-gui/commit/21a13ebe85e28fa4b649c8048e95f3e6cb6504fc))
-- chore: 2.17.1 - the version this landing carries ([`cb804ef`](https://github.com/JLRoper/agent-worktree-gui/commit/cb804ef6ea0effc5c75ac1064323c8c35a76f05f))
 
 ## v2.17.0 — 2026-12-08 · 2 commits
 
@@ -5332,7 +4369,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1011 releases ([`6be45dc`](https://github.com/JLRoper/agent-worktree-gui/commit/6be45dc35a2f827414bebcd8260d857ce699f3b3))
 
-## v2.16.0 — 2026-12-08 · 3 commits
+## v2.16.0 — 2026-12-08 · 2 commits
 
 [`bbc965c`](https://github.com/JLRoper/agent-worktree-gui/commit/bbc965c0d099ccc77cf872e6b383ef164922edb9) · [compare v2.15.4...v2.16.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.15.4...v2.16.0)
 
@@ -5344,11 +4381,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1010 releases ([`f71e196`](https://github.com/JLRoper/agent-worktree-gui/commit/f71e1966966dc091883dff30bfd1213bb374906b))
 
-### Other
-
-- chore: 2.16.0 - the version this landing carries ([`bbc965c`](https://github.com/JLRoper/agent-worktree-gui/commit/bbc965c0d099ccc77cf872e6b383ef164922edb9))
-
-## v2.15.4 — 2026-12-08 · 3 commits
+## v2.15.4 — 2026-12-08 · 2 commits
 
 [`1ee157b`](https://github.com/JLRoper/agent-worktree-gui/commit/1ee157bc78edb46b25dd98e8ac8516b597b33611) · [compare v2.15.3...v2.15.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.15.3...v2.15.4)
 
@@ -5359,9 +4392,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Give the assistant card a profile picker fed by the live served set ([`19928a6`](https://github.com/JLRoper/agent-worktree-gui/commit/19928a6769e95af6535530d0ad9bf6f23181426b))
-- chore: 2.15.4 - the version this landing carries ([`1ee157b`](https://github.com/JLRoper/agent-worktree-gui/commit/1ee157bc78edb46b25dd98e8ac8516b597b33611))
 
-## v2.15.3 — 2026-12-08 · 5 commits
+## v2.15.3 — 2026-12-08 · 4 commits
 
 [`f9767bf`](https://github.com/JLRoper/agent-worktree-gui/commit/f9767bfc334d7e0ea6abb7b15d2f67cc130ceeaf) · [compare v2.15.2...v2.15.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.15.2...v2.15.3)
 
@@ -5375,11 +4407,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 1008 releases ([`8cfc56f`](https://github.com/JLRoper/agent-worktree-gui/commit/8cfc56fb865f198495981a84ccb754eeeb830948))
 - test: stop the assistant's timers before the fixture's temp dir is removed ([`937b7fa`](https://github.com/JLRoper/agent-worktree-gui/commit/937b7fae4aed60fb2e898ce5554323c5bb41ffc0))
 
-### Other
-
-- chore: 2.15.3 - the version this landing carries ([`f9767bf`](https://github.com/JLRoper/agent-worktree-gui/commit/f9767bfc334d7e0ea6abb7b15d2f67cc130ceeaf))
-
-## v2.15.2 — 2026-12-08 · 3 commits
+## v2.15.2 — 2026-12-08 · 2 commits
 
 [`fc75eca`](https://github.com/JLRoper/agent-worktree-gui/commit/fc75ecafd60dbee4e48f81353f7507b1f8fa2635) · [compare v2.15.0...v2.15.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.15.0...v2.15.2)
 
@@ -5391,11 +4419,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1007 releases ([`e63b156`](https://github.com/JLRoper/agent-worktree-gui/commit/e63b156b6f326dbbb3ef247b707a646fb6c125d7))
 
-### Other
-
-- chore: 2.15.2 - the version this landing carries ([`fc75eca`](https://github.com/JLRoper/agent-worktree-gui/commit/fc75ecafd60dbee4e48f81353f7507b1f8fa2635))
-
-## v2.15.0 — 2026-12-08 · 4 commits
+## v2.15.0 — 2026-12-08 · 3 commits
 
 [`2247a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/2247a5aa3b847d4dea78e0e9193d4e1f4f8ad728) · [compare v2.14.0...v2.15.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.14.0...v2.15.0)
 
@@ -5408,11 +4432,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(gateway): build the key reference from a temporary home, not a drive path ([`5fc77bd`](https://github.com/JLRoper/agent-worktree-gui/commit/5fc77bd48f6c2cd95f87f67f8c5e38ac1ab1d376))
 - docs: render the changelog - 1006 releases ([`11b7b49`](https://github.com/JLRoper/agent-worktree-gui/commit/11b7b496fc8af9de5598122bd3aa042f2cec8567))
 
-### Other
-
-- chore: 2.15.0 - the version this landing carries ([`2247a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/2247a5aa3b847d4dea78e0e9193d4e1f4f8ad728))
-
-## v2.14.0 — 2026-12-08 · 4 commits
+## v2.14.0 — 2026-12-08 · 3 commits
 
 [`08d2db2`](https://github.com/JLRoper/agent-worktree-gui/commit/08d2db2b8b091ccf697c7c1a743b756953bb5ec6) · [compare v2.13.1...v2.14.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.13.1...v2.14.0)
 
@@ -5428,11 +4448,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1005 releases ([`03c48a7`](https://github.com/JLRoper/agent-worktree-gui/commit/03c48a7f3099d51e97a7c5ae2f8a57ad391ce238))
 
-### Other
-
-- chore: 2.14.0 - the version this landing carries ([`08d2db2`](https://github.com/JLRoper/agent-worktree-gui/commit/08d2db2b8b091ccf697c7c1a743b756953bb5ec6))
-
-## v2.13.1 — 2026-12-07 · 3 commits
+## v2.13.1 — 2026-12-07 · 2 commits
 
 [`fe69b33`](https://github.com/JLRoper/agent-worktree-gui/commit/fe69b33c3821e2d44cae881f4852186a6f6e6a81) · [compare v2.13.0...v2.13.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.13.0...v2.13.1)
 
@@ -5444,11 +4460,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 1004 releases ([`d2b9a14`](https://github.com/JLRoper/agent-worktree-gui/commit/d2b9a143af0ef73b60c20e5f308f5041582d7380))
 
-### Other
-
-- chore: 2.13.1 - the version this landing carries ([`fe69b33`](https://github.com/JLRoper/agent-worktree-gui/commit/fe69b33c3821e2d44cae881f4852186a6f6e6a81))
-
-## v2.13.0 — 2026-12-07 · 3 commits
+## v2.13.0 — 2026-12-07 · 2 commits
 
 [`3db20b3`](https://github.com/JLRoper/agent-worktree-gui/commit/3db20b3b542d0a25f3eb4126a8cd15956e39bece) · [compare v2.12.2...v2.13.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.12.2...v2.13.0)
 
@@ -5459,9 +4471,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Queue row 1035: a Force reload on the newer-build chip ([`635f5e0`](https://github.com/JLRoper/agent-worktree-gui/commit/635f5e073a2d3f3dabad5077e6ec8a4862485e1d))
-- chore: 2.13.0 - the version this landing carries ([`3db20b3`](https://github.com/JLRoper/agent-worktree-gui/commit/3db20b3b542d0a25f3eb4126a8cd15956e39bece))
 
-## v2.12.2 — 2026-12-07 · 3 commits
+## v2.12.2 — 2026-12-07 · 2 commits
 
 [`4f7f01e`](https://github.com/JLRoper/agent-worktree-gui/commit/4f7f01e2214f60bfe384e5d3fd99b2f4bcabe5b7) · [compare v2.12.1...v2.12.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.12.1...v2.12.2)
 
@@ -5472,9 +4483,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Queue row 1023: a running turn's console ends on its answer ([`4bd037e`](https://github.com/JLRoper/agent-worktree-gui/commit/4bd037e2509ae5e7a4d5dfbbee3787847f949515))
-- chore: 2.12.2 - the version this landing carries ([`4f7f01e`](https://github.com/JLRoper/agent-worktree-gui/commit/4f7f01e2214f60bfe384e5d3fd99b2f4bcabe5b7))
 
-## v2.12.1 — 2026-12-07 · 5 commits
+## v2.12.1 — 2026-12-07 · 4 commits
 
 [`298d55f`](https://github.com/JLRoper/agent-worktree-gui/commit/298d55f498ab533ba089f0f8ac14b583b0666d40) · [compare v2.12.0...v2.12.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.12.0...v2.12.1)
 
@@ -5487,9 +4497,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - stranded: keep the pinned sweep class and re-pin the sheet the chip changed ([`25e03a6`](https://github.com/JLRoper/agent-worktree-gui/commit/25e03a68e5ca3dac42da92bc5b2fb79c8f7c1502))
 - Queue row 1022: the reaper asks the gateway before it stops a live run ([`831e79f`](https://github.com/JLRoper/agent-worktree-gui/commit/831e79f647b4f63e3db01b08f93dc7dd2161bd8f))
-- chore: 2.12.1 - the version this landing carries ([`298d55f`](https://github.com/JLRoper/agent-worktree-gui/commit/298d55f498ab533ba089f0f8ac14b583b0666d40))
 
-## v2.12.0 — 2026-12-07 · 3 commits
+## v2.12.0 — 2026-12-07 · 2 commits
 
 [`2f501ed`](https://github.com/JLRoper/agent-worktree-gui/commit/2f501edd1ac7bb9e4e87a9313e364f0df2f96f52) · [compare v2.11.18...v2.12.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.18...v2.12.0)
 
@@ -5500,7 +4509,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - api: POST /api/jobs/stop, the stranded sweep, and the approvals re-ask ([`3ec5dfb`](https://github.com/JLRoper/agent-worktree-gui/commit/3ec5dfb0aa66d291afdd2c00446cd514c811d9c9))
-- chore: 2.12.0 - the version this landing carries ([`2f501ed`](https://github.com/JLRoper/agent-worktree-gui/commit/2f501edd1ac7bb9e4e87a9313e364f0df2f96f52))
 
 ## v2.11.18 — 2026-12-07 · 2 commits
 
@@ -5514,7 +4522,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Queue row 1021: a settled turn ends on its answer, not on a thought (2.11.18) (#1173) ([`32a4aaa`](https://github.com/JLRoper/agent-worktree-gui/commit/32a4aaaa7543a4a7bd462ef78d16d77d9e4c467c))
 
-## v2.11.17 — 2026-12-07 · 3 commits
+## v2.11.17 — 2026-12-07 · 2 commits
 
 [`01b2f92`](https://github.com/JLRoper/agent-worktree-gui/commit/01b2f92b88d46abf4b31b256471fc04b8a186c5e) · [compare v2.11.16...v2.11.17](https://github.com/JLRoper/agent-worktree-gui/compare/v2.11.16...v2.11.17)
 
@@ -5525,7 +4533,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Queue row 1020: the cadence is writable, and a park that names no hold needs a person ([`b6add68`](https://github.com/JLRoper/agent-worktree-gui/commit/b6add68c232fa4cca0c90a7fec3303556e1f1084))
-- chore: 2.11.17 - the version this landing carries ([`01b2f92`](https://github.com/JLRoper/agent-worktree-gui/commit/01b2f92b88d46abf4b31b256471fc04b8a186c5e))
 
 ## v2.11.16 — 2026-12-06 · 2 commits
 
@@ -5731,7 +4738,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 981 releases ([`4235cbf`](https://github.com/JLRoper/agent-worktree-gui/commit/4235cbf1eae01020a88d5da90c912111b2b5b593))
 
-## v2.10.8 — 2026-12-05 · 4 commits
+## v2.10.8 — 2026-12-05 · 3 commits
 
 [`b968e2f`](https://github.com/JLRoper/agent-worktree-gui/commit/b968e2fa98a9c7bab1597f06dac2ead983b457d8) · [compare v2.10.7...v2.10.8](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.7...v2.10.8)
 
@@ -5743,9 +4750,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Row 992: a row filed under a wave shows its initiative chip ([`cfb0392`](https://github.com/JLRoper/agent-worktree-gui/commit/cfb039222cc9a3505f1751dee67d6a970423c5f4))
-- chore: 2.10.8 - the version this landing carries ([`b968e2f`](https://github.com/JLRoper/agent-worktree-gui/commit/b968e2fa98a9c7bab1597f06dac2ead983b457d8))
 
-## v2.10.7 — 2026-12-05 · 5 commits
+## v2.10.7 — 2026-12-05 · 4 commits
 
 [`cda7161`](https://github.com/JLRoper/agent-worktree-gui/commit/cda71616a350dd050fee16f5ad5887e4aae52381) · [compare v2.10.6...v2.10.7](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.6...v2.10.7)
 
@@ -5758,10 +4764,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 979 releases ([`38eb032`](https://github.com/JLRoper/agent-worktree-gui/commit/38eb032e72edaa41415303e5e6a6e4bc55f35452))
 - docs: freeze the 2.6.3 UI/UX audit and add the measurement harness ([`31378aa`](https://github.com/JLRoper/agent-worktree-gui/commit/31378aaf1ca24bc68ba5d8b7e7f5d9721b3a9d48))
 - docs: the wave 0 baseline page, the reference shots and the parity record ([`35e3560`](https://github.com/JLRoper/agent-worktree-gui/commit/35e3560af3dfc01fd5e0293a0fa740edf122891a))
-
-### Other
-
-- wip: salvaged from run run_3269365f49b8498abfd21276ca411752 ([`d8a0703`](https://github.com/JLRoper/agent-worktree-gui/commit/d8a0703ecc5535aef7185ad6dfa2c19b7b925d55))
 
 ## v2.10.6 — 2026-12-05 · 2 commits
 
@@ -5812,7 +4814,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: name the checkout relatively in the sweep page, so the pre-push path gate passes ([`1369260`](https://github.com/JLRoper/agent-worktree-gui/commit/1369260d73b1f737462ae945d1eaca6b80fc7485))
 - docs: render the changelog - 975 releases ([`b509472`](https://github.com/JLRoper/agent-worktree-gui/commit/b509472f20492e24e8013fa56153fc3ab731deda))
 
-## v2.10.1 — 2026-12-05 · 5 commits
+## v2.10.1 — 2026-12-05 · 4 commits
 
 [`f21dcc7`](https://github.com/JLRoper/agent-worktree-gui/commit/f21dcc70967012b0a6a84108f78e7202ff094daa) · [compare v2.10.0...v2.10.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.10.0...v2.10.1)
 
@@ -5823,11 +4825,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 974 releases ([`dd622b9`](https://github.com/JLRoper/agent-worktree-gui/commit/dd622b9bdd8464d0635df7812c953c4fb8ca4ec9))
 - docs: the row 788 sweep - 8 trees and 1 branch deleted, 65 trees kept with their numbers ([`8007be7`](https://github.com/JLRoper/agent-worktree-gui/commit/8007be7bf63eaf5e23245be0e7b30c2c8e19bd05))
 
-### Other
-
-- chore: 2.10.1 - the version this landing carries ([`f21dcc7`](https://github.com/JLRoper/agent-worktree-gui/commit/f21dcc70967012b0a6a84108f78e7202ff094daa))
-
-## v2.10.0 — 2026-12-05 · 5 commits
+## v2.10.0 — 2026-12-05 · 4 commits
 
 [`26a76f7`](https://github.com/JLRoper/agent-worktree-gui/commit/26a76f722d7772d538a4972dd0e6a2b7d58efa1a) · [compare v2.9.0...v2.10.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.9.0...v2.10.0)
 
@@ -5843,9 +4841,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Row 975: the settle note, the unfiled counters and the cut's own filing ([`9df3ae7`](https://github.com/JLRoper/agent-worktree-gui/commit/9df3ae793f8599b5b837bcd1831b4c1f05337023))
-- chore: 2.10.0 - the version this landing carries ([`26a76f7`](https://github.com/JLRoper/agent-worktree-gui/commit/26a76f722d7772d538a4972dd0e6a2b7d58efa1a))
 
-## v2.9.0 — 2026-12-05 · 6 commits
+## v2.9.0 — 2026-12-05 · 4 commits
 
 [`987fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/987fe44825f40636a2bc11119f0ba113bc62fca7) · [compare v2.8.0...v2.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.8.0...v2.9.0)
 
@@ -5859,11 +4856,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the row 787 report - the age floor, the removals-only pass, and today's would-remove counts ([`47b4ce9`](https://github.com/JLRoper/agent-worktree-gui/commit/47b4ce9bba59b09447ff2bfc4570100bd29f0085))
 - docs: the report names its projects, not a folder on one machine ([`76db210`](https://github.com/JLRoper/agent-worktree-gui/commit/76db210f06f59cb53676ad79a8b4934b38f8aa69))
 
-### Other
-
-- wip: salvaged from run run_89274002437a4c4b9c122d3fa34d8142 ([`c09e9fa`](https://github.com/JLRoper/agent-worktree-gui/commit/c09e9faadfee86dbc1c9aef35083d81b08799bf2))
-- chore: 2.9.0 - the version this landing carries ([`987fe44`](https://github.com/JLRoper/agent-worktree-gui/commit/987fe44825f40636a2bc11119f0ba113bc62fca7))
-
 ## v2.8.0 — 2026-12-05 · 2 commits
 
 [`97cc191`](https://github.com/JLRoper/agent-worktree-gui/commit/97cc191ed85f15472673a2954079abbbfbc60008) · [compare v2.6.4...v2.8.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.6.4...v2.8.0)
@@ -5876,7 +4868,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Row 973: Ctrl+I opens the Initiatives search from anywhere outside a contenteditable (#1146) ([`97cc191`](https://github.com/JLRoper/agent-worktree-gui/commit/97cc191ed85f15472673a2954079abbbfbc60008))
 
-## v2.6.4 — 2026-12-05 · 4 commits
+## v2.6.4 — 2026-12-05 · 3 commits
 
 [`f1c8050`](https://github.com/JLRoper/agent-worktree-gui/commit/f1c805001a45e8ec425cec30e2ede7f8636c6cbe) · [compare v2.6.3...v2.6.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.6.3...v2.6.4)
 
@@ -5888,9 +4880,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Row 968: a human submit lands its own card and never moves the page ([`2856294`](https://github.com/JLRoper/agent-worktree-gui/commit/2856294f3dcd5d1ba97c57fa88d8d94c1cfc9602))
-- chore: 2.6.4 - the version this landing carries ([`f1c8050`](https://github.com/JLRoper/agent-worktree-gui/commit/f1c805001a45e8ec425cec30e2ede7f8636c6cbe))
 
-## v2.6.3 — 2026-12-05 · 3 commits
+## v2.6.3 — 2026-12-05 · 2 commits
 
 [`c4f6c8f`](https://github.com/JLRoper/agent-worktree-gui/commit/c4f6c8f60b28b3525815844c21ad97885de4f6f0) · [compare v2.6.2...v2.6.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.6.2...v2.6.3)
 
@@ -5898,10 +4889,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 969 releases ([`759f6da`](https://github.com/JLRoper/agent-worktree-gui/commit/759f6dadd24d5cc2dd766e603291703da138f42e))
 - docs: the turnover container sweep for row 786 ([`ae09621`](https://github.com/JLRoper/agent-worktree-gui/commit/ae09621c60d08612954cf74539020a69140f6650))
-
-### Other
-
-- chore: 2.6.3 - the version this landing carries ([`c4f6c8f`](https://github.com/JLRoper/agent-worktree-gui/commit/c4f6c8f60b28b3525815844c21ad97885de4f6f0))
 
 ## v2.6.2 — 2026-12-04 · 1 commit
 
@@ -5923,7 +4910,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Row 966: one split-sheet count, no stale totals, and the queue list's three dead rules (#1141) ([`7f5e436`](https://github.com/JLRoper/agent-worktree-gui/commit/7f5e436db445fa5c6fa7837f20969886b45ca9eb))
 
-## v2.6.0 — 2026-12-04 · 3 commits
+## v2.6.0 — 2026-12-04 · 2 commits
 
 [`784fef3`](https://github.com/JLRoper/agent-worktree-gui/commit/784fef3c81b8f98c7926ec7a52259b3323d1c96f) · [compare v2.5.5...v2.6.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.5...v2.6.0)
 
@@ -5934,9 +4921,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - clarify: a settled card answers from the popup as a reply on its thread ([`568bf29`](https://github.com/JLRoper/agent-worktree-gui/commit/568bf299634e2f1752ba74bb2d8d42ec4f776499))
-- chore: 2.6.0 - the version this landing carries ([`784fef3`](https://github.com/JLRoper/agent-worktree-gui/commit/784fef3c81b8f98c7926ec7a52259b3323d1c96f))
 
-## v2.5.5 — 2026-12-04 · 4 commits
+## v2.5.5 — 2026-12-04 · 3 commits
 
 [`9f0ebf2`](https://github.com/JLRoper/agent-worktree-gui/commit/9f0ebf250228616df67ffff891b658d114377aaa) · [compare v2.5.4...v2.5.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.4...v2.5.5)
 
@@ -5948,9 +4934,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - wip(harness): one fixture clock for the board seeds ([`a3cc49e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3cc49e5ff8245b23f14b564e2fac573d316e668))
-- chore: 2.5.5 - the version this landing carries ([`9f0ebf2`](https://github.com/JLRoper/agent-worktree-gui/commit/9f0ebf250228616df67ffff891b658d114377aaa))
 
-## v2.5.4 — 2026-12-04 · 4 commits
+## v2.5.4 — 2026-12-04 · 3 commits
 
 [`c85875d`](https://github.com/JLRoper/agent-worktree-gui/commit/c85875d2b56364bbb1b087abe2debb2225d9fbe8) · [compare v2.5.3...v2.5.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.3...v2.5.4)
 
@@ -5963,11 +4948,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 964 releases ([`af44a1d`](https://github.com/JLRoper/agent-worktree-gui/commit/af44a1d9f736aa287c320de7447dbb9edba2746d))
 - docs(reports): the retired pixel half's last record stays, and says so in its own header ([`69c6326`](https://github.com/JLRoper/agent-worktree-gui/commit/69c6326cba839b558af340ede1a2a2232ea9da91))
 
-### Other
-
-- chore: 2.5.4 - the version this landing carries ([`c85875d`](https://github.com/JLRoper/agent-worktree-gui/commit/c85875d2b56364bbb1b087abe2debb2225d9fbe8))
-
-## v2.5.3 — 2026-12-04 · 3 commits
+## v2.5.3 — 2026-12-04 · 2 commits
 
 [`709bfca`](https://github.com/JLRoper/agent-worktree-gui/commit/709bfcafc5494cc517497fe472240cd5aa22cd6d) · [compare v2.5.2...v2.5.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.2...v2.5.3)
 
@@ -5976,11 +4957,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 963 releases ([`5829d54`](https://github.com/JLRoper/agent-worktree-gui/commit/5829d54f54f9b89ff7e656a5df532fcc5ede475e))
 - test(css): retire the pixel half by name, and read the browser's applied rule stream ([`a298e24`](https://github.com/JLRoper/agent-worktree-gui/commit/a298e247e63b45f4165f8f90398761b21aa0d94b))
 
-### Other
-
-- chore: 2.5.3 - the version this landing carries ([`709bfca`](https://github.com/JLRoper/agent-worktree-gui/commit/709bfcafc5494cc517497fe472240cd5aa22cd6d))
-
-## v2.5.2 — 2026-12-04 · 3 commits
+## v2.5.2 — 2026-12-04 · 2 commits
 
 [`5068952`](https://github.com/JLRoper/agent-worktree-gui/commit/506895284860235119d5e26dce9143745554c00c) · [compare v2.5.1...v2.5.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.1...v2.5.2)
 
@@ -5989,11 +4966,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 962 releases ([`68aba4c`](https://github.com/JLRoper/agent-worktree-gui/commit/68aba4c0f34f55e97f2d645cf3ad92ebaf327942))
 - test(css): the origin half's 21 removals and nine edits, each with its landing ([`2e6954c`](https://github.com/JLRoper/agent-worktree-gui/commit/2e6954ce5d2f6fdc9701295bf761c45a271538f8))
 
-### Other
-
-- chore: 2.5.2 - the version this landing carries ([`5068952`](https://github.com/JLRoper/agent-worktree-gui/commit/506895284860235119d5e26dce9143745554c00c))
-
-## v2.5.1 — 2026-12-04 · 4 commits
+## v2.5.1 — 2026-12-04 · 3 commits
 
 [`30e0ef0`](https://github.com/JLRoper/agent-worktree-gui/commit/30e0ef046534e88e546515aa911f3bc61fb712c9) · [compare v2.5.0...v2.5.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.5.0...v2.5.1)
 
@@ -6008,9 +4981,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(css): re-pin the rule multiset for the clarify cards and the popup's choices ([`733f018`](https://github.com/JLRoper/agent-worktree-gui/commit/733f0182640de462a7cf56624f5d0e0b2ceca945))
-- chore: 2.5.1 - the version this landing carries ([`30e0ef0`](https://github.com/JLRoper/agent-worktree-gui/commit/30e0ef046534e88e546515aa911f3bc61fb712c9))
 
-## v2.5.0 — 2026-12-04 · 3 commits
+## v2.5.0 — 2026-12-04 · 2 commits
 
 [`e7ee7f9`](https://github.com/JLRoper/agent-worktree-gui/commit/e7ee7f9796b3d2cead823cf424a9dd772dc80fec) · [compare v2.4.1...v2.5.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.4.1...v2.5.0)
 
@@ -6021,7 +4993,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Let a late clarify answer resume the asking turn's context ([`06d12da`](https://github.com/JLRoper/agent-worktree-gui/commit/06d12da23d4aff1d6a520c37d337cd1d90d4c2b3))
-- chore: 2.5.0 - the version this landing carries ([`e7ee7f9`](https://github.com/JLRoper/agent-worktree-gui/commit/e7ee7f9796b3d2cead823cf424a9dd772dc80fec))
 
 ## v2.4.1 — 2026-12-04 · 2 commits
 
@@ -6083,7 +5054,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 955 releases ([`9c8cf2c`](https://github.com/JLRoper/agent-worktree-gui/commit/9c8cf2c6cca5acbfad6da25a7696794467897ec4))
 
-## v2.2.1 — 2026-12-04 · 5 commits
+## v2.2.1 — 2026-12-04 · 4 commits
 
 [`7282baf`](https://github.com/JLRoper/agent-worktree-gui/commit/7282bafa018e3d2752d2f4e098019c6e88639fff) · [compare v2.2.0...v2.2.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.2.0...v2.2.1)
 
@@ -6096,9 +5067,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - clarify: draw every card the store holds, so a listed card is answerable ([`ad3e408`](https://github.com/JLRoper/agent-worktree-gui/commit/ad3e4085be22db6dbfaf10526365798cc3273f65))
-- chore: 2.2.1 - the version this landing carries ([`7282baf`](https://github.com/JLRoper/agent-worktree-gui/commit/7282bafa018e3d2752d2f4e098019c6e88639fff))
 
-## v2.2.0 — 2026-12-04 · 3 commits
+## v2.2.0 — 2026-12-04 · 2 commits
 
 [`a3f568e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3f568e068415259f02dfbf87b2c2439268c16ba) · [compare v2.1.6...v2.2.0](https://github.com/JLRoper/agent-worktree-gui/compare/v2.1.6...v2.2.0)
 
@@ -6110,11 +5080,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 953 releases ([`25be36d`](https://github.com/JLRoper/agent-worktree-gui/commit/25be36dd78e7f5a14781e3292d04b918e6f4dfcc))
 
-### Other
-
-- chore: 2.2.0 - the version this landing carries ([`a3f568e`](https://github.com/JLRoper/agent-worktree-gui/commit/a3f568e068415259f02dfbf87b2c2439268c16ba))
-
-## v2.1.6 — 2026-12-04 · 3 commits
+## v2.1.6 — 2026-12-04 · 2 commits
 
 [`dce69fc`](https://github.com/JLRoper/agent-worktree-gui/commit/dce69fc0c0a6fc100ba723e723318f658da74ae9) · [compare v2.1.5...v2.1.6](https://github.com/JLRoper/agent-worktree-gui/compare/v2.1.5...v2.1.6)
 
@@ -6126,11 +5092,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 952 releases ([`5316677`](https://github.com/JLRoper/agent-worktree-gui/commit/5316677f2545c99f3b24b503fc9a6ad1df6e1537))
 
-### Other
-
-- chore: 2.1.6 - the version this landing carries ([`dce69fc`](https://github.com/JLRoper/agent-worktree-gui/commit/dce69fc0c0a6fc100ba723e723318f658da74ae9))
-
-## v2.1.5 — 2026-12-04 · 3 commits
+## v2.1.5 — 2026-12-04 · 2 commits
 
 [`3ee702e`](https://github.com/JLRoper/agent-worktree-gui/commit/3ee702e1040b566c29e1490a9c292e7225d20c4a) · [compare v2.1.3...v2.1.5](https://github.com/JLRoper/agent-worktree-gui/compare/v2.1.3...v2.1.5)
 
@@ -6142,11 +5104,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 951 releases ([`b13c115`](https://github.com/JLRoper/agent-worktree-gui/commit/b13c1152ef24281a4c1592859b3b614dd5f6892c))
 
-### Other
-
-- chore: 2.1.5 - the version this landing carries ([`3ee702e`](https://github.com/JLRoper/agent-worktree-gui/commit/3ee702e1040b566c29e1490a9c292e7225d20c4a))
-
-## v2.1.3 — 2026-12-04 · 6 commits
+## v2.1.3 — 2026-12-04 · 5 commits
 
 [`bf0ad84`](https://github.com/JLRoper/agent-worktree-gui/commit/bf0ad8468d78c2c7c5b45a074e205f1ead82188a) · [compare v2.1.2...v2.1.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.1.2...v2.1.3)
 
@@ -6163,9 +5121,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore(allow): the pane-containment records keep the checkout they were measured in ([`421e53e`](https://github.com/JLRoper/agent-worktree-gui/commit/421e53e01fbb8b32010e3b2d36292063b3a1a60d))
-- chore: 2.1.3 - the version this landing carries ([`bf0ad84`](https://github.com/JLRoper/agent-worktree-gui/commit/bf0ad8468d78c2c7c5b45a074e205f1ead82188a))
 
-## v2.1.2 — 2026-12-04 · 3 commits
+## v2.1.2 — 2026-12-04 · 2 commits
 
 [`db88119`](https://github.com/JLRoper/agent-worktree-gui/commit/db88119c28ab2239a4efa8c875200729c532ef2a) · [compare v2.1.0...v2.1.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.1.0...v2.1.2)
 
@@ -6176,10 +5133,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - test(turns): the own-send landing and the automated turn, driven in a real browser (row 939) ([`a253850`](https://github.com/JLRoper/agent-worktree-gui/commit/a2538501bd1a3311f95f09b2d41d970e8e6f61fd))
-
-### Other
-
-- chore: 2.1.2 - the version this landing carries ([`db88119`](https://github.com/JLRoper/agent-worktree-gui/commit/db88119c28ab2239a4efa8c875200729c532ef2a))
 
 ## v2.1.0 — 2026-12-04 · 3 commits
 
@@ -6194,7 +5147,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the wave fold's blocks and heights, measured at one and three lanes ([`d74e808`](https://github.com/JLRoper/agent-worktree-gui/commit/d74e80874285a08628718bfedad002cbd781424e))
 - docs: render the changelog - 948 releases ([`f908186`](https://github.com/JLRoper/agent-worktree-gui/commit/f9081860c5d1ce4387228da3b274ecbf6a4531ff))
 
-## v2.0.4 — 2026-12-04 · 4 commits
+## v2.0.4 — 2026-12-04 · 3 commits
 
 [`fe0eb1c`](https://github.com/JLRoper/agent-worktree-gui/commit/fe0eb1cf10be9674a7f362c28fcebb4c207465bf) · [compare v2.0.3...v2.0.4](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.3...v2.0.4)
 
@@ -6207,11 +5160,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 947 releases ([`afc9914`](https://github.com/JLRoper/agent-worktree-gui/commit/afc99148df6ae01cd5d55f9ae142b551a607389b))
 - docs(waves): the fold rule written down, and what a minimised wave is ([`ef76567`](https://github.com/JLRoper/agent-worktree-gui/commit/ef765674f9a8adcc49cec83d1d4f38bfb6ada821))
 
-### Other
-
-- chore: 2.0.4 - the version this landing carries ([`fe0eb1c`](https://github.com/JLRoper/agent-worktree-gui/commit/fe0eb1cf10be9674a7f362c28fcebb4c207465bf))
-
-## v2.0.3 — 2026-12-04 · 3 commits
+## v2.0.3 — 2026-12-04 · 2 commits
 
 [`954eef0`](https://github.com/JLRoper/agent-worktree-gui/commit/954eef0be8b174aea4a753a369d485e3e41c56ed) · [compare v2.0.2...v2.0.3](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.2...v2.0.3)
 
@@ -6220,11 +5169,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 946 releases ([`a96616f`](https://github.com/JLRoper/agent-worktree-gui/commit/a96616ff27c08a8e48c8189e0d2825ee023651f6))
 - docs(queue): the initiative chip is a task chip, and the docs name the three nouns ([`a0d4e50`](https://github.com/JLRoper/agent-worktree-gui/commit/a0d4e5089b58d1369e2ed52c1ea40506b8f294a6))
 
-### Other
-
-- chore: 2.0.3 - the version this landing carries ([`954eef0`](https://github.com/JLRoper/agent-worktree-gui/commit/954eef0be8b174aea4a753a369d485e3e41c56ed))
-
-## v2.0.2 — 2026-12-04 · 5 commits
+## v2.0.2 — 2026-12-04 · 4 commits
 
 [`30d1577`](https://github.com/JLRoper/agent-worktree-gui/commit/30d1577a8edf1c18c0cfe813d007460c0e85a2bc) · [compare v2.0.1...v2.0.2](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.1...v2.0.2)
 
@@ -6235,11 +5180,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 945 releases ([`0b3483d`](https://github.com/JLRoper/agent-worktree-gui/commit/0b3483d7456e5e0588c7a50018b225a2b430137e))
 - test(dock): the pin guard reads the rail's scope, not a bare class ([`f5eaf72`](https://github.com/JLRoper/agent-worktree-gui/commit/f5eaf72f46551a8377273923e53f98240135d081))
 
-### Other
-
-- chore: 2.0.2 - the version this landing carries ([`30d1577`](https://github.com/JLRoper/agent-worktree-gui/commit/30d1577a8edf1c18c0cfe813d007460c0e85a2bc))
-
-## v2.0.1 — 2026-12-04 · 7 commits
+## v2.0.1 — 2026-12-04 · 6 commits
 
 [`63158f9`](https://github.com/JLRoper/agent-worktree-gui/commit/63158f9d8fad1155b9034b8ce9989dce8a17f20f) · [compare v2.0.0...v2.0.1](https://github.com/JLRoper/agent-worktree-gui/compare/v2.0.0...v2.0.1)
 
@@ -6254,7 +5195,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - wip(waves): the four presses ride the title line, every chip on the information line (row 930) ([`d96848a`](https://github.com/JLRoper/agent-worktree-gui/commit/d96848ac267526fc47763cee80b5a93213ddec86))
 - chore(css): the pin and the origin half's receipts for the wave head move ([`e2ef07f`](https://github.com/JLRoper/agent-worktree-gui/commit/e2ef07f1939aa01a05bc92e05850bad95358c8c4))
 - chore(css): name the landing's own version in the origin half's receipts ([`230b1e3`](https://github.com/JLRoper/agent-worktree-gui/commit/230b1e3086b070b0ed14323c0ef74fdfd8518470))
-- chore: 2.0.1 - the version this landing carries ([`63158f9`](https://github.com/JLRoper/agent-worktree-gui/commit/63158f9d8fad1155b9034b8ce9989dce8a17f20f))
 
 ## v2.0.0 — 2026-12-04 · 5 commits
 
@@ -6305,7 +5245,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 941 releases ([`124f280`](https://github.com/JLRoper/agent-worktree-gui/commit/124f280d7815c7d4f8af3563151d449ed02b5e08))
 
-## v1.232.0 — 2026-12-04 · 4 commits
+## v1.232.0 — 2026-12-04 · 3 commits
 
 [`8cca02e`](https://github.com/JLRoper/agent-worktree-gui/commit/8cca02ef2fe7c377f64082e025027e50b9ceb96b) · [compare v1.230.0...v1.232.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.230.0...v1.232.0)
 
@@ -6318,11 +5258,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 940 releases ([`fe197f6`](https://github.com/JLRoper/agent-worktree-gui/commit/fe197f62ab3f5bf5f790d47c309bbe73d3838371))
 
-### Other
-
-- chore: 1.232.0 - the version this landing carries ([`8cca02e`](https://github.com/JLRoper/agent-worktree-gui/commit/8cca02ef2fe7c377f64082e025027e50b9ceb96b))
-
-## v1.230.0 — 2026-12-04 · 5 commits
+## v1.230.0 — 2026-12-04 · 4 commits
 
 [`f8eac74`](https://github.com/JLRoper/agent-worktree-gui/commit/f8eac74a7e203c51e9327d8bd76b332730b47d5c) · [compare v1.229.4...v1.230.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.4...v1.230.0)
 
@@ -6339,11 +5275,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 939 releases ([`abf5fb5`](https://github.com/JLRoper/agent-worktree-gui/commit/abf5fb51e0807544292fc6e2cbd3a7f5c92d80aa))
 - test(console): the own-send page gate measures the jitter it used to only describe ([`d69a706`](https://github.com/JLRoper/agent-worktree-gui/commit/d69a706bc11b33189736565a684a19b96e87cc4c))
 
-### Other
-
-- chore: 1.230.0 - the version this landing carries ([`f8eac74`](https://github.com/JLRoper/agent-worktree-gui/commit/f8eac74a7e203c51e9327d8bd76b332730b47d5c))
-
-## v1.229.4 — 2026-12-03 · 4 commits
+## v1.229.4 — 2026-12-03 · 3 commits
 
 [`7a8ae53`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8ae53f0e2c7db4d359e5304b2e6766c9e6c28c) · [compare v1.229.3...v1.229.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.3...v1.229.4)
 
@@ -6355,10 +5287,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 938 releases ([`18721ce`](https://github.com/JLRoper/agent-worktree-gui/commit/18721ce2847e07041c46f6b74490e7da25b15725))
-
-### Other
-
-- chore: 1.229.4 - the version this landing carries ([`7a8ae53`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8ae53f0e2c7db4d359e5304b2e6766c9e6c28c))
 
 ## v1.229.3 — 2026-12-04 · 2 commits
 
@@ -6372,7 +5300,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Watchdog alerts announce on the owner's page, #1 only as the fallback (#1112) ([`6400e02`](https://github.com/JLRoper/agent-worktree-gui/commit/6400e020d88e5199222884626d58bf86430599e8))
 
-## v1.229.1 — 2026-12-03 · 5 commits
+## v1.229.1 — 2026-12-03 · 4 commits
 
 [`58e9ba0`](https://github.com/JLRoper/agent-worktree-gui/commit/58e9ba03f2754cb61ed516bad02192b44c3dfe3b) · [compare v1.229.0...v1.229.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.229.0...v1.229.1)
 
@@ -6388,9 +5316,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: 1.229.0 pins the CSS rule multiset and renders the changelog - 936 releases ([`61f0b6b`](https://github.com/JLRoper/agent-worktree-gui/commit/61f0b6be7e8e1a47374731b732f4a98d2c80788d))
-- chore: 1.229.1 - the version this landing carries ([`58e9ba0`](https://github.com/JLRoper/agent-worktree-gui/commit/58e9ba03f2754cb61ed516bad02192b44c3dfe3b))
 
-## v1.229.0 — 2026-12-03 · 3 commits
+## v1.229.0 — 2026-12-03 · 2 commits
 
 [`d52ef9e`](https://github.com/JLRoper/agent-worktree-gui/commit/d52ef9e3b6813bf5f50f6a2671a7e60b55f6fcb8) · [compare v1.228.2...v1.229.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.2...v1.229.0)
 
@@ -6402,11 +5329,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 935 releases ([`761ed84`](https://github.com/JLRoper/agent-worktree-gui/commit/761ed840fa0c68b93f842b468050cb52dbce1bc3))
 
-### Other
-
-- chore: 1.229.0 - the version this landing carries ([`d52ef9e`](https://github.com/JLRoper/agent-worktree-gui/commit/d52ef9e3b6813bf5f50f6a2671a7e60b55f6fcb8))
-
-## v1.228.2 — 2026-12-03 · 4 commits
+## v1.228.2 — 2026-12-03 · 3 commits
 
 [`dc3e2e3`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3e2e342952eaff0ea77885fa830e0dd37231fe) · [compare v1.228.1...v1.228.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.1...v1.228.2)
 
@@ -6419,11 +5342,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 934 releases ([`e8c51ce`](https://github.com/JLRoper/agent-worktree-gui/commit/e8c51ce0084120a61409dc024d0b9a05e77e6263))
 
-### Other
-
-- chore: 1.228.2 - the version this landing carries ([`dc3e2e3`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3e2e342952eaff0ea77885fa830e0dd37231fe))
-
-## v1.228.1 — 2026-12-03 · 4 commits
+## v1.228.1 — 2026-12-03 · 3 commits
 
 [`2009c4d`](https://github.com/JLRoper/agent-worktree-gui/commit/2009c4d32da01c630e528a345a35631d4e3f9887) · [compare v1.228.0...v1.228.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.228.0...v1.228.1)
 
@@ -6436,11 +5355,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 933 releases ([`2078be5`](https://github.com/JLRoper/agent-worktree-gui/commit/2078be5f2fdab0d82bfccca9e8bc7fe75b7356f4))
 
-### Other
-
-- chore: 1.228.1 - the version this landing carries ([`2009c4d`](https://github.com/JLRoper/agent-worktree-gui/commit/2009c4d32da01c630e528a345a35631d4e3f9887))
-
-## v1.228.0 — 2026-12-03 · 6 commits
+## v1.228.0 — 2026-12-03 · 5 commits
 
 [`0ffc168`](https://github.com/JLRoper/agent-worktree-gui/commit/0ffc168b6d498a90a8a43479fde92d8950c32775) · [compare v1.227.0...v1.228.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.227.0...v1.228.0)
 
@@ -6454,9 +5369,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Let the Initiatives boxes read the one AND parser ([`8f8599a`](https://github.com/JLRoper/agent-worktree-gui/commit/8f8599ad63fbd3dd75f97600f020d971c6892fde))
 - Move the assistant turn search onto the board's one matcher ([`0d32942`](https://github.com/JLRoper/agent-worktree-gui/commit/0d32942855c48b275f87fbb1602b5e6105e2fb80))
 - State the AND rule in the Links box instead of a wildcard ([`883c19b`](https://github.com/JLRoper/agent-worktree-gui/commit/883c19b9a7e2fa4c3c9b4cc19e22f292fcd0eda8))
-- chore: 1.228.0 - the version this landing carries ([`0ffc168`](https://github.com/JLRoper/agent-worktree-gui/commit/0ffc168b6d498a90a8a43479fde92d8950c32775))
 
-## v1.227.0 — 2026-12-03 · 3 commits
+## v1.227.0 — 2026-12-03 · 2 commits
 
 [`bafcead`](https://github.com/JLRoper/agent-worktree-gui/commit/bafcead722e652f0c480c982a14383aaeb3e1bca) · [compare v1.226.0...v1.227.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.226.0...v1.227.0)
 
@@ -6467,10 +5381,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 931 releases ([`2453b99`](https://github.com/JLRoper/agent-worktree-gui/commit/2453b99f543f218719d1cf53fc6752fa472af0f0))
-
-### Other
-
-- chore: 1.227.0 - the version this landing carries ([`bafcead`](https://github.com/JLRoper/agent-worktree-gui/commit/bafcead722e652f0c480c982a14383aaeb3e1bca))
 
 ## v1.226.0 — 2026-12-03 · 2 commits
 
@@ -6509,7 +5419,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(initiatives): keep the tree fixture path relative ([`b693a92`](https://github.com/JLRoper/agent-worktree-gui/commit/b693a925e6d7982f50d9df991ccec54263fd37c1))
 - docs: render the changelog - 928 releases ([`fc0d830`](https://github.com/JLRoper/agent-worktree-gui/commit/fc0d8304651ae0171163f4337d2e8e570579ed36))
 
-## v1.224.0 — 2026-12-03 · 4 commits
+## v1.224.0 — 2026-12-03 · 3 commits
 
 [`268473e`](https://github.com/JLRoper/agent-worktree-gui/commit/268473ebdd85fbdc82c0468cd915444c99973876) · [compare v1.223.4...v1.224.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.223.4...v1.224.0)
 
@@ -6522,21 +5432,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: record the auto-safe red as harness drift ([`62cdfb0`](https://github.com/JLRoper/agent-worktree-gui/commit/62cdfb0ec1ad0282235790b392ce4b3595f84e56))
 - docs: render the changelog - 927 releases ([`5426a55`](https://github.com/JLRoper/agent-worktree-gui/commit/5426a55ce51661adaa49cbfb7decc471f8313947))
 
-### Other
-
-- chore: 1.224.0 - the version this landing carries ([`268473e`](https://github.com/JLRoper/agent-worktree-gui/commit/268473ebdd85fbdc82c0468cd915444c99973876))
-
-## v1.223.4 — 2026-12-03 · 2 commits
+## v1.223.4 — 2026-12-03 · 1 commit
 
 [`9b788c5`](https://github.com/JLRoper/agent-worktree-gui/commit/9b788c5ce6947aada9ac746e741422069f9d58cc) · [compare v1.223.3...v1.223.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.223.3...v1.223.4)
 
 ### Docs & tests
 
 - docs: render the changelog - 926 releases ([`5c4230f`](https://github.com/JLRoper/agent-worktree-gui/commit/5c4230f8e8d915105bacaddcf9abefc675f4c277))
-
-### Other
-
-- chore: 1.223.4 - the version this landing carries ([`9b788c5`](https://github.com/JLRoper/agent-worktree-gui/commit/9b788c5ce6947aada9ac746e741422069f9d58cc))
 
 ## v1.223.3 — 2026-12-03 · 3 commits
 
@@ -6551,7 +5453,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: name the landing note's version 1.223.2 ([`efbaa3b`](https://github.com/JLRoper/agent-worktree-gui/commit/efbaa3b714277a7cd9051007c002d501b6cf73aa))
 - docs: render the changelog - 925 releases ([`d96e85c`](https://github.com/JLRoper/agent-worktree-gui/commit/d96e85c5d30beba9ddd71d18ad1af6d1210d89df))
 
-## v1.223.2 — 2026-12-03 · 3 commits
+## v1.223.2 — 2026-12-03 · 2 commits
 
 [`fc786c4`](https://github.com/JLRoper/agent-worktree-gui/commit/fc786c4b3ae092683fd9195fe7cb5a9def701acc) · [compare v1.223.1...v1.223.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.223.1...v1.223.2)
 
@@ -6563,11 +5465,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 924 releases ([`31040dd`](https://github.com/JLRoper/agent-worktree-gui/commit/31040dda11b35fbab2afa45c54f4992687a19ed0))
 
-### Other
-
-- chore: 1.223.2 - the version this landing carries ([`fc786c4`](https://github.com/JLRoper/agent-worktree-gui/commit/fc786c4b3ae092683fd9195fe7cb5a9def701acc))
-
-## v1.223.1 — 2026-12-03 · 4 commits
+## v1.223.1 — 2026-12-03 · 3 commits
 
 [`04294c0`](https://github.com/JLRoper/agent-worktree-gui/commit/04294c0b2e6c202fb19ccb8c75b3e1154d0dd5a0) · [compare v1.223.0...v1.223.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.223.0...v1.223.1)
 
@@ -6577,11 +5475,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 923 releases ([`4770804`](https://github.com/JLRoper/agent-worktree-gui/commit/477080491992289d6852798d7aee29ae6052779c))
 - test(initiatives): the fold's tally carries the ready count the route writes ([`cac4297`](https://github.com/JLRoper/agent-worktree-gui/commit/cac429761242586c8e391be90456920feb377e73))
 
-### Other
-
-- chore: 1.223.1 - the version this landing carries ([`04294c0`](https://github.com/JLRoper/agent-worktree-gui/commit/04294c0b2e6c202fb19ccb8c75b3e1154d0dd5a0))
-
-## v1.223.0 — 2026-12-03 · 4 commits
+## v1.223.0 — 2026-12-03 · 3 commits
 
 [`2dcdd1e`](https://github.com/JLRoper/agent-worktree-gui/commit/2dcdd1ef03a6275ad7cfaee05a061e1076c30ba3) · [compare v1.222.0...v1.223.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.222.0...v1.223.0)
 
@@ -6594,11 +5488,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 922 releases ([`70fc3a9`](https://github.com/JLRoper/agent-worktree-gui/commit/70fc3a95d0b9ae13873f11e65b5e319b445551cc))
 - test(assistant): the loop wake names the tool, the count, the argument and the progress ([`6f383c0`](https://github.com/JLRoper/agent-worktree-gui/commit/6f383c0547a62984e79d22839496597320e45f7c))
 
-### Other
-
-- chore: 1.223.0 - the version this landing carries ([`2dcdd1e`](https://github.com/JLRoper/agent-worktree-gui/commit/2dcdd1ef03a6275ad7cfaee05a061e1076c30ba3))
-
-## v1.222.0 — 2026-12-03 · 3 commits
+## v1.222.0 — 2026-12-03 · 2 commits
 
 [`f8457b4`](https://github.com/JLRoper/agent-worktree-gui/commit/f8457b40c963b579fccfa5c46e1ee2f2caf95baf) · [compare v1.221.1...v1.222.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.221.1...v1.222.0)
 
@@ -6610,11 +5500,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 921 releases ([`da7fd20`](https://github.com/JLRoper/agent-worktree-gui/commit/da7fd208a3a45c4f0ca21aff9699c74e5febac11))
 
-### Other
-
-- chore: 1.222.0 - the version this landing carries ([`f8457b4`](https://github.com/JLRoper/agent-worktree-gui/commit/f8457b40c963b579fccfa5c46e1ee2f2caf95baf))
-
-## v1.221.1 — 2026-12-03 · 4 commits
+## v1.221.1 — 2026-12-03 · 3 commits
 
 [`68491d9`](https://github.com/JLRoper/agent-worktree-gui/commit/68491d9a59c32a8e843bbf9b583674bf8345be61) · [compare v1.221.0...v1.221.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.221.0...v1.221.1)
 
@@ -6624,11 +5510,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(initiatives): the link row's stub carries the classifier's chipStyle ([`d49e5ff`](https://github.com/JLRoper/agent-worktree-gui/commit/d49e5ffdac150a61eb2dd25d9a64b8f0a3cd430e))
 - test(initiatives): the queued count names the ready state the route writes ([`53f588f`](https://github.com/JLRoper/agent-worktree-gui/commit/53f588f8fff431243eed00212ca83ba6dd6cb30e))
 
-### Other
-
-- chore: 1.221.1 - the version this landing carries ([`68491d9`](https://github.com/JLRoper/agent-worktree-gui/commit/68491d9a59c32a8e843bbf9b583674bf8345be61))
-
-## v1.221.0 — 2026-12-03 · 3 commits
+## v1.221.0 — 2026-12-03 · 2 commits
 
 [`4379494`](https://github.com/JLRoper/agent-worktree-gui/commit/4379494823c39dbf14bfe3091f6e828b43bcd28a) · [compare v1.220.1...v1.221.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.220.1...v1.221.0)
 
@@ -6640,11 +5522,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 919 releases ([`927377a`](https://github.com/JLRoper/agent-worktree-gui/commit/927377a603eda65b4543e248eec9929381b2869c))
 
-### Other
-
-- chore: 1.221.0 - the version this landing carries ([`4379494`](https://github.com/JLRoper/agent-worktree-gui/commit/4379494823c39dbf14bfe3091f6e828b43bcd28a))
-
-## v1.220.1 — 2026-12-03 · 4 commits
+## v1.220.1 — 2026-12-03 · 3 commits
 
 [`24a0c65`](https://github.com/JLRoper/agent-worktree-gui/commit/24a0c653c34b0505f8c95d66626558162d983a7b) · [compare v1.220.0...v1.220.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.220.0...v1.220.1)
 
@@ -6657,11 +5535,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the Links tab's task line and the press, captured at 1.220.0 ([`3a900d9`](https://github.com/JLRoper/agent-worktree-gui/commit/3a900d99ee5cd67d4979fa44d7958ea4fda13800))
 - docs: render the changelog - 918 releases ([`bfa7902`](https://github.com/JLRoper/agent-worktree-gui/commit/bfa79028b77af132e2384bc58c7cc54b27e0231f))
 
-### Other
-
-- chore: 1.220.1 - the version this landing carries ([`24a0c65`](https://github.com/JLRoper/agent-worktree-gui/commit/24a0c653c34b0505f8c95d66626558162d983a7b))
-
-## v1.220.0 — 2026-12-03 · 5 commits
+## v1.220.0 — 2026-12-03 · 4 commits
 
 [`cbbc2a9`](https://github.com/JLRoper/agent-worktree-gui/commit/cbbc2a94587b78d895120a4d013eb5235014acb1) · [compare v1.219.0...v1.220.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.219.0...v1.220.0)
 
@@ -6674,10 +5548,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 917 releases ([`a53e1ba`](https://github.com/JLRoper/agent-worktree-gui/commit/a53e1ba3b6368f1243c69ed203834dc6ff3cefbb))
-
-### Other
-
-- chore: 1.220.0 - the version this landing carries ([`cbbc2a9`](https://github.com/JLRoper/agent-worktree-gui/commit/cbbc2a94587b78d895120a4d013eb5235014acb1))
 
 ## v1.219.0 — 2026-12-03 · 3 commits
 
@@ -6692,7 +5562,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(spawn): match the hyphen the re-link sentence writes ([`43e0429`](https://github.com/JLRoper/agent-worktree-gui/commit/43e04294a5a10d5320565faad516c259742a641c))
 - docs: render the changelog - 916 releases ([`14cfe19`](https://github.com/JLRoper/agent-worktree-gui/commit/14cfe193962046a463a983851fe7bba3a7be23f2))
 
-## v1.218.0 — 2026-12-03 · 5 commits
+## v1.218.0 — 2026-12-03 · 4 commits
 
 [`a691f66`](https://github.com/JLRoper/agent-worktree-gui/commit/a691f66fbfce26d2530b0b6eb5c3fa14c28afd0d) · [compare v1.217.0...v1.218.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.217.0...v1.218.0)
 
@@ -6706,11 +5576,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 915 releases ([`030a9dc`](https://github.com/JLRoper/agent-worktree-gui/commit/030a9dcfb31a3e3b0209dfe0e191cc41c7e144ff))
 - test(spawn): pin the documented AS-before-KIND order with the exact refused line ([`927203d`](https://github.com/JLRoper/agent-worktree-gui/commit/927203dab1ea6fd333f2c53d0f6336a9a2ec1320))
 
-### Other
-
-- chore: 1.218.0 - the version this landing carries ([`a691f66`](https://github.com/JLRoper/agent-worktree-gui/commit/a691f66fbfce26d2530b0b6eb5c3fa14c28afd0d))
-
-## v1.217.0 — 2026-12-03 · 3 commits
+## v1.217.0 — 2026-12-03 · 2 commits
 
 [`c289484`](https://github.com/JLRoper/agent-worktree-gui/commit/c289484efa18c8264b87ffc1aecfe7d4d7010cb6) · [compare v1.216.1...v1.217.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.216.1...v1.217.0)
 
@@ -6722,11 +5588,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 914 releases ([`e903239`](https://github.com/JLRoper/agent-worktree-gui/commit/e903239e7998830f888117712eadd5f52d68f5f7))
 
-### Other
-
-- chore: 1.217.0 - the version this landing carries ([`c289484`](https://github.com/JLRoper/agent-worktree-gui/commit/c289484efa18c8264b87ffc1aecfe7d4d7010cb6))
-
-## v1.216.1 — 2026-12-03 · 3 commits
+## v1.216.1 — 2026-12-03 · 2 commits
 
 [`a5e8d78`](https://github.com/JLRoper/agent-worktree-gui/commit/a5e8d785cc09918bcfa5dcc2262efca68ce720f5) · [compare v1.216.0...v1.216.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.216.0...v1.216.1)
 
@@ -6738,11 +5600,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 913 releases ([`1d9e25f`](https://github.com/JLRoper/agent-worktree-gui/commit/1d9e25f581a5d8b38a6b7dc7f17207d4fca1eb8e))
 
-### Other
-
-- chore: 1.216.1 - the version this landing carries ([`a5e8d78`](https://github.com/JLRoper/agent-worktree-gui/commit/a5e8d785cc09918bcfa5dcc2262efca68ce720f5))
-
-## v1.216.0 — 2026-12-03 · 3 commits
+## v1.216.0 — 2026-12-03 · 2 commits
 
 [`045cf15`](https://github.com/JLRoper/agent-worktree-gui/commit/045cf15b50128d30d915b7497c224814cb525d6c) · [compare v1.215.3...v1.216.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.215.3...v1.216.0)
 
@@ -6754,11 +5612,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 912 releases ([`640cdf2`](https://github.com/JLRoper/agent-worktree-gui/commit/640cdf2c77469534e77b09d1950cfd8e4c25c9de))
 
-### Other
-
-- chore: 1.216.0 - the version this landing carries ([`045cf15`](https://github.com/JLRoper/agent-worktree-gui/commit/045cf15b50128d30d915b7497c224814cb525d6c))
-
-## v1.215.3 — 2026-12-03 · 3 commits
+## v1.215.3 — 2026-12-03 · 2 commits
 
 [`c015c90`](https://github.com/JLRoper/agent-worktree-gui/commit/c015c90b1eda3bb46ebdd59fbc6daadc845657e5) · [compare v1.215.2...v1.215.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.215.2...v1.215.3)
 
@@ -6770,11 +5624,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 911 releases ([`1ad9f83`](https://github.com/JLRoper/agent-worktree-gui/commit/1ad9f83e0e802e7bd45a14d11fffded0236a992e))
 
-### Other
-
-- chore: 1.215.3 - the version this landing carries ([`c015c90`](https://github.com/JLRoper/agent-worktree-gui/commit/c015c90b1eda3bb46ebdd59fbc6daadc845657e5))
-
-## v1.215.2 — 2026-12-03 · 3 commits
+## v1.215.2 — 2026-12-03 · 2 commits
 
 [`8c5c45a`](https://github.com/JLRoper/agent-worktree-gui/commit/8c5c45a5b28bba1afeedd63269306acbe4613f69) · [compare v1.215.1...v1.215.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.215.1...v1.215.2)
 
@@ -6786,11 +5636,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 910 releases ([`6e970e8`](https://github.com/JLRoper/agent-worktree-gui/commit/6e970e816e2ea911a9f20c2e03c3d1837aba2463))
 
-### Other
-
-- chore: 1.215.2 - the version this landing carries ([`8c5c45a`](https://github.com/JLRoper/agent-worktree-gui/commit/8c5c45a5b28bba1afeedd63269306acbe4613f69))
-
-## v1.215.1 — 2026-12-03 · 4 commits
+## v1.215.1 — 2026-12-03 · 3 commits
 
 [`4d81342`](https://github.com/JLRoper/agent-worktree-gui/commit/4d81342734f8ea98bcaa3120545a35e136e81e2b) · [compare v1.215.0...v1.215.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.215.0...v1.215.1)
 
@@ -6803,11 +5649,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: name the popup frame fixtures relatively, not by a drive-letter path ([`5125ba7`](https://github.com/JLRoper/agent-worktree-gui/commit/5125ba726b7a9baaca8eb5dfdd312357ce2254fc))
 - docs: render the changelog - 909 releases ([`7aaafdf`](https://github.com/JLRoper/agent-worktree-gui/commit/7aaafdfe4f4a893fa08d5671a98160f0eee32ba7))
 
-### Other
-
-- chore: 1.215.1 - the version this landing carries ([`4d81342`](https://github.com/JLRoper/agent-worktree-gui/commit/4d81342734f8ea98bcaa3120545a35e136e81e2b))
-
-## v1.215.0 — 2026-12-02 · 3 commits
+## v1.215.0 — 2026-12-02 · 2 commits
 
 [`d4100d5`](https://github.com/JLRoper/agent-worktree-gui/commit/d4100d53e4158efad4e0e0be0424d1d2cb3d461e) · [compare v1.214.5...v1.215.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.214.5...v1.215.0)
 
@@ -6819,11 +5661,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 908 releases ([`8767e47`](https://github.com/JLRoper/agent-worktree-gui/commit/8767e471ec66fb82892b5670bec4b8ebff8505ad))
 
-### Other
-
-- chore: 1.215.0 - the version this landing carries ([`d4100d5`](https://github.com/JLRoper/agent-worktree-gui/commit/d4100d53e4158efad4e0e0be0424d1d2cb3d461e))
-
-## v1.214.5 — 2026-12-02 · 4 commits
+## v1.214.5 — 2026-12-02 · 3 commits
 
 [`5c3a3fe`](https://github.com/JLRoper/agent-worktree-gui/commit/5c3a3fe4703398a91728dc26cc3bfac0b11c37d7) · [compare v1.214.3...v1.214.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.214.3...v1.214.5)
 
@@ -6836,11 +5674,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 907 releases ([`30a3da8`](https://github.com/JLRoper/agent-worktree-gui/commit/30a3da880910066ba60bba8a2ec602bf943024bc))
 - test: build the TODO scope fixture paths without a drive-letter literal ([`d3b8abf`](https://github.com/JLRoper/agent-worktree-gui/commit/d3b8abf8b66a00c32c0b34e169ce4681fbc6d808))
 
-### Other
-
-- chore: 1.214.5 - the version this landing carries ([`5c3a3fe`](https://github.com/JLRoper/agent-worktree-gui/commit/5c3a3fe4703398a91728dc26cc3bfac0b11c37d7))
-
-## v1.214.3 — 2026-12-02 · 4 commits
+## v1.214.3 — 2026-12-02 · 3 commits
 
 [`df9eac0`](https://github.com/JLRoper/agent-worktree-gui/commit/df9eac026f30464491d071910500a1e90656242e) · [compare v1.214.2...v1.214.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.214.2...v1.214.3)
 
@@ -6853,11 +5687,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 906 releases ([`486235d`](https://github.com/JLRoper/agent-worktree-gui/commit/486235d3c7216405ad9d6f0ee3e7d880d05f2dac))
 - test: keep the report tree-name fixtures off drive-letter paths ([`9dd5b7a`](https://github.com/JLRoper/agent-worktree-gui/commit/9dd5b7ae091bc77843f1961dff4328a18ef9da3e))
 
-### Other
-
-- chore: 1.214.3 - the version this landing carries ([`df9eac0`](https://github.com/JLRoper/agent-worktree-gui/commit/df9eac026f30464491d071910500a1e90656242e))
-
-## v1.214.2 — 2026-12-02 · 3 commits
+## v1.214.2 — 2026-12-02 · 2 commits
 
 [`bae366d`](https://github.com/JLRoper/agent-worktree-gui/commit/bae366da54127bc3d1940a36e66a5e269cb84414) · [compare v1.214.0...v1.214.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.214.0...v1.214.2)
 
@@ -6869,11 +5699,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 905 releases ([`16e9315`](https://github.com/JLRoper/agent-worktree-gui/commit/16e93157a8738d2d3129c0ad2e1acda968cdf4c4))
 
-### Other
-
-- chore: 1.214.2 - the version this landing carries ([`bae366d`](https://github.com/JLRoper/agent-worktree-gui/commit/bae366da54127bc3d1940a36e66a5e269cb84414))
-
-## v1.214.0 — 2026-12-02 · 4 commits
+## v1.214.0 — 2026-12-02 · 3 commits
 
 [`1a35151`](https://github.com/JLRoper/agent-worktree-gui/commit/1a35151e0f948bd5985cfbc19f524169049b7a01) · [compare v1.213.0...v1.214.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.213.0...v1.214.0)
 
@@ -6886,11 +5712,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: keep the card-deliverables fixtures off drive-letter paths ([`a37ccab`](https://github.com/JLRoper/agent-worktree-gui/commit/a37ccabc1dc0e5ff5a1ea3d58aef011c8acca2bc))
 - docs: render the changelog - 904 releases ([`46a5191`](https://github.com/JLRoper/agent-worktree-gui/commit/46a51916a16626c9daaf33781d0c39c9c638536c))
 
-### Other
-
-- chore: 1.214.0 - the version this landing carries ([`1a35151`](https://github.com/JLRoper/agent-worktree-gui/commit/1a35151e0f948bd5985cfbc19f524169049b7a01))
-
-## v1.213.0 — 2026-12-02 · 3 commits
+## v1.213.0 — 2026-12-02 · 2 commits
 
 [`94dfdfe`](https://github.com/JLRoper/agent-worktree-gui/commit/94dfdfe60474f76f6f253bba862174c970a0411e) · [compare v1.212.0...v1.213.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.212.0...v1.213.0)
 
@@ -6901,10 +5723,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 903 releases ([`562eaf0`](https://github.com/JLRoper/agent-worktree-gui/commit/562eaf0867c2ad2888afd12bc8ae9cd308ebd9c3))
-
-### Other
-
-- chore: 1.213.0 - the version this landing carries ([`94dfdfe`](https://github.com/JLRoper/agent-worktree-gui/commit/94dfdfe60474f76f6f253bba862174c970a0411e))
 
 ## v1.212.0 — 2026-12-02 · 4 commits
 
@@ -6923,7 +5741,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - A board-wide Links tab on one links registry (KEY-741984) (#1076) ([`690fdc9`](https://github.com/JLRoper/agent-worktree-gui/commit/690fdc980fd465fb1aac0f664651dd830008b021))
 
-## v1.211.1 — 2026-12-02 · 3 commits
+## v1.211.1 — 2026-12-02 · 2 commits
 
 [`d4828ac`](https://github.com/JLRoper/agent-worktree-gui/commit/d4828acdb33352bcf224ab8ce9955a49074437a0) · [compare v1.211.0...v1.211.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.211.0...v1.211.1)
 
@@ -6935,11 +5753,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 901 releases ([`a907113`](https://github.com/JLRoper/agent-worktree-gui/commit/a9071139627e0862542c79b740e984bf046db206))
 
-### Other
-
-- chore: 1.211.1 - the version this landing carries ([`d4828ac`](https://github.com/JLRoper/agent-worktree-gui/commit/d4828acdb33352bcf224ab8ce9955a49074437a0))
-
-## v1.211.0 — 2026-12-02 · 3 commits
+## v1.211.0 — 2026-12-02 · 2 commits
 
 [`9eb4ea0`](https://github.com/JLRoper/agent-worktree-gui/commit/9eb4ea0ecdd671d2b8ca6942b35bdf4e573ef3d0) · [compare v1.210.6...v1.211.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.6...v1.211.0)
 
@@ -6950,10 +5764,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 900 releases ([`b77ff6f`](https://github.com/JLRoper/agent-worktree-gui/commit/b77ff6fdc8eec4f2adcc1cdd3c21f1b523bb4f74))
-
-### Other
-
-- chore: 1.211.0 - the version this landing carries ([`9eb4ea0`](https://github.com/JLRoper/agent-worktree-gui/commit/9eb4ea0ecdd671d2b8ca6942b35bdf4e573ef3d0))
 
 ## v1.210.6 — 2026-12-02 · 2 commits
 
@@ -6979,7 +5789,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Refuse a bump to a number another release already holds (#1072) ([`4e2b22b`](https://github.com/JLRoper/agent-worktree-gui/commit/4e2b22b9e09f516294bff30bf479172fd153e88a))
 
-## v1.210.4 — 2026-12-02 · 3 commits
+## v1.210.4 — 2026-12-02 · 2 commits
 
 [`67009a7`](https://github.com/JLRoper/agent-worktree-gui/commit/67009a78c374523028d3f8794fe73f7458850cb7) · [compare v1.210.3...v1.210.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.3...v1.210.4)
 
@@ -6990,9 +5800,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - clarify: draw a settled turn's open question as a closed card ([`94c4f27`](https://github.com/JLRoper/agent-worktree-gui/commit/94c4f27b9b47187922aefd4443e1b5e9e4dad5d2))
-- chore: 1.210.4 - the version this landing carries ([`67009a7`](https://github.com/JLRoper/agent-worktree-gui/commit/67009a78c374523028d3f8794fe73f7458850cb7))
 
-## v1.210.3 — 2026-12-02 · 4 commits
+## v1.210.3 — 2026-12-02 · 3 commits
 
 [`8ce356c`](https://github.com/JLRoper/agent-worktree-gui/commit/8ce356c8055015e457b1ec8b483f741d657e1524) · [compare v1.210.2...v1.210.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.2...v1.210.3)
 
@@ -7004,9 +5813,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - replay guard: resolve a SPAWN IN's bare worktree name before judging it ([`cc11a4b`](https://github.com/JLRoper/agent-worktree-gui/commit/cc11a4b852f4f775d947412e6ac391693aa90250))
 - queue rows: a research row cut at the root closes on its own note ([`6384424`](https://github.com/JLRoper/agent-worktree-gui/commit/6384424f82692bce8529c17b7af8c8cc22de18a1))
-- chore: 1.210.3 - the version this landing carries ([`8ce356c`](https://github.com/JLRoper/agent-worktree-gui/commit/8ce356c8055015e457b1ec8b483f741d657e1524))
 
-## v1.210.2 — 2026-12-02 · 4 commits
+## v1.210.2 — 2026-12-02 · 3 commits
 
 [`f499a26`](https://github.com/JLRoper/agent-worktree-gui/commit/f499a264d035bd6973ccb17a9cb6cbbcad711e5b) · [compare v1.210.1...v1.210.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.1...v1.210.2)
 
@@ -7018,9 +5826,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - a worker's question is stored and drawn bounded, and a cut one says so ([`e5225c0`](https://github.com/JLRoper/agent-worktree-gui/commit/e5225c0e13301da436876cb33f3367eef325d91b))
-- chore: 1.210.2 - the version this landing carries ([`f499a26`](https://github.com/JLRoper/agent-worktree-gui/commit/f499a264d035bd6973ccb17a9cb6cbbcad711e5b))
 
-## v1.210.1 — 2026-12-02 · 5 commits
+## v1.210.1 — 2026-12-02 · 4 commits
 
 [`6241718`](https://github.com/JLRoper/agent-worktree-gui/commit/6241718eb4f4a60a050372382638c2d3391a4d40) · [compare v1.210.0...v1.210.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.210.0...v1.210.1)
 
@@ -7033,9 +5840,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - queue rows: a research child closes in its parent by content ([`39a7e9a`](https://github.com/JLRoper/agent-worktree-gui/commit/39a7e9a9a220769f36b86ba2d522d98a09f67361))
-- chore: 1.210.1 - the version this landing carries ([`6241718`](https://github.com/JLRoper/agent-worktree-gui/commit/6241718eb4f4a60a050372382638c2d3391a4d40))
 
-## v1.210.0 — 2026-12-02 · 3 commits
+## v1.210.0 — 2026-12-02 · 2 commits
 
 [`f3b94e5`](https://github.com/JLRoper/agent-worktree-gui/commit/f3b94e56b8ef909cdd381bc4ff17688703babebb) · [compare v1.209.5...v1.210.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.5...v1.210.0)
 
@@ -7046,9 +5852,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - queue rows: children, READY, and the closing rules ([`df85c82`](https://github.com/JLRoper/agent-worktree-gui/commit/df85c82dbd34eb31b233329c45bd2e2fc51a3451))
-- chore: 1.210.0 - the version this landing carries ([`f3b94e5`](https://github.com/JLRoper/agent-worktree-gui/commit/f3b94e56b8ef909cdd381bc4ff17688703babebb))
 
-## v1.209.5 — 2026-12-02 · 3 commits
+## v1.209.5 — 2026-12-02 · 2 commits
 
 [`bbd4958`](https://github.com/JLRoper/agent-worktree-gui/commit/bbd4958acfaf2011e16be574c7eb386450e68d30) · [compare v1.209.4...v1.209.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.4...v1.209.5)
 
@@ -7059,9 +5864,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - the lift press answers on a pre-lifted tree, and a pre-lift is not a grant ([`d897e26`](https://github.com/JLRoper/agent-worktree-gui/commit/d897e26422be8c31bfcbe790f7abde818d8fcb4b))
-- chore: 1.209.5 - the version this landing carries ([`bbd4958`](https://github.com/JLRoper/agent-worktree-gui/commit/bbd4958acfaf2011e16be574c7eb386450e68d30))
 
-## v1.209.4 — 2026-12-01 · 7 commits
+## v1.209.4 — 2026-12-01 · 6 commits
 
 [`bcea76c`](https://github.com/JLRoper/agent-worktree-gui/commit/bcea76c721d684d2c70f0a92fc90296b24395d05) · [compare v1.209.3...v1.209.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.3...v1.209.4)
 
@@ -7076,9 +5880,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - the page gate proves the base: 106 checks, no stale bar assertions ([`8b5892c`](https://github.com/JLRoper/agent-worktree-gui/commit/8b5892c00947b01ddc81dfff6963942c123a2897))
 - re-pin the css split for the base class rename ([`599e05e`](https://github.com/JLRoper/agent-worktree-gui/commit/599e05eb1e23d78cff8143ce39dea202e11da2be))
 - Report a cut refused by policy as a refusal, not a worktree fault ([`8ca0c35`](https://github.com/JLRoper/agent-worktree-gui/commit/8ca0c35e8cdda9ec21397ee4bc51e70af5b20cb9))
-- chore: 1.209.4 - the version this landing carries ([`bcea76c`](https://github.com/JLRoper/agent-worktree-gui/commit/bcea76c721d684d2c70f0a92fc90296b24395d05))
 
-## v1.209.3 — 2026-12-01 · 3 commits
+## v1.209.3 — 2026-12-01 · 2 commits
 
 [`5f55a90`](https://github.com/JLRoper/agent-worktree-gui/commit/5f55a90e58d8faebbabd2559e2c6f65203074182) · [compare v1.209.2...v1.209.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.2...v1.209.3)
 
@@ -7089,9 +5892,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - State a KIND in every cutting brief fixture, so the brief tests measure the brief ([`684963d`](https://github.com/JLRoper/agent-worktree-gui/commit/684963ddc2eb38a905a6258ad6fdba416cbdaf62))
-- chore: 1.209.3 - the version this landing carries ([`5f55a90`](https://github.com/JLRoper/agent-worktree-gui/commit/5f55a90e58d8faebbabd2559e2c6f65203074182))
 
-## v1.209.2 — 2026-12-01 · 5 commits
+## v1.209.2 — 2026-12-01 · 4 commits
 
 [`8025924`](https://github.com/JLRoper/agent-worktree-gui/commit/8025924c614a34577fe2319b3d98a6dd8fce35b4) · [compare v1.209.1...v1.209.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.1...v1.209.2)
 
@@ -7105,11 +5907,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - tests: the note marker, and the three refusals that stay ([`b19da04`](https://github.com/JLRoper/agent-worktree-gui/commit/b19da04ff2d5564649528dc3cb0e9086857490fa))
 - docs: a turnover landing runs ON the container ([`faaf5e0`](https://github.com/JLRoper/agent-worktree-gui/commit/faaf5e096f79220c42fff0596d521bc04898e664))
 
-### Other
-
-- chore: 1.209.2 - the version this landing carries ([`8025924`](https://github.com/JLRoper/agent-worktree-gui/commit/8025924c614a34577fe2319b3d98a6dd8fce35b4))
-
-## v1.209.1 — 2026-12-01 · 7 commits
+## v1.209.1 — 2026-12-01 · 6 commits
 
 [`1ef5b01`](https://github.com/JLRoper/agent-worktree-gui/commit/1ef5b019845ef2b04de9518f42157b062359db5d) · [compare v1.209.0...v1.209.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.209.0...v1.209.1)
 
@@ -7124,16 +5922,14 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - queue: the review wait reads as a wait, and the sweep proves the landed.js read ([`7ce6793`](https://github.com/JLRoper/agent-worktree-gui/commit/7ce679376e54cf75abf13563f486357f194f083a))
 - chore(version-tags): pin the four off-main tags by name, and record the gate it leaves ([`9876746`](https://github.com/JLRoper/agent-worktree-gui/commit/987674688c4efcad847e0d3e6601fe053f67b2a1))
-- chore: 1.209.1 - the version this landing carries ([`1ef5b01`](https://github.com/JLRoper/agent-worktree-gui/commit/1ef5b019845ef2b04de9518f42157b062359db5d))
 
-## v1.209.0 — 2026-12-01 · 2 commits
+## v1.209.0 — 2026-12-01 · 1 commit
 
 [`dc2f367`](https://github.com/JLRoper/agent-worktree-gui/commit/dc2f367062db5ef74ade0f72e55813a2bb6ee877) · [compare v1.208.0...v1.209.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.208.0...v1.209.0)
 
 ### Other
 
 - review rows: a review brief is research, and its row waits on the reviewed PR ([`5a4da1c`](https://github.com/JLRoper/agent-worktree-gui/commit/5a4da1c6a446f561fff51c4b0dfc75a832363692))
-- chore: 1.209.0 - the version this landing carries ([`dc2f367`](https://github.com/JLRoper/agent-worktree-gui/commit/dc2f367062db5ef74ade0f72e55813a2bb6ee877))
 
 ## v1.208.0 — 2026-12-01 · 1 commit
 
@@ -7155,7 +5951,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - remove the tree pipeline rung: a pipeline is a task's stage sequence ([`b602f3e`](https://github.com/JLRoper/agent-worktree-gui/commit/b602f3ec8af80446484b4e92ba1c167692d53c28))
 
-## v1.206.0 — 2026-12-01 · 3 commits
+## v1.206.0 — 2026-12-01 · 2 commits
 
 [`adbdba1`](https://github.com/JLRoper/agent-worktree-gui/commit/adbdba17b90ea868c5cd362c8e0e75fcbd1379c2) · [compare v1.205.2...v1.206.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.205.2...v1.206.0)
 
@@ -7167,11 +5963,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 884 releases ([`48878d1`](https://github.com/JLRoper/agent-worktree-gui/commit/48878d152fea07fa3c81be214e9499cd6b9846f2))
 
-### Other
-
-- chore: 1.206.0 - the version this landing carries ([`adbdba1`](https://github.com/JLRoper/agent-worktree-gui/commit/adbdba17b90ea868c5cd362c8e0e75fcbd1379c2))
-
-## v1.205.2 — 2026-12-01 · 6 commits
+## v1.205.2 — 2026-12-01 · 5 commits
 
 [`5dc6cf3`](https://github.com/JLRoper/agent-worktree-gui/commit/5dc6cf369437cc48648044f2b32a321d9c5a5380) · [compare v1.205.1...v1.205.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.205.1...v1.205.2)
 
@@ -7186,11 +5978,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 883 releases ([`ae11512`](https://github.com/JLRoper/agent-worktree-gui/commit/ae115128d943ea8590fb34ae4b1010b955563a57))
 - docs: row 906's evidence page - three findings, the counts, and what was not done ([`31c6a1e`](https://github.com/JLRoper/agent-worktree-gui/commit/31c6a1e552ffd091d2478abe8223906f24de39a2))
 
-### Other
-
-- chore: 1.205.2 - the version this landing carries ([`5dc6cf3`](https://github.com/JLRoper/agent-worktree-gui/commit/5dc6cf369437cc48648044f2b32a321d9c5a5380))
-
-## v1.205.1 — 2026-12-01 · 4 commits
+## v1.205.1 — 2026-12-01 · 3 commits
 
 [`d676c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/d676c5b9ec125d6bb7e8f630a05c77435843c53b) · [compare v1.205.0...v1.205.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.205.0...v1.205.1)
 
@@ -7202,7 +5990,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Let the queue add take a pipeline and a stage in one act ([`59f988b`](https://github.com/JLRoper/agent-worktree-gui/commit/59f988bf17d86e491016dff616ef0f9bf782f7f6))
 - tools: allowlist the frozen queue-add-stage record's own transcript path ([`192ca3b`](https://github.com/JLRoper/agent-worktree-gui/commit/192ca3b1b673931e63194dfc02a5cef42c1695b0))
-- chore: 1.205.1 - the version this landing carries ([`d676c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/d676c5b9ec125d6bb7e8f630a05c77435843c53b))
 
 ## v1.205.0 — 2026-12-01 · 2 commits
 
@@ -7228,7 +6015,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - worktree layers: one cut receipt, a lane refusal before the tree, three trees per branch, the census, and rule 4 keeping the child tree (#1052) ([`945df54`](https://github.com/JLRoper/agent-worktree-gui/commit/945df54bb25ecfabfd8267ca27f35a728c97a513))
 
-## v1.204.1 — 2026-11-30 · 3 commits
+## v1.204.1 — 2026-11-30 · 2 commits
 
 [`c631715`](https://github.com/JLRoper/agent-worktree-gui/commit/c6317152df9f87b8d59c8a6957dcc87911d6f867) · [compare v1.204.0...v1.204.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.204.0...v1.204.1)
 
@@ -7239,10 +6026,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 879 releases ([`95755fc`](https://github.com/JLRoper/agent-worktree-gui/commit/95755fcb77789716b43bfc5a7b847064822128c7))
-
-### Other
-
-- chore: 1.204.1 - the version this landing carries ([`c631715`](https://github.com/JLRoper/agent-worktree-gui/commit/c6317152df9f87b8d59c8a6957dcc87911d6f867))
 
 ## v1.204.0 — 2026-11-30 · 2 commits
 
@@ -7256,7 +6039,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 878 releases ([`ca5138a`](https://github.com/JLRoper/agent-worktree-gui/commit/ca5138abd405a927cd3ee8cb182cd1bfd2945889))
 
-## v1.203.44 — 2026-11-30 · 5 commits
+## v1.203.44 — 2026-11-30 · 4 commits
 
 [`adc293a`](https://github.com/JLRoper/agent-worktree-gui/commit/adc293a10357095dd4e3fa8c8c3d4c200a1cac23) · [compare v1.203.43...v1.203.44](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.43...v1.203.44)
 
@@ -7269,10 +6052,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 877 releases ([`058229b`](https://github.com/JLRoper/agent-worktree-gui/commit/058229bead5efa5aed82b52f2f4182eb092bab27))
 - test(worktrees): pin the five rules that make stacked layers impossible ([`b8401ed`](https://github.com/JLRoper/agent-worktree-gui/commit/b8401ed009d6679d097a4b4fb95b79f9c29c2a66))
-
-### Other
-
-- chore: 1.203.44 - the version this landing carries ([`adc293a`](https://github.com/JLRoper/agent-worktree-gui/commit/adc293a10357095dd4e3fa8c8c3d4c200a1cac23))
 
 ## v1.203.43 — 2026-11-30 · 2 commits
 
@@ -7373,7 +6152,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 868 releases ([`39e082b`](https://github.com/JLRoper/agent-worktree-gui/commit/39e082bccdf61499b93ef03a86d84e52331feb1c))
 
-## v1.203.33 — 2026-11-30 · 3 commits
+## v1.203.33 — 2026-11-30 · 2 commits
 
 [`5be83d0`](https://github.com/JLRoper/agent-worktree-gui/commit/5be83d0d77b75fa86175c4ce42d5b30d0d8332a1) · [compare v1.203.32...v1.203.33](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.32...v1.203.33)
 
@@ -7381,10 +6160,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix(test): the push hook runs under Git's own shell ([`7beaeff`](https://github.com/JLRoper/agent-worktree-gui/commit/7beaeff315abba54b3644b1638661ceb412f4024))
 - fix(test): forget the scan cache when the base moves in the fixture ([`4c5ed3f`](https://github.com/JLRoper/agent-worktree-gui/commit/4c5ed3f17cf55f649174792a83df34c120480204))
-
-### Other
-
-- chore: 1.203.33 - the version this landing carries ([`5be83d0`](https://github.com/JLRoper/agent-worktree-gui/commit/5be83d0d77b75fa86175c4ce42d5b30d0d8332a1))
 
 ## v1.203.32 — 2026-11-30 · 1 commit
 
@@ -7420,7 +6195,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 863 releases ([`ca87160`](https://github.com/JLRoper/agent-worktree-gui/commit/ca8716051a49316149ab9afc31b2bd6a75152b1e))
 - test(board): one named stub table, every chip refresher named by the page, and the shipped landing chip driven (1.203.24) (#1033) ([`bdf35ca`](https://github.com/JLRoper/agent-worktree-gui/commit/bdf35cae0a9c4b691d9547a22df659c8f7f5b2b3))
 
-## v1.203.28 — 2026-11-30 · 3 commits
+## v1.203.28 — 2026-11-30 · 2 commits
 
 [`8dea1c3`](https://github.com/JLRoper/agent-worktree-gui/commit/8dea1c3caebe7177212c533563b34539d3d52fd2) · [compare v1.203.26...v1.203.28](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.26...v1.203.28)
 
@@ -7431,10 +6206,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 862 releases ([`7368e93`](https://github.com/JLRoper/agent-worktree-gui/commit/7368e931a728dfcfaf8db2454bbe3400d2a2c618))
-
-### Other
-
-- chore: 1.203.28 - the version this landing carries ([`8dea1c3`](https://github.com/JLRoper/agent-worktree-gui/commit/8dea1c3caebe7177212c533563b34539d3d52fd2))
 
 ## v1.203.26 — 2026-11-30 · 2 commits
 
@@ -7448,7 +6219,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 861 releases ([`438042f`](https://github.com/JLRoper/agent-worktree-gui/commit/438042f576f479dc032b5d759ee723fe97ec6cd2))
 
-## v1.203.25 — 2026-11-30 · 3 commits
+## v1.203.25 — 2026-11-30 · 2 commits
 
 [`a97b6ee`](https://github.com/JLRoper/agent-worktree-gui/commit/a97b6ee57733c748ae6d33f20bc6de9626ae5bab) · [compare v1.203.23...v1.203.25](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.23...v1.203.25)
 
@@ -7460,11 +6231,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 860 releases ([`b887dd4`](https://github.com/JLRoper/agent-worktree-gui/commit/b887dd49297dbaf8f95ebd65b7deb30f84cb86a6))
 
-### Other
-
-- chore: 1.203.25 - the version this landing carries ([`a97b6ee`](https://github.com/JLRoper/agent-worktree-gui/commit/a97b6ee57733c748ae6d33f20bc6de9626ae5bab))
-
-## v1.203.23 — 2026-11-30 · 3 commits
+## v1.203.23 — 2026-11-30 · 2 commits
 
 [`df94c94`](https://github.com/JLRoper/agent-worktree-gui/commit/df94c942cb488b168b3939b48d4ef9efa36c0ee4) · [compare v1.203.22...v1.203.23](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.22...v1.203.23)
 
@@ -7476,11 +6243,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 859 releases ([`e8e86d7`](https://github.com/JLRoper/agent-worktree-gui/commit/e8e86d70c21989011aaf9f1254e787ecc8b836f5))
 
-### Other
-
-- chore: 1.203.23 - the version this landing carries ([`df94c94`](https://github.com/JLRoper/agent-worktree-gui/commit/df94c942cb488b168b3939b48d4ef9efa36c0ee4))
-
-## v1.203.22 — 2026-11-30 · 3 commits
+## v1.203.22 — 2026-11-30 · 2 commits
 
 [`98c23ca`](https://github.com/JLRoper/agent-worktree-gui/commit/98c23caeb140f5f4b52a28188d91f0bc707f9843) · [compare v1.203.21...v1.203.22](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.21...v1.203.22)
 
@@ -7491,10 +6254,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 858 releases ([`0b800d4`](https://github.com/JLRoper/agent-worktree-gui/commit/0b800d449c299358552fe7082f1fdf049ea3e46c))
-
-### Other
-
-- chore: 1.203.22 - the version this landing carries ([`98c23ca`](https://github.com/JLRoper/agent-worktree-gui/commit/98c23caeb140f5f4b52a28188d91f0bc707f9843))
 
 ## v1.203.21 — 2026-11-30 · 2 commits
 
@@ -7520,7 +6279,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 856 releases ([`004cfae`](https://github.com/JLRoper/agent-worktree-gui/commit/004cfae6d993c86376c5faad48b65f0c0105d5ad))
 
-## v1.203.18 — 2026-11-29 · 3 commits
+## v1.203.18 — 2026-11-29 · 2 commits
 
 [`6dc814f`](https://github.com/JLRoper/agent-worktree-gui/commit/6dc814f635f3d43ff23aa2831a8d2102251813b5) · [compare v1.203.16...v1.203.18](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.16...v1.203.18)
 
@@ -7532,11 +6291,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 855 releases ([`9f81844`](https://github.com/JLRoper/agent-worktree-gui/commit/9f8184406a3110289ff073756f94c3e45b3ae11f))
 
-### Other
-
-- chore: 1.203.18 - the version this landing carries ([`6dc814f`](https://github.com/JLRoper/agent-worktree-gui/commit/6dc814f635f3d43ff23aa2831a8d2102251813b5))
-
-## v1.203.16 — 2026-11-29 · 3 commits
+## v1.203.16 — 2026-11-29 · 2 commits
 
 [`2a1fd8e`](https://github.com/JLRoper/agent-worktree-gui/commit/2a1fd8e25e9798959a7a52a7dac208505ed999fc) · [compare v1.203.15...v1.203.16](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.15...v1.203.16)
 
@@ -7547,10 +6302,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 854 releases ([`61e6f24`](https://github.com/JLRoper/agent-worktree-gui/commit/61e6f242726bfdf4b5dd63e04d22efd2df5e2ee3))
-
-### Other
-
-- chore: 1.203.16 - the version this landing carries ([`2a1fd8e`](https://github.com/JLRoper/agent-worktree-gui/commit/2a1fd8e25e9798959a7a52a7dac208505ed999fc))
 
 ## v1.203.15 — 2026-11-29 · 2 commits
 
@@ -7564,7 +6315,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 853 releases ([`971a4a1`](https://github.com/JLRoper/agent-worktree-gui/commit/971a4a192fe0d1840887244d5bacc48c42c59784))
 
-## v1.203.14 — 2026-11-29 · 3 commits
+## v1.203.14 — 2026-11-29 · 2 commits
 
 [`534223f`](https://github.com/JLRoper/agent-worktree-gui/commit/534223f2afc60bcf541f2760cd4432a7a10e8a08) · [compare v1.203.12...v1.203.14](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.12...v1.203.14)
 
@@ -7575,10 +6326,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 852 releases ([`29631c3`](https://github.com/JLRoper/agent-worktree-gui/commit/29631c3eb4710d884b01f6268d61883a67021456))
-
-### Other
-
-- chore: 1.203.14 - the version this landing carries ([`534223f`](https://github.com/JLRoper/agent-worktree-gui/commit/534223f2afc60bcf541f2760cd4432a7a10e8a08))
 
 ## v1.203.12 — 2026-11-29 · 2 commits
 
@@ -7592,7 +6339,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 851 releases ([`df3e63e`](https://github.com/JLRoper/agent-worktree-gui/commit/df3e63e7be08544be04231a7bbd582f6f049df07))
 
-## v1.203.11 — 2026-11-29 · 4 commits
+## v1.203.11 — 2026-11-29 · 3 commits
 
 [`5099870`](https://github.com/JLRoper/agent-worktree-gui/commit/5099870ede16d81ca1ae98396c919448643621d5) · [compare v1.203.8...v1.203.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.8...v1.203.11)
 
@@ -7607,7 +6354,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Landing privilege per project: PR-only by default, self-merge where the repo is ours (#1021) ([`2a06351`](https://github.com/JLRoper/agent-worktree-gui/commit/2a06351802967fbde49220f26175076a4e85d8f8))
-- chore: 1.203.11 - the version this landing carries ([`5099870`](https://github.com/JLRoper/agent-worktree-gui/commit/5099870ede16d81ca1ae98396c919448643621d5))
 
 ## v1.203.8 — 2026-11-29 · 2 commits
 
@@ -7658,7 +6404,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - An ephemeral run deletes its own session at the gateway when it settles (#1017) ([`d1a223d`](https://github.com/JLRoper/agent-worktree-gui/commit/d1a223d69d8f7b10776cb5ceb0f41ed7e4c51826))
 
-## v1.203.3 — 2026-11-29 · 4 commits
+## v1.203.3 — 2026-11-29 · 3 commits
 
 [`1294385`](https://github.com/JLRoper/agent-worktree-gui/commit/1294385ad0d513848778618367c3673ce95ba709) · [compare v1.203.2...v1.203.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.2...v1.203.3)
 
@@ -7671,11 +6417,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 845 releases ([`bd31e19`](https://github.com/JLRoper/agent-worktree-gui/commit/bd31e1950a0c4ad111fb62cf0ae6730f8a5f1d4f))
 
-### Other
-
-- chore: 1.203.3 - the version this landing carries ([`1294385`](https://github.com/JLRoper/agent-worktree-gui/commit/1294385ad0d513848778618367c3673ce95ba709))
-
-## v1.203.2 — 2026-11-29 · 3 commits
+## v1.203.2 — 2026-11-29 · 2 commits
 
 [`420b5c6`](https://github.com/JLRoper/agent-worktree-gui/commit/420b5c65f9aa1e2d51fc2d2a0e98b67753b4b291) · [compare v1.203.1...v1.203.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.1...v1.203.2)
 
@@ -7686,9 +6428,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Land a row with one command: fetch, pick, bump, tag, push, PR, land:pr, read-back ([`2b515cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2b515cd7f18463bbc03879bd2aa2dfc02a166b6f))
-- chore: 1.203.2 - the version this landing carries ([`420b5c6`](https://github.com/JLRoper/agent-worktree-gui/commit/420b5c65f9aa1e2d51fc2d2a0e98b67753b4b291))
 
-## v1.203.1 — 2026-11-29 · 5 commits
+## v1.203.1 — 2026-11-29 · 4 commits
 
 [`23f5450`](https://github.com/JLRoper/agent-worktree-gui/commit/23f54509c09fad04bd46506915b55ec7e68b4c1f) · [compare v1.203.0...v1.203.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.203.0...v1.203.1)
 
@@ -7704,9 +6445,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - A refused push is not a push: only a clean completion sets pushedAt ([`b38fb77`](https://github.com/JLRoper/agent-worktree-gui/commit/b38fb774bdb8fb2e177405901f48e4643a1c578f))
 - Say what the code does: pushedAt is set on a clean completion, not at the start ([`e56dbd3`](https://github.com/JLRoper/agent-worktree-gui/commit/e56dbd32e33f4ff2c865f9e42b8454ebafd92b56))
-- chore: 1.203.1 - the version this landing carries ([`23f5450`](https://github.com/JLRoper/agent-worktree-gui/commit/23f54509c09fad04bd46506915b55ec7e68b4c1f))
 
-## v1.203.0 — 2026-11-29 · 3 commits
+## v1.203.0 — 2026-11-29 · 2 commits
 
 [`836bc79`](https://github.com/JLRoper/agent-worktree-gui/commit/836bc797d84d0e8cc262af8217ca2d6a5eff1092) · [compare v1.202.26...v1.203.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.26...v1.203.0)
 
@@ -7717,7 +6457,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - A landing is time-boxed at 15 minutes: the watchdog flags an un-pushed landing and names land:one ([`ca7573b`](https://github.com/JLRoper/agent-worktree-gui/commit/ca7573b96bffb355779fcfa016f8d2fa023e30f6))
-- chore: 1.203.0 - the version this landing carries ([`836bc79`](https://github.com/JLRoper/agent-worktree-gui/commit/836bc797d84d0e8cc262af8217ca2d6a5eff1092))
 
 ## v1.202.26 — 2026-11-29 · 2 commits
 
@@ -7731,7 +6470,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - wtgui/row 768 s gate work is finished on the 252c64 (#1012) ([`52c8004`](https://github.com/JLRoper/agent-worktree-gui/commit/52c80049a7a772393c521ae74b5f74637d72bc58))
 
-## v1.202.25 — 2026-11-29 · 4 commits
+## v1.202.25 — 2026-11-29 · 3 commits
 
 [`fdced07`](https://github.com/JLRoper/agent-worktree-gui/commit/fdced073d24b231a48df5a76f7939d46e3141ba3) · [compare v1.202.24...v1.202.25](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.24...v1.202.25)
 
@@ -7743,9 +6482,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Draw each thread line with its own run and state ([`4985d56`](https://github.com/JLRoper/agent-worktree-gui/commit/4985d56729a34b1d64c9ff1c11fc40e595b73299))
 - Pin the two-thread row on a fixture and a real page ([`a46537c`](https://github.com/JLRoper/agent-worktree-gui/commit/a46537c5e1c4c40214c5057f1b98b421632f9b5b))
-- chore: 1.202.25 - the version this landing carries ([`fdced07`](https://github.com/JLRoper/agent-worktree-gui/commit/fdced073d24b231a48df5a76f7939d46e3141ba3))
 
-## v1.202.24 — 2026-11-29 · 4 commits
+## v1.202.24 — 2026-11-29 · 3 commits
 
 [`bbe64b1`](https://github.com/JLRoper/agent-worktree-gui/commit/bbe64b1b787d9ee25cc0abde70c6d3781739e11b) · [compare v1.202.23...v1.202.24](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.23...v1.202.24)
 
@@ -7758,11 +6496,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 839 releases ([`9067d48`](https://github.com/JLRoper/agent-worktree-gui/commit/9067d4834beeeea7be0948946d000e91ebbe2c27))
 - docs(reports): the Worktrees groups' lift, measured and rendered ([`531eaed`](https://github.com/JLRoper/agent-worktree-gui/commit/531eaedc51826db4f2196c99536d12c29bd46293))
 
-### Other
-
-- chore: 1.202.24 - the version this landing carries ([`bbe64b1`](https://github.com/JLRoper/agent-worktree-gui/commit/bbe64b1b787d9ee25cc0abde70c6d3781739e11b))
-
-## v1.202.23 — 2026-11-29 · 9 commits
+## v1.202.23 — 2026-11-29 · 8 commits
 
 [`d35b389`](https://github.com/JLRoper/agent-worktree-gui/commit/d35b38974f83151cfb4b1012032a8f025f376444) · [compare v1.202.22...v1.202.23](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.22...v1.202.23)
 
@@ -7780,11 +6514,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(css): the links fold's wide-card row is a recorded edit, not a lost rule ([`06c542d`](https://github.com/JLRoper/agent-worktree-gui/commit/06c542d7b51d9d8083d253bc042a1ebbe24d69d5))
 - docs(reports): re-measure the block layer over #1004's pipeline sheet ([`55c680f`](https://github.com/JLRoper/agent-worktree-gui/commit/55c680fb2e2b1ac79ce7bc212db06b97204939b3))
 
-### Other
-
-- chore: 1.202.23 - the version this landing carries ([`d35b389`](https://github.com/JLRoper/agent-worktree-gui/commit/d35b38974f83151cfb4b1012032a8f025f376444))
-
-## v1.202.22 — 2026-11-29 · 3 commits
+## v1.202.22 — 2026-11-29 · 2 commits
 
 [`3a5dbae`](https://github.com/JLRoper/agent-worktree-gui/commit/3a5dbae58e7448f9c239d36330ec7ae003cab82a) · [compare v1.202.20...v1.202.22](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.20...v1.202.22)
 
@@ -7793,11 +6523,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 837 releases ([`35d291b`](https://github.com/JLRoper/agent-worktree-gui/commit/35d291b186c8d78546d550a70783c56ee76195fa))
 - test(assistant): bound the attachment-spawn turn and close its stub ([`37eaf67`](https://github.com/JLRoper/agent-worktree-gui/commit/37eaf67d743fffe0f606c1f55268e4c45ea7fa28))
 
-### Other
-
-- chore: 1.202.22 - the version this landing carries ([`3a5dbae`](https://github.com/JLRoper/agent-worktree-gui/commit/3a5dbae58e7448f9c239d36330ec7ae003cab82a))
-
-## v1.202.20 — 2026-11-29 · 3 commits
+## v1.202.20 — 2026-11-29 · 2 commits
 
 [`8bb982c`](https://github.com/JLRoper/agent-worktree-gui/commit/8bb982cecffc8f32b474d942bca647d5b3564667) · [compare v1.202.19...v1.202.20](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.19...v1.202.20)
 
@@ -7809,11 +6535,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 836 releases ([`e820c49`](https://github.com/JLRoper/agent-worktree-gui/commit/e820c491c0b9de234c0235f2a4059594ed524bb5))
 
-### Other
-
-- chore: 1.202.20 - the version this landing carries ([`8bb982c`](https://github.com/JLRoper/agent-worktree-gui/commit/8bb982cecffc8f32b474d942bca647d5b3564667))
-
-## v1.202.19 — 2026-11-29 · 3 commits
+## v1.202.19 — 2026-11-29 · 2 commits
 
 [`e9cb718`](https://github.com/JLRoper/agent-worktree-gui/commit/e9cb7189d1d9010bc62405125c900ee3b91c3fab) · [compare v1.202.18...v1.202.19](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.18...v1.202.19)
 
@@ -7825,11 +6547,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 835 releases ([`bd38ff1`](https://github.com/JLRoper/agent-worktree-gui/commit/bd38ff18a2ab092dc6ef41a9e12ab446abde3e69))
 
-### Other
-
-- chore: 1.202.19 - the version this landing carries ([`e9cb718`](https://github.com/JLRoper/agent-worktree-gui/commit/e9cb7189d1d9010bc62405125c900ee3b91c3fab))
-
-## v1.202.18 — 2026-11-29 · 3 commits
+## v1.202.18 — 2026-11-29 · 2 commits
 
 [`4d3c803`](https://github.com/JLRoper/agent-worktree-gui/commit/4d3c8037029e79ba6597f8a9a5d7d7cd85a1b5e4) · [compare v1.202.16...v1.202.18](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.16...v1.202.18)
 
@@ -7840,10 +6558,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 834 releases ([`f889d5c`](https://github.com/JLRoper/agent-worktree-gui/commit/f889d5cdd7b26d54d821f200d475839656392aed))
-
-### Other
-
-- chore: 1.202.18 - the version this landing carries ([`4d3c803`](https://github.com/JLRoper/agent-worktree-gui/commit/4d3c8037029e79ba6597f8a9a5d7d7cd85a1b5e4))
 
 ## v1.202.16 — 2026-11-29 · 2 commits
 
@@ -7857,7 +6571,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 833 releases ([`fa64b8e`](https://github.com/JLRoper/agent-worktree-gui/commit/fa64b8efa05643450e337ccb407f294fe78c8134))
 
-## v1.202.15 — 2026-11-29 · 3 commits
+## v1.202.15 — 2026-11-29 · 2 commits
 
 [`1d66163`](https://github.com/JLRoper/agent-worktree-gui/commit/1d66163dba91638cdb561c936c3af1f268d22a32) · [compare v1.202.14...v1.202.15](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.14...v1.202.15)
 
@@ -7865,10 +6579,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 832 releases ([`28d810c`](https://github.com/JLRoper/agent-worktree-gui/commit/28d810cf6ddaacae6738e9e7f6fe2b1d01fcd50c))
 - docs(reports): the TASK-749 two sentences are verified on main and its damaged tree is retired ([`956d597`](https://github.com/JLRoper/agent-worktree-gui/commit/956d5972be20b5ec3d01f2856acc6082443ad201))
-
-### Other
-
-- chore: 1.202.15 - the version this landing carries ([`1d66163`](https://github.com/JLRoper/agent-worktree-gui/commit/1d66163dba91638cdb561c936c3af1f268d22a32))
 
 ## v1.202.14 — 2026-11-29 · 2 commits
 
@@ -7879,17 +6589,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 831 releases ([`3108651`](https://github.com/JLRoper/agent-worktree-gui/commit/31086519f69109802c1109a2836a939ecbf73f49))
 - docs(reports): the batched gate's four times, each run alone (#1002) ([`36b9d53`](https://github.com/JLRoper/agent-worktree-gui/commit/36b9d53d606e296c6c83c37a1fe86a26d785dcd8))
 
-## v1.202.13 — 2026-11-29 · 2 commits
+## v1.202.13 — 2026-11-29 · 1 commit
 
 [`3563b9b`](https://github.com/JLRoper/agent-worktree-gui/commit/3563b9b6df1a3ed3854869fbc17668df864fd559) · [compare v1.202.12...v1.202.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.12...v1.202.13)
 
 ### Fixed
 
 - fix(test): reap a dead sandbox's own directory too ([`c1b1dc8`](https://github.com/JLRoper/agent-worktree-gui/commit/c1b1dc8213260879981f082f9ec2055243b1918d))
-
-### Other
-
-- chore: 1.202.13 - the version this landing carries ([`3563b9b`](https://github.com/JLRoper/agent-worktree-gui/commit/3563b9b6df1a3ed3854869fbc17668df864fd559))
 
 ## v1.202.12 — 2026-11-29 · 1 commit
 
@@ -7980,9 +6686,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix(charter): row 739 - one append writes one entry, so a capped charter stays saveable (#991) ([`bd8769b`](https://github.com/JLRoper/agent-worktree-gui/commit/bd8769b00698b3bb585b3e2994be2cc721c6aaf4))
 
-## v1.202.2 — 2026-11-29 · 1 commit
+## v1.202.2 — 2026-11-29 · 2 commits
 
-[`40c43f3`](https://github.com/JLRoper/agent-worktree-gui/commit/40c43f30b275e07b648e281d67198d8a00e0f1f6) · [compare v1.202.3...v1.202.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.3...v1.202.2)
+[`40c43f3`](https://github.com/JLRoper/agent-worktree-gui/commit/40c43f30b275e07b648e281d67198d8a00e0f1f6) · [compare v1.202.1...v1.202.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.202.1...v1.202.2)
+
+### Docs & tests
+
+- docs: render the changelog - 819 releases ([`3736305`](https://github.com/JLRoper/agent-worktree-gui/commit/3736305c168386d9d1be6a581defbe45c35a9ff5))
 
 ### Other
 
@@ -8007,17 +6717,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.202.1 - the version this landing carries ([`f2e3724`](https://github.com/JLRoper/agent-worktree-gui/commit/f2e372485442d09828c441ebc913821d65dcc1b5))
 
-## v1.202.0 — 2026-11-29 · 2 commits
+## v1.202.0 — 2026-11-29 · 1 commit
 
 [`a3b5079`](https://github.com/JLRoper/agent-worktree-gui/commit/a3b50799bada63baed4b11a3e6eabac1d50b5947) · [compare v1.201.14...v1.202.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.14...v1.202.0)
 
 ### Added
 
 - feat(kinds): the assistant's SPAWN cut writes the branch-kind record too ([`7436aac`](https://github.com/JLRoper/agent-worktree-gui/commit/7436aac01e0b9aad14398f51d354aca0f1888fc1))
-
-### Other
-
-- chore: 1.202.0 - the version this landing carries ([`a3b5079`](https://github.com/JLRoper/agent-worktree-gui/commit/a3b50799bada63baed4b11a3e6eabac1d50b5947))
 
 ## v1.201.14 — 2026-11-29 · 2 commits
 
@@ -8031,7 +6737,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 816 releases ([`1d61e81`](https://github.com/JLRoper/agent-worktree-gui/commit/1d61e81935b5d9fda00973f31aaa084eb8678d36))
 
-## v1.201.13 — 2026-11-29 · 3 commits
+## v1.201.13 — 2026-11-29 · 2 commits
 
 [`ef7aa23`](https://github.com/JLRoper/agent-worktree-gui/commit/ef7aa236281c8f0cb77c019e1999d4612ceb6b17) · [compare v1.201.12...v1.201.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.12...v1.201.13)
 
@@ -8043,11 +6749,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 815 releases ([`8e8e66a`](https://github.com/JLRoper/agent-worktree-gui/commit/8e8e66af44afca710a2db1152d27b5b80a2bce8c))
 
-### Other
-
-- chore: 1.201.13 - the version this landing carries ([`ef7aa23`](https://github.com/JLRoper/agent-worktree-gui/commit/ef7aa236281c8f0cb77c019e1999d4612ceb6b17))
-
-## v1.201.12 — 2026-11-29 · 3 commits
+## v1.201.12 — 2026-11-29 · 2 commits
 
 [`2bdf31d`](https://github.com/JLRoper/agent-worktree-gui/commit/2bdf31dc00df6d3360ba08566865dd23649147ac) · [compare v1.201.11...v1.201.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.11...v1.201.12)
 
@@ -8059,11 +6761,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 814 releases ([`408a545`](https://github.com/JLRoper/agent-worktree-gui/commit/408a54514c1a63f81acc18c2eac0321b4f391ded))
 
-### Other
-
-- chore: 1.201.12 - the version this landing carries ([`2bdf31d`](https://github.com/JLRoper/agent-worktree-gui/commit/2bdf31dc00df6d3360ba08566865dd23649147ac))
-
-## v1.201.11 — 2026-11-29 · 3 commits
+## v1.201.11 — 2026-11-29 · 2 commits
 
 [`4959224`](https://github.com/JLRoper/agent-worktree-gui/commit/495922483d6996fafde9d486f0069406f1b95d41) · [compare v1.201.9...v1.201.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.9...v1.201.11)
 
@@ -8075,11 +6773,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 813 releases ([`8492590`](https://github.com/JLRoper/agent-worktree-gui/commit/84925900e626e079e32e6d20ed082769c17470a0))
 
-### Other
-
-- chore: 1.201.11 - the version this landing carries ([`4959224`](https://github.com/JLRoper/agent-worktree-gui/commit/495922483d6996fafde9d486f0069406f1b95d41))
-
-## v1.201.9 — 2026-11-29 · 3 commits
+## v1.201.9 — 2026-11-29 · 2 commits
 
 [`5f4fe1b`](https://github.com/JLRoper/agent-worktree-gui/commit/5f4fe1b7461141dca4a33cd37ee5d7cf977372d6) · [compare v1.201.8...v1.201.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.8...v1.201.9)
 
@@ -8088,11 +6782,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 812 releases ([`71a1bda`](https://github.com/JLRoper/agent-worktree-gui/commit/71a1bda5032f3f2d7854fc295ba058ec18fed859))
 - docs(reports): track four originals and drop thirteen stale pages ([`14d5424`](https://github.com/JLRoper/agent-worktree-gui/commit/14d54243f9a8f62bd85f1f2406ea2c31ebd0ac1c))
 
-### Other
-
-- chore: 1.201.9 - the version this landing carries ([`5f4fe1b`](https://github.com/JLRoper/agent-worktree-gui/commit/5f4fe1b7461141dca4a33cd37ee5d7cf977372d6))
-
-## v1.201.8 — 2026-11-29 · 3 commits
+## v1.201.8 — 2026-11-29 · 2 commits
 
 [`ec15087`](https://github.com/JLRoper/agent-worktree-gui/commit/ec15087428841daa4fe5194c3ef4773e2b994ff0) · [compare v1.201.5...v1.201.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.5...v1.201.8)
 
@@ -8104,11 +6794,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 811 releases ([`ae12741`](https://github.com/JLRoper/agent-worktree-gui/commit/ae12741499d20c8e79f2595da77dde6c97f2c350))
 
-### Other
-
-- chore: 1.201.8 - the version this landing carries ([`ec15087`](https://github.com/JLRoper/agent-worktree-gui/commit/ec15087428841daa4fe5194c3ef4773e2b994ff0))
-
-## v1.201.5 — 2026-11-29 · 6 commits
+## v1.201.5 — 2026-11-29 · 5 commits
 
 [`5ae3229`](https://github.com/JLRoper/agent-worktree-gui/commit/5ae3229ccf498a55745ba7b7a73120a723ed0d76) · [compare v1.201.4...v1.201.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.4...v1.201.5)
 
@@ -8120,11 +6806,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: take the machine path out of the report ([`7cba193`](https://github.com/JLRoper/agent-worktree-gui/commit/7cba193a1ea8836daa72709dccac562b85291e58))
 - docs: the report names the version this landing carries ([`41149b1`](https://github.com/JLRoper/agent-worktree-gui/commit/41149b18ea29b23f86957c867f5ce21e7e964fef))
 
-### Other
-
-- chore: 1.201.5 - the version this landing carries ([`5ae3229`](https://github.com/JLRoper/agent-worktree-gui/commit/5ae3229ccf498a55745ba7b7a73120a723ed0d76))
-
-## v1.201.4 — 2026-11-29 · 4 commits
+## v1.201.4 — 2026-11-29 · 3 commits
 
 [`4446df9`](https://github.com/JLRoper/agent-worktree-gui/commit/4446df91926168dbf487d05956efc2c9a1d087a6) · [compare v1.201.3...v1.201.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.3...v1.201.4)
 
@@ -8136,9 +6818,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Prove the rewritten-branch tree held nothing before removing it ([`4124002`](https://github.com/JLRoper/agent-worktree-gui/commit/412400254cf93627f63bfe688000ee2e827ff11c))
-- chore: 1.201.4 - the version this landing carries ([`4446df9`](https://github.com/JLRoper/agent-worktree-gui/commit/4446df91926168dbf487d05956efc2c9a1d087a6))
 
-## v1.201.3 — 2026-11-29 · 3 commits
+## v1.201.3 — 2026-11-29 · 2 commits
 
 [`d205a2e`](https://github.com/JLRoper/agent-worktree-gui/commit/d205a2ee252d3cc322a8f449790757df8d41e8f0) · [compare v1.201.0...v1.201.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.201.0...v1.201.3)
 
@@ -8150,11 +6831,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 808 releases ([`eb8e6da`](https://github.com/JLRoper/agent-worktree-gui/commit/eb8e6da61538f9ea34cc019bbdf81c656a569b67))
 
-### Other
-
-- chore: 1.201.3 - the version this landing carries ([`d205a2e`](https://github.com/JLRoper/agent-worktree-gui/commit/d205a2ee252d3cc322a8f449790757df8d41e8f0))
-
-## v1.201.0 — 2026-11-29 · 3 commits
+## v1.201.0 — 2026-11-29 · 2 commits
 
 [`c4edbc3`](https://github.com/JLRoper/agent-worktree-gui/commit/c4edbc301bb393107fc4824f55accc6db7e7c212) · [compare v1.199.13...v1.201.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.13...v1.201.0)
 
@@ -8166,11 +6843,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 807 releases ([`725f7db`](https://github.com/JLRoper/agent-worktree-gui/commit/725f7dbe178e59253dd87b640e4343ecb4161969))
 
-### Other
-
-- chore: 1.201.0 - the version this landing carries ([`c4edbc3`](https://github.com/JLRoper/agent-worktree-gui/commit/c4edbc301bb393107fc4824f55accc6db7e7c212))
-
-## v1.199.13 — 2026-11-29 · 4 commits
+## v1.199.13 — 2026-11-29 · 3 commits
 
 [`3f15f23`](https://github.com/JLRoper/agent-worktree-gui/commit/3f15f2348059f555859608cb5a5b37aa9caf58f8) · [compare v1.199.12...v1.199.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.12...v1.199.13)
 
@@ -8182,9 +6855,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Triage three paths reds and pin the junction guard to git 2.56.1 ([`5a69f4d`](https://github.com/JLRoper/agent-worktree-gui/commit/5a69f4dc79b3f0601353a2f1bd2b6623167f98e3))
-- chore: 1.199.13 - the version this landing carries ([`3f15f23`](https://github.com/JLRoper/agent-worktree-gui/commit/3f15f2348059f555859608cb5a5b37aa9caf58f8))
 
-## v1.199.12 — 2026-11-29 · 4 commits
+## v1.199.12 — 2026-11-29 · 3 commits
 
 [`05a2e3b`](https://github.com/JLRoper/agent-worktree-gui/commit/05a2e3bc46cd342dbe007b60786bc62899533dba) · [compare v1.199.11...v1.199.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.11...v1.199.12)
 
@@ -8197,11 +6869,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 805 releases ([`d5d727c`](https://github.com/JLRoper/agent-worktree-gui/commit/d5d727ce2b129f3393503fbb3951bd696317fd34))
 - docs: the shape gate's judgement, before and after, in one page ([`8dc46de`](https://github.com/JLRoper/agent-worktree-gui/commit/8dc46de8023bf8b1d9e0c866bcc416596cc6478f))
 
-### Other
-
-- chore: 1.199.12 - the version this landing carries ([`05a2e3b`](https://github.com/JLRoper/agent-worktree-gui/commit/05a2e3bc46cd342dbe007b60786bc62899533dba))
-
-## v1.199.11 — 2026-11-29 · 6 commits
+## v1.199.11 — 2026-11-29 · 5 commits
 
 [`db43fb1`](https://github.com/JLRoper/agent-worktree-gui/commit/db43fb1061958b6506d9d4e8d8b8a0b826293f1f) · [compare v1.199.10...v1.199.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.10...v1.199.11)
 
@@ -8213,11 +6881,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: restore the command block the path edit had flattened ([`c54e06c`](https://github.com/JLRoper/agent-worktree-gui/commit/c54e06c0bbdd4a169cc28a30d99cf60e11117c6d))
 - docs: name the one test the release ran and what it answered ([`73e5ae2`](https://github.com/JLRoper/agent-worktree-gui/commit/73e5ae24b69d16ca42e41c2aacc713fec1bf9804))
 
-### Other
-
-- chore: 1.199.11 - the version this landing carries ([`db43fb1`](https://github.com/JLRoper/agent-worktree-gui/commit/db43fb1061958b6506d9d4e8d8b8a0b826293f1f))
-
-## v1.199.10 — 2026-11-29 · 3 commits
+## v1.199.10 — 2026-11-29 · 2 commits
 
 [`517ee67`](https://github.com/JLRoper/agent-worktree-gui/commit/517ee67785cdfd8c49b0a01f75c8fe454cfcbc11) · [compare v1.199.8...v1.199.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.8...v1.199.10)
 
@@ -8229,11 +6893,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 803 releases ([`b1cc4c6`](https://github.com/JLRoper/agent-worktree-gui/commit/b1cc4c66f4c59fa168f0657bfa3ff2fedbfd4cc8))
 
-### Other
-
-- chore: 1.199.10 - the version this landing carries ([`517ee67`](https://github.com/JLRoper/agent-worktree-gui/commit/517ee67785cdfd8c49b0a01f75c8fe454cfcbc11))
-
-## v1.199.8 — 2026-11-28 · 8 commits
+## v1.199.8 — 2026-11-28 · 7 commits
 
 [`ae7b610`](https://github.com/JLRoper/agent-worktree-gui/commit/ae7b61079986b321885e0e32b0b0b8f28e3ebc98) · [compare v1.199.7...v1.199.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.7...v1.199.8)
 
@@ -8249,9 +6909,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - job settle: prime the board read, not the jobs read ([`4eafde4`](https://github.com/JLRoper/agent-worktree-gui/commit/4eafde46960206aa085933bb0f1c76d0e98df56c))
 - gateway permissions: do not require the checkout's gitignored config.json ([`27323c1`](https://github.com/JLRoper/agent-worktree-gui/commit/27323c1bfed4c5466209d5beec0ab5235b2046bd))
 - queue reattach: wait for the full snapshot before reading its jobs pane ([`9573aeb`](https://github.com/JLRoper/agent-worktree-gui/commit/9573aebb9cb83cf5d194c02c8b8ae957d31208f2))
-- chore: 1.199.8 - the version this landing carries ([`ae7b610`](https://github.com/JLRoper/agent-worktree-gui/commit/ae7b61079986b321885e0e32b0b0b8f28e3ebc98))
 
-## v1.199.7 — 2026-11-28 · 3 commits
+## v1.199.7 — 2026-11-28 · 2 commits
 
 [`ee7e864`](https://github.com/JLRoper/agent-worktree-gui/commit/ee7e8646645903b7d38695c7d59a79cee7b3b98c) · [compare v1.199.6...v1.199.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.6...v1.199.7)
 
@@ -8260,11 +6919,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 801 releases ([`42f4d6a`](https://github.com/JLRoper/agent-worktree-gui/commit/42f4d6aa6098a408de1663aef80b277fe73eaf59))
 - docs: add long path unblock evidence report for sales-territory-poc ([`f95e7d0`](https://github.com/JLRoper/agent-worktree-gui/commit/f95e7d080aa2bc0a023b7f2e5e749810dc0c745f))
 
-### Other
-
-- chore: 1.199.7 - the version this landing carries ([`ee7e864`](https://github.com/JLRoper/agent-worktree-gui/commit/ee7e8646645903b7d38695c7d59a79cee7b3b98c))
-
-## v1.199.6 — 2026-11-28 · 3 commits
+## v1.199.6 — 2026-11-28 · 2 commits
 
 [`d7f880e`](https://github.com/JLRoper/agent-worktree-gui/commit/d7f880e39b935179668c04b66c12ddb8d80d1646) · [compare v1.199.5...v1.199.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.5...v1.199.6)
 
@@ -8272,10 +6927,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 800 releases ([`aa0481f`](https://github.com/JLRoper/agent-worktree-gui/commit/aa0481f670ba5023d020d8209007190fc50ddf0b))
 - docs: the worktree sweep's proof page, 23 trees removed and 120 kept with a reason each ([`cd16b7d`](https://github.com/JLRoper/agent-worktree-gui/commit/cd16b7da69e9c68e8be686de1bb507806e1b65bb))
-
-### Other
-
-- chore: 1.199.6 - the version this landing carries ([`d7f880e`](https://github.com/JLRoper/agent-worktree-gui/commit/d7f880e39b935179668c04b66c12ddb8d80d1646))
 
 ## v1.199.5 — 2026-11-28 · 2 commits
 
@@ -8286,7 +6937,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 799 releases ([`83bb6f7`](https://github.com/JLRoper/agent-worktree-gui/commit/83bb6f77d12e224f194609a7ca21c1fe66d435f5))
 - docs: release log - two trees already gone, the stale pre-rebase tree removed, 1.199.5 ([`597f84c`](https://github.com/JLRoper/agent-worktree-gui/commit/597f84c7b022c8293b5ac1b0ff94ab96e5166368))
 
-## v1.199.4 — 2026-11-28 · 5 commits
+## v1.199.4 — 2026-11-28 · 4 commits
 
 [`d5722a1`](https://github.com/JLRoper/agent-worktree-gui/commit/d5722a12f72656c769babe561947d17158753b79) · [compare v1.199.3...v1.199.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.3...v1.199.4)
 
@@ -8299,9 +6950,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allow the bisect page's scratch paths, which record where the run measured ([`34d27f2`](https://github.com/JLRoper/agent-worktree-gui/commit/34d27f29316db3682db7f85be7d1b974b7d06277))
-- chore: 1.199.4 - the version this landing carries ([`d5722a1`](https://github.com/JLRoper/agent-worktree-gui/commit/d5722a12f72656c769babe561947d17158753b79))
 
-## v1.199.3 — 2026-11-28 · 4 commits
+## v1.199.3 — 2026-11-28 · 3 commits
 
 [`b5289f1`](https://github.com/JLRoper/agent-worktree-gui/commit/b5289f1832b48e36aa1d07b483c67ce4683bd091) · [compare v1.199.2...v1.199.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.2...v1.199.3)
 
@@ -8313,7 +6963,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Scope a TO-started run's permission record by its tree and owner ([`dbe2405`](https://github.com/JLRoper/agent-worktree-gui/commit/dbe24058639637e5f07e4e202ab05585ffa1f723))
-- chore: 1.199.3 - the version this landing carries ([`b5289f1`](https://github.com/JLRoper/agent-worktree-gui/commit/b5289f1832b48e36aa1d07b483c67ce4683bd091))
 
 ## v1.199.2 — 2026-11-28 · 3 commits
 
@@ -8325,7 +6974,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: initiatives-and-waves - the two lists, the id hazard, the member key and a carding example ([`4f1b5cd`](https://github.com/JLRoper/agent-worktree-gui/commit/4f1b5cdf8e0db570da0a77154668738ea500c62d))
 - docs: AGENTS.md - the eight rules with their API calls, and the 1.199.2 bump ([`23fda6e`](https://github.com/JLRoper/agent-worktree-gui/commit/23fda6ec0fdfe2ba31ae0446adbd7a27705683bf))
 
-## v1.199.1 — 2026-11-28 · 3 commits
+## v1.199.1 — 2026-11-28 · 2 commits
 
 [`3bfd9ac`](https://github.com/JLRoper/agent-worktree-gui/commit/3bfd9ac8cff379299ba4d6b99a7f92af549691bc) · [compare v1.199.0...v1.199.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.199.0...v1.199.1)
 
@@ -8334,11 +6983,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 795 releases ([`1544ede`](https://github.com/JLRoper/agent-worktree-gui/commit/1544ede26f982e155c083b222bfcbc431420cc67))
 - test(maintenance): one named TEST_TOKEN constant, no credential-shaped fixture literal ([`a64a280`](https://github.com/JLRoper/agent-worktree-gui/commit/a64a2805e7ff1567dc37f827cc3dd0e52ba329b2))
 
-### Other
-
-- chore: 1.199.1 - the version this landing carries ([`3bfd9ac`](https://github.com/JLRoper/agent-worktree-gui/commit/3bfd9ac8cff379299ba4d6b99a7f92af549691bc))
-
-## v1.199.0 — 2026-11-28 · 3 commits
+## v1.199.0 — 2026-11-28 · 2 commits
 
 [`7626733`](https://github.com/JLRoper/agent-worktree-gui/commit/7626733bd9ed018541134fd97bc311f0cee7b831) · [compare v1.198.0...v1.199.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.198.0...v1.199.0)
 
@@ -8350,11 +6995,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 794 releases ([`9c07206`](https://github.com/JLRoper/agent-worktree-gui/commit/9c072063cec5b2b6b0df7bb3cbdcf8bbb2fe7905))
 
-### Other
-
-- chore: 1.199.0 - the version this landing carries ([`7626733`](https://github.com/JLRoper/agent-worktree-gui/commit/7626733bd9ed018541134fd97bc311f0cee7b831))
-
-## v1.198.0 — 2026-11-28 · 3 commits
+## v1.198.0 — 2026-11-28 · 2 commits
 
 [`a98fe59`](https://github.com/JLRoper/agent-worktree-gui/commit/a98fe59bd2ab590b9a2141d4464d8d0c166c6297) · [compare v1.197.8...v1.198.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.8...v1.198.0)
 
@@ -8365,10 +7006,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 793 releases ([`b7f880f`](https://github.com/JLRoper/agent-worktree-gui/commit/b7f880f363c537fb04af0753cf4e3aec712392ec))
-
-### Other
-
-- chore: 1.198.0 - the version this landing carries ([`a98fe59`](https://github.com/JLRoper/agent-worktree-gui/commit/a98fe59bd2ab590b9a2141d4464d8d0c166c6297))
 
 ## v1.197.8 — 2026-11-28 · 2 commits
 
@@ -8395,7 +7032,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the four-red page names no scratch path ([`6d219e8`](https://github.com/JLRoper/agent-worktree-gui/commit/6d219e8388a60c739af88802877eef5b4b34ef37))
 - docs: render the changelog - 791 releases ([`6e6b49b`](https://github.com/JLRoper/agent-worktree-gui/commit/6e6b49be99c5b415654733ddc00b1c4a549eff0e))
 
-## v1.197.6 — 2026-11-28 · 3 commits
+## v1.197.6 — 2026-11-28 · 2 commits
 
 [`5b86676`](https://github.com/JLRoper/agent-worktree-gui/commit/5b8667673a1daf4426501b35fb05b2952222ea50) · [compare v1.197.5...v1.197.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.5...v1.197.6)
 
@@ -8406,10 +7043,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 790 releases ([`7d27e82`](https://github.com/JLRoper/agent-worktree-gui/commit/7d27e8291e15d3be043e2fe22af3a68998369444))
-
-### Other
-
-- chore: 1.197.6 - the version this landing carries ([`5b86676`](https://github.com/JLRoper/agent-worktree-gui/commit/5b8667673a1daf4426501b35fb05b2952222ea50))
 
 ## v1.197.5 — 2026-11-28 · 2 commits
 
@@ -8435,7 +7068,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - The 405 turnover at 1.197.3: today's cuts, main merged in, and the keyed turnover list (#956) ([`f44d411`](https://github.com/JLRoper/agent-worktree-gui/commit/f44d411e5f359aad9b68a8c3c55961be463a5147))
 
-## v1.197.2 — 2026-11-28 · 4 commits
+## v1.197.2 — 2026-11-28 · 3 commits
 
 [`360d35c`](https://github.com/JLRoper/agent-worktree-gui/commit/360d35ceb5161c9f36e5883bf91ee35e47c6ebc8) · [compare v1.197.1...v1.197.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.197.1...v1.197.2)
 
@@ -8447,10 +7080,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 787 releases ([`57e0fb4`](https://github.com/JLRoper/agent-worktree-gui/commit/57e0fb44c670a94ea8ccd011fd423d681f816738))
 - docs(reports): the chip cut's page records the landing, PR #954 at 8a73cbbb and the tag move ([`0c03e16`](https://github.com/JLRoper/agent-worktree-gui/commit/0c03e169effda91bf15125e2b9c13feae980a8fe))
-
-### Other
-
-- chore: 1.197.2 - the version this landing carries ([`360d35c`](https://github.com/JLRoper/agent-worktree-gui/commit/360d35ceb5161c9f36e5883bf91ee35e47c6ebc8))
 
 ## v1.197.1 — 2026-11-28 · 2 commits
 
@@ -8464,7 +7093,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Land the turnover branch 20261127_2134_TASK-405_row-405-is-the-complete (1.197.1) (#954) ([`8a73cbb`](https://github.com/JLRoper/agent-worktree-gui/commit/8a73cbbb13969833df51e5d61014598b6ed78d35))
 
-## v1.196.2 — 2026-11-28 · 7 commits
+## v1.196.2 — 2026-11-28 · 6 commits
 
 [`e79baeb`](https://github.com/JLRoper/agent-worktree-gui/commit/e79baebbbae380b127d5d3f878578f370fa27c19) · [compare v1.196.1...v1.196.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.196.1...v1.196.2)
 
@@ -8482,9 +7111,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Re-pin the queue card and the cut dialog, and record what absolute-paths refused ([`b97cba3`](https://github.com/JLRoper/agent-worktree-gui/commit/b97cba3f470e4328e6e8302e39cd80887f096075))
-- chore: 1.196.2 - the version this landing carries ([`e79baeb`](https://github.com/JLRoper/agent-worktree-gui/commit/e79baebbbae380b127d5d3f878578f370fa27c19))
 
-## v1.196.1 — 2026-11-28 · 28 commits
+## v1.196.1 — 2026-11-28 · 27 commits
 
 [`fb1db3b`](https://github.com/JLRoper/agent-worktree-gui/commit/fb1db3bcbd016a9d9e791695ae77cbdba297ccd2) · [compare v1.196.0...v1.196.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.196.0...v1.196.1)
 
@@ -8523,9 +7151,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - tools: the split gate's own version comes from the turnover branch, and the sweep page follows it ([`1d2a33d`](https://github.com/JLRoper/agent-worktree-gui/commit/1d2a33d5bd36201d9014b223b467a004aaaa95de))
 - tools: the two console gates read the page's sheets through the helper too ([`c7d15c8`](https://github.com/JLRoper/agent-worktree-gui/commit/c7d15c83593ac12758bce8d35165328637541f04))
 - the queue tab draws every open row, and re-reads when the queue file moves ([`1df6322`](https://github.com/JLRoper/agent-worktree-gui/commit/1df63221277d7f4d26af99a32be3a1fd7b74e3c7))
-- chore: 1.196.1 - the version this landing carries, above main's 1.196.0 ([`fb1db3b`](https://github.com/JLRoper/agent-worktree-gui/commit/fb1db3bcbd016a9d9e791695ae77cbdba297ccd2))
 
-## v1.196.0 — 2026-11-28 · 6 commits
+## v1.196.0 — 2026-11-28 · 5 commits
 
 [`c7cf6da`](https://github.com/JLRoper/agent-worktree-gui/commit/c7cf6da4759d94c16f102198c476496a5cedf380) · [compare v1.195.0...v1.196.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.195.0...v1.196.0)
 
@@ -8543,11 +7170,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 783 releases ([`52708bb`](https://github.com/JLRoper/agent-worktree-gui/commit/52708bbf69a3bd22e16eeb820a63b82600ba6ff6))
 
-### Other
-
-- chore: 1.196.0 - the version this landing carries ([`c7cf6da`](https://github.com/JLRoper/agent-worktree-gui/commit/c7cf6da4759d94c16f102198c476496a5cedf380))
-
-## v1.195.0 — 2026-11-28 · 5 commits
+## v1.195.0 — 2026-11-28 · 4 commits
 
 [`77e0db8`](https://github.com/JLRoper/agent-worktree-gui/commit/77e0db8ab4766e94fed1f1e036a62d8193fe7ce8) · [compare v1.194.4...v1.195.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.194.4...v1.195.0)
 
@@ -8564,11 +7187,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 782 releases ([`5bc3955`](https://github.com/JLRoper/agent-worktree-gui/commit/5bc3955e15cd8937817f12f83012fb1215dace4d))
 
-### Other
-
-- chore: 1.195.0 - the version this landing carries ([`77e0db8`](https://github.com/JLRoper/agent-worktree-gui/commit/77e0db8ab4766e94fed1f1e036a62d8193fe7ce8))
-
-## v1.194.4 — 2026-11-28 · 5 commits
+## v1.194.4 — 2026-11-28 · 4 commits
 
 [`dd8475c`](https://github.com/JLRoper/agent-worktree-gui/commit/dd8475c49533597c6c54b7df713ed6f740f94e21) · [compare v1.194.3...v1.194.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.194.3...v1.194.4)
 
@@ -8582,11 +7201,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(kind): the branch-kind gate proves the upgraded T, the unlifted I, and the shipped vocabulary ([`9b1aedc`](https://github.com/JLRoper/agent-worktree-gui/commit/9b1aedc77bae4a25a4ed18f46eb4e837cc9f0124))
 - test(kind): the gate's cut name is short enough to find its own row ([`360995b`](https://github.com/JLRoper/agent-worktree-gui/commit/360995b499d72a217539c6253f0e9f776e4ffebe))
 
-### Other
-
-- chore: 1.194.4 - the version this landing carries ([`dd8475c`](https://github.com/JLRoper/agent-worktree-gui/commit/dd8475c49533597c6c54b7df713ed6f740f94e21))
-
-## v1.194.3 — 2026-11-28 · 3 commits
+## v1.194.3 — 2026-11-28 · 2 commits
 
 [`c1fd71d`](https://github.com/JLRoper/agent-worktree-gui/commit/c1fd71dec39e074395f4f12c95b3d29810a519fc) · [compare v1.194.0...v1.194.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.194.0...v1.194.3)
 
@@ -8595,11 +7210,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 780 releases ([`632af65`](https://github.com/JLRoper/agent-worktree-gui/commit/632af6599ae84a10e41c3bd8864a2ca2425ef602))
 - test: the css split gate judges a cross-sheet move by the rule multiset ([`b14a286`](https://github.com/JLRoper/agent-worktree-gui/commit/b14a286c347a2f6d72c03c2a92e4eefb4d664136))
 
-### Other
-
-- chore: 1.194.3 - the version this landing carries ([`c1fd71d`](https://github.com/JLRoper/agent-worktree-gui/commit/c1fd71dec39e074395f4f12c95b3d29810a519fc))
-
-## v1.194.0 — 2026-11-27 · 5 commits
+## v1.194.0 — 2026-11-27 · 4 commits
 
 [`0217ca1`](https://github.com/JLRoper/agent-worktree-gui/commit/0217ca168cf249a9d43b8a3596f6cce8d7c7a834) · [compare v1.193.0...v1.194.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.193.0...v1.194.0)
 
@@ -8612,9 +7223,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - tools: review the 1.191.0 split, and measure what it left behind ([`8fd19ac`](https://github.com/JLRoper/agent-worktree-gui/commit/8fd19acceae33c492a4872322fa1f18ba3a2b97b))
 - css: give the cut dialog, the board table and the console composer their own sheets ([`a4cb193`](https://github.com/JLRoper/agent-worktree-gui/commit/a4cb193d59ebffc23ea5accd4559e3656f63315d))
-- chore: 1.194.0 - the version this landing carries ([`0217ca1`](https://github.com/JLRoper/agent-worktree-gui/commit/0217ca168cf249a9d43b8a3596f6cce8d7c7a834))
 
-## v1.193.0 — 2026-11-27 · 5 commits
+## v1.193.0 — 2026-11-27 · 4 commits
 
 [`bad0742`](https://github.com/JLRoper/agent-worktree-gui/commit/bad07428d0f4304691dbfd964418ec3aa7dcab26) · [compare v1.192.0...v1.193.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.192.0...v1.193.0)
 
@@ -8633,9 +7243,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Lead each agent line with project:branch and end the row with the run chip ([`f926cf3`](https://github.com/JLRoper/agent-worktree-gui/commit/f926cf32169f60a8659a860c061060d8ac223343))
-- chore: 1.193.0 - the version this landing carries ([`bad0742`](https://github.com/JLRoper/agent-worktree-gui/commit/bad07428d0f4304691dbfd964418ec3aa7dcab26))
 
-## v1.192.0 — 2026-11-27 · 3 commits
+## v1.192.0 — 2026-11-27 · 2 commits
 
 [`00fa30b`](https://github.com/JLRoper/agent-worktree-gui/commit/00fa30b0cc62e5caac38c04b7be9ba6b786b9784) · [compare v1.191.3...v1.192.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.191.3...v1.192.0)
 
@@ -8647,11 +7256,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 777 releases ([`0c28cef`](https://github.com/JLRoper/agent-worktree-gui/commit/0c28cef0e74a1f4b0efeb084aeb3316861f823c2))
 
-### Other
-
-- chore: 1.192.0 - the version this landing carries ([`00fa30b`](https://github.com/JLRoper/agent-worktree-gui/commit/00fa30b0cc62e5caac38c04b7be9ba6b786b9784))
-
-## v1.191.3 — 2026-11-27 · 4 commits
+## v1.191.3 — 2026-11-27 · 3 commits
 
 [`d54bd9b`](https://github.com/JLRoper/agent-worktree-gui/commit/d54bd9bdb37c5c454535acad2433c94c97fbc809) · [compare v1.191.2...v1.191.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.191.2...v1.191.3)
 
@@ -8664,11 +7269,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 776 releases ([`1933da6`](https://github.com/JLRoper/agent-worktree-gui/commit/1933da6689902b1c457d03c2820c9c8495d6251d))
 - test(search): pin the popover's zoom conversion at 110% in the unit test ([`0b02ec7`](https://github.com/JLRoper/agent-worktree-gui/commit/0b02ec70b965c372f313a6ec607a34741cf29b05))
 
-### Other
-
-- chore: 1.191.3 - the version this landing carries ([`d54bd9b`](https://github.com/JLRoper/agent-worktree-gui/commit/d54bd9bdb37c5c454535acad2433c94c97fbc809))
-
-## v1.191.2 — 2026-11-27 · 5 commits
+## v1.191.2 — 2026-11-27 · 4 commits
 
 [`69c9ce1`](https://github.com/JLRoper/agent-worktree-gui/commit/69c9ce1ca9b3e156953d0ace204b1cbe59b0c4e9) · [compare v1.191.1...v1.191.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.191.1...v1.191.2)
 
@@ -8682,21 +7283,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: the settle proof waits on its own clock, not the prime's ([`bcb27ed`](https://github.com/JLRoper/agent-worktree-gui/commit/bcb27eda622df820c79ab15d27f4b35360b2a7c9))
 
-### Other
-
-- chore: 1.191.2 - the version this landing carries ([`69c9ce1`](https://github.com/JLRoper/agent-worktree-gui/commit/69c9ce1ca9b3e156953d0ace204b1cbe59b0c4e9))
-
-## v1.191.1 — 2026-11-27 · 2 commits
+## v1.191.1 — 2026-11-27 · 1 commit
 
 [`14bddc9`](https://github.com/JLRoper/agent-worktree-gui/commit/14bddc9fd0f9119f324702082069013020adb401) · [compare v1.191.0...v1.191.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.191.0...v1.191.1)
 
 ### Fixed
 
 - fix: a settled run reads done on /api/state, and the turn head says done ([`d64f21d`](https://github.com/JLRoper/agent-worktree-gui/commit/d64f21d86717fb6b14313fd2e5c912b27e17cbcd))
-
-### Other
-
-- chore: 1.191.1 - the version this landing carries ([`14bddc9`](https://github.com/JLRoper/agent-worktree-gui/commit/14bddc9fd0f9119f324702082069013020adb401))
 
 ## v1.191.0 — 2026-11-27 · 2 commits
 
@@ -8710,7 +7303,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - public/style.css splits into 19 per-surface sheets, every rule verbatim (#940) ([`db28778`](https://github.com/JLRoper/agent-worktree-gui/commit/db287788d601342a2ac46f0c364281cd2ba85deb))
 
-## v1.190.0 — 2026-11-27 · 3 commits
+## v1.190.0 — 2026-11-27 · 2 commits
 
 [`b0e1723`](https://github.com/JLRoper/agent-worktree-gui/commit/b0e1723584d4765292e79587c383279f922a92b5) · [compare v1.189.1...v1.190.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.189.1...v1.190.0)
 
@@ -8721,19 +7314,14 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Fold the Initiatives tab by default and hold the pressed head at the pane's foot ([`b5aa7a4`](https://github.com/JLRoper/agent-worktree-gui/commit/b5aa7a44871ba22b4051eb1147738ba149c5edc0))
-- chore: 1.190.0 - the version this landing carries ([`b0e1723`](https://github.com/JLRoper/agent-worktree-gui/commit/b0e1723584d4765292e79587c383279f922a92b5))
 
-## v1.189.1 — 2026-11-27 · 2 commits
+## v1.189.1 — 2026-11-27 · 1 commit
 
 [`9230587`](https://github.com/JLRoper/agent-worktree-gui/commit/9230587067cb91cce5c7985b6dd2df04f1589278) · [compare v1.189.0...v1.189.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.189.0...v1.189.1)
 
 ### Fixed
 
 - fix(turnover): the row's cut sentence is drawn from the stored kind ([`8f46fde`](https://github.com/JLRoper/agent-worktree-gui/commit/8f46fdeb4b44fd8356e793c36de991dd96e362d2))
-
-### Other
-
-- chore: 1.189.1 - the version this landing carries ([`9230587`](https://github.com/JLRoper/agent-worktree-gui/commit/9230587067cb91cce5c7985b6dd2df04f1589278))
 
 ## v1.189.0 — 2026-11-27 · 2 commits
 
@@ -8747,7 +7335,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Land the turnover branch 20261127_1422_TASK-371_build-the-initiative-tag (1.189.0) (#937) ([`623f386`](https://github.com/JLRoper/agent-worktree-gui/commit/623f386458c545827a9bc3350bfc861310175299))
 
-## v1.182.0 — 2026-11-27 · 2 commits
+## v1.182.0 — 2026-11-27 · 1 commit
 
 [`d9040f0`](https://github.com/JLRoper/agent-worktree-gui/commit/d9040f06d9dfb5dadbfa1e2a117ef3e70a60cec2) · [compare v1.181.3...v1.182.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.181.3...v1.182.0)
 
@@ -8755,11 +7343,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat(perf): the client perf recorder loads only for a tab that asks with ?perf=1 ([`bf55838`](https://github.com/JLRoper/agent-worktree-gui/commit/bf55838e4aff89d7db6698fc757bf29641118712))
 
-### Other
-
-- chore: 1.182.0 - the version this landing carries ([`d9040f0`](https://github.com/JLRoper/agent-worktree-gui/commit/d9040f06d9dfb5dadbfa1e2a117ef3e70a60cec2))
-
-## v1.181.3 — 2026-11-27 · 5 commits
+## v1.181.3 — 2026-11-27 · 4 commits
 
 [`2d45b54`](https://github.com/JLRoper/agent-worktree-gui/commit/2d45b5409e2c3fb5bd16536d78e3fb59a65fdf33) · [compare v1.181.2...v1.181.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.181.2...v1.181.3)
 
@@ -8773,11 +7357,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 768 releases ([`7ee08e4`](https://github.com/JLRoper/agent-worktree-gui/commit/7ee08e4343f5d8d57f66469e2ce0241246ccb843))
 - test(verify): the restart-line gate bounces the build it says it bounces ([`c78e961`](https://github.com/JLRoper/agent-worktree-gui/commit/c78e96192565f1a7f75a86eb6fa86b288e75bda9))
 
-### Other
-
-- chore: 1.181.3 - the version this landing carries ([`2d45b54`](https://github.com/JLRoper/agent-worktree-gui/commit/2d45b5409e2c3fb5bd16536d78e3fb59a65fdf33))
-
-## v1.181.2 — 2026-11-26 · 4 commits
+## v1.181.2 — 2026-11-26 · 3 commits
 
 [`3a549f5`](https://github.com/JLRoper/agent-worktree-gui/commit/3a549f59678b13e5498d6350f6a90dfdcf14bff5) · [compare v1.181.0...v1.181.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.181.0...v1.181.2)
 
@@ -8789,9 +7369,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Put the console's corner grip on the console's own box ([`294f623`](https://github.com/JLRoper/agent-worktree-gui/commit/294f623394539da960cb8579ec120a4022252210))
-- chore: 1.181.2 - the version this landing carries ([`3a549f5`](https://github.com/JLRoper/agent-worktree-gui/commit/3a549f59678b13e5498d6350f6a90dfdcf14bff5))
 
-## v1.181.0 — 2026-11-26 · 3 commits
+## v1.181.0 — 2026-11-26 · 2 commits
 
 [`9943718`](https://github.com/JLRoper/agent-worktree-gui/commit/99437183b3c1808fb4bc1cc8d8ed664e1cd72fe1) · [compare v1.180.2...v1.181.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.180.2...v1.181.0)
 
@@ -8802,10 +7381,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 766 releases ([`694a493`](https://github.com/JLRoper/agent-worktree-gui/commit/694a4936106cf20c2dcb81510118b8082606246f))
-
-### Other
-
-- chore: 1.181.0 - the version this landing carries ([`9943718`](https://github.com/JLRoper/agent-worktree-gui/commit/99437183b3c1808fb4bc1cc8d8ed664e1cd72fe1))
 
 ## v1.180.2 — 2026-11-26 · 2 commits
 
@@ -8819,7 +7394,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Stop the console corner giving back a past-room drag on release ([`bd56cd9`](https://github.com/JLRoper/agent-worktree-gui/commit/bd56cd9886ae682bd248518a6ea4836443db6e9f))
 
-## v1.180.1 — 2026-11-26 · 3 commits
+## v1.180.1 — 2026-11-26 · 2 commits
 
 [`197833c`](https://github.com/JLRoper/agent-worktree-gui/commit/197833c31904f8adede2a158f76d37ea3ea6ea3e) · [compare v1.180.0...v1.180.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.180.0...v1.180.1)
 
@@ -8828,11 +7403,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 764 releases ([`9d1afe1`](https://github.com/JLRoper/agent-worktree-gui/commit/9d1afe18af2b05141d9e5ab2ecff165d27a59b33))
 - test(tools): a measurement of the console corner's release bounce ([`4527f02`](https://github.com/JLRoper/agent-worktree-gui/commit/4527f02ad308b48a1c652902b15f29ef23debe78))
 
-### Other
-
-- chore: 1.180.1 - the version this landing carries ([`197833c`](https://github.com/JLRoper/agent-worktree-gui/commit/197833c31904f8adede2a158f76d37ea3ea6ea3e))
-
-## v1.180.0 — 2026-11-26 · 3 commits
+## v1.180.0 — 2026-11-26 · 2 commits
 
 [`f22ccdb`](https://github.com/JLRoper/agent-worktree-gui/commit/f22ccdb1ff1124496759e58c07ea223da34b553e) · [compare v1.179.1...v1.180.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.179.1...v1.180.0)
 
@@ -8843,10 +7414,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 763 releases ([`91ff4db`](https://github.com/JLRoper/agent-worktree-gui/commit/91ff4dbf3c002195f8a7f00ad5b074e64674475e))
-
-### Other
-
-- chore: 1.180.0 - the version this landing carries ([`f22ccdb`](https://github.com/JLRoper/agent-worktree-gui/commit/f22ccdb1ff1124496759e58c07ea223da34b553e))
 
 ## v1.179.1 — 2026-11-26 · 2 commits
 
@@ -8860,7 +7427,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 762 releases ([`00393cf`](https://github.com/JLRoper/agent-worktree-gui/commit/00393cfe66bfc1c3d0f409cb5f54e21af802fd25))
 
-## v1.179.0 — 2026-11-26 · 3 commits
+## v1.179.0 — 2026-11-26 · 2 commits
 
 [`97c8581`](https://github.com/JLRoper/agent-worktree-gui/commit/97c8581537f0b2be06114b6c18b0737dd9c8beb5) · [compare v1.178.2...v1.179.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.178.2...v1.179.0)
 
@@ -8872,11 +7439,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 761 releases ([`b2244f0`](https://github.com/JLRoper/agent-worktree-gui/commit/b2244f0e05962f7a581ce5302157d88a30b9d268))
 
-### Other
-
-- chore: 1.179.0 - the version this landing carries ([`97c8581`](https://github.com/JLRoper/agent-worktree-gui/commit/97c8581537f0b2be06114b6c18b0737dd9c8beb5))
-
-## v1.178.2 — 2026-11-26 · 3 commits
+## v1.178.2 — 2026-11-26 · 2 commits
 
 [`6391fb5`](https://github.com/JLRoper/agent-worktree-gui/commit/6391fb531a9e53741d9d606ffaf3b5d4ae2135f7) · [compare v1.178.1...v1.178.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.178.1...v1.178.2)
 
@@ -8888,11 +7451,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 760 releases ([`6330cb5`](https://github.com/JLRoper/agent-worktree-gui/commit/6330cb5cb14e757318a3e00abe7acfc5842a134e))
 
-### Other
-
-- chore: 1.178.2 - the version this landing carries ([`6391fb5`](https://github.com/JLRoper/agent-worktree-gui/commit/6391fb531a9e53741d9d606ffaf3b5d4ae2135f7))
-
-## v1.178.1 — 2026-11-26 · 3 commits
+## v1.178.1 — 2026-11-26 · 2 commits
 
 [`f373546`](https://github.com/JLRoper/agent-worktree-gui/commit/f3735462b3844d0ddb213589dfbc78b47336dbb6) · [compare v1.178.0...v1.178.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.178.0...v1.178.1)
 
@@ -8904,11 +7463,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 759 releases ([`159e379`](https://github.com/JLRoper/agent-worktree-gui/commit/159e379c33117b3b8050118b4725032b68aef3df))
 
-### Other
-
-- chore: 1.178.1 - the version this landing carries ([`f373546`](https://github.com/JLRoper/agent-worktree-gui/commit/f3735462b3844d0ddb213589dfbc78b47336dbb6))
-
-## v1.178.0 — 2026-11-26 · 3 commits
+## v1.178.0 — 2026-11-26 · 2 commits
 
 [`9e02837`](https://github.com/JLRoper/agent-worktree-gui/commit/9e02837c2811866dc26f7b7b1b25c90f1bbdac72) · [compare v1.177.0...v1.178.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.177.0...v1.178.0)
 
@@ -8919,10 +7474,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 758 releases ([`41c0be7`](https://github.com/JLRoper/agent-worktree-gui/commit/41c0be76717e0ed4c6fbb3233e09d954e6773947))
-
-### Other
-
-- chore: 1.178.0 - the version this landing carries ([`9e02837`](https://github.com/JLRoper/agent-worktree-gui/commit/9e02837c2811866dc26f7b7b1b25c90f1bbdac72))
 
 ## v1.177.0 — 2026-11-25 · 2 commits
 
@@ -8936,7 +7487,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 757 releases ([`c2776f7`](https://github.com/JLRoper/agent-worktree-gui/commit/c2776f7f2d97cc44e462dc58b4268e3fa3884e18))
 
-## v1.176.4 — 2026-11-25 · 6 commits
+## v1.176.4 — 2026-11-25 · 5 commits
 
 [`a7483e8`](https://github.com/JLRoper/agent-worktree-gui/commit/a7483e8d3eb33fd1b826ca05a833e54f0710f68b) · [compare v1.176.3...v1.176.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.176.3...v1.176.4)
 
@@ -8951,11 +7502,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 756 releases ([`a4c1f80`](https://github.com/JLRoper/agent-worktree-gui/commit/a4c1f805b8f79a97660631d118ec5bd393d7b0fa))
 - test(verify): the gate opens a live row and --root boots the tree it names ([`b70527c`](https://github.com/JLRoper/agent-worktree-gui/commit/b70527c20d6bb3d38cb80c2593f47bf33c988fda))
 
-### Other
-
-- chore: 1.176.4 - the version this landing carries ([`a7483e8`](https://github.com/JLRoper/agent-worktree-gui/commit/a7483e8d3eb33fd1b826ca05a833e54f0710f68b))
-
-## v1.176.3 — 2026-11-25 · 5 commits
+## v1.176.3 — 2026-11-25 · 4 commits
 
 [`18276b8`](https://github.com/JLRoper/agent-worktree-gui/commit/18276b8671cfc36264b0922fbf91c23b9673b611) · [compare v1.176.2...v1.176.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.176.2...v1.176.3)
 
@@ -8972,11 +7519,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(header): the order test names Collisions and Permissions ([`89b1c9f`](https://github.com/JLRoper/agent-worktree-gui/commit/89b1c9f5d20ac6ff7642367a79fb2ed0ad261336))
 - docs: render the changelog - 755 releases ([`36fb301`](https://github.com/JLRoper/agent-worktree-gui/commit/36fb3017a2021128d230bb3404e5f597bf9a2900))
 
-### Other
-
-- chore: 1.176.3 - the version this landing carries ([`18276b8`](https://github.com/JLRoper/agent-worktree-gui/commit/18276b8671cfc36264b0922fbf91c23b9673b611))
-
-## v1.176.2 — 2026-11-25 · 4 commits
+## v1.176.2 — 2026-11-25 · 3 commits
 
 [`25f3906`](https://github.com/JLRoper/agent-worktree-gui/commit/25f39067a384f89fd0196a16cc0dd41d3f1d635a) · [compare v1.176.1...v1.176.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.176.1...v1.176.2)
 
@@ -8989,11 +7532,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(gate): the corner gate runs at the reader's screen height and names a missed press ([`666658b`](https://github.com/JLRoper/agent-worktree-gui/commit/666658b340cabae21b91a2189fe9138108083827))
 - docs: render the changelog - 754 releases ([`8e78227`](https://github.com/JLRoper/agent-worktree-gui/commit/8e78227e759439a0694b5a19f791347978ea0270))
 
-### Other
-
-- chore: 1.176.2 - the version this landing carries ([`25f3906`](https://github.com/JLRoper/agent-worktree-gui/commit/25f39067a384f89fd0196a16cc0dd41d3f1d635a))
-
-## v1.176.1 — 2026-11-25 · 3 commits
+## v1.176.1 — 2026-11-25 · 2 commits
 
 [`1900f5f`](https://github.com/JLRoper/agent-worktree-gui/commit/1900f5f8608154466b6c01633f4d08d53b78cf51) · [compare v1.176.0...v1.176.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.176.0...v1.176.1)
 
@@ -9005,11 +7544,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 753 releases ([`83ec04e`](https://github.com/JLRoper/agent-worktree-gui/commit/83ec04eff69e8315ee12290ac28f6c027787b325))
 
-### Other
-
-- chore: 1.176.1 - the version this landing carries ([`1900f5f`](https://github.com/JLRoper/agent-worktree-gui/commit/1900f5f8608154466b6c01633f4d08d53b78cf51))
-
-## v1.176.0 — 2026-11-25 · 7 commits
+## v1.176.0 — 2026-11-25 · 6 commits
 
 [`58231d8`](https://github.com/JLRoper/agent-worktree-gui/commit/58231d814188c945ebdf32d2ea4d9632e1c3b999) · [compare v1.174.0...v1.176.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.174.0...v1.176.0)
 
@@ -9027,9 +7562,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the stale-page guard's comment reads with a hyphen ([`dc6eb36`](https://github.com/JLRoper/agent-worktree-gui/commit/dc6eb36b11c85feb83165eef86fc32bded6a9b57))
-- chore: 1.176.0 - the version this landing carries ([`58231d8`](https://github.com/JLRoper/agent-worktree-gui/commit/58231d814188c945ebdf32d2ea4d9632e1c3b999))
 
-## v1.174.0 — 2026-11-25 · 3 commits
+## v1.174.0 — 2026-11-25 · 2 commits
 
 [`d51397e`](https://github.com/JLRoper/agent-worktree-gui/commit/d51397e907aa20dded2dd6b94b9fb29e99929987) · [compare v1.173.2...v1.174.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.173.2...v1.174.0)
 
@@ -9041,11 +7575,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the note log report, with the four screenshots its gate produced ([`95bec32`](https://github.com/JLRoper/agent-worktree-gui/commit/95bec321ca66d2a3db9180803b7b8d68ef04355e))
 
-### Other
-
-- chore: 1.174.0 - the version this landing carries ([`d51397e`](https://github.com/JLRoper/agent-worktree-gui/commit/d51397e907aa20dded2dd6b94b9fb29e99929987))
-
-## v1.173.2 — 2026-11-24 · 3 commits
+## v1.173.2 — 2026-11-24 · 2 commits
 
 [`7a8227c`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8227c53e016407e892c64fdbf95553af9704a9) · [compare v1.173.1...v1.173.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.173.1...v1.173.2)
 
@@ -9056,10 +7586,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 750 releases ([`02ba621`](https://github.com/JLRoper/agent-worktree-gui/commit/02ba6219d280b0ddabc80c3f5212d2e7af48b401))
-
-### Other
-
-- chore: 1.173.2 - the version this landing carries ([`7a8227c`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8227c53e016407e892c64fdbf95553af9704a9))
 
 ## v1.173.1 — 2026-11-24 · 2 commits
 
@@ -9073,7 +7599,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 749 releases ([`03049a1`](https://github.com/JLRoper/agent-worktree-gui/commit/03049a1723db3bf4ed0d08b6a3180ea8bc3dd201))
 
-## v1.173.0 — 2026-11-24 · 3 commits
+## v1.173.0 — 2026-11-24 · 2 commits
 
 [`812a010`](https://github.com/JLRoper/agent-worktree-gui/commit/812a010df176209e1f615fabd6b6f2e762205676) · [compare v1.172.1...v1.173.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.172.1...v1.173.0)
 
@@ -9084,10 +7610,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 748 releases ([`0d1c7b3`](https://github.com/JLRoper/agent-worktree-gui/commit/0d1c7b3ff715891b92ba617618a3bccd237b0c9a))
-
-### Other
-
-- chore: 1.173.0 - the version this landing carries ([`812a010`](https://github.com/JLRoper/agent-worktree-gui/commit/812a010df176209e1f615fabd6b6f2e762205676))
 
 ## v1.172.1 — 2026-11-24 · 3 commits
 
@@ -9102,7 +7624,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(spawn): the reuse policy test names no path on this machine ([`11e23cd`](https://github.com/JLRoper/agent-worktree-gui/commit/11e23cdc60221288619f0f0504e8d5337136b3b8))
 - docs: render the changelog - 747 releases ([`e3f294e`](https://github.com/JLRoper/agent-worktree-gui/commit/e3f294edc0c203598cf629bd9f3ba59629c9b397))
 
-## v1.172.0 — 2026-11-24 · 3 commits
+## v1.172.0 — 2026-11-24 · 2 commits
 
 [`fb87b4d`](https://github.com/JLRoper/agent-worktree-gui/commit/fb87b4dd3a55bbcf3ac1a1d29d9f8c7b762f0f1c) · [compare v1.171.3...v1.172.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.171.3...v1.172.0)
 
@@ -9114,10 +7636,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 746 releases ([`c7f6ae4`](https://github.com/JLRoper/agent-worktree-gui/commit/c7f6ae4592451c2c5beb0049196f2db6fb0997fc))
 
-### Other
-
-- chore: 1.172.0 - the version this landing carries ([`fb87b4d`](https://github.com/JLRoper/agent-worktree-gui/commit/fb87b4dd3a55bbcf3ac1a1d29d9f8c7b762f0f1c))
-
 ## v1.171.3 — 2026-11-24 · 1 commit
 
 [`7cbf463`](https://github.com/JLRoper/agent-worktree-gui/commit/7cbf463214a30a90caef3758429a43a542be01b4) · [compare v1.170.5...v1.171.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.170.5...v1.171.3)
@@ -9126,7 +7644,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.171.2 - the version this landing carries ([`7cbf463`](https://github.com/JLRoper/agent-worktree-gui/commit/7cbf463214a30a90caef3758429a43a542be01b4))
 
-## v1.171.0 — 2026-11-24 · 3 commits
+## v1.171.0 — 2026-11-24 · 2 commits
 
 [`cffb0af`](https://github.com/JLRoper/agent-worktree-gui/commit/cffb0af83d455787bba8d4df03e780b4976ff256) · [compare v1.170.3...v1.171.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.170.3...v1.171.0)
 
@@ -9137,10 +7655,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 743 releases ([`09efd6e`](https://github.com/JLRoper/agent-worktree-gui/commit/09efd6e750672335faa36ddb72e44fff8f60864f))
-
-### Other
-
-- chore: 1.171.0 - the version this landing carries ([`cffb0af`](https://github.com/JLRoper/agent-worktree-gui/commit/cffb0af83d455787bba8d4df03e780b4976ff256))
 
 ## v1.170.5 — 2026-11-24 · 2 commits
 
@@ -9162,7 +7676,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - perf(scan): one context per project, not one per row ([`ecc44f5`](https://github.com/JLRoper/agent-worktree-gui/commit/ecc44f5ab4707c72fa4da047f9ad4e22b973a3d7))
 
-## v1.170.0 — 2026-11-24 · 7 commits
+## v1.170.0 — 2026-11-24 · 6 commits
 
 [`a915330`](https://github.com/JLRoper/agent-worktree-gui/commit/a9153308ce7c990ec939d58a5a530a26a9e2f179) · [compare v1.169.8...v1.170.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.169.8...v1.170.0)
 
@@ -9178,10 +7692,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 740 releases ([`9ee5de8`](https://github.com/JLRoper/agent-worktree-gui/commit/9ee5de8dc8f6f1121a0aee475537430c946d5aaa))
 - docs: the note log's shape, and the reasons it has that shape ([`eeb87fe`](https://github.com/JLRoper/agent-worktree-gui/commit/eeb87fea39a7bb66151ef9ec704fa2b44ba00a06))
 
-### Other
-
-- chore: 1.170.0 - the version this landing carries ([`a915330`](https://github.com/JLRoper/agent-worktree-gui/commit/a9153308ce7c990ec939d58a5a530a26a9e2f179))
-
 ## v1.169.9 — 2026-11-24 · 2 commits
 
 [`ff9f02f`](https://github.com/JLRoper/agent-worktree-gui/commit/ff9f02f850bf5d01144b0d158d64205c56e140e7) · [compare v1.170.0...v1.169.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.170.0...v1.169.9)
@@ -9194,7 +7704,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 741 releases ([`5531067`](https://github.com/JLRoper/agent-worktree-gui/commit/55310674df878d6917daf9135d4e51d1de542838))
 
-## v1.169.8 — 2026-11-24 · 6 commits
+## v1.169.8 — 2026-11-24 · 5 commits
 
 [`3f86213`](https://github.com/JLRoper/agent-worktree-gui/commit/3f8621382d3177265dfdc52445be928b8835ab4e) · [compare v1.169.7...v1.169.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.169.7...v1.169.8)
 
@@ -9208,10 +7718,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 739 releases ([`9b1626f`](https://github.com/JLRoper/agent-worktree-gui/commit/9b1626f8bcf513f3e3c56f87c0496616de2fb478))
 - docs(report): the corner drag, read again after the fix - 26 of 32 failing on the pre-fix tree, none on this one ([`a768152`](https://github.com/JLRoper/agent-worktree-gui/commit/a76815251ec523aacde63ab8fa207f4a2cd55835))
 - docs(report): what the full sweep answered - 3,690 passing, 18 failing, 17 of them on main ([`4f26a2f`](https://github.com/JLRoper/agent-worktree-gui/commit/4f26a2f3c6827ea2faf2aa341e3f83a6d7818bd3))
-
-### Other
-
-- chore: 1.169.8 - the version this landing carries ([`3f86213`](https://github.com/JLRoper/agent-worktree-gui/commit/3f8621382d3177265dfdc52445be928b8835ab4e))
 
 ## v1.169.7 — 2026-11-24 · 2 commits
 
@@ -9237,7 +7743,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 737 releases ([`8de0f8a`](https://github.com/JLRoper/agent-worktree-gui/commit/8de0f8a4e44f9ae7991aceadf2c2b1d7613831dd))
 
-## v1.169.5 — 2026-11-24 · 3 commits
+## v1.169.5 — 2026-11-24 · 2 commits
 
 [`6b56f13`](https://github.com/JLRoper/agent-worktree-gui/commit/6b56f13c19bb2e6baeef98f08ecfbb74774cbf46) · [compare v1.169.4...v1.169.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.169.4...v1.169.5)
 
@@ -9246,11 +7752,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 736 releases ([`c6902c9`](https://github.com/JLRoper/agent-worktree-gui/commit/c6902c93b366141a24545691cce8c5cb4aff13fe))
 - test: gate the console corner drag on the live panel, and measure it ([`16b71f8`](https://github.com/JLRoper/agent-worktree-gui/commit/16b71f849b965d22d47d0246524693cc3b2afb24))
 
-### Other
-
-- chore: 1.169.5 - the version this landing carries ([`6b56f13`](https://github.com/JLRoper/agent-worktree-gui/commit/6b56f13c19bb2e6baeef98f08ecfbb74774cbf46))
-
-## v1.169.4 — 2026-11-24 · 4 commits
+## v1.169.4 — 2026-11-24 · 3 commits
 
 [`08725ea`](https://github.com/JLRoper/agent-worktree-gui/commit/08725eaf930a8313f399e2725d65ca0e240b722c) · [compare v1.169.2...v1.169.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.169.2...v1.169.4)
 
@@ -9260,11 +7762,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 735 releases ([`6a6da6b`](https://github.com/JLRoper/agent-worktree-gui/commit/6a6da6b7da7a3a3f2115e5f08109c1efda4d028c))
 - docs(report): the console corner, read as code - one cause behind the glitchy drag ([`166a2d2`](https://github.com/JLRoper/agent-worktree-gui/commit/166a2d2ec281640eb3a3d0e789eea692fe25c55f))
 
-### Other
-
-- chore: 1.169.4 - the version this landing carries ([`08725ea`](https://github.com/JLRoper/agent-worktree-gui/commit/08725eaf930a8313f399e2725d65ca0e240b722c))
-
-## v1.169.2 — 2026-11-24 · 5 commits
+## v1.169.2 — 2026-11-24 · 4 commits
 
 [`b0be71b`](https://github.com/JLRoper/agent-worktree-gui/commit/b0be71b9a41fa233c243595b004b5d07a568a731) · [compare v1.169.1...v1.169.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.169.1...v1.169.2)
 
@@ -9278,11 +7776,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 734 releases ([`0d6e944`](https://github.com/JLRoper/agent-worktree-gui/commit/0d6e9441a27726e9e911c87446de34100ae6e505))
 - docs: the shape check, the card's line and the count, with the proofs that were run ([`e208375`](https://github.com/JLRoper/agent-worktree-gui/commit/e208375ff0371740e95097b1752b9893c4f407d4))
 
-### Other
-
-- chore: 1.169.2 - the version this landing carries ([`b0be71b`](https://github.com/JLRoper/agent-worktree-gui/commit/b0be71b9a41fa233c243595b004b5d07a568a731))
-
-## v1.169.1 — 2026-11-24 · 6 commits
+## v1.169.1 — 2026-11-24 · 5 commits
 
 [`208506b`](https://github.com/JLRoper/agent-worktree-gui/commit/208506bd7c495b492f0d708c99accb465e96bd58) · [compare v1.169.0...v1.169.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.169.0...v1.169.1)
 
@@ -9296,7 +7790,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Give the card's secret report a gitignore rule and a gate that agrees ([`40827f7`](https://github.com/JLRoper/agent-worktree-gui/commit/40827f7ab32f61f21d1c9e96cd6ce5e57ebe4b13))
 - Quote the card's own anchor in the design's proof section ([`207ca83`](https://github.com/JLRoper/agent-worktree-gui/commit/207ca83de6b2312ac48059a1257bfd5c26f10bcc))
 - Make the secret-page rule user-wide, and answer the wake question ([`72d0a08`](https://github.com/JLRoper/agent-worktree-gui/commit/72d0a086947418195cfbd97b264ad95e4326f5ce))
-- chore: 1.169.1 - the version this landing carries ([`208506b`](https://github.com/JLRoper/agent-worktree-gui/commit/208506bd7c495b492f0d708c99accb465e96bd58))
 
 ## v1.169.0 — 2026-11-24 · 4 commits
 
@@ -9336,7 +7829,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 730 releases ([`8e02029`](https://github.com/JLRoper/agent-worktree-gui/commit/8e02029aef9c6416873937c6207033d37890072b))
 
-## v1.167.0 — 2026-11-24 · 3 commits
+## v1.167.0 — 2026-11-24 · 2 commits
 
 [`9509b31`](https://github.com/JLRoper/agent-worktree-gui/commit/9509b31a70b3a65bf3f02da32fdfc4ea88028df7) · [compare v1.166.14...v1.167.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.14...v1.167.0)
 
@@ -9347,10 +7840,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 729 releases ([`6d44ab5`](https://github.com/JLRoper/agent-worktree-gui/commit/6d44ab56f3c98839cf916d248d52fe545a4918c6))
-
-### Other
-
-- chore: 1.167.0 - the version this landing carries ([`9509b31`](https://github.com/JLRoper/agent-worktree-gui/commit/9509b31a70b3a65bf3f02da32fdfc4ea88028df7))
 
 ## v1.166.14 — 2026-11-24 · 7 commits
 
@@ -9372,7 +7861,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - chore: 1.166.13 - the version this landing carries ([`2107006`](https://github.com/JLRoper/agent-worktree-gui/commit/210700644d21e989e2b85fbed48a07ffd71fb419))
 - chore: allowlist the drive-letter fixture a main commit landed ([`fd6fd15`](https://github.com/JLRoper/agent-worktree-gui/commit/fd6fd15824da89d0b88ab7ff171080364e67eca3))
 
-## v1.166.13 — 2026-11-24 · 3 commits
+## v1.166.13 — 2026-11-24 · 2 commits
 
 [`0c909ab`](https://github.com/JLRoper/agent-worktree-gui/commit/0c909ab76b88a862c5503664650ac50712a98739) · [compare v1.166.12...v1.166.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.12...v1.166.13)
 
@@ -9383,10 +7872,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 727 releases ([`b2f020b`](https://github.com/JLRoper/agent-worktree-gui/commit/b2f020b01ea0bf6983b7cb6b41976f4399973d0c))
-
-### Other
-
-- chore: 1.166.13 - the version this landing carries ([`0c909ab`](https://github.com/JLRoper/agent-worktree-gui/commit/0c909ab76b88a862c5503664650ac50712a98739))
 
 ## v1.166.12 — 2026-11-24 · 3 commits
 
@@ -9401,7 +7886,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the lane report's line numbers are on this branch, above the base ([`9cbe4c6`](https://github.com/JLRoper/agent-worktree-gui/commit/9cbe4c6f92b0d2218ee903edcd781c25fde64e3a))
 - docs: render the changelog - 726 releases ([`4c256c7`](https://github.com/JLRoper/agent-worktree-gui/commit/4c256c797f55ed50521a698120ea97656befdc02))
 
-## v1.166.9 — 2026-11-24 · 5 commits
+## v1.166.9 — 2026-11-24 · 4 commits
 
 [`d9cfde5`](https://github.com/JLRoper/agent-worktree-gui/commit/d9cfde5a07ceaaf0103513a6e25dade2993d4bcf) · [compare v1.166.8...v1.166.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.8...v1.166.9)
 
@@ -9415,11 +7900,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 725 releases ([`e7d8e28`](https://github.com/JLRoper/agent-worktree-gui/commit/e7d8e2830304de8c69fc414d1c626e8916a33232))
 - docs: the lane report - the defect, the predicate, the four proofs and the exception ([`8a80a58`](https://github.com/JLRoper/agent-worktree-gui/commit/8a80a58813834677e3d7f04cdf7ffe835d74feb2))
 
-### Other
-
-- chore: 1.166.9 - the version this landing carries ([`d9cfde5`](https://github.com/JLRoper/agent-worktree-gui/commit/d9cfde5a07ceaaf0103513a6e25dade2993d4bcf))
-
-## v1.166.8 — 2026-11-24 · 4 commits
+## v1.166.8 — 2026-11-24 · 3 commits
 
 [`71d3a63`](https://github.com/JLRoper/agent-worktree-gui/commit/71d3a63ee8b9fc18f2bdff8e7e4a07d5b6861e04) · [compare v1.166.7...v1.166.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.7...v1.166.8)
 
@@ -9432,11 +7913,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 724 releases ([`a0228e5`](https://github.com/JLRoper/agent-worktree-gui/commit/a0228e5960dcd70770d0b4a6796ee81246166635))
 - docs: row 286's report - the base comparison, the gate and the suite ([`9a1193a`](https://github.com/JLRoper/agent-worktree-gui/commit/9a1193a92d5f733014efe76885944384d8fb7272))
 
-### Other
-
-- chore: 1.166.8 - the version this landing carries ([`71d3a63`](https://github.com/JLRoper/agent-worktree-gui/commit/71d3a63ee8b9fc18f2bdff8e7e4a07d5b6861e04))
-
-## v1.166.7 — 2026-11-24 · 3 commits
+## v1.166.7 — 2026-11-24 · 2 commits
 
 [`0eec1e5`](https://github.com/JLRoper/agent-worktree-gui/commit/0eec1e5d6699a63aa240d930804c9ce5640a86d9) · [compare v1.166.6...v1.166.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.6...v1.166.7)
 
@@ -9448,11 +7925,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 723 releases ([`7ca1859`](https://github.com/JLRoper/agent-worktree-gui/commit/7ca18596c35d84efad348e3918401dcc01898576))
 
-### Other
-
-- chore: 1.166.7 - the version this landing carries ([`0eec1e5`](https://github.com/JLRoper/agent-worktree-gui/commit/0eec1e5d6699a63aa240d930804c9ce5640a86d9))
-
-## v1.166.6 — 2026-11-24 · 5 commits
+## v1.166.6 — 2026-11-24 · 4 commits
 
 [`d894529`](https://github.com/JLRoper/agent-worktree-gui/commit/d8945291547506060f07e4247c5c9af75c13fa49) · [compare v1.166.5...v1.166.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.5...v1.166.6)
 
@@ -9468,9 +7941,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Record the shot's name in the run, not a scratch path ([`eef0194`](https://github.com/JLRoper/agent-worktree-gui/commit/eef0194a8e9db5c335d71ab2875fffb34d2ad05d))
 - Name the pull request on the report's fact sheet ([`e331a84`](https://github.com/JLRoper/agent-worktree-gui/commit/e331a847772e21bc62ea75e96b4e0edda219a04e))
-- chore: 1.166.6 - the version this landing carries ([`d894529`](https://github.com/JLRoper/agent-worktree-gui/commit/d8945291547506060f07e4247c5c9af75c13fa49))
 
-## v1.166.5 — 2026-11-24 · 3 commits
+## v1.166.5 — 2026-11-24 · 2 commits
 
 [`fe53a5b`](https://github.com/JLRoper/agent-worktree-gui/commit/fe53a5bf68480bca6e81e639c3f02f717431a6db) · [compare v1.166.4...v1.166.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.4...v1.166.5)
 
@@ -9481,10 +7953,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 721 releases ([`50e8836`](https://github.com/JLRoper/agent-worktree-gui/commit/50e88366be7fc97bff48f62c7be87582b035c96f))
-
-### Other
-
-- chore: 1.166.5 - the version this landing carries ([`fe53a5b`](https://github.com/JLRoper/agent-worktree-gui/commit/fe53a5bf68480bca6e81e639c3f02f717431a6db))
 
 ## v1.166.4 — 2026-11-24 · 4 commits
 
@@ -9500,7 +7968,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 720 releases ([`e90764c`](https://github.com/JLRoper/agent-worktree-gui/commit/e90764ccae50a70dbdfa9580296308799d70dcf3))
 - docs: render the changelog - 720 releases ([`6c9d506`](https://github.com/JLRoper/agent-worktree-gui/commit/6c9d5069b4ae55c5dfac6ffd853da7a7c3c61e8a))
 
-## v1.166.3 — 2026-11-24 · 3 commits
+## v1.166.3 — 2026-11-24 · 2 commits
 
 [`a14a0ca`](https://github.com/JLRoper/agent-worktree-gui/commit/a14a0ca3e9d85b02d527c53f37cbf01ff715dcd7) · [compare v1.166.1...v1.166.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.1...v1.166.3)
 
@@ -9512,11 +7980,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 719 releases ([`4d71e83`](https://github.com/JLRoper/agent-worktree-gui/commit/4d71e83cc569e165b36b6669b1427d12f58d590d))
 
-### Other
-
-- chore: 1.166.3 - the version this landing carries ([`a14a0ca`](https://github.com/JLRoper/agent-worktree-gui/commit/a14a0ca3e9d85b02d527c53f37cbf01ff715dcd7))
-
-## v1.166.1 — 2026-11-24 · 6 commits
+## v1.166.1 — 2026-11-24 · 5 commits
 
 [`b17d415`](https://github.com/JLRoper/agent-worktree-gui/commit/b17d415fa87e9d2f85912b765db23bd940aa015e) · [compare v1.166.0...v1.166.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.166.0...v1.166.1)
 
@@ -9533,9 +7997,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - The corner's gate reads the clipped console too, and proves its sandbox exits ([`a8138b4`](https://github.com/JLRoper/agent-worktree-gui/commit/a8138b4a3b4d77184dcb4e38310cdcaafe18f3f0))
 - The full suite's numbers, and why none of its 22 reds is this branch's ([`dc86f6b`](https://github.com/JLRoper/agent-worktree-gui/commit/dc86f6ba927ec44ddd0c3e234a6d03a7f835f53b))
-- chore: 1.166.1 - the version this landing carries ([`b17d415`](https://github.com/JLRoper/agent-worktree-gui/commit/b17d415fa87e9d2f85912b765db23bd940aa015e))
 
-## v1.166.0 — 2026-11-23 · 5 commits
+## v1.166.0 — 2026-11-23 · 4 commits
 
 [`a705a4c`](https://github.com/JLRoper/agent-worktree-gui/commit/a705a4c34aa57f0127e77cf0dcc5801101e5359d) · [compare v1.165.2...v1.166.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.165.2...v1.166.0)
 
@@ -9548,9 +8011,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Give the console corner one owner, and stand the page's tail pin down under a drag ([`65b1ba7`](https://github.com/JLRoper/agent-worktree-gui/commit/65b1ba7c504db157d94ee1fd03953376fe3a4c15))
-- chore: 1.166.0 - the version this landing carries ([`a705a4c`](https://github.com/JLRoper/agent-worktree-gui/commit/a705a4c34aa57f0127e77cf0dcc5801101e5359d))
 
-## v1.165.2 — 2026-11-24 · 5 commits
+## v1.165.2 — 2026-11-24 · 4 commits
 
 [`c8a188c`](https://github.com/JLRoper/agent-worktree-gui/commit/c8a188c63178a2058864ba8018325a903c806ee4) · [compare v1.165.1...v1.165.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.165.1...v1.165.2)
 
@@ -9564,11 +8026,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 716 releases ([`fd2f3c7`](https://github.com/JLRoper/agent-worktree-gui/commit/fd2f3c7b9cbcb05a8cfe4150fc2ff8897e986898))
 - docs: row 278's report, three cases at two pane widths ([`8bbf69e`](https://github.com/JLRoper/agent-worktree-gui/commit/8bbf69ec08ba1b4133b6786648b24ce33542d8f9))
 
-### Other
-
-- chore: 1.165.2 - the version this landing carries ([`c8a188c`](https://github.com/JLRoper/agent-worktree-gui/commit/c8a188c63178a2058864ba8018325a903c806ee4))
-
-## v1.165.1 — 2026-11-23 · 4 commits
+## v1.165.1 — 2026-11-23 · 3 commits
 
 [`d9e9907`](https://github.com/JLRoper/agent-worktree-gui/commit/d9e99074a6065c501958c845f7d508d4a7533f44) · [compare v1.165.0...v1.165.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.165.0...v1.165.1)
 
@@ -9580,10 +8038,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 715 releases ([`8158027`](https://github.com/JLRoper/agent-worktree-gui/commit/8158027f68cf40d5213f6564c8d16cd9471af918))
-
-### Other
-
-- chore: 1.165.1 - the version this landing carries ([`d9e9907`](https://github.com/JLRoper/agent-worktree-gui/commit/d9e99074a6065c501958c845f7d508d4a7533f44))
 
 ## v1.165.0 — 2026-11-23 · 2 commits
 
@@ -9597,7 +8051,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 714 releases ([`4b1c448`](https://github.com/JLRoper/agent-worktree-gui/commit/4b1c448a061e18049c403d4113a722f6059e4d42))
 
-## v1.164.1 — 2026-11-23 · 4 commits
+## v1.164.1 — 2026-11-23 · 3 commits
 
 [`ccb4c0d`](https://github.com/JLRoper/agent-worktree-gui/commit/ccb4c0d3e1f19cae9ab9a47d4335a83e9b410865) · [compare v1.164.0...v1.164.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.164.0...v1.164.1)
 
@@ -9610,11 +8064,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 713 releases ([`0d2c301`](https://github.com/JLRoper/agent-worktree-gui/commit/0d2c301b38a3fdb435dfe11c11138ad13fd6b8bf))
 - docs(reports): the meta line's in-flight proof, measured ([`5ea4974`](https://github.com/JLRoper/agent-worktree-gui/commit/5ea4974046b099d03c4aed5e7ef8278abfac0aec))
 
-### Other
-
-- chore: 1.164.1 - the version this landing carries ([`ccb4c0d`](https://github.com/JLRoper/agent-worktree-gui/commit/ccb4c0d3e1f19cae9ab9a47d4335a83e9b410865))
-
-## v1.164.0 — 2026-11-23 · 4 commits
+## v1.164.0 — 2026-11-23 · 3 commits
 
 [`79baf61`](https://github.com/JLRoper/agent-worktree-gui/commit/79baf610878e28cb1c71e94f07800be53949638e) · [compare v1.163.0...v1.164.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.163.0...v1.164.0)
 
@@ -9627,11 +8077,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the suite's numbers, and where the pre-existing reds come from ([`28006e3`](https://github.com/JLRoper/agent-worktree-gui/commit/28006e343376660720b9bdb75f5a8c82b431cbdd))
 - docs: render the changelog - 712 releases ([`9e14dce`](https://github.com/JLRoper/agent-worktree-gui/commit/9e14dceadff7ad36015e4a7d3bc1cbba003a89e9))
 
-### Other
-
-- chore: 1.164.0 - the version this landing carries ([`79baf61`](https://github.com/JLRoper/agent-worktree-gui/commit/79baf610878e28cb1c71e94f07800be53949638e))
-
-## v1.163.0 — 2026-11-23 · 6 commits
+## v1.163.0 — 2026-11-23 · 5 commits
 
 [`7a8144b`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8144bd15f9061a1a5034e7f65a02a4cc889540) · [compare v1.162.8...v1.163.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.162.8...v1.163.0)
 
@@ -9645,9 +8091,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Make container cleanup part of the panel: labels, teardown, action, close gate ([`6adaf61`](https://github.com/JLRoper/agent-worktree-gui/commit/6adaf61ad253c85d91662313442d343b67567cc8))
-- chore: 1.163.0 - the version this landing carries ([`7a8144b`](https://github.com/JLRoper/agent-worktree-gui/commit/7a8144bd15f9061a1a5034e7f65a02a4cc889540))
 
-## v1.162.8 — 2026-11-23 · 7 commits
+## v1.162.8 — 2026-11-23 · 6 commits
 
 [`f2f33ad`](https://github.com/JLRoper/agent-worktree-gui/commit/f2f33adae501ab7a31595cf700054a1735d814b3) · [compare v1.162.7...v1.162.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.162.7...v1.162.8)
 
@@ -9662,9 +8107,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Measure one console-heavy turn's stream, frame by frame ([`bfd7fd2`](https://github.com/JLRoper/agent-worktree-gui/commit/bfd7fd29122ebfdbf2fefc6483e9ccd51f215b67))
 - Send only the new words of the reasoning preview, not the whole block ([`f478e66`](https://github.com/JLRoper/agent-worktree-gui/commit/f478e66e867aedafb7b71f0efd92fd6f315e64c8))
 - Record what the reasoning preview cost before and after the fix ([`9eb1a5e`](https://github.com/JLRoper/agent-worktree-gui/commit/9eb1a5e94806c1bcb14c615347e9bb1181e27b93))
-- chore: 1.162.8 - the version this landing carries ([`f2f33ad`](https://github.com/JLRoper/agent-worktree-gui/commit/f2f33adae501ab7a31595cf700054a1735d814b3))
 
-## v1.162.7 — 2026-11-23 · 4 commits
+## v1.162.7 — 2026-11-23 · 3 commits
 
 [`fab6587`](https://github.com/JLRoper/agent-worktree-gui/commit/fab65878e5d3f8370cfc76fc4511b0016659eeee) · [compare v1.162.6...v1.162.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.162.6...v1.162.7)
 
@@ -9676,10 +8120,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 709 releases ([`b35bc60`](https://github.com/JLRoper/agent-worktree-gui/commit/b35bc6048c56828ad1f3dd047606c4ad7ebfe865))
 - docs(reports): the initiatives read timed seam by seam, before and after ([`aec95a8`](https://github.com/JLRoper/agent-worktree-gui/commit/aec95a850c0e36a1f709d2fc11f0d49865935c9a))
-
-### Other
-
-- chore: 1.162.7 - the version this landing carries ([`fab6587`](https://github.com/JLRoper/agent-worktree-gui/commit/fab65878e5d3f8370cfc76fc4511b0016659eeee))
 
 ## v1.162.6 — 2026-11-23 · 2 commits
 
@@ -9706,7 +8146,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.162.5 - the version this landing carries ([`a597c16`](https://github.com/JLRoper/agent-worktree-gui/commit/a597c16d8647d19da8948024a760a2e17017bb53))
 
-## v1.162.3 — 2026-11-23 · 5 commits
+## v1.162.3 — 2026-11-23 · 4 commits
 
 [`2756c2f`](https://github.com/JLRoper/agent-worktree-gui/commit/2756c2fbb4b21e1dacbbf4c561d0239057254d2b) · [compare v1.162.2...v1.162.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.162.2...v1.162.3)
 
@@ -9717,11 +8157,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 706 releases ([`0b57071`](https://github.com/JLRoper/agent-worktree-gui/commit/0b5707108f5a05f215bec131ce12b1eaefb73cdc))
 - docs(reports): record the second cap eviction that emptied W1 after the landing ([`72e5ac2`](https://github.com/JLRoper/agent-worktree-gui/commit/72e5ac26812f4280458f9bff8113a18cfcdad1eb))
 
-### Other
-
-- chore: 1.162.3 - the version this landing carries ([`2756c2f`](https://github.com/JLRoper/agent-worktree-gui/commit/2756c2fbb4b21e1dacbbf4c561d0239057254d2b))
-
-## v1.162.2 — 2026-11-23 · 5 commits
+## v1.162.2 — 2026-11-23 · 4 commits
 
 [`dadcc09`](https://github.com/JLRoper/agent-worktree-gui/commit/dadcc09578ceb88b61737d53b56c2f390e46a633) · [compare v1.162.1...v1.162.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.162.1...v1.162.2)
 
@@ -9732,11 +8168,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): record the pre-initiatives SSO initiative with its waves and nine items ([`0662836`](https://github.com/JLRoper/agent-worktree-gui/commit/0662836ff7cf23669ca2c25298b84245236420a2))
 - docs(reports): correct the item count after the panel's cap evicted row 293 ([`14e6fef`](https://github.com/JLRoper/agent-worktree-gui/commit/14e6fefe24601f9df03a05cb668176065079d211))
 
-### Other
-
-- chore: 1.162.2 - the version this landing carries ([`dadcc09`](https://github.com/JLRoper/agent-worktree-gui/commit/dadcc09578ceb88b61737d53b56c2f390e46a633))
-
-## v1.162.1 — 2026-11-23 · 7 commits
+## v1.162.1 — 2026-11-23 · 6 commits
 
 [`69375f5`](https://github.com/JLRoper/agent-worktree-gui/commit/69375f58e5b095ef0b3c998dcc382b70f8ebf579) · [compare v1.162.0...v1.162.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.162.0...v1.162.1)
 
@@ -9755,11 +8187,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the stream measurement, the cut, and the same numbers after it ([`ea68911`](https://github.com/JLRoper/agent-worktree-gui/commit/ea68911e917ededa515ad08315aaa07eb7fdc0ae))
 - docs: the suite's own findings in the report ([`5aee49a`](https://github.com/JLRoper/agent-worktree-gui/commit/5aee49ae0213b5b72b0585caab95e8b5330dbca1))
 
-### Other
-
-- chore: 1.162.1 - the version this landing carries ([`69375f5`](https://github.com/JLRoper/agent-worktree-gui/commit/69375f58e5b095ef0b3c998dcc382b70f8ebf579))
-
-## v1.162.0 — 2026-11-23 · 3 commits
+## v1.162.0 — 2026-11-23 · 2 commits
 
 [`00d7c4a`](https://github.com/JLRoper/agent-worktree-gui/commit/00d7c4a370fa90e6ae18139670363bed8f8b6b33) · [compare v1.161.6...v1.162.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.161.6...v1.162.0)
 
@@ -9771,11 +8199,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 703 releases ([`abde8ed`](https://github.com/JLRoper/agent-worktree-gui/commit/abde8ed615fcde185fcf91d970913891a4e6bbca))
 
-### Other
-
-- chore: 1.162.0 - the version this landing carries ([`00d7c4a`](https://github.com/JLRoper/agent-worktree-gui/commit/00d7c4a370fa90e6ae18139670363bed8f8b6b33))
-
-## v1.161.6 — 2026-11-23 · 3 commits
+## v1.161.6 — 2026-11-23 · 2 commits
 
 [`13b7c05`](https://github.com/JLRoper/agent-worktree-gui/commit/13b7c05710d9307ad50813e8e3d16421d5c8b42a) · [compare v1.161.1...v1.161.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.161.1...v1.161.6)
 
@@ -9786,10 +8210,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 702 releases ([`aea7048`](https://github.com/JLRoper/agent-worktree-gui/commit/aea704865c17f34d63a68b497b2b06cbf37abd35))
-
-### Other
-
-- chore: 1.161.6 - the version this landing carries ([`13b7c05`](https://github.com/JLRoper/agent-worktree-gui/commit/13b7c05710d9307ad50813e8e3d16421d5c8b42a))
 
 ## v1.161.1 — 2026-11-23 · 4 commits
 
@@ -9805,7 +8225,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the landing note's measured counts, and the gate reading the roster's new home ([`c0b2f7d`](https://github.com/JLRoper/agent-worktree-gui/commit/c0b2f7d795f70f568bd0173e91f10e4e4ce00d18))
 - docs: render the changelog - 701 releases ([`f691aca`](https://github.com/JLRoper/agent-worktree-gui/commit/f691acaf3d4b8a1eceb948741875ac9d59ed3531))
 
-## v1.161.0 — 2026-11-23 · 5 commits
+## v1.161.0 — 2026-11-23 · 4 commits
 
 [`4ec29b6`](https://github.com/JLRoper/agent-worktree-gui/commit/4ec29b6dd7f497a701baa30323e22e9c654cd6d3) · [compare v1.160.0...v1.161.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.160.0...v1.161.0)
 
@@ -9819,11 +8239,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(waves): the file-exists gate's acceptance, red before the read exists ([`afcd469`](https://github.com/JLRoper/agent-worktree-gui/commit/afcd469903803ca38e72c6da2505fbcdb27a7974))
 - test: read the assistant and the remote-write cards where they moved ([`993dd46`](https://github.com/JLRoper/agent-worktree-gui/commit/993dd46f2bedf410d0ec6dcac023345f490bf251))
 
-### Other
-
-- chore: 1.161.0 - the version this landing carries ([`4ec29b6`](https://github.com/JLRoper/agent-worktree-gui/commit/4ec29b6dd7f497a701baa30323e22e9c654cd6d3))
-
-## v1.160.0 — 2026-11-23 · 3 commits
+## v1.160.0 — 2026-11-23 · 2 commits
 
 [`dc3b50e`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3b50ec6986c0de221dbf3257af8acb0d73508c) · [compare v1.159.2...v1.160.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.159.2...v1.160.0)
 
@@ -9834,10 +8250,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 699 releases ([`5169716`](https://github.com/JLRoper/agent-worktree-gui/commit/5169716081e66c07ba144c7da2ca0b5419e4daa5))
-
-### Other
-
-- chore: 1.160.0 - the version this landing carries ([`dc3b50e`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3b50ec6986c0de221dbf3257af8acb0d73508c))
 
 ## v1.159.2 — 2026-11-23 · 2 commits
 
@@ -9851,7 +8263,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 698 releases ([`57634aa`](https://github.com/JLRoper/agent-worktree-gui/commit/57634aa172d3e8ed22f52a91368162a7b1db6751))
 
-## v1.159.1 — 2026-11-23 · 5 commits
+## v1.159.1 — 2026-11-23 · 4 commits
 
 [`27f020e`](https://github.com/JLRoper/agent-worktree-gui/commit/27f020eaea576d44620fc87d4fc68cc5f9a25a25) · [compare v1.159.0...v1.159.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.159.0...v1.159.1)
 
@@ -9865,10 +8277,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs(reports): the pane's creep measured at 250 ms, the mechanism, the gate ([`c40e571`](https://github.com/JLRoper/agent-worktree-gui/commit/c40e5714280ff40256d88c0bae20077300fb82df))
 - docs(reports): the creep tables re-measured on the rebased tree ([`0cfef0b`](https://github.com/JLRoper/agent-worktree-gui/commit/0cfef0b761feee867017229ef6c32238b7f077cb))
 
-### Other
-
-- chore: 1.159.1 - the version this landing carries ([`27f020e`](https://github.com/JLRoper/agent-worktree-gui/commit/27f020eaea576d44620fc87d4fc68cc5f9a25a25))
-
 ## v1.159.0 — 2026-11-23 · 2 commits
 
 [`7bba14c`](https://github.com/JLRoper/agent-worktree-gui/commit/7bba14ced9e13a2610ed006a7dfbc65566c94a5b) · [compare v1.158.2...v1.159.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.158.2...v1.159.0)
@@ -9881,7 +8289,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - reports: a wave task row's reports chip, and the two routes behind it ([`7bba14c`](https://github.com/JLRoper/agent-worktree-gui/commit/7bba14ced9e13a2610ed006a7dfbc65566c94a5b))
 
-## v1.158.2 — 2026-11-23 · 4 commits
+## v1.158.2 — 2026-11-23 · 3 commits
 
 [`58c4af2`](https://github.com/JLRoper/agent-worktree-gui/commit/58c4af2e6a9847b1d57e5b506e28eb0762bb503d) · [compare v1.158.0...v1.158.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.158.0...v1.158.2)
 
@@ -9893,10 +8301,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 695 releases ([`929261e`](https://github.com/JLRoper/agent-worktree-gui/commit/929261e5032979e682e5fbcca112081944c2c67e))
-
-### Other
-
-- chore: 1.158.2 - the version this landing carries ([`58c4af2`](https://github.com/JLRoper/agent-worktree-gui/commit/58c4af2e6a9847b1d57e5b506e28eb0762bb503d))
 
 ## v1.158.0 — 2026-11-23 · 2 commits
 
@@ -9910,7 +8314,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - waves: create, edit, reorder and delete a wave through the panel (#860) ([`9155505`](https://github.com/JLRoper/agent-worktree-gui/commit/91555054cbe62ab5bc10be75121a4b6b4eeda116))
 
-## v1.157.12 — 2026-11-23 · 3 commits
+## v1.157.12 — 2026-11-23 · 2 commits
 
 [`f9edcf6`](https://github.com/JLRoper/agent-worktree-gui/commit/f9edcf64c1fe0a441b0ef9c9ed4ce2ba75389c44) · [compare v1.157.11...v1.157.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.11...v1.157.12)
 
@@ -9922,11 +8326,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 693 releases ([`f0a9535`](https://github.com/JLRoper/agent-worktree-gui/commit/f0a953525def76796fe5038f552ee4acb90f8acf))
 
-### Other
-
-- chore: 1.157.12 - the version this landing carries ([`f9edcf6`](https://github.com/JLRoper/agent-worktree-gui/commit/f9edcf64c1fe0a441b0ef9c9ed4ce2ba75389c44))
-
-## v1.157.11 — 2026-11-23 · 8 commits
+## v1.157.11 — 2026-11-23 · 7 commits
 
 [`8427a71`](https://github.com/JLRoper/agent-worktree-gui/commit/8427a717679eed024c8935b0a3eb575330e73e37) · [compare v1.157.10...v1.157.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.10...v1.157.11)
 
@@ -9948,7 +8348,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the gates and the focused set re-run on the rebased tree ([`1eb4a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/1eb4a5ad84860d621c3f0e04bed02a6cae3c2271))
-- chore: 1.157.11 - the version this landing carries ([`8427a71`](https://github.com/JLRoper/agent-worktree-gui/commit/8427a717679eed024c8935b0a3eb575330e73e37))
 
 ## v1.157.10 — 2026-11-22 · 4 commits
 
@@ -9967,7 +8366,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.157.10 - the landing note, the gate list, and no folder on this machine in the tree ([`cac4fd4`](https://github.com/JLRoper/agent-worktree-gui/commit/cac4fd482ba161ded486bfb827f83cc71f9297aa))
 
-## v1.157.9 — 2026-11-22 · 3 commits
+## v1.157.9 — 2026-11-22 · 2 commits
 
 [`6588a2c`](https://github.com/JLRoper/agent-worktree-gui/commit/6588a2c6d796385e986aefb21ec6763b1bdf352e) · [compare v1.157.7...v1.157.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.7...v1.157.9)
 
@@ -9979,11 +8378,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 690 releases ([`7354346`](https://github.com/JLRoper/agent-worktree-gui/commit/735434649cf5f12ff729eb32132125b63d9e2814))
 
-### Other
-
-- chore: 1.157.9 - the version this landing carries ([`6588a2c`](https://github.com/JLRoper/agent-worktree-gui/commit/6588a2c6d796385e986aefb21ec6763b1bdf352e))
-
-## v1.157.7 — 2026-11-22 · 4 commits
+## v1.157.7 — 2026-11-22 · 3 commits
 
 [`fcfc063`](https://github.com/JLRoper/agent-worktree-gui/commit/fcfc06376844c9ebdabd3a3a4ec27a203944222a) · [compare v1.157.6...v1.157.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.6...v1.157.7)
 
@@ -9995,10 +8390,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the landing note cites the scroll gate's geometry at the lines it lives on ([`b9a4819`](https://github.com/JLRoper/agent-worktree-gui/commit/b9a48198a0ce3fa9a6d4d672e8e82b33a1937668))
 - docs: render the changelog - 689 releases ([`0ffebed`](https://github.com/JLRoper/agent-worktree-gui/commit/0ffebed59434464e9861def2a5f244bb9d88454e))
-
-### Other
-
-- chore: 1.157.7 - the version this landing carries ([`fcfc063`](https://github.com/JLRoper/agent-worktree-gui/commit/fcfc06376844c9ebdabd3a3a4ec27a203944222a))
 
 ## v1.157.6 — 2026-11-22 · 5 commits
 
@@ -10018,7 +8409,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.157.6 - the after-review landing, its gate list and captures ([`dbdf897`](https://github.com/JLRoper/agent-worktree-gui/commit/dbdf89753738de90d2ae17a0ab931437dcbdbeff))
 
-## v1.157.5 — 2026-11-22 · 4 commits
+## v1.157.5 — 2026-11-22 · 3 commits
 
 [`6645ac2`](https://github.com/JLRoper/agent-worktree-gui/commit/6645ac2888de02e0b4798a930d3713b7265d2ef7) · [compare v1.157.4...v1.157.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.4...v1.157.5)
 
@@ -10028,11 +8419,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 687 releases ([`ef14eea`](https://github.com/JLRoper/agent-worktree-gui/commit/ef14eead33d990267c166ac09ade8da4d0facaee))
 - docs(reports): rebuild the Route implementation report, and commit it this time ([`b94df84`](https://github.com/JLRoper/agent-worktree-gui/commit/b94df84a359b033e1efaccc5f57d6891b52a4381))
 
-### Other
-
-- chore: 1.157.5 - the version this landing carries ([`6645ac2`](https://github.com/JLRoper/agent-worktree-gui/commit/6645ac2888de02e0b4798a930d3713b7265d2ef7))
-
-## v1.157.4 — 2026-11-22 · 4 commits
+## v1.157.4 — 2026-11-22 · 3 commits
 
 [`79d4f46`](https://github.com/JLRoper/agent-worktree-gui/commit/79d4f46c6b1d610e92bb801bb56bae9a0eb179f7) · [compare v1.157.3...v1.157.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.3...v1.157.4)
 
@@ -10042,11 +8429,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 686 releases ([`d0df8ca`](https://github.com/JLRoper/agent-worktree-gui/commit/d0df8ca2b80ccb2cfd9a0395e14f16e04f47d4a7))
 - docs(reports): the Initiatives tab as shipped, after-review ([`087020a`](https://github.com/JLRoper/agent-worktree-gui/commit/087020aeab26845df6044d58ba69095187869019))
 
-### Other
-
-- chore: 1.157.4 - the version this landing carries ([`79d4f46`](https://github.com/JLRoper/agent-worktree-gui/commit/79d4f46c6b1d610e92bb801bb56bae9a0eb179f7))
-
-## v1.157.3 — 2026-11-22 · 4 commits
+## v1.157.3 — 2026-11-22 · 3 commits
 
 [`ccfaacb`](https://github.com/JLRoper/agent-worktree-gui/commit/ccfaacb7f9909c8dc87624796fbf316933fda643) · [compare v1.157.2...v1.157.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.2...v1.157.3)
 
@@ -10059,11 +8442,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 685 releases ([`8f0a0b5`](https://github.com/JLRoper/agent-worktree-gui/commit/8f0a0b505278803389e4580415f276f8e1dfc279))
 - docs: render the changelog - 685 releases ([`c269259`](https://github.com/JLRoper/agent-worktree-gui/commit/c269259883a1029209d1a2936e708302a2e8aed7))
 
-### Other
-
-- chore: 1.157.3 - the version this landing carries ([`ccfaacb`](https://github.com/JLRoper/agent-worktree-gui/commit/ccfaacb7f9909c8dc87624796fbf316933fda643))
-
-## v1.157.2 — 2026-11-22 · 4 commits
+## v1.157.2 — 2026-11-22 · 3 commits
 
 [`8969cb4`](https://github.com/JLRoper/agent-worktree-gui/commit/8969cb4b6a2a06d57a80abcc2c8f6449da2d259f) · [compare v1.157.1...v1.157.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.1...v1.157.2)
 
@@ -10073,11 +8452,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 684 releases ([`86bea38`](https://github.com/JLRoper/agent-worktree-gui/commit/86bea388ed56b88aaec57b74624b98af66ea7d97))
 - docs(reports): the Initiatives tab as a visual system, round B ([`d251056`](https://github.com/JLRoper/agent-worktree-gui/commit/d251056bddaf1db95875511d0ce7599635a8a2ad))
 
-### Other
-
-- chore: 1.157.2 - the version this landing carries ([`8969cb4`](https://github.com/JLRoper/agent-worktree-gui/commit/8969cb4b6a2a06d57a80abcc2c8f6449da2d259f))
-
-## v1.157.1 — 2026-11-22 · 3 commits
+## v1.157.1 — 2026-11-22 · 2 commits
 
 [`9e91629`](https://github.com/JLRoper/agent-worktree-gui/commit/9e916296c55ee5d5129ef9aa7f21c2481138fcd2) · [compare v1.157.0...v1.157.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.157.0...v1.157.1)
 
@@ -10089,11 +8464,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 683 releases ([`526313b`](https://github.com/JLRoper/agent-worktree-gui/commit/526313b4e9b13f8bfea5ca9c42ddd521374c0099))
 
-### Other
-
-- chore: 1.157.1 - the version this landing carries ([`9e91629`](https://github.com/JLRoper/agent-worktree-gui/commit/9e916296c55ee5d5129ef9aa7f21c2481138fcd2))
-
-## v1.157.0 — 2026-11-22 · 3 commits
+## v1.157.0 — 2026-11-22 · 2 commits
 
 [`72ffab4`](https://github.com/JLRoper/agent-worktree-gui/commit/72ffab49a2e855e60c18ceac38c92c82f1cf039a) · [compare v1.156.0...v1.157.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.156.0...v1.157.0)
 
@@ -10105,11 +8476,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 682 releases ([`080226c`](https://github.com/JLRoper/agent-worktree-gui/commit/080226c7cc7eed510240a57d6e34df4ff239609e))
 
-### Other
-
-- chore: 1.157.0 - the version this landing carries ([`72ffab4`](https://github.com/JLRoper/agent-worktree-gui/commit/72ffab49a2e855e60c18ceac38c92c82f1cf039a))
-
-## v1.156.0 — 2026-11-22 · 3 commits
+## v1.156.0 — 2026-11-22 · 2 commits
 
 [`760ad9d`](https://github.com/JLRoper/agent-worktree-gui/commit/760ad9dd56ba309b00a315ef668b9fd5f73d4e09) · [compare v1.155.6...v1.156.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.155.6...v1.156.0)
 
@@ -10121,11 +8488,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 681 releases ([`e8cdde7`](https://github.com/JLRoper/agent-worktree-gui/commit/e8cdde793bd74ef120691f02edf0a81632c90f7b))
 
-### Other
-
-- chore: 1.156.0 - the version this landing carries ([`760ad9d`](https://github.com/JLRoper/agent-worktree-gui/commit/760ad9dd56ba309b00a315ef668b9fd5f73d4e09))
-
-## v1.155.6 — 2026-11-22 · 3 commits
+## v1.155.6 — 2026-11-22 · 2 commits
 
 [`c7f155f`](https://github.com/JLRoper/agent-worktree-gui/commit/c7f155f7aa546a7a9bff22cfa26326d50cfcab35) · [compare v1.155.5...v1.155.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.155.5...v1.155.6)
 
@@ -10136,9 +8499,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - a TO line is a console card too, with its thread on the head and its message never clamped ([`8d65048`](https://github.com/JLRoper/agent-worktree-gui/commit/8d650482ac4966684be6e8ea4242ace90ecf35e9))
-- chore: 1.155.6 - the version this landing carries ([`c7f155f`](https://github.com/JLRoper/agent-worktree-gui/commit/c7f155f7aa546a7a9bff22cfa26326d50cfcab35))
 
-## v1.155.5 — 2026-11-22 · 4 commits
+## v1.155.5 — 2026-11-22 · 3 commits
 
 [`d7d6c6a`](https://github.com/JLRoper/agent-worktree-gui/commit/d7d6c6a1d184594ff49991a3e6f057e61561f1f5) · [compare v1.155.3...v1.155.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.155.3...v1.155.5)
 
@@ -10147,10 +8509,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the landing note carries the run it measured ([`2c32067`](https://github.com/JLRoper/agent-worktree-gui/commit/2c320671812c3275c62daa8edfff511f52cd6343))
 - docs: render the changelog - 679 releases ([`a593743`](https://github.com/JLRoper/agent-worktree-gui/commit/a59374372d7db8b059acb73ed38ac428adbddc7c))
 - docs: research round B for the Initiatives tab, as a visual system ([`51491d1`](https://github.com/JLRoper/agent-worktree-gui/commit/51491d1bddcc0bab60fdfe48242f28ed9463e3bb))
-
-### Other
-
-- chore: 1.155.5 - the version this landing carries ([`d7d6c6a`](https://github.com/JLRoper/agent-worktree-gui/commit/d7d6c6a1d184594ff49991a3e6f057e61561f1f5))
 
 ## v1.155.3 — 2026-11-22 · 4 commits
 
@@ -10169,7 +8527,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - the stale test expectations follow the code they were written for ([`17c7806`](https://github.com/JLRoper/agent-worktree-gui/commit/17c78060e2d0cbaedcfa274e2a77da265df19e2c))
 
-## v1.155.2 — 2026-11-22 · 5 commits
+## v1.155.2 — 2026-11-22 · 4 commits
 
 [`5ba82d4`](https://github.com/JLRoper/agent-worktree-gui/commit/5ba82d48ee6db63afca3c4060651c65664d0517a) · [compare v1.155.1...v1.155.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.155.1...v1.155.2)
 
@@ -10182,7 +8540,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - a settled turn clears its cached usage row, so the readout is fresh without maxAge 0 ([`f3f0855`](https://github.com/JLRoper/agent-worktree-gui/commit/f3f085501a572c4a86de4d04180547b56793fff5))
 - the compaction count is cached for a minute, not re-scanned on every row refresh ([`7fc0ce4`](https://github.com/JLRoper/agent-worktree-gui/commit/7fc0ce4dcfe548bc39ac51d3aa7b0f0d5f59d3c3))
-- chore: 1.155.2 - the version this landing carries ([`5ba82d4`](https://github.com/JLRoper/agent-worktree-gui/commit/5ba82d48ee6db63afca3c4060651c65664d0517a))
 
 ## v1.155.1 — 2026-11-22 · 8 commits
 
@@ -10205,7 +8562,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - the session readout keeps one read-only store handle, and the index cache knows its store ([`38249b0`](https://github.com/JLRoper/agent-worktree-gui/commit/38249b01a99239cac363a18789ffcc9b85f342a8))
 - one activity worker per read kind, so a liveness tick is a message and not a process ([`1d202ff`](https://github.com/JLRoper/agent-worktree-gui/commit/1d202ffc037505b3c562db7b31a2250c42ec1888))
 
-## v1.155.0 — 2026-11-21 · 4 commits
+## v1.155.0 — 2026-11-21 · 3 commits
 
 [`993011a`](https://github.com/JLRoper/agent-worktree-gui/commit/993011af570cc3a610c91f01673a8715e8a8e20b) · [compare v1.154.0...v1.155.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.154.0...v1.155.0)
 
@@ -10217,9 +8574,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - the auto switch opens the next wave on a read, and defaults off ([`d3fcf09`](https://github.com/JLRoper/agent-worktree-gui/commit/d3fcf0953c5a4054720dcd899214fa9f4987721d))
-- chore: 1.155.0 - the version this landing carries ([`993011a`](https://github.com/JLRoper/agent-worktree-gui/commit/993011af570cc3a610c91f01673a8715e8a8e20b))
 
-## v1.154.0 — 2026-11-21 · 5 commits
+## v1.154.0 — 2026-11-21 · 4 commits
 
 [`cdb330c`](https://github.com/JLRoper/agent-worktree-gui/commit/cdb330c4194b3e1f9e2c85f24e732e014e70a9cc) · [compare v1.153.2...v1.154.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.153.2...v1.154.0)
 
@@ -10235,7 +8591,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - a wave's lanes are derived from its members, and its close is one join ([`88ecc74`](https://github.com/JLRoper/agent-worktree-gui/commit/88ecc74ebc8f3bc07c417b7db96c4078d53fb201))
-- chore: 1.154.0 - the version this landing carries ([`cdb330c`](https://github.com/JLRoper/agent-worktree-gui/commit/cdb330c4194b3e1f9e2c85f24e732e014e70a9cc))
 
 ## v1.153.2 — 2026-11-21 · 2 commits
 
@@ -10249,7 +8604,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - One Enter in a reply box queued the reply twice (#833) ([`cc01e29`](https://github.com/JLRoper/agent-worktree-gui/commit/cc01e293be2f915fc8ea3dd7652fcb049e14fac8))
 
-## v1.153.1 — 2026-11-21 · 4 commits
+## v1.153.1 — 2026-11-21 · 3 commits
 
 [`deed688`](https://github.com/JLRoper/agent-worktree-gui/commit/deed688e90608a64ccff01dda35c3f9178e87840) · [compare v1.153.0...v1.153.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.153.0...v1.153.1)
 
@@ -10261,10 +8616,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 672 releases ([`f2dcdb8`](https://github.com/JLRoper/agent-worktree-gui/commit/f2dcdb8106af1d798c0376fdbffce01b0930f475))
-
-### Other
-
-- chore: 1.153.1 - the version this landing carries ([`deed688`](https://github.com/JLRoper/agent-worktree-gui/commit/deed688e90608a64ccff01dda35c3f9178e87840))
 
 ## v1.153.0 — 2026-11-21 · 5 commits
 
@@ -10281,7 +8632,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - the note and the PR say what the full sweep answered, not that it ran ([`8f9cda9`](https://github.com/JLRoper/agent-worktree-gui/commit/8f9cda9e86862ac9657b67b146b38f4bdc5b2925))
 - a wave gate reads evidence: the PR through the API, the landing by content, an abandonment by its reason ([`1676ba4`](https://github.com/JLRoper/agent-worktree-gui/commit/1676ba49d6dfc6151881e17a5410484055c828d3))
 
-## v1.152.0 — 2026-11-21 · 8 commits
+## v1.152.0 — 2026-11-21 · 7 commits
 
 [`983e373`](https://github.com/JLRoper/agent-worktree-gui/commit/983e373c2eb78398d94edaed70b6800d2a94c206) · [compare v1.151.0...v1.152.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.151.0...v1.152.0)
 
@@ -10297,7 +8648,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - the wave lane's live gate is a rumour without a script, so verify:waves-lane runs it ([`54ab3d5`](https://github.com/JLRoper/agent-worktree-gui/commit/54ab3d59c155dabcf1a923171d1bcc1262c21813))
 - an initiative with no waves grew a lane of nothing that pushed its card past the pane ([`9093c68`](https://github.com/JLRoper/agent-worktree-gui/commit/9093c6886728b02d685bd28d96f9010db4477e2c))
 - the landing note shows the lane at both widths, so the two captures ride with it ([`7eaa712`](https://github.com/JLRoper/agent-worktree-gui/commit/7eaa712ffe7570f438e094ae18d1b57eb7d48764))
-- chore: 1.152.0 - the version this landing carries ([`983e373`](https://github.com/JLRoper/agent-worktree-gui/commit/983e373c2eb78398d94edaed70b6800d2a94c206))
 
 ## v1.151.0 — 2026-11-21 · 2 commits
 
@@ -10325,7 +8675,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the sweep paragraph names both runs and what each answered ([`c19e9e1`](https://github.com/JLRoper/agent-worktree-gui/commit/c19e9e193e9c402182e08f3a33247a6eed5bf8b9))
 - docs: render the changelog - 668 releases ([`e27192a`](https://github.com/JLRoper/agent-worktree-gui/commit/e27192a6b274b545c00f56609a854d40dd3b2177))
 
-## v1.150.0 — 2026-11-21 · 6 commits
+## v1.150.0 — 2026-11-21 · 5 commits
 
 [`acd3d7c`](https://github.com/JLRoper/agent-worktree-gui/commit/acd3d7c490e86618a16f736ec3f022c1e67f9338) · [compare v1.149.0...v1.150.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.149.0...v1.150.0)
 
@@ -10339,7 +8689,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - a SPAWN carrying a queue row cuts a tree that is already lifted ([`b76da2c`](https://github.com/JLRoper/agent-worktree-gui/commit/b76da2cbb64985f630c3bb1404f9c6e4b9716ab1))
-- chore: 1.150.0 - the version this landing carries ([`acd3d7c`](https://github.com/JLRoper/agent-worktree-gui/commit/acd3d7c490e86618a16f736ec3f022c1e67f9338))
 
 ## v1.149.0 — 2026-11-21 · 4 commits
 
@@ -10355,7 +8704,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - a SPAWN is checked before its line, and every refusal names the fix ([`9a3b57e`](https://github.com/JLRoper/agent-worktree-gui/commit/9a3b57ece690b3f322016f122529d4a6727adad8))
 
-## v1.148.1 — 2026-11-21 · 5 commits
+## v1.148.1 — 2026-11-21 · 4 commits
 
 [`9a4b9a7`](https://github.com/JLRoper/agent-worktree-gui/commit/9a4b9a733d582736ea83de61e4fdb4cf3a3a7746) · [compare v1.148.0...v1.148.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.148.0...v1.148.1)
 
@@ -10365,10 +8714,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the 1.148.0 landing note records the landing - PR 823, its squash commit and the tip ([`0551b8e`](https://github.com/JLRoper/agent-worktree-gui/commit/0551b8e99604fa11f906aa3975ceb17d26cad6d1))
 - docs: the landing note names the render, not a tip that its own commit moves ([`1aad736`](https://github.com/JLRoper/agent-worktree-gui/commit/1aad736b742fbff155a8fb9240dedeab94df7273))
 - docs: the waves-of-work design note, grounded in the records and the gates ([`2362ea3`](https://github.com/JLRoper/agent-worktree-gui/commit/2362ea3ea6b4c1fddc01b10bd12b09da701019c0))
-
-### Other
-
-- chore: 1.148.1 - the version this landing carries ([`9a4b9a7`](https://github.com/JLRoper/agent-worktree-gui/commit/9a4b9a733d582736ea83de61e4fdb4cf3a3a7746))
 
 ## v1.148.0 — 2026-11-21 · 2 commits
 
@@ -10419,7 +8764,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: give the turnover-mark harness the two name-line chips it was missing ([`1728527`](https://github.com/JLRoper/agent-worktree-gui/commit/17285275b461407b4cd10b88f2b2a3b22837bb47))
 - docs: render the changelog - 661 releases ([`7bf705a`](https://github.com/JLRoper/agent-worktree-gui/commit/7bf705a4ae98cd42c3e8681371a6f4bddf20234d))
 
-## v1.145.0 — 2026-11-21 · 7 commits
+## v1.145.0 — 2026-11-21 · 6 commits
 
 [`f04a525`](https://github.com/JLRoper/agent-worktree-gui/commit/f04a525965ef3e1a16d54c4f650e8e781b7a6406) · [compare v1.144.0...v1.145.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.144.0...v1.145.0)
 
@@ -10434,9 +8779,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Record 1.144.0 in the report header ([`b96d462`](https://github.com/JLRoper/agent-worktree-gui/commit/b96d462638c22eec0c96e767c70ba73b3a9c135a))
 - Point the baseline at its capture set, not a scratch ledger ([`417a189`](https://github.com/JLRoper/agent-worktree-gui/commit/417a1897e4c2fa0e1aeba112e4c619ec95c6d7a1))
 - row-chips: one collision diamond per row, and no counts chip ([`2e6889d`](https://github.com/JLRoper/agent-worktree-gui/commit/2e6889d29dc1cb69c36d1e65fc5a4a11e0c663ad))
-- chore: 1.145.0 - the version this landing carries ([`f04a525`](https://github.com/JLRoper/agent-worktree-gui/commit/f04a525965ef3e1a16d54c4f650e8e781b7a6406))
 
-## v1.144.0 — 2026-11-21 · 3 commits
+## v1.144.0 — 2026-11-21 · 2 commits
 
 [`5b351ee`](https://github.com/JLRoper/agent-worktree-gui/commit/5b351eee51ac93ae2f5a1b271a4b48fbc886e5d1) · [compare v1.143.0...v1.144.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.143.0...v1.144.0)
 
@@ -10447,7 +8791,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Redesign the Initiatives tab, measured before and after ([`8c65066`](https://github.com/JLRoper/agent-worktree-gui/commit/8c65066b5f8c3147cdd5f358b2a9567f73258205))
-- chore: 1.144.0 - the version this landing carries ([`5b351ee`](https://github.com/JLRoper/agent-worktree-gui/commit/5b351eee51ac93ae2f5a1b271a4b48fbc886e5d1))
 
 ## v1.143.0 — 2026-11-21 · 2 commits
 
@@ -10490,7 +8833,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - the row's result review chip gets a column of its own, so the name is not squeezed ([`0f7703a`](https://github.com/JLRoper/agent-worktree-gui/commit/0f7703a7b8fb7de45b8bbd2cfe8b4d1070bde19a))
 
-## v1.141.0 — 2026-11-20 · 9 commits
+## v1.141.0 — 2026-11-20 · 8 commits
 
 [`00541e4`](https://github.com/JLRoper/agent-worktree-gui/commit/00541e4b5131b64c3e69eb0fa4e2055ad351da1b) · [compare v1.140.0...v1.141.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.140.0...v1.141.0)
 
@@ -10510,9 +8853,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Hold the caret when a chip's card is redrawn, and repaint its marks on every press ([`943f74c`](https://github.com/JLRoper/agent-worktree-gui/commit/943f74c386b01f91fe0dcf828c3dd7e5cd2dbcd6))
 - Drive the chip gate from the panel's own snapshot, and prove the muted chip ([`3508701`](https://github.com/JLRoper/agent-worktree-gui/commit/350870170da6b8aa69062bd585765f3d5ab71b54))
 - Spell the drive letter from parts, so the tree's own path gate is clean ([`eda1e80`](https://github.com/JLRoper/agent-worktree-gui/commit/eda1e80458402b3bc7584b0052e2b1e180dcaac7))
-- chore: 1.141.0 - the version this landing carries ([`00541e4`](https://github.com/JLRoper/agent-worktree-gui/commit/00541e4b5131b64c3e69eb0fa4e2055ad351da1b))
 
-## v1.140.0 — 2026-11-20 · 6 commits
+## v1.140.0 — 2026-11-20 · 5 commits
 
 [`a39d4e1`](https://github.com/JLRoper/agent-worktree-gui/commit/a39d4e1bd810c23fd057aa3b7d20379d1c2b3eb1) · [compare v1.139.0...v1.140.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.139.0...v1.140.0)
 
@@ -10530,11 +8872,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 653 releases ([`d6e2874`](https://github.com/JLRoper/agent-worktree-gui/commit/d6e28743cf20c19c8061c20e01003045721cf973))
 - docs: the landing note for 1.139.0 - the Active bolt is a General row that ships off ([`e779bb1`](https://github.com/JLRoper/agent-worktree-gui/commit/e779bb139f86cf4c0b1efacd1cc6a312dbf5c1bc))
 
-### Other
-
-- chore: 1.140.0 - the version this landing carries ([`a39d4e1`](https://github.com/JLRoper/agent-worktree-gui/commit/a39d4e1bd810c23fd057aa3b7d20379d1c2b3eb1))
-
-## v1.139.0 — 2026-11-20 · 4 commits
+## v1.139.0 — 2026-11-20 · 3 commits
 
 [`045a18d`](https://github.com/JLRoper/agent-worktree-gui/commit/045a18d96b3d4680ef42172fbaae6c2dc9401b69) · [compare v1.138.1...v1.139.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.138.1...v1.139.0)
 
@@ -10547,11 +8885,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 652 releases ([`21be1ba`](https://github.com/JLRoper/agent-worktree-gui/commit/21be1ba0b6267d7ef0641f74c2cb747c0163cb09))
 - test(header): the hot-mark gate turns the new row on, and measures the gap to the pen beside it ([`948aebe`](https://github.com/JLRoper/agent-worktree-gui/commit/948aebea1fddb91cba1d9ee256c2c78ce6ce971b))
 
-### Other
-
-- chore: 1.139.0 - the version this landing carries ([`045a18d`](https://github.com/JLRoper/agent-worktree-gui/commit/045a18d96b3d4680ef42172fbaae6c2dc9401b69))
-
-## v1.138.1 — 2026-11-20 · 8 commits
+## v1.138.1 — 2026-11-20 · 7 commits
 
 [`ab4951c`](https://github.com/JLRoper/agent-worktree-gui/commit/ab4951cf862bb9c44748099b7b5265d6dcd6110c) · [compare v1.138.0...v1.138.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.138.0...v1.138.1)
 
@@ -10568,11 +8902,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the 1.137.1 note states the ledger's first-boot gap and the full sweep ([`f7fb76e`](https://github.com/JLRoper/agent-worktree-gui/commit/f7fb76eb4f19dc37ad66343b7da190f2d80727fc))
 - docs: the landing note is 1.138.1, above the base another lane moved ([`4e441b3`](https://github.com/JLRoper/agent-worktree-gui/commit/4e441b3e4f903ce19c798c2fec41f530786757f6))
 
-### Other
-
-- chore: 1.138.1 - the version this landing carries ([`ab4951c`](https://github.com/JLRoper/agent-worktree-gui/commit/ab4951cf862bb9c44748099b7b5265d6dcd6110c))
-
-## v1.138.0 — 2026-11-20 · 6 commits
+## v1.138.0 — 2026-11-20 · 5 commits
 
 [`f74fbf2`](https://github.com/JLRoper/agent-worktree-gui/commit/f74fbf27c1f789d2f10c8361bedaadc6bfde6028) · [compare v1.137.0...v1.138.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.137.0...v1.138.0)
 
@@ -10587,11 +8917,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the 1.137.0 note carries its own gate screenshots ([`1b9ccca`](https://github.com/JLRoper/agent-worktree-gui/commit/1b9cccacf0dd2567093f92bb35ba7b0b821e855e))
 - test(clarify): prove the collapse, the reply and the button count headless at 1440x900 ([`99e64ed`](https://github.com/JLRoper/agent-worktree-gui/commit/99e64edb0a9c7dca489e044323a53e4af3643b15))
 
-### Other
-
-- chore: 1.138.0 - the version this landing carries ([`f74fbf2`](https://github.com/JLRoper/agent-worktree-gui/commit/f74fbf27c1f789d2f10c8361bedaadc6bfde6028))
-
-## v1.137.0 — 2026-11-20 · 5 commits
+## v1.137.0 — 2026-11-20 · 4 commits
 
 [`737f5e6`](https://github.com/JLRoper/agent-worktree-gui/commit/737f5e68ebb0cd6f07e4d935c0aa35f7c9d664de) · [compare v1.136.0...v1.137.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.136.0...v1.137.0)
 
@@ -10605,11 +8931,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(cleanup): the drop-all gate at 1440x900, and the chip's harness learns the button beside it ([`2d411a7`](https://github.com/JLRoper/agent-worktree-gui/commit/2d411a7ac4e1b23eabe741f184ae3ef6201730b5))
 - test(cleanup): the drop-all fixtures use a drive-free path, so the absolute-path gate stays green ([`05129ca`](https://github.com/JLRoper/agent-worktree-gui/commit/05129caabc8b96e67b0712c15b101ce34cdf761d))
 
-### Other
-
-- chore: 1.137.0 - the version this landing carries ([`737f5e6`](https://github.com/JLRoper/agent-worktree-gui/commit/737f5e68ebb0cd6f07e4d935c0aa35f7c9d664de))
-
-## v1.136.0 — 2026-11-19 · 6 commits
+## v1.136.0 — 2026-11-19 · 5 commits
 
 [`462fd1d`](https://github.com/JLRoper/agent-worktree-gui/commit/462fd1dcdaf594f32803f4b26e295fc4f603ddcf) · [compare v1.133.0...v1.136.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.133.0...v1.136.0)
 
@@ -10624,11 +8946,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 648 releases ([`603e839`](https://github.com/JLRoper/agent-worktree-gui/commit/603e8391e0be7322af63248ece8e341566079e6a))
 - docs: the landing note for 1.136.0 - the panel's panes scroll inside the float ([`ba248d2`](https://github.com/JLRoper/agent-worktree-gui/commit/ba248d299e733753953786ec60056d2acac75c44))
 
-### Other
-
-- chore: 1.136.0 - the version this landing carries ([`462fd1d`](https://github.com/JLRoper/agent-worktree-gui/commit/462fd1dcdaf594f32803f4b26e295fc4f603ddcf))
-
-## v1.133.0 — 2026-11-19 · 6 commits
+## v1.133.0 — 2026-11-19 · 5 commits
 
 [`ff54ac1`](https://github.com/JLRoper/agent-worktree-gui/commit/ff54ac1b313e5fa964320662d4f3f67fbf272f6e) · [compare v1.132.0...v1.133.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.132.0...v1.133.0)
 
@@ -10646,11 +8964,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 647 releases ([`182a223`](https://github.com/JLRoper/agent-worktree-gui/commit/182a223f37322cb0879c0cb0d99dba2098623238))
 - docs: the landing note for 1.132.0 - the reviewed chip is a switch beside the columns ([`91d27bd`](https://github.com/JLRoper/agent-worktree-gui/commit/91d27bd6c89e91f0ffcc7439477fe961a3492a21))
 
-### Other
-
-- chore: 1.133.0 - the version this landing carries ([`ff54ac1`](https://github.com/JLRoper/agent-worktree-gui/commit/ff54ac1b313e5fa964320662d4f3f67fbf272f6e))
-
-## v1.132.0 — 2026-11-19 · 8 commits
+## v1.132.0 — 2026-11-19 · 7 commits
 
 [`7b4bcdc`](https://github.com/JLRoper/agent-worktree-gui/commit/7b4bcdc231a21aae6f481c0492e2cb228a2d5baa) · [compare v1.131.0...v1.132.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.131.0...v1.132.0)
 
@@ -10667,11 +8981,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(chart): the chip gate's shots are taken on the landed build (1.130.0) ([`6e7afea`](https://github.com/JLRoper/agent-worktree-gui/commit/6e7afea102e4d13751c7873402a07ea74f7b1100))
 - docs(chart): the switch's own words use plain hyphens, not em dashes ([`1566f53`](https://github.com/JLRoper/agent-worktree-gui/commit/1566f5349cbf68e540ee874b096f35ed0ed27820))
 
-### Other
-
-- chore: 1.132.0 - the version this landing carries ([`7b4bcdc`](https://github.com/JLRoper/agent-worktree-gui/commit/7b4bcdc231a21aae6f481c0492e2cb228a2d5baa))
-
-## v1.131.0 — 2026-11-19 · 11 commits
+## v1.131.0 — 2026-11-19 · 10 commits
 
 [`08ab809`](https://github.com/JLRoper/agent-worktree-gui/commit/08ab8093cd6ea3c6cdb6498a1d549b97b36bc732) · [compare v1.129.0...v1.131.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.129.0...v1.131.0)
 
@@ -10694,10 +9004,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: a stale row survives the pass after the one that marked it ([`44bcead`](https://github.com/JLRoper/agent-worktree-gui/commit/44bceade21755f0f16db7254b0a850d00316f1c8))
 - test: the cache tests name no folder on this machine ([`8a0e687`](https://github.com/JLRoper/agent-worktree-gui/commit/8a0e6873df4fdf14f89762ffa92bf02fee627b7e))
 
-### Other
-
-- chore: 1.131.0 - the version this landing carries ([`08ab809`](https://github.com/JLRoper/agent-worktree-gui/commit/08ab8093cd6ea3c6cdb6498a1d549b97b36bc732))
-
 ## v1.129.0 — 2026-11-19 · 5 commits
 
 [`763c88e`](https://github.com/JLRoper/agent-worktree-gui/commit/763c88e7f1846b82e38a35ef8466ab842fc40193) · [compare v1.128.0...v1.129.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.128.0...v1.129.0)
@@ -10716,7 +9022,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.129.0 - the version this landing carries ([`763c88e`](https://github.com/JLRoper/agent-worktree-gui/commit/763c88e7f1846b82e38a35ef8466ab842fc40193))
 
-## v1.128.0 — 2026-11-19 · 6 commits
+## v1.128.0 — 2026-11-19 · 5 commits
 
 [`9f5d59c`](https://github.com/JLRoper/agent-worktree-gui/commit/9f5d59ce2613b224479dbcb9cd47476ce9e17afa) · [compare v1.127.0...v1.128.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.127.0...v1.128.0)
 
@@ -10733,7 +9039,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - The header's own order test now names four controls, Clarify between the search and Human ([`f28675b`](https://github.com/JLRoper/agent-worktree-gui/commit/f28675b4ae6a370f9418358790456809b6aeba04))
-- chore: 1.128.0 - the version this landing carries ([`9f5d59c`](https://github.com/JLRoper/agent-worktree-gui/commit/9f5d59ce2613b224479dbcb9cd47476ce9e17afa))
 
 ## v1.127.0 — 2026-11-19 · 3 commits
 
@@ -10761,7 +9066,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Expand an assistant on an initiative to the exact tasks it is doing there ([`cb0bc37`](https://github.com/JLRoper/agent-worktree-gui/commit/cb0bc37ab8d3a4c8c9ba3dd8c9a820081f274b35))
 
-## v1.125.0 — 2026-11-19 · 6 commits
+## v1.125.0 — 2026-11-19 · 5 commits
 
 [`2b3a599`](https://github.com/JLRoper/agent-worktree-gui/commit/2b3a5991f87b5d428198c945067210478f5da02d) · [compare v1.124.0...v1.125.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.124.0...v1.125.0)
 
@@ -10775,10 +9080,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 640 releases ([`d740371`](https://github.com/JLRoper/agent-worktree-gui/commit/d740371e9c9d2e228834c59d624aafe504580bb8))
 - docs: the landing note for 1.124.0 - the Hot Agent search is in the header, behind a hand and a pen ([`da5d834`](https://github.com/JLRoper/agent-worktree-gui/commit/da5d834c3897d16a89397ddd166529815f264b9f))
 - test: the tier's headless proof, and the card's words follow the level ([`a9c897f`](https://github.com/JLRoper/agent-worktree-gui/commit/a9c897fe5f797fb28284d6da8956b486ab2220a9))
-
-### Other
-
-- chore: 1.125.0 - the version this landing carries ([`2b3a599`](https://github.com/JLRoper/agent-worktree-gui/commit/2b3a5991f87b5d428198c945067210478f5da02d))
 
 ## v1.124.0 — 2026-11-19 · 4 commits
 
@@ -10797,7 +9098,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.124.0 - the version this landing carries ([`1026bbf`](https://github.com/JLRoper/agent-worktree-gui/commit/1026bbf162e148363cbe15b22a55ea92fcb756f3))
 
-## v1.123.1 — 2026-11-19 · 5 commits
+## v1.123.1 — 2026-11-19 · 4 commits
 
 [`a3cbc8a`](https://github.com/JLRoper/agent-worktree-gui/commit/a3cbc8af3ec595cad7d0f31cb45d1f4e41c4a6f2) · [compare v1.123.0...v1.123.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.123.0...v1.123.1)
 
@@ -10813,9 +9114,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Name the fixture tree relatively, and allow the landing note main arrived with ([`6810969`](https://github.com/JLRoper/agent-worktree-gui/commit/6810969dffd0983384fb03d3e4e89c5ec0e7f056))
-- chore: 1.123.1 - the version this landing carries ([`a3cbc8a`](https://github.com/JLRoper/agent-worktree-gui/commit/a3cbc8af3ec595cad7d0f31cb45d1f4e41c4a6f2))
 
-## v1.123.0 — 2026-11-19 · 7 commits
+## v1.123.0 — 2026-11-19 · 6 commits
 
 [`80262a7`](https://github.com/JLRoper/agent-worktree-gui/commit/80262a7a441c4c61a2134a76e1e5fd42c5263ce0) · [compare v1.122.0...v1.123.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.122.0...v1.123.0)
 
@@ -10830,9 +9130,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Surface a collision on both rows and as the fourth Human kind ([`d7f1fdb`](https://github.com/JLRoper/agent-worktree-gui/commit/d7f1fdb52f238d658b71bed8227feb055e6a9be1))
 - Prove the collision headless: both rows, the badge, H, the ruling, the re-detection ([`dd4945f`](https://github.com/JLRoper/agent-worktree-gui/commit/dd4945f2262ed25132100639fd22ca2aa4c4d0eb))
 - Fix the badge for a kind the lane cannot name, and stop the quiet title lying ([`1461197`](https://github.com/JLRoper/agent-worktree-gui/commit/146119754a3be8ead25a2d81727e8c701635ea89))
-- chore: 1.123.0 - the version this landing carries ([`80262a7`](https://github.com/JLRoper/agent-worktree-gui/commit/80262a7a441c4c61a2134a76e1e5fd42c5263ce0))
 
-## v1.122.0 — 2026-11-19 · 6 commits
+## v1.122.0 — 2026-11-19 · 5 commits
 
 [`69453fa`](https://github.com/JLRoper/agent-worktree-gui/commit/69453fadb78d0b58bf31d2d0aacb790bd8af9462) · [compare v1.121.0...v1.122.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.121.0...v1.122.0)
 
@@ -10846,9 +9145,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Search every assistant's turns, not only the open tab ([`dad731b`](https://github.com/JLRoper/agent-worktree-gui/commit/dad731b6087fbde110aa4178cae7be940862c0dd))
-- chore: 1.122.0 - the version this landing carries ([`69453fa`](https://github.com/JLRoper/agent-worktree-gui/commit/69453fadb78d0b58bf31d2d0aacb790bd8af9462))
 
-## v1.121.0 — 2026-11-19 · 7 commits
+## v1.121.0 — 2026-11-19 · 6 commits
 
 [`a128083`](https://github.com/JLRoper/agent-worktree-gui/commit/a128083bb5b1c5d817f5cad4bfe8a85998d27b13) · [compare v1.120.0...v1.121.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.120.0...v1.121.0)
 
@@ -10863,9 +9161,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Pin the press rule's real precedence: a control in a folded card still acts on itself ([`079fdde`](https://github.com/JLRoper/agent-worktree-gui/commit/079fdde8929c11eee4e39528841e61a7d12407a9))
 - The branch name links to its repo in the Initiatives tab, from the chart's own renderer ([`5fafc57`](https://github.com/JLRoper/agent-worktree-gui/commit/5fafc57cd08950e280c94c4849b31d549a2be6c1))
 - verify: the initiative branch link, headless at 1440x900 ([`cffe6f0`](https://github.com/JLRoper/agent-worktree-gui/commit/cffe6f0a2a8c2b50546530de5097247e931b2ccd))
-- chore: 1.121.0 - the version this landing carries ([`a128083`](https://github.com/JLRoper/agent-worktree-gui/commit/a128083bb5b1c5d817f5cad4bfe8a85998d27b13))
 
-## v1.120.0 — 2026-11-19 · 6 commits
+## v1.120.0 — 2026-11-19 · 5 commits
 
 [`dc3ffcd`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3ffcd7d6bb23b7f79ec656b6f52a3051c6c8fa) · [compare v1.119.0...v1.120.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.119.0...v1.120.0)
 
@@ -10879,9 +9176,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Fold the initiative description and the title card, and count queued ([`b9ba1c9`](https://github.com/JLRoper/agent-worktree-gui/commit/b9ba1c9719f9c9f258f1f4e169173b5cce9029ef))
 - Wait for the row's flash and the chart's chip instead of sampling a fixed tick ([`14dfa1d`](https://github.com/JLRoper/agent-worktree-gui/commit/14dfa1d5785cad642579dfaa61078b21e21388dc))
 - Give a title card no description header: there is nothing inside it to fold ([`c6dc946`](https://github.com/JLRoper/agent-worktree-gui/commit/c6dc94696ec58bb4276944e1b8974d9e49839f40))
-- chore: 1.120.0 - the version this landing carries ([`dc3ffcd`](https://github.com/JLRoper/agent-worktree-gui/commit/dc3ffcd7d6bb23b7f79ec656b6f52a3051c6c8fa))
 
-## v1.119.0 — 2026-11-19 · 7 commits
+## v1.119.0 — 2026-11-19 · 6 commits
 
 [`b6bab51`](https://github.com/JLRoper/agent-worktree-gui/commit/b6bab51bbb0e22b75a49e26056252870070aa110) · [compare v1.118.0...v1.119.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.118.0...v1.119.0)
 
@@ -10896,7 +9192,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - The chart's Initiative column ([`0c13286`](https://github.com/JLRoper/agent-worktree-gui/commit/0c13286a17e549c71b12e76521c860cfe929029f))
 - The Initiatives tab beside Role, and the question a move asks ([`7369920`](https://github.com/JLRoper/agent-worktree-gui/commit/7369920031ac9a950db8f52ff2de3dce245c8ee5))
 - The tests the tab moved: its pane in the list, its gate in the scripts, its fixtures off a drive letter ([`754deb7`](https://github.com/JLRoper/agent-worktree-gui/commit/754deb75f2d2382163e70c57fc385c94dc66b0be))
-- chore: 1.119.0 - the version this landing carries ([`b6bab51`](https://github.com/JLRoper/agent-worktree-gui/commit/b6bab51bbb0e22b75a49e26056252870070aa110))
 
 ## v1.118.0 — 2026-11-18 · 3 commits
 
@@ -10911,7 +9206,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Human button: a toggle per kind, in settings ([`27ac2c2`](https://github.com/JLRoper/agent-worktree-gui/commit/27ac2c2c5ac12ec2e3a663b335940f5d28b80653))
 
-## v1.117.0 — 2026-11-18 · 4 commits
+## v1.117.0 — 2026-11-18 · 3 commits
 
 [`8c27190`](https://github.com/JLRoper/agent-worktree-gui/commit/8c27190eec3e8920b88e171fa968d5c72d9c7159) · [compare v1.116.0...v1.117.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.116.0...v1.117.0)
 
@@ -10923,9 +9218,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Draw the Hot Agent bolt on the header beside Human ([`e999dae`](https://github.com/JLRoper/agent-worktree-gui/commit/e999daed8f50022f43cb87f613dac6223102533f))
-- chore: 1.117.0 - the version this landing carries ([`8c27190`](https://github.com/JLRoper/agent-worktree-gui/commit/8c27190eec3e8920b88e171fa968d5c72d9c7159))
 
-## v1.116.0 — 2026-11-18 · 7 commits
+## v1.116.0 — 2026-11-18 · 6 commits
 
 [`c687b03`](https://github.com/JLRoper/agent-worktree-gui/commit/c687b0385c123216339395bb6dc1e30faf614639) · [compare v1.115.2...v1.116.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.115.2...v1.116.0)
 
@@ -10944,11 +9238,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 630 releases ([`a888448`](https://github.com/JLRoper/agent-worktree-gui/commit/a888448f5f26f20462198835c63f1badd9c546b0))
 - docs: the landing note for 1.115.2 - the hold counts owed words, not characters ([`c024f6e`](https://github.com/JLRoper/agent-worktree-gui/commit/c024f6e7bcbee0745653f3fa61a8063f094d3770))
 
-### Other
-
-- chore: 1.116.0 - the version this landing carries ([`c687b03`](https://github.com/JLRoper/agent-worktree-gui/commit/c687b0385c123216339395bb6dc1e30faf614639))
-
-## v1.115.2 — 2026-11-18 · 6 commits
+## v1.115.2 — 2026-11-18 · 5 commits
 
 [`dd298a6`](https://github.com/JLRoper/agent-worktree-gui/commit/dd298a662f65a8b72ba7510e94183dfa67a73e99) · [compare v1.115.1...v1.115.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.115.1...v1.115.2)
 
@@ -10963,11 +9253,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test(console): measure what the console holds, not only what it draws ([`a57d497`](https://github.com/JLRoper/agent-worktree-gui/commit/a57d49749b8267f409d46b5f5b6ae6ad4b8fdc52))
 - docs(console): the page's own comment says the hold waits on a word ([`25190bd`](https://github.com/JLRoper/agent-worktree-gui/commit/25190bd8bfdf8ac82987beb63fb742410fcd2176))
 
-### Other
-
-- chore: 1.115.2 - the version this landing carries ([`dd298a6`](https://github.com/JLRoper/agent-worktree-gui/commit/dd298a662f65a8b72ba7510e94183dfa67a73e99))
-
-## v1.115.1 — 2026-11-18 · 3 commits
+## v1.115.1 — 2026-11-18 · 2 commits
 
 [`bc08c36`](https://github.com/JLRoper/agent-worktree-gui/commit/bc08c36eb823a08f7503042a411a680f80b8da89) · [compare v1.115.0...v1.115.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.115.0...v1.115.1)
 
@@ -10979,11 +9265,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 628 releases ([`286b5bf`](https://github.com/JLRoper/agent-worktree-gui/commit/286b5bfdd1aa356ca1bc1abd9cf971e43fd0d1cb))
 
-### Other
-
-- chore: 1.115.1 - the version this landing carries ([`bc08c36`](https://github.com/JLRoper/agent-worktree-gui/commit/bc08c36eb823a08f7503042a411a680f80b8da89))
-
-## v1.115.0 — 2026-11-18 · 4 commits
+## v1.115.0 — 2026-11-18 · 3 commits
 
 [`ef815eb`](https://github.com/JLRoper/agent-worktree-gui/commit/ef815ebe5a9d128e5e04205b2ba26bd56114f47c) · [compare v1.114.3...v1.115.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.114.3...v1.115.0)
 
@@ -10996,11 +9278,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 627 releases ([`88f8b9b`](https://github.com/JLRoper/agent-worktree-gui/commit/88f8b9b4415b4f6415e5e8a2246788d31f7a248d))
 - docs: the landing note for 1.114.3 - the list follows the walk ([`dbd48d5`](https://github.com/JLRoper/agent-worktree-gui/commit/dbd48d5e736b89e71dec0b49cd48b9e489ba0718))
 
-### Other
-
-- chore: 1.115.0 - the version this landing carries ([`ef815eb`](https://github.com/JLRoper/agent-worktree-gui/commit/ef815ebe5a9d128e5e04205b2ba26bd56114f47c))
-
-## v1.114.3 — 2026-11-17 · 3 commits
+## v1.114.3 — 2026-11-17 · 2 commits
 
 [`c1c16a1`](https://github.com/JLRoper/agent-worktree-gui/commit/c1c16a14db7ad4ab73d1fb087f8f65f99d19e148) · [compare v1.114.2...v1.114.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.114.2...v1.114.3)
 
@@ -11012,11 +9290,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 626 releases ([`c1b68d6`](https://github.com/JLRoper/agent-worktree-gui/commit/c1b68d6941594aae099b6b8c519368fdaa63f308))
 
-### Other
-
-- chore: 1.114.3 - the version this landing carries ([`c1c16a1`](https://github.com/JLRoper/agent-worktree-gui/commit/c1c16a14db7ad4ab73d1fb087f8f65f99d19e148))
-
-## v1.114.2 — 2026-11-17 · 3 commits
+## v1.114.2 — 2026-11-17 · 2 commits
 
 [`6a947fc`](https://github.com/JLRoper/agent-worktree-gui/commit/6a947fc6d134eaf0b6c1d64339e480eb5c029104) · [compare v1.114.1...v1.114.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.114.1...v1.114.2)
 
@@ -11027,10 +9301,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 625 releases ([`1b5524f`](https://github.com/JLRoper/agent-worktree-gui/commit/1b5524fdaf62829eaefd9ad99a12081972e86993))
-
-### Other
-
-- chore: 1.114.2 - the version this landing carries ([`6a947fc`](https://github.com/JLRoper/agent-worktree-gui/commit/6a947fc6d134eaf0b6c1d64339e480eb5c029104))
 
 ## v1.114.1 — 2026-11-17 · 3 commits
 
@@ -11045,7 +9315,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 624 releases ([`8e1ae4a`](https://github.com/JLRoper/agent-worktree-gui/commit/8e1ae4a1f5bffee0484a50381a889f1387f0b755))
 - docs: the landing note for 1.114.0 - the step list folds what cannot bite ([`8178972`](https://github.com/JLRoper/agent-worktree-gui/commit/8178972fad9e840af148e7a40c0cd24f62c4dbde))
 
-## v1.114.0 — 2026-11-17 · 4 commits
+## v1.114.0 — 2026-11-17 · 3 commits
 
 [`9a2e92e`](https://github.com/JLRoper/agent-worktree-gui/commit/9a2e92e2bf7a250c5bf0d00cf421c0c0eebbef3e) · [compare v1.113.2...v1.114.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.113.2...v1.114.0)
 
@@ -11058,11 +9328,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 623 releases ([`88ec3e9`](https://github.com/JLRoper/agent-worktree-gui/commit/88ec3e9baeddd1f9d14f34df1eed0832326b6936))
 - docs: the landing note for 1.113.2 - newest first, and a click away closes it ([`4a66bbb`](https://github.com/JLRoper/agent-worktree-gui/commit/4a66bbb40e86c952ac5c0b88331344579c7a7ec9))
 
-### Other
-
-- chore: 1.114.0 - the version this landing carries ([`9a2e92e`](https://github.com/JLRoper/agent-worktree-gui/commit/9a2e92e2bf7a250c5bf0d00cf421c0c0eebbef3e))
-
-## v1.113.2 — 2026-11-17 · 3 commits
+## v1.113.2 — 2026-11-17 · 2 commits
 
 [`5c0fd96`](https://github.com/JLRoper/agent-worktree-gui/commit/5c0fd9691b72e6e853d249d5ede493c24a7b9e86) · [compare v1.113.1...v1.113.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.113.1...v1.113.2)
 
@@ -11074,11 +9340,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 622 releases ([`3535412`](https://github.com/JLRoper/agent-worktree-gui/commit/3535412cbb8c4452c8c6eaf9d7d1eae053bb3148))
 
-### Other
-
-- chore: 1.113.2 - the version this landing carries ([`5c0fd96`](https://github.com/JLRoper/agent-worktree-gui/commit/5c0fd9691b72e6e853d249d5ede493c24a7b9e86))
-
-## v1.113.1 — 2026-11-17 · 4 commits
+## v1.113.1 — 2026-11-17 · 3 commits
 
 [`facb30e`](https://github.com/JLRoper/agent-worktree-gui/commit/facb30e6c5ccc815bd14ff3eff92012900b58534) · [compare v1.113.0...v1.113.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.113.0...v1.113.1)
 
@@ -11091,11 +9353,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 621 releases ([`1e471b3`](https://github.com/JLRoper/agent-worktree-gui/commit/1e471b3749b82f0ff893da46bcd24ae08d5967b1))
 - docs: the landing note for 1.113.0 - one count, and the keys walk it ([`97664e9`](https://github.com/JLRoper/agent-worktree-gui/commit/97664e99c897290f4f2e30fde1e81fd0791830a8))
 
-### Other
-
-- chore: 1.113.1 - the version this landing carries ([`facb30e`](https://github.com/JLRoper/agent-worktree-gui/commit/facb30e6c5ccc815bd14ff3eff92012900b58534))
-
-## v1.113.0 — 2026-11-16 · 5 commits
+## v1.113.0 — 2026-11-16 · 4 commits
 
 [`76dec4d`](https://github.com/JLRoper/agent-worktree-gui/commit/76dec4d8a26698128e3826a6eb80b28f093f68a9) · [compare v1.112.2...v1.113.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.112.2...v1.113.0)
 
@@ -11108,9 +9366,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - assistant search: one count, and Down steps the match it counts ([`f87875d`](https://github.com/JLRoper/agent-worktree-gui/commit/f87875dfd6aeeab71fd8207c3d54e38d23bf0727))
-- chore: 1.113.0 - the version this landing carries ([`76dec4d`](https://github.com/JLRoper/agent-worktree-gui/commit/76dec4d8a26698128e3826a6eb80b28f093f68a9))
 
-## v1.112.2 — 2026-11-16 · 4 commits
+## v1.112.2 — 2026-11-16 · 3 commits
 
 [`bed1111`](https://github.com/JLRoper/agent-worktree-gui/commit/bed1111dbe5a497b4232bed8dacea5951b33eead) · [compare v1.112.1...v1.112.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.112.1...v1.112.2)
 
@@ -11122,9 +9379,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Write the Prompt tab as a page a reader can open cold ([`46f2c43`](https://github.com/JLRoper/agent-worktree-gui/commit/46f2c433444f92d3b261417bbc6cd0e82866d17b))
-- chore: 1.112.2 - the version this landing carries ([`bed1111`](https://github.com/JLRoper/agent-worktree-gui/commit/bed1111dbe5a497b4232bed8dacea5951b33eead))
 
-## v1.112.1 — 2026-11-16 · 7 commits
+## v1.112.1 — 2026-11-16 · 6 commits
 
 [`eb69d9b`](https://github.com/JLRoper/agent-worktree-gui/commit/eb69d9b9f7da5148a14daa2e4090b5631a2f379b) · [compare v1.112.0...v1.112.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.112.0...v1.112.1)
 
@@ -11139,9 +9395,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - chore: allow the two absolute paths main already carried, so the push gate can run ([`41b6bd7`](https://github.com/JLRoper/agent-worktree-gui/commit/41b6bd73c4c409f79ce65d041652e98a63450c74))
 - Let a push from main pass the absolute-paths gate again ([`789c1d2`](https://github.com/JLRoper/agent-worktree-gui/commit/789c1d2e4e9ad8e1b823f109f8b5f1db6d2e4b6b))
 - Prune the generated report pile and index what stays ([`e631a11`](https://github.com/JLRoper/agent-worktree-gui/commit/e631a11651d1f365cee2b19c9bcc0fbcd18f21d5))
-- chore: 1.112.1 - the version this landing carries ([`eb69d9b`](https://github.com/JLRoper/agent-worktree-gui/commit/eb69d9b9f7da5148a14daa2e4090b5631a2f379b))
 
-## v1.112.0 — 2026-11-16 · 6 commits
+## v1.112.0 — 2026-11-16 · 5 commits
 
 [`59784ba`](https://github.com/JLRoper/agent-worktree-gui/commit/59784ba058238685a4e4a45306277ddcf25d5e1e) · [compare v1.111.1...v1.112.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.111.1...v1.112.0)
 
@@ -11156,11 +9411,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the landing note for 1.111.1 - the report card paragraph and its proof ([`fe6d580`](https://github.com/JLRoper/agent-worktree-gui/commit/fe6d580e6bbae42a5906edb11e24944b6ff63844))
 - docs: the landing note says what the base push met, which was no hook ([`8c4abd2`](https://github.com/JLRoper/agent-worktree-gui/commit/8c4abd2e1ff0c59fad5dad08fc346c3080392cab))
 
-### Other
-
-- chore: 1.112.0 - the version this landing carries ([`59784ba`](https://github.com/JLRoper/agent-worktree-gui/commit/59784ba058238685a4e4a45306277ddcf25d5e1e))
-
-## v1.111.1 — 2026-11-16 · 5 commits
+## v1.111.1 — 2026-11-16 · 4 commits
 
 [`7df43a1`](https://github.com/JLRoper/agent-worktree-gui/commit/7df43a1a87137d8c4338f17473739e72959fb8cd) · [compare v1.111.0...v1.111.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.111.0...v1.111.1)
 
@@ -11174,11 +9425,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 616 releases ([`f891968`](https://github.com/JLRoper/agent-worktree-gui/commit/f891968d0db8a93ee12a008ee0a526865963a2ca))
 - docs: the landing note for 1.111.0 - the held reply, its three defects and what proved it ([`af10155`](https://github.com/JLRoper/agent-worktree-gui/commit/af10155043e361c1988e1ec47b448f4a6ebd301b))
 
-### Other
-
-- chore: 1.111.1 - the version this landing carries ([`7df43a1`](https://github.com/JLRoper/agent-worktree-gui/commit/7df43a1a87137d8c4338f17473739e72959fb8cd))
-
-## v1.111.0 — 2026-11-16 · 3 commits
+## v1.111.0 — 2026-11-16 · 2 commits
 
 [`c82657d`](https://github.com/JLRoper/agent-worktree-gui/commit/c82657d758cdf87534efbeb4a9b5704507ef6507) · [compare v1.110.0...v1.111.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.110.0...v1.111.0)
 
@@ -11190,11 +9437,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 615 releases ([`12443a0`](https://github.com/JLRoper/agent-worktree-gui/commit/12443a06ec3af13402672e6b5623e46b0fbebddc))
 
-### Other
-
-- chore: 1.111.0 - the version this landing carries ([`c82657d`](https://github.com/JLRoper/agent-worktree-gui/commit/c82657d758cdf87534efbeb4a9b5704507ef6507))
-
-## v1.110.0 — 2026-11-16 · 4 commits
+## v1.110.0 — 2026-11-16 · 3 commits
 
 [`0c25091`](https://github.com/JLRoper/agent-worktree-gui/commit/0c25091584e1b3585a94ef5b68c663b968ff02ea) · [compare v1.109.0...v1.110.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.109.0...v1.110.0)
 
@@ -11206,9 +9449,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - the docs pages are served from docs/ and docs/reviews/, not from a 43 MB copy ([`c994872`](https://github.com/JLRoper/agent-worktree-gui/commit/c994872e692dbfb7dc6b6fee7dc69d8677576917))
-- chore: 1.110.0 - the version this landing carries ([`0c25091`](https://github.com/JLRoper/agent-worktree-gui/commit/0c25091584e1b3585a94ef5b68c663b968ff02ea))
 
-## v1.109.0 — 2026-11-16 · 3 commits
+## v1.109.0 — 2026-11-16 · 2 commits
 
 [`3868f80`](https://github.com/JLRoper/agent-worktree-gui/commit/3868f805c5f670bd8fb38dc2dcaba7e49aebb966) · [compare v1.108.0...v1.109.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.108.0...v1.109.0)
 
@@ -11219,9 +9461,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - per-row base branches: a project can name its environments ([`c7ce38b`](https://github.com/JLRoper/agent-worktree-gui/commit/c7ce38b28af2d914abd5271eac45bc988d61d3d0))
-- chore: 1.109.0 - the version this landing carries ([`3868f80`](https://github.com/JLRoper/agent-worktree-gui/commit/3868f805c5f670bd8fb38dc2dcaba7e49aebb966))
 
-## v1.108.0 — 2026-11-16 · 5 commits
+## v1.108.0 — 2026-11-16 · 4 commits
 
 [`fff2132`](https://github.com/JLRoper/agent-worktree-gui/commit/fff213211faaa377732365cf376507f46f2aad8c) · [compare v1.107.0...v1.108.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.107.0...v1.108.0)
 
@@ -11235,11 +9476,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 612 releases ([`5e4d740`](https://github.com/JLRoper/agent-worktree-gui/commit/5e4d74092dbb3ebfb373ab0ef0a1d9c9b53ab1ad))
 - docs: the approval card's summary, and what was run ([`9656070`](https://github.com/JLRoper/agent-worktree-gui/commit/96560703aba5e05739cdad74dcd8f6a0819a0cd5))
 
-### Other
-
-- chore: 1.108.0 - the version this landing carries ([`fff2132`](https://github.com/JLRoper/agent-worktree-gui/commit/fff213211faaa377732365cf376507f46f2aad8c))
-
-## v1.107.0 — 2026-11-16 · 3 commits
+## v1.107.0 — 2026-11-16 · 2 commits
 
 [`8233aa2`](https://github.com/JLRoper/agent-worktree-gui/commit/8233aa23b1e8e3a907ab2024626617dee198f533) · [compare v1.106.1...v1.107.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.106.1...v1.107.0)
 
@@ -11251,11 +9488,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 611 releases ([`b00da14`](https://github.com/JLRoper/agent-worktree-gui/commit/b00da14014596cb3388de3c540eb90395b13cc58))
 
-### Other
-
-- chore: 1.107.0 - the version this landing carries ([`8233aa2`](https://github.com/JLRoper/agent-worktree-gui/commit/8233aa23b1e8e3a907ab2024626617dee198f533))
-
-## v1.106.1 — 2026-11-16 · 4 commits
+## v1.106.1 — 2026-11-16 · 3 commits
 
 [`4d8543c`](https://github.com/JLRoper/agent-worktree-gui/commit/4d8543ce08ee7ec7705b66c5b6579791c5171997) · [compare v1.106.0...v1.106.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.106.0...v1.106.1)
 
@@ -11268,11 +9501,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 610 releases ([`1aa6ca4`](https://github.com/JLRoper/agent-worktree-gui/commit/1aa6ca400f92a4fe6c61eb599cb7d7cd25134323))
 - docs: the chart's guide before and after, at 1440x900 ([`318df7b`](https://github.com/JLRoper/agent-worktree-gui/commit/318df7b6aceb299700f28dab475e59499cd5d3e5))
 
-### Other
-
-- chore: 1.106.1 - the version this landing carries ([`4d8543c`](https://github.com/JLRoper/agent-worktree-gui/commit/4d8543ce08ee7ec7705b66c5b6579791c5171997))
-
-## v1.106.0 — 2026-11-15 · 4 commits
+## v1.106.0 — 2026-11-15 · 3 commits
 
 [`8ddca9d`](https://github.com/JLRoper/agent-worktree-gui/commit/8ddca9d60d32e7a86577561864872367a439f866) · [compare v1.105.3...v1.106.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.105.3...v1.106.0)
 
@@ -11285,11 +9514,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the diff card before and after, at 1440x900 ([`310802d`](https://github.com/JLRoper/agent-worktree-gui/commit/310802d8d7e5f5b91c25d37bdbb29e69230d4e2c))
 - docs: render the changelog - 609 releases ([`76a19a7`](https://github.com/JLRoper/agent-worktree-gui/commit/76a19a7bf81169dcf9375f6e3d7b3e58379112f1))
 
-### Other
-
-- chore: 1.106.0 - the version this landing carries ([`8ddca9d`](https://github.com/JLRoper/agent-worktree-gui/commit/8ddca9d60d32e7a86577561864872367a439f866))
-
-## v1.105.3 — 2026-11-14 · 3 commits
+## v1.105.3 — 2026-11-14 · 2 commits
 
 [`774d135`](https://github.com/JLRoper/agent-worktree-gui/commit/774d135dd838a1b4d09da93ba90c2f9d44f2366c) · [compare v1.105.2...v1.105.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.105.2...v1.105.3)
 
@@ -11301,11 +9526,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 608 releases ([`02913f5`](https://github.com/JLRoper/agent-worktree-gui/commit/02913f5637864c3c5c8b02a83b158b95a9033179))
 
-### Other
-
-- chore: 1.105.3 - the version this landing carries ([`774d135`](https://github.com/JLRoper/agent-worktree-gui/commit/774d135dd838a1b4d09da93ba90c2f9d44f2366c))
-
-## v1.105.2 — 2026-11-14 · 3 commits
+## v1.105.2 — 2026-11-14 · 2 commits
 
 [`4a125a6`](https://github.com/JLRoper/agent-worktree-gui/commit/4a125a698164a3f0acca756aa3c3bce32c7c9b3d) · [compare v1.105.1...v1.105.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.105.1...v1.105.2)
 
@@ -11317,11 +9538,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 607 releases ([`c65d4af`](https://github.com/JLRoper/agent-worktree-gui/commit/c65d4afd559f099ca07cb8ee2af904f75535ac8e))
 
-### Other
-
-- chore: 1.105.2 - the version this landing carries ([`4a125a6`](https://github.com/JLRoper/agent-worktree-gui/commit/4a125a698164a3f0acca756aa3c3bce32c7c9b3d))
-
-## v1.105.1 — 2026-11-14 · 3 commits
+## v1.105.1 — 2026-11-14 · 2 commits
 
 [`ce6856b`](https://github.com/JLRoper/agent-worktree-gui/commit/ce6856b62f1635f2962ffaa9a06bf2cc23b30389) · [compare v1.105.0...v1.105.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.105.0...v1.105.1)
 
@@ -11330,11 +9547,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 606 releases ([`e7109ce`](https://github.com/JLRoper/agent-worktree-gui/commit/e7109ced955f0e3c427c0ad64a3a48984695dbab))
 - test: take the flash capture while the pulse is on the row ([`9f557c4`](https://github.com/JLRoper/agent-worktree-gui/commit/9f557c4c3e5e385d125fbf189b19e8c1e6961664))
 
-### Other
-
-- chore: 1.105.1 - the version this landing carries ([`ce6856b`](https://github.com/JLRoper/agent-worktree-gui/commit/ce6856b62f1635f2962ffaa9a06bf2cc23b30389))
-
-## v1.105.0 — 2026-11-14 · 3 commits
+## v1.105.0 — 2026-11-14 · 2 commits
 
 [`e222e63`](https://github.com/JLRoper/agent-worktree-gui/commit/e222e6321ea023d1eaa01e3ba094bbf853d4b846) · [compare v1.103.1...v1.105.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.103.1...v1.105.0)
 
@@ -11346,11 +9559,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 605 releases ([`5db6a4b`](https://github.com/JLRoper/agent-worktree-gui/commit/5db6a4b07de5632cd2160e668bd4dc93ec731862))
 
-### Other
-
-- chore: 1.105.0 - the version this landing carries ([`e222e63`](https://github.com/JLRoper/agent-worktree-gui/commit/e222e6321ea023d1eaa01e3ba094bbf853d4b846))
-
-## v1.103.1 — 2026-11-14 · 3 commits
+## v1.103.1 — 2026-11-14 · 2 commits
 
 [`4676a93`](https://github.com/JLRoper/agent-worktree-gui/commit/4676a934fa933fedf41b9d0d6c695c1715d84dc1) · [compare v1.103.0...v1.103.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.103.0...v1.103.1)
 
@@ -11362,11 +9571,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 604 releases ([`6200ddb`](https://github.com/JLRoper/agent-worktree-gui/commit/6200ddbf38c7292fcd71809d76f9760465d356fd))
 
-### Other
-
-- chore: 1.103.1 - the version this landing carries ([`4676a93`](https://github.com/JLRoper/agent-worktree-gui/commit/4676a934fa933fedf41b9d0d6c695c1715d84dc1))
-
-## v1.103.0 — 2026-11-14 · 3 commits
+## v1.103.0 — 2026-11-14 · 2 commits
 
 [`b0d2dad`](https://github.com/JLRoper/agent-worktree-gui/commit/b0d2dad801c2ac899d8bf119402a03a561e8887f) · [compare v1.102.2...v1.103.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.102.2...v1.103.0)
 
@@ -11377,9 +9582,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - console: the command card's inside padding, top and bottom ([`676a3e2`](https://github.com/JLRoper/agent-worktree-gui/commit/676a3e2891243de6579b33389c904eaee3c2de7e))
-- chore: 1.103.0 - the version this landing carries ([`b0d2dad`](https://github.com/JLRoper/agent-worktree-gui/commit/b0d2dad801c2ac899d8bf119402a03a561e8887f))
 
-## v1.102.2 — 2026-11-14 · 6 commits
+## v1.102.2 — 2026-11-14 · 5 commits
 
 [`15e1839`](https://github.com/JLRoper/agent-worktree-gui/commit/15e1839ffc9ef1d8c3c99c089b9fee278d56fc85) · [compare v1.102.1...v1.102.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.102.1...v1.102.2)
 
@@ -11394,11 +9598,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: a live gate for the chart's two edges, and the harness wiring main lacked ([`5c93123`](https://github.com/JLRoper/agent-worktree-gui/commit/5c93123bd6812ee15ea9169dac52b11766882351))
 - test(board): stub the turnover chip in the counts strip's context ([`923e9ab`](https://github.com/JLRoper/agent-worktree-gui/commit/923e9abc3a2b9b862a6f5b3f556bc2758cdbb140))
 
-### Other
-
-- chore: 1.102.2 - the version this landing carries ([`15e1839`](https://github.com/JLRoper/agent-worktree-gui/commit/15e1839ffc9ef1d8c3c99c089b9fee278d56fc85))
-
-## v1.102.1 — 2026-11-14 · 6 commits
+## v1.102.1 — 2026-11-14 · 5 commits
 
 [`98fefe5`](https://github.com/JLRoper/agent-worktree-gui/commit/98fefe5491c249159f7b71f8a9e9f606d77d32b5) · [compare v1.102.0...v1.102.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.102.0...v1.102.1)
 
@@ -11410,11 +9610,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 601 releases ([`05e2683`](https://github.com/JLRoper/agent-worktree-gui/commit/05e26837e73c523a3c2105be516148154e941b2b))
 - docs: every figure in the card report says what it was taken in ([`4bc8662`](https://github.com/JLRoper/agent-worktree-gui/commit/4bc866247a87b9321b3d5007a49eef78976ca06d))
 
-### Other
-
-- chore: 1.102.1 - the version this landing carries ([`98fefe5`](https://github.com/JLRoper/agent-worktree-gui/commit/98fefe5491c249159f7b71f8a9e9f606d77d32b5))
-
-## v1.102.0 — 2026-11-14 · 4 commits
+## v1.102.0 — 2026-11-14 · 3 commits
 
 [`7bb81b1`](https://github.com/JLRoper/agent-worktree-gui/commit/7bb81b13699cc7fe067e7ed4fd9d508f8cc47013) · [compare v1.101.0...v1.102.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.101.0...v1.102.0)
 
@@ -11426,9 +9622,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - console: say the audited counts the lists actually have ([`40425d4`](https://github.com/JLRoper/agent-worktree-gui/commit/40425d43a6b531846bf2f49c055932e86a832378))
 - console: the whole command card is the fold handle ([`38d364e`](https://github.com/JLRoper/agent-worktree-gui/commit/38d364e6de757a6aae621ab8a059043397ee3dc0))
-- chore: 1.102.0 - the version this landing carries ([`7bb81b1`](https://github.com/JLRoper/agent-worktree-gui/commit/7bb81b13699cc7fe067e7ed4fd9d508f8cc47013))
 
-## v1.101.0 — 2026-11-14 · 6 commits
+## v1.101.0 — 2026-11-14 · 5 commits
 
 [`5df4740`](https://github.com/JLRoper/agent-worktree-gui/commit/5df4740edb9c1c45e35f19be5aa1e8772ad3a7fb) · [compare v1.100.3...v1.101.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.100.3...v1.101.0)
 
@@ -11442,9 +9637,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - console: a row-spacing setting, and fonts that prove what they draw ([`5e000d8`](https://github.com/JLRoper/agent-worktree-gui/commit/5e000d802dbfba181ad0cc8637ebf89f6b2429b2))
-- chore: 1.101.0 - the version this landing carries ([`5df4740`](https://github.com/JLRoper/agent-worktree-gui/commit/5df4740edb9c1c45e35f19be5aa1e8772ad3a7fb))
 
-## v1.100.3 — 2026-11-14 · 5 commits
+## v1.100.3 — 2026-11-14 · 4 commits
 
 [`ca22ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/ca22ff31dee04c91d6634e72884a5bed97c58340) · [compare v1.100.2...v1.100.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.100.2...v1.100.3)
 
@@ -11457,7 +9651,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - console: measure the stream path and name every cause of its lag ([`52aec41`](https://github.com/JLRoper/agent-worktree-gui/commit/52aec4125c3d0bea489211de9ee5f17f9f0ee306))
-- chore: 1.100.3 - the version this landing carries ([`ca22ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/ca22ff31dee04c91d6634e72884a5bed97c58340))
 
 ## v1.100.2 — 2026-11-14 · 4 commits
 
@@ -11473,7 +9666,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 597 releases ([`5cf42a2`](https://github.com/JLRoper/agent-worktree-gui/commit/5cf42a255ea946fdc88905c63f0fd9df83fcced4))
 - docs: 1.100.2 - patch: seven leftover commits judged against main, both refs retired ([`74b8d86`](https://github.com/JLRoper/agent-worktree-gui/commit/74b8d8604a52950cbacdf8367a227095012eef8a))
 
-## v1.100.1 — 2026-11-14 · 3 commits
+## v1.100.1 — 2026-11-14 · 2 commits
 
 [`0965c45`](https://github.com/JLRoper/agent-worktree-gui/commit/0965c45c75681e4ec566dcdcf9926eb9e6e00d22) · [compare v1.100.0...v1.100.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.100.0...v1.100.1)
 
@@ -11482,11 +9675,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: record the command card proof's verdict, and name its harness ([`4a8af4c`](https://github.com/JLRoper/agent-worktree-gui/commit/4a8af4c035fcf7516eb57e929289c097434abfe4))
 - docs: render the changelog - 596 releases ([`ee91431`](https://github.com/JLRoper/agent-worktree-gui/commit/ee91431e61ccfdb307933995406b033bdca1c318))
 
-### Other
-
-- chore: 1.100.1 - the version this landing carries ([`0965c45`](https://github.com/JLRoper/agent-worktree-gui/commit/0965c45c75681e4ec566dcdcf9926eb9e6e00d22))
-
-## v1.100.0 — 2026-11-14 · 3 commits
+## v1.100.0 — 2026-11-14 · 2 commits
 
 [`47b22f4`](https://github.com/JLRoper/agent-worktree-gui/commit/47b22f43f9c6e59863bd653d001d54caf15d51c7) · [compare v1.99.1...v1.100.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.99.1...v1.100.0)
 
@@ -11497,9 +9686,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - console: mark a folded command card's last row, and make its spacing the reader's ([`101cf6a`](https://github.com/JLRoper/agent-worktree-gui/commit/101cf6aac7a15d1bb5fdcfd76015a0f2a6cd76f0))
-- chore: 1.100.0 - the version this landing carries ([`47b22f4`](https://github.com/JLRoper/agent-worktree-gui/commit/47b22f43f9c6e59863bd653d001d54caf15d51c7))
 
-## v1.99.1 — 2026-11-13 · 7 commits
+## v1.99.1 — 2026-11-13 · 6 commits
 
 [`2da362b`](https://github.com/JLRoper/agent-worktree-gui/commit/2da362b5d3bad46924ffffae30ba84d8c731abb0) · [compare v1.99.0...v1.99.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.99.0...v1.99.1)
 
@@ -11515,11 +9703,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 594 releases ([`d45158c`](https://github.com/JLRoper/agent-worktree-gui/commit/d45158c69a6666e8957ce00fe03b9511e96e0171))
 - docs: record what the abandoned async-pipeline delta still holds ([`00b399d`](https://github.com/JLRoper/agent-worktree-gui/commit/00b399de79a57a27141de43809bcefd518b379f4))
 
-### Other
-
-- chore: 1.99.1 - the version this landing carries ([`2da362b`](https://github.com/JLRoper/agent-worktree-gui/commit/2da362b5d3bad46924ffffae30ba84d8c731abb0))
-
-## v1.99.0 — 2026-11-13 · 3 commits
+## v1.99.0 — 2026-11-13 · 2 commits
 
 [`2957223`](https://github.com/JLRoper/agent-worktree-gui/commit/29572232061f39b198ce7f35a00375a4bfbc866e) · [compare v1.98.1...v1.99.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.98.1...v1.99.0)
 
@@ -11531,11 +9715,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 593 releases ([`f5f08e2`](https://github.com/JLRoper/agent-worktree-gui/commit/f5f08e2c7e9a87b0dff57abd8a14af867f136ffb))
 
-### Other
-
-- chore: 1.99.0 - the version this landing carries ([`2957223`](https://github.com/JLRoper/agent-worktree-gui/commit/29572232061f39b198ce7f35a00375a4bfbc866e))
-
-## v1.98.1 — 2026-11-13 · 3 commits
+## v1.98.1 — 2026-11-13 · 2 commits
 
 [`fb8ec3c`](https://github.com/JLRoper/agent-worktree-gui/commit/fb8ec3c61b2600506c444bbe11a75c6f0547eaae) · [compare v1.98.0...v1.98.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.98.0...v1.98.1)
 
@@ -11547,11 +9727,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 592 releases ([`bd5c109`](https://github.com/JLRoper/agent-worktree-gui/commit/bd5c109efd63ac4eb68d1f861d9adf193b9c7223))
 
-### Other
-
-- chore: 1.98.1 - the version this landing carries ([`fb8ec3c`](https://github.com/JLRoper/agent-worktree-gui/commit/fb8ec3c61b2600506c444bbe11a75c6f0547eaae))
-
-## v1.98.0 — 2026-11-13 · 4 commits
+## v1.98.0 — 2026-11-13 · 3 commits
 
 [`b39f6dc`](https://github.com/JLRoper/agent-worktree-gui/commit/b39f6dc57d8944e9e7ba744a48574b93ae533372) · [compare v1.97.0...v1.98.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.97.0...v1.98.0)
 
@@ -11564,11 +9740,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 591 releases ([`fe3a367`](https://github.com/JLRoper/agent-worktree-gui/commit/fe3a367822a60bfe7af120d2b37d209b78cc6f6b))
 - docs: record that project rules are a store with no injection into a brief ([`91f4273`](https://github.com/JLRoper/agent-worktree-gui/commit/91f4273ad37f1c97c62859bd939f33b98d73e0a5))
 
-### Other
-
-- chore: 1.98.0 - the version this landing carries ([`b39f6dc`](https://github.com/JLRoper/agent-worktree-gui/commit/b39f6dc57d8944e9e7ba744a48574b93ae533372))
-
-## v1.97.0 — 2026-11-13 · 3 commits
+## v1.97.0 — 2026-11-13 · 2 commits
 
 [`8f16462`](https://github.com/JLRoper/agent-worktree-gui/commit/8f16462ca62de532b98e23ca27c8821023f95780) · [compare v1.96.2...v1.97.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.96.2...v1.97.0)
 
@@ -11580,11 +9752,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 590 releases ([`528d709`](https://github.com/JLRoper/agent-worktree-gui/commit/528d70951988e63ecbc95de17c78156e3f0cc5f1))
 
-### Other
-
-- chore: 1.97.0 - the version this landing carries ([`8f16462`](https://github.com/JLRoper/agent-worktree-gui/commit/8f16462ca62de532b98e23ca27c8821023f95780))
-
-## v1.96.2 — 2026-11-13 · 3 commits
+## v1.96.2 — 2026-11-13 · 2 commits
 
 [`b237101`](https://github.com/JLRoper/agent-worktree-gui/commit/b23710138b51ad5a880c1539b0a708feb632e33f) · [compare v1.96.1...v1.96.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.96.1...v1.96.2)
 
@@ -11596,11 +9764,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 589 releases ([`497c17c`](https://github.com/JLRoper/agent-worktree-gui/commit/497c17c8ff68d933fdfd954823e3dbb290c630dc))
 
-### Other
-
-- chore: 1.96.2 - the version this landing carries ([`b237101`](https://github.com/JLRoper/agent-worktree-gui/commit/b23710138b51ad5a880c1539b0a708feb632e33f))
-
-## v1.96.1 — 2026-11-13 · 3 commits
+## v1.96.1 — 2026-11-13 · 2 commits
 
 [`38f6003`](https://github.com/JLRoper/agent-worktree-gui/commit/38f6003931fb568d76f513ae7dc56f88ebc4d345) · [compare v1.96.0...v1.96.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.96.0...v1.96.1)
 
@@ -11612,11 +9776,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 588 releases ([`8e2d1ab`](https://github.com/JLRoper/agent-worktree-gui/commit/8e2d1ab55e9d7d59bec284d332eb5a2de6ed87ef))
 
-### Other
-
-- chore: 1.96.1 - the version this landing carries ([`38f6003`](https://github.com/JLRoper/agent-worktree-gui/commit/38f6003931fb568d76f513ae7dc56f88ebc4d345))
-
-## v1.96.0 — 2026-11-13 · 5 commits
+## v1.96.0 — 2026-11-13 · 4 commits
 
 [`fd0395d`](https://github.com/JLRoper/agent-worktree-gui/commit/fd0395d165d1405ef30b1aa85168b4f717169e06) · [compare v1.95.0...v1.96.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.95.0...v1.96.0)
 
@@ -11633,11 +9793,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 587 releases ([`f025fa2`](https://github.com/JLRoper/agent-worktree-gui/commit/f025fa2cba369d1339af0ea36c40fbe7f1dc807e))
 - test(clarify): drop an unused stub helper from the reuse test ([`229cedf`](https://github.com/JLRoper/agent-worktree-gui/commit/229cedff2b600f716db506e5e95cba2f585c35d0))
 
-### Other
-
-- chore: 1.96.0 - the version this landing carries ([`fd0395d`](https://github.com/JLRoper/agent-worktree-gui/commit/fd0395d165d1405ef30b1aa85168b4f717169e06))
-
-## v1.95.0 — 2026-11-13 · 3 commits
+## v1.95.0 — 2026-11-13 · 2 commits
 
 [`5a7d69d`](https://github.com/JLRoper/agent-worktree-gui/commit/5a7d69dabbdd6368dab016f12e14fddb363de9f1) · [compare v1.94.1...v1.95.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.94.1...v1.95.0)
 
@@ -11649,11 +9805,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 586 releases ([`e064775`](https://github.com/JLRoper/agent-worktree-gui/commit/e0647757957cd44c2229ff35391b6d3fd4939c45))
 
-### Other
-
-- chore: 1.95.0 - the version this landing carries ([`5a7d69d`](https://github.com/JLRoper/agent-worktree-gui/commit/5a7d69dabbdd6368dab016f12e14fddb363de9f1))
-
-## v1.94.1 — 2026-11-13 · 9 commits
+## v1.94.1 — 2026-11-13 · 8 commits
 
 [`9dbd6de`](https://github.com/JLRoper/agent-worktree-gui/commit/9dbd6de21aa3029fbad10ce1c6d3cc7451827ed8) · [compare v1.94.0...v1.94.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.94.0...v1.94.1)
 
@@ -11671,11 +9823,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the worktree table names a superseding line on every row ([`e1f8edb`](https://github.com/JLRoper/agent-worktree-gui/commit/e1f8edb8b8b176d171ff0516c15e582161e1424a))
 - docs: render the changelog - 585 releases ([`1f1c104`](https://github.com/JLRoper/agent-worktree-gui/commit/1f1c1047b1abf37049241fefca01c25772c1b5d4))
 
-### Other
-
-- chore: 1.94.1 - the version this landing carries ([`9dbd6de`](https://github.com/JLRoper/agent-worktree-gui/commit/9dbd6de21aa3029fbad10ce1c6d3cc7451827ed8))
-
-## v1.94.0 — 2026-11-13 · 5 commits
+## v1.94.0 — 2026-11-13 · 4 commits
 
 [`670463d`](https://github.com/JLRoper/agent-worktree-gui/commit/670463df3c66c8f832d698dd5df352df4766cb81) · [compare v1.93.0...v1.94.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.93.0...v1.94.0)
 
@@ -11688,9 +9836,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Count the console's row churn per second while a stream is flowing ([`d5c7fe2`](https://github.com/JLRoper/agent-worktree-gui/commit/d5c7fe24050921c345ebf93e03231192088a6b15))
-- chore: 1.94.0 - the version this landing carries ([`670463d`](https://github.com/JLRoper/agent-worktree-gui/commit/670463df3c66c8f832d698dd5df352df4766cb81))
 
-## v1.93.0 — 2026-11-13 · 3 commits
+## v1.93.0 — 2026-11-13 · 2 commits
 
 [`e2de800`](https://github.com/JLRoper/agent-worktree-gui/commit/e2de80001aeb513a54bb81007575a821aac22760) · [compare v1.92.4...v1.93.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.92.4...v1.93.0)
 
@@ -11701,9 +9848,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Record the ledger report on the base the three tests finally ran on ([`c35528a`](https://github.com/JLRoper/agent-worktree-gui/commit/c35528ac70bd084669e1c88acc25c32370f8a78a))
-- chore: 1.93.0 - the version this landing carries ([`e2de800`](https://github.com/JLRoper/agent-worktree-gui/commit/e2de80001aeb513a54bb81007575a821aac22760))
 
-## v1.92.4 — 2026-11-13 · 3 commits
+## v1.92.4 — 2026-11-13 · 2 commits
 
 [`8fdbf46`](https://github.com/JLRoper/agent-worktree-gui/commit/8fdbf4631294b543bcf2fecfded5b364fd461e8b) · [compare v1.92.3...v1.92.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.92.3...v1.92.4)
 
@@ -11714,9 +9860,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Pin the three pipeline-ledger defects that main already closes ([`cecd114`](https://github.com/JLRoper/agent-worktree-gui/commit/cecd1142c4feac495fd6c126d8e8f2a51b407a4d))
-- chore: 1.92.4 - the version this landing carries ([`8fdbf46`](https://github.com/JLRoper/agent-worktree-gui/commit/8fdbf4631294b543bcf2fecfded5b364fd461e8b))
 
-## v1.92.3 — 2026-11-13 · 3 commits
+## v1.92.3 — 2026-11-13 · 2 commits
 
 [`c31bcf6`](https://github.com/JLRoper/agent-worktree-gui/commit/c31bcf687e44a86d6fe68180a1ddc73fd6fdd2fc) · [compare v1.92.1...v1.92.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.92.1...v1.92.3)
 
@@ -11728,11 +9873,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 581 releases ([`484fe48`](https://github.com/JLRoper/agent-worktree-gui/commit/484fe48c698c09615b570a810644c3bdd7cbc75a))
 
-### Other
-
-- chore: 1.92.3 - the version this landing carries ([`c31bcf6`](https://github.com/JLRoper/agent-worktree-gui/commit/c31bcf687e44a86d6fe68180a1ddc73fd6fdd2fc))
-
-## v1.92.1 — 2026-11-13 · 3 commits
+## v1.92.1 — 2026-11-13 · 2 commits
 
 [`2896b94`](https://github.com/JLRoper/agent-worktree-gui/commit/2896b94b2a0ec51990ee9f5aac152fd5b673e556) · [compare v1.92.0...v1.92.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.92.0...v1.92.1)
 
@@ -11744,11 +9885,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 580 releases ([`a4bd60e`](https://github.com/JLRoper/agent-worktree-gui/commit/a4bd60e12928735c1a04b77f8e0b049b9823a408))
 
-### Other
-
-- chore: 1.92.1 - the version this landing carries ([`2896b94`](https://github.com/JLRoper/agent-worktree-gui/commit/2896b94b2a0ec51990ee9f5aac152fd5b673e556))
-
-## v1.92.0 — 2026-11-12 · 3 commits
+## v1.92.0 — 2026-11-12 · 2 commits
 
 [`7d1f398`](https://github.com/JLRoper/agent-worktree-gui/commit/7d1f39880fc4a10c750416592c1c372a4160b2a7) · [compare v1.91.3...v1.92.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.91.3...v1.92.0)
 
@@ -11760,10 +9897,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 579 releases ([`4ad9cfd`](https://github.com/JLRoper/agent-worktree-gui/commit/4ad9cfda91f293b18ec36bae9a1b7e9b0ae6a6a2))
 
-### Other
-
-- chore: 1.92.0 - the version this landing carries ([`7d1f398`](https://github.com/JLRoper/agent-worktree-gui/commit/7d1f39880fc4a10c750416592c1c372a4160b2a7))
-
 ## v1.91.3 — 2026-11-12 · 1 commit
 
 [`088a4ed`](https://github.com/JLRoper/agent-worktree-gui/commit/088a4ede310e5763d120d2f69247ea83eced2351) · [compare v1.91.2...v1.91.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.91.2...v1.91.3)
@@ -11772,7 +9905,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: draw every block of a console line that carries several ([`088a4ed`](https://github.com/JLRoper/agent-worktree-gui/commit/088a4ede310e5763d120d2f69247ea83eced2351))
 
-## v1.91.2 — 2026-11-12 · 3 commits
+## v1.91.2 — 2026-11-12 · 2 commits
 
 [`89a1ad3`](https://github.com/JLRoper/agent-worktree-gui/commit/89a1ad34ab045cfdf3e47e05b535a67bced81b81) · [compare v1.91.1...v1.91.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.91.1...v1.91.2)
 
@@ -11783,9 +9916,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Draw the whole record when the pacer stops answering for a line ([`85acc74`](https://github.com/JLRoper/agent-worktree-gui/commit/85acc74ec7c5ad4bde9d607c5949805bb196e553))
-- chore: 1.91.2 - the version this landing carries ([`89a1ad3`](https://github.com/JLRoper/agent-worktree-gui/commit/89a1ad34ab045cfdf3e47e05b535a67bced81b81))
 
-## v1.91.1 — 2026-11-12 · 4 commits
+## v1.91.1 — 2026-11-12 · 3 commits
 
 [`24d2771`](https://github.com/JLRoper/agent-worktree-gui/commit/24d277118ae2bcfeff7db733563314fe7b0da496) · [compare v1.91.0...v1.91.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.91.0...v1.91.1)
 
@@ -11798,11 +9930,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: name the repo relatively in the audit, allowlist the merged session record ([`5a9057b`](https://github.com/JLRoper/agent-worktree-gui/commit/5a9057b6a4a60de485a0756ca04d7649d22fdb9c))
 - docs: render the changelog - 576 releases ([`fa165bf`](https://github.com/JLRoper/agent-worktree-gui/commit/fa165bf8a969bbac9108e6f500d0659d1d330a47))
 
-### Other
-
-- chore: 1.91.1 - the version this landing carries ([`24d2771`](https://github.com/JLRoper/agent-worktree-gui/commit/24d277118ae2bcfeff7db733563314fe7b0da496))
-
-## v1.91.0 — 2026-11-12 · 13 commits
+## v1.91.0 — 2026-11-12 · 12 commits
 
 [`db2ca55`](https://github.com/JLRoper/agent-worktree-gui/commit/db2ca55847a2447231e08d6d1ddd532ae77420b7) · [compare v1.90.0...v1.91.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.90.0...v1.91.0)
 
@@ -11829,9 +9957,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - author: manuscript visit 2 - the six rejection notes answered ([`f5f9f87`](https://github.com/JLRoper/agent-worktree-gui/commit/f5f9f87490bd430ce07d96987d94d40c6997b214))
 - review: accept visit 2 - six notes answered, no note open ([`ae3d444`](https://github.com/JLRoper/agent-worktree-gui/commit/ae3d444e68ba03190f3ec91fbe0dfe10b82c9091))
 - revise: revision visit 1 - the six accepted notes carried, with the diff ([`c064429`](https://github.com/JLRoper/agent-worktree-gui/commit/c0644290ed665abdf1b194084294187b88419833))
-- chore: 1.91.0 - the version this landing carries ([`db2ca55`](https://github.com/JLRoper/agent-worktree-gui/commit/db2ca55847a2447231e08d6d1ddd532ae77420b7))
 
-## v1.90.0 — 2026-11-12 · 5 commits
+## v1.90.0 — 2026-11-12 · 4 commits
 
 [`4ae20ab`](https://github.com/JLRoper/agent-worktree-gui/commit/4ae20ab2fd844dd9758b19375f3e46f11a3d7a02) · [compare v1.89.5...v1.90.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.89.5...v1.90.0)
 
@@ -11845,11 +9972,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the version section names main's 1.89.5 drift instead of a stale pair ([`0212719`](https://github.com/JLRoper/agent-worktree-gui/commit/0212719c701b274bdc35835e4a63a255e2632856))
 - docs: the report names the PR landing shape and the 1.90.0 bump it carries ([`7d1749d`](https://github.com/JLRoper/agent-worktree-gui/commit/7d1749dcf77abcfca453dff6dde97742867415d6))
 
-### Other
-
-- chore: 1.90.0 - the version this landing carries ([`4ae20ab`](https://github.com/JLRoper/agent-worktree-gui/commit/4ae20ab2fd844dd9758b19375f3e46f11a3d7a02))
-
-## v1.89.5 — 2026-11-12 · 4 commits
+## v1.89.5 — 2026-11-12 · 3 commits
 
 [`6d8296b`](https://github.com/JLRoper/agent-worktree-gui/commit/6d8296b75d0c9eb3f2952c3c1c30ddb036720dc9) · [compare v1.89.4...v1.89.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.89.4...v1.89.5)
 
@@ -11862,11 +9985,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 571 releases ([`96c78eb`](https://github.com/JLRoper/agent-worktree-gui/commit/96c78eb27eef0f8c3f05e8d0bfe061dbeac0c52f))
 - docs: the search report names the numbers its two runs printed ([`7f89524`](https://github.com/JLRoper/agent-worktree-gui/commit/7f895244891f6a422c374caed74331592e28b7c2))
 
-### Other
-
-- chore: 1.89.5 - the version this landing carries ([`6d8296b`](https://github.com/JLRoper/agent-worktree-gui/commit/6d8296b75d0c9eb3f2952c3c1c30ddb036720dc9))
-
-## v1.89.4 — 2026-11-12 · 5 commits
+## v1.89.4 — 2026-11-12 · 4 commits
 
 [`663a9f6`](https://github.com/JLRoper/agent-worktree-gui/commit/663a9f609a97da871aabaf8b815567d95e88b15a) · [compare v1.89.3...v1.89.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.89.3...v1.89.4)
 
@@ -11883,11 +10002,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the one-window-per-file report, with the dedupe key, the focus decision and the test counts ([`8a3aa84`](https://github.com/JLRoper/agent-worktree-gui/commit/8a3aa849261fc046d9a8ffe20abe8e65b29c66c3))
 - docs: render the changelog - 570 releases ([`2c8d914`](https://github.com/JLRoper/agent-worktree-gui/commit/2c8d914e4a569af46e74bf41cf0fd8feb6c62cb3))
 
-### Other
-
-- chore: 1.89.4 - the version this landing carries ([`663a9f6`](https://github.com/JLRoper/agent-worktree-gui/commit/663a9f609a97da871aabaf8b815567d95e88b15a))
-
-## v1.89.3 — 2026-11-12 · 2 commits
+## v1.89.3 — 2026-11-12 · 1 commit
 
 [`00fef71`](https://github.com/JLRoper/agent-worktree-gui/commit/00fef71a2435971b07cb7ba28893c3521805b1b7) · [compare v1.89.2...v1.89.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.89.2...v1.89.3)
 
@@ -11895,11 +10010,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 569 releases ([`79c33db`](https://github.com/JLRoper/agent-worktree-gui/commit/79c33db47ddcc6a9fa3acccfdab1eac7736435d1))
 
-### Other
-
-- chore: 1.89.3 - the version this landing carries ([`00fef71`](https://github.com/JLRoper/agent-worktree-gui/commit/00fef71a2435971b07cb7ba28893c3521805b1b7))
-
-## v1.89.2 — 2026-11-12 · 4 commits
+## v1.89.2 — 2026-11-12 · 3 commits
 
 [`3680533`](https://github.com/JLRoper/agent-worktree-gui/commit/3680533c96d078cff9031be20ef317445ae39687) · [compare v1.89.1...v1.89.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.89.1...v1.89.2)
 
@@ -11912,11 +10023,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 568 releases ([`501e678`](https://github.com/JLRoper/agent-worktree-gui/commit/501e678baf669863ef03c0e1917f8c5d0f63d73c))
 - test: read the console per step, and prove a corner drag hands it the room both ways ([`62606be`](https://github.com/JLRoper/agent-worktree-gui/commit/62606be88fb77955b397a7e52d41e1683f193cdd))
 
-### Other
-
-- chore: 1.89.2 - the version this landing carries ([`3680533`](https://github.com/JLRoper/agent-worktree-gui/commit/3680533c96d078cff9031be20ef317445ae39687))
-
-## v1.89.1 — 2026-11-12 · 6 commits
+## v1.89.1 — 2026-11-12 · 5 commits
 
 [`3ffc205`](https://github.com/JLRoper/agent-worktree-gui/commit/3ffc205b6dc478df153e3018f15e57780983d1e3) · [compare v1.89.0...v1.89.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.89.0...v1.89.1)
 
@@ -11933,9 +10040,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: name trees relatively in the kind rule's examples and round 70's records ([`5b43279`](https://github.com/JLRoper/agent-worktree-gui/commit/5b43279fed633e6a00f8ced2675b520804156bc5))
-- chore: 1.89.1 - the version this landing carries ([`3ffc205`](https://github.com/JLRoper/agent-worktree-gui/commit/3ffc205b6dc478df153e3018f15e57780983d1e3))
 
-## v1.89.0 — 2026-11-12 · 8 commits
+## v1.89.0 — 2026-11-12 · 7 commits
 
 [`a2b46d8`](https://github.com/JLRoper/agent-worktree-gui/commit/a2b46d86a221395c18f15d211de76efa60a5944e) · [compare v1.88.0...v1.89.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.88.0...v1.89.0)
 
@@ -11952,11 +10058,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the closing critique accepts the draft with no note open ([`ef6c248`](https://github.com/JLRoper/agent-worktree-gui/commit/ef6c2484db632654ed9d79693f56d530f8cf654a))
 - docs: the ping-pong round 70 walk, its gate reads and its assembly ([`dcd6787`](https://github.com/JLRoper/agent-worktree-gui/commit/dcd6787e9885747fa90494411d9ad610b310acee))
 
-### Other
-
-- chore: 1.89.0 - the version this landing carries ([`a2b46d8`](https://github.com/JLRoper/agent-worktree-gui/commit/a2b46d86a221395c18f15d211de76efa60a5944e))
-
-## v1.88.0 — 2026-11-12 · 3 commits
+## v1.88.0 — 2026-11-12 · 2 commits
 
 [`dcb1929`](https://github.com/JLRoper/agent-worktree-gui/commit/dcb192938c605e613572f960c8a220a918c9c43c) · [compare v1.87.0...v1.88.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.87.0...v1.88.0)
 
@@ -11967,10 +10069,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 565 releases ([`c09048c`](https://github.com/JLRoper/agent-worktree-gui/commit/c09048c5ac7c5ca1fbe29b314d55d573cc960c44))
-
-### Other
-
-- chore: 1.88.0 - the version this landing carries ([`dcb1929`](https://github.com/JLRoper/agent-worktree-gui/commit/dcb192938c605e613572f960c8a220a918c9c43c))
 
 ## v1.87.0 — 2026-11-12 · 2 commits
 
@@ -11984,7 +10082,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 564 releases ([`92bccdc`](https://github.com/JLRoper/agent-worktree-gui/commit/92bccdcd6cf18847709d4aadca5e054f87345a04))
 
-## v1.86.0 — 2026-11-12 · 3 commits
+## v1.86.0 — 2026-11-12 · 2 commits
 
 [`17e7c57`](https://github.com/JLRoper/agent-worktree-gui/commit/17e7c571ef6e2b6b1a026ccc39566b9c5f34e970) · [compare v1.85.5...v1.86.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.85.5...v1.86.0)
 
@@ -11996,11 +10094,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 563 releases ([`0fc03b2`](https://github.com/JLRoper/agent-worktree-gui/commit/0fc03b28fd9128a9125eaf78143a0eb055ff8de2))
 
-### Other
-
-- chore: 1.86.0 - the version this landing carries ([`17e7c57`](https://github.com/JLRoper/agent-worktree-gui/commit/17e7c571ef6e2b6b1a026ccc39566b9c5f34e970))
-
-## v1.85.5 — 2026-11-12 · 3 commits
+## v1.85.5 — 2026-11-12 · 2 commits
 
 [`7ef6747`](https://github.com/JLRoper/agent-worktree-gui/commit/7ef6747693169c75f57e6aeda84c535cc8985905) · [compare v1.85.4...v1.85.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.85.4...v1.85.5)
 
@@ -12012,11 +10106,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 562 releases ([`a5e4a1a`](https://github.com/JLRoper/agent-worktree-gui/commit/a5e4a1a93b9068c646849b4e79af1f5efccf3a08))
 
-### Other
-
-- chore: 1.85.5 - the version this landing carries ([`7ef6747`](https://github.com/JLRoper/agent-worktree-gui/commit/7ef6747693169c75f57e6aeda84c535cc8985905))
-
-## v1.85.4 — 2026-11-12 · 3 commits
+## v1.85.4 — 2026-11-12 · 2 commits
 
 [`83f7494`](https://github.com/JLRoper/agent-worktree-gui/commit/83f74942381a08371bb3a5392f40ff13dc6bf77d) · [compare v1.85.3...v1.85.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.85.3...v1.85.4)
 
@@ -12028,11 +10118,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 561 releases ([`737426d`](https://github.com/JLRoper/agent-worktree-gui/commit/737426d50a762d1e2a9b6a045e65f8eda97573fa))
 
-### Other
-
-- chore: 1.85.4 - the version this landing carries ([`83f7494`](https://github.com/JLRoper/agent-worktree-gui/commit/83f74942381a08371bb3a5392f40ff13dc6bf77d))
-
-## v1.85.3 — 2026-11-12 · 3 commits
+## v1.85.3 — 2026-11-12 · 2 commits
 
 [`857b054`](https://github.com/JLRoper/agent-worktree-gui/commit/857b05460c41fd2f36b54413848212d2958fcd49) · [compare v1.85.1...v1.85.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.85.1...v1.85.3)
 
@@ -12044,11 +10130,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 560 releases ([`471ce9c`](https://github.com/JLRoper/agent-worktree-gui/commit/471ce9cbacd45af74bca63bd2c27b3bfdcafc86d))
 
-### Other
-
-- chore: 1.85.3 - the version this landing carries ([`857b054`](https://github.com/JLRoper/agent-worktree-gui/commit/857b05460c41fd2f36b54413848212d2958fcd49))
-
-## v1.85.1 — 2026-11-12 · 3 commits
+## v1.85.1 — 2026-11-12 · 2 commits
 
 [`9134599`](https://github.com/JLRoper/agent-worktree-gui/commit/913459931c05b15a5a65f9e332b9a9a5e466b467) · [compare v1.85.0...v1.85.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.85.0...v1.85.1)
 
@@ -12060,11 +10142,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 559 releases ([`5e02ba6`](https://github.com/JLRoper/agent-worktree-gui/commit/5e02ba68149e297f4fa3f307b8434887ba10dae4))
 
-### Other
-
-- chore: 1.85.1 - the version this landing carries ([`9134599`](https://github.com/JLRoper/agent-worktree-gui/commit/913459931c05b15a5a65f9e332b9a9a5e466b467))
-
-## v1.85.0 — 2026-11-12 · 3 commits
+## v1.85.0 — 2026-11-12 · 2 commits
 
 [`300d688`](https://github.com/JLRoper/agent-worktree-gui/commit/300d6886d46263c10a5721de453a04cc523f818a) · [compare v1.84.7...v1.85.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.7...v1.85.0)
 
@@ -12076,11 +10154,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 558 releases ([`098dc41`](https://github.com/JLRoper/agent-worktree-gui/commit/098dc4188bc33ec0cab2204718a5ff718d750831))
 
-### Other
-
-- chore: 1.85.0 - the version this landing carries ([`300d688`](https://github.com/JLRoper/agent-worktree-gui/commit/300d6886d46263c10a5721de453a04cc523f818a))
-
-## v1.84.7 — 2026-11-12 · 3 commits
+## v1.84.7 — 2026-11-12 · 2 commits
 
 [`7b92f73`](https://github.com/JLRoper/agent-worktree-gui/commit/7b92f7323a6a6d2f88aacba4fefd2d91d6036af7) · [compare v1.84.6...v1.84.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.6...v1.84.7)
 
@@ -12092,11 +10166,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 557 releases ([`058c204`](https://github.com/JLRoper/agent-worktree-gui/commit/058c2042c6ec6941ee009ee9f6a245ff65c87ea4))
 
-### Other
-
-- chore: 1.84.7 - the version this landing carries ([`7b92f73`](https://github.com/JLRoper/agent-worktree-gui/commit/7b92f7323a6a6d2f88aacba4fefd2d91d6036af7))
-
-## v1.84.6 — 2026-11-12 · 6 commits
+## v1.84.6 — 2026-11-12 · 5 commits
 
 [`2f289cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2f289cda3378b12d80e32319ca2e1d45f8f6824f) · [compare v1.84.4...v1.84.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.4...v1.84.6)
 
@@ -12113,9 +10183,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the report's scratch paths are a record, not a folder to open ([`cdc148f`](https://github.com/JLRoper/agent-worktree-gui/commit/cdc148fa26a73206fc51970f179b696b04effc47))
-- chore: 1.84.6 - the version this landing carries ([`2f289cd`](https://github.com/JLRoper/agent-worktree-gui/commit/2f289cda3378b12d80e32319ca2e1d45f8f6824f))
 
-## v1.84.4 — 2026-11-12 · 7 commits
+## v1.84.4 — 2026-11-12 · 6 commits
 
 [`971ff1b`](https://github.com/JLRoper/agent-worktree-gui/commit/971ff1b0110a8d23bf0cd6e6c527844726a8b287) · [compare v1.84.3...v1.84.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.3...v1.84.4)
 
@@ -12130,9 +10199,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Make the turnover branch a first-class parent ([`1aaa1b5`](https://github.com/JLRoper/agent-worktree-gui/commit/1aaa1b585ee5a6ff8b3e57a28b6dc77e71df5f59))
 - spawn: cut a tree from a named parent with `SPAWN FROM <ref> <project>` ([`7f3f291`](https://github.com/JLRoper/agent-worktree-gui/commit/7f3f29144dcbda845d8a96f359102e79fdbefcac))
 - spawn: cut from a local turnover branch, and ask when none qualifies ([`5a934c2`](https://github.com/JLRoper/agent-worktree-gui/commit/5a934c2f9a381d7a8a7d0260d87e1ad02219853d))
-- chore: 1.84.4 - the version this landing carries ([`971ff1b`](https://github.com/JLRoper/agent-worktree-gui/commit/971ff1b0110a8d23bf0cd6e6c527844726a8b287))
 
-## v1.84.3 — 2026-11-12 · 3 commits
+## v1.84.3 — 2026-11-12 · 2 commits
 
 [`3b4dc4b`](https://github.com/JLRoper/agent-worktree-gui/commit/3b4dc4bfd85396fd0209c2aa3207bf2b21835fd7) · [compare v1.84.2...v1.84.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.2...v1.84.3)
 
@@ -12144,11 +10212,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 554 releases ([`f1d4b2e`](https://github.com/JLRoper/agent-worktree-gui/commit/f1d4b2e4256787b8964aa91f15b91e9ab569ec95))
 
-### Other
-
-- chore: 1.84.3 - the version this landing carries ([`3b4dc4b`](https://github.com/JLRoper/agent-worktree-gui/commit/3b4dc4bfd85396fd0209c2aa3207bf2b21835fd7))
-
-## v1.84.2 — 2026-11-12 · 3 commits
+## v1.84.2 — 2026-11-12 · 2 commits
 
 [`abfba6b`](https://github.com/JLRoper/agent-worktree-gui/commit/abfba6b178d74ea79fc9b3a0ee9c4cd95d8f6950) · [compare v1.84.1...v1.84.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.1...v1.84.2)
 
@@ -12160,11 +10224,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 553 releases ([`68d1529`](https://github.com/JLRoper/agent-worktree-gui/commit/68d15290e74d6e5f22c02294947d0cd04db9982e))
 
-### Other
-
-- chore: 1.84.2 - the version this landing carries ([`abfba6b`](https://github.com/JLRoper/agent-worktree-gui/commit/abfba6b178d74ea79fc9b3a0ee9c4cd95d8f6950))
-
-## v1.84.1 — 2026-11-12 · 4 commits
+## v1.84.1 — 2026-11-12 · 3 commits
 
 [`62c8b43`](https://github.com/JLRoper/agent-worktree-gui/commit/62c8b43427e8a00bc5ba8bc6986725ea32db094f) · [compare v1.84.0...v1.84.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.84.0...v1.84.1)
 
@@ -12176,10 +10236,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 552 releases ([`dffe392`](https://github.com/JLRoper/agent-worktree-gui/commit/dffe392209d560c8ef268287a1729bb383ded7b9))
 - docs: the truncated name and branch copy whole - the red first, the bounds, the three captures ([`7118551`](https://github.com/JLRoper/agent-worktree-gui/commit/7118551345488c49102fd4c76cfd0ef81a63c33c))
-
-### Other
-
-- chore: 1.84.1 - the version this landing carries ([`62c8b43`](https://github.com/JLRoper/agent-worktree-gui/commit/62c8b43427e8a00bc5ba8bc6986725ea32db094f))
 
 ## v1.84.0 — 2026-11-11 · 1 commit
 
@@ -12210,7 +10266,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - The closed reply card is the press, not the held reply (#709) ([`e5b4dbd`](https://github.com/JLRoper/agent-worktree-gui/commit/e5b4dbd60de8e29fe20bc779aa7e0cd6b2d7d596))
 
-## v1.82.3 — 2026-11-11 · 3 commits
+## v1.82.3 — 2026-11-11 · 2 commits
 
 [`473cf63`](https://github.com/JLRoper/agent-worktree-gui/commit/473cf63dc24c72e8fa2c3aa058d4030e824d560b) · [compare v1.82.2...v1.82.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.82.2...v1.82.3)
 
@@ -12221,7 +10277,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Record the relative-link landing: reproduction, the ledger, the live click ([`7fea087`](https://github.com/JLRoper/agent-worktree-gui/commit/7fea087f169ad9e14e1d5330b398a16c13546553))
-- chore: 1.82.3 - the version this landing carries ([`473cf63`](https://github.com/JLRoper/agent-worktree-gui/commit/473cf63dc24c72e8fa2c3aa058d4030e824d560b))
 
 ## v1.82.2 — 2026-11-11 · 3 commits
 
@@ -12236,7 +10291,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - Record the full-suite result beside the queue reply write-up ([`1e16b48`](https://github.com/JLRoper/agent-worktree-gui/commit/1e16b48cf56a25a054f8b5ba9277d680ae072c82))
 - Resolve a clarify card's relative file link against the asking turn's tree ([`8729111`](https://github.com/JLRoper/agent-worktree-gui/commit/87291111c8681382818b066fd2c8cc99693e519e))
 
-## v1.82.1 — 2026-11-11 · 4 commits
+## v1.82.1 — 2026-11-11 · 3 commits
 
 [`3a0b8bf`](https://github.com/JLRoper/agent-worktree-gui/commit/3a0b8bff2237a33e5723b448c8b9e5ae1f0af5e4) · [compare v1.82.0...v1.82.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.82.0...v1.82.1)
 
@@ -12248,9 +10303,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: take the machine's paths out of the lines the gate refused ([`2961561`](https://github.com/JLRoper/agent-worktree-gui/commit/2961561030167bc4db46f1654bd8b8dcf99e4c04))
 - Close the Queue reply card after one press so the same text cannot be held twice ([`401c429`](https://github.com/JLRoper/agent-worktree-gui/commit/401c429ba1bd02c795423a043b6dbd8dc259b62c))
-- chore: 1.82.1 - the version this landing carries ([`3a0b8bf`](https://github.com/JLRoper/agent-worktree-gui/commit/3a0b8bff2237a33e5723b448c8b9e5ae1f0af5e4))
 
-## v1.82.0 — 2026-11-11 · 6 commits
+## v1.82.0 — 2026-11-11 · 5 commits
 
 [`a4f6494`](https://github.com/JLRoper/agent-worktree-gui/commit/a4f6494efbe5c6bc1cb9a6cc4aba6331a840bdeb) · [compare v1.81.9...v1.82.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.9...v1.82.0)
 
@@ -12270,9 +10324,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Record the fixture paths main already carries so a landing can pass the gate ([`6f60217`](https://github.com/JLRoper/agent-worktree-gui/commit/6f60217115a3425442b241747686df4f77d6f1cb))
-- chore: 1.82.0 - the version this landing carries ([`a4f6494`](https://github.com/JLRoper/agent-worktree-gui/commit/a4f6494efbe5c6bc1cb9a6cc4aba6331a840bdeb))
 
-## v1.81.9 — 2026-11-11 · 3 commits
+## v1.81.9 — 2026-11-11 · 2 commits
 
 [`f075ed7`](https://github.com/JLRoper/agent-worktree-gui/commit/f075ed742400996d3f9cb40f579348f1aeee3651) · [compare v1.81.8...v1.81.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.8...v1.81.9)
 
@@ -12283,9 +10336,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Open a delivered local file in the registered browser, not explorer.exe ([`9af7302`](https://github.com/JLRoper/agent-worktree-gui/commit/9af7302be6ad727f973c598ce596319ad5906080))
-- chore: 1.81.9 - the version this landing carries ([`f075ed7`](https://github.com/JLRoper/agent-worktree-gui/commit/f075ed742400996d3f9cb40f579348f1aeee3651))
 
-## v1.81.8 — 2026-11-11 · 11 commits
+## v1.81.8 — 2026-11-11 · 10 commits
 
 [`eb98c11`](https://github.com/JLRoper/agent-worktree-gui/commit/eb98c1158bad5ab9659f98b12eea86810f0fd0b7) · [compare v1.81.7...v1.81.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.7...v1.81.8)
 
@@ -12305,11 +10357,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: 1.81.7 - patch: the worktree board swept, 27 landed trees and 37 stale directories removed ([`91a52c1`](https://github.com/JLRoper/agent-worktree-gui/commit/91a52c1b5eea2973a48757281e27b597df790346))
 - docs: distinguish slow phases from overlapping activity ([`6030613`](https://github.com/JLRoper/agent-worktree-gui/commit/603061371f331190ffe012cef76594d4c91cbb72))
 
-### Other
-
-- chore: 1.81.8 - the version this landing carries ([`eb98c11`](https://github.com/JLRoper/agent-worktree-gui/commit/eb98c1158bad5ab9659f98b12eea86810f0fd0b7))
-
-## v1.81.7 — 2026-11-11 · 3 commits
+## v1.81.7 — 2026-11-11 · 2 commits
 
 [`15c864f`](https://github.com/JLRoper/agent-worktree-gui/commit/15c864f3a051c3641bc54457e4eec84d4a278cb8) · [compare v1.81.6...v1.81.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.6...v1.81.7)
 
@@ -12320,9 +10368,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allow the activity worker's drive-letter fixtures ([`53ad7dc`](https://github.com/JLRoper/agent-worktree-gui/commit/53ad7dc2aeb9f8db88386273c3ba0c1e15b4d102))
-- chore: 1.81.7 - the version this landing carries ([`15c864f`](https://github.com/JLRoper/agent-worktree-gui/commit/15c864f3a051c3641bc54457e4eec84d4a278cb8))
 
-## v1.81.6 — 2026-11-11 · 3 commits
+## v1.81.6 — 2026-11-11 · 2 commits
 
 [`e6ea467`](https://github.com/JLRoper/agent-worktree-gui/commit/e6ea4678b10bb1a984777d5586bb8da90119503d) · [compare v1.81.5...v1.81.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.5...v1.81.6)
 
@@ -12334,11 +10381,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 541 releases ([`953bfb8`](https://github.com/JLRoper/agent-worktree-gui/commit/953bfb88513e1f4be7f29b836c7b08de61f6eeb4))
 
-### Other
-
-- chore: 1.81.6 - the version this landing carries ([`e6ea467`](https://github.com/JLRoper/agent-worktree-gui/commit/e6ea4678b10bb1a984777d5586bb8da90119503d))
-
-## v1.81.5 — 2026-11-11 · 5 commits
+## v1.81.5 — 2026-11-11 · 4 commits
 
 [`82c2b63`](https://github.com/JLRoper/agent-worktree-gui/commit/82c2b6396722ff0253d9c1573e469a29bbd0d326) · [compare v1.81.4...v1.81.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.4...v1.81.5)
 
@@ -12352,11 +10395,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the cleanup record names the push's fast-forward, not a future one ([`d8d915e`](https://github.com/JLRoper/agent-worktree-gui/commit/d8d915ebd4cf768e6f0c58e67108a372836f69e0))
 - docs: render the changelog - 540 releases ([`6cd9e47`](https://github.com/JLRoper/agent-worktree-gui/commit/6cd9e471398fadcc8be50e31f1877fa052ab02cc))
 
-### Other
-
-- chore: 1.81.5 - the version this landing carries ([`82c2b63`](https://github.com/JLRoper/agent-worktree-gui/commit/82c2b6396722ff0253d9c1573e469a29bbd0d326))
-
-## v1.81.4 — 2026-11-10 · 4 commits
+## v1.81.4 — 2026-11-10 · 3 commits
 
 [`3aca61d`](https://github.com/JLRoper/agent-worktree-gui/commit/3aca61d0e47fd0f504a07121c1f1372cac1ae9d3) · [compare v1.81.3...v1.81.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.3...v1.81.4)
 
@@ -12366,11 +10405,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: say what the record can prove about the deleted source branch ([`ae05489`](https://github.com/JLRoper/agent-worktree-gui/commit/ae05489a3a1247607720dc0c7d3624ce10facfe7))
 - docs: render the changelog - 539 releases ([`8c2ae26`](https://github.com/JLRoper/agent-worktree-gui/commit/8c2ae2673d6d2494e8179f24d673c000277577d1))
 
-### Other
-
-- chore: 1.81.4 - the version this landing carries ([`3aca61d`](https://github.com/JLRoper/agent-worktree-gui/commit/3aca61d0e47fd0f504a07121c1f1372cac1ae9d3))
-
-## v1.81.3 — 2026-11-10 · 3 commits
+## v1.81.3 — 2026-11-10 · 2 commits
 
 [`b139af6`](https://github.com/JLRoper/agent-worktree-gui/commit/b139af60f87b24d661ab2ac6114e703bdca794f3) · [compare v1.81.2...v1.81.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.2...v1.81.3)
 
@@ -12379,11 +10414,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 538 releases ([`9bb1e19`](https://github.com/JLRoper/agent-worktree-gui/commit/9bb1e196e45d7620cefa79109be664d04f1b1c04))
 - docs: record the rung 4 live walk resumed - the decline stop on PR 12 and the two defects it exposed ([`1cd1d1b`](https://github.com/JLRoper/agent-worktree-gui/commit/1cd1d1b55910efebc0179e120de271331fcd429f))
 
-### Other
-
-- chore: 1.81.3 - the version this landing carries ([`b139af6`](https://github.com/JLRoper/agent-worktree-gui/commit/b139af60f87b24d661ab2ac6114e703bdca794f3))
-
-## v1.81.2 — 2026-11-10 · 5 commits
+## v1.81.2 — 2026-11-10 · 4 commits
 
 [`3e1a7e2`](https://github.com/JLRoper/agent-worktree-gui/commit/3e1a7e2de101bd1dc655c9f92bdda071c25b79ac) · [compare v1.81.1...v1.81.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.1...v1.81.2)
 
@@ -12399,9 +10430,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: allow the focus-mode fixture's checkout paths ([`2932544`](https://github.com/JLRoper/agent-worktree-gui/commit/2932544e923a8f5e994328b3acea51e2f2b4d566))
-- chore: 1.81.2 - the version this landing carries ([`3e1a7e2`](https://github.com/JLRoper/agent-worktree-gui/commit/3e1a7e2de101bd1dc655c9f92bdda071c25b79ac))
 
-## v1.81.1 — 2026-11-10 · 5 commits
+## v1.81.1 — 2026-11-10 · 4 commits
 
 [`9f2714a`](https://github.com/JLRoper/agent-worktree-gui/commit/9f2714ac5dfe7f97abc9e29012002ace82c96df2) · [compare v1.81.0...v1.81.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.81.0...v1.81.1)
 
@@ -12414,9 +10444,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: npm run verify:focus-mode ([`0041a8f`](https://github.com/JLRoper/agent-worktree-gui/commit/0041a8f76bad42ef7edaa36c778e94cea48b6cca))
 - Keep a project's checkout row when a live run works in it ([`c630f83`](https://github.com/JLRoper/agent-worktree-gui/commit/c630f83ea42f960fbcf891b4e6f0a6725a4bdfbc))
-- chore: 1.81.1 - the version this landing carries ([`9f2714a`](https://github.com/JLRoper/agent-worktree-gui/commit/9f2714ac5dfe7f97abc9e29012002ace82c96df2))
 
-## v1.81.0 — 2026-11-10 · 5 commits
+## v1.81.0 — 2026-11-10 · 4 commits
 
 [`6a7f770`](https://github.com/JLRoper/agent-worktree-gui/commit/6a7f7700f1d723a09c5178748d3e134ad9042117) · [compare v1.80.14...v1.81.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.14...v1.81.0)
 
@@ -12430,11 +10459,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 535 releases ([`471dac3`](https://github.com/JLRoper/agent-worktree-gui/commit/471dac3a7d8b4c2bd256c69188b8b9368cfdb605))
 - test: pin the project fold and the model-pick double-click ([`2889375`](https://github.com/JLRoper/agent-worktree-gui/commit/2889375b1c4378428d2c9b19a7d6a4ac93c2eb41))
 
-### Other
-
-- chore: 1.81.0 - the version this landing carries ([`6a7f770`](https://github.com/JLRoper/agent-worktree-gui/commit/6a7f7700f1d723a09c5178748d3e134ad9042117))
-
-## v1.80.14 — 2026-11-10 · 4 commits
+## v1.80.14 — 2026-11-10 · 3 commits
 
 [`d2c2f6c`](https://github.com/JLRoper/agent-worktree-gui/commit/d2c2f6c8defd5d03acfc600b04b2542baf18309b) · [compare v1.80.13...v1.80.14](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.13...v1.80.14)
 
@@ -12447,11 +10472,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 534 releases ([`75699aa`](https://github.com/JLRoper/agent-worktree-gui/commit/75699aa3cf3456f1af28005b889598980895741f))
 
-### Other
-
-- chore: 1.80.14 - the version this landing carries ([`d2c2f6c`](https://github.com/JLRoper/agent-worktree-gui/commit/d2c2f6c8defd5d03acfc600b04b2542baf18309b))
-
-## v1.80.13 — 2026-11-10 · 3 commits
+## v1.80.13 — 2026-11-10 · 2 commits
 
 [`1c79011`](https://github.com/JLRoper/agent-worktree-gui/commit/1c790113f1721eae22fbcf0acadfd5b449b7b5bb) · [compare v1.80.12...v1.80.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.12...v1.80.13)
 
@@ -12463,11 +10484,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 533 releases ([`e458cc4`](https://github.com/JLRoper/agent-worktree-gui/commit/e458cc440f57e25ba982123f2086276762f0daf8))
 
-### Other
-
-- chore: 1.80.13 - the version this landing carries ([`1c79011`](https://github.com/JLRoper/agent-worktree-gui/commit/1c790113f1721eae22fbcf0acadfd5b449b7b5bb))
-
-## v1.80.12 — 2026-11-10 · 7 commits
+## v1.80.12 — 2026-11-10 · 6 commits
 
 [`ea6dbe1`](https://github.com/JLRoper/agent-worktree-gui/commit/ea6dbe12fc7920f34255e26d6cd54cb3801987c6) · [compare v1.80.11...v1.80.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.11...v1.80.12)
 
@@ -12483,11 +10500,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: rung 7 one-stage round ([`5794ecb`](https://github.com/JLRoper/agent-worktree-gui/commit/5794ecb536e526cc860a3a65b40f3388ad04fd5c))
 - docs: recover rung 1's gate test and prove it already landed ([`e709b42`](https://github.com/JLRoper/agent-worktree-gui/commit/e709b42a6d26a328596488cac01f41a2724d50d7))
 
-### Other
-
-- chore: 1.80.12 - the version this landing carries ([`ea6dbe1`](https://github.com/JLRoper/agent-worktree-gui/commit/ea6dbe12fc7920f34255e26d6cd54cb3801987c6))
-
-## v1.80.11 — 2026-11-10 · 2 commits
+## v1.80.11 — 2026-11-10 · 1 commit
 
 [`1c5c53c`](https://github.com/JLRoper/agent-worktree-gui/commit/1c5c53c7089e186943ad45822cfea36705e7b86b) · [compare v1.80.10...v1.80.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.10...v1.80.11)
 
@@ -12495,11 +10508,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the DMR-39015 standalone login review - two verdicts and 20 ranked findings ([`46eeeb7`](https://github.com/JLRoper/agent-worktree-gui/commit/46eeeb7d9c6fff34bf5d0c1c042e1ebb277992b2))
 
-### Other
-
-- chore: 1.80.11 - the version this landing carries ([`1c5c53c`](https://github.com/JLRoper/agent-worktree-gui/commit/1c5c53c7089e186943ad45822cfea36705e7b86b))
-
-## v1.80.10 — 2026-11-09 · 12 commits
+## v1.80.10 — 2026-11-09 · 11 commits
 
 [`0ca789b`](https://github.com/JLRoper/agent-worktree-gui/commit/0ca789b0fbca27bf58184f64758e24526e06f18a) · [compare v1.80.9...v1.80.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.9...v1.80.10)
 
@@ -12519,10 +10528,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: record the ladder's merge stage ([`d1aec82`](https://github.com/JLRoper/agent-worktree-gui/commit/d1aec8220930ea5e93237985b5df48ebd29e3d24))
 - docs: record the ladder's main stage - the merge is on main ([`7fdc96a`](https://github.com/JLRoper/agent-worktree-gui/commit/7fdc96acb90faf27ee0856968e9cda7d47af0dbe))
 - docs: the rung 2 report - the GitHub ladder walked as one queue row ([`3c09eb1`](https://github.com/JLRoper/agent-worktree-gui/commit/3c09eb12629ee9936396a40d5fcb614b44785021))
-
-### Other
-
-- chore: 1.80.10 - the version this landing carries ([`0ca789b`](https://github.com/JLRoper/agent-worktree-gui/commit/0ca789b0fbca27bf58184f64758e24526e06f18a))
 
 ## v1.80.9 — 2026-11-09 · 3 commits
 
@@ -12559,7 +10564,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 527 releases ([`fe2d4fd`](https://github.com/JLRoper/agent-worktree-gui/commit/fe2d4fd10f84ceb23d486ac13da0cdee5f280816))
 
-## v1.80.6 — 2026-11-09 · 3 commits
+## v1.80.6 — 2026-11-09 · 2 commits
 
 [`fe7b0e9`](https://github.com/JLRoper/agent-worktree-gui/commit/fe7b0e9e2d171a3687ecaff1128f5760e9f160ba) · [compare v1.80.5...v1.80.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.5...v1.80.6)
 
@@ -12567,9 +10572,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - round A: the parent-tree note ([`d9e96db`](https://github.com/JLRoper/agent-worktree-gui/commit/d9e96db7e25ed31b9dcbe7da974362dfab7aa036))
 - Record a round's parent tree beside main, not under it ([`718e633`](https://github.com/JLRoper/agent-worktree-gui/commit/718e63374b4ac4c08de371ec4a89cc22714a6015))
-- chore: 1.80.6 - the version this landing carries ([`fe7b0e9`](https://github.com/JLRoper/agent-worktree-gui/commit/fe7b0e9e2d171a3687ecaff1128f5760e9f160ba))
 
-## v1.80.5 — 2026-11-09 · 6 commits
+## v1.80.5 — 2026-11-09 · 5 commits
 
 [`f063ef8`](https://github.com/JLRoper/agent-worktree-gui/commit/f063ef82f74ef9f187545bccdc4dff1b5dcf7590) · [compare v1.80.4...v1.80.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.4...v1.80.5)
 
@@ -12583,19 +10587,14 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: 1.80.1 - the version this landing carries ([`a659e34`](https://github.com/JLRoper/agent-worktree-gui/commit/a659e342a691cf51167e04f565342d5e3baf25a6))
-- chore: 1.80.5 - the version this landing carries ([`f063ef8`](https://github.com/JLRoper/agent-worktree-gui/commit/f063ef82f74ef9f187545bccdc4dff1b5dcf7590))
 
-## v1.80.4 — 2026-11-09 · 2 commits
+## v1.80.4 — 2026-11-09 · 1 commit
 
 [`dd79519`](https://github.com/JLRoper/agent-worktree-gui/commit/dd795193bf72a40510c5437b236ae13ac6b5c1ec) · [compare v1.80.3...v1.80.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.80.3...v1.80.4)
 
 ### Fixed
 
 - fix: the thinking toggle answers to the card's key and the turn's session ([`aa096f0`](https://github.com/JLRoper/agent-worktree-gui/commit/aa096f04f74be7d1239428529042da2f18d2a56d))
-
-### Other
-
-- chore: 1.80.4 - the version this landing carries ([`dd79519`](https://github.com/JLRoper/agent-worktree-gui/commit/dd795193bf72a40510c5437b236ae13ac6b5c1ec))
 
 ## v1.80.3 — 2026-11-09 · 2 commits
 
@@ -12609,15 +10608,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 523 releases ([`10c1365`](https://github.com/JLRoper/agent-worktree-gui/commit/10c136588c2ef1575efdfde15bc1d70bc8a4ff9c))
 
-## v1.80.0 — 2026-11-09 · 1 commit
+## v1.80.0 — 2026-11-09 · 0 commits
 
 [`548f8a6`](https://github.com/JLRoper/agent-worktree-gui/commit/548f8a6edaaca9fd86286fddc2d1844b9e2049bb) · [compare v1.78.0...v1.80.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.78.0...v1.80.0)
 
-### Other
+_Only the landing's own version bump: this release carried nothing else._
 
-- chore: 1.80.0 - the version this landing carries ([`548f8a6`](https://github.com/JLRoper/agent-worktree-gui/commit/548f8a6edaaca9fd86286fddc2d1844b9e2049bb))
-
-## v1.79.0 — 2026-11-09 · 3 commits
+## v1.79.0 — 2026-11-09 · 2 commits
 
 [`b36532d`](https://github.com/JLRoper/agent-worktree-gui/commit/b36532d3442699de887b5ee1b0203158a99fe4c6) · [compare v1.77.1...v1.79.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.77.1...v1.79.0)
 
@@ -12628,10 +10625,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: record the ladder's push and PR stages ([`b2f0ab2`](https://github.com/JLRoper/agent-worktree-gui/commit/b2f0ab2829393e4b4135e46d307b4cd1d5f8383a))
-
-### Other
-
-- chore: 1.79.0 - the version this landing carries ([`b36532d`](https://github.com/JLRoper/agent-worktree-gui/commit/b36532d3442699de887b5ee1b0203158a99fe4c6))
 
 ## v1.78.0 — 2026-11-09 · 3 commits
 
@@ -12663,7 +10656,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.77.1 - the version this landing carries ([`52e3127`](https://github.com/JLRoper/agent-worktree-gui/commit/52e31277c9287eb71e3a8d608a3991081005bf9c))
 
-## v1.77.0 — 2026-11-09 · 4 commits
+## v1.77.0 — 2026-11-09 · 3 commits
 
 [`b00d4be`](https://github.com/JLRoper/agent-worktree-gui/commit/b00d4be3278a9577cb6da0343bd4c2f9a8911643) · [compare v1.76.28...v1.77.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.28...v1.77.0)
 
@@ -12676,11 +10669,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 518 releases ([`4dd7943`](https://github.com/JLRoper/agent-worktree-gui/commit/4dd794383eddcbf685834cd30263b03ab37133de))
 - docs: delete the retest and deploy reports copied in from another project ([`00e35f2`](https://github.com/JLRoper/agent-worktree-gui/commit/00e35f2c6f67c5512eec846d5954a69b96b2d5a5))
 
-### Other
-
-- chore: 1.77.0 - the version this landing carries ([`b00d4be`](https://github.com/JLRoper/agent-worktree-gui/commit/b00d4be3278a9577cb6da0343bd4c2f9a8911643))
-
-## v1.76.28 — 2026-11-09 · 3 commits
+## v1.76.28 — 2026-11-09 · 2 commits
 
 [`daaa137`](https://github.com/JLRoper/agent-worktree-gui/commit/daaa137f1671837b0bb8e09e48892b08e85696db) · [compare v1.76.27...v1.76.28](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.27...v1.76.28)
 
@@ -12692,10 +10681,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 517 releases ([`621ff6c`](https://github.com/JLRoper/agent-worktree-gui/commit/621ff6c6245e6fcfd298a6a29a3a13a7b6e53325))
 
-### Other
-
-- chore: 1.76.28 - the version this landing carries ([`daaa137`](https://github.com/JLRoper/agent-worktree-gui/commit/daaa137f1671837b0bb8e09e48892b08e85696db))
-
 ## v1.76.27 — 2026-11-09 · 1 commit
 
 [`3c0d4d8`](https://github.com/JLRoper/agent-worktree-gui/commit/3c0d4d884b031af6fd21a202630dc985d110a158) · [compare v1.76.25...v1.76.27](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.25...v1.76.27)
@@ -12704,29 +10689,22 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: a clarify question links its URL and reads as one sentence ([`3c0d4d8`](https://github.com/JLRoper/agent-worktree-gui/commit/3c0d4d884b031af6fd21a202630dc985d110a158))
 
-## v1.76.25 — 2026-11-09 · 4 commits
+## v1.76.25 — 2026-11-09 · 2 commits
 
 [`b122608`](https://github.com/JLRoper/agent-worktree-gui/commit/b122608741b8f2116bbe1150e40e475103a894ac) · [compare v1.76.24...v1.76.25](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.24...v1.76.25)
 
 ### Docs & tests
 
-- docs: name the retest evidence without machine paths ([`64f6eaa`](https://github.com/JLRoper/agent-worktree-gui/commit/64f6eaa44c4a3753fbb2845cc5c10c43a21bb9e5))
 - docs: render the changelog - 515 releases ([`15368d8`](https://github.com/JLRoper/agent-worktree-gui/commit/15368d8f136c4ee68b1e342036c4c7b967739ee1))
 - docs: map the landing stages and name the SEFL refusal test ([`28cfab5`](https://github.com/JLRoper/agent-worktree-gui/commit/28cfab5c0e5cd8411092f24bef4650ab6470bf10))
 
-### Other
-
-- chore: 1.76.25 - the version this landing carries ([`b122608`](https://github.com/JLRoper/agent-worktree-gui/commit/b122608741b8f2116bbe1150e40e475103a894ac))
-
-## v1.76.24 — 2026-11-09 · 1 commit
+## v1.76.24 — 2026-11-09 · 0 commits
 
 [`f8df153`](https://github.com/JLRoper/agent-worktree-gui/commit/f8df15332ef91a8662ddd00216fc76d0af1d1a5f) · [compare v1.76.23...v1.76.24](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.23...v1.76.24)
 
-### Other
+_Only the landing's own version bump: this release carried nothing else._
 
-- chore: 1.76.24 - the version this landing carries ([`f8df153`](https://github.com/JLRoper/agent-worktree-gui/commit/f8df15332ef91a8662ddd00216fc76d0af1d1a5f))
-
-## v1.76.23 — 2026-11-09 · 2 commits
+## v1.76.23 — 2026-11-09 · 1 commit
 
 [`e1ed843`](https://github.com/JLRoper/agent-worktree-gui/commit/e1ed843c86f770ae0a16d47085855cf0c6417e5e) · [compare v1.76.22...v1.76.23](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.22...v1.76.23)
 
@@ -12734,11 +10712,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the command audit sweeps every assistant thread ([`ee9ad56`](https://github.com/JLRoper/agent-worktree-gui/commit/ee9ad56736274036ee1ef2ec7dfeea0cfc35347d))
 
-### Other
-
-- chore: 1.76.23 - the version this landing carries ([`e1ed843`](https://github.com/JLRoper/agent-worktree-gui/commit/e1ed843c86f770ae0a16d47085855cf0c6417e5e))
-
-## v1.76.22 — 2026-11-09 · 4 commits
+## v1.76.22 — 2026-11-09 · 3 commits
 
 [`a129ffd`](https://github.com/JLRoper/agent-worktree-gui/commit/a129ffdc7fcb0d07e4924f3e629da56429442861) · [compare v1.76.21...v1.76.22](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.21...v1.76.22)
 
@@ -12751,21 +10725,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the Board round's pipeline report, measured from its own ledger ([`63264c8`](https://github.com/JLRoper/agent-worktree-gui/commit/63264c812e84663587cd751e56bed4e65b8a4e6e))
 - docs: render the changelog - 512 releases ([`b6f17ba`](https://github.com/JLRoper/agent-worktree-gui/commit/b6f17ba8a5ef89c47f73ddc103ca22c331e37c4f))
 
-### Other
-
-- chore: 1.76.22 - the version this landing carries ([`a129ffd`](https://github.com/JLRoper/agent-worktree-gui/commit/a129ffdc7fcb0d07e4924f3e629da56429442861))
-
-## v1.76.21 — 2026-11-09 · 2 commits
+## v1.76.21 — 2026-11-09 · 1 commit
 
 [`f044517`](https://github.com/JLRoper/agent-worktree-gui/commit/f044517c781cd5b71e7d2f9170d39c5c4f717bf3) · [compare v1.76.20...v1.76.21](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.20...v1.76.21)
 
 ### Docs & tests
 
 - docs: render the changelog - 511 releases ([`0a51875`](https://github.com/JLRoper/agent-worktree-gui/commit/0a5187576af257202d5701d9d4ef1f1a0540ea7e))
-
-### Other
-
-- chore: 1.76.21 - the version this landing carries ([`f044517`](https://github.com/JLRoper/agent-worktree-gui/commit/f044517c781cd5b71e7d2f9170d39c5c4f717bf3))
 
 ## v1.76.20 — 2026-11-09 · 2 commits
 
@@ -12792,13 +10758,12 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: the absolute-path gate reads clean on this tree again ([`3e9e316`](https://github.com/JLRoper/agent-worktree-gui/commit/3e9e316739d2e5fce3f54a7a4cf238b69d498196))
 
-## v1.76.18 — 2026-11-09 · 10 commits
+## v1.76.18 — 2026-11-09 · 7 commits
 
 [`ee60551`](https://github.com/JLRoper/agent-worktree-gui/commit/ee605519c2398705cfe5259a2d567a1e328b9450) · [compare v1.76.16...v1.76.18](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.16...v1.76.18)
 
 ### Fixed
 
-- fix: the host hold covers every path, and a restart helper no longer kills itself ([`d937726`](https://github.com/JLRoper/agent-worktree-gui/commit/d9377266b42299a768bae6b92b622a880a76628b))
 - fix: the chart paints a round's own names from the record, not from one browser ([`5ed7f60`](https://github.com/JLRoper/agent-worktree-gui/commit/5ed7f60440347f27c0ccc731e4b6c62e8b2ed514))
 - fix: a settings write survives a slow panel instead of being called unsaved ([`3b33c85`](https://github.com/JLRoper/agent-worktree-gui/commit/3b33c85cf53af66df5cb9fc010ecd180ba64cf51))
 - fix: discovery waits for the loop once, not once per folder ([`8399c24`](https://github.com/JLRoper/agent-worktree-gui/commit/8399c24f7eec6a37482e8ffae509e87e8c96ccc7))
@@ -12810,12 +10775,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: measure the slow panel's two passes and prove the settings write end to end ([`a5467ee`](https://github.com/JLRoper/agent-worktree-gui/commit/a5467ee4e2ba705b2f368809aa3cfa3c02dae0ba))
 - docs: the 5.8 s discovery and the 1200 ms bundle scan, measured ([`5abf476`](https://github.com/JLRoper/agent-worktree-gui/commit/5abf4763a321a92c6c993d9570fbf5376f03cfd0))
 
-### Other
-
-- chore: 1.76.15 - the version this landing carries ([`00039bc`](https://github.com/JLRoper/agent-worktree-gui/commit/00039bc82a83fb57b6462dda31940f12eb703b70))
-- chore: 1.76.18 - the version this landing carries ([`ee60551`](https://github.com/JLRoper/agent-worktree-gui/commit/ee605519c2398705cfe5259a2d567a1e328b9450))
-
-## v1.76.16 — 2026-11-09 · 3 commits
+## v1.76.16 — 2026-11-09 · 2 commits
 
 [`8700437`](https://github.com/JLRoper/agent-worktree-gui/commit/870043787967cc50ab958f1dea82b68ab1b49922) · [compare v1.76.15...v1.76.16](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.15...v1.76.16)
 
@@ -12827,11 +10787,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the General preset-strip round's ledger lands under its own dir ([`7bc1cb5`](https://github.com/JLRoper/agent-worktree-gui/commit/7bc1cb561e1f7344f4e96408abfb05275a00c5b5))
 
-### Other
-
-- chore: 1.76.16 - the version this landing carries ([`8700437`](https://github.com/JLRoper/agent-worktree-gui/commit/870043787967cc50ab958f1dea82b68ab1b49922))
-
-## v1.76.15 — 2026-11-09 · 2 commits
+## v1.76.15 — 2026-11-09 · 1 commit
 
 [`00039bc`](https://github.com/JLRoper/agent-worktree-gui/commit/00039bc82a83fb57b6462dda31940f12eb703b70) · [compare v1.76.14...v1.76.15](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.14...v1.76.15)
 
@@ -12839,17 +10795,9 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the host hold covers every path, and a restart helper no longer kills itself ([`d937726`](https://github.com/JLRoper/agent-worktree-gui/commit/d9377266b42299a768bae6b92b622a880a76628b))
 
-### Other
-
-- chore: 1.76.15 - the version this landing carries ([`00039bc`](https://github.com/JLRoper/agent-worktree-gui/commit/00039bc82a83fb57b6462dda31940f12eb703b70))
-
-## v1.76.14 — 2026-11-09 · 6 commits
+## v1.76.14 — 2026-11-09 · 4 commits
 
 [`b7394d4`](https://github.com/JLRoper/agent-worktree-gui/commit/b7394d4ce87931d342ed580773cdae341c6f6ec9) · [compare v1.76.12...v1.76.14](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.12...v1.76.14)
-
-### Added
-
-- feat: read the fleet's token cache story out of agent.log ([`e6a1a70`](https://github.com/JLRoper/agent-worktree-gui/commit/e6a1a706d22230ab2a597fb276a194a4e30c4a9a))
 
 ### Fixed
 
@@ -12861,11 +10809,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 505 releases ([`b2ff5d4`](https://github.com/JLRoper/agent-worktree-gui/commit/b2ff5d4a7882dd0de3f48a6f2ead47bacc086485))
 - docs: render the changelog - 505 releases ([`bbd31fe`](https://github.com/JLRoper/agent-worktree-gui/commit/bbd31fe6c6e7333ab24cf38010a44ac37cadd781))
 
-### Other
-
-- chore: 1.76.13 - the version this landing carries ([`897dc66`](https://github.com/JLRoper/agent-worktree-gui/commit/897dc66dbee525b5924b747da064fa9e56008609))
-
-## v1.76.13 — 2026-11-09 · 3 commits
+## v1.76.13 — 2026-11-09 · 2 commits
 
 [`897dc66`](https://github.com/JLRoper/agent-worktree-gui/commit/897dc66dbee525b5924b747da064fa9e56008609) · [compare v1.76.11...v1.76.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.11...v1.76.13)
 
@@ -12877,21 +10821,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 503 releases ([`b2fc094`](https://github.com/JLRoper/agent-worktree-gui/commit/b2fc094a5245a9874926162f8b77ac5509c9e6d5))
 
-### Other
+## v1.76.12 — 2026-11-09 · 1 commit
 
-- chore: 1.76.13 - the version this landing carries ([`897dc66`](https://github.com/JLRoper/agent-worktree-gui/commit/897dc66dbee525b5924b747da064fa9e56008609))
-
-## v1.76.12 — 2026-11-09 · 2 commits
-
-[`f4cdd0d`](https://github.com/JLRoper/agent-worktree-gui/commit/f4cdd0d759a9f2131a918ce4b1f801ecc4f9d3e3) · [compare v1.76.11...v1.76.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.11...v1.76.12)
+[`f4cdd0d`](https://github.com/JLRoper/agent-worktree-gui/commit/f4cdd0d759a9f2131a918ce4b1f801ecc4f9d3e3) · [compare v1.76.13...v1.76.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.13...v1.76.12)
 
 ### Performance
 
 - perf: the store-atomic reader reads a buffer, so the gate holds 580 reads a second ([`f4cdd0d`](https://github.com/JLRoper/agent-worktree-gui/commit/f4cdd0d759a9f2131a918ce4b1f801ecc4f9d3e3))
-
-### Docs & tests
-
-- docs: render the changelog - 503 releases ([`b2fc094`](https://github.com/JLRoper/agent-worktree-gui/commit/b2fc094a5245a9874926162f8b77ac5509c9e6d5))
 
 ## v1.76.11 — 2026-11-09 · 3 commits
 
@@ -12909,7 +10845,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 502 releases ([`2267267`](https://github.com/JLRoper/agent-worktree-gui/commit/2267267c466def09a9f12dc948d4fb71efa0d3f3))
 
-## v1.76.10 — 2026-11-09 · 2 commits
+## v1.76.10 — 2026-11-09 · 1 commit
 
 [`399bbcd`](https://github.com/JLRoper/agent-worktree-gui/commit/399bbcdc5ca2ee5c677ee7eae51c4cf0f0e1a604) · [compare v1.76.9...v1.76.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.9...v1.76.10)
 
@@ -12917,11 +10853,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 501 releases ([`b797113`](https://github.com/JLRoper/agent-worktree-gui/commit/b79711377b5b0c4c7760b56b349eb8299808bee0))
 
-### Other
-
-- chore: 1.76.10 - the version this landing carries ([`399bbcd`](https://github.com/JLRoper/agent-worktree-gui/commit/399bbcdc5ca2ee5c677ee7eae51c4cf0f0e1a604))
-
-## v1.76.9 — 2026-11-09 · 4 commits
+## v1.76.9 — 2026-11-09 · 3 commits
 
 [`f87a810`](https://github.com/JLRoper/agent-worktree-gui/commit/f87a8107d12c647e89006341ee8257df358803c6) · [compare v1.76.8...v1.76.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.8...v1.76.9)
 
@@ -12934,21 +10866,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 499 releases ([`64d888c`](https://github.com/JLRoper/agent-worktree-gui/commit/64d888cae0b20706603897b4aa524927af60201f))
 - docs: render the changelog - 500 releases ([`d2f8b3d`](https://github.com/JLRoper/agent-worktree-gui/commit/d2f8b3d3b08f8f16d552ce5d6d9f4c303bb2b886))
 
-### Other
-
-- chore: 1.76.9 - the version this landing carries ([`f87a810`](https://github.com/JLRoper/agent-worktree-gui/commit/f87a8107d12c647e89006341ee8257df358803c6))
-
-## v1.76.8 — 2026-11-09 · 2 commits
+## v1.76.8 — 2026-11-09 · 1 commit
 
 [`787ed9c`](https://github.com/JLRoper/agent-worktree-gui/commit/787ed9c4d2136ae4859c0a72852f91c99470ee9c) · [compare v1.76.7...v1.76.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.7...v1.76.8)
 
 ### Fixed
 
 - fix: take the child kills and the state writes off the event loop ([`c022ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/c022ff3721534ce1482bc2e2ca19a4bc389db668))
-
-### Other
-
-- chore: 1.76.8 - the version this landing carries ([`787ed9c`](https://github.com/JLRoper/agent-worktree-gui/commit/787ed9c4d2136ae4859c0a72852f91c99470ee9c))
 
 ## v1.76.7 — 2026-11-09 · 4 commits
 
@@ -12967,7 +10891,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: allowlist two round-D records for the paths they name ([`d64f878`](https://github.com/JLRoper/agent-worktree-gui/commit/d64f878b037dd9b0120f7906c902f70e56c9652b))
 
-## v1.76.5 — 2026-11-09 · 6 commits
+## v1.76.5 — 2026-11-09 · 5 commits
 
 [`d28b774`](https://github.com/JLRoper/agent-worktree-gui/commit/d28b774b5a29de5cca033e9681f201f8dd5e9d81) · [compare v1.76.3...v1.76.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.3...v1.76.5)
 
@@ -12987,9 +10911,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the ledger's measured paths are allowlisted as records ([`e1bc2fb`](https://github.com/JLRoper/agent-worktree-gui/commit/e1bc2fbcd75f876ffa22f80120212c3d1ad0e303))
-- chore: 1.76.5 - the version this landing carries ([`d28b774`](https://github.com/JLRoper/agent-worktree-gui/commit/d28b774b5a29de5cca033e9681f201f8dd5e9d81))
 
-## v1.76.3 — 2026-11-09 · 4 commits
+## v1.76.3 — 2026-11-09 · 3 commits
 
 [`17e66cd`](https://github.com/JLRoper/agent-worktree-gui/commit/17e66cd3367a4202379459d31e7ed9a841fafd28) · [compare v1.76.1...v1.76.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.1...v1.76.3)
 
@@ -12999,11 +10922,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: probe evidence for round D stage 1 - name module line count and last commit ([`ea66e5a`](https://github.com/JLRoper/agent-worktree-gui/commit/ea66e5a11c97280f1a0a4cf5e75f3e278ab982c6))
 - docs: conclude round D - the name module is 95 lines, unchanged since 62b0a71 ([`570a0a1`](https://github.com/JLRoper/agent-worktree-gui/commit/570a0a119de81385933cca9413ee0faea582bea1))
 
-### Other
-
-- chore: 1.76.3 - the version this landing carries ([`17e66cd`](https://github.com/JLRoper/agent-worktree-gui/commit/17e66cd3367a4202379459d31e7ed9a841fafd28))
-
-## v1.76.1 — 2026-11-09 · 3 commits
+## v1.76.1 — 2026-11-09 · 2 commits
 
 [`37a48a3`](https://github.com/JLRoper/agent-worktree-gui/commit/37a48a3fb0c00ca1c2050bb3bc76f7ab15164e25) · [compare v1.76.0...v1.76.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.76.0...v1.76.1)
 
@@ -13015,11 +10934,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 495 releases ([`7488d92`](https://github.com/JLRoper/agent-worktree-gui/commit/7488d92c7ffaa0fb609c09f2d2fa68fc5f38dc3b))
 
-### Other
-
-- chore: 1.76.1 - the version this landing carries ([`37a48a3`](https://github.com/JLRoper/agent-worktree-gui/commit/37a48a3fb0c00ca1c2050bb3bc76f7ab15164e25))
-
-## v1.76.0 — 2026-11-09 · 4 commits
+## v1.76.0 — 2026-11-09 · 3 commits
 
 [`9539368`](https://github.com/JLRoper/agent-worktree-gui/commit/953936842b1f44249e4f6be63ea3d28483183a83) · [compare v1.75.0...v1.76.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.75.0...v1.76.0)
 
@@ -13032,11 +10947,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 494 releases ([`8f614b7`](https://github.com/JLRoper/agent-worktree-gui/commit/8f614b7ba69b8591cde999b8dd9f5c57577847e0))
 - docs: render the changelog - 494 releases ([`811e913`](https://github.com/JLRoper/agent-worktree-gui/commit/811e91310026995d997d06b55b126b32ce1545d6))
 
-### Other
-
-- chore: 1.76.0 - the version this landing carries ([`9539368`](https://github.com/JLRoper/agent-worktree-gui/commit/953936842b1f44249e4f6be63ea3d28483183a83))
-
-## v1.75.0 — 2026-11-09 · 4 commits
+## v1.75.0 — 2026-11-09 · 3 commits
 
 [`53b525b`](https://github.com/JLRoper/agent-worktree-gui/commit/53b525b42dfee0768be80b73fa6c5f23efb71bdd) · [compare v1.74.0...v1.75.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.74.0...v1.75.0)
 
@@ -13052,11 +10963,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 493 releases ([`0af2307`](https://github.com/JLRoper/agent-worktree-gui/commit/0af2307ac80feece92d3e1210575b87aedb200a1))
 
-### Other
-
-- chore: 1.75.0 - the version this landing carries ([`53b525b`](https://github.com/JLRoper/agent-worktree-gui/commit/53b525b42dfee0768be80b73fa6c5f23efb71bdd))
-
-## v1.74.0 — 2026-11-09 · 3 commits
+## v1.74.0 — 2026-11-09 · 2 commits
 
 [`90ca9c6`](https://github.com/JLRoper/agent-worktree-gui/commit/90ca9c6ace9811709737841f73149f53aca07083) · [compare v1.73.6...v1.74.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.73.6...v1.74.0)
 
@@ -13068,11 +10975,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 492 releases ([`dde9e7d`](https://github.com/JLRoper/agent-worktree-gui/commit/dde9e7dc60da68e286f5ff512a2924e1ffe4c742))
 
-### Other
-
-- chore: 1.74.0 - the version this landing carries ([`90ca9c6`](https://github.com/JLRoper/agent-worktree-gui/commit/90ca9c6ace9811709737841f73149f53aca07083))
-
-## v1.73.6 — 2026-11-09 · 3 commits
+## v1.73.6 — 2026-11-09 · 2 commits
 
 [`7a38a3e`](https://github.com/JLRoper/agent-worktree-gui/commit/7a38a3e6f8cc243d2de12ac00a5326b6efe491d3) · [compare v1.73.5...v1.73.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.73.5...v1.73.6)
 
@@ -13083,10 +10986,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 491 releases ([`71353ec`](https://github.com/JLRoper/agent-worktree-gui/commit/71353ecc07576b2c470823b0d6a457d06f5760e9))
-
-### Other
-
-- chore: 1.73.6 - the version this landing carries ([`7a38a3e`](https://github.com/JLRoper/agent-worktree-gui/commit/7a38a3e6f8cc243d2de12ac00a5326b6efe491d3))
 
 ## v1.73.5 — 2026-11-09 · 2 commits
 
@@ -13109,7 +11008,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 489 releases ([`69c1aba`](https://github.com/JLRoper/agent-worktree-gui/commit/69c1abaa3b529c27d3928acc0928cdb40b1e7ef9))
 
-## v1.73.3 — 2026-11-09 · 3 commits
+## v1.73.3 — 2026-11-09 · 2 commits
 
 [`eb5abd0`](https://github.com/JLRoper/agent-worktree-gui/commit/eb5abd07d965ba335cac3ff2b3b2655e3b84dacc) · [compare v1.73.2...v1.73.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.73.2...v1.73.3)
 
@@ -13118,11 +11017,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 488 releases ([`be8bb54`](https://github.com/JLRoper/agent-worktree-gui/commit/be8bb544fa0654a1869884eb59c466956e33d885))
 - docs: add the n8n POC report and its captures ([`ccefa9f`](https://github.com/JLRoper/agent-worktree-gui/commit/ccefa9fd3a7bd37be74ac721df3a5b8ede91a95f))
 
-### Other
-
-- chore: 1.73.3 - the version this landing carries ([`eb5abd0`](https://github.com/JLRoper/agent-worktree-gui/commit/eb5abd07d965ba335cac3ff2b3b2655e3b84dacc))
-
-## v1.73.2 — 2026-11-09 · 3 commits
+## v1.73.2 — 2026-11-09 · 2 commits
 
 [`1f00a50`](https://github.com/JLRoper/agent-worktree-gui/commit/1f00a5067618464eef91916694820a1c61687681) · [compare v1.73.1...v1.73.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.73.1...v1.73.2)
 
@@ -13134,11 +11029,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 487 releases ([`9de9167`](https://github.com/JLRoper/agent-worktree-gui/commit/9de9167b7bd1fef6a072774f0986c0dba2c2b879))
 
-### Other
-
-- chore: 1.73.2 - the version this landing carries ([`1f00a50`](https://github.com/JLRoper/agent-worktree-gui/commit/1f00a5067618464eef91916694820a1c61687681))
-
-## v1.73.1 — 2026-11-09 · 3 commits
+## v1.73.1 — 2026-11-09 · 2 commits
 
 [`bb228f2`](https://github.com/JLRoper/agent-worktree-gui/commit/bb228f2292ddaef30e16ca525429d4fe6f66b781) · [compare v1.73.0...v1.73.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.73.0...v1.73.1)
 
@@ -13150,11 +11041,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 486 releases ([`ef49c1b`](https://github.com/JLRoper/agent-worktree-gui/commit/ef49c1b7d3b0a1214ec8b4154dfe849bcb7a4b87))
 
-### Other
-
-- chore: 1.73.1 - the version this landing carries ([`bb228f2`](https://github.com/JLRoper/agent-worktree-gui/commit/bb228f2292ddaef30e16ca525429d4fe6f66b781))
-
-## v1.73.0 — 2026-11-09 · 4 commits
+## v1.73.0 — 2026-11-09 · 3 commits
 
 [`d65bbb0`](https://github.com/JLRoper/agent-worktree-gui/commit/d65bbb0b5d7067e7408db67762402aa8360c3fa1) · [compare v1.72.0...v1.73.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.72.0...v1.73.0)
 
@@ -13169,10 +11056,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 485 releases ([`0d8d878`](https://github.com/JLRoper/agent-worktree-gui/commit/0d8d878cd1593bc2201cdd4c7bc1d6152ee3fccd))
-
-### Other
-
-- chore: 1.73.0 - the version this landing carries ([`d65bbb0`](https://github.com/JLRoper/agent-worktree-gui/commit/d65bbb0b5d7067e7408db67762402aa8360c3fa1))
 
 ## v1.72.0 — 2026-11-09 · 2 commits
 
@@ -13195,7 +11078,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - fix: the gate's own paths - a checkout placeholder, and a fixture path it reads ([`929a81a`](https://github.com/JLRoper/agent-worktree-gui/commit/929a81a58fad5b6d6db8048d41e24428c44ae9fd))
 - fix: the run's own tree decides its row, and a missing row is cut into the board ([`eb65ff3`](https://github.com/JLRoper/agent-worktree-gui/commit/eb65ff3da53141a9ff79237e6f05342e6aa3f0da))
 
-## v1.71.12 — 2026-11-09 · 7 commits
+## v1.71.12 — 2026-11-09 · 3 commits
 
 [`ed23e54`](https://github.com/JLRoper/agent-worktree-gui/commit/ed23e54d32a95324772ed30cbe1a1f6ebf08f209) · [compare v1.71.11...v1.71.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.71.11...v1.71.12)
 
@@ -13205,17 +11088,10 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 ### Docs & tests
 
-- docs: the gui-improve walk, measured from row 256's own records ([`69fcca3`](https://github.com/JLRoper/agent-worktree-gui/commit/69fcca30c2760d17a35b26fd6da95eb9d9517a10))
-- docs: count the report's evidence in blobs, and keep its commands relative ([`d4f8217`](https://github.com/JLRoper/agent-worktree-gui/commit/d4f8217e038858c6ad2807463aa6c7ea64df20ff))
 - docs: render the changelog - 481 releases ([`1e986af`](https://github.com/JLRoper/agent-worktree-gui/commit/1e986af0c46763e0cca0ccf0e0561a83dc2e6729))
 - docs: render the changelog - 482 releases ([`f2bbaec`](https://github.com/JLRoper/agent-worktree-gui/commit/f2bbaec6c1153ec7d66d947d00516c652da89358))
 
-### Other
-
-- chore: 1.71.9 - the version this landing carries ([`36537ce`](https://github.com/JLRoper/agent-worktree-gui/commit/36537cee2e5500afc249baa512eea0674b962d8b))
-- chore: 1.71.12 - the version this landing carries ([`ed23e54`](https://github.com/JLRoper/agent-worktree-gui/commit/ed23e54d32a95324772ed30cbe1a1f6ebf08f209))
-
-## v1.71.11 — 2026-11-09 · 2 commits
+## v1.71.11 — 2026-11-09 · 1 commit
 
 [`8c8e260`](https://github.com/JLRoper/agent-worktree-gui/commit/8c8e260fda3597d0a0d8079937063065a873aaaf) · [compare v1.71.9...v1.71.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.71.9...v1.71.11)
 
@@ -13223,11 +11099,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: a host that does not answer is held back, not asked again on every TTL ([`71c3446`](https://github.com/JLRoper/agent-worktree-gui/commit/71c34468dfc29086203d815384c4191c029a6ea5))
 
-### Other
-
-- chore: 1.71.11 - the version this landing carries ([`8c8e260`](https://github.com/JLRoper/agent-worktree-gui/commit/8c8e260fda3597d0a0d8079937063065a873aaaf))
-
-## v1.71.9 — 2026-11-09 · 4 commits
+## v1.71.9 — 2026-11-09 · 3 commits
 
 [`36537ce`](https://github.com/JLRoper/agent-worktree-gui/commit/36537cee2e5500afc249baa512eea0674b962d8b) · [compare v1.71.7...v1.71.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.71.7...v1.71.9)
 
@@ -13237,11 +11109,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the gui-improve walk, measured from row 256's own records ([`69fcca3`](https://github.com/JLRoper/agent-worktree-gui/commit/69fcca30c2760d17a35b26fd6da95eb9d9517a10))
 - docs: count the report's evidence in blobs, and keep its commands relative ([`d4f8217`](https://github.com/JLRoper/agent-worktree-gui/commit/d4f8217e038858c6ad2807463aa6c7ea64df20ff))
 
-### Other
-
-- chore: 1.71.9 - the version this landing carries ([`36537ce`](https://github.com/JLRoper/agent-worktree-gui/commit/36537cee2e5500afc249baa512eea0674b962d8b))
-
-## v1.71.7 — 2026-11-09 · 3 commits
+## v1.71.7 — 2026-11-09 · 2 commits
 
 [`c5b7e13`](https://github.com/JLRoper/agent-worktree-gui/commit/c5b7e132abcd8911416e0fa9dc5dce36897cf078) · [compare v1.71.6...v1.71.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.71.6...v1.71.7)
 
@@ -13252,10 +11120,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 479 releases ([`29e5620`](https://github.com/JLRoper/agent-worktree-gui/commit/29e56207761ce101fd909b3a678202bc895dada8))
-
-### Other
-
-- chore: 1.71.7 - the version this landing carries ([`c5b7e13`](https://github.com/JLRoper/agent-worktree-gui/commit/c5b7e132abcd8911416e0fa9dc5dce36897cf078))
 
 ## v1.71.6 — 2026-11-09 · 2 commits
 
@@ -13269,7 +11133,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 478 releases ([`3e1a4fb`](https://github.com/JLRoper/agent-worktree-gui/commit/3e1a4fb41e5640b8c78bd230414e8c7592c63106))
 
-## v1.71.2 — 2026-11-09 · 3 commits
+## v1.71.2 — 2026-11-09 · 2 commits
 
 [`b9d2e01`](https://github.com/JLRoper/agent-worktree-gui/commit/b9d2e010c5171793cdf001c2b57d50300a60d0c4) · [compare v1.71.0...v1.71.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.71.0...v1.71.2)
 
@@ -13278,11 +11142,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 477 releases ([`f0b80c7`](https://github.com/JLRoper/agent-worktree-gui/commit/f0b80c7d74480a389fcce38f39cf2b5471a03d1e))
 - docs: a Qdrant POC over the panel's reports, every call recorded ([`211db8e`](https://github.com/JLRoper/agent-worktree-gui/commit/211db8e9397580494fe682d2f86a9d405b6495dd))
 
-### Other
-
-- chore: 1.71.2 - the version this landing carries ([`b9d2e01`](https://github.com/JLRoper/agent-worktree-gui/commit/b9d2e010c5171793cdf001c2b57d50300a60d0c4))
-
-## v1.71.0 — 2026-11-09 · 6 commits
+## v1.71.0 — 2026-11-09 · 5 commits
 
 [`251e645`](https://github.com/JLRoper/agent-worktree-gui/commit/251e6458948563146fa69adfb67f3378358097c1) · [compare v1.70.6...v1.71.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.70.6...v1.71.0)
 
@@ -13300,11 +11160,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 476 releases ([`73010af`](https://github.com/JLRoper/agent-worktree-gui/commit/73010af4fb240f8964814dc9be32bbb47f32b4aa))
 
-### Other
-
-- chore: 1.71.0 - the version this landing carries ([`251e645`](https://github.com/JLRoper/agent-worktree-gui/commit/251e6458948563146fa69adfb67f3378358097c1))
-
-## v1.70.6 — 2026-11-09 · 4 commits
+## v1.70.6 — 2026-11-09 · 3 commits
 
 [`ec1a9a9`](https://github.com/JLRoper/agent-worktree-gui/commit/ec1a9a959c8d312f4ffb27d4cfe34028da200a61) · [compare v1.70.5...v1.70.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.70.5...v1.70.6)
 
@@ -13317,21 +11173,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 475 releases ([`59cda08`](https://github.com/JLRoper/agent-worktree-gui/commit/59cda086d3e2eb6f5b794ab50eff4309a898667c))
 - docs: stage two writes both role prompts and consolidates Assistant #1 to twelve ([`0d6e181`](https://github.com/JLRoper/agent-worktree-gui/commit/0d6e181a044188751f8cef6ccd2198dd64b65172))
 
-### Other
-
-- chore: 1.70.6 - the version this landing carries ([`ec1a9a9`](https://github.com/JLRoper/agent-worktree-gui/commit/ec1a9a959c8d312f4ffb27d4cfe34028da200a61))
-
-## v1.70.5 — 2026-11-09 · 2 commits
+## v1.70.5 — 2026-11-09 · 1 commit
 
 [`5be8c3c`](https://github.com/JLRoper/agent-worktree-gui/commit/5be8c3c27b6a1f2c6aa9232486aec10d7c056fd0) · [compare v1.70.3...v1.70.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.70.3...v1.70.5)
 
 ### Fixed
 
 - fix: a CHARTER line lands in the charter of the assistant that wrote it ([`2cb1078`](https://github.com/JLRoper/agent-worktree-gui/commit/2cb10784e5f43e9f84efec23f589efe6e99a4270))
-
-### Other
-
-- chore: 1.70.5 - the version this landing carries ([`5be8c3c`](https://github.com/JLRoper/agent-worktree-gui/commit/5be8c3c27b6a1f2c6aa9232486aec10d7c056fd0))
 
 ## v1.70.3 — 2026-11-09 · 1 commit
 
@@ -13375,7 +11223,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 470 releases ([`10a83c2`](https://github.com/JLRoper/agent-worktree-gui/commit/10a83c2b226af9ac749800258fc4c103002e26a2))
 
-## v1.69.1 — 2026-11-08 · 3 commits
+## v1.69.1 — 2026-11-08 · 2 commits
 
 [`aa92d63`](https://github.com/JLRoper/agent-worktree-gui/commit/aa92d63288e40516359d9724134a1e6b051da0ee) · [compare v1.69.0...v1.69.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.69.0...v1.69.1)
 
@@ -13387,11 +11235,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 469 releases ([`30d872e`](https://github.com/JLRoper/agent-worktree-gui/commit/30d872e32b403b7654cf17e55ea0db4ae7d4ca77))
 
-### Other
-
-- chore: 1.69.1 - the version this landing carries ([`aa92d63`](https://github.com/JLRoper/agent-worktree-gui/commit/aa92d63288e40516359d9724134a1e6b051da0ee))
-
-## v1.69.0 — 2026-11-08 · 3 commits
+## v1.69.0 — 2026-11-08 · 2 commits
 
 [`061cda4`](https://github.com/JLRoper/agent-worktree-gui/commit/061cda4b275a557bb34f31fcfa0fbcd00aed9b52) · [compare v1.68.0...v1.69.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.68.0...v1.69.0)
 
@@ -13403,11 +11247,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 468 releases ([`6413ced`](https://github.com/JLRoper/agent-worktree-gui/commit/6413ced8bd42af696900b231d9682538a7560550))
 
-### Other
-
-- chore: 1.69.0 - the version this landing carries ([`061cda4`](https://github.com/JLRoper/agent-worktree-gui/commit/061cda4b275a557bb34f31fcfa0fbcd00aed9b52))
-
-## v1.68.0 — 2026-11-08 · 3 commits
+## v1.68.0 — 2026-11-08 · 2 commits
 
 [`4a77988`](https://github.com/JLRoper/agent-worktree-gui/commit/4a779884bd4cee2fbef104e6d84acd385d438660) · [compare v1.67.11...v1.68.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.11...v1.68.0)
 
@@ -13419,11 +11259,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 467 releases ([`b5a2313`](https://github.com/JLRoper/agent-worktree-gui/commit/b5a2313bb7eae7bfad908dd4f8b7f17374c1957d))
 
-### Other
-
-- chore: 1.68.0 - the version this landing carries ([`4a77988`](https://github.com/JLRoper/agent-worktree-gui/commit/4a779884bd4cee2fbef104e6d84acd385d438660))
-
-## v1.67.11 — 2026-11-08 · 3 commits
+## v1.67.11 — 2026-11-08 · 2 commits
 
 [`307a8c0`](https://github.com/JLRoper/agent-worktree-gui/commit/307a8c0e1131e327b0f86699fbd3ecfd4edae28c) · [compare v1.67.10...v1.67.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.10...v1.67.11)
 
@@ -13435,11 +11271,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 466 releases ([`2c8f132`](https://github.com/JLRoper/agent-worktree-gui/commit/2c8f1329ebfc53e24c465e61f7afe647f0ecc9ba))
 
-### Other
-
-- chore: 1.67.11 - the version this landing carries ([`307a8c0`](https://github.com/JLRoper/agent-worktree-gui/commit/307a8c0e1131e327b0f86699fbd3ecfd4edae28c))
-
-## v1.67.10 — 2026-11-08 · 3 commits
+## v1.67.10 — 2026-11-08 · 2 commits
 
 [`254599d`](https://github.com/JLRoper/agent-worktree-gui/commit/254599dc6baf3ab3d975f42ce6caa0a00af5f29c) · [compare v1.67.9...v1.67.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.9...v1.67.10)
 
@@ -13451,11 +11283,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 465 releases ([`230ca94`](https://github.com/JLRoper/agent-worktree-gui/commit/230ca94a0626b3806bab1e9dd512ed5040c1e0fe))
 
-### Other
-
-- chore: 1.67.10 - the version this landing carries ([`254599d`](https://github.com/JLRoper/agent-worktree-gui/commit/254599dc6baf3ab3d975f42ce6caa0a00af5f29c))
-
-## v1.67.9 — 2026-11-08 · 3 commits
+## v1.67.9 — 2026-11-08 · 2 commits
 
 [`4f16074`](https://github.com/JLRoper/agent-worktree-gui/commit/4f16074a13490e1cea4668c46d4fd33375a7a264) · [compare v1.67.8...v1.67.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.8...v1.67.9)
 
@@ -13467,11 +11295,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 464 releases ([`c3dd589`](https://github.com/JLRoper/agent-worktree-gui/commit/c3dd589ca971859f1ae333f36784d682d8ad8174))
 
-### Other
-
-- chore: 1.67.9 - the version this landing carries ([`4f16074`](https://github.com/JLRoper/agent-worktree-gui/commit/4f16074a13490e1cea4668c46d4fd33375a7a264))
-
-## v1.67.8 — 2026-11-08 · 3 commits
+## v1.67.8 — 2026-11-08 · 2 commits
 
 [`f1e69c9`](https://github.com/JLRoper/agent-worktree-gui/commit/f1e69c90a64d608a2cb3c83d4916839866bb7353) · [compare v1.67.7...v1.67.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.7...v1.67.8)
 
@@ -13482,10 +11306,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog - 463 releases ([`d42553b`](https://github.com/JLRoper/agent-worktree-gui/commit/d42553b20c4f1d3d73948bbab562a63dbf61ec61))
-
-### Other
-
-- chore: 1.67.8 - the version this landing carries ([`f1e69c9`](https://github.com/JLRoper/agent-worktree-gui/commit/f1e69c90a64d608a2cb3c83d4916839866bb7353))
 
 ## v1.67.7 — 2026-11-08 · 2 commits
 
@@ -13518,7 +11338,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: name the round's artifacts by the row's tree, not a drive path ([`893df56`](https://github.com/JLRoper/agent-worktree-gui/commit/893df56d1310e9d29e5d65a9973d79192a4b54c9))
 - docs: render the changelog - 460 releases ([`dcaaae7`](https://github.com/JLRoper/agent-worktree-gui/commit/dcaaae7705186ab7c1d174a5dd575038c271adb8))
 
-## v1.67.4 — 2026-11-08 · 3 commits
+## v1.67.4 — 2026-11-08 · 2 commits
 
 [`d53a9aa`](https://github.com/JLRoper/agent-worktree-gui/commit/d53a9aa6efcac2f59eac0a1ecbc009e6d25f1477) · [compare v1.67.3...v1.67.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.3...v1.67.4)
 
@@ -13527,11 +11347,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 459 releases ([`b98f6b0`](https://github.com/JLRoper/agent-worktree-gui/commit/b98f6b0939d7082218b26dbb46cce144be1006bc))
 - docs: the round-7 review, the four fixes measured before and after ([`4127832`](https://github.com/JLRoper/agent-worktree-gui/commit/4127832e9ed469eb9c2eba5de629bd0ebd38faea))
 
-### Other
-
-- chore: 1.67.4 - the version this landing carries ([`d53a9aa`](https://github.com/JLRoper/agent-worktree-gui/commit/d53a9aa6efcac2f59eac0a1ecbc009e6d25f1477))
-
-## v1.67.3 — 2026-11-08 · 3 commits
+## v1.67.3 — 2026-11-08 · 2 commits
 
 [`f388e13`](https://github.com/JLRoper/agent-worktree-gui/commit/f388e13238fdca7615a2c3e56cc827d45256c4e2) · [compare v1.67.2...v1.67.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.2...v1.67.3)
 
@@ -13543,11 +11359,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the round-6 review, and the landing report that answers its four defects ([`4eb7035`](https://github.com/JLRoper/agent-worktree-gui/commit/4eb703508ffae1a83c25d30b0eb0e7a860dc5127))
 
-### Other
-
-- chore: 1.67.3 - the version this landing carries ([`f388e13`](https://github.com/JLRoper/agent-worktree-gui/commit/f388e13238fdca7615a2c3e56cc827d45256c4e2))
-
-## v1.67.2 — 2026-11-08 · 3 commits
+## v1.67.2 — 2026-11-08 · 2 commits
 
 [`b17a354`](https://github.com/JLRoper/agent-worktree-gui/commit/b17a354e407e49151665b6c04e8b2a776ada3162) · [compare v1.67.1...v1.67.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.1...v1.67.2)
 
@@ -13559,11 +11371,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 457 releases ([`6773622`](https://github.com/JLRoper/agent-worktree-gui/commit/67736227f0fcf066f8a79018bacb028f223f0d8b))
 
-### Other
-
-- chore: 1.67.2 - the version this landing carries ([`b17a354`](https://github.com/JLRoper/agent-worktree-gui/commit/b17a354e407e49151665b6c04e8b2a776ada3162))
-
-## v1.67.1 — 2026-11-08 · 3 commits
+## v1.67.1 — 2026-11-08 · 2 commits
 
 [`f4664de`](https://github.com/JLRoper/agent-worktree-gui/commit/f4664deee1f0a0ccda2c406b2cf67a522bf78999) · [compare v1.67.0...v1.67.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.67.0...v1.67.1)
 
@@ -13575,11 +11383,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 456 releases ([`a5c2924`](https://github.com/JLRoper/agent-worktree-gui/commit/a5c2924b67190fd33517d247e13c20bc8f7428fa))
 
-### Other
-
-- chore: 1.67.1 - the version this landing carries ([`f4664de`](https://github.com/JLRoper/agent-worktree-gui/commit/f4664deee1f0a0ccda2c406b2cf67a522bf78999))
-
-## v1.67.0 — 2026-11-08 · 3 commits
+## v1.67.0 — 2026-11-08 · 2 commits
 
 [`3bcbcf8`](https://github.com/JLRoper/agent-worktree-gui/commit/3bcbcf81592acef13efe3272d5f4c02eac4d7a04) · [compare v1.66.13...v1.67.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.13...v1.67.0)
 
@@ -13591,11 +11395,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 455 releases ([`716e72b`](https://github.com/JLRoper/agent-worktree-gui/commit/716e72b718ad3b1357775bd296511343b744cac1))
 
-### Other
-
-- chore: 1.67.0 - the version this landing carries ([`3bcbcf8`](https://github.com/JLRoper/agent-worktree-gui/commit/3bcbcf81592acef13efe3272d5f4c02eac4d7a04))
-
-## v1.66.13 — 2026-11-08 · 3 commits
+## v1.66.13 — 2026-11-08 · 2 commits
 
 [`e94fc2f`](https://github.com/JLRoper/agent-worktree-gui/commit/e94fc2fb3cb8aabc5974bd910802f346b8afb116) · [compare v1.66.12...v1.66.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.12...v1.66.13)
 
@@ -13607,21 +11407,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 454 releases ([`91fc4ae`](https://github.com/JLRoper/agent-worktree-gui/commit/91fc4ae508763a9c8822c1861995fe6b0775c6bd))
 
-### Other
-
-- chore: 1.66.13 - the version this landing carries ([`e94fc2f`](https://github.com/JLRoper/agent-worktree-gui/commit/e94fc2fb3cb8aabc5974bd910802f346b8afb116))
-
-## v1.66.12 — 2026-11-08 · 2 commits
+## v1.66.12 — 2026-11-08 · 1 commit
 
 [`a8cbe29`](https://github.com/JLRoper/agent-worktree-gui/commit/a8cbe291cfadc36584aea1a5d594c092eed4b6c5) · [compare v1.66.11...v1.66.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.11...v1.66.12)
 
 ### Added
 
 - feat: a pipeline bench — four tiny documents, one real task each ([`dc933c6`](https://github.com/JLRoper/agent-worktree-gui/commit/dc933c680b89068fc4bcf513c86f57a157a3a4a7))
-
-### Other
-
-- chore: 1.66.12 - the version this landing carries ([`a8cbe29`](https://github.com/JLRoper/agent-worktree-gui/commit/a8cbe291cfadc36584aea1a5d594c092eed4b6c5))
 
 ## v1.66.11 — 2026-11-08 · 2 commits
 
@@ -13635,7 +11427,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 452 releases ([`985a84b`](https://github.com/JLRoper/agent-worktree-gui/commit/985a84b8881d84c75654f41b6ceda8e96f6b3458))
 
-## v1.66.8 — 2026-11-08 · 6 commits
+## v1.66.8 — 2026-11-08 · 5 commits
 
 [`066b2f7`](https://github.com/JLRoper/agent-worktree-gui/commit/066b2f700494ba8c7f10b0ef06b62556da07a2f0) · [compare v1.66.7...v1.66.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.7...v1.66.8)
 
@@ -13647,10 +11439,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: note the panel's pid churn in the baseline record ([`cb83042`](https://github.com/JLRoper/agent-worktree-gui/commit/cb83042bfe2701eadd713a790f9ff44259ca8d21))
 - docs: drop the brittle version number from the landing note ([`1f0cef2`](https://github.com/JLRoper/agent-worktree-gui/commit/1f0cef2b0934e6e96270291bb2332e7464a04a11))
 
-### Other
-
-- chore: 1.66.8 - the version this landing carries ([`066b2f7`](https://github.com/JLRoper/agent-worktree-gui/commit/066b2f700494ba8c7f10b0ef06b62556da07a2f0))
-
 ## v1.66.7 — 2026-11-08 · 2 commits
 
 [`184f3ce`](https://github.com/JLRoper/agent-worktree-gui/commit/184f3ce39411f5f7bd335eecced46d576986abba) · [compare v1.66.6...v1.66.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.6...v1.66.7)
@@ -13660,7 +11448,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 450 releases ([`f2ef137`](https://github.com/JLRoper/agent-worktree-gui/commit/f2ef137d83510fde617b9c432c855aaf794205b7))
 - docs: the module map at 1.66.6, with the route cuts and the scaffolding landed ([`184f3ce`](https://github.com/JLRoper/agent-worktree-gui/commit/184f3ce39411f5f7bd335eecced46d576986abba))
 
-## v1.66.6 — 2026-11-08 · 7 commits
+## v1.66.6 — 2026-11-08 · 6 commits
 
 [`d11bb9b`](https://github.com/JLRoper/agent-worktree-gui/commit/d11bb9bf01a69995c30ce87ddca6dd35e1b87f9f) · [compare v1.66.4...v1.66.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.4...v1.66.6)
 
@@ -13675,10 +11463,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the catalogue gate reads the eleven-pipeline seed and the empty ladder ([`139d11c`](https://github.com/JLRoper/agent-worktree-gui/commit/139d11c6ec2630d34640ce391910323e72ccf891))
 - test: the walk reads the bundle it is pointed at, and probe-fix settles on its own verdict ([`37f9606`](https://github.com/JLRoper/agent-worktree-gui/commit/37f9606dc4da7887b3c03b05ffb28e9fe811bc38))
 - docs: where the pipeline stores are, and the repair that made the tab list four ([`e64aad3`](https://github.com/JLRoper/agent-worktree-gui/commit/e64aad3cc456503ff7e51a0db12d06d70f4970fb))
-
-### Other
-
-- chore: 1.66.6 - the version this landing carries ([`d11bb9b`](https://github.com/JLRoper/agent-worktree-gui/commit/d11bb9bf01a69995c30ce87ddca6dd35e1b87f9f))
 
 ## v1.66.4 — 2026-11-08 · 3 commits
 
@@ -13701,7 +11485,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: consolidation is the assistant's job, under the reader's grant ([`04c1b98`](https://github.com/JLRoper/agent-worktree-gui/commit/04c1b98c5fe5884389cc7b6409444de2ea615dab))
 
-## v1.66.1 — 2026-11-08 · 3 commits
+## v1.66.1 — 2026-11-08 · 2 commits
 
 [`49982c1`](https://github.com/JLRoper/agent-worktree-gui/commit/49982c19337c29fe68a21e5a413f7ea2d98ede64) · [compare v1.66.0...v1.66.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.66.0...v1.66.1)
 
@@ -13713,11 +11497,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 446 releases ([`8beb3d0`](https://github.com/JLRoper/agent-worktree-gui/commit/8beb3d00173afd1f7007d9f8cf4c88bb702129dc))
 
-### Other
-
-- chore: 1.66.1 - the version this landing carries ([`49982c1`](https://github.com/JLRoper/agent-worktree-gui/commit/49982c19337c29fe68a21e5a413f7ea2d98ede64))
-
-## v1.66.0 — 2026-11-08 · 2 commits
+## v1.66.0 — 2026-11-08 · 1 commit
 
 [`888cdc3`](https://github.com/JLRoper/agent-worktree-gui/commit/888cdc39b8d83d49f8ce5ad1698d07ca20425e25) · [compare v1.65.9...v1.66.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.65.9...v1.66.0)
 
@@ -13725,11 +11505,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: a landing finishes its own changelog in one command ([`fbb61bf`](https://github.com/JLRoper/agent-worktree-gui/commit/fbb61bf5ab7841c4b486981e3bf968c2c9f0fd48))
 
-### Other
-
-- chore: 1.66.0 — the version this landing carries ([`888cdc3`](https://github.com/JLRoper/agent-worktree-gui/commit/888cdc39b8d83d49f8ce5ad1698d07ca20425e25))
-
-## v1.65.9 — 2026-11-08 · 2 commits
+## v1.65.9 — 2026-11-08 · 1 commit
 
 [`2dc9311`](https://github.com/JLRoper/agent-worktree-gui/commit/2dc93115c38b9de3f1f858f838f4d3e96c582c17) · [compare v1.65.7...v1.65.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.65.7...v1.65.9)
 
@@ -13737,11 +11513,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the panel's type utilities leave chart.css, so nothing outside it resizes ([`0c5cead`](https://github.com/JLRoper/agent-worktree-gui/commit/0c5cead5cc29740a7238321e247b944f53168cf0))
 
-### Other
-
-- chore: 1.65.9 - the version this landing carries ([`2dc9311`](https://github.com/JLRoper/agent-worktree-gui/commit/2dc93115c38b9de3f1f858f838f4d3e96c582c17))
-
-## v1.65.7 — 2026-11-08 · 3 commits
+## v1.65.7 — 2026-11-08 · 2 commits
 
 [`bd27dc4`](https://github.com/JLRoper/agent-worktree-gui/commit/bd27dc4919d6fe8e7abe88fc6e04854e81d1dc11) · [compare v1.65.6...v1.65.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.65.6...v1.65.7)
 
@@ -13753,21 +11525,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 443 releases ([`77fa885`](https://github.com/JLRoper/agent-worktree-gui/commit/77fa8854d384c7587624f3b0a5f28b060bdda1e6))
 
-### Other
-
-- chore: 1.65.7 - the version this landing carries ([`bd27dc4`](https://github.com/JLRoper/agent-worktree-gui/commit/bd27dc4919d6fe8e7abe88fc6e04854e81d1dc11))
-
-## v1.65.6 — 2026-11-08 · 2 commits
+## v1.65.6 — 2026-11-08 · 1 commit
 
 [`e297738`](https://github.com/JLRoper/agent-worktree-gui/commit/e297738fc64648ef9c28c0d0b1f1da93d97a79e4) · [compare v1.65.5...v1.65.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.65.5...v1.65.6)
 
 ### Changed
 
 - refactor: the jobs prefix moves into routes/jobs.js, mounted from the prefix table ([`e400b01`](https://github.com/JLRoper/agent-worktree-gui/commit/e400b01609f00925c6b165e605684b7a62aa8e6e))
-
-### Other
-
-- chore: 1.65.6 - the version this landing carries ([`e297738`](https://github.com/JLRoper/agent-worktree-gui/commit/e297738fc64648ef9c28c0d0b1f1da93d97a79e4))
 
 ## v1.65.5 — 2026-11-08 · 1 commit
 
@@ -13793,7 +11557,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 440 releases ([`9b5b88f`](https://github.com/JLRoper/agent-worktree-gui/commit/9b5b88fa040500d326bb4b1b27a7a5eafc3ff1dd))
 
-## v1.65.1 — 2026-11-08 · 2 commits
+## v1.65.1 — 2026-11-08 · 1 commit
 
 [`c5ec2cf`](https://github.com/JLRoper/agent-worktree-gui/commit/c5ec2cf14fd9f91dce4580183b2f76b29d0f6224) · [compare v1.65.0...v1.65.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.65.0...v1.65.1)
 
@@ -13801,11 +11565,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the state read moves into routes/state.js, mounted from the prefix table ([`cab6b08`](https://github.com/JLRoper/agent-worktree-gui/commit/cab6b08e0bb9f2773712564f99e34dc25b80665b))
 
-### Other
-
-- chore: 1.65.1 — the version this landing carries ([`c5ec2cf`](https://github.com/JLRoper/agent-worktree-gui/commit/c5ec2cf14fd9f91dce4580183b2f76b29d0f6224))
-
-## v1.65.0 — 2026-11-08 · 3 commits
+## v1.65.0 — 2026-11-08 · 2 commits
 
 [`7cadccc`](https://github.com/JLRoper/agent-worktree-gui/commit/7cadccc996e1b106896eccd5bf24db8b8d6d03ca) · [compare v1.60.6...v1.65.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.60.6...v1.65.0)
 
@@ -13816,10 +11576,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog — 438 releases ([`cfade1e`](https://github.com/JLRoper/agent-worktree-gui/commit/cfade1ec94bce54b11492d703c91d021d2971e82))
-
-### Other
-
-- chore: 1.65.0 — the version this landing carries ([`7cadccc`](https://github.com/JLRoper/agent-worktree-gui/commit/7cadccc996e1b106896eccd5bf24db8b8d6d03ca))
 
 ## v1.60.6 — 2026-11-08 · 1 commit
 
@@ -13850,7 +11606,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - v1.60.0, v1.60.1, v1.60.2, v1.60.3 ([`7bc87bf`](https://github.com/JLRoper/agent-worktree-gui/commit/7bc87bf45b267a67bd71b5c72562158d7c63c615))
 
-## v1.60.3 — 2026-11-08 · 2 commits
+## v1.60.3 — 2026-11-08 · 1 commit
 
 [`e3a047f`](https://github.com/JLRoper/agent-worktree-gui/commit/e3a047f99ebe7a28ff90bea57f55ede7b7838aa1) · [compare v1.60.2...v1.60.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.60.2...v1.60.3)
 
@@ -13858,11 +11614,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the briefing shows the reader's standing rules first ([`2623e8c`](https://github.com/JLRoper/agent-worktree-gui/commit/2623e8cbbd1f1a38178f83d4efa36201cd0fdc1f))
 
-### Other
-
-- chore: 1.60.3 — the version this landing carries ([`e3a047f`](https://github.com/JLRoper/agent-worktree-gui/commit/e3a047f99ebe7a28ff90bea57f55ede7b7838aa1))
-
-## v1.60.2 — 2026-11-08 · 2 commits
+## v1.60.2 — 2026-11-08 · 1 commit
 
 [`d8833cd`](https://github.com/JLRoper/agent-worktree-gui/commit/d8833cd65c61096ad66700246e575f1446ce4448) · [compare v1.60.1...v1.60.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.60.1...v1.60.2)
 
@@ -13870,11 +11622,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the board's shared scaffolding moves out of public/app.js ([`f49e379`](https://github.com/JLRoper/agent-worktree-gui/commit/f49e37971c85d04c7dee8decc010f525aeaf5336))
 
-### Other
-
-- chore: 1.60.2 — the version this landing carries ([`d8833cd`](https://github.com/JLRoper/agent-worktree-gui/commit/d8833cd65c61096ad66700246e575f1446ce4448))
-
-## v1.60.1 — 2026-11-08 · 2 commits
+## v1.60.1 — 2026-11-08 · 1 commit
 
 [`d1a9165`](https://github.com/JLRoper/agent-worktree-gui/commit/d1a9165d555c6e7cfeb60239f54df6fa11e405d2) · [compare v1.60.0...v1.60.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.60.0...v1.60.1)
 
@@ -13882,11 +11630,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the next read cell is the figure alone, the sentence moves to its tooltip ([`119f540`](https://github.com/JLRoper/agent-worktree-gui/commit/119f540797351c3e6b5cba1280386d8fe029535e))
 
-### Other
-
-- chore: 1.60.1 — the version this landing carries ([`d1a9165`](https://github.com/JLRoper/agent-worktree-gui/commit/d1a9165d555c6e7cfeb60239f54df6fa11e405d2))
-
-## v1.60.0 — 2026-11-08 · 3 commits
+## v1.60.0 — 2026-11-08 · 2 commits
 
 [`4fbbb20`](https://github.com/JLRoper/agent-worktree-gui/commit/4fbbb20f6ab958e20a01afe7bf689045471e52fa) · [compare v1.59.3...v1.60.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.59.3...v1.60.0)
 
@@ -13897,7 +11641,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Let the Pipeline tab count and list the PDL bundle, and repair a refused one ([`7c5bfc5`](https://github.com/JLRoper/agent-worktree-gui/commit/7c5bfc5cb2d3da01ea8397b111f2b94a7c9f7689))
-- chore: 1.60.0 — the version this landing carries ([`4fbbb20`](https://github.com/JLRoper/agent-worktree-gui/commit/4fbbb20f6ab958e20a01afe7bf689045471e52fa))
 
 ## v1.59.3 — 2026-11-08 · 2 commits
 
@@ -13936,7 +11679,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: the Role tab edits a role, and a role's charter can be saved ([`7ebd11d`](https://github.com/JLRoper/agent-worktree-gui/commit/7ebd11de5dde2746cb4e8d23a88160cf170e0935))
 
-## v1.58.3 — 2026-11-08 · 4 commits
+## v1.58.3 — 2026-11-08 · 3 commits
 
 [`f2c79be`](https://github.com/JLRoper/agent-worktree-gui/commit/f2c79be887fd4113448dee63e918fd8e594ee7cd) · [compare v1.58.2...v1.58.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.58.2...v1.58.3)
 
@@ -13949,21 +11692,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 426 releases ([`0c7e12e`](https://github.com/JLRoper/agent-worktree-gui/commit/0c7e12ec247514a112633edcc35ccaafc1aedbe1))
 - test: four source-scan gates follow the card into render-jobs.js ([`da524ed`](https://github.com/JLRoper/agent-worktree-gui/commit/da524edd1556f7241793ae843abfe233d0fd2fb5))
 
-### Other
-
-- chore: 1.58.3 - the version this landing carries ([`f2c79be`](https://github.com/JLRoper/agent-worktree-gui/commit/f2c79be887fd4113448dee63e918fd8e594ee7cd))
-
-## v1.58.2 — 2026-11-08 · 2 commits
+## v1.58.2 — 2026-11-08 · 1 commit
 
 [`6cd4dfd`](https://github.com/JLRoper/agent-worktree-gui/commit/6cd4dfd58e63d656dde5d6eba2258f36981e5b8b) · [compare v1.58.1...v1.58.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.58.1...v1.58.2)
 
 ### Fixed
 
 - fix: the assistant cards stop drawing the thread's dim log ([`8bbd37e`](https://github.com/JLRoper/agent-worktree-gui/commit/8bbd37e47c4e0702409f0020485821248022427f))
-
-### Other
-
-- chore: 1.58.2 - the version this landing carries ([`6cd4dfd`](https://github.com/JLRoper/agent-worktree-gui/commit/6cd4dfd58e63d656dde5d6eba2258f36981e5b8b))
 
 ## v1.58.1 — 2026-11-08 · 7 commits
 
@@ -13993,7 +11728,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: an assistant can be deleted from its own Settings, and its files are archived ([`8a834de`](https://github.com/JLRoper/agent-worktree-gui/commit/8a834de7b7108b27bef553b7e2fd454877d7cfeb))
 
-## v1.57.21 — 2026-11-08 · 2 commits
+## v1.57.21 — 2026-11-08 · 1 commit
 
 [`2d81303`](https://github.com/JLRoper/agent-worktree-gui/commit/2d813034bf883418b497645b2dc4a23e1bc4e6b6) · [compare v1.57.20...v1.57.21](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.20...v1.57.21)
 
@@ -14001,11 +11736,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: a queue with work in it is its own cadence, so an idle assistant is woken ([`e245813`](https://github.com/JLRoper/agent-worktree-gui/commit/e24581311101700f6fad07bdd43492e1830f523b))
 
-### Other
-
-- chore: 1.57.21 - the version this landing carries ([`2d81303`](https://github.com/JLRoper/agent-worktree-gui/commit/2d813034bf883418b497645b2dc4a23e1bc4e6b6))
-
-## v1.57.20 — 2026-11-08 · 3 commits
+## v1.57.20 — 2026-11-08 · 2 commits
 
 [`6384f13`](https://github.com/JLRoper/agent-worktree-gui/commit/6384f13b65a9e33a924326c551b9c259c62b4ded) · [compare v1.57.18...v1.57.20](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.18...v1.57.20)
 
@@ -14017,11 +11748,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 421 releases ([`cbfcb06`](https://github.com/JLRoper/agent-worktree-gui/commit/cbfcb0609a0bf522a4262ad49130e0169eeee348))
 
-### Other
-
-- chore: 1.57.20 - the version this landing carries ([`6384f13`](https://github.com/JLRoper/agent-worktree-gui/commit/6384f13b65a9e33a924326c551b9c259c62b4ded))
-
-## v1.57.18 — 2026-11-08 · 3 commits
+## v1.57.18 — 2026-11-08 · 2 commits
 
 [`189d608`](https://github.com/JLRoper/agent-worktree-gui/commit/189d6083a97ecc489d2b9fad54e8a515ad0dc5a9) · [compare v1.57.17...v1.57.18](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.17...v1.57.18)
 
@@ -14029,10 +11756,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 420 releases ([`dcec30d`](https://github.com/JLRoper/agent-worktree-gui/commit/dcec30db2abe7d6dbfda6084fc2d13ac1613ba31))
 - test: the pool-retire fixtures name no folder on this machine ([`5608451`](https://github.com/JLRoper/agent-worktree-gui/commit/5608451d4f45476c644374786de1a616f1125b6d))
-
-### Other
-
-- chore: 1.57.18 — the version this landing carries ([`189d608`](https://github.com/JLRoper/agent-worktree-gui/commit/189d6083a97ecc489d2b9fad54e8a515ad0dc5a9))
 
 ## v1.57.17 — 2026-11-08 · 1 commit
 
@@ -14050,7 +11773,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the pipeline window's stale bundle, and the one action that fixes it ([`dce7e96`](https://github.com/JLRoper/agent-worktree-gui/commit/dce7e96258cb7770b6307d74782ba93ec735dd4f))
 
-## v1.57.14 — 2026-11-07 · 2 commits
+## v1.57.14 — 2026-11-07 · 1 commit
 
 [`33f1090`](https://github.com/JLRoper/agent-worktree-gui/commit/33f10901266fc7501af76a7e7e60fa561bff0770) · [compare v1.57.13...v1.57.14](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.13...v1.57.14)
 
@@ -14058,11 +11781,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: replacing the scan pool retires it, and never signals a pid it does not own ([`94fce31`](https://github.com/JLRoper/agent-worktree-gui/commit/94fce316ad7441dddac4afa9c4f16178d626b4b3))
 
-### Other
-
-- chore: 1.57.14 — the version this landing carries ([`33f1090`](https://github.com/JLRoper/agent-worktree-gui/commit/33f10901266fc7501af76a7e7e60fa561bff0770))
-
-## v1.57.13 — 2026-11-07 · 2 commits
+## v1.57.13 — 2026-11-07 · 1 commit
 
 [`7b8a4b6`](https://github.com/JLRoper/agent-worktree-gui/commit/7b8a4b625dbf972fb2f32561229123a9fa04c2c5) · [compare v1.57.12...v1.57.13](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.12...v1.57.13)
 
@@ -14070,11 +11789,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the queue cards move out of public/assistant.js into public/queue-cards.js ([`afc8910`](https://github.com/JLRoper/agent-worktree-gui/commit/afc89109a3e1c3428786400a673538cf4f9ad58c))
 
-### Other
-
-- chore: 1.57.13 - the version this landing carries ([`7b8a4b6`](https://github.com/JLRoper/agent-worktree-gui/commit/7b8a4b625dbf972fb2f32561229123a9fa04c2c5))
-
-## v1.57.12 — 2026-11-07 · 3 commits
+## v1.57.12 — 2026-11-07 · 2 commits
 
 [`5bf2f3d`](https://github.com/JLRoper/agent-worktree-gui/commit/5bf2f3d18dad1fd978224669c504562dcf57bbd5) · [compare v1.57.11...v1.57.12](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.11...v1.57.12)
 
@@ -14086,11 +11801,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the step 8 report says which base its suite counts came from ([`1c60fbd`](https://github.com/JLRoper/agent-worktree-gui/commit/1c60fbdf2aa9dd69ec48c2728caa94e3204c9edd))
 
-### Other
-
-- chore: 1.57.12 — the version this landing carries ([`5bf2f3d`](https://github.com/JLRoper/agent-worktree-gui/commit/5bf2f3d18dad1fd978224669c504562dcf57bbd5))
-
-## v1.57.11 — 2026-11-07 · 2 commits
+## v1.57.11 — 2026-11-07 · 1 commit
 
 [`70dc37a`](https://github.com/JLRoper/agent-worktree-gui/commit/70dc37a539802221c70257b6227f59f51e63a4ce) · [compare v1.57.10...v1.57.11](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.10...v1.57.11)
 
@@ -14098,11 +11809,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the assistant queue's route moves into routes/assistant-queue.js ([`7a33d01`](https://github.com/JLRoper/agent-worktree-gui/commit/7a33d013bdb17163e3a31cc6ad5ba360aa723c70))
 
-### Other
-
-- chore: 1.57.11 - the version this landing carries ([`70dc37a`](https://github.com/JLRoper/agent-worktree-gui/commit/70dc37a539802221c70257b6227f59f51e63a4ce))
-
-## v1.57.10 — 2026-11-07 · 2 commits
+## v1.57.10 — 2026-11-07 · 1 commit
 
 [`91c1ae9`](https://github.com/JLRoper/agent-worktree-gui/commit/91c1ae9ce0a28dcde26a337c2f3e22a7ce6774c0) · [compare v1.57.9...v1.57.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.9...v1.57.10)
 
@@ -14110,11 +11817,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the turn's own face moves out of public/app.js into public/turns.js ([`88d9376`](https://github.com/JLRoper/agent-worktree-gui/commit/88d9376f623cb8f1aad8c0c03f2cc3e00e0967d6))
 
-### Other
-
-- chore: 1.57.10 - the version this landing carries ([`91c1ae9`](https://github.com/JLRoper/agent-worktree-gui/commit/91c1ae9ce0a28dcde26a337c2f3e22a7ce6774c0))
-
-## v1.57.9 — 2026-11-07 · 2 commits
+## v1.57.9 — 2026-11-07 · 1 commit
 
 [`4a63afa`](https://github.com/JLRoper/agent-worktree-gui/commit/4a63afab00886ae6cf97549887f0cc004d232e75) · [compare v1.57.8...v1.57.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.8...v1.57.9)
 
@@ -14122,11 +11825,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the respond helpers move into lib/http/respond.js ([`660e3c9`](https://github.com/JLRoper/agent-worktree-gui/commit/660e3c980d4c751214f4fd70dc05a198ef13a742))
 
-### Other
-
-- chore: 1.57.9 — the version this landing carries ([`4a63afa`](https://github.com/JLRoper/agent-worktree-gui/commit/4a63afab00886ae6cf97549887f0cc004d232e75))
-
-## v1.57.8 — 2026-11-07 · 3 commits
+## v1.57.8 — 2026-11-07 · 2 commits
 
 [`aaefdb1`](https://github.com/JLRoper/agent-worktree-gui/commit/aaefdb1464a4d983460d31a05e4b83e9cc217deb) · [compare v1.57.6...v1.57.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.6...v1.57.8)
 
@@ -14138,11 +11837,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 411 releases ([`3032b39`](https://github.com/JLRoper/agent-worktree-gui/commit/3032b398b594003bfdf4b9820644e7bc2b927f98))
 
-### Other
-
-- chore: 1.57.8 — the version this landing carries ([`aaefdb1`](https://github.com/JLRoper/agent-worktree-gui/commit/aaefdb1464a4d983460d31a05e4b83e9cc217deb))
-
-## v1.57.6 — 2026-11-07 · 4 commits
+## v1.57.6 — 2026-11-07 · 3 commits
 
 [`b3996d5`](https://github.com/JLRoper/agent-worktree-gui/commit/b3996d577b273af88f05c80160c5fd37e3db6555) · [compare v1.57.5...v1.57.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.5...v1.57.6)
 
@@ -14155,11 +11850,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 410 releases ([`526bee2`](https://github.com/JLRoper/agent-worktree-gui/commit/526bee2fd1fbc4ab145341102c720954a4622b41))
 - docs: render the changelog — 410 releases ([`d64c213`](https://github.com/JLRoper/agent-worktree-gui/commit/d64c213f5e532ea84d70e2c73b651b1f1932da61))
 
-### Other
-
-- chore: 1.57.6 - the version this landing carries ([`b3996d5`](https://github.com/JLRoper/agent-worktree-gui/commit/b3996d577b273af88f05c80160c5fd37e3db6555))
-
-## v1.57.5 — 2026-11-07 · 3 commits
+## v1.57.5 — 2026-11-07 · 2 commits
 
 [`72b31b7`](https://github.com/JLRoper/agent-worktree-gui/commit/72b31b7edaa9d1514263f0fe77b1f7656e35f74e) · [compare v1.57.4...v1.57.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.4...v1.57.5)
 
@@ -14171,11 +11862,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 409 releases ([`df604b7`](https://github.com/JLRoper/agent-worktree-gui/commit/df604b7c02656192a3c3582e9242a1f13811298e))
 
-### Other
-
-- chore: 1.57.5 — the version this landing carries ([`72b31b7`](https://github.com/JLRoper/agent-worktree-gui/commit/72b31b7edaa9d1514263f0fe77b1f7656e35f74e))
-
-## v1.57.4 — 2026-11-07 · 3 commits
+## v1.57.4 — 2026-11-07 · 2 commits
 
 [`cc18147`](https://github.com/JLRoper/agent-worktree-gui/commit/cc18147b754b0bdd73d1676db122a76d9836edc1) · [compare v1.57.3...v1.57.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.3...v1.57.4)
 
@@ -14187,10 +11874,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog - 407 releases ([`490c848`](https://github.com/JLRoper/agent-worktree-gui/commit/490c8481c4bae2e6484401ffb090da40474d8d5c))
 
-### Other
-
-- chore: 1.57.4 - the version this landing carries ([`cc18147`](https://github.com/JLRoper/agent-worktree-gui/commit/cc18147b754b0bdd73d1676db122a76d9836edc1))
-
 ## v1.57.3 — 2026-11-07 · 1 commit
 
 [`2b10cec`](https://github.com/JLRoper/agent-worktree-gui/commit/2b10cece3d9919228701176b005a242058ee49c5) · [compare v1.57.2...v1.57.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.2...v1.57.3)
@@ -14199,7 +11882,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the standing rules move out of lib/assistant.js into lib/assistant/rules.js ([`2b10cec`](https://github.com/JLRoper/agent-worktree-gui/commit/2b10cece3d9919228701176b005a242058ee49c5))
 
-## v1.57.2 — 2026-11-07 · 2 commits
+## v1.57.2 — 2026-11-07 · 1 commit
 
 [`8232ede`](https://github.com/JLRoper/agent-worktree-gui/commit/8232ede38bfcf5fb90d4ee17080436fa6f69126d) · [compare v1.57.1...v1.57.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.1...v1.57.2)
 
@@ -14207,11 +11890,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: a route-less gate refuses to load, and a row with no PR settles on its verdict ([`ca6e027`](https://github.com/JLRoper/agent-worktree-gui/commit/ca6e027e87f855d311b3046cb46d8490500549ef))
 
-### Other
-
-- chore: 1.57.2 — the version this landing carries ([`8232ede`](https://github.com/JLRoper/agent-worktree-gui/commit/8232ede38bfcf5fb90d4ee17080436fa6f69126d))
-
-## v1.57.1 — 2026-11-07 · 2 commits
+## v1.57.1 — 2026-11-07 · 1 commit
 
 [`b85e07c`](https://github.com/JLRoper/agent-worktree-gui/commit/b85e07c438ed18b68b335f51b3817ed259b36129) · [compare v1.57.0...v1.57.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.57.0...v1.57.1)
 
@@ -14219,11 +11898,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the version gate judges tags as origin publishes them, not as this clone holds them ([`d7ade92`](https://github.com/JLRoper/agent-worktree-gui/commit/d7ade9234631f27366b01cc66e8634c49f153465))
 
-### Other
-
-- chore: 1.57.1 — the version this landing carries ([`b85e07c`](https://github.com/JLRoper/agent-worktree-gui/commit/b85e07c438ed18b68b335f51b3817ed259b36129))
-
-## v1.57.0 — 2026-11-07 · 3 commits
+## v1.57.0 — 2026-11-07 · 2 commits
 
 [`05d7300`](https://github.com/JLRoper/agent-worktree-gui/commit/05d7300d0e688a6bf489d045dae341ed92e0b2fb) · [compare v1.56.0...v1.57.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.56.0...v1.57.0)
 
@@ -14235,21 +11910,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: the suites follow the conversion — a fixture for the ladder shapes, and each route test writes its own catalogue ([`f0ae8fe`](https://github.com/JLRoper/agent-worktree-gui/commit/f0ae8fedafdcf3615a3b457a23af3a7b8dc57bbe))
 
-### Other
-
-- chore: 1.57.0 — the version this landing carries ([`05d7300`](https://github.com/JLRoper/agent-worktree-gui/commit/05d7300d0e688a6bf489d045dae341ed92e0b2fb))
-
-## v1.56.0 — 2026-11-07 · 2 commits
+## v1.56.0 — 2026-11-07 · 1 commit
 
 [`7009eca`](https://github.com/JLRoper/agent-worktree-gui/commit/7009ecada0276df346392c6f8bc9e9ec9eb440df) · [compare v1.55.1...v1.56.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.55.1...v1.56.0)
 
 ### Added
 
 - feat: a cut reuses the tree that already carries the task, and names new trees readably ([`f6f7ec4`](https://github.com/JLRoper/agent-worktree-gui/commit/f6f7ec417675b5bc1d40c0f0ddf32635141285ff))
-
-### Other
-
-- chore: 1.56.0 — the version this landing carries ([`7009eca`](https://github.com/JLRoper/agent-worktree-gui/commit/7009ecada0276df346392c6f8bc9e9ec9eb440df))
 
 ## v1.55.1 — 2026-11-07 · 1 commit
 
@@ -14267,7 +11934,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: the Role tab previews any role's charter without changing a role ([`bb24c92`](https://github.com/JLRoper/agent-worktree-gui/commit/bb24c92d05ccc440c897c26862cea6ba7f9035d9))
 
-## v1.54.4 — 2026-11-07 · 3 commits
+## v1.54.4 — 2026-11-07 · 2 commits
 
 [`1ca7a6b`](https://github.com/JLRoper/agent-worktree-gui/commit/1ca7a6b81f9bafcf0d7116742ae016f42f013dc7) · [compare v1.54.3...v1.54.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.54.3...v1.54.4)
 
@@ -14279,11 +11946,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: a gated PDL pipeline, walked on a copy of the state ([`35a9510`](https://github.com/JLRoper/agent-worktree-gui/commit/35a95102cf282e77b0b0bea5ca26e38a45a8c129))
 
-### Other
-
-- chore: 1.54.4 — the version this landing carries ([`1ca7a6b`](https://github.com/JLRoper/agent-worktree-gui/commit/1ca7a6b81f9bafcf0d7116742ae016f42f013dc7))
-
-## v1.54.3 — 2026-11-07 · 2 commits
+## v1.54.3 — 2026-11-07 · 1 commit
 
 [`74a2047`](https://github.com/JLRoper/agent-worktree-gui/commit/74a20475c073251ed835c764e791bb096cdb09b3) · [compare v1.54.2...v1.54.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.54.2...v1.54.3)
 
@@ -14291,11 +11954,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the queue route writes the hold it is handed ([`5727244`](https://github.com/JLRoper/agent-worktree-gui/commit/57272442817c6ac99f2821d7c72d7d440d991a36))
 
-### Other
-
-- chore: 1.54.3 — the version this landing carries ([`74a2047`](https://github.com/JLRoper/agent-worktree-gui/commit/74a20475c073251ed835c764e791bb096cdb09b3))
-
-## v1.54.2 — 2026-11-07 · 2 commits
+## v1.54.2 — 2026-11-07 · 1 commit
 
 [`e4e4be3`](https://github.com/JLRoper/agent-worktree-gui/commit/e4e4be31fb6f473a355b1e3dd14b6ac507c8b30a) · [compare v1.54.0...v1.54.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.54.0...v1.54.2)
 
@@ -14303,11 +11962,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - perf: project meta is two spawns, and it runs in a pool worker ([`52a57de`](https://github.com/JLRoper/agent-worktree-gui/commit/52a57de7886d2135a75af2b5a22d2fdf7a9201b7))
 
-### Other
-
-- chore: 1.54.2 — the version this landing carries ([`e4e4be3`](https://github.com/JLRoper/agent-worktree-gui/commit/e4e4be31fb6f473a355b1e3dd14b6ac507c8b30a))
-
-## v1.54.0 — 2026-11-07 · 4 commits
+## v1.54.0 — 2026-11-07 · 3 commits
 
 [`1388618`](https://github.com/JLRoper/agent-worktree-gui/commit/13886181073f5af4c8b6d735f431d40d041287fb) · [compare v1.53.6...v1.54.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.53.6...v1.54.0)
 
@@ -14320,21 +11975,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 21 releases ([`302846a`](https://github.com/JLRoper/agent-worktree-gui/commit/302846af8ae707ac48cb2fa82be929e670029960))
 - test: pin the cross-assistant queue write and the 400 on a missing action ([`5d5332c`](https://github.com/JLRoper/agent-worktree-gui/commit/5d5332c7b80a80df0ad9ae450f88b15174b6e356))
 
-### Other
-
-- chore: 1.54.0 - the version this landing carries ([`1388618`](https://github.com/JLRoper/agent-worktree-gui/commit/13886181073f5af4c8b6d735f431d40d041287fb))
-
-## v1.53.6 — 2026-11-07 · 2 commits
+## v1.53.6 — 2026-11-07 · 1 commit
 
 [`7ff0b7b`](https://github.com/JLRoper/agent-worktree-gui/commit/7ff0b7b6b2d761b982e6bf2c369be7328ab15e67) · [compare v1.53.5...v1.53.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.53.5...v1.53.6)
 
 ### Fixed
 
 - fix: a carried QUEUE or MESSAGE line gets a key, and the row it files keeps it ([`0b08888`](https://github.com/JLRoper/agent-worktree-gui/commit/0b08888ccccf3a5d75ad41163be6abe2267be6c3))
-
-### Other
-
-- chore: 1.53.6 — the version this landing carries ([`7ff0b7b`](https://github.com/JLRoper/agent-worktree-gui/commit/7ff0b7b6b2d761b982e6bf2c369be7328ab15e67))
 
 ## v1.53.5 — 2026-11-07 · 3 commits
 
@@ -14346,7 +11993,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 395 releases ([`c458e4a`](https://github.com/JLRoper/agent-worktree-gui/commit/c458e4a2e99fb296f81262ff9c0304af06d2c246))
 - docs: the 279 unlanded lines are a post-merge tail main already carries ([`d74949a`](https://github.com/JLRoper/agent-worktree-gui/commit/d74949aa509b274c75175ef0759c1991ac84c824))
 
-## v1.53.4 — 2026-11-07 · 4 commits
+## v1.53.4 — 2026-11-07 · 3 commits
 
 [`8d74c44`](https://github.com/JLRoper/agent-worktree-gui/commit/8d74c44b6edde5664302ba7bc86bdd0781dc8e47) · [compare v1.53.3...v1.53.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.53.3...v1.53.4)
 
@@ -14358,10 +12005,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: pin the watchdog chip to originHtml's output ([`e0aaf5b`](https://github.com/JLRoper/agent-worktree-gui/commit/e0aaf5b7801047f625255e88ebb52f5440184837))
 - docs: the watchdog chip on a real watchdog turn ([`69978a4`](https://github.com/JLRoper/agent-worktree-gui/commit/69978a4f58ed44963cdba2faf263d87b7e30e78e))
-
-### Other
-
-- chore: 1.53.4 — the version this landing carries ([`8d74c44`](https://github.com/JLRoper/agent-worktree-gui/commit/8d74c44b6edde5664302ba7bc86bdd0781dc8e47))
 
 ## v1.53.3 — 2026-11-07 · 2 commits
 
@@ -14383,7 +12026,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: the four PDL pipelines in the Settings dropdown, drawn by the map ([`d5872be`](https://github.com/JLRoper/agent-worktree-gui/commit/d5872bed570e424e772ed292a70c843ecd338d84))
 
-## v1.52.5 — 2026-11-07 · 2 commits
+## v1.52.5 — 2026-11-07 · 1 commit
 
 [`c0e9401`](https://github.com/JLRoper/agent-worktree-gui/commit/c0e94017e67d96fd80e92832799306d3b6644199) · [compare v1.52.4...v1.52.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.52.4...v1.52.5)
 
@@ -14391,21 +12034,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: bound the tab's console buffers - what the server lists, a ceiling, no second copy ([`d8c45cb`](https://github.com/JLRoper/agent-worktree-gui/commit/d8c45cbf99a1799b51b7f17c36ac4713c8f319f4))
 
-### Other
-
-- chore: 1.52.5 — the version this landing carries ([`c0e9401`](https://github.com/JLRoper/agent-worktree-gui/commit/c0e94017e67d96fd80e92832799306d3b6644199))
-
-## v1.52.4 — 2026-11-07 · 2 commits
+## v1.52.4 — 2026-11-07 · 1 commit
 
 [`28c0b47`](https://github.com/JLRoper/agent-worktree-gui/commit/28c0b47fb2009d93a0702822aac2b50ff98c5622) · [compare v1.52.3...v1.52.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.52.3...v1.52.4)
 
 ### Fixed
 
 - fix(assistant): the system block is one constant string, so a provider can cache it ([`6ddce9f`](https://github.com/JLRoper/agent-worktree-gui/commit/6ddce9f159e403766e748780a2cc2e569cb4f62c))
-
-### Other
-
-- chore: 1.52.4 — the version this landing carries ([`28c0b47`](https://github.com/JLRoper/agent-worktree-gui/commit/28c0b47fb2009d93a0702822aac2b50ff98c5622))
 
 ## v1.52.3 — 2026-11-07 · 2 commits
 
@@ -14416,7 +12051,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 389 releases ([`24296ef`](https://github.com/JLRoper/agent-worktree-gui/commit/24296ef86dbe0cba1ae53ec7ecdd3cf361f2aafa))
 - docs: triage every worktree - 77 released, 7 kept, two features landed ([`db5307a`](https://github.com/JLRoper/agent-worktree-gui/commit/db5307a2a9a5610927b95c07fb4c2e5077087653))
 
-## v1.52.2 — 2026-11-07 · 3 commits
+## v1.52.2 — 2026-11-07 · 2 commits
 
 [`098b5f9`](https://github.com/JLRoper/agent-worktree-gui/commit/098b5f906d1a8238b24bc3fec70acf31477568e7) · [compare v1.52.1...v1.52.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.52.1...v1.52.2)
 
@@ -14428,10 +12063,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 388 releases ([`67a8ab6`](https://github.com/JLRoper/agent-worktree-gui/commit/67a8ab6d7941526f87d25624cc45122282251a90))
 
-### Other
-
-- chore: 1.52.2 — the version this landing carries ([`098b5f9`](https://github.com/JLRoper/agent-worktree-gui/commit/098b5f906d1a8238b24bc3fec70acf31477568e7))
-
 ## v1.52.1 — 2026-11-07 · 1 commit
 
 [`aa620ff`](https://github.com/JLRoper/agent-worktree-gui/commit/aa620ff532ba93f5b1cbd78e13d04f0c8b1161fe) · [compare v1.52.0...v1.52.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.52.0...v1.52.1)
@@ -14440,7 +12071,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: trace the Director QUEUE re-carry to its missing key ([`aa620ff`](https://github.com/JLRoper/agent-worktree-gui/commit/aa620ff532ba93f5b1cbd78e13d04f0c8b1161fe))
 
-## v1.52.0 — 2026-11-07 · 3 commits
+## v1.52.0 — 2026-11-07 · 2 commits
 
 [`82794b0`](https://github.com/JLRoper/agent-worktree-gui/commit/82794b03df04ced4ba9137e28363ed838659ea8e) · [compare v1.51.1...v1.52.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.51.1...v1.52.0)
 
@@ -14452,11 +12083,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test(assistant): the charter rides the system half, not the turn preamble ([`b48612e`](https://github.com/JLRoper/agent-worktree-gui/commit/b48612ef3c70c62c7d2aa9be78df64da6628dd19))
 
-### Other
-
-- chore: 1.52.0 — the version this landing carries ([`82794b0`](https://github.com/JLRoper/agent-worktree-gui/commit/82794b03df04ced4ba9137e28363ed838659ea8e))
-
-## v1.51.1 — 2026-11-07 · 4 commits
+## v1.51.1 — 2026-11-07 · 3 commits
 
 [`44a39eb`](https://github.com/JLRoper/agent-worktree-gui/commit/44a39ebb49cc109d9ba4ea268eabcfe6cad7c633) · [compare v1.51.0...v1.51.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.51.0...v1.51.1)
 
@@ -14466,11 +12093,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: correct the console memory note against the code ([`8531de7`](https://github.com/JLRoper/agent-worktree-gui/commit/8531de7b44c7cb9d3436d3c9f279a93602ef6492))
 - docs: review the console memory note against the code and the raw run ([`f0c81bf`](https://github.com/JLRoper/agent-worktree-gui/commit/f0c81bf06126ebf9b3bf51028a4f3507fa141f65))
 
-### Other
-
-- chore: 1.51.1 - the version this landing carries ([`44a39eb`](https://github.com/JLRoper/agent-worktree-gui/commit/44a39ebb49cc109d9ba4ea268eabcfe6cad7c633))
-
-## v1.51.0 — 2026-11-07 · 3 commits
+## v1.51.0 — 2026-11-07 · 2 commits
 
 [`cef36be`](https://github.com/JLRoper/agent-worktree-gui/commit/cef36be54083897c00b2643d2a343d86dbe221ea) · [compare v1.50.9...v1.51.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.9...v1.51.0)
 
@@ -14481,10 +12104,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - test(version): anchor the fixture's own number, and count the claims the gate sees ([`a17efdc`](https://github.com/JLRoper/agent-worktree-gui/commit/a17efdc5e66cbb23c623746b43f67d8752ba69a9))
-
-### Other
-
-- chore: 1.51.0 — the version this landing carries ([`cef36be`](https://github.com/JLRoper/agent-worktree-gui/commit/cef36be54083897c00b2643d2a343d86dbe221ea))
 
 ## v1.50.9 — 2026-11-07 · 2 commits
 
@@ -14515,7 +12134,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog - 381 releases ([`b699291`](https://github.com/JLRoper/agent-worktree-gui/commit/b699291f6ca54092b7713000ae8c4bc530f514dd))
 - docs: measure what a long-lived tab retains per turn ([`5ad18dc`](https://github.com/JLRoper/agent-worktree-gui/commit/5ad18dc287f54633e606db248ef680f6cc446aa1))
 
-## v1.50.6 — 2026-11-07 · 5 commits
+## v1.50.6 — 2026-11-07 · 4 commits
 
 [`11b7d61`](https://github.com/JLRoper/agent-worktree-gui/commit/11b7d618e4b127e7b7a7876186e6e10a1d658860) · [compare v1.50.5...v1.50.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.5...v1.50.6)
 
@@ -14531,9 +12150,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: record the base's own root-scan fixture so a push from it is not refused ([`29d9bea`](https://github.com/JLRoper/agent-worktree-gui/commit/29d9bea5101fc5ee70c4d2d23507c70cc54f5621))
-- chore: 1.50.6 — the version this landing carries ([`11b7d61`](https://github.com/JLRoper/agent-worktree-gui/commit/11b7d618e4b127e7b7a7876186e6e10a1d658860))
 
-## v1.50.5 — 2026-11-07 · 3 commits
+## v1.50.5 — 2026-11-07 · 2 commits
 
 [`461acb4`](https://github.com/JLRoper/agent-worktree-gui/commit/461acb4b63b7ee715cd1f1d0ff7aed503561ea13) · [compare v1.50.4...v1.50.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.4...v1.50.5)
 
@@ -14545,11 +12163,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 379 releases ([`2b11be8`](https://github.com/JLRoper/agent-worktree-gui/commit/2b11be811006a45b8b78761195051aca1dcda77a))
 
-### Other
-
-- chore: 1.50.5 — the version this landing carries ([`461acb4`](https://github.com/JLRoper/agent-worktree-gui/commit/461acb4b63b7ee715cd1f1d0ff7aed503561ea13))
-
-## v1.50.4 — 2026-11-07 · 3 commits
+## v1.50.4 — 2026-11-07 · 2 commits
 
 [`c42c5cb`](https://github.com/JLRoper/agent-worktree-gui/commit/c42c5cbfa03e6729f5a2f5e4cbc8be9534c23f7d) · [compare v1.50.3...v1.50.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.3...v1.50.4)
 
@@ -14561,11 +12175,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 378 releases ([`d22a680`](https://github.com/JLRoper/agent-worktree-gui/commit/d22a680b8abe6a9f64d7a513d93fe5941897d0be))
 
-### Other
-
-- chore: 1.50.4 — the version this landing carries ([`c42c5cb`](https://github.com/JLRoper/agent-worktree-gui/commit/c42c5cbfa03e6729f5a2f5e4cbc8be9534c23f7d))
-
-## v1.50.3 — 2026-11-07 · 4 commits
+## v1.50.3 — 2026-11-07 · 3 commits
 
 [`eedf510`](https://github.com/JLRoper/agent-worktree-gui/commit/eedf510a006c3ac732b94c9dff385e56f2c43779) · [compare v1.50.2...v1.50.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.2...v1.50.3)
 
@@ -14578,11 +12188,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 377 releases ([`5ce9d38`](https://github.com/JLRoper/agent-worktree-gui/commit/5ce9d38f27122a27875ea632b8a92ae9e16349e4))
 
-### Other
-
-- chore: 1.50.3 — the version this landing carries ([`eedf510`](https://github.com/JLRoper/agent-worktree-gui/commit/eedf510a006c3ac732b94c9dff385e56f2c43779))
-
-## v1.50.2 — 2026-11-07 · 3 commits
+## v1.50.2 — 2026-11-07 · 2 commits
 
 [`134dd38`](https://github.com/JLRoper/agent-worktree-gui/commit/134dd384304dd8100bfaf221275b514c8fc89f87) · [compare v1.50.1...v1.50.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.1...v1.50.2)
 
@@ -14594,11 +12200,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 376 releases ([`b9fdc7a`](https://github.com/JLRoper/agent-worktree-gui/commit/b9fdc7ad6b42d3d34f4fe7d2a93dac1c73cef2cc))
 
-### Other
-
-- chore: 1.50.2 — the version this landing carries ([`134dd38`](https://github.com/JLRoper/agent-worktree-gui/commit/134dd384304dd8100bfaf221275b514c8fc89f87))
-
-## v1.50.1 — 2026-11-07 · 2 commits
+## v1.50.1 — 2026-11-07 · 1 commit
 
 [`e79b3aa`](https://github.com/JLRoper/agent-worktree-gui/commit/e79b3aa2aa4103c408ab0dfa870d7ece298f2a7a) · [compare v1.50.0...v1.50.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.50.0...v1.50.1)
 
@@ -14606,20 +12208,15 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: release notes keep the list when a refresh fails ([`40415f5`](https://github.com/JLRoper/agent-worktree-gui/commit/40415f5c895123fae343290cc1b45688c14f8caf))
 
-### Other
-
-- chore: 1.50.1 — the version this landing carries ([`e79b3aa`](https://github.com/JLRoper/agent-worktree-gui/commit/e79b3aa2aa4103c408ab0dfa870d7ece298f2a7a))
-
-## v1.50.0 — 2026-11-07 · 2 commits
+## v1.50.0 — 2026-11-07 · 1 commit
 
 [`cc1607f`](https://github.com/JLRoper/agent-worktree-gui/commit/cc1607f33e11367c4eff0f680765a1a2617c7d32) · [compare v1.49.3...v1.50.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.49.3...v1.50.0)
 
 ### Other
 
 - Draw a worktree cut from another under its parent row, foldable ([`7aed877`](https://github.com/JLRoper/agent-worktree-gui/commit/7aed877194c850da446df6d797305b14f496977d))
-- chore: 1.50.0 — the version this landing carries ([`cc1607f`](https://github.com/JLRoper/agent-worktree-gui/commit/cc1607f33e11367c4eff0f680765a1a2617c7d32))
 
-## v1.49.3 — 2026-11-07 · 3 commits
+## v1.49.3 — 2026-11-07 · 2 commits
 
 [`38276af`](https://github.com/JLRoper/agent-worktree-gui/commit/38276af4ed40135c6181e0d2f5640786fc2a2345) · [compare v1.49.2...v1.49.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.49.2...v1.49.3)
 
@@ -14631,11 +12228,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 373 releases ([`b9ba22d`](https://github.com/JLRoper/agent-worktree-gui/commit/b9ba22d5513d718def3045f4b0d1cb01e92382e0))
 
-### Other
-
-- chore: 1.49.3 - the version this landing carries ([`38276af`](https://github.com/JLRoper/agent-worktree-gui/commit/38276af4ed40135c6181e0d2f5640786fc2a2345))
-
-## v1.49.2 — 2026-11-07 · 3 commits
+## v1.49.2 — 2026-11-07 · 2 commits
 
 [`bacd972`](https://github.com/JLRoper/agent-worktree-gui/commit/bacd972b44393c840273fde1f892316c9b6a59a8) · [compare v1.49.1...v1.49.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.49.1...v1.49.2)
 
@@ -14647,21 +12240,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 372 releases ([`729062d`](https://github.com/JLRoper/agent-worktree-gui/commit/729062d9dafb6afcbcf5e7aa57ed8b8d2af7c414))
 
-### Other
-
-- chore: 1.49.2 - the version this landing carries (1.49.1 is claimed by wtgui/round-5-s-draft-worker-f) ([`bacd972`](https://github.com/JLRoper/agent-worktree-gui/commit/bacd972b44393c840273fde1f892316c9b6a59a8))
-
-## v1.49.1 — 2026-11-07 · 2 commits
+## v1.49.1 — 2026-11-07 · 1 commit
 
 [`477ffb2`](https://github.com/JLRoper/agent-worktree-gui/commit/477ffb27886bee4616327e20c3d91516d669f697) · [compare v1.49.0...v1.49.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.49.0...v1.49.1)
 
 ### Fixed
 
 - fix: every done-run park settles the status, thread and job it parked on ([`1f51386`](https://github.com/JLRoper/agent-worktree-gui/commit/1f513864ef1625b7b78b97393872d97c98d9b7fc))
-
-### Other
-
-- chore: 1.49.1 — the version this landing carries ([`477ffb2`](https://github.com/JLRoper/agent-worktree-gui/commit/477ffb27886bee4616327e20c3d91516d669f697))
 
 ## v1.49.0 — 2026-11-07 · 3 commits
 
@@ -14676,7 +12261,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the spawn harness takes its roots from the caller, not a drive letter ([`60472e9`](https://github.com/JLRoper/agent-worktree-gui/commit/60472e970002880e301987457b064ea293b79c6a))
 - docs: render the changelog — 370 releases ([`f94ae60`](https://github.com/JLRoper/agent-worktree-gui/commit/f94ae60f34898d1246812b6ad025fb0a4827a731))
 
-## v1.48.4 — 2026-11-07 · 4 commits
+## v1.48.4 — 2026-11-07 · 3 commits
 
 [`bf3b391`](https://github.com/JLRoper/agent-worktree-gui/commit/bf3b3912f0d3f5e5bc430fd535efab12ce1e33b5) · [compare v1.48.2...v1.48.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.48.2...v1.48.4)
 
@@ -14689,11 +12274,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 369 releases ([`9bbb847`](https://github.com/JLRoper/agent-worktree-gui/commit/9bbb847eb408738e494ed99bd7266132c80e0645))
 - test: the git-spawn harness hands the registry the record it seeded ([`219f3dc`](https://github.com/JLRoper/agent-worktree-gui/commit/219f3dcbf3f95a27aff7a7d67a05940f0519a7dd))
 
-### Other
-
-- chore: 1.48.4 — the version this landing carries ([`bf3b391`](https://github.com/JLRoper/agent-worktree-gui/commit/bf3b3912f0d3f5e5bc430fd535efab12ce1e33b5))
-
-## v1.48.2 — 2026-11-07 · 3 commits
+## v1.48.2 — 2026-11-07 · 2 commits
 
 [`cb3c9b3`](https://github.com/JLRoper/agent-worktree-gui/commit/cb3c9b306d8ed4246f118ffb9d8201956260414c) · [compare v1.48.1...v1.48.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.48.1...v1.48.2)
 
@@ -14705,11 +12286,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 368 releases ([`6f50025`](https://github.com/JLRoper/agent-worktree-gui/commit/6f500259ec7b51f5fc4f53c77af5a02a500e0ee4))
 
-### Other
-
-- chore: 1.48.2 — the version this landing carries ([`cb3c9b3`](https://github.com/JLRoper/agent-worktree-gui/commit/cb3c9b306d8ed4246f118ffb9d8201956260414c))
-
-## v1.48.1 — 2026-11-07 · 3 commits
+## v1.48.1 — 2026-11-07 · 2 commits
 
 [`2437969`](https://github.com/JLRoper/agent-worktree-gui/commit/243796945ef45b40e4674741d55e934d3d0df098) · [compare v1.48.0...v1.48.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.48.0...v1.48.1)
 
@@ -14721,11 +12298,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 367 releases ([`c055207`](https://github.com/JLRoper/agent-worktree-gui/commit/c0552079661cdb5e71a4aad69018c66d3d6fcfe3))
 
-### Other
-
-- chore: 1.48.1 — the version this landing carries ([`2437969`](https://github.com/JLRoper/agent-worktree-gui/commit/243796945ef45b40e4674741d55e934d3d0df098))
-
-## v1.48.0 — 2026-11-07 · 2 commits
+## v1.48.0 — 2026-11-07 · 1 commit
 
 [`f4fa724`](https://github.com/JLRoper/agent-worktree-gui/commit/f4fa7248aeed762b77b10f2f9f38b78c65af395f) · [compare v1.47.0...v1.48.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.47.0...v1.48.0)
 
@@ -14733,11 +12306,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: a MESSAGE line carries the sender turn's attachments ([`27b159e`](https://github.com/JLRoper/agent-worktree-gui/commit/27b159eaedf184aa81f9c5036075eccd50f3ce4e))
 
-### Other
-
-- chore: 1.48.0 — the version this landing carries ([`f4fa724`](https://github.com/JLRoper/agent-worktree-gui/commit/f4fa7248aeed762b77b10f2f9f38b78c65af395f))
-
-## v1.47.0 — 2026-11-07 · 3 commits
+## v1.47.0 — 2026-11-07 · 2 commits
 
 [`057cddf`](https://github.com/JLRoper/agent-worktree-gui/commit/057cddf39e5c6812d9c2598aa145206db9d0f8b5) · [compare v1.45.4...v1.47.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.45.4...v1.47.0)
 
@@ -14748,7 +12317,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Fold every turn on the page the pager just left ([`ff8cd8e`](https://github.com/JLRoper/agent-worktree-gui/commit/ff8cd8e64915bdabdae75d2ff3e80feb7473cc4f))
-- chore: 1.47.0 — the version this landing carries ([`057cddf`](https://github.com/JLRoper/agent-worktree-gui/commit/057cddf39e5c6812d9c2598aa145206db9d0f8b5))
 
 ## v1.45.4 — 2026-11-07 · 2 commits
 
@@ -14759,17 +12327,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 364 releases ([`f7ac9fb`](https://github.com/JLRoper/agent-worktree-gui/commit/f7ac9fb3e09a4264f58ad4b3a226942d1b3a79cb))
 - docs: the round-5 record reads the drive's own hand-off ([`6ddae59`](https://github.com/JLRoper/agent-worktree-gui/commit/6ddae599934b18dc265047c528e6779af9b374e6))
 
-## v1.45.3 — 2026-11-07 · 2 commits
+## v1.45.3 — 2026-11-07 · 1 commit
 
 [`9c90790`](https://github.com/JLRoper/agent-worktree-gui/commit/9c90790884597a3a86cc4d232615cf0177f311e2) · [compare v1.45.2...v1.45.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.45.2...v1.45.3)
 
 ### Fixed
 
 - fix: a panel restart frees the port before it starts the replacement ([`5cfa4d7`](https://github.com/JLRoper/agent-worktree-gui/commit/5cfa4d7a407618a94a9f0c5cc9b56413280a2c43))
-
-### Other
-
-- chore: 1.45.3 — the version this landing carries ([`9c90790`](https://github.com/JLRoper/agent-worktree-gui/commit/9c90790884597a3a86cc4d232615cf0177f311e2))
 
 ## v1.45.2 — 2026-11-07 · 6 commits
 
@@ -14799,7 +12363,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 361 releases ([`0e7ad3e`](https://github.com/JLRoper/agent-worktree-gui/commit/0e7ad3e02de87fe27eca44bc465ea5ddfbad1c7e))
 
-## v1.44.3 — 2026-11-06 · 4 commits
+## v1.44.3 — 2026-11-06 · 3 commits
 
 [`3a69c39`](https://github.com/JLRoper/agent-worktree-gui/commit/3a69c39efad04b2cd2922b824ae270ee6f9239d3) · [compare v1.44.2...v1.44.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.44.2...v1.44.3)
 
@@ -14811,10 +12375,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 360 releases ([`1fb9eb7`](https://github.com/JLRoper/agent-worktree-gui/commit/1fb9eb70d242d6e5dbdd764d8b3445f7595820a5))
 - docs: correct the prior-audit comparison in the token-spend report ([`9f94a11`](https://github.com/JLRoper/agent-worktree-gui/commit/9f94a116a47296196d50656a6053fa73ac5e0e8c))
-
-### Other
-
-- chore: 1.44.3 — the version this landing carries ([`3a69c39`](https://github.com/JLRoper/agent-worktree-gui/commit/3a69c39efad04b2cd2922b824ae270ee6f9239d3))
 
 ## v1.44.2 — 2026-11-06 · 4 commits
 
@@ -14856,7 +12416,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 357 releases ([`fc8e6d0`](https://github.com/JLRoper/agent-worktree-gui/commit/fc8e6d007514ac923481128e55d01c390663cadd))
 - docs: correct the gate's per-tier totals to the measured values ([`73def4f`](https://github.com/JLRoper/agent-worktree-gui/commit/73def4fd10204551c4c8302b17bf2b36eea011da))
 
-## v1.43.8 — 2026-11-06 · 4 commits
+## v1.43.8 — 2026-11-06 · 3 commits
 
 [`60e823e`](https://github.com/JLRoper/agent-worktree-gui/commit/60e823e14ff184645d4b35ceec3e70c5a9369329) · [compare v1.43.7...v1.43.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.7...v1.43.8)
 
@@ -14869,11 +12429,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 356 releases ([`05ddada`](https://github.com/JLRoper/agent-worktree-gui/commit/05ddada6cb4ac3b4c3cffafd4b621657a3f5325e))
 
-### Other
-
-- chore: 1.43.8 — the version this landing carries ([`60e823e`](https://github.com/JLRoper/agent-worktree-gui/commit/60e823e14ff184645d4b35ceec3e70c5a9369329))
-
-## v1.43.7 — 2026-11-06 · 3 commits
+## v1.43.7 — 2026-11-06 · 2 commits
 
 [`0897fa7`](https://github.com/JLRoper/agent-worktree-gui/commit/0897fa766fe956e4cc816b088033e2abad95175e) · [compare v1.43.6...v1.43.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.6...v1.43.7)
 
@@ -14881,10 +12437,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 355 releases ([`1b03f0a`](https://github.com/JLRoper/agent-worktree-gui/commit/1b03f0a3818cabc9593061e147208fc39620bb3a))
 - docs: the nine next steps, each verdict read from the tree that carries it ([`237d72e`](https://github.com/JLRoper/agent-worktree-gui/commit/237d72e2961d3e0f4f0ac7188cfaaa8a3974f273))
-
-### Other
-
-- chore: 1.43.7 — the version this landing carries ([`0897fa7`](https://github.com/JLRoper/agent-worktree-gui/commit/0897fa766fe956e4cc816b088033e2abad95175e))
 
 ## v1.43.6 — 2026-11-06 · 2 commits
 
@@ -14898,7 +12450,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 354 releases ([`bfbfd05`](https://github.com/JLRoper/agent-worktree-gui/commit/bfbfd05f5d677f8b06da77d7c83466abd250ff2b))
 
-## v1.43.5 — 2026-11-06 · 4 commits
+## v1.43.5 — 2026-11-06 · 3 commits
 
 [`cf6b52e`](https://github.com/JLRoper/agent-worktree-gui/commit/cf6b52e68d45b31b99ee9f51f8352fd291978b96) · [compare v1.43.4...v1.43.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.4...v1.43.5)
 
@@ -14911,11 +12463,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 353 releases ([`0968632`](https://github.com/JLRoper/agent-worktree-gui/commit/0968632c4e8f14c0133256d3cdb42894d1ddabc4))
 
-### Other
-
-- chore: 1.43.5 — the version this landing carries ([`cf6b52e`](https://github.com/JLRoper/agent-worktree-gui/commit/cf6b52e68d45b31b99ee9f51f8352fd291978b96))
-
-## v1.43.4 — 2026-11-06 · 4 commits
+## v1.43.4 — 2026-11-06 · 3 commits
 
 [`53c8f4e`](https://github.com/JLRoper/agent-worktree-gui/commit/53c8f4e419ac729b560836f149bb76008ebc5335) · [compare v1.43.3...v1.43.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.3...v1.43.4)
 
@@ -14928,11 +12476,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the landing record names both driver defects and the six red tests ([`a301ab6`](https://github.com/JLRoper/agent-worktree-gui/commit/a301ab6b4f756cf68f0aaf6f7c6739df5cab1a80))
 - docs: render the changelog — 352 releases ([`6469f59`](https://github.com/JLRoper/agent-worktree-gui/commit/6469f59188db77beace4cd0fb8f4c9d5ef16097f))
 
-### Other
-
-- chore: 1.43.4 - the version this landing carries ([`53c8f4e`](https://github.com/JLRoper/agent-worktree-gui/commit/53c8f4e419ac729b560836f149bb76008ebc5335))
-
-## v1.43.3 — 2026-11-06 · 2 commits
+## v1.43.3 — 2026-11-06 · 1 commit
 
 [`b1e293f`](https://github.com/JLRoper/agent-worktree-gui/commit/b1e293f8f9f16823b07328389e5fb4c8f30bdac2) · [compare v1.43.2...v1.43.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.2...v1.43.3)
 
@@ -14940,11 +12484,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: a stage run settles on its own thread, and a gate is asked again each round ([`2474319`](https://github.com/JLRoper/agent-worktree-gui/commit/2474319fd6d8e235916acf26c0fae4ba5ab53ce3))
 
-### Other
-
-- chore: 1.43.3 — the version this landing carries ([`b1e293f`](https://github.com/JLRoper/agent-worktree-gui/commit/b1e293f8f9f16823b07328389e5fb4c8f30bdac2))
-
-## v1.43.2 — 2026-11-06 · 3 commits
+## v1.43.2 — 2026-11-06 · 2 commits
 
 [`99bae7e`](https://github.com/JLRoper/agent-worktree-gui/commit/99bae7e28edb941666d098c565a52fd235012aa1) · [compare v1.43.1...v1.43.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.1...v1.43.2)
 
@@ -14955,9 +12495,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Stop a second press from answering a question or a permission twice ([`1c3be5a`](https://github.com/JLRoper/agent-worktree-gui/commit/1c3be5a13d481c48b7ef9386d4f3a560de4aa889))
-- chore: 1.43.2 — the version this landing carries ([`99bae7e`](https://github.com/JLRoper/agent-worktree-gui/commit/99bae7e28edb941666d098c565a52fd235012aa1))
 
-## v1.43.1 — 2026-11-06 · 5 commits
+## v1.43.1 — 2026-11-06 · 4 commits
 
 [`3b97f69`](https://github.com/JLRoper/agent-worktree-gui/commit/3b97f691b1acb8697c74f70f81fa125fe5ebaa88) · [compare v1.43.0...v1.43.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.43.0...v1.43.1)
 
@@ -14971,10 +12510,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the fence is answered with a new session, on all three assistant sessions ([`8756144`](https://github.com/JLRoper/agent-worktree-gui/commit/87561448356ce5696ab37952d78985630af3dc12))
 - docs: the landing of the session replacement - six turns, two mechanisms, the proof ([`bc904cb`](https://github.com/JLRoper/agent-worktree-gui/commit/bc904cbdf668bf1f0d108a8300ab4fa89c1bbfe2))
 
-### Other
-
-- chore: 1.43.1 — the version this landing carries ([`3b97f69`](https://github.com/JLRoper/agent-worktree-gui/commit/3b97f691b1acb8697c74f70f81fa125fe5ebaa88))
-
 ## v1.43.0 — 2026-11-06 · 2 commits
 
 [`d80c1e4`](https://github.com/JLRoper/agent-worktree-gui/commit/d80c1e4b8bef8a3a8ed1403c4619169df24e7cc3) · [compare v1.42.1...v1.43.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.42.1...v1.43.0)
@@ -14987,7 +12522,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 348 releases ([`7e0c5b7`](https://github.com/JLRoper/agent-worktree-gui/commit/7e0c5b774765f8537ced05b92be910233e81bf55))
 
-## v1.42.1 — 2026-11-06 · 4 commits
+## v1.42.1 — 2026-11-06 · 3 commits
 
 [`181456c`](https://github.com/JLRoper/agent-worktree-gui/commit/181456c6bac760196f9e2fcde6ea7855a8d47031) · [compare v1.41.2...v1.42.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.41.2...v1.42.1)
 
@@ -15000,11 +12535,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the report names its tree relative to the repository ([`a2217fd`](https://github.com/JLRoper/agent-worktree-gui/commit/a2217fd8bed1169edb7bf6feb2a0b88ed723fdcd))
 - docs: render the changelog - 347 releases ([`b48afc0`](https://github.com/JLRoper/agent-worktree-gui/commit/b48afc078e0f95792cc736e95888d62eddb114aa))
 
-### Other
-
-- chore: 1.42.1 - the version this landing carries ([`181456c`](https://github.com/JLRoper/agent-worktree-gui/commit/181456c6bac760196f9e2fcde6ea7855a8d47031))
-
-## v1.41.2 — 2026-11-06 · 9 commits
+## v1.41.2 — 2026-11-06 · 8 commits
 
 [`3405a78`](https://github.com/JLRoper/agent-worktree-gui/commit/3405a78a94d0f917a40857daccff045eb3b41301) · [compare v1.41.1...v1.41.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.41.1...v1.41.2)
 
@@ -15019,11 +12550,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the round report reads both rows and refuses the hand-off ([`0774aac`](https://github.com/JLRoper/agent-worktree-gui/commit/0774aacd89afe2fee80f2bc5e7a1b293f71025d9))
 - docs: the report dates its gate reading to the commit it measured ([`76b8507`](https://github.com/JLRoper/agent-worktree-gui/commit/76b85073c368fd00347f4376b8adb797a23e1a76))
 
-### Other
-
-- chore: 1.41.2 - the version this landing carries ([`3405a78`](https://github.com/JLRoper/agent-worktree-gui/commit/3405a78a94d0f917a40857daccff045eb3b41301))
-
-## v1.41.1 — 2026-11-06 · 4 commits
+## v1.41.1 — 2026-11-06 · 3 commits
 
 [`db8a9bf`](https://github.com/JLRoper/agent-worktree-gui/commit/db8a9bfcdfbb8538c91e722fcdc280f7e4fc0db2) · [compare v1.41.0...v1.41.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.41.0...v1.41.1)
 
@@ -15033,11 +12560,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 345 releases ([`c28111e`](https://github.com/JLRoper/agent-worktree-gui/commit/c28111e09fbd262a2ae08c8cd523103eeb00c9ef))
 - docs: measure the board's refresh loop, the modal and the forced layout ([`90c352c`](https://github.com/JLRoper/agent-worktree-gui/commit/90c352cfc4eafeb1640e30b23187b074954a0b40))
 
-### Other
-
-- chore: 1.41.1 — the version this landing carries ([`db8a9bf`](https://github.com/JLRoper/agent-worktree-gui/commit/db8a9bfcdfbb8538c91e722fcdc280f7e4fc0db2))
-
-## v1.41.0 — 2026-11-06 · 7 commits
+## v1.41.0 — 2026-11-06 · 6 commits
 
 [`0e820ff`](https://github.com/JLRoper/agent-worktree-gui/commit/0e820ffdab0da56f5d5ad8c3bb0f233d3f9ff7ec) · [compare v1.40.1...v1.41.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.40.1...v1.41.0)
 
@@ -15053,11 +12576,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the walk gate carries a timer walk, and a restart mid-wait ([`6c55c8b`](https://github.com/JLRoper/agent-worktree-gui/commit/6c55c8bff3813245bbd091405f99c19df9588680))
 - docs: the second kind of wait - the stage's own run ([`afb7b0b`](https://github.com/JLRoper/agent-worktree-gui/commit/afb7b0bb0b105e7dee6e7f3d9abb2d9adb86eaf5))
 
-### Other
-
-- chore: 1.41.0 - the version this landing carries ([`0e820ff`](https://github.com/JLRoper/agent-worktree-gui/commit/0e820ffdab0da56f5d5ad8c3bb0f233d3f9ff7ec))
-
-## v1.40.1 — 2026-11-06 · 5 commits
+## v1.40.1 — 2026-11-06 · 4 commits
 
 [`0be4c06`](https://github.com/JLRoper/agent-worktree-gui/commit/0be4c06c4b54007888da864ec91b755fbea174b3) · [compare v1.40.0...v1.40.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.40.0...v1.40.1)
 
@@ -15070,10 +12589,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the pipeline map names the commit it was rendered from ([`ad89ade`](https://github.com/JLRoper/agent-worktree-gui/commit/ad89ade512b7aea0ef71ec1aa9c1f2795a76207d))
 - docs: render the changelog — 343 releases ([`af37152`](https://github.com/JLRoper/agent-worktree-gui/commit/af371528601ba658656fe412931546513bf92407))
 - docs: name the audit's scratch folder relatively, not as a path on one machine ([`57efb74`](https://github.com/JLRoper/agent-worktree-gui/commit/57efb747bd929e4dceb3f6213f2ac12d9a76b32d))
-
-### Other
-
-- chore: 1.40.1 — the version this landing carries ([`0be4c06`](https://github.com/JLRoper/agent-worktree-gui/commit/0be4c06c4b54007888da864ec91b755fbea174b3))
 
 ## v1.40.0 — 2026-11-06 · 4 commits
 
@@ -15095,7 +12610,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.40.0 - the version this landing carries ([`9774a03`](https://github.com/JLRoper/agent-worktree-gui/commit/9774a03eb160dcaa84903297e2042417ccdb7645))
 
-## v1.38.0 — 2026-11-06 · 5 commits
+## v1.38.0 — 2026-11-06 · 4 commits
 
 [`342cb6b`](https://github.com/JLRoper/agent-worktree-gui/commit/342cb6b9bb54ff1a53e3cd6796a2eaef5a0a43f8) · [compare v1.36.2...v1.38.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.36.2...v1.38.0)
 
@@ -15112,10 +12627,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 341 releases ([`b00c76e`](https://github.com/JLRoper/agent-worktree-gui/commit/b00c76e76b414d9758ac3f9927817e72bc87ba9e))
 - docs: audit why the panel's backend answers in seconds ([`9fb230d`](https://github.com/JLRoper/agent-worktree-gui/commit/9fb230d787fafb0c9aa6edbd633301d87b479890))
 
-### Other
-
-- chore: 1.38.0 - the version this landing carries ([`342cb6b`](https://github.com/JLRoper/agent-worktree-gui/commit/342cb6b9bb54ff1a53e3cd6796a2eaef5a0a43f8))
-
 ## v1.36.2 — 2026-11-05 · 2 commits
 
 [`d570692`](https://github.com/JLRoper/agent-worktree-gui/commit/d57069283ac161bda954bc32a57d276e64cf2781) · [compare v1.36.1...v1.36.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.36.1...v1.36.2)
@@ -15128,7 +12639,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 340 releases ([`3ab0427`](https://github.com/JLRoper/agent-worktree-gui/commit/3ab0427edbc61f17aee1730aef29928e80a340f7))
 
-## v1.36.1 — 2026-11-06 · 5 commits
+## v1.36.1 — 2026-11-06 · 4 commits
 
 [`6a237d9`](https://github.com/JLRoper/agent-worktree-gui/commit/6a237d9432fee43ac1ec3e2b072a89304ed41f9f) · [compare v1.36.0...v1.36.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.36.0...v1.36.1)
 
@@ -15142,11 +12653,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 339 releases ([`16bdaad`](https://github.com/JLRoper/agent-worktree-gui/commit/16bdaad58f4506b5531a8e905fdd396e774d30c6))
 
-### Other
-
-- chore: 1.36.1 - the version this landing carries ([`6a237d9`](https://github.com/JLRoper/agent-worktree-gui/commit/6a237d9432fee43ac1ec3e2b072a89304ed41f9f))
-
-## v1.36.0 — 2026-11-06 · 3 commits
+## v1.36.0 — 2026-11-06 · 2 commits
 
 [`7947205`](https://github.com/JLRoper/agent-worktree-gui/commit/7947205bf994beee3444940e6d7c49554d9329bf) · [compare v1.35.1...v1.36.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.35.1...v1.36.0)
 
@@ -15155,11 +12662,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - feat: the ticket watch - a per-assistant list, three movement classes, one wake door ([`e24a551`](https://github.com/JLRoper/agent-worktree-gui/commit/e24a55113d5ee7ab21ea36811bb301b0bf027421))
 - feat: the ticket watch reports movement only and wakes the agent to judge it ([`f70527f`](https://github.com/JLRoper/agent-worktree-gui/commit/f70527fffc3259d35635a5dc9384d0374ec93c45))
 
-### Other
-
-- chore: 1.36.0 - the version this landing carries ([`7947205`](https://github.com/JLRoper/agent-worktree-gui/commit/7947205bf994beee3444940e6d7c49554d9329bf))
-
-## v1.35.1 — 2026-11-06 · 4 commits
+## v1.35.1 — 2026-11-06 · 3 commits
 
 [`d591c90`](https://github.com/JLRoper/agent-worktree-gui/commit/d591c90f7c63c6edb554b200457fdbf9711721bb) · [compare v1.34.0...v1.35.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.34.0...v1.35.1)
 
@@ -15171,10 +12674,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 337 releases ([`ee1bb35`](https://github.com/JLRoper/agent-worktree-gui/commit/ee1bb353617129afde4e0e5872bf5c0681c0afa8))
 - docs: front-end CPU and time-waste audit of app.js and assistant.js ([`bf7332a`](https://github.com/JLRoper/agent-worktree-gui/commit/bf7332a460eab6f9cfa893abe319c6dbe4ee2331))
-
-### Other
-
-- chore: 1.35.1 - the version this landing carries ([`d591c90`](https://github.com/JLRoper/agent-worktree-gui/commit/d591c90f7c63c6edb554b200457fdbf9711721bb))
 
 ## v1.34.0 — 2026-11-05 · 5 commits
 
@@ -15191,9 +12690,9 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - assistant: the EXITED chip on a queue card re-attaches its assistant ([`cf5bf58`](https://github.com/JLRoper/agent-worktree-gui/commit/cf5bf582a1eff4125333bf56e80e8a464f67009d))
 
-## v1.32.6 — 2026-11-05 · 9 commits
+## v1.32.6 — 2026-11-05 · 2 commits
 
-[`1812594`](https://github.com/JLRoper/agent-worktree-gui/commit/1812594ec393f288d8c24b25fe91c4bf162cc0eb) · [compare v1.32.4...v1.32.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.4...v1.32.6)
+[`1812594`](https://github.com/JLRoper/agent-worktree-gui/commit/1812594ec393f288d8c24b25fe91c4bf162cc0eb) · [compare v1.32.5...v1.32.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.5...v1.32.6)
 
 ### Fixed
 
@@ -15201,19 +12700,9 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 ### Docs & tests
 
-- docs: render the changelog — 335 releases ([`e06e119`](https://github.com/JLRoper/agent-worktree-gui/commit/e06e119ccbaac269e9a05b1fd7e9708690721997))
-- docs: trace every version point in the panel's own automation ([`6910deb`](https://github.com/JLRoper/agent-worktree-gui/commit/6910deb073b6fa9e1d49813d51fa16f8f622e09f))
-- docs: record the gate's own refusal in the lane E trace ([`d7ee126`](https://github.com/JLRoper/agent-worktree-gui/commit/d7ee126a796f3655328ea1ea3ba292a7007add5f))
-- docs: the version and tag sentences a careful worker can obey into a wrong version ([`9b2dd48`](https://github.com/JLRoper/agent-worktree-gui/commit/9b2dd48435cf43e3d5390b4c2ef40a71f1288852))
-- docs: the version gate's own refusal, quoted from this lane's first push ([`f61739f`](https://github.com/JLRoper/agent-worktree-gui/commit/f61739f9bc446d7c225add556d8a11b992791618))
-- docs: explain the stale changelog and the panel's boot-frozen version ([`1c68bf6`](https://github.com/JLRoper/agent-worktree-gui/commit/1c68bf6d5ef44ecda9be167fbcaafa08a8767873))
 - docs: five outside designs, and the three that fit here ([`0cbea81`](https://github.com/JLRoper/agent-worktree-gui/commit/0cbea81293abc82c92b12c775bae09b7be766396))
 
-### Other
-
-- chore: 1.32.6 — the version this landing carries ([`1812594`](https://github.com/JLRoper/agent-worktree-gui/commit/1812594ec393f288d8c24b25fe91c4bf162cc0eb))
-
-## v1.32.5 — 2026-11-05 · 8 commits
+## v1.32.5 — 2026-11-05 · 7 commits
 
 [`c777f5d`](https://github.com/JLRoper/agent-worktree-gui/commit/c777f5d6e15df6ac6de23999970bffcb43f569f8) · [compare v1.32.4...v1.32.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.4...v1.32.5)
 
@@ -15227,25 +12716,15 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: explain the stale changelog and the panel's boot-frozen version ([`1c68bf6`](https://github.com/JLRoper/agent-worktree-gui/commit/1c68bf6d5ef44ecda9be167fbcaafa08a8767873))
 - docs: a gateway restart fences only the sessions that were executing, and nothing clears them ([`212d474`](https://github.com/JLRoper/agent-worktree-gui/commit/212d47447596d426ee2c4cb45e5bb9383bf17c9f))
 
-### Other
+## v1.32.4 — 2026-11-05 · 1 commit
 
-- chore: 1.32.5 — the version this landing carries ([`c777f5d`](https://github.com/JLRoper/agent-worktree-gui/commit/c777f5d6e15df6ac6de23999970bffcb43f569f8))
-
-## v1.32.4 — 2026-11-05 · 4 commits
-
-[`3dfeb3a`](https://github.com/JLRoper/agent-worktree-gui/commit/3dfeb3a55086af6147ec5cfe532a3d3fc6164277) · [compare v1.32.1...v1.32.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.1...v1.32.4)
+[`3dfeb3a`](https://github.com/JLRoper/agent-worktree-gui/commit/3dfeb3a55086af6147ec5cfe532a3d3fc6164277) · [compare v1.32.3...v1.32.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.3...v1.32.4)
 
 ### Docs & tests
 
-- docs: v1.30.4 is anchored at main's release commit ([`603617b`](https://github.com/JLRoper/agent-worktree-gui/commit/603617b0296c4f75b5fef9005fe26ec7b41fdc80))
-- docs: render the changelog — 334 releases ([`f6f0c2f`](https://github.com/JLRoper/agent-worktree-gui/commit/f6f0c2f118f0bff36f3e37598b958c068a5634d5))
 - docs: parallel lanes and one version number — 51 duplicate declarations measured, four options costed ([`82e0d17`](https://github.com/JLRoper/agent-worktree-gui/commit/82e0d17c1a10aee9545631c5c3f7c604000345d6))
 
-### Other
-
-- chore: 1.32.4 — the version this landing carries ([`3dfeb3a`](https://github.com/JLRoper/agent-worktree-gui/commit/3dfeb3a55086af6147ec5cfe532a3d3fc6164277))
-
-## v1.32.3 — 2026-11-05 · 4 commits
+## v1.32.3 — 2026-11-05 · 3 commits
 
 [`ea15bb1`](https://github.com/JLRoper/agent-worktree-gui/commit/ea15bb1de2cba3740f01929f8ca3951766576c58) · [compare v1.32.1...v1.32.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.1...v1.32.3)
 
@@ -15255,11 +12734,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 334 releases ([`f6f0c2f`](https://github.com/JLRoper/agent-worktree-gui/commit/f6f0c2f118f0bff36f3e37598b958c068a5634d5))
 - docs: three places still say config.json is tracked by git ([`61d3cd9`](https://github.com/JLRoper/agent-worktree-gui/commit/61d3cd96fb7ab4a6547b295aaf63e6f8368864b5))
 
-### Other
-
-- chore: 1.32.3 — the version this landing carries ([`ea15bb1`](https://github.com/JLRoper/agent-worktree-gui/commit/ea15bb1de2cba3740f01929f8ca3951766576c58))
-
-## v1.32.1 — 2026-11-05 · 3 commits
+## v1.32.1 — 2026-11-05 · 2 commits
 
 [`9465787`](https://github.com/JLRoper/agent-worktree-gui/commit/946578704c0cae579ba25eed91ca74bb50164be6) · [compare v1.32.0...v1.32.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.32.0...v1.32.1)
 
@@ -15270,9 +12745,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: config.json is the reader's own file, not the repo's ([`3ae7223`](https://github.com/JLRoper/agent-worktree-gui/commit/3ae72238d33a58c0b707df9314a8de22079800c0))
-- chore: 1.32.1 — the version this landing carries ([`9465787`](https://github.com/JLRoper/agent-worktree-gui/commit/946578704c0cae579ba25eed91ca74bb50164be6))
 
-## v1.32.0 — 2026-11-05 · 3 commits
+## v1.32.0 — 2026-11-05 · 2 commits
 
 [`9123e8c`](https://github.com/JLRoper/agent-worktree-gui/commit/9123e8c770fb8e74fa0899b6f9926675a03c4fc7) · [compare v1.31.0...v1.32.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.31.0...v1.32.0)
 
@@ -15284,11 +12758,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 332 releases ([`2fedacf`](https://github.com/JLRoper/agent-worktree-gui/commit/2fedacf15fb363ff33e18be7fc4eb16e2c9fc44c))
 
-### Other
-
-- chore: 1.32.0 — the version this landing carries ([`9123e8c`](https://github.com/JLRoper/agent-worktree-gui/commit/9123e8c770fb8e74fa0899b6f9926675a03c4fc7))
-
-## v1.31.0 — 2026-11-05 · 3 commits
+## v1.31.0 — 2026-11-05 · 2 commits
 
 [`15c1040`](https://github.com/JLRoper/agent-worktree-gui/commit/15c10407750d56987d7533f602cbb8c2ad62d502) · [compare v1.30.6...v1.31.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.30.6...v1.31.0)
 
@@ -15300,21 +12770,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 331 releases ([`60d8818`](https://github.com/JLRoper/agent-worktree-gui/commit/60d8818c84905a7fc28186cc076412364bdf58d7))
 
-### Other
-
-- chore: 1.31.0 — the version this landing carries ([`15c1040`](https://github.com/JLRoper/agent-worktree-gui/commit/15c10407750d56987d7533f602cbb8c2ad62d502))
-
-## v1.30.6 — 2026-11-05 · 2 commits
+## v1.30.6 — 2026-11-05 · 1 commit
 
 [`b326a2f`](https://github.com/JLRoper/agent-worktree-gui/commit/b326a2f4034e008f210819bc13622310a1afa67d) · [compare v1.30.5...v1.30.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.30.5...v1.30.6)
 
 ### Fixed
 
 - fix: the panel's chrome is not text, and its console still is ([`37f06d8`](https://github.com/JLRoper/agent-worktree-gui/commit/37f06d8b45a83d3c43833b162bbb2ecf25601888))
-
-### Other
-
-- chore: 1.30.6 — the version this landing carries ([`b326a2f`](https://github.com/JLRoper/agent-worktree-gui/commit/b326a2f4034e008f210819bc13622310a1afa67d))
 
 ## v1.30.5 — 2026-11-05 · 1 commit
 
@@ -15324,7 +12786,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the two push selects ride the remote-mapping row, not their own band ([`a1421c0`](https://github.com/JLRoper/agent-worktree-gui/commit/a1421c002888beb5cc92b1342a6f99a8f266a0f8))
 
-## v1.30.4 — 2026-11-05 · 3 commits
+## v1.30.4 — 2026-11-05 · 2 commits
 
 [`3db5e28`](https://github.com/JLRoper/agent-worktree-gui/commit/3db5e284b2c39385bb05e6675f92b5f9f39f08b3) · [compare v1.30.3...v1.30.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.30.3...v1.30.4)
 
@@ -15335,9 +12797,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - settings: optym-integration-multi asks before a new branch is pushed ([`222a0b5`](https://github.com/JLRoper/agent-worktree-gui/commit/222a0b500a383591d5d950cf31d75c454fadf149))
-- chore: 1.30.4 — the version this landing carries ([`3db5e28`](https://github.com/JLRoper/agent-worktree-gui/commit/3db5e284b2c39385bb05e6675f92b5f9f39f08b3))
 
-## v1.30.3 — 2026-11-05 · 2 commits
+## v1.30.3 — 2026-11-05 · 1 commit
 
 [`811799c`](https://github.com/JLRoper/agent-worktree-gui/commit/811799c671ee14ecedb69f52fedee9e0689b3793) · [compare v1.30.2...v1.30.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.30.2...v1.30.3)
 
@@ -15345,11 +12806,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: a restored run is asked about before it is written off ([`b7225f1`](https://github.com/JLRoper/agent-worktree-gui/commit/b7225f1824a2afd7ee1d96fbd3b1b3956ae2eefe))
 
-### Other
-
-- chore: 1.30.3 — the version this landing carries ([`811799c`](https://github.com/JLRoper/agent-worktree-gui/commit/811799c671ee14ecedb69f52fedee9e0689b3793))
-
-## v1.30.2 — 2026-11-05 · 4 commits
+## v1.30.2 — 2026-11-05 · 3 commits
 
 [`c1bba49`](https://github.com/JLRoper/agent-worktree-gui/commit/c1bba49a65d974efbd5af0fa737d338e40565800) · [compare v1.30.0...v1.30.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.30.0...v1.30.2)
 
@@ -15361,10 +12818,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 326 releases ([`588ed19`](https://github.com/JLRoper/agent-worktree-gui/commit/588ed19b2b6fa155d7960a1ed4d1601b00195b77))
 - docs: the v1.28.0 orphan was a pre-landing anchor — PR #445 rewrote its commit and the tag moved 41 s later ([`6056a1a`](https://github.com/JLRoper/agent-worktree-gui/commit/6056a1a9a686575e514d58d559f7b4121c677ee8))
-
-### Other
-
-- chore: 1.30.2 — the version this landing carries ([`c1bba49`](https://github.com/JLRoper/agent-worktree-gui/commit/c1bba49a65d974efbd5af0fa737d338e40565800))
 
 ## v1.30.0 — 2026-11-05 · 3 commits
 
@@ -15382,7 +12835,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.30.0 — the version this landing carries ([`1bb76d6`](https://github.com/JLRoper/agent-worktree-gui/commit/1bb76d62a1d661f41794fa121c6a9b95dcf1ea6e))
 
-## v1.29.0 — 2026-11-05 · 5 commits
+## v1.29.0 — 2026-11-05 · 4 commits
 
 [`9155646`](https://github.com/JLRoper/agent-worktree-gui/commit/915564611155c77a843afe1fe9b5cdc7e863a279) · [compare v1.28.3...v1.29.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.28.3...v1.29.0)
 
@@ -15396,11 +12849,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 324 releases ([`1e61686`](https://github.com/JLRoper/agent-worktree-gui/commit/1e61686748192e33d2839f1606cf9bb321a6d23e))
 - test: the worktrees pane's fold, reload and tree press, driven in a browser ([`af16822`](https://github.com/JLRoper/agent-worktree-gui/commit/af16822fad40311bb41dcb2f50f804c9d4665625))
 
-### Other
-
-- chore: 1.29.0 — the version this landing carries ([`9155646`](https://github.com/JLRoper/agent-worktree-gui/commit/915564611155c77a843afe1fe9b5cdc7e863a279))
-
-## v1.28.3 — 2026-11-05 · 6 commits
+## v1.28.3 — 2026-11-05 · 5 commits
 
 [`caebf19`](https://github.com/JLRoper/agent-worktree-gui/commit/caebf19467a7ea65e0d6aa67146138e82e3a79c3) · [compare v1.28.2...v1.28.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.28.2...v1.28.3)
 
@@ -15415,11 +12864,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: route the 24-stage POC-breaking rounds through the panel's executor ([`f983a9f`](https://github.com/JLRoper/agent-worktree-gui/commit/f983a9f3b86dc58f0c0c6cdc90e5537cbb08a09a))
 - docs: the report says what it measured, not that it measured everything ([`7d4f875`](https://github.com/JLRoper/agent-worktree-gui/commit/7d4f8757c11761b439c4e3ad3fb4c60af4492d3e))
 
-### Other
-
-- chore: 1.28.3 — the version this landing carries ([`caebf19`](https://github.com/JLRoper/agent-worktree-gui/commit/caebf19467a7ea65e0d6aa67146138e82e3a79c3))
-
-## v1.28.2 — 2026-11-05 · 2 commits
+## v1.28.2 — 2026-11-05 · 1 commit
 
 [`942f86d`](https://github.com/JLRoper/agent-worktree-gui/commit/942f86df8a058f0e4548e6db22f91e567b3f4ed5) · [compare v1.28.1...v1.28.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.28.1...v1.28.2)
 
@@ -15427,11 +12872,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: two scan folders are two cards, folding and unfolding on their own ([`122dba2`](https://github.com/JLRoper/agent-worktree-gui/commit/122dba27cb5616afa1c99bd051e765ff81d3c4ab))
 
-### Other
-
-- chore: 1.28.2 — the version this landing carries ([`942f86d`](https://github.com/JLRoper/agent-worktree-gui/commit/942f86df8a058f0e4548e6db22f91e567b3f4ed5))
-
-## v1.28.1 — 2026-11-05 · 3 commits
+## v1.28.1 — 2026-11-05 · 2 commits
 
 [`72feecd`](https://github.com/JLRoper/agent-worktree-gui/commit/72feecdd3d051095db282d388494fc0587d7768d) · [compare v1.28.0...v1.28.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.28.0...v1.28.1)
 
@@ -15440,11 +12881,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: wait for the board to settle before the push-control gate reads it ([`f7e8d1f`](https://github.com/JLRoper/agent-worktree-gui/commit/f7e8d1ffc5216107694e247e6c164667e568fc5f))
 - docs: the unlanded worktree backlog — 13 rows walked, 2 landed, 11 retired ([`26780fa`](https://github.com/JLRoper/agent-worktree-gui/commit/26780fa657ad35990427ea05e745916daf07015c))
 
-### Other
-
-- chore: 1.28.1 — the version this landing carries ([`72feecd`](https://github.com/JLRoper/agent-worktree-gui/commit/72feecdd3d051095db282d388494fc0587d7768d))
-
-## v1.28.0 — 2026-11-05 · 3 commits
+## v1.28.0 — 2026-11-05 · 2 commits
 
 [`600fbc4`](https://github.com/JLRoper/agent-worktree-gui/commit/600fbc4640cb39c477301df5914acbe79ec5c5c3) · [compare v1.27.1...v1.28.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.27.1...v1.28.0)
 
@@ -15456,11 +12893,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 320 releases ([`79ec3f3`](https://github.com/JLRoper/agent-worktree-gui/commit/79ec3f346e7a6909df6ce49a863721204cc50dc5))
 
-### Other
-
-- chore: 1.28.0 — the version this landing carries ([`600fbc4`](https://github.com/JLRoper/agent-worktree-gui/commit/600fbc4640cb39c477301df5914acbe79ec5c5c3))
-
-## v1.27.1 — 2026-11-05 · 5 commits
+## v1.27.1 — 2026-11-05 · 4 commits
 
 [`dfae827`](https://github.com/JLRoper/agent-worktree-gui/commit/dfae827e8ac3333fad31ec3c72e98651a2fcd0b4) · [compare v1.27.0...v1.27.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.27.0...v1.27.1)
 
@@ -15474,11 +12907,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: four frames of the settings pipeline tabs, and the harness that takes them ([`8f98628`](https://github.com/JLRoper/agent-worktree-gui/commit/8f98628277ffae815049cf909fb026c1be2ea5e4))
 - docs: say which frames a re-run reproduces byte for byte ([`2d1b1e5`](https://github.com/JLRoper/agent-worktree-gui/commit/2d1b1e5303db280a7431ff4f4e4559bf46a6efaa))
 
-### Other
-
-- chore: 1.27.1 — the version this landing carries ([`dfae827`](https://github.com/JLRoper/agent-worktree-gui/commit/dfae827e8ac3333fad31ec3c72e98651a2fcd0b4))
-
-## v1.27.0 — 2026-11-05 · 3 commits
+## v1.27.0 — 2026-11-05 · 2 commits
 
 [`7703350`](https://github.com/JLRoper/agent-worktree-gui/commit/77033508e01ee6e991dee221760476d0bf690bc8) · [compare v1.26.0...v1.27.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.26.0...v1.27.0)
 
@@ -15490,11 +12919,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 318 releases ([`54a6223`](https://github.com/JLRoper/agent-worktree-gui/commit/54a6223fe6a50947d8cee701b71f09f97bd695a3))
 
-### Other
-
-- chore: 1.27.0 — the version this landing carries ([`7703350`](https://github.com/JLRoper/agent-worktree-gui/commit/77033508e01ee6e991dee221760476d0bf690bc8))
-
-## v1.26.0 — 2026-11-05 · 3 commits
+## v1.26.0 — 2026-11-05 · 2 commits
 
 [`7cdebf2`](https://github.com/JLRoper/agent-worktree-gui/commit/7cdebf2e8e13628f460f8c3fd878aa47d513bee0) · [compare v1.24.1...v1.26.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.24.1...v1.26.0)
 
@@ -15506,11 +12931,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 317 releases ([`ff84177`](https://github.com/JLRoper/agent-worktree-gui/commit/ff8417726eef780cbda16dffdcf0fc9effec7d3b))
 
-### Other
-
-- chore: 1.26.0 — the version this landing carries (1.25.0 is held by wtgui/fix-the-two-driver-defec-72dda4) ([`7cdebf2`](https://github.com/JLRoper/agent-worktree-gui/commit/7cdebf2e8e13628f460f8c3fd878aa47d513bee0))
-
-## v1.24.1 — 2026-11-05 · 3 commits
+## v1.24.1 — 2026-11-05 · 2 commits
 
 [`85d4a58`](https://github.com/JLRoper/agent-worktree-gui/commit/85d4a58977d03b90d41898b7e273693c2a5ddae5) · [compare v1.24.0...v1.24.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.24.0...v1.24.1)
 
@@ -15522,11 +12943,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 316 releases ([`a914b97`](https://github.com/JLRoper/agent-worktree-gui/commit/a914b97bf45bdd0df45db7e745b3caef811d3293))
 
-### Other
-
-- chore: 1.24.1 — the version this landing carries ([`85d4a58`](https://github.com/JLRoper/agent-worktree-gui/commit/85d4a58977d03b90d41898b7e273693c2a5ddae5))
-
-## v1.24.0 — 2026-11-05 · 3 commits
+## v1.24.0 — 2026-11-05 · 2 commits
 
 [`ef0c4c3`](https://github.com/JLRoper/agent-worktree-gui/commit/ef0c4c3cb253a536a7c01373d7aeabdf33ad7421) · [compare v1.23.2...v1.24.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.23.2...v1.24.0)
 
@@ -15538,11 +12955,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 315 releases ([`9576985`](https://github.com/JLRoper/agent-worktree-gui/commit/95769855b66915297a872e4a5324e1fe69e287d6))
 
-### Other
-
-- chore: 1.24.0 — the version this landing carries ([`ef0c4c3`](https://github.com/JLRoper/agent-worktree-gui/commit/ef0c4c3cb253a536a7c01373d7aeabdf33ad7421))
-
-## v1.23.2 — 2026-11-05 · 3 commits
+## v1.23.2 — 2026-11-05 · 2 commits
 
 [`6537c65`](https://github.com/JLRoper/agent-worktree-gui/commit/6537c6539ca38f35532fab0cab13b2285de2d835) · [compare v1.23.0...v1.23.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.23.0...v1.23.2)
 
@@ -15554,11 +12967,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 314 releases ([`8c93ed6`](https://github.com/JLRoper/agent-worktree-gui/commit/8c93ed66f17de9ccd93ef85f9f918c90ecb055df))
 
-### Other
-
-- chore: 1.23.2 — the version this landing carries ([`6537c65`](https://github.com/JLRoper/agent-worktree-gui/commit/6537c6539ca38f35532fab0cab13b2285de2d835))
-
-## v1.23.0 — 2026-11-05 · 4 commits
+## v1.23.0 — 2026-11-05 · 3 commits
 
 [`5d8b1cf`](https://github.com/JLRoper/agent-worktree-gui/commit/5d8b1cf218dd8f142d8bce6a666d54e6d8694f32) · [compare v1.22.0...v1.23.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.22.0...v1.23.0)
 
@@ -15573,9 +12982,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Keep the new remotes test off this machine's folders ([`b275b1f`](https://github.com/JLRoper/agent-worktree-gui/commit/b275b1f5b81138050be1c6479e678bf2796aa33b))
-- chore: 1.23.0 — the version this landing carries ([`5d8b1cf`](https://github.com/JLRoper/agent-worktree-gui/commit/5d8b1cf218dd8f142d8bce6a666d54e6d8694f32))
 
-## v1.22.0 — 2026-11-05 · 3 commits
+## v1.22.0 — 2026-11-05 · 2 commits
 
 [`88664a8`](https://github.com/JLRoper/agent-worktree-gui/commit/88664a81b01dd117f93d5fd319c196bd3fde3f0f) · [compare v1.21.1...v1.22.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.21.1...v1.22.0)
 
@@ -15586,7 +12994,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Give every remote its own allow-push-without-asking switch ([`cb512d2`](https://github.com/JLRoper/agent-worktree-gui/commit/cb512d2de097b56fca2882e9c7b38e14ca733387))
-- chore: 1.22.0 — the version this landing carries ([`88664a8`](https://github.com/JLRoper/agent-worktree-gui/commit/88664a81b01dd117f93d5fd319c196bd3fde3f0f))
 
 ## v1.21.1 — 2026-11-05 · 2 commits
 
@@ -15600,7 +13007,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - wtgui/capture the settings pip 66e947 (#437) ([`6263ccc`](https://github.com/JLRoper/agent-worktree-gui/commit/6263ccc0b1795533c0573c5a2a95fce5005e0b27))
 
-## v1.21.0 — 2026-11-05 · 2 commits
+## v1.21.0 — 2026-11-05 · 1 commit
 
 [`9a14da6`](https://github.com/JLRoper/agent-worktree-gui/commit/9a14da6b51971bb48acbf5313d63cf94cb308944) · [compare v1.20.1...v1.21.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.20.1...v1.21.0)
 
@@ -15608,11 +13015,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: pin a stage's handoff to its commit and blob, and refuse a moved branch ([`2fdeba9`](https://github.com/JLRoper/agent-worktree-gui/commit/2fdeba901518c08eed3faca667f7c33a8eca4e1a))
 
-### Other
-
-- chore: 1.21.0 — the version this landing carries ([`9a14da6`](https://github.com/JLRoper/agent-worktree-gui/commit/9a14da6b51971bb48acbf5313d63cf94cb308944))
-
-## v1.20.1 — 2026-11-05 · 3 commits
+## v1.20.1 — 2026-11-05 · 2 commits
 
 [`0eaa68f`](https://github.com/JLRoper/agent-worktree-gui/commit/0eaa68f58744e21efa57b21f45e3ad0ead0fc796) · [compare v1.20.0...v1.20.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.20.0...v1.20.1)
 
@@ -15624,11 +13027,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 309 releases ([`b116ec4`](https://github.com/JLRoper/agent-worktree-gui/commit/b116ec491a0175166983c8c49950ec7332249d54))
 
-### Other
-
-- chore: 1.20.1 — the version this landing carries ([`0eaa68f`](https://github.com/JLRoper/agent-worktree-gui/commit/0eaa68f58744e21efa57b21f45e3ad0ead0fc796))
-
-## v1.20.0 — 2026-11-05 · 3 commits
+## v1.20.0 — 2026-11-05 · 2 commits
 
 [`2ee87e0`](https://github.com/JLRoper/agent-worktree-gui/commit/2ee87e0c1429bbfce8532a16c918642ebd060224) · [compare v1.19.1...v1.20.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.19.1...v1.20.0)
 
@@ -15640,11 +13039,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 308 releases ([`91b3430`](https://github.com/JLRoper/agent-worktree-gui/commit/91b34307c971acc7576dbba7bb4ed20d7b99d8f8))
 
-### Other
-
-- chore: 1.20.0 — the version this landing carries ([`2ee87e0`](https://github.com/JLRoper/agent-worktree-gui/commit/2ee87e0c1429bbfce8532a16c918642ebd060224))
-
-## v1.19.1 — 2026-11-05 · 5 commits
+## v1.19.1 — 2026-11-05 · 4 commits
 
 [`5de8a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/5de8a5a05b9e73788f637fac2ca6a81f67fe4091) · [compare v1.19.0...v1.19.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.19.0...v1.19.1)
 
@@ -15658,11 +13053,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 307 releases ([`cfe6b5b`](https://github.com/JLRoper/agent-worktree-gui/commit/cfe6b5b80a0f943b70fa7cc8378eaa4c0fafd239))
 - docs: name the shas main carries in the 1.19.0 section ([`ecaff9e`](https://github.com/JLRoper/agent-worktree-gui/commit/ecaff9e03aceb41d33a469bfce307758b57f3d3f))
 
-### Other
-
-- chore: 1.19.1 — the version this landing carries ([`5de8a5a`](https://github.com/JLRoper/agent-worktree-gui/commit/5de8a5a05b9e73788f637fac2ca6a81f67fe4091))
-
-## v1.19.0 — 2026-11-05 · 6 commits
+## v1.19.0 — 2026-11-05 · 5 commits
 
 [`59ca5d3`](https://github.com/JLRoper/agent-worktree-gui/commit/59ca5d3b8d98dcd6d7f5ff47bb5f8c1366cd19e4) · [compare v1.18.3...v1.19.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.18.3...v1.19.0)
 
@@ -15677,11 +13068,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: a parked question is asked again an hour later, on one entry ([`8ca4a2e`](https://github.com/JLRoper/agent-worktree-gui/commit/8ca4a2e0a3773f9eee8fe621df7680e043a21902))
 - docs: the clarify route is proved on this box, and a question is asked again hourly ([`9e55b0c`](https://github.com/JLRoper/agent-worktree-gui/commit/9e55b0c9eb1edea1ba57fd7b44c220dff7e759e6))
 
-### Other
-
-- chore: 1.19.0 — the version this landing carries ([`59ca5d3`](https://github.com/JLRoper/agent-worktree-gui/commit/59ca5d3b8d98dcd6d7f5ff47bb5f8c1366cd19e4))
-
-## v1.18.3 — 2026-11-05 · 4 commits
+## v1.18.3 — 2026-11-05 · 3 commits
 
 [`6b180b2`](https://github.com/JLRoper/agent-worktree-gui/commit/6b180b26ddd83275ed8cfabdb6d2ed524fee4341) · [compare v1.18.2...v1.18.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.18.2...v1.18.3)
 
@@ -15694,11 +13081,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 305 releases ([`bafe473`](https://github.com/JLRoper/agent-worktree-gui/commit/bafe47379b714d3377af2afea7e28fd82a9b8144))
 - docs: render the changelog — 305 releases ([`c6e16cd`](https://github.com/JLRoper/agent-worktree-gui/commit/c6e16cd1d98904235ace4b4a65f780d55badee96))
 
-### Other
-
-- chore: 1.18.3 — the version this landing carries ([`6b180b2`](https://github.com/JLRoper/agent-worktree-gui/commit/6b180b26ddd83275ed8cfabdb6d2ed524fee4341))
-
-## v1.18.2 — 2026-11-05 · 5 commits
+## v1.18.2 — 2026-11-05 · 4 commits
 
 [`af73988`](https://github.com/JLRoper/agent-worktree-gui/commit/af73988f715c657b014628cb39c033fbf6f47135) · [compare v1.18.1...v1.18.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.18.1...v1.18.2)
 
@@ -15709,11 +13092,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the round separates its evidence from the tester's commentary ([`d31831f`](https://github.com/JLRoper/agent-worktree-gui/commit/d31831f2dfc702468f895ba5dbe116d0f9e086ed))
 - docs: the re-run's provenance is the ran window, not the minute it was read ([`ff6eff8`](https://github.com/JLRoper/agent-worktree-gui/commit/ff6eff885140a7f88b259be6e8e1d451ae8449ce))
 
-### Other
-
-- chore: 1.18.2 — the version this landing carries ([`af73988`](https://github.com/JLRoper/agent-worktree-gui/commit/af73988f715c657b014628cb39c033fbf6f47135))
-
-## v1.18.1 — 2026-11-05 · 3 commits
+## v1.18.1 — 2026-11-05 · 2 commits
 
 [`32b4ae7`](https://github.com/JLRoper/agent-worktree-gui/commit/32b4ae72b0dce2244aacfc28632557cb86a00699) · [compare v1.18.0...v1.18.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.18.0...v1.18.1)
 
@@ -15722,11 +13101,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the changelog names v1.18.0 and the stage-run landing ([`d1f8df0`](https://github.com/JLRoper/agent-worktree-gui/commit/d1f8df0b294e9c88e94b059da10b1e5c94a9cdae))
 - docs: the bridge restart that proved outbound and could not prove inbound ([`fec2d65`](https://github.com/JLRoper/agent-worktree-gui/commit/fec2d65c0479a6294ee6a9d0220c1a65649d7d0d))
 
-### Other
-
-- chore: 1.18.1 — the version this landing carries ([`32b4ae7`](https://github.com/JLRoper/agent-worktree-gui/commit/32b4ae72b0dce2244aacfc28632557cb86a00699))
-
-## v1.18.0 — 2026-11-05 · 4 commits
+## v1.18.0 — 2026-11-05 · 3 commits
 
 [`8db9cf6`](https://github.com/JLRoper/agent-worktree-gui/commit/8db9cf609ba960c5cd0a48e604bca76f04a34a1c) · [compare v1.17.3...v1.18.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.17.3...v1.18.0)
 
@@ -15739,11 +13114,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 302 releases ([`7b8c02d`](https://github.com/JLRoper/agent-worktree-gui/commit/7b8c02dc1d2c67922d589f2f8ab90be6c83a9210))
 - docs: render the changelog — 302 releases ([`f7abde0`](https://github.com/JLRoper/agent-worktree-gui/commit/f7abde05d4e2c409fa88b02850b341cb755cc568))
 
-### Other
-
-- chore: 1.18.0 — the version this landing carries ([`8db9cf6`](https://github.com/JLRoper/agent-worktree-gui/commit/8db9cf609ba960c5cd0a48e604bca76f04a34a1c))
-
-## v1.17.3 — 2026-11-05 · 5 commits
+## v1.17.3 — 2026-11-05 · 4 commits
 
 [`2fc3315`](https://github.com/JLRoper/agent-worktree-gui/commit/2fc33152ec09acf8f9845e5780e978f697908b27) · [compare v1.17.2...v1.17.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.17.2...v1.17.3)
 
@@ -15757,11 +13128,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 301 releases ([`bee96fa`](https://github.com/JLRoper/agent-worktree-gui/commit/bee96fa16347829e909438dbd8cbe4fa94c9846d))
 - docs: the origin-main screenshot, and where it came from ([`23939ce`](https://github.com/JLRoper/agent-worktree-gui/commit/23939cec3dcd04c200e2090b70ccfc35e825ef16))
 
-### Other
-
-- chore: 1.17.3 — the version this landing carries ([`2fc3315`](https://github.com/JLRoper/agent-worktree-gui/commit/2fc33152ec09acf8f9845e5780e978f697908b27))
-
-## v1.17.2 — 2026-11-05 · 4 commits
+## v1.17.2 — 2026-11-05 · 3 commits
 
 [`75dc3a8`](https://github.com/JLRoper/agent-worktree-gui/commit/75dc3a8e659b523af5215733a62b66a7cb8e5332) · [compare v1.17.1...v1.17.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.17.1...v1.17.2)
 
@@ -15771,11 +13138,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog's missing v1.17.1 section ([`f30f6d2`](https://github.com/JLRoper/agent-worktree-gui/commit/f30f6d226aff9c13f86bef637de10237078218af))
 - docs: the changelog lands with the bump, not after the merge ([`bb90adb`](https://github.com/JLRoper/agent-worktree-gui/commit/bb90adb32c6b74ef512156251df2c0fd7fc33d77))
 
-### Other
-
-- chore: 1.17.2 — the version this landing carries ([`75dc3a8`](https://github.com/JLRoper/agent-worktree-gui/commit/75dc3a8e659b523af5215733a62b66a7cb8e5332))
-
-## v1.17.1 — 2026-11-05 · 6 commits
+## v1.17.1 — 2026-11-05 · 5 commits
 
 [`548b5f0`](https://github.com/JLRoper/agent-worktree-gui/commit/548b5f0875c269ebbf24026873d52ca3bfe35190) · [compare v1.17.0...v1.17.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.17.0...v1.17.1)
 
@@ -15790,11 +13153,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog's missing v1.17.0 section ([`82b4d0f`](https://github.com/JLRoper/agent-worktree-gui/commit/82b4d0fa0f461397cc9b57c24415c610fdec0169))
 - docs: the 200 handler's answer, measured on the live store ([`d24983a`](https://github.com/JLRoper/agent-worktree-gui/commit/d24983a3e8d66470af7baa417eb8e64138639668))
 
-### Other
-
-- chore: 1.17.1 — the version this landing carries ([`548b5f0`](https://github.com/JLRoper/agent-worktree-gui/commit/548b5f0875c269ebbf24026873d52ca3bfe35190))
-
-## v1.17.0 — 2026-11-05 · 3 commits
+## v1.17.0 — 2026-11-05 · 2 commits
 
 [`77b0c15`](https://github.com/JLRoper/agent-worktree-gui/commit/77b0c15cbdbe86ba80846f8b1e0f49372d8320e3) · [compare v1.16.2...v1.17.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.16.2...v1.17.0)
 
@@ -15806,11 +13165,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the changelog names v1.16.2, and v1.16.0 names the shas main carries ([`a108774`](https://github.com/JLRoper/agent-worktree-gui/commit/a10877426ac9487bab72aee45aa3fad4fe9f78a9))
 
-### Other
-
-- chore: 1.17.0 — the version this landing carries ([`77b0c15`](https://github.com/JLRoper/agent-worktree-gui/commit/77b0c15cbdbe86ba80846f8b1e0f49372d8320e3))
-
-## v1.16.2 — 2026-11-05 · 9 commits
+## v1.16.2 — 2026-11-05 · 8 commits
 
 [`e33ec71`](https://github.com/JLRoper/agent-worktree-gui/commit/e33ec71fc83e2251d6efebbea87942c2a057aae0) · [compare v1.16.0...v1.16.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.16.0...v1.16.2)
 
@@ -15828,11 +13183,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the changelog catches up again ([`5388de9`](https://github.com/JLRoper/agent-worktree-gui/commit/5388de9d3111e755a63cf9cc5f99a6e37b23b23c))
 - docs: the DELIVERABLES popup's Open, judged by the live store ([`1ce1d7d`](https://github.com/JLRoper/agent-worktree-gui/commit/1ce1d7ddd014fe540ea51194568e50ad4a657ee5))
 
-### Other
-
-- chore: 1.16.2 — the version this landing carries ([`e33ec71`](https://github.com/JLRoper/agent-worktree-gui/commit/e33ec71fc83e2251d6efebbea87942c2a057aae0))
-
-## v1.16.0 — 2026-11-05 · 3 commits
+## v1.16.0 — 2026-11-05 · 2 commits
 
 [`3072db9`](https://github.com/JLRoper/agent-worktree-gui/commit/3072db93572abbedb61d71083700b10998b3a7b9) · [compare v1.15.3...v1.16.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.15.3...v1.16.0)
 
@@ -15844,11 +13195,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the Assistant Director's proof — the running panel, the tab and the suite ([`957c11a`](https://github.com/JLRoper/agent-worktree-gui/commit/957c11a2c638474b267e16cbebede295d7a5d5e3))
 
-### Other
-
-- chore: 1.16.0 — the version this landing carries ([`3072db9`](https://github.com/JLRoper/agent-worktree-gui/commit/3072db93572abbedb61d71083700b10998b3a7b9))
-
-## v1.15.3 — 2026-11-05 · 2 commits
+## v1.15.3 — 2026-11-05 · 1 commit
 
 [`55f4f91`](https://github.com/JLRoper/agent-worktree-gui/commit/55f4f91c2c5f5590b19c6aafbfba8f4af70acc51) · [compare v1.15.2...v1.15.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.15.2...v1.15.3)
 
@@ -15856,11 +13203,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: one folder spelled with doubled slashes is still one root ([`06f8695`](https://github.com/JLRoper/agent-worktree-gui/commit/06f8695f9fcf325a3fbf2cd76b0b5e870b653536))
 
-### Other
-
-- chore: 1.15.3 — the version this landing carries ([`55f4f91`](https://github.com/JLRoper/agent-worktree-gui/commit/55f4f91c2c5f5590b19c6aafbfba8f4af70acc51))
-
-## v1.15.2 — 2026-11-05 · 4 commits
+## v1.15.2 — 2026-11-05 · 3 commits
 
 [`659d73e`](https://github.com/JLRoper/agent-worktree-gui/commit/659d73eb4e90451c160efef702dd963c708c8207) · [compare v1.15.1...v1.15.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.15.1...v1.15.2)
 
@@ -15875,19 +13218,14 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - chore: the new copy stays relative, and out of the collapse normaliser's slice ([`e76b4dc`](https://github.com/JLRoper/agent-worktree-gui/commit/e76b4dcb1289717911557cd3648651f27e68c6ef))
-- chore: 1.15.2 — the version this landing carries ([`659d73e`](https://github.com/JLRoper/agent-worktree-gui/commit/659d73eb4e90451c160efef702dd963c708c8207))
 
-## v1.15.1 — 2026-11-05 · 2 commits
+## v1.15.1 — 2026-11-05 · 1 commit
 
 [`bf39bb9`](https://github.com/JLRoper/agent-worktree-gui/commit/bf39bb98b22cf072948f69c2ca14bb3f24635510) · [compare v1.15.0...v1.15.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.15.0...v1.15.1)
 
 ### Docs & tests
 
 - docs: design the stage run, the tree a loop-back reuses, and the park's record ([`f02c18c`](https://github.com/JLRoper/agent-worktree-gui/commit/f02c18c7be7ea509fa755a879d73da70a9e3adb5))
-
-### Other
-
-- chore: 1.15.1 — the version this landing carries ([`bf39bb9`](https://github.com/JLRoper/agent-worktree-gui/commit/bf39bb98b22cf072948f69c2ca14bb3f24635510))
 
 ## v1.15.0 — 2026-11-05 · 1 commit
 
@@ -15897,7 +13235,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: the map draws a document it did not build, and names its source ([`3295fce`](https://github.com/JLRoper/agent-worktree-gui/commit/3295fcea374bbe0147d05cb6460f866d86cee1d2))
 
-## v1.13.1 — 2026-11-05 · 4 commits
+## v1.13.1 — 2026-11-05 · 3 commits
 
 [`7a47b93`](https://github.com/JLRoper/agent-worktree-gui/commit/7a47b93e45faaf7e9fe25821a5f92647f2dbf7c3) · [compare v1.13.0...v1.13.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.13.0...v1.13.1)
 
@@ -15909,10 +13247,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: the map's book layout is proved to fit, not only to draw ([`2b5e4e1`](https://github.com/JLRoper/agent-worktree-gui/commit/2b5e4e170f86d821c0f46ad7d39e9ec9fbfbced8))
 - docs: the retirement — 93 trees retired and 14 kept by name ([`5b96f9a`](https://github.com/JLRoper/agent-worktree-gui/commit/5b96f9a53accf27831eb7d85ab5f1ad83cd41289))
-
-### Other
-
-- chore: 1.13.1 — the version this landing carries ([`7a47b93`](https://github.com/JLRoper/agent-worktree-gui/commit/7a47b93e45faaf7e9fe25821a5f92647f2dbf7c3))
 
 ## v1.13.0 — 2026-11-05 · 2 commits
 
@@ -15926,7 +13260,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.13.0 — the version this landing carries ([`d1489ca`](https://github.com/JLRoper/agent-worktree-gui/commit/d1489cab95424ce5f8cebab51ee25d802a840555))
 
-## v1.12.10 — 2026-11-05 · 2 commits
+## v1.12.10 — 2026-11-05 · 1 commit
 
 [`c128747`](https://github.com/JLRoper/agent-worktree-gui/commit/c12874762f4a6f8104597b3c5771a00666058199) · [compare v1.12.9...v1.12.10](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.9...v1.12.10)
 
@@ -15934,11 +13268,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: the Bridge tab shows connection, messages, policy and alerts ([`892ba2c`](https://github.com/JLRoper/agent-worktree-gui/commit/892ba2c3bc20c73d307485edfa25ef145ea96f22))
 
-### Other
-
-- chore: 1.12.10 — the version this landing carries ([`c128747`](https://github.com/JLRoper/agent-worktree-gui/commit/c12874762f4a6f8104597b3c5771a00666058199))
-
-## v1.12.9 — 2026-11-04 · 3 commits
+## v1.12.9 — 2026-11-04 · 2 commits
 
 [`ea7dc4d`](https://github.com/JLRoper/agent-worktree-gui/commit/ea7dc4df98591ae20ea617dab03fbf9e4a29a318) · [compare v1.12.8...v1.12.9](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.8...v1.12.9)
 
@@ -15947,27 +13277,21 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the capture that decided the reset's fallback naming path ([`f280133`](https://github.com/JLRoper/agent-worktree-gui/commit/f280133a24bf646b173f8d579f6034443c31af3c))
 - docs: the report names the shas origin/main carries, not the branch's ([`96172cd`](https://github.com/JLRoper/agent-worktree-gui/commit/96172cd0b508a3d67e8eaa74eaa33fc946f76d4f))
 
-### Other
-
-- chore: 1.12.9 — the version this landing carries ([`ea7dc4d`](https://github.com/JLRoper/agent-worktree-gui/commit/ea7dc4df98591ae20ea617dab03fbf9e4a29a318))
-
-## v1.12.8 — 2026-11-04 · 2 commits
+## v1.12.8 — 2026-11-04 · 1 commit
 
 [`4534179`](https://github.com/JLRoper/agent-worktree-gui/commit/4534179eafae9616839f600a4e09a1a0450379b2) · [compare v1.12.7...v1.12.8](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.7...v1.12.8)
 
 ### Other
 
 - The reset names an admission by the store's request id, verified against a GET ([`88f4d42`](https://github.com/JLRoper/agent-worktree-gui/commit/88f4d42e2865699bbc496247012cdab3f30d7049))
-- chore: 1.12.8 — the version this landing carries ([`4534179`](https://github.com/JLRoper/agent-worktree-gui/commit/4534179eafae9616839f600a4e09a1a0450379b2))
 
-## v1.12.7 — 2026-11-04 · 2 commits
+## v1.12.7 — 2026-11-04 · 1 commit
 
 [`06a083d`](https://github.com/JLRoper/agent-worktree-gui/commit/06a083db051c872bc85c0507cb5ae37d30d3e25c) · [compare v1.12.6...v1.12.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.6...v1.12.7)
 
 ### Other
 
 - Kind chips narrow the DELIVERABLES list beside its search box ([`28783fb`](https://github.com/JLRoper/agent-worktree-gui/commit/28783fb3ae641e5b86e4123863300c3a5a88caf0))
-- chore: 1.12.7 — the version this landing carries ([`06a083d`](https://github.com/JLRoper/agent-worktree-gui/commit/06a083db051c872bc85c0507cb5ae37d30d3e25c))
 
 ## v1.12.6 — 2026-11-04 · 2 commits
 
@@ -15981,7 +13305,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: five free renderers measured, two demos, and mermaid recommended ([`f9ce450`](https://github.com/JLRoper/agent-worktree-gui/commit/f9ce45013dc9a36b2a22e490d4436a1b39746a91))
 
-## v1.12.5 — 2026-11-04 · 2 commits
+## v1.12.5 — 2026-11-04 · 1 commit
 
 [`c325f7d`](https://github.com/JLRoper/agent-worktree-gui/commit/c325f7d67b2e749e43abcabfee6c566c95b3d973) · [compare v1.12.4...v1.12.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.4...v1.12.5)
 
@@ -15989,11 +13313,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the audit's ledger row is not a byte count ([`e068c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/e068c5b95104198a0bfcdccec6c5bf2f066c25b0))
 
-### Other
-
-- chore: 1.12.5 — the version this landing carries ([`c325f7d`](https://github.com/JLRoper/agent-worktree-gui/commit/c325f7d67b2e749e43abcabfee6c566c95b3d973))
-
-## v1.12.4 — 2026-11-04 · 5 commits
+## v1.12.4 — 2026-11-04 · 4 commits
 
 [`cfdb75b`](https://github.com/JLRoper/agent-worktree-gui/commit/cfdb75b8ba8bf37c6a161fd664fe8d80a8a7acd7) · [compare v1.12.3...v1.12.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.3...v1.12.4)
 
@@ -16004,11 +13324,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the worktree audit — 103 trees judged by content, six worth recovering ([`5e84586`](https://github.com/JLRoper/agent-worktree-gui/commit/5e84586fa61abcf5ca64e3b186399b0f25d4d179))
 - docs: the pipeline flow read at four lengths, with the capture that measures it ([`034334a`](https://github.com/JLRoper/agent-worktree-gui/commit/034334abda4f1d1724c599370c98c1014e871cd3))
 
-### Other
-
-- chore: 1.12.4 — the version this landing carries ([`cfdb75b`](https://github.com/JLRoper/agent-worktree-gui/commit/cfdb75b8ba8bf37c6a161fd664fe8d80a8a7acd7))
-
-## v1.12.3 — 2026-11-04 · 3 commits
+## v1.12.3 — 2026-11-04 · 2 commits
 
 [`dc16bcc`](https://github.com/JLRoper/agent-worktree-gui/commit/dc16bccab190f16da02ac37e46a43f730b87c0c1) · [compare v1.12.2...v1.12.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.2...v1.12.3)
 
@@ -16019,19 +13335,14 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Render the changelog for v1.12.0, v1.12.1 and v1.12.2 ([`d882d0c`](https://github.com/JLRoper/agent-worktree-gui/commit/d882d0c9d80d28f454048ae8d58bc5cef9dd1667))
-- chore: 1.12.3 — the version this landing carries ([`dc16bcc`](https://github.com/JLRoper/agent-worktree-gui/commit/dc16bccab190f16da02ac37e46a43f730b87c0c1))
 
-## v1.12.2 — 2026-11-04 · 2 commits
+## v1.12.2 — 2026-11-04 · 1 commit
 
 [`4651ace`](https://github.com/JLRoper/agent-worktree-gui/commit/4651ace711ccdf0db534aa345cfd55ba3f58faa7) · [compare v1.12.1...v1.12.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.12.1...v1.12.2)
 
 ### Added
 
 - feat: the assistant reset's control — a dry run, then the five states ([`938649b`](https://github.com/JLRoper/agent-worktree-gui/commit/938649bc520a61fce0fb4556081466d1f96f57e5))
-
-### Other
-
-- chore: 1.12.2 — the version this landing carries ([`4651ace`](https://github.com/JLRoper/agent-worktree-gui/commit/4651ace711ccdf0db534aa345cfd55ba3f58faa7))
 
 ## v1.12.1 — 2026-11-04 · 1 commit
 
@@ -16041,7 +13352,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - refactor: the Matrix bridge moves into the repo as a module ([`79e735b`](https://github.com/JLRoper/agent-worktree-gui/commit/79e735b990284b37ce8b7d770b065e7a432e77a8))
 
-## v1.12.0 — 2026-11-04 · 3 commits
+## v1.12.0 — 2026-11-04 · 2 commits
 
 [`07b8358`](https://github.com/JLRoper/agent-worktree-gui/commit/07b8358525a1faa62206a5efd3040649034df8a9) · [compare v1.11.3...v1.12.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.11.3...v1.12.0)
 
@@ -16053,11 +13364,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: the reset's dry run, both refusals and the fresh-GET resolve body ([`2bfa22b`](https://github.com/JLRoper/agent-worktree-gui/commit/2bfa22b55281830ff9bebbf781aaa4734c16a810))
 
-### Other
-
-- chore: 1.12.0 — the version this landing carries ([`07b8358`](https://github.com/JLRoper/agent-worktree-gui/commit/07b8358525a1faa62206a5efd3040649034df8a9))
-
-## v1.11.3 — 2026-11-04 · 2 commits
+## v1.11.3 — 2026-11-04 · 1 commit
 
 [`23ba6d1`](https://github.com/JLRoper/agent-worktree-gui/commit/23ba6d1259a4387ca2cfd9a10ccb0174e4575b97) · [compare v1.11.2...v1.11.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.11.2...v1.11.3)
 
@@ -16065,11 +13372,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the assistant reset — clears, keeps, API, placement, failure modes ([`89c6fa6`](https://github.com/JLRoper/agent-worktree-gui/commit/89c6fa6ad1ad96145f83c572244206847206430f))
 
-### Other
-
-- chore: 1.11.3 — the version this landing carries ([`23ba6d1`](https://github.com/JLRoper/agent-worktree-gui/commit/23ba6d1259a4387ca2cfd9a10ccb0174e4575b97))
-
-## v1.11.2 — 2026-11-04 · 2 commits
+## v1.11.2 — 2026-11-04 · 1 commit
 
 [`7679eca`](https://github.com/JLRoper/agent-worktree-gui/commit/7679eca730b2f612cee5b468633785eee69ba27c) · [compare v1.11.1...v1.11.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.11.1...v1.11.2)
 
@@ -16077,11 +13380,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: correct the fence note's section references ([`9103880`](https://github.com/JLRoper/agent-worktree-gui/commit/9103880f96def9c3445b20879f2be9723e170a5a))
 
-### Other
-
-- chore: 1.11.2 — the version this landing carries ([`7679eca`](https://github.com/JLRoper/agent-worktree-gui/commit/7679eca730b2f612cee5b468633785eee69ba27c))
-
-## v1.11.1 — 2026-11-04 · 3 commits
+## v1.11.1 — 2026-11-04 · 2 commits
 
 [`6353569`](https://github.com/JLRoper/agent-worktree-gui/commit/6353569a65d059f843f6ba2bc36c51bc8b1fe918) · [compare v1.11.0...v1.11.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.11.0...v1.11.1)
 
@@ -16090,11 +13389,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 276 releases ([`c341613`](https://github.com/JLRoper/agent-worktree-gui/commit/c3416136e9b4d4b61726e1d8cdbe01cb8636f0f7))
 - docs: the session fence — the unknown status, the id map, the revived mismatch ([`67d3f8f`](https://github.com/JLRoper/agent-worktree-gui/commit/67d3f8f37b5711a72c421bf85fa32d43e6d19bae))
 
-### Other
-
-- chore: 1.11.1 — the version this landing carries ([`6353569`](https://github.com/JLRoper/agent-worktree-gui/commit/6353569a65d059f843f6ba2bc36c51bc8b1fe918))
-
-## v1.11.0 — 2026-11-04 · 4 commits
+## v1.11.0 — 2026-11-04 · 3 commits
 
 [`70dce67`](https://github.com/JLRoper/agent-worktree-gui/commit/70dce67885aa43a7b22702a269f2b5d8b6005db2) · [compare v1.10.0...v1.11.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.10.0...v1.11.0)
 
@@ -16110,11 +13405,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 275 releases ([`f19b615`](https://github.com/JLRoper/agent-worktree-gui/commit/f19b615a2d6ef6a9dba7374388b1cca8db26b833))
 
-### Other
-
-- chore: 1.11.0 — the version this landing carries ([`70dce67`](https://github.com/JLRoper/agent-worktree-gui/commit/70dce67885aa43a7b22702a269f2b5d8b6005db2))
-
-## v1.10.0 — 2026-11-04 · 4 commits
+## v1.10.0 — 2026-11-04 · 3 commits
 
 [`9e145f2`](https://github.com/JLRoper/agent-worktree-gui/commit/9e145f2114b816c165fc670a65ae0358a8dab56c) · [compare v1.9.1...v1.10.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.9.1...v1.10.0)
 
@@ -16127,11 +13418,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the last two console slices read the page's two scripts ([`019ee58`](https://github.com/JLRoper/agent-worktree-gui/commit/019ee583c50b9105c4ebacc658cdfb7864764cc4))
 - docs: render the changelog's v1.9.1 section ([`6891028`](https://github.com/JLRoper/agent-worktree-gui/commit/68910281defb76b761398d06559514f52801d875))
 
-### Other
-
-- chore: 1.10.0 — the version this landing carries ([`9e145f2`](https://github.com/JLRoper/agent-worktree-gui/commit/9e145f2114b816c165fc670a65ae0358a8dab56c))
-
-## v1.9.1 — 2026-11-04 · 3 commits
+## v1.9.1 — 2026-11-04 · 2 commits
 
 [`6fc78bf`](https://github.com/JLRoper/agent-worktree-gui/commit/6fc78bf245ddf8f7ea03c782f8795fc07583365a) · [compare v1.9.0...v1.9.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.9.0...v1.9.1)
 
@@ -16143,20 +13430,15 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog's missing v1.8.7 and v1.9.0 sections ([`c2a3d5b`](https://github.com/JLRoper/agent-worktree-gui/commit/c2a3d5b2a6e86303a7aae1dd711e79bb900763bf))
 
-### Other
-
-- chore: 1.9.1 — the version this landing carries ([`6fc78bf`](https://github.com/JLRoper/agent-worktree-gui/commit/6fc78bf245ddf8f7ea03c782f8795fc07583365a))
-
-## v1.9.0 — 2026-11-04 · 2 commits
+## v1.9.0 — 2026-11-04 · 1 commit
 
 [`1c9eb24`](https://github.com/JLRoper/agent-worktree-gui/commit/1c9eb2469180266c842fc13416179b964a3e028f) · [compare v1.8.7...v1.9.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.8.7...v1.9.0)
 
 ### Other
 
 - Refuse a commit that names a folder on the machine that wrote it ([`f30638f`](https://github.com/JLRoper/agent-worktree-gui/commit/f30638f9ad06895505a64a5c4a8ac2c5f21ceddc))
-- chore: 1.9.0 — the version this landing carries ([`1c9eb24`](https://github.com/JLRoper/agent-worktree-gui/commit/1c9eb2469180266c842fc13416179b964a3e028f))
 
-## v1.8.7 — 2026-11-04 · 3 commits
+## v1.8.7 — 2026-11-04 · 2 commits
 
 [`ae32ae5`](https://github.com/JLRoper/agent-worktree-gui/commit/ae32ae56d08a04856cf3951e8e57ae6758115a66) · [compare v1.8.6...v1.8.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.8.6...v1.8.7)
 
@@ -16167,10 +13449,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Docs & tests
 
 - docs: render the changelog's missing v1.8.6 section ([`7c7eb23`](https://github.com/JLRoper/agent-worktree-gui/commit/7c7eb238d734f7e9b7239a1254a7ec7d98b7941a))
-
-### Other
-
-- chore: 1.8.7 — the version this landing carries ([`ae32ae5`](https://github.com/JLRoper/agent-worktree-gui/commit/ae32ae56d08a04856cf3951e8e57ae6758115a66))
 
 ## v1.8.6 — 2026-11-04 · 5 commits
 
@@ -16190,7 +13468,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - chore: 1.8.6 — the version this branch lands on ([`49b1176`](https://github.com/JLRoper/agent-worktree-gui/commit/49b117610258c33c6ed8e67c3b9e7fcae3efc1f5))
 
-## v1.8.5 — 2026-11-04 · 2 commits
+## v1.8.5 — 2026-11-04 · 1 commit
 
 [`3569b94`](https://github.com/JLRoper/agent-worktree-gui/commit/3569b9448af77fdaa56946d9cb9e5a3e39fc61e9) · [compare v1.8.4...v1.8.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.8.4...v1.8.5)
 
@@ -16198,11 +13476,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 269 releases ([`4f6c6c3`](https://github.com/JLRoper/agent-worktree-gui/commit/4f6c6c36ccce8ed804a2f9a912e21d900ed6c6eb))
 
-### Other
-
-- chore: 1.8.5 — the version this landing carries ([`3569b94`](https://github.com/JLRoper/agent-worktree-gui/commit/3569b9448af77fdaa56946d9cb9e5a3e39fc61e9))
-
-## v1.8.4 — 2026-11-04 · 2 commits
+## v1.8.4 — 2026-11-04 · 1 commit
 
 [`fb8b63a`](https://github.com/JLRoper/agent-worktree-gui/commit/fb8b63a80170239254aac45c036963856b8b144b) · [compare v1.8.2...v1.8.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.8.2...v1.8.4)
 
@@ -16210,11 +13484,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: the usability ledger names its tree relatively, not by one machine's path ([`7c17048`](https://github.com/JLRoper/agent-worktree-gui/commit/7c170485c1c9a67d74d1016bf5a177a33e608b5e))
 
-### Other
-
-- chore: 1.8.4 — the version this landing carries ([`fb8b63a`](https://github.com/JLRoper/agent-worktree-gui/commit/fb8b63a80170239254aac45c036963856b8b144b))
-
-## v1.8.2 — 2026-11-04 · 2 commits
+## v1.8.2 — 2026-11-04 · 1 commit
 
 [`45e2bf0`](https://github.com/JLRoper/agent-worktree-gui/commit/45e2bf082de93bfd5fd7cc0977e09c0eae672720) · [compare v1.8.1...v1.8.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.8.1...v1.8.2)
 
@@ -16222,11 +13492,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: restore the changelog's 1,477 links, lost by a render with no GitHub remote ([`9f16745`](https://github.com/JLRoper/agent-worktree-gui/commit/9f16745adc5d509164ac3c71f98d3c0f8b91c9e1))
 
-### Other
-
-- chore: 1.8.2 — the version this landing carries ([`45e2bf0`](https://github.com/JLRoper/agent-worktree-gui/commit/45e2bf082de93bfd5fd7cc0977e09c0eae672720))
-
-## v1.8.1 — 2026-11-04 · 3 commits
+## v1.8.1 — 2026-11-04 · 2 commits
 
 [`f3c9c81`](https://github.com/JLRoper/agent-worktree-gui/commit/f3c9c81eec9332af9a99e005bc8af8b0a5ff6b20) · [compare v1.8.0...v1.8.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.8.0...v1.8.1)
 
@@ -16238,11 +13504,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 266 releases ([`cb5f505`](https://github.com/JLRoper/agent-worktree-gui/commit/cb5f505bd9ebdb55784782b50b7fd9fb1ce42ed1))
 
-### Other
-
-- chore: 1.8.1 — the version this landing carries ([`f3c9c81`](https://github.com/JLRoper/agent-worktree-gui/commit/f3c9c81eec9332af9a99e005bc8af8b0a5ff6b20))
-
-## v1.8.0 — 2026-11-04 · 3 commits
+## v1.8.0 — 2026-11-04 · 2 commits
 
 [`2704ce3`](https://github.com/JLRoper/agent-worktree-gui/commit/2704ce37753d2fae836e14f09bd6ae004deec878) · [compare v1.7.3...v1.8.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.7.3...v1.8.0)
 
@@ -16254,11 +13516,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the picker's three constraints, proved with the sandbox shots ([`80f3cf1`](https://github.com/JLRoper/agent-worktree-gui/commit/80f3cf1850d50dc26b9781dd388dfbb6027ae3d5))
 
-### Other
-
-- chore: 1.8.0 — the version this landing carries ([`2704ce3`](https://github.com/JLRoper/agent-worktree-gui/commit/2704ce37753d2fae836e14f09bd6ae004deec878))
-
-## v1.7.3 — 2026-11-04 · 2 commits
+## v1.7.3 — 2026-11-04 · 1 commit
 
 [`90004ad`](https://github.com/JLRoper/agent-worktree-gui/commit/90004addb8557b01e8fccfb61c7a95e9f966336b) · [compare v1.7.2...v1.7.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.7.2...v1.7.3)
 
@@ -16266,21 +13524,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 264 releases ([`896e78d`](https://github.com/JLRoper/agent-worktree-gui/commit/896e78dc01e78585d5c5c38924ca762113920380))
 
-### Other
-
-- chore: 1.7.3 — the version this landing carries ([`90004ad`](https://github.com/JLRoper/agent-worktree-gui/commit/90004addb8557b01e8fccfb61c7a95e9f966336b))
-
-## v1.7.2 — 2026-11-04 · 2 commits
+## v1.7.2 — 2026-11-04 · 1 commit
 
 [`fd39414`](https://github.com/JLRoper/agent-worktree-gui/commit/fd394140fdc917375ea99c3fc7fb3f149c6034e7) · [compare v1.7.1...v1.7.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.7.1...v1.7.2)
 
 ### Fixed
 
 - fix: a junctioned node_modules is unlinked before any worktree removal ([`a31d45f`](https://github.com/JLRoper/agent-worktree-gui/commit/a31d45fbc0ac0ff3f5298ae362d21834b44b063a))
-
-### Other
-
-- chore: 1.7.2 — the version this landing carries ([`fd39414`](https://github.com/JLRoper/agent-worktree-gui/commit/fd394140fdc917375ea99c3fc7fb3f149c6034e7))
 
 ## v1.7.1 — 2026-11-04 · 1 commit
 
@@ -16290,7 +13540,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: order the split into ten landable stages (#373) ([`81ad614`](https://github.com/JLRoper/agent-worktree-gui/commit/81ad61457751a849c86378dcdf4609ce7af61644))
 
-## v1.7.0 — 2026-11-04 · 4 commits
+## v1.7.0 — 2026-11-04 · 3 commits
 
 [`6a3de29`](https://github.com/JLRoper/agent-worktree-gui/commit/6a3de29353607264c7fb41f95c8f75bd2e068659) · [compare v1.6.1...v1.7.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.6.1...v1.7.0)
 
@@ -16303,11 +13553,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the changelog — 261 releases ([`35230cc`](https://github.com/JLRoper/agent-worktree-gui/commit/35230cce9291039e99dae0df612bb0048929aba3))
 - docs: render the changelog — 261 releases ([`977635a`](https://github.com/JLRoper/agent-worktree-gui/commit/977635a60671b141e528f6de47b4c8eb0088631f))
 
-### Other
-
-- chore: 1.7.0 — the version this landing carries ([`6a3de29`](https://github.com/JLRoper/agent-worktree-gui/commit/6a3de29353607264c7fb41f95c8f75bd2e068659))
-
-## v1.6.1 — 2026-11-04 · 3 commits
+## v1.6.1 — 2026-11-04 · 2 commits
 
 [`0507237`](https://github.com/JLRoper/agent-worktree-gui/commit/0507237f79e7c2bf74aa819ce1a5d9f1bda166d7) · [compare v1.6.0...v1.6.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.6.0...v1.6.1)
 
@@ -16319,11 +13565,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog — 260 releases ([`f0b52a3`](https://github.com/JLRoper/agent-worktree-gui/commit/f0b52a3ba02ec4f717e2f1eb618dc745ee793979))
 
-### Other
-
-- chore: 1.6.1 — the version this landing carries ([`0507237`](https://github.com/JLRoper/agent-worktree-gui/commit/0507237f79e7c2bf74aa819ce1a5d9f1bda166d7))
-
-## v1.6.0 — 2026-11-04 · 5 commits
+## v1.6.0 — 2026-11-04 · 4 commits
 
 [`eec5251`](https://github.com/JLRoper/agent-worktree-gui/commit/eec525149a485597863c5f8025574edd94ec75d0) · [compare v1.5.7...v1.6.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.5.7...v1.6.0)
 
@@ -16340,10 +13582,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the landing's render, proven at 250 releases on main's own tip ([`cf922f4`](https://github.com/JLRoper/agent-worktree-gui/commit/cf922f4615a571e714bf0ab3440afa20294e7fd4))
 
-### Other
-
-- chore: 1.6.0 — the version this landing carries ([`eec5251`](https://github.com/JLRoper/agent-worktree-gui/commit/eec525149a485597863c5f8025574edd94ec75d0))
-
 ## v1.5.7 — 2026-11-04 · 1 commit
 
 [`6be1978`](https://github.com/JLRoper/agent-worktree-gui/commit/6be197804cdd7d4a9d243d3c652ff1019cce3ebe) · [compare v1.5.6...v1.5.7](https://github.com/JLRoper/agent-worktree-gui/compare/v1.5.6...v1.5.7)
@@ -16352,7 +13590,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: tag the commit that declared the version, never the ref's tip (#368) ([`6be1978`](https://github.com/JLRoper/agent-worktree-gui/commit/6be197804cdd7d4a9d243d3c652ff1019cce3ebe))
 
-## v1.5.6 — 2026-11-04 · 3 commits
+## v1.5.6 — 2026-11-04 · 2 commits
 
 [`75ec220`](https://github.com/JLRoper/agent-worktree-gui/commit/75ec220506001ff79ad43e33f3ce064f5e9f0d2d) · [compare v1.5.5...v1.5.6](https://github.com/JLRoper/agent-worktree-gui/compare/v1.5.5...v1.5.6)
 
@@ -16361,11 +13599,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the v1.5.5, v1.5.4 and v1.5.2 sections at this tip ([`92d5fcc`](https://github.com/JLRoper/agent-worktree-gui/commit/92d5fcc6e6c7f352262537932f9c605785d40c8a))
 - docs: one entry point for the three split cuts, and the map reconciled ([`16ef146`](https://github.com/JLRoper/agent-worktree-gui/commit/16ef1462fc612a8a7de8f7a0e04d5fdad2d2d2ee))
 
-### Other
-
-- chore: 1.5.6 — the version this landing carries ([`75ec220`](https://github.com/JLRoper/agent-worktree-gui/commit/75ec220506001ff79ad43e33f3ce064f5e9f0d2d))
-
-## v1.5.5 — 2026-11-04 · 2 commits
+## v1.5.5 — 2026-11-04 · 1 commit
 
 [`c7188bf`](https://github.com/JLRoper/agent-worktree-gui/commit/c7188bf20afd8bf7675841e40076794ea1c6bb07) · [compare v1.5.4...v1.5.5](https://github.com/JLRoper/agent-worktree-gui/compare/v1.5.4...v1.5.5)
 
@@ -16373,11 +13607,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the 1.4.2 usability ledger page, salvaged from PR #360 ([`1e8959c`](https://github.com/JLRoper/agent-worktree-gui/commit/1e8959cd21f8b69d5710a2dc4b986c17cb2eea31))
 
-### Other
-
-- chore: 1.5.5 — the version this landing carries ([`c7188bf`](https://github.com/JLRoper/agent-worktree-gui/commit/c7188bf20afd8bf7675841e40076794ea1c6bb07))
-
-## v1.5.4 — 2026-11-04 · 2 commits
+## v1.5.4 — 2026-11-04 · 1 commit
 
 [`c9b8406`](https://github.com/JLRoper/agent-worktree-gui/commit/c9b8406f3f7a60886ec01ff93af5a27b7f522cdf) · [compare v1.5.2...v1.5.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.5.2...v1.5.4)
 
@@ -16385,11 +13615,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the round's report names the version this landing carries ([`8fea13c`](https://github.com/JLRoper/agent-worktree-gui/commit/8fea13c15e133bba8ce6051fb85720b0acbd3dd5))
 
-### Other
-
-- chore: 1.5.4 — the version this landing carries ([`c9b8406`](https://github.com/JLRoper/agent-worktree-gui/commit/c9b8406f3f7a60886ec01ff93af5a27b7f522cdf))
-
-## v1.5.2 — 2026-11-04 · 4 commits
+## v1.5.2 — 2026-11-04 · 3 commits
 
 [`7ffd712`](https://github.com/JLRoper/agent-worktree-gui/commit/7ffd7125126464ae35d7b07b5b4cf05b3e2e876a) · [compare v1.5.0...v1.5.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.5.0...v1.5.2)
 
@@ -16401,7 +13627,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - tools: capture the flow chart and the studio side by side ([`48a9030`](https://github.com/JLRoper/agent-worktree-gui/commit/48a90303ee558ff398547f41226ab6a86d34edd6))
-- chore: 1.5.2 — the version this landing carries ([`7ffd712`](https://github.com/JLRoper/agent-worktree-gui/commit/7ffd7125126464ae35d7b07b5b4cf05b3e2e876a))
 
 ## v1.5.0 — 2026-11-04 · 3 commits
 
@@ -16416,7 +13641,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the v1.4.2 and v1.4.1 sections against the commits the rebase merge carried ([`0972094`](https://github.com/JLRoper/agent-worktree-gui/commit/0972094ce18d23c5c168f0ac764609796ead1fe1))
 - docs: record the #359 landing and what the round's ledger is ([`da49821`](https://github.com/JLRoper/agent-worktree-gui/commit/da4982116195908b141ca68e463fbc4d8bb1a7a5))
 
-## v1.4.2 — 2026-11-04 · 2 commits
+## v1.4.2 — 2026-11-04 · 1 commit
 
 [`1e1c595`](https://github.com/JLRoper/agent-worktree-gui/commit/1e1c595b8ca75d6c039dbc277f309be86b357a5d) · [compare v1.4.1...v1.4.2](https://github.com/JLRoper/agent-worktree-gui/compare/v1.4.1...v1.4.2)
 
@@ -16424,11 +13649,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the pipeline flow, measured as a reader reads it ([`4ebc73c`](https://github.com/JLRoper/agent-worktree-gui/commit/4ebc73c8473d8e50e9879add382aaa4d50661e7c))
 
-### Other
-
-- chore: 1.4.2 — the version this landing carries ([`1e1c595`](https://github.com/JLRoper/agent-worktree-gui/commit/1e1c595b8ca75d6c039dbc277f309be86b357a5d))
-
-## v1.4.1 — 2026-11-04 · 3 commits
+## v1.4.1 — 2026-11-04 · 2 commits
 
 [`6cd6426`](https://github.com/JLRoper/agent-worktree-gui/commit/6cd6426fe534a12e9a77e7e33b5d7c79103337f0) · [compare v1.4.0...v1.4.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.4.0...v1.4.1)
 
@@ -16437,11 +13658,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the v1.4.0 section on main ([`e2358c5`](https://github.com/JLRoper/agent-worktree-gui/commit/e2358c5b28d6eacd163f0af88eed672a46dea0f3))
 - docs: the module map that names a lane for every file ([`29809a8`](https://github.com/JLRoper/agent-worktree-gui/commit/29809a88523f6bcd2f778bf13af6420340bec0e3))
 
-### Other
-
-- chore: 1.4.1 — the version this landing carries ([`6cd6426`](https://github.com/JLRoper/agent-worktree-gui/commit/6cd6426fe534a12e9a77e7e33b5d7c79103337f0))
-
-## v1.4.0 — 2026-11-04 · 5 commits
+## v1.4.0 — 2026-11-04 · 4 commits
 
 [`db8dc06`](https://github.com/JLRoper/agent-worktree-gui/commit/db8dc06328bc95252543e45f30f382e465424c78) · [compare v1.3.0...v1.4.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.3.0...v1.4.0)
 
@@ -16455,10 +13672,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - test: the thirteen-stage case goes green on the fitted drawing, and the count is judged in both states ([`9a521e6`](https://github.com/JLRoper/agent-worktree-gui/commit/9a521e612787e0dd42abb690b37d058e04db8559))
 - docs: the round's report, with the four shots that decided it ([`58ab40a`](https://github.com/JLRoper/agent-worktree-gui/commit/58ab40a5550218552b2de771e58aad01189174b8))
 
-### Other
-
-- chore: 1.4.0 — the version this landing carries ([`db8dc06`](https://github.com/JLRoper/agent-worktree-gui/commit/db8dc06328bc95252543e45f30f382e465424c78))
-
 ## v1.3.0 — 2026-11-04 · 2 commits
 
 [`6ba1e85`](https://github.com/JLRoper/agent-worktree-gui/commit/6ba1e8571a0990a44d3fa414bf438c5595a6f494) · [compare v1.2.0...v1.3.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.2.0...v1.3.0)
@@ -16471,7 +13684,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the v1.2.0 section on main ([`1b8b795`](https://github.com/JLRoper/agent-worktree-gui/commit/1b8b795682253956e029936956e3e63c0b452456))
 
-## v1.2.0 — 2026-11-04 · 6 commits
+## v1.2.0 — 2026-11-04 · 5 commits
 
 [`a843641`](https://github.com/JLRoper/agent-worktree-gui/commit/a8436412c1db0f3017441fe1c3703cd02b19c326) · [compare v1.1.1...v1.2.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.1.1...v1.2.0)
 
@@ -16486,11 +13699,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the v1.1.0 tag moves onto the commit that declares 1.1.0 ([`1a6c0a5`](https://github.com/JLRoper/agent-worktree-gui/commit/1a6c0a5e799d1961e65286115b3be5fac717c798))
 - docs: retire the two orphan tags, and prove the gate green ([`be17bc6`](https://github.com/JLRoper/agent-worktree-gui/commit/be17bc6fcea7c1fa85c3f2a6d62d94bc40b4a55f))
 
-### Other
-
-- chore: 1.2.0 — the version this landing carries ([`a843641`](https://github.com/JLRoper/agent-worktree-gui/commit/a8436412c1db0f3017441fe1c3703cd02b19c326))
-
-## v1.1.1 — 2026-11-04 · 6 commits
+## v1.1.1 — 2026-11-04 · 5 commits
 
 [`5116bd2`](https://github.com/JLRoper/agent-worktree-gui/commit/5116bd20e19b22683b8c9052380ae590559e6225) · [compare v1.1.0...v1.1.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.1.0...v1.1.1)
 
@@ -16504,9 +13713,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - The drawing fills its card, its words clear AA, and nothing hangs past the track ([`a83f05c`](https://github.com/JLRoper/agent-worktree-gui/commit/a83f05c81269c7e8fc90931707c3bf259ee106b3))
 - A press on the flow's backdrop stops at the dialog ([`5afc1fe`](https://github.com/JLRoper/agent-worktree-gui/commit/5afc1fecda5dde8195e0579c80ba4fac882a6e08))
 - The visual layer's round report, with the shots that decided it ([`4e31f79`](https://github.com/JLRoper/agent-worktree-gui/commit/4e31f7919e41264a84072674dce0f2ed93c9c619))
-- chore: 1.1.1 — the version this landing carries ([`5116bd2`](https://github.com/JLRoper/agent-worktree-gui/commit/5116bd20e19b22683b8c9052380ae590559e6225))
 
-## v1.1.0 — 2026-11-04 · 2 commits
+## v1.1.0 — 2026-11-04 · 1 commit
 
 [`d5b35eb`](https://github.com/JLRoper/agent-worktree-gui/commit/d5b35ebdcce609b3dc94064539f3f7d056681313) · [compare v1.0.4...v1.1.0](https://github.com/JLRoper/agent-worktree-gui/compare/v1.0.4...v1.1.0)
 
@@ -16514,20 +13722,15 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: alerts get an owner — stamped at fire time, resolved from the thread, filed under a tab ([`8688a70`](https://github.com/JLRoper/agent-worktree-gui/commit/8688a707dfd4588e9627be28f9f7fae9c941ebe9))
 
-### Other
-
-- chore: 1.1.0 — the version this landing carries ([`d5b35eb`](https://github.com/JLRoper/agent-worktree-gui/commit/d5b35ebdcce609b3dc94064539f3f7d056681313))
-
-## v1.0.4 — 2026-11-04 · 2 commits
+## v1.0.4 — 2026-11-04 · 1 commit
 
 [`4c0a52b`](https://github.com/JLRoper/agent-worktree-gui/commit/4c0a52b34fa2c9b1b8e851794b63f15d0536add4) · [compare v1.0.3...v1.0.4](https://github.com/JLRoper/agent-worktree-gui/compare/v1.0.3...v1.0.4)
 
 ### Other
 
 - Make the drawing and the driver agree about which edge a stage leaves by ([`0ceaa22`](https://github.com/JLRoper/agent-worktree-gui/commit/0ceaa229ea5235a0f61bb3b2305ebd4dd3b7c388))
-- chore: 1.0.4 — the version this landing carries ([`4c0a52b`](https://github.com/JLRoper/agent-worktree-gui/commit/4c0a52b34fa2c9b1b8e851794b63f15d0536add4))
 
-## v1.0.3 — 2026-11-04 · 4 commits
+## v1.0.3 — 2026-11-04 · 3 commits
 
 [`5ea54e9`](https://github.com/JLRoper/agent-worktree-gui/commit/5ea54e9e088bfc349dfba1c513724b0a24d4bf97) · [compare v1.0.1...v1.0.3](https://github.com/JLRoper/agent-worktree-gui/compare/v1.0.1...v1.0.3)
 
@@ -16540,22 +13743,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the 1.0.1 section, cut by this landing ([`0041b45`](https://github.com/JLRoper/agent-worktree-gui/commit/0041b452163d63d4267117e2f6dcce638e88fc34))
 - docs: render the 1.0.1 section against the commits the rebase merge carried ([`6566499`](https://github.com/JLRoper/agent-worktree-gui/commit/656649968f526ce624b877d25793dad80cac53b0))
 
-### Other
-
-- chore: 1.0.3 — the version this landing carries ([`5ea54e9`](https://github.com/JLRoper/agent-worktree-gui/commit/5ea54e9e088bfc349dfba1c513724b0a24d4bf97))
-
-## v1.0.1 — 2026-11-04 · 3 commits
+## v1.0.1 — 2026-11-04 · 1 commit
 
 [`0b0ff0b`](https://github.com/JLRoper/agent-worktree-gui/commit/0b0ff0b3446580dfee06eafdfa3e5c42a41a4c1d) · [compare v1.0.0...v1.0.1](https://github.com/JLRoper/agent-worktree-gui/compare/v1.0.0...v1.0.1)
 
 ### Added
 
 - feat: each assistant owns its rules and its pad, and the message board names whose message is whose ([`3c8e36e`](https://github.com/JLRoper/agent-worktree-gui/commit/3c8e36e1d1932501411550a4d51d26bd2bb7e9ab))
-
-### Other
-
-- wip: per-assistant split in progress (notes file, pad routing, watch owners) ([`5d8e5d5`](https://github.com/JLRoper/agent-worktree-gui/commit/5d8e5d5cb3e1141da852aa7592a2e48c98da0ef8))
-- chore: 1.0.1 — the version this landing carries ([`0b0ff0b`](https://github.com/JLRoper/agent-worktree-gui/commit/0b0ff0b3446580dfee06eafdfa3e5c42a41a4c1d))
 
 ## v1.0.0 — 2026-11-04 · 2 commits
 
@@ -16569,7 +13763,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the 0.115.0 and 0.114.1 sections, both missing at the tip ([`eca3bac`](https://github.com/JLRoper/agent-worktree-gui/commit/eca3bacf225f772160d221b3030a3d715f93eb13))
 
-## v0.115.0 — 2026-11-04 · 4 commits
+## v0.115.0 — 2026-11-04 · 3 commits
 
 [`f108689`](https://github.com/JLRoper/agent-worktree-gui/commit/f108689aa6f7ea3d8ada8b80accf71c0625360de) · [compare v0.114.1...v0.115.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.114.1...v0.115.0)
 
@@ -16582,11 +13776,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the plan names the base it is cut from — 0.114.0, and the flow block's last line ([`fe6613a`](https://github.com/JLRoper/agent-worktree-gui/commit/fe6613a20095a6ba25df78ca9cd594e6a222c8e5))
 - docs: the render landed once and the duplicate closed, re-checked at 0.114.0 ([`49f6e4e`](https://github.com/JLRoper/agent-worktree-gui/commit/49f6e4e42203e57e9f767cad930b9f1d2138b42c))
 
-### Other
-
-- chore: 0.115.0 — the version this landing carries ([`f108689`](https://github.com/JLRoper/agent-worktree-gui/commit/f108689aa6f7ea3d8ada8b80accf71c0625360de))
-
-## v0.114.1 — 2026-11-04 · 3 commits
+## v0.114.1 — 2026-11-04 · 2 commits
 
 [`698743f`](https://github.com/JLRoper/agent-worktree-gui/commit/698743f96fa9cd83a0a533c7e828f8d6e8759e0d) · [compare v0.114.0...v0.114.1](https://github.com/JLRoper/agent-worktree-gui/compare/v0.114.0...v0.114.1)
 
@@ -16594,10 +13784,6 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the 0.114.0 and 0.113.0 sections, the two main had not rendered ([`97e6b86`](https://github.com/JLRoper/agent-worktree-gui/commit/97e6b86f166af7231a46f90b7a336484103a2d27))
 - docs: plan the pipeline flow's integration, in the order the comparables justify ([`3326190`](https://github.com/JLRoper/agent-worktree-gui/commit/3326190f1f3703e66b574040ab64c6041d159717))
-
-### Other
-
-- chore: 0.114.1 — the version this landing carries ([`698743f`](https://github.com/JLRoper/agent-worktree-gui/commit/698743f96fa9cd83a0a533c7e828f8d6e8759e0d))
 
 ## v0.114.0 — 2026-11-03 · 2 commits
 
@@ -16608,7 +13794,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the 0.111.2 and 0.111.3 sections, both missing at once ([`b64d8f0`](https://github.com/JLRoper/agent-worktree-gui/commit/b64d8f0b2f186fdd2a007d24ca1d37c4241daafe))
 - test: both routes into the pipeline flow, judged visible and clean at 1280 and 1821 ([`cad0469`](https://github.com/JLRoper/agent-worktree-gui/commit/cad046900e7cee47060a7c467e72196ed3fb8331))
 
-## v0.113.0 — 2026-11-03 · 3 commits
+## v0.113.0 — 2026-11-03 · 2 commits
 
 [`743789d`](https://github.com/JLRoper/agent-worktree-gui/commit/743789d4c3bff71d5f65c33a4b125a0d41d659a6) · [compare v0.111.3...v0.113.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.111.3...v0.113.0)
 
@@ -16617,11 +13803,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - feat: the Gateway tab starts and stops the Matrix bridge ([`d75488f`](https://github.com/JLRoper/agent-worktree-gui/commit/d75488fcd99f3bb8a741f46de207f703c963fd58))
 - feat: the bridge starts with the panel, and its four settings are editable ([`86c659d`](https://github.com/JLRoper/agent-worktree-gui/commit/86c659d927c0eba82cbea30f110d9894a5d8a78d))
 
-### Other
-
-- chore: 0.113.0 — the version this landing carries ([`743789d`](https://github.com/JLRoper/agent-worktree-gui/commit/743789d4c3bff71d5f65c33a4b125a0d41d659a6))
-
-## v0.111.3 — 2026-11-03 · 2 commits
+## v0.111.3 — 2026-11-03 · 1 commit
 
 [`4ebaa62`](https://github.com/JLRoper/agent-worktree-gui/commit/4ebaa6261b80a5a0fd563c9355e07027771271d4) · [compare v0.111.2...v0.111.3](https://github.com/JLRoper/agent-worktree-gui/compare/v0.111.2...v0.111.3)
 
@@ -16629,11 +13811,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the critique counts its own findings, and its two findings that need geometry ([`1036d5d`](https://github.com/JLRoper/agent-worktree-gui/commit/1036d5d641f83640c188333f6fab1f4f59bafcc6))
 
-### Other
-
-- chore: 0.111.3 — the version this landing carries ([`4ebaa62`](https://github.com/JLRoper/agent-worktree-gui/commit/4ebaa6261b80a5a0fd563c9355e07027771271d4))
-
-## v0.111.2 — 2026-11-03 · 3 commits
+## v0.111.2 — 2026-11-03 · 2 commits
 
 [`a980b30`](https://github.com/JLRoper/agent-worktree-gui/commit/a980b30988c29e0006a0bfec8b80237e355ed925) · [compare v0.111.1...v0.111.2](https://github.com/JLRoper/agent-worktree-gui/compare/v0.111.1...v0.111.2)
 
@@ -16642,11 +13820,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the 0.111.1 section, after main carried d3b3954 ([`19879ba`](https://github.com/JLRoper/agent-worktree-gui/commit/19879ba5a920540636f6b1e01f6b08e5ab48f0cc))
 - docs: critique the pipeline flow's architecture — the diagnosis holds, the price does not ([`34c2f54`](https://github.com/JLRoper/agent-worktree-gui/commit/34c2f5475f8c2e60a68b1db66baa6cbdeaaf6ec4))
 
-### Other
-
-- chore: 0.111.2 — the version this landing carries ([`a980b30`](https://github.com/JLRoper/agent-worktree-gui/commit/a980b30988c29e0006a0bfec8b80237e355ed925))
-
-## v0.111.1 — 2026-11-03 · 3 commits
+## v0.111.1 — 2026-11-03 · 2 commits
 
 [`d3b3954`](https://github.com/JLRoper/agent-worktree-gui/commit/d3b3954afb1e19c5a71be88ea8832723ee7c2567) · [compare v0.111.0...v0.111.1](https://github.com/JLRoper/agent-worktree-gui/compare/v0.111.0...v0.111.1)
 
@@ -16655,11 +13829,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the 0.111.0 section, after main moved to 75e648c ([`2bc4dcf`](https://github.com/JLRoper/agent-worktree-gui/commit/2bc4dcf240e02220686e352a975035af8ab3e12b))
 - docs: review the pipeline flow's technology — the drawing that carries state ([`8371146`](https://github.com/JLRoper/agent-worktree-gui/commit/83711460884b68b4c49ed12a3d99fdfbb9492f82))
 
-### Other
-
-- chore: 0.111.1 — the version this landing carries ([`d3b3954`](https://github.com/JLRoper/agent-worktree-gui/commit/d3b3954afb1e19c5a71be88ea8832723ee7c2567))
-
-## v0.111.0 — 2026-11-03 · 4 commits
+## v0.111.0 — 2026-11-03 · 3 commits
 
 [`75e648c`](https://github.com/JLRoper/agent-worktree-gui/commit/75e648c3708b9fa5f1d222226b4396e5593f8b1b) · [compare v0.110.0...v0.111.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.110.0...v0.111.0)
 
@@ -16672,11 +13842,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: render the 0.110.0 section, after main moved to b662bce ([`43d4b94`](https://github.com/JLRoper/agent-worktree-gui/commit/43d4b948502021f3c3b514c91443995c244b1617))
 - docs: a render is never folded into the bump it describes ([`db52ecd`](https://github.com/JLRoper/agent-worktree-gui/commit/db52ecd4511f8ea88acac42958e7c540af03f5bf))
 
-### Other
-
-- chore: 0.111.0 — the version this landing carries ([`75e648c`](https://github.com/JLRoper/agent-worktree-gui/commit/75e648c3708b9fa5f1d222226b4396e5593f8b1b))
-
-## v0.110.0 — 2026-11-03 · 5 commits
+## v0.110.0 — 2026-11-03 · 4 commits
 
 [`b662bce`](https://github.com/JLRoper/agent-worktree-gui/commit/b662bce1b2f09815853d0434471539ec629dc71f) · [compare v0.109.0...v0.110.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.109.0...v0.110.0)
 
@@ -16690,11 +13856,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: the changelog is rendered after the merge, never on the branch ([`1ba00e9`](https://github.com/JLRoper/agent-worktree-gui/commit/1ba00e9f9bd5d44bf631763f1202b2eeada20fbc))
 - docs: render the 0.109.0 section, after main moved to 9166869 ([`b26631b`](https://github.com/JLRoper/agent-worktree-gui/commit/b26631b4ee31304be3e71373eb8995aa4ae740fb))
 
-### Other
-
-- chore: 0.110.0 — the version this landing carries ([`b662bce`](https://github.com/JLRoper/agent-worktree-gui/commit/b662bce1b2f09815853d0434471539ec629dc71f))
-
-## v0.109.0 — 2026-11-03 · 3 commits
+## v0.109.0 — 2026-11-03 · 2 commits
 
 [`9166869`](https://github.com/JLRoper/agent-worktree-gui/commit/9166869b5fde0c0883a54a099ff2c6ed57eb2d46) · [compare v0.106.2...v0.109.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.106.2...v0.109.0)
 
@@ -16706,11 +13868,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: render the changelog through 0.106.2, where it had stopped at 0.91.0 ([`7f55744`](https://github.com/JLRoper/agent-worktree-gui/commit/7f55744092c0774c9b7391438d6c3ee051fca167))
 
-### Other
-
-- chore: 0.109.0 — the version this landing carries ([`9166869`](https://github.com/JLRoper/agent-worktree-gui/commit/9166869b5fde0c0883a54a099ff2c6ed57eb2d46))
-
-## v0.106.2 — 2026-11-03 · 2 commits
+## v0.106.2 — 2026-11-03 · 1 commit
 
 [`1641e5a`](https://github.com/JLRoper/agent-worktree-gui/commit/1641e5a71bb9ac83369a5e6d0aadf6fc999a7e7e) · [compare v0.106.1...v0.106.2](https://github.com/JLRoper/agent-worktree-gui/compare/v0.106.1...v0.106.2)
 
@@ -16718,11 +13876,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: the Settings strip names every tab it draws, and the count comes from that list ([`728478f`](https://github.com/JLRoper/agent-worktree-gui/commit/728478f40efbf8d5827b0acd69b4528606c4b65f))
 
-### Other
-
-- chore: 0.106.2 — the version this landing carries ([`1641e5a`](https://github.com/JLRoper/agent-worktree-gui/commit/1641e5a71bb9ac83369a5e6d0aadf6fc999a7e7e))
-
-## v0.106.1 — 2026-11-03 · 3 commits
+## v0.106.1 — 2026-11-03 · 2 commits
 
 [`47e2774`](https://github.com/JLRoper/agent-worktree-gui/commit/47e277478268237eb519ef54e0d396e08808dc65) · [compare v0.106.0...v0.106.1](https://github.com/JLRoper/agent-worktree-gui/compare/v0.106.0...v0.106.1)
 
@@ -16734,11 +13888,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: the modal's source checks read a normalised copy, so a CRLF checkout cannot fail them ([`fa83696`](https://github.com/JLRoper/agent-worktree-gui/commit/fa8369627c0e17cd7076f7732571e618aeb33e77))
 
-### Other
-
-- chore: 0.106.1 — the version this landing carries ([`47e2774`](https://github.com/JLRoper/agent-worktree-gui/commit/47e277478268237eb519ef54e0d396e08808dc65))
-
-## v0.106.0 — 2026-11-03 · 2 commits
+## v0.106.0 — 2026-11-03 · 1 commit
 
 [`4c42a05`](https://github.com/JLRoper/agent-worktree-gui/commit/4c42a05c297647f686adb7ee7291a322f02b8bd8) · [compare v0.105.0...v0.106.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.105.0...v0.106.0)
 
@@ -16746,11 +13896,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: every brief teaches the DELIVER marker, and the list says what a deliverable is ([`9b4c462`](https://github.com/JLRoper/agent-worktree-gui/commit/9b4c4623394ce417ddfc3f404c8f2aaeea02f112))
 
-### Other
-
-- chore: 0.106.0 — the version this landing carries ([`4c42a05`](https://github.com/JLRoper/agent-worktree-gui/commit/4c42a05c297647f686adb7ee7291a322f02b8bd8))
-
-## v0.105.0 — 2026-11-03 · 2 commits
+## v0.105.0 — 2026-11-03 · 1 commit
 
 [`0ef104a`](https://github.com/JLRoper/agent-worktree-gui/commit/0ef104a5497607e602903a83507c5b9e1cbb2140) · [compare v0.104.0...v0.105.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.104.0...v0.105.0)
 
@@ -16758,11 +13904,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - fix: a restart waits only for a thread it named, and only a new version is a bounce for nothing ([`ed915e9`](https://github.com/JLRoper/agent-worktree-gui/commit/ed915e923becbaf9fc01d43d76918e026a29efa8))
 
-### Other
-
-- chore: 0.105.0 — the version this landing carries ([`0ef104a`](https://github.com/JLRoper/agent-worktree-gui/commit/0ef104a5497607e602903a83507c5b9e1cbb2140))
-
-## v0.104.0 — 2026-11-03 · 2 commits
+## v0.104.0 — 2026-11-03 · 1 commit
 
 [`c55f88f`](https://github.com/JLRoper/agent-worktree-gui/commit/c55f88f54672082b078d3ba7319a65cb91919505) · [compare v0.103.0...v0.104.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.103.0...v0.104.0)
 
@@ -16770,11 +13912,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: the DELIVERABLES hand-back button and its list ([`ed97151`](https://github.com/JLRoper/agent-worktree-gui/commit/ed971511bb6010ef239a45544c6f430c854f4d7e))
 
-### Other
-
-- chore: 0.104.0 — the version this landing carries ([`c55f88f`](https://github.com/JLRoper/agent-worktree-gui/commit/c55f88f54672082b078d3ba7319a65cb91919505))
-
-## v0.103.0 — 2026-11-03 · 2 commits
+## v0.103.0 — 2026-11-03 · 1 commit
 
 [`206d61e`](https://github.com/JLRoper/agent-worktree-gui/commit/206d61eaa78b15893285793456ac27b82dff52eb) · [compare v0.102.0...v0.103.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.102.0...v0.103.0)
 
@@ -16782,11 +13920,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - docs: re-measure Appendix A at the 0.102.0 tip, after #317 moved app.js ([`2f53651`](https://github.com/JLRoper/agent-worktree-gui/commit/2f53651de97c16f8b1aec277e169aceddb5609e6))
 
-### Other
-
-- chore: 0.103.0 — the version this landing carries ([`206d61e`](https://github.com/JLRoper/agent-worktree-gui/commit/206d61eaa78b15893285793456ac27b82dff52eb))
-
-## v0.102.0 — 2026-11-03 · 3 commits
+## v0.102.0 — 2026-11-03 · 2 commits
 
 [`6a25c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/6a25c5b73b7991a76dd9272b424e684584cbdd5f) · [compare v0.101.0...v0.102.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.101.0...v0.102.0)
 
@@ -16797,9 +13931,8 @@ Every release is anchored by an annotated tag at the commit that first declared 
 ### Other
 
 - Settings > Bundles: list an imported bundle's pipelines and refuse it by code ([`4c68b17`](https://github.com/JLRoper/agent-worktree-gui/commit/4c68b17986779f28b2047c6f9c122b471a7ecb59))
-- chore: 0.102.0 — the version this landing carries ([`6a25c5b`](https://github.com/JLRoper/agent-worktree-gui/commit/6a25c5b73b7991a76dd9272b424e684584cbdd5f))
 
-## v0.101.0 — 2026-11-03 · 2 commits
+## v0.101.0 — 2026-11-03 · 1 commit
 
 [`4463e0e`](https://github.com/JLRoper/agent-worktree-gui/commit/4463e0e0fc7332f8c263da99c572fcdf211ed720) · [compare v0.100.0...v0.101.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.100.0...v0.101.0)
 
@@ -16807,21 +13940,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - feat: a review wait is a timer on the tree, not a worker sleeping in a run ([`27b8f64`](https://github.com/JLRoper/agent-worktree-gui/commit/27b8f646f7f13b907e9192ff6bcefcf58cb89093))
 
-### Other
-
-- chore: 0.101.0 — the version this landing carries ([`4463e0e`](https://github.com/JLRoper/agent-worktree-gui/commit/4463e0e0fc7332f8c263da99c572fcdf211ed720))
-
-## v0.100.0 — 2026-11-03 · 2 commits
+## v0.100.0 — 2026-11-03 · 1 commit
 
 [`e7beb8e`](https://github.com/JLRoper/agent-worktree-gui/commit/e7beb8e19118dca8bb6c8a3052923d98778b0c7c) · [compare v0.99.0...v0.100.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.99.0...v0.100.0)
 
 ### Docs & tests
 
 - docs: re-measure architecture.md at the 0.99.0 tip, where the test counts moved ([`9357baa`](https://github.com/JLRoper/agent-worktree-gui/commit/9357baa648b7795ab3f0f3db2dd6bfff9c71ee6f))
-
-### Other
-
-- chore: 0.100.0 — the version this landing carries ([`e7beb8e`](https://github.com/JLRoper/agent-worktree-gui/commit/e7beb8e19118dca8bb6c8a3052923d98778b0c7c))
 
 ## v0.99.0 — 2026-11-03 · 1 commit
 
@@ -16831,7 +13956,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - Stop the version gate passing a branch that is merely behind main (#312) ([`e4cb244`](https://github.com/JLRoper/agent-worktree-gui/commit/e4cb244e032333aeaf7e0cd8ac65b03759ed6b57))
 
-## v0.98.0 — 2026-11-03 · 5 commits
+## v0.98.0 — 2026-11-03 · 4 commits
 
 [`fe629de`](https://github.com/JLRoper/agent-worktree-gui/commit/fe629de57a2e76e5d917d1176961fdc42e57c113) · [compare v0.95.0...v0.98.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.95.0...v0.98.0)
 
@@ -16842,11 +13967,7 @@ Every release is anchored by an annotated tag at the commit that first declared 
 - docs: revise the deliverables plan against the review — B1-B3 and M1-M14 ([`2c2ac91`](https://github.com/JLRoper/agent-worktree-gui/commit/2c2ac91be7d53479f9b4e2bee39ef6ef771d4dc4))
 - docs: settle the two choices — image glyph, paragraph on every tree turn ([`bdcc61b`](https://github.com/JLRoper/agent-worktree-gui/commit/bdcc61bece263d4ad9cc9fbee4b5fa1f81040174))
 
-### Other
-
-- chore: 0.98.0 — the version this landing carries ([`fe629de`](https://github.com/JLRoper/agent-worktree-gui/commit/fe629de57a2e76e5d917d1176961fdc42e57c113))
-
-## v0.95.0 — 2026-11-03 · 2 commits
+## v0.95.0 — 2026-11-03 · 1 commit
 
 [`9669681`](https://github.com/JLRoper/agent-worktree-gui/commit/9669681c62feb6e24c312459ca69c60cd931c0db) · [compare v0.94.0...v0.95.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.94.0...v0.95.0)
 
@@ -16854,21 +13975,13 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 - test: both app.js pins cut their own section, not a neighbour's closer ([`f4ee22b`](https://github.com/JLRoper/agent-worktree-gui/commit/f4ee22bba7d4f1e8b274830d60c01b0d182109f0))
 
-### Other
-
-- chore: 0.95.0 — the version this landing carries ([`9669681`](https://github.com/JLRoper/agent-worktree-gui/commit/9669681c62feb6e24c312459ca69c60cd931c0db))
-
-## v0.94.0 — 2026-11-03 · 2 commits
+## v0.94.0 — 2026-11-03 · 1 commit
 
 [`e88dc53`](https://github.com/JLRoper/agent-worktree-gui/commit/e88dc53d5ecc746da8ace48bb2e0cbfaca6594e8) · [compare v0.93.1...v0.94.0](https://github.com/JLRoper/agent-worktree-gui/compare/v0.93.1...v0.94.0)
 
 ### Added
 
 - feat: the version bump tags itself, and a backfill repairs the ones it missed ([`297b957`](https://github.com/JLRoper/agent-worktree-gui/commit/297b957d9d192ff301995e4dbd2a48f14b600584))
-
-### Other
-
-- chore: 0.94.0 — the version this landing carries ([`e88dc53`](https://github.com/JLRoper/agent-worktree-gui/commit/e88dc53d5ecc746da8ace48bb2e0cbfaca6594e8))
 
 ## v0.93.1 — 2026-11-03 · 1 commit
 
