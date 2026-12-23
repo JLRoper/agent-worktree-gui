@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.114 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.115 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1369 releases from v0.1.0 (2026-10-20) to v3.43.114 (2026-12-23), 3868 commits listed between the tags. The landing's own version bump
+1370 releases from v0.1.0 (2026-10-20) to v3.43.115 (2026-12-23), 3870 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.115 — 2026-12-23 · 2 commits
+
+[`cb15975`](https://github.com/JLRoper/agent-worktree-gui/commit/cb15975d3cae2c6a6615929e0c93ee9dbf1f6f28) · [compare v3.43.114...v3.43.115](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.114...v3.43.115)
+
+### Fixed
+
+- fix(board): the row window's spacers sum the rows they hide, at those rows' own heights (row 1485) ([`23f720f`](https://github.com/JLRoper/agent-worktree-gui/commit/23f720feb7becb8e215630562e676fcc836faf6a))
+
+### Docs & tests
+
+- docs: render the changelog - 1369 releases ([`b852f39`](https://github.com/JLRoper/agent-worktree-gui/commit/b852f39c3afa36d5011b96ab9f335ffc8830a4ef))
 
 ## v3.43.114 — 2026-12-23 · 2 commits
 
