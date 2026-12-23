@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The eleven version-tag findings, classified: two releases with no anchor, nine claims main never carried</title>
+<style>
+  :root { --bg:#0d1117; --panel:#121821; --line:#232b36; --text:#c9d1d9; --dim:#8b949e; --green:#3fb950; --red:#e5534b; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:34px 22px 70px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 6px; }
+  h2 { font-size:16px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--blue); }
+  p, li { margin:8px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code, pre { font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:12.5px; }
+  code { color:#a5d6ff; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#c9d1d9; }
+  dl.facts { display:grid; grid-template-columns:190px 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:18px 0 6px; }
+  dl.facts dt { color:var(--dim); font-size:12.5px; }
+  dl.facts dd { margin:0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n { font-family:Consolas,monospace; overflow-wrap:anywhere; }
+  td.cmd { font-family:Consolas,monospace; font-size:12px; overflow-wrap:anywhere; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--amber); }
+  .verdict { border-left:3px solid var(--blue); padding:8px 0 8px 12px; margin:14px 0; background:linear-gradient(90deg,rgba(88,166,255,.07),transparent); }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  .small { font-size:12.5px; color:var(--dim); }
+  .act { color:var(--green); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+<h1>The eleven version-tag findings, classified: two releases with no anchor, nine claims main never carried</h1>
+<p class="sub">agent-worktree-gui <b>3.43.107</b> at <code>98da7e4d</code>, where <code>main</code>, <code>origin/main</code> and this branch's base are the same commit (0 commits either way). Row 1477, a research row: nothing on the remote was written, moved or deleted to produce this page. It answers section 9 of <code>docs/reports/changelog-full-render-2026-12-23.html</code>, which listed these eleven and left them alone because the reader had authorised eight tag writes and not eleven. Frozen at the version it measured: a later main is a new report.</p>
+
+<dl class="facts">
+  <dt>11 findings, exit 1</dt><dd><code>npm run verify:version-tags</code> on this tree, unchanged by this row</dd>
+  <dt>2 releases with no anchor</dt><dd><code>v3.43.14</code> at <code>ae377e60ca</code> and <code>v3.43.58</code> at <code>c09c8fb23d</code>, both declaring commits on main, both with a changelog section, neither tagged anywhere</dd>
+  <dt>9 claims main never carried</dt><dd>5 whose holding branch has since been deleted (the stale pins) and 4 whose holding branch is a local keep/backup ref (the off-main findings)</dd>
+  <dt>0 repairable by a re-pin</dt><dd>main's version line has no entry for any of the nine numbers, so there is no commit main carries to point at</dd>
+  <dt>125 fossil tags</dt><dd>the note class the five stale-pin tags have joined; counted and printed, never failing the gate (<code>tools/verify-version-tags.mjs:566-573</code>)</dd>
+  <dt>2 writes, 4 deletes, 5 pin deletes</dt><dd>the whole repair, once a person authorises it</dd>
+  <dt>0 writes made here</dt><dd>no tag written, nothing deleted, nothing pushed, no branch moved</dd>
+</dl>
+
+<h2>1. What the gate says on this tree, now</h2>
+<p>One command, one exit code, eleven findings. The gate reads origin's tags, not this checkout's, and judges each against <code>main</code>:</p>
+<pre>cd "$(git rev-parse --show-toplevel)"    # any checkout of this branch
+npm run verify:version-tags            # exit 1</pre>
+<p>The summary lines, verbatim, are the frame for everything below:</p>
+<ul>
+  <li><code>1362 version bumps ... 1357 tagged and annotated at the commit that first declared them as origin publishes them, against main at 98da7e4d</code></li>
+  <li><code>5 tags name a version HEAD does not carry and are held by a branch</code> - <code>v1.201.7</code> (pinned), <code>v2.22.3</code>, <code>v3.2.1</code>, <code>v3.35.1</code>, <code>v3.41.4</code></li>
+  <li><code>125 tags name a version HEAD does not carry yet, each at a commit whose package.json declares it and that no branch still holds</code></li>
+  <li><code>7 historical findings are pinned by name</code>, and <code>5</code> stale-pin lines</li>
+  <li><code>FAIL - 11 findings across 1362 version bumps (6 unpinned, 5 stale pins), 7 pinned by name and not counted here</code></li>
+</ul>
+<p>So the eleven are six unpinned findings and five stale pins. The six are the two <code>missing</code> and the four <code>off-main</code>; the five are pins whose finding no longer exists. Every one of the eleven is pre-existing: row 1454 wrote the eight tags it was authorised for and this count is what it left.</p>
+
+<h2>2. How the gate decides, and the one test that moves a finding between classes</h2>
+<p>Two of the gate's classes are doing all the work here, and they differ by one condition.</p>
+<ul>
+  <li><b><code>missing</code></b> - a version main's history declared, and origin carries no <code>v&lt;version&gt;</code> tag (<code>tools/verify-version-tags.mjs:24-26</code>). It does not look at branches at all.</li>
+  <li><b><code>off-main</code></b> - a version tag whose commit is not an ancestor of main <i>and which a branch still holds</i>. The finding names the tag, the commit and the branch (<code>tools/verify-version-tags.mjs:145-158</code>). The condition is written twice: <code>offMain.filter((t) =&gt; !t.release &amp;&amp; t.branches &amp;&amp; t.branches.length)</code> at <code>:145</code>, and the message at <code>:150-158</code>.</li>
+  <li><b>the fossil note</b> - the same tag, with no branch holding it, is not a finding at all: it is one of the 125, printed in one line and never counted against the exit code (<code>tools/verify-version-tags.mjs:566-573</code>).</li>
+  <li><b><code>stale-pin</code></b> - a pin in <code>tools/version-tags-pins.json</code> that names no finding any more, and it is itself a failure (<code>tools/verify-version-tags.mjs:603-610</code>).</li>
+</ul>
+<p>The branch test reads <b>local and remote branches alike</b>: <code>branchesHolding</code> walks <code>refs/heads</code> and <code>refs/remotes</code> (<code>tools/release-history.mjs:183-200</code>), and the cheap pre-filter is <code>git rev-list --branches --remotes</code> (<code>tools/release-history.mjs:205-218</code>). That has a consequence this row measured rather than guessed:</p>
+<div class="verdict">
+<p><b>The same defect is a failure while a local branch still holds the tag's commit, and becomes a note the moment that branch is deleted.</b> Nothing about the tag, its commit or the remote changes. Five of these eleven are already on the other side of that line: they were findings until their branches were deleted, and the pins that described them are what is red today.</p>
+</div>
+<p>That is also why <code>re-pin</code> is not available anywhere in this set. A re-pin moves a tag onto the commit main carries for that number; main's own version line has no entry for any of the nine numbers, so the only commits it could point at declare a different number.</p>
+
+<h2>3. The two missing tags: a release main carried, with no anchor at all</h2>
+<p>Both are real. In each case main declared the number, main's next bump replaced it, and the changelog published the section with a compare link that starts at the tag nobody wrote.</p>
+<table>
+  <tr><th>Finding</th><th>Declaring commit on main</th><th>Main's own line around it</th><th>What the changelog already says</th><th>What origin has</th></tr>
+  <tr>
+    <td class="n bad">missing v3.43.14</td>
+    <td class="n">ae377e60ca<br><span class="small">2026-12-21, "chore: 3.43.14 - the version this landing carries"</span></td>
+    <td class="n">3.43.13 b5d82bdc20<br>3.43.14 ae377e60ca<br>3.43.17 93d62e419d</td>
+    <td><code>CHANGELOG.md:1020</code> section <code>## v3.43.14</code>, 2 commits; <code>CHANGELOG.md:1014</code> links <code>compare v3.43.14...v3.43.17</code></td>
+    <td class="n bad">no refs/tags/v3.43.14<br><span class="small">and no tag object anywhere</span></td>
+  </tr>
+  <tr>
+    <td class="n bad">missing v3.43.58</td>
+    <td class="n">c09c8fb23d<br><span class="small">2026-12-22, "chore: 3.43.58 - the version this landing carries"</span></td>
+    <td class="n">3.43.57 03fb49e03a<br>3.43.58 c09c8fb23d<br>3.43.60 d7c3d268f5</td>
+    <td><code>CHANGELOG.md:575</code> section <code>## v3.43.58</code>, 4 commits; <code>CHANGELOG.md:571</code> links <code>compare v3.43.58...v3.43.60</code></td>
+    <td class="n bad">no refs/tags/v3.43.58<br><span class="small">a dead claim object survives</span></td>
+  </tr>
+</table>
+
+<h3>The two arrived here differently, and the object database proves it</h3>
+<p>A deleted annotated tag leaves its object behind until a prune. This clone has not pruned since at least <b>2026-11-09</b>: <code>git fsck --unreachable --no-reflogs</code> lists <b>545 unreachable tag objects</b>, oldest 2026-11-09 (<code>v1.76.22</code>), newest 2026-12-23 (<code>v3.43.103</code>). So the presence or absence of an object is an answer, not a guess.</p>
+<ul>
+  <li><b>v3.43.58 had a claim and lost it.</b> An unreachable annotated tag <code>a66628a7</code>, named <code>v3.43.58</code>, peeled to <code>3361f71d08</code>, tagger <code>2026-12-22T11:02:53Z</code>; the commit it names was authored <code>2026-12-22T11:02:44Z</code>, nine seconds earlier, with the same "chore: 3.43.58" subject. That is a claim cut on the branch at the bump, exactly as <code>tools/version.mjs createTag</code> writes one (<code>tools/version.mjs:272-279</code>). The commit main carries is a different sha, <code>c09c8fb23d</code>, so the landing replayed the bump and the claim was never moved onto it. <code>3361f71d08</code> is now reachable from no ref at all and is absent from <code>git rev-list --all</code>.</li>
+  <li><b>v3.43.14 never had one.</b> No live tag, and no unreachable object named <code>v3.43.14</code> among the 545. Had a tag been created and deleted on 2026-12-21, its object would still be here, as <code>v3.43.58</code>'s is from the next day. Nothing was ever cut for it.</li>
+</ul>
+
+<h3>Recommended action, one per finding</h3>
+<table>
+  <tr><th>Finding</th><th>Action</th><th>Exact command</th><th>What it changes on origin</th></tr>
+  <tr>
+    <td class="n">missing v3.43.14</td>
+    <td class="act">write a tag</td>
+    <td class="cmd">git tag -a v3.43.14 ae377e60ca -m "v3.43.14" -m "package.json first carried 3.43.14 at ae377e60ca (chore: 3.43.14 - the version this landing carries)" &amp;&amp; git push origin refs/tags/v3.43.14</td>
+    <td>adds one annotated tag object at <code>ae377e60ca</code>; no existing ref moves, no force</td>
+  </tr>
+  <tr>
+    <td class="n">missing v3.43.58</td>
+    <td class="act">write a tag</td>
+    <td class="cmd">git tag -a v3.43.58 c09c8fb23d -m "v3.43.58" -m "package.json first carried 3.43.58 at c09c8fb23d (chore: 3.43.58 - the version this landing carries)" &amp;&amp; git push origin refs/tags/v3.43.58</td>
+    <td>adds one annotated tag object at <code>c09c8fb23d</code>; no existing ref moves, no force</td>
+  </tr>
+</table>
+<p>The two in one run, using the repository's own tool, which anchors each untagged version at the commit that first declared it and pushes only what it created (<code>tools/version.mjs:1106-1160</code>):</p>
+<pre>node tools/version.mjs backfill --ref origin/main --push</pre>
+<p>Tag at <code>c09c8fb23d</code>, never at <code>3361f71d08</code>: the latter is the rewritten twin, and tagging it would recreate the off-main defect this page is classifying.</p>
+
+<h2>4. The four off-main tags: claims on commits main never carried</h2>
+<p>These are the ones the gate can still see failing, because a local branch still holds the commit each tag names. None of the four numbers exists anywhere in main's version history, and main's own line goes from the number below to the number above around each of them.</p>
+<table>
+  <tr><th>Tag</th><th>Names</th><th>Main's line</th><th>Claim held by (local only)</th><th>The branch's work on main</th></tr>
+  <tr>
+    <td class="n bad">v2.22.3</td>
+    <td class="n">15da4c4fa9<br><span class="small">2026-12-11 07:34Z</span></td>
+    <td class="n">2.22.2 ecd54b4386<br>2.22.4 f59fdc90c6</td>
+    <td class="n">20261211_0151_KEY-741984_settingsPersist<br><span class="small">tip 5be0260e7c, reads 2.22.3</span></td>
+    <td><code>82245a3c71</code> "fix(looks): keep the reader's project colours and console font across origins"</td>
+  </tr>
+  <tr>
+    <td class="n bad">v3.2.1</td>
+    <td class="n">9e8cf5ecea<br><span class="small">2026-12-17 10:11Z</span></td>
+    <td class="n">3.2.0 a11853da7a<br>3.2.2 b4e75ad6a1</td>
+    <td class="n">backup/row1174-pre-rebase<br><span class="small">tip ccd0c50f47, reads 3.2.7</span></td>
+    <td><code>8d214cc0</code> "fix(queue): the list read asks only the rows the pane draws ... (row 1174) (#1303)"</td>
+  </tr>
+  <tr>
+    <td class="n bad">v3.35.1</td>
+    <td class="n">c9925b0bfe<br><span class="small">2026-12-20 10:01Z</span></td>
+    <td class="n">3.35.0 8ed646a4a1<br>3.35.4 a16c7ba704<br><span class="small">3.35.2 and 3.35.3 skipped too</span></td>
+    <td class="n">keep/row1344-pre-replay<br><span class="small">tip is the tag's own commit</span></td>
+    <td><code>4b932fd341</code> "fix(wave-open): the fixture waits for its own handles before the forced exit"</td>
+  </tr>
+  <tr>
+    <td class="n bad">v3.41.4</td>
+    <td class="n">2cb04fdb7c<br><span class="small">2026-12-21 07:15Z</span></td>
+    <td class="n">3.41.3 91f51e873d<br>3.42.0 e8ba787cf2</td>
+    <td class="n">20261221_0122_KEY-741984_lastFramePerTreeKeys, backup-row1345-prebase<br><span class="small">both contain the tag's commit</span></td>
+    <td><code>c44f4f83</code> "perf(snapshot,scan): a read answers the last frame while a rebuild is in flight, and a tree whose stamp holds is not re-read in full (row 1345)"</td>
+  </tr>
+</table>
+<p>Every holding branch is <b>local only</b>: <code>git for-each-ref --contains &lt;commit&gt; refs/remotes</code> returns nothing for all four, while <code>refs/heads</code> returns the branch named above. The gate counts them because of that local ref, not because of anything on origin.</p>
+
+<h3>Recommended action, one per finding</h3>
+<table>
+  <tr><th>Finding</th><th>Action</th><th>Exact command</th><th>What it changes on origin</th></tr>
+  <tr>
+    <td class="n">off-main v2.22.3</td><td class="act">delete a branch tag</td>
+    <td class="cmd">git push origin :refs/tags/v2.22.3 &amp;&amp; git tag -d v2.22.3</td>
+    <td>removes one annotated tag ref; the commit it named is untouched and stays on the local branch</td>
+  </tr>
+  <tr>
+    <td class="n">off-main v3.2.1</td><td class="act">delete a branch tag</td>
+    <td class="cmd">git push origin :refs/tags/v3.2.1 &amp;&amp; git tag -d v3.2.1</td>
+    <td>same</td>
+  </tr>
+  <tr>
+    <td class="n">off-main v3.35.1</td><td class="act">delete a branch tag</td>
+    <td class="cmd">git push origin :refs/tags/v3.35.1 &amp;&amp; git tag -d v3.35.1</td>
+    <td>same</td>
+  </tr>
+  <tr>
+    <td class="n">off-main v3.41.4</td><td class="act">delete a branch tag</td>
+    <td class="cmd">git push origin :refs/tags/v3.41.4 &amp;&amp; git tag -d v3.41.4</td>
+    <td>same</td>
+  </tr>
+</table>
+<p class="note">Caveat worth reading before the four run: the holding branch has no origin copy, so after the delete a fresh clone cannot reach the commit at all. If any of these commits is worth keeping, push the branch first - <code>git push origin 20261211_0151_KEY-741984_settingsPersist</code>, and likewise for <code>backup/row1174-pre-rebase</code>, <code>keep/row1344-pre-replay</code>, <code>20261221_0122_KEY-741984_lastFramePerTreeKeys</code> - then delete the tag. That is a branch push, not a tag write, and it changes origin by adding a branch rather than removing a ref.</p>
+<p>This is also the repository's existing practice for a renumbered claim, not a new rule invented here. The same clone holds unreachable tag objects for <code>v3.43.16</code> (<code>b437881959</code>) and <code>v3.43.59</code> (<code>dddf8fd0f1</code>): claims cut on branches, deleted when main's line stepped over the number, with no live tag left. Where a number did survive the landing, the claim was moved instead and the old object left behind - <code>v3.43.17</code> has a dead claim at <code>19309abb8e</code> and a live one at main's declaring commit <code>93d62e419d</code>. The four off-main tags are stragglers of that practice: renumbered away, never deleted.</p>
+
+<h2>5. The five stale pins: the finding was real, the branch holding it is gone</h2>
+<p>Each of these pins was written between 2026-12-01 and 2026-12-09, when the pin's own reason text named a local branch that still held the tag's commit. Today no branch of any kind contains those commits, so the finding the pin describes no longer exists and the pin has become the failure. The tag itself is unchanged and still published.</p>
+<table>
+  <tr><th>Pin</th><th>Tag names</th><th>Main's line</th><th>Branch the pin named</th><th>Refs on that commit today</th></tr>
+  <tr>
+    <td class="n warn">v1.203.27</td><td class="n">c2fe26d830<br><span class="small">2026-11-30 06:10Z</span></td>
+    <td class="n">1.203.26 661e5e27b5<br>1.203.28 8dea1c3cae</td>
+    <td class="n">20261130_0021_testBoardLookupsTestJsFails3TestsMain<br><span class="small bad">gone, local and origin</span></td>
+    <td class="n bad">the tag only</td>
+  </tr>
+  <tr>
+    <td class="n warn">v1.203.4</td><td class="n">aa84efb227<br><span class="small">2026-11-30 02:31Z</span></td>
+    <td class="n">1.203.3 1294385ad0<br>1.203.5 d1a223d69d</td>
+    <td class="n">20261129_2108_TASK-787_row-787-read-its-full-de<br><span class="small bad">gone, local and origin</span></td>
+    <td class="n bad">the tag only</td>
+  </tr>
+  <tr>
+    <td class="n warn">v1.203.24</td><td class="n">aff9833fde<br><span class="small">2026-11-30 05:41Z</span></td>
+    <td class="n">1.203.23 df94c942cb<br>1.203.25 a97b6ee577</td>
+    <td class="n">20261130_0021_testBoardLookupsTestJsFails3TestsMain<br><span class="small bad">gone, local and origin</span></td>
+    <td class="n bad">the tag only</td>
+  </tr>
+  <tr>
+    <td class="n warn">v1.229.2</td><td class="n">69f2f2560a<br><span class="small">2026-12-04 04:39Z</span></td>
+    <td class="n">1.229.1 58e9ba03f2<br>1.229.3 6400e020d8</td>
+    <td class="n">20261203_2250_KEY-741984_cleanupTurnoverDrop<br><span class="small bad">gone, local and origin</span></td>
+    <td class="n bad">the tag only</td>
+  </tr>
+  <tr>
+    <td class="n warn">v1.231.0</td><td class="n">60c49bb614<br><span class="small">2026-12-04 07:30Z</span></td>
+    <td class="n">1.230.0 f8eac74a7e<br>1.232.0 8cca02ef2f</td>
+    <td class="n">20261204_0039_KEY-741984_spawnLineDryRun<br><span class="small bad">gone, local and origin</span></td>
+    <td class="n bad">the tag only</td>
+  </tr>
+</table>
+<p>Their work is on main under another number, which is why none of them is a lost release. The clearest citation is <code>v1.203.24</code>: main's landing commit <code>bdf35cae</code> is titled "test(board): one named stub table, every chip refresher named by the page, and the shipped landing chip driven (1.203.24) (#1033)" - the landing's own subject names the branch's number, while main's version line reads 1.203.23 to 1.203.25 and never 1.203.24. The others are the same shape: <code>v1.203.4</code> landed as <code>4ca76fc4</code> (#1018), <code>v1.231.0</code> as <code>cc9ce180</code> (#1114, main's 1.233.0 bump), <code>v1.229.2</code>'s two work commits as <code>8092984f62</code> and <code>d28037d088</code>.</p>
+<p>The pin's own sentence is not always exact either: <code>v1.231.0</code>'s reason says the next release was 2.0.0, while main's line actually goes 1.230.0 to 1.232.0 and reaches 2.0.0 three bumps later. The pin is right that main never read 1.231.0; the bracket is 1.232.0.</p>
+
+<h3>Recommended action, one per finding</h3>
+<p><span class="act">delete a pin.</span> All five go the same way, in one edit, which changes nothing on origin:</p>
+<pre>node -e "
+const fs=require('fs'), f='tools/version-tags-pins.json';
+const j=JSON.parse(fs.readFileSync(f,'utf8'));
+const drop=new Set(['1.203.27','1.203.4','1.203.24','1.229.2','1.231.0']);
+j.pins=j.pins.filter(p=&gt;!(p.kind==='off-main'&amp;&amp;drop.has(p.version)));
+fs.writeFileSync(f, JSON.stringify(j,null,1)+'\n');
+"
+npm run verify:version-tags            # expect 6 findings, 0 stale pins</pre>
+<p><b>Leave the five tags where they are.</b> They are the last reference to five commits: <code>git for-each-ref --contains &lt;commit&gt; refs/heads refs/remotes refs/tags</code> returns each tag and nothing else. Deleting them would not repair anything the pins describe, and it would put five commits one <code>git gc</code> away from gone.</p>
+<p>Carry the reason text into the file's own <code>read</code> header when the five go: the pin is the only written record of which branch held each of these commits, and that branch no longer exists to be rediscovered.</p>
+
+<h2>6. Which of the eleven would hide a real gap if simply deleted</h2>
+<div class="verdict">
+<p><b>Two: <code>v3.43.14</code> and <code>v3.43.58</code>.</b> Neither can be deleted - there is no tag to delete - and that is the point. They are releases main carried, published in the changelog with a compare link that starts at the missing tag. Any move that silences them instead of anchoring them, a pin or a rewritten version line, leaves the repository claiming two releases that no ref can resolve. They are the only two of the eleven where the answer is "a release happened and nobody wrote the tag".</p>
+<p><b>The other nine are the other answer: a tag cut at a commit main rewrote away.</b> None of the nine numbers appears anywhere in main's version history, main's line steps from the number below to the number above around each one, and each branch's work is on main under the next number. Deleting those findings hides no release.</p>
+</div>
+<table>
+  <tr><th>Finding</th><th>If you delete the finding</th><th>What is hidden, and what is not</th></tr>
+  <tr><td class="n">missing v3.43.14</td><td>nothing to delete</td><td class="bad">a shipped release with no anchor; silencing it (a pin, a re-render, a rewritten version line) masks exactly that</td></tr>
+  <tr><td class="n">missing v3.43.58</td><td>nothing to delete</td><td class="bad">the same gap, and a dead claim at <code>3361f71d08</code> whose removal is what created it</td></tr>
+  <tr><td class="n">off-main v2.22.3</td><td>the tag on origin</td><td>no release: main never read 2.22.3. But the commit is then named only by a local branch with no origin copy</td></tr>
+  <tr><td class="n">off-main v3.2.1</td><td>the tag on origin</td><td>same; the local backup branch that keeps it reads 3.2.7 and is itself a pre-rebase copy</td></tr>
+  <tr><td class="n">off-main v3.35.1</td><td>the tag on origin</td><td>same; the holding branch's tip is the tag's own commit, so the branch is the only remaining name</td></tr>
+  <tr><td class="n">off-main v3.41.4</td><td>the tag on origin</td><td>same; two local branches hold it, neither published</td></tr>
+  <tr><td class="n">stale pin v1.203.27</td><td>the pin (recommended)</td><td>nothing about the release; the tag stays published and stays counted in the 125</td></tr>
+  <tr><td class="n">stale pin v1.203.4</td><td>the pin (recommended)</td><td>same</td></tr>
+  <tr><td class="n">stale pin v1.203.24</td><td>the pin (recommended)</td><td>same; the audit trail of which branch held it goes with the pin unless it is copied into the header</td></tr>
+  <tr><td class="n">stale pin v1.229.2</td><td>the pin (recommended)</td><td>same</td></tr>
+  <tr><td class="n">stale pin v1.231.0</td><td>the pin (recommended)</td><td>same</td></tr>
+</table>
+<p>One more masking route, already exercised, and it is not a deletion of a tag at all: <b>deleting the branch</b> that holds an off-main commit turns the failure into a green note with nothing repaired. Five of these eleven travelled that route between the audits and today. A reader who wants the four off-main findings to stop failing has a one-word way to do it that writes no tag and fixes nothing, which is the reason this page names it.</p>
+
+<h2>7. The repair in one table</h2>
+<p>Eleven findings, eleven commands, three kinds of action. Nothing here is executed by this row.</p>
+<table>
+  <tr><th>#</th><th>Finding</th><th>Action</th><th>Command</th><th>Origin</th></tr>
+  <tr><td>1</td><td class="n">missing v3.43.14</td><td class="act">write a tag</td><td class="cmd">git tag -a v3.43.14 ae377e60ca -m "v3.43.14" -m "package.json first carried 3.43.14 at ae377e60ca" &amp;&amp; git push origin refs/tags/v3.43.14</td><td>+1 tag</td></tr>
+  <tr><td>2</td><td class="n">missing v3.43.58</td><td class="act">write a tag</td><td class="cmd">git tag -a v3.43.58 c09c8fb23d -m "v3.43.58" -m "package.json first carried 3.43.58 at c09c8fb23d" &amp;&amp; git push origin refs/tags/v3.43.58</td><td>+1 tag</td></tr>
+  <tr><td>3</td><td class="n">off-main v2.22.3</td><td class="act">delete a branch tag</td><td class="cmd">git push origin :refs/tags/v2.22.3 &amp;&amp; git tag -d v2.22.3</td><td>-1 tag</td></tr>
+  <tr><td>4</td><td class="n">off-main v3.2.1</td><td class="act">delete a branch tag</td><td class="cmd">git push origin :refs/tags/v3.2.1 &amp;&amp; git tag -d v3.2.1</td><td>-1 tag</td></tr>
+  <tr><td>5</td><td class="n">off-main v3.35.1</td><td class="act">delete a branch tag</td><td class="cmd">git push origin :refs/tags/v3.35.1 &amp;&amp; git tag -d v3.35.1</td><td>-1 tag</td></tr>
+  <tr><td>6</td><td class="n">off-main v3.41.4</td><td class="act">delete a branch tag</td><td class="cmd">git push origin :refs/tags/v3.41.4 &amp;&amp; git tag -d v3.41.4</td><td>-1 tag</td></tr>
+  <tr><td>7-11</td><td class="n">stale pins v1.203.27, v1.203.4, v1.203.24, v1.229.2, v1.231.0</td><td class="act">delete a pin</td><td class="n">the <code>node -e</code> edit in section 5, then <code>npm run verify:version-tags</code></td><td>nothing</td></tr>
+</table>
+<p>Done in that order, the five pin deletes first: the gate should then read <code>FAIL - 6 findings across 1362 version bumps, 7 pinned by name and not counted here</code> - run against an edited copy of the pins file with <code>--pins</code>, that is exactly what it printed, and the parenthetical about stale pins disappears with them. After the six remote writes it should pass with 0 findings and 7 pinned, with the five surviving tags still counted in the 125 note.</p>
+
+<h2>8. What this row did not do</h2>
+<p>Research only, as the row requires. No tag was written, no tag was deleted, no pin was removed, no branch was deleted or pushed, and <code>tools/version-tags-pins.json</code> is unedited in this tree. The only commands run against the gate were read-only: <code>npm run verify:version-tags</code>, its <code>--json --limit 0</code> form, and one <code>--pins</code> run against a copy of the pins file in a scratch folder, which is how the post-repair line in section 7 was measured rather than predicted. Every git call was a read: <code>ls-remote</code>, <code>cat-file</code>, <code>for-each-ref</code>, <code>rev-list</code>, <code>merge-base --is-ancestor</code>, <code>fsck --unreachable</code>. The repair is a second row, once a person has read this table and authorised it, exactly as row 1454's eight were.</p>
+
+<h2>9. Two gate defects this row exposed, and one loose end</h2>
+<h3>(a) The stale-pin message misdiagnoses this cause</h3>
+<p>The gate prints "remove the pin (the anchor it described was repaired)" (<code>tools/verify-version-tags.mjs:606-607</code>). For all five, the anchor was not repaired: the finding changed class because the branch that held the commit was deleted. The advice lands on the right command for the wrong reason, and the wrong reason is what a reader would record in the header if they trusted it. The pins file has no kind for a fossil - <code>PIN_KINDS</code> lists <code>backwards</code>, <code>missing</code>, <code>wrong-commit</code>, <code>lightweight</code>, <code>orphan-tag</code> and <code>off-main</code> only (<code>tools/verify-version-tags.mjs:308</code>) - so a pin cannot be corrected into the class these tags now occupy, and removal is the only route the tool offers.</p>
+<h3>(b) An off-main failure depends on a local branch</h3>
+<p>The finding requires <code>branches.length</code> (<code>tools/verify-version-tags.mjs:145</code>) and the branch test reads local refs (<code>tools/release-history.mjs:183-200</code>, <code>:205-218</code>). A tag whose commit main never carried is therefore red while somebody's keep branch lives, and a note once it is deleted. The tag's own history does not change. Three deliberate options for the reader, none of them taken here: judge the class against origin's branches only, count the fossil class in the exit code instead of the note, or print the boundary so a class change is visible on the summary line. The cheap discriminator that is available and is not sound on its own: a claim cut at the branch is tagged within seconds of its bump (the nine here: 1 s to 395 s, eight of the nine under 25 s), while an anchor re-cut at the landing is tagged after it (the correct anchors sampled here: 22 s to 3,298 s). The ranges overlap, so it corroborates and cannot decide.</p>
+<h3>(c) Six local tags sit in neither count</h3>
+<p><code>v3.35.3</code>, <code>v3.35.5</code>, <code>v3.43.15</code>, <code>v3.43.19</code>, <code>v3.43.42</code> and <code>v3.43.101</code> exist as annotated tags in this checkout only (<code>refs/tags/...</code> present, <code>git ls-remote --tags origin</code> empty), each at a commit whose package.json declares that number, and none of those numbers is in main's history. The gate judges origin and builds its fossil note from origin's tags, so these six appear in neither the findings nor the 125. They are pre-landing claims that were never pushed and never landed. That is a decision about unpushed local claims, not a gate failure, and it belongs in its own row.</p>
+
+<h2>10. How to reproduce every number here</h2>
+<pre>cd "$(git rev-parse --show-toplevel)"    # any checkout of this branch, at 98da7e4d
+
+# the eleven, in full, with the class counts
+node tools/verify-version-tags.mjs --json --limit 0
+
+# the class arithmetic behind this page
+#   findings = 6 (2 missing + 4 off-main), stalePins = 5, pinned = 7, held = 125, offMain = 136
+
+# a tag that main never carried, and whether any branch still holds it
+git rev-parse v2.22.3^{commit}
+git merge-base --is-ancestor v2.22.3^{commit} main ; echo "exit $?"
+git for-each-ref --contains v2.22.3^{commit} --format='%(refname)' refs/heads refs/remotes refs/tags
+
+# what main's own version line does around a skipped number
+node -e "import('./tools/release-history.mjs').then(({readReleaseHistory})=>{const h=readReleaseHistory({root:process.cwd(),ref:'main'});const s=h.versions.map(v=>[v.version,v.sha.slice(0,10)]);const i=s.findIndex(v=>v[0]==='2.22.3');console.log(s.slice(i-2,i+3))})"
+
+# the deleted-claim forensics
+git fsck --unreachable --no-reflogs | grep '^unreachable tag' | wc -l
+git cat-file -p a66628a76ea003f12dfef13fcb62570dcdd36dd3
+
+# what a reader of the changelog sees today
+git show main:CHANGELOG.md | grep -n "compare v3.43.14...v3.43.17"
+git show main:CHANGELOG.md | grep -n "compare v3.43.58...v3.43.60"</pre>
+<p class="small">Report for agent-worktree-gui row 1477, 2026-12-23, frozen at 3.43.107 / <code>98da7e4d</code>. Sources: the gate's own output and its <code>--json</code> form on this tree; <code>git ls-remote --tags origin</code>, <code>git cat-file -p</code>, <code>git merge-base --is-ancestor</code>, <code>git for-each-ref --contains</code>, <code>git rev-list --branches --remotes</code> and <code>git fsck --unreachable --no-reflogs</code> for every tag, branch and deleted object named; <code>tools/release-history.mjs</code>'s walk for main's version line; <code>CHANGELOG.md</code> at <code>98da7e4d</code> for the sections and compare links; and <code>tools/version-tags-pins.json</code> for the five pins' own reason text.</p>
+</main>
+</body>
+</html>
