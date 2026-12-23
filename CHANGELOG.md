@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.99 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.100 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1355 releases from v0.1.0 (2026-10-20) to v3.43.99 (2026-12-22), 4687 commits listed between the tags. The landing's own version bump
+1356 releases from v0.1.0 (2026-10-20) to v3.43.100 (2026-12-22), 4690 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.100 — 2026-12-22 · 3 commits
+
+[`d32ea5a`](https://github.com/JLRoper/agent-worktree-gui/commit/d32ea5a3fbeee4af03986d29d165252fd7f35375) · [compare v3.43.99...v3.43.100](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.99...v3.43.100)
+
+### Fixed
+
+- fix(turnover): an allowed ROW cut lands its worker on the branch it was allowed (row 1458) ([`84b60cd`](https://github.com/JLRoper/agent-worktree-gui/commit/84b60cd02ef5fba039e19630a369525f4b9b7caf))
+
+### Docs & tests
+
+- docs: render the changelog - 1355 releases ([`710a4de`](https://github.com/JLRoper/agent-worktree-gui/commit/710a4de7ce6bb36b7e7aaf42f58cce1bf181b98f))
+- docs(row 1458): the report carries the five records, the three containers and the missing card ([`13719c5`](https://github.com/JLRoper/agent-worktree-gui/commit/13719c5496803136e4b56c4755cf30280d8ed3ba))
 
 ## v3.43.99 — 2026-12-22 · 4 commits
 
