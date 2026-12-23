@@ -407,6 +407,14 @@ measured 4.1 seconds per section, and it rewrites every section. That is its own
 could pay for, and this landing does not claim it.</p>
 <p><code>npm run changelog:check</code> reads the committed file as current:
 <code>changelog: CHANGELOG.md is current - 1348 releases</code>.</p>
+<div class="note warnbox">
+<p><b>The landing rebased this branch onto v3.43.93 first, and the render followed the base.</b> Main spent one
+number while this tree was worked (a3251a5d, <code>docs: render the changelog - 1349 releases</code>), so the branch
+was rebased onto it and the same render made 9 sections instead of 8 - v3.43.93 down to v3.43.85 - and the file now
+names 1349 releases: <code>1349 releases (1340 kept, 9 rendered), 4667 commits, 9 landing version bumps are the
+version line and were not listed</code>. The eight releases this page compares are unchanged by that, and so are
+both blocks above; the ninth is the newest release main took while the work was in flight.</p>
+</div>
 
 <h2>The tests</h2>
 <p>New: <code>test/changelog-bump.test.js</code>, 6 tests, all passing.</p>
