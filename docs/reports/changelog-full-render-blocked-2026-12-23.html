@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The deliberate full changelog render is refused, and its diff is not bump-only - 2026-12-23</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:20px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.file, td.sha{ overflow-wrap:anywhere; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,monospace; max-height:420px; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The deliberate full render is refused, and what it would write is not bump-only</h1>
+<p class="sub">agent-worktree-gui, row 1454, 2026-12-23. What this page measured: <code>CHANGELOG.md</code> as published
+on main at <code>710a4de7</code> (v3.43.99, 1,355 releases), the failed <code>node tools/changelog.mjs --full</code>
+run on this tree, and the text the same renderer would write if its tag gate let it through. The page is frozen at
+v3.43.99: a later main is a new page, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b>863</b><span>bump bullets in the published file, and 1 header line</span></div>
+  <div class="card"><b>0</b><span>lines written: the full render refused</span></div>
+  <div class="card"><b>8</b><span>release tags it refuses on, all naming commits main never carried</span></div>
+  <div class="card"><b>169 s</b><span>the refused run's wall time, against a 91-minute estimate</span></div>
+  <div class="card"><b>24</b><span>lines a full render would change that are not bump lines</span></div>
+  <div class="card"><b>19 / 19</b><span>real bumps (a bump that carries a file) still listed</span></div>
+</div>
+
+<h2>1. What the row asked, and the two numbers it wanted</h2>
+<p>Row 1454: run the deliberate full render with the bump rule row 1451 built (a landing's own version bump is the
+version line, not an entry - <code>tools/changelog-scope.mjs:116-141</code>), land the resulting
+<code>CHANGELOG.md</code>, and record the before and after counts. Row 1451 had rendered only the newest sections
+forward, because a full render was believed to cost about 91 minutes (4.1 s a section over 1,348 releases).</p>
+<p>The before, read from the published file on main at <code>710a4de7</code>:</p>
+<table>
+  <thead><tr><th>what</th><th>count</th><th>where it comes from</th></tr></thead>
+  <tbody>
+    <tr><td>release sections</td><td>1,355</td><td>every <code>## v&lt;version&gt; - &lt;date&gt; · N commits</code> heading, v3.43.99 down to v0.1.0</td></tr>
+    <tr><td>bullets the headings claim</td><td>4,687</td><td>the sum of those headings' own counts</td></tr>
+    <tr><td>lines naming the landing bump</td><td>864</td><td><code>grep -c "the version this landing carries" CHANGELOG.md</code></td></tr>
+    <tr><td>of those, bullets</td><td>863</td><td>the 864th is the header sentence that documents the rule (<code>tools/changelog.mjs:310</code>)</td></tr>
+    <tr><td>... naming their own release's version</td><td>848</td><td>the shape the rule drops</td></tr>
+    <tr><td>... naming a sibling lane's version</td><td>8</td><td>a bump that arrived with a merge, kept by design</td></tr>
+    <tr><td>... not bump-shaped at all</td><td>7</td><td>6 docs reports that merely mention the phrase, and <code>chore: 0.90.0 - ... over 0.87.0</code>, which the shape does not match</td></tr>
+    <tr><td>bump-shaped commits carrying a file</td><td>19</td><td>19 of the history's 868 bump subjects change something besides <code>package.json</code>; all 19 are published as bullets</td></tr>
+    <tr><td>releases whose only bullet is the bump</td><td>3</td><td>v3.43.60, v1.80.0, v1.76.24</td></tr>
+    <tr><td>bullet shas listed in two sections</td><td>16</td><td>4,687 bullets, 4,671 distinct shas: earlier renders listed 16 commits twice</td></tr>
+  </tbody>
+</table>
+
+<h2>2. The full render ran, and the tag gate refused it</h2>
+<p>The command was <code>node tools/changelog.mjs --full</code> from this tree at <code>710a4de7</code>, run as a
+background process with its wall time recorded. It exited 1 after <b>169 seconds</b> and wrote nothing
+(<code>git status</code> clean afterwards). Its own sentence:</p>
+<pre>changelog: refused - 8 version tags name a commit main never carried, so the section would link a sha no reader
+of main can open: v1.76.22 at 3fc0f3660f (no branch holds it); v1.76.23 at 445ef5aa62 (no branch holds it);
+v1.91.2 at 8c1e7e7286 (no branch holds it); v1.92.4 at 13c03f42d8 (no branch holds it); v1.142.2 at 38bd89d4bf
+(no branch holds it); v1.169.9 at 9fff99366b (no branch holds it), and 2 more. Re-point each tag at the commit
+main carries, or delete it and name the branch that held it. Nothing was rendered.</pre>
+<p>The refusal is not a bug in this run. <code>renderRepo</code> renders every section, then checks every release it
+is about to write: a version tag that points off main, and is not the commit this ref's walk declares the number at,
+is refused (<code>tools/changelog.mjs:483-579</code>, the check at 509-515 and the call at 564-565). The forward
+render never trips it because it only writes the releases above the newest one the file carries.</p>
+<p>The eight, read from the renderer's own walk (a read-only probe over "ref, main" - nothing written):</p>
+<table>
+  <thead><tr><th>version</th><th>tag names</th><th>main declares it at</th><th>recorded as</th></tr></thead>
+  <tbody>
+    <tr><td>v1.76.22</td><td class="sha">3fc0f3660f</td><td class="sha">a129ffdc7f</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.76.23</td><td class="sha">445ef5aa62</td><td class="sha">e1ed843c86</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.91.2</td><td class="sha">8c1e7e7286</td><td class="sha">89a1ad34ab</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.92.4</td><td class="sha">13c03f42d8</td><td class="sha">8fdbf46312</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.142.2</td><td class="sha">38bd89d4bf</td><td class="sha">f66432cc13</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.169.9</td><td class="sha">9fff99366b</td><td class="sha">ff9f02f850</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.170.5</td><td class="sha">488da3d1e2</td><td class="sha">9641ef62dd</td><td>pinned <code>wrong-commit</code>, repair recorded</td></tr>
+    <tr><td>v1.189.0</td><td class="sha">63ca119a15</td><td class="sha">623f386458</td><td><span class="bad">not pinned</span> - one of the gate's 10 unpinned findings</td></tr>
+  </tbody>
+</table>
+<p>Seven of the eight are entries in <code>tools/version-tags-pins.json</code> with a <code>repair</code> line each,
+and the pin for v1.76.22 says it plainly: "Real anchor defect ... Needs a tag write, which this run may not do." The
+eighth, v1.189.0, is not a pin at all: <code>npm run verify:version-tags</code> reads it as a wrong-commit finding,
+alongside a stale <code>missing</code> pin for the same number. The gate's own verdict on this tree:</p>
+<pre>FAIL - 16 findings across 1355 version bumps (10 unpinned, 6 stale pins), 14 pinned by name and not counted here</pre>
+<div class="note badbox">
+  <p><b>The gate and the render disagree about what is safe.</b> A pin stops an old tag from failing the landing
+  gate, so these eight never blocked a push. They do block the one operation that writes every section: the full
+  render. Nothing in the published file is wrong for it - its eight sections already name main's commits - but the
+  render will not write a section whose tag it cannot vouch for.</p>
+</div>
+
+<h2>3. The 91-minute estimate is 30 times too high</h2>
+<p>The row's premise was cost: 4.1 s a section, about 91 minutes, which is why the render was deferred. Measured
+here, three ways, all on this machine:</p>
+<table>
+  <thead><tr><th>run</th><th>work</th><th>result</th></tr></thead>
+  <tbody>
+    <tr><td>the refused full render</td><td>walk of 1,355 releases, then the refusal</td><td>169 s total</td></tr>
+    <tr><td>read-only phase probe</td><td>release walk 83 s, then 1,355 ranges at 209 ms each = 283 s</td><td>367 s total, 0.27 s a section</td></tr>
+    <tr><td>would-be text probe</td><td>the same walk plus rendering 1,060,292 characters to scratch</td><td>502 s total, 0.37 s a section</td></tr>
+  </tbody>
+</table>
+<p>Every one of them finished in minutes. The variance is machine load, not the shape of the work: the render is one
+<code>git log</code> a release, and this history answers those in a fifth of a second. So a full render is a
+3-to-8-minute operation today, not an hour and a half - and the case for the incremental render (its comment at
+<code>tools/changelog.mjs:31-40</code>) no longer rests on cost.</p>
+
+<h2>4. What the full render would write, and why it is not bump-only</h2>
+<p>To answer the row's real question without writing the repository, the same walk, <code>collectReleases</code> and
+<code>renderChangelog</code> were called from a scratch probe and the text was written outside the tree. It is the
+text <code>--full</code> would have written. Compared line by line with the published file:</p>
+<table>
+  <thead><tr><th>what changes</th><th>count</th><th>is it a bump line?</th></tr></thead>
+  <tbody>
+    <tr><td>bump bullets removed</td><td>834</td><td class="ok">yes - the row's own rule</td></tr>
+    <tr><td>section heading counts changed</td><td>835</td><td class="ok">yes - the count is the bullets listed</td></tr>
+    <tr><td>group headings left empty and removed</td><td>681</td><td class="ok">yes - the last bullet in them was a bump</td></tr>
+    <tr><td>bump-only releases given their one sentence</td><td>3</td><td class="ok">yes - v3.43.60, v1.80.0, v1.76.24</td></tr>
+    <tr><td>salvage bullets removed (<code>wip: ... salvaged from run ...</code>)</td><td>6</td><td class="bad">no - the salvage rule the old sections predate</td></tr>
+    <tr><td>another project's docs bullet removed</td><td>1</td><td class="bad">no - v1.76.25, the scope rule</td></tr>
+    <tr><td>duplicate bullet listings removed, one re-filed</td><td>14</td><td class="bad">no - the renderer's <code>seen</code> set, listing each commit once</td></tr>
+    <tr><td>section meta lines changed (the tag a release compares against)</td><td>4</td><td class="bad">no - v1.202.2, v1.76.12, v1.32.6, v1.32.4</td></tr>
+  </tbody>
+</table>
+<p>The renderer's own counters for that text: 1,355 releases, <b>3,834 commits listed</b> (the published file's
+headings claim 4,687 bullets), <b>846</b> landing bumps not listed, <b>3</b> docs commits naming another project
+left out, <b>6</b> salvage commits left out.</p>
+<p>So the answer to the row's acceptance question is mixed, and it has to be said in two halves:</p>
+<ul>
+  <li><b>The bump noise goes.</b> 863 bump bullets become 29, and every one of the 29 is a deliberate keep: 17 name
+  their own version but carry a file, 5 name a sibling lane's version, 7 are not bump-shaped. All 19 real bumps are
+  still listed (17 in that first group, plus 2 that also name a sibling version). The literal phrase still appears
+  30 times because the header documents the rule and the kept entries quote it - a literal "zero lines" would mean
+  deleting the 19 real bumps the row protects.</li>
+  <li><b>The release structure holds.</b> 1,355 sections in the same order, no version added or lost, no date changed,
+  and each of the three bump-only releases keeps its version line, its anchor and its compare link, with the one
+  sentence under it instead of a bullet.</li>
+  <li><b>But 24 lines are not bump noise.</b> Six salvage bullets, one foreign-project bullet, 14 duplicate listings
+  and 4 compare lines would change. The row says: if the render produces a diff outside the bump lines, stop and
+  report rather than land it. That is what this is.</li>
+</ul>
+<div class="note warnbox">
+  <p>Both halves are the same defect seen twice: the published sections were rendered from walks that no longer
+  match today's walk. A forward render keeps them byte for byte, so the drift is invisible until a full render runs -
+  and a full render cannot run while the eight tags are off main. Neither half is a reason to change the rule or the
+  tool; both are facts for the reader to decide on.</p>
+</div>
+
+<h2>5. What was checked, and what was not done</h2>
+<table>
+  <thead><tr><th>check</th><th>answer</th><th>note</th></tr></thead>
+  <tbody>
+    <tr><td>the published file still carries the bump lines</td><td class="ok">863 bullets, 1 header line</td><td>at v3.43.99, <code>710a4de7</code></td></tr>
+    <tr><td>a full render runs</td><td class="bad">refused in 169 s</td><td>8 off-main tags; nothing written</td></tr>
+    <tr><td>a release whose only entry was its bump keeps its line</td><td class="ok">3 of 3</td><td>v3.43.60, v1.80.0, v1.76.24 get the version heading and the one sentence</td></tr>
+    <tr><td>the 19 real bumps stay entries</td><td class="ok">19 of 19</td><td>the file's scope rule keys on a path, not the subject (<code>tools/changelog-scope.mjs:131-141</code>)</td></tr>
+    <tr><td>every version number still present</td><td class="ok">1,355 of 1,355</td><td>same order, same dates</td></tr>
+    <tr><td>the diff is bump-only</td><td class="bad">no</td><td>24 non-bump lines, section 4</td></tr>
+    <tr><td>CHANGELOG.md was written</td><td class="bad">no</td><td>the refusal is before the write; the tree is clean</td></tr>
+    <tr><td>anything landed</td><td class="bad">no</td><td>no tag write, no pin edit, no commit on main, no PR</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td class="ok">clean, nothing selected</td><td>one changed file, this page; no test names or imports it</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed</td><td>the project's recorded verify gate, unchanged by a docs-only diff</td></tr>
+  </tbody>
+</table>
+<p>Nothing was repaired on the way past. The eight tag writes are the pin file's own recorded repair, but the pins
+say a run may not perform them, and a repair here would also owe seven pin deletions and the v1.189.0 stale pin, so
+it is a change of its own, not a side effect of a changelog row. The 24 non-bump lines are the same: a full render
+would apply three rules the published sections predate, and accepting that is the reader's call, not a worker's.</p>
+
+<h2>6. The decision this row needs</h2>
+<p>Three ways forward, in the order this page recommends them:</p>
+<ol>
+  <li><b>Authorise the tag write, then land the full render as it stands.</b> Re-point the eight tags at the commits
+  main carries (<code>git tag -f -a &lt;tag&gt; &lt;main sha&gt; -m "&lt;tag&gt;" &amp;&amp; git push --force origin
+  &lt;tag&gt;</code>, the commands already in <code>tools/version-tags-pins.json</code>), delete the seven pins that
+  become stale and fix the v1.189.0 one, then run the full render. It takes minutes, and the 24 non-bump lines come
+  with it as the full render's own repair: six machine salvage bullets, one foreign report, fourteen duplicate
+  listings and four compare lines that name the wrong neighbour.</li>
+  <li><b>Authorise the tag write only, and split the non-bump repair into its own row.</b> The tags and pins are
+  repaired first, a row owns the 24 lines with its own before/after page, and the full render lands after it. Slower,
+  but each change gets its own decision and its own report.</li>
+  <li><b>Leave it.</b> The published changelog keeps its 863 bump bullets, and row 1454 closes as blocked by eight
+  tags rather than as landed. Nothing is lost that a later row cannot pick up, and the measurement above (a full
+  render is minutes, not 91) stays true for whoever does.</li>
+</ol>
+
+<footer>
+  Report for agent-worktree-gui row 1454. Measured at v3.43.99, main at <code>710a4de7</code>. Sources: the published
+  <code>CHANGELOG.md</code>; the refusal from <code>node tools/changelog.mjs --full</code>; the walk, counters and
+  text from the renderer's own exported functions called read-only from a scratch probe; the tag and pin facts from
+  <code>npm run verify:version-tags</code> and <code>tools/version-tags-pins.json</code>. Line references are to
+  <code>tools/changelog.mjs</code> and <code>tools/changelog-scope.mjs</code> on this tree.
+</footer>
+
+</main>
+</body>
+</html>
