@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two red gates at the base: the banner's 1280 wrap, and one panel-boot census FAIL</title>
+<style>
+  :root { --bg:#0d1117; --panel:#121821; --line:#232b36; --text:#c9d1d9; --dim:#8b949e; --green:#3fb950; --red:#e5534b; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:34px 22px 70px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 6px; }
+  h2 { font-size:16px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--blue); }
+  p, li { margin:8px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code, pre { font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:12.5px; }
+  code { color:#a5d6ff; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#c9d1d9; }
+  dl.facts { display:grid; grid-template-columns:150px 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:18px 0 6px; }
+  dl.facts dt { color:var(--dim); font-size:12.5px; }
+  dl.facts dd { margin:0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n { font-family:Consolas,monospace; white-space:nowrap; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--amber); }
+  .verdict { border-left:3px solid var(--blue); padding:8px 0 8px 12px; margin:14px 0; background:linear-gradient(90deg,rgba(88,166,255,.07),transparent); }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  .small { font-size:12.5px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+<h1>Two red gates at the base: the banner's 1280 wrap, and one panel-boot census FAIL</h1>
+<p class="sub">agent-worktree-gui <b>3.43.92</b> at <code>c8768efe</code> (origin/main, 2026-12-22), branch <code>20261222_1949_KEY-741984_baseRedGates</code>. Every line number below is on this branch. The "before" columns were re-run on <code>git archive</code> exports of <code>dbac5d7a^</code> and <code>dbac5d7a</code>, and the product-side probes ran against a panel of this checkout in a real Chromium, never the live panel.</p>
+
+<dl class="facts">
+  <dt>Gate one</dt><dd><code>tools/verify-banner-float.mjs</code>: <span class="bad">35/36</span> at the base, <span class="ok">38/38</span> after the repair</dd>
+  <dt>Gate two</dt><dd><code>tools/panel-boot-audit.mjs --fail</code> (<code>npm run verify:panel-boot</code>): <span class="bad">1 exposed</span> at the base, <span class="ok">0 exposed</span> after</dd>
+  <dt>Verdict, gate one</dt><dd>the <b>GATE</b> was the stale side: it pinned the default top bar's pre-1391 shape. The product is right: the bar fits at 1280 with no clipping, and it still wraps at 1280 for a reader with every fact on, where the layer follows the measured height.</dd>
+  <dt>Verdict, gate two</dt><dd>the <b>COUNT MOVED</b>: a test added 2026-12-20 starts a panel off the kit. The census's numbers were right about that file and its FAIL named it.</dd>
+  <dt>Repair</dt><dd>gate one retargeted onto the reader's all-facts bar (same subject, same failure condition, two new readings); gate two's fixture converted to <code>boot()</code>. No tolerance was widened and neither instrument was loosened.</dd>
+  <dt>Bite</dt><dd>the retargeted gate was mutated (<code>public/board/banner.js:59</code> to a constant) and answered <span class="bad">FAILED 35/38</span> with the two narrow-width checks red; restored byte-identical (<code>sha256 ef91be4d...</code>) and green again.</dd>
+</dl>
+
+<h2>1. What was reported, and what reproduces</h2>
+<p>Row 1450's worker found both on a <code>git archive</code> of <code>7532e044</code> and said neither was that cut's doing. Both reproduce on <code>c8768efe</code>, the tip this branch was cut from:</p>
+<pre>$ node tools/verify-banner-float.mjs
+sandbox: http://127.0.0.1:58365
+...
+      topbar height: 49px at 1954, 49px at 1280
+<span class="bad">FAIL</span>  the topbar wraps at the narrow width (its height is not a constant)  49 -&gt; 49
+<span class="bad">FAILED</span>  35/36 checks passed
+
+$ node tools/panel-boot-audit.mjs --fail
+panel-boot-audit  96 test files boot a panel (153 panel boots, 103 per-test stop hooks)
+  45 are on boot(): the registry nets every one of their panels
+  1 exposed: not on boot(), and they call startPanel more often than they register a per-test stop hook
+<span class="bad">FAIL</span>  1 exposed panel-booting file(s) not on boot(): test/console-command-card-look.test.js</pre>
+<p>Each failure is the first assertion its group reaches, so each is the whole result rather than a second-order symptom.</p>
+
+<h2>2. Gate one: the 1280 expectation was the stale side</h2>
+
+<h3>2.1 The expectation held when it was written, and a product change retired it</h3>
+<p>The gate was written by <code>18b6a4f9</code> on 2026-11-02. Run from a <code>git archive</code> of <code>dbac5d7a^</code> (the commit before row 1391), its own copy answers <b>36/36</b> and prints the wrap it was written for:</p>
+<pre>$ node tools/verify-banner-float.mjs          # in an archive of dbac5d7a^
+      topbar height: 86.8px at 1954, 122.8px at 1280
+<span class="ok">OK</span>  36/36 checks passed</pre>
+<p>Row 1391, <code>dbac5d7a</code> (2026-12-22, "the header bar keeps three facts and puts eight behind a chevron"), moved eight of the eleven header facts into a chevron popover. Its own message and <code>public/chrome.css:82</code> onward say so: three facts stay on the bar by default (<code>live</code>, <code>running</code>, the project count) and the other eight are read in a popover. The bar got shorter, and at 1280 the three that remain fit one row.</p>
+<p>So this is not an expectation that could never hold: it held for seven weeks and stopped at a named, deliberate commit. It is the other shape: <b>a gate pinned to a DOM shape the page no longer has</b>.</p>
+
+<h3>2.2 The product is right: the bar fits, and nothing is clipped</h3>
+<p>Measured on a panel of this checkout, 1280 wide, with the reader's real states (not a poke at a variable):</p>
+<table>
+  <tr><th>state</th><th>width</th><th>bar height</th><th>scrollW / clientW</th><th>control rows</th><th>facts drawn</th></tr>
+  <tr><td>default (three facts)</td><td class="n">1954</td><td class="n">49</td><td class="n">1954 / 1954</td><td class="n">4</td><td class="n">3</td></tr>
+  <tr><td>default (three facts)</td><td class="n">1280</td><td class="n">49</td><td class="n">1280 / 1280</td><td class="n">4</td><td class="n">3</td></tr>
+  <tr><td>all eleven facts on</td><td class="n">1954</td><td class="n">49</td><td class="n">1954 / 1954</td><td class="n">3</td><td class="n">11</td></tr>
+  <tr><td>all eleven facts on</td><td class="n">1280</td><td class="n">122.8</td><td class="n">1280 / 1280</td><td class="n">4</td><td class="n">11</td></tr>
+</table>
+<p><code>scrollWidth === clientWidth</code> in all four states, and the controls' own bottom stays inside the bar's rect: at 1280 the default bar is <b>not</b> overflowing, <b>not</b> clipped, and every control is reachable. The bar is <code>flex-wrap: wrap</code> with no fixed height (<code>public/chrome.css:14-26</code>), so a row that did not fit would grow the bar rather than hide a control. It does not grow because it does not need to.</p>
+<p>The layer's own behaviour is unchanged and still correct: <code>placeBanner()</code> writes the topbar's measured height (<code>public/board/banner.js:50-62</code>), and with all eleven facts on at 1280 the layer's top is <b>122.75</b> against a bar bottom of <b>122.8</b>.</p>
+
+<div class="verdict"><b>Which was wrong: the gate.</b> 1280 is a supported width and the bar behaves at it. What the gate asserted was the pre-1391 <i>content</i> of the bar, which row 1391 retired on purpose. The subject the gate exists for - the layer's top is a MEASURED height, never a constant - is still true and still testable, so the repair keeps the subject and changes only the state it is measured in.</div>
+
+<h3>2.3 The repair, and why it is not a loosened check</h3>
+<p>Section 3 of <code>tools/verify-banner-float.mjs</code> now drives the reader's own all-facts bar: the OFF set the page stores under <code>wm.headerStatsOff</code> (<code>public/app.js:5988</code>, read by <code>headerStatsOff()</code> at <code>:6015</code>) is emptied, the page reloads, and the same page is measured at 1954 and at 1280 (<code>tools/verify-banner-float.mjs:239-303</code>). Same subject (a wrap, and the layer following it), same failure condition (a hard-coded top reds at 1280), and two readings added rather than one removed:</p>
+<ul>
+  <li><b>every header fact the page has is drawn</b> (<code>:272</code>) - derived from the page's own slot count, not a literal <code>11</code>, so a fact a later row adds cannot make this line lie;</li>
+  <li><b>the bar never clips what it holds at either width</b> (<code>:281-283</code>) - the scroll/client pair, which is what tells a wrap from an overflow, and which holds for the default bar too.</li>
+</ul>
+<p>Checks went 36 to 38. Nothing was deleted, and <code>narrow.bar.height &gt; wideFacts.bar.height</code> is still the same strict comparison it was; what changed is that both sides are read from the <i>same</i> bar content.</p>
+<p>Also repaired in the same tool: <code>dismiss()</code> now bounds its press at 3 s and returns false when the press cannot land (<code>:105-114</code>). Before that, a bar placed behind the topbar produced a 30 s Playwright timeout instead of a counted FAIL - which is exactly what the mutation in section 4 does.</p>
+
+<h2>3. Gate two: the count moved, the census was right</h2>
+
+<h3>3.1 The one exposed file, and when its call site arrived</h3>
+<pre>$ node tools/panel-boot-audit.mjs --json   # the exposed row, at the base
+{ "file": "test/console-command-card-look.test.js", "starts": 1, "boots": 0, "panelBoots": 1,
+  "hooks": 0, "fileHooks": 0, "gap": 1, "kit": false, "sweep": false }</pre>
+<p><code>git blame</code> puts every line of that test on <code>3b0fdc71</code> (2026-12-20, "the reasoning rows get their own side margin", row 1308). The file had no panel call site before it, and it never imported <code>boot</code>:</p>
+<pre>test/console-command-card-look.test.js:438 (at the base)
+  const panel = await startPanel({ config: { conThoughtSide: 33 } });
+  try { ... } finally { await panel.stop(); }</pre>
+<p>Nothing in <code>tools/panel-boot-audit.mjs</code> or its counting rules changed around it; the audit's numbers for that file are the file's shape. <b>So the count moved: a real change nobody updated.</b></p>
+
+<h3>3.2 Why the census counts a <code>try/finally</code> as a gap, and why that is not an instrument error</h3>
+<p>The census counts a boot as a <code>startPanel(</code> or kit <code>boot(</code> call and a stop as a <code>t.after(...)</code> whose body calls <code>.stop(</code> (<code>tools/panel-boot-audit.mjs:9-16</code>, <code>:56-81</code>), then ranks <code>gap = starts + boots - hooks</code> (<code>:125</code>) and calls a file with <code>gap &gt; 0 &amp;&amp; !kit</code> exposed (<code>:144</code>). A <code>finally</code> is deliberately not credited: <code>docs/reports/panel-boot-net-2026-11-28.html:54</code> lists <code>try { ... } finally { await panel.stop(); }</code> among the stop shapes and counts it as a gap, for the reason its table gives for <code>test/panel-restart.test.js</code>: "a throw before the <code>try</code> strands the panel".</p>
+<p>Two probes, on a real panel of this checkout, decide whether that reasoning is real for this file's shape or a bookkeeping rule:</p>
+<pre>probe A: throw INSIDE the try/finally          -&gt; exit 1 in <span class="ok">2 s</span>, 1 test failed, summary printed
+probe B: throw BETWEEN startPanel() and the try -&gt; still running at <span class="bad">61 s</span>, killed by the wall clock</pre>
+<p>So a <code>finally</code> is a stop with a <i>positional</i> guarantee: it covers a throw inside the try and nothing before it, and the child is never unref'd. <code>boot()</code> (<code>tools/panel-testkit.mjs:473-479</code>) adds the registry and <code>panel.unref()</code>, which is the part that cannot fail. The file's own test was safe for one throw position and one line away from the stall the kit exists to prevent.</p>
+
+<div class="verdict"><b>Which was wrong: neither the tool nor the product - the FIXTURE moved off the kit.</b> The census's count is a true reading of that file (not on <code>boot()</code>, no per-test stop hook), and its FAIL sentence - "not on boot()" - was literally true. The file was converted to the cure the tool names, rather than teaching the tool a second stop shape: crediting a <code>finally</code> would turn the gate off for the shape probe B shows stalling.</div>
+
+<h3>3.3 The repair</h3>
+<ul>
+  <li><code>test/console-command-card-look.test.js:36</code> imports <code>boot</code> and <code>stopBootedPanels</code>; <code>:42</code> registers <code>after(stopBootedPanels)</code> once at module scope; <code>:445</code> calls <code>boot()</code>. The per-test <code>finally</code> stays as the fast path.</li>
+  <li>The test's own payload was named <code>boot</code> (<code>:446</code> at the base). It is now <code>published</code> (<code>:447</code>): with the kit imported, the old name was in the imported binding's temporal dead zone at <code>:445</code> and the file would have thrown <code>ReferenceError</code> before it measured anything.</li>
+</ul>
+<pre>$ node tools/panel-boot-audit.mjs --fail
+panel-boot-audit  96 test files boot a panel (153 panel boots, 103 per-test stop hooks)
+  <span class="ok">46 are on boot()</span>: the registry nets every one of their panels
+  <span class="ok">0 exposed</span>: not on boot(), and they call startPanel more often than they register a per-test stop hook
+  <span class="ok">PASS</span>  no panel-booting file is exposed (46 of 96 on boot(), 0 with a gap off it)</pre>
+<p>The file is still <i>counted</i> (96 files before and after, so nothing dropped out of the census), and its row now reads <code>starts 0, boots 1, kit true, sweep true, gap 1</code>. <code>node --test test/console-command-card-look.test.js</code>: <span class="ok">13 tests, 13 pass</span>, 927 ms.</p>
+
+<h2>4. The retargeted gate still bites</h2>
+<p>A green run cannot show that. The product's measured-height write was mutated to the constant the gate exists to refuse:</p>
+<pre>public/board/banner.js:59   layer.style.top = `${Math.max(0, bar.height / z)}px`;
+                 mutated -&gt; layer.style.top = "49px";
+
+      topbar height: 11 facts 49px at 1954, 122.8px at 1280; the default bar was 49px at 1954
+<span class="bad">FAIL</span>  the layer follows the measured height at 1280  layer top 49, topbar bottom 122.8
+<span class="bad">FAIL</span>  the bar is still below the topbar  bar top 59
+<span class="bad">FAIL</span>  the board does not move at 1280 with the rail open  agents 469.1-&gt;469.1, page 1091-&gt;1091
+<span class="bad">FAILED</span>  35/38 checks passed</pre>
+<p>The third red is the mutant's consequence, read correctly: with the bar behind the topbar the ✕ cannot be pressed, so the "no banner, then one" pair never gets its first reading. The file was then restored with <code>git checkout HEAD -- public/board/banner.js</code> and its blob confirmed byte-identical (<code>sha256 ef91be4d39f9c195f13ab1fcaa853607b8b4fc884f10493a4a171b7ce0530de3</code>, no <code>MUTATION</code> string left), and the gate answers green:</p>
+<pre>$ node tools/verify-banner-float.mjs
+<span class="ok">PASS</span>  every header fact the page has is drawn (the all-facts setting took)  11 of 11 slots drawn
+      topbar height: 11 facts 49px at 1954, 122.8px at 1280; the default bar was 49px at 1954
+<span class="ok">PASS</span>  the topbar wraps at the narrow width when every fact is on  49 -&gt; 122.8
+<span class="ok">PASS</span>  the bar never clips what it holds at either width  1954/1954 at 1954, 1280/1280 at 1280
+<span class="ok">PASS</span>  the layer follows the measured height at 1280  layer top 122.8, topbar bottom 122.8
+<span class="ok">PASS</span>  the bar is still below the topbar  bar top 132.8
+<span class="ok">PASS</span>  and still inside the board's column, clear of the rail  bar 16..784, rail 800
+<span class="ok">PASS</span>  the board does not move at 1280 with the rail open  agents 469.1-&gt;469.1, page 1091-&gt;1091
+<span class="ok">OK</span>  38/38 checks passed</pre>
+
+<h2>5. What was run, and what was not</h2>
+<table>
+  <tr><th>command</th><th>where</th><th>answer</th></tr>
+  <tr><td class="n">node tools/verify-banner-float.mjs</td><td>c8768efe (base)</td><td class="bad">35/36, 49 -&gt; 49</td></tr>
+  <tr><td class="n">node tools/verify-banner-float.mjs</td><td>archive of dbac5d7a^</td><td class="ok">36/36, 86.8 -&gt; 122.8</td></tr>
+  <tr><td class="n">node tools/panel-boot-audit.mjs --fail</td><td>c8768efe (base)</td><td class="bad">1 exposed: test/console-command-card-look.test.js</td></tr>
+  <tr><td class="n">node tools/verify-banner-float.mjs</td><td>this branch</td><td class="ok">38/38</td></tr>
+  <tr><td class="n">node tools/panel-boot-audit.mjs --fail</td><td>this branch</td><td class="ok">0 exposed, 46 of 96 on boot()</td></tr>
+  <tr><td class="n">node --test test/console-command-card-look.test.js</td><td>this branch</td><td class="ok">13 tests, 13 pass</td></tr>
+  <tr><td class="n">node tools/verify-banner-float.mjs (mutant)</td><td>this branch</td><td class="bad">35/38, restored byte-identical</td></tr>
+</table>
+<p class="small">Not run: <code>npm run test:changed</code> and <code>npm run test:full</code> (the row asks for targeted runs only). No product CSS, JavaScript or markup was changed for either gate: the only product file touched in the whole proof was the mutation, and it was restored to its committed blob.</p>
+<p class="small">Deliberately not updated: <code>docs/reviews/lanes-and-modules.md</code> still records <code>verify-banner-float.mjs</code> at 258 lines. That page is a frozen snapshot at <code>1b8b795</code> / <code>db8dc06</code> and says so at its head; a later tree is a new map, never an edit to the old one.</p>
+
+<h2>6. Files changed</h2>
+<ul>
+  <li><code>tools/verify-banner-float.mjs</code> - the 1280 case driven on the all-facts bar; the bar's scroll/client pair added to the single read; <code>dismiss()</code> bounded; header comment names the retired shape.</li>
+  <li><code>test/console-command-card-look.test.js</code> - <code>boot()</code>, <code>after(stopBootedPanels)</code>, and the local payload renamed off the import's name.</li>
+</ul>
+</main>
+</body>
+</html>
