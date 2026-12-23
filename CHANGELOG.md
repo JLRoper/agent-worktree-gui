@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.98 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.99 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1354 releases from v0.1.0 (2026-10-20) to v3.43.98 (2026-12-22), 4683 commits listed between the tags. The landing's own version bump
+1355 releases from v0.1.0 (2026-10-20) to v3.43.99 (2026-12-22), 4687 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.99 — 2026-12-22 · 4 commits
+
+[`058e930`](https://github.com/JLRoper/agent-worktree-gui/commit/058e93088f38e6dfd2b0f73b134a17768bc637b3) · [compare v3.43.98...v3.43.99](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.98...v3.43.99)
+
+### Added
+
+- feat(tools): time every phase of a panel cut against git's own process records (row 1455) ([`a6cc15b`](https://github.com/JLRoper/agent-worktree-gui/commit/a6cc15bdbd6b13fbb849ca0edcfb5595825c6b6a))
+
+### Docs & tests
+
+- docs(row 1466): the report records the version-tags gate's pre-existing findings ([`622a4ff`](https://github.com/JLRoper/agent-worktree-gui/commit/622a4ffe4df004a7c42a8c7a6b978959333dfe6b))
+- docs: render the changelog - 1354 releases ([`0e3b520`](https://github.com/JLRoper/agent-worktree-gui/commit/0e3b520ce25eba7d100b323c17a8df93dd604d5b))
+- docs(row 1455): a cut's 90 s is the checkout, and the box it waits on ([`1c9b4a7`](https://github.com/JLRoper/agent-worktree-gui/commit/1c9b4a7688b18bd627b3c9d23e8662bc13f7944f))
 
 ## v3.43.98 — 2026-12-22 · 4 commits
 
