@@ -11912,8 +11912,9 @@ $("general-dock")?.addEventListener("change", () => {
 });
 
 // ---- settings > storage & cleanup ------------------------------------------------------------
-// Two reads of one route. GET /api/maintenance answers with the three disposable folders this panel writes, the size
-// each holds now and a read-only census of the processes the panel started; POST /api/maintenance/clean removes one
+// Two reads of one route. GET /api/maintenance answers with the folders this panel writes disposable files in, split
+// by lifetime (a run's own scratch folder, the cache a warm start reads, then the leftover kinds), the size each holds
+// now and a read-only census of the processes the panel started; POST /api/maintenance/clean removes one
 // target, or with `dryRun: true` only counts what it would remove. A bounded clean is a real possibility, so an
 // answer that leaves entries behind is SAID rather than drawn as a success: the row offers the next press.
 //
@@ -12809,14 +12810,18 @@ function paintPaths(note = "", bad = false) {
   const dataPath = $("data-dir-path");
   const scratchSize = $("scratch-dir-size");
   const scratchPath = $("scratch-dir-path");
+  const cacheSize = $("cache-dir-size");
+  const cachePath = $("cache-dir-path");
   if (!p) {
     if (dataPath) dataPath.textContent = "…";
     if (scratchPath) scratchPath.textContent = "…";
+    if (cachePath) cachePath.textContent = "…";
     return;
   }
   const sizeText = (bytes, files, measuredAt) => (measuredAt ? `${fmtBytes(bytes)} · ${files} file${files === 1 ? "" : "s"}` : "measuring…");
   if (dataSize) dataSize.textContent = sizeText(p.dataBytes, p.dataFiles, p.dataMeasuredAt);
   if (scratchSize) scratchSize.textContent = sizeText(p.scratchBytes, p.scratchFiles, p.scratchMeasuredAt);
+  if (cacheSize) cacheSize.textContent = sizeText(p.cacheBytes, p.cacheFiles, p.cacheMeasuredAt);
   if (dataPath) {
     // Where this board's history came from is the thing a reader will not otherwise know happened: a board that came
     // up carrying last week's cards should say where they came from. The data directory's own journal keeps the answer
@@ -12833,6 +12838,15 @@ function paintPaths(note = "", bad = false) {
       ? `${note}`
       : note || `${pathText(p.scratchDir)} — ${PATH_SOURCE_WORD[p.scratchSource] || p.scratchSource} · every spawn prompt names its own folder under it${unmarked}`;
     scratchPath.classList.toggle("bad", Boolean(bad));
+  }
+  if (cachePath) {
+    // The cache root is the folder that must SURVIVE a run, which is the one fact a reader cannot read off the path.
+    // So the line says where it came from and what it is for, and the cap is named on the row rather than left to
+    // the press: a cache over 256 MB is the only state in which the Settings press does anything.
+    cachePath.textContent = bad
+      ? `${note}`
+      : note || `${pathText(p.cacheDir)} — ${PATH_SOURCE_WORD[p.cacheSource] || p.cacheSource} · the settings and board snapshots a warm start reads; pruned by size, under 256 MB it is left alone`;
+    cachePath.classList.toggle("bad", Boolean(bad));
   }
 }
 
@@ -12895,6 +12909,7 @@ async function cleanScratchNow() {
 
 $("btn-open-data")?.addEventListener("click", () => void openPathFolder("data"));
 $("btn-open-scratch")?.addEventListener("click", () => void openPathFolder("scratch"));
+$("btn-open-cache")?.addEventListener("click", () => void openPathFolder("cache"));
 // The presets row is rebuilt on every arm, so the first button is wired here and the pair inside
 // paintScratchActions wires itself.
 document.addEventListener("click", (e) => {

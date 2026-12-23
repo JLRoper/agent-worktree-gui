@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scratch vs cache: a split by lifetime - queue row 1453</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #1d232b; color: #d7dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; color: #f2f6fb; font-weight: 600; }
+  h2 { font-size: 18px; margin: 38px 0 10px; color: #f2f6fb; border-bottom: 1px solid #333d49; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #cfd8e3; }
+  p, li { color: #c6cfda; }
+  .sub { color: #8e9aa8; font-size: 13px; margin: 0 0 26px; }
+  .lede { background: #232b35; border-left: 3px solid #6b8afd; padding: 14px 18px; margin: 22px 0; border-radius: 4px; }
+  .finding { background: #2b2320; border-left: 3px solid #d08a4e; padding: 14px 18px; margin: 22px 0; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #2f3842; vertical-align: top; }
+  th { color: #9fb0c3; font-weight: 600; background: #222a33; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; color: #b9d3f2; }
+  .cite { color: #7f8b99; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; }
+  ul { padding-left: 22px; }
+  .ok { color: #8fd18f; }
+  .bad { color: #e08a8a; }
+  .note { color: #8e9aa8; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Scratch vs cache: a split by lifetime</h1>
+<p class="sub">Queue row 1453, project agent-worktree-gui. Measured on this host on 2026-12-22 and 2026-12-23 (local, EST).
+Base commit <span class="mono">a3251a5</span>, package version <span class="mono">3.43.93</span>. The landing that carries
+this report writes the next free version number into <span class="mono">package.json</span>; a later main is a new
+measurement, never an edit to this page.</p>
+
+<div class="lede">
+<p><strong>What this row is.</strong> The panel had two folders and a habit: a scratch directory for anything disposable,
+and one brief paragraph telling every run to keep its throwaway files in <span class="mono">&lt;scratchDir&gt;/&lt;job id&gt;</span>.
+Nothing ever told a run when that folder ended, so every run left one behind and 49 of them were carrying a live bearer
+token in a file the run wrote by hand. The work below splits the folders by how long each is <em>meant</em> to live,
+gives the caches that must outlive a run a root of their own, prunes that root by size with a stated cap, and makes a
+run's own folder die with the run.</p>
+</div>
+
+<h2>1. What was measured</h2>
+<p>One walk over <span class="mono">%TEMP%/wag</span> on this host, top-level entries counted, every file stat'd.</p>
+<table>
+<tr><th>Fact</th><th class="num">Measured</th><th>How</th></tr>
+<tr><td>Top-level entries under <span class="mono">%TEMP%/wag</span></td><td class="num">1,366</td><td><span class="mono">ls -A | wc -l</span></td></tr>
+<tr><td>of which folders (one per run)</td><td class="num">1,279</td><td><span class="mono">ls -d */ | wc -l</span></td></tr>
+<tr><td>of which loose files at the top</td><td class="num">87</td><td><span class="mono">ls -p | grep -v / | wc -l</span></td></tr>
+<tr><td>Total bytes held</td><td class="num">89,125 MB</td><td>recursive stat walk (Python)</td></tr>
+<tr><td>Total files held</td><td class="num">1,567,299</td><td>same walk</td></tr>
+<tr><td>Folders older than one day</td><td class="num">1,169</td><td>folder mtime against now</td></tr>
+<tr><td>Folders over 100 MB, and their share</td><td class="num">278 / 85.3 GB</td><td>largest: 1,957 MB, 33,505 files</td></tr>
+<tr><td>Folders holding a bearer-token file</td><td class="num">49</td><td>48 named <span class="mono">curlrc.txt</span>, 1 named <span class="mono">hdr-*.txt</span></td></tr>
+</table>
+<p class="note">The row quoted 1,363 directories and 48 token files. The difference is bookkeeping: this walk counts 1,366
+entries, of which 1,279 are folders and 87 are loose files a run wrote straight into the root (a
+<span class="mono">state.json</span>, a <span class="mono">probe.py</span> and its <span class="mono">.out</span>).
+The token count moved by one because a second file name carries the same header. The shape the row described is exact.</p>
+
+<p>The content breaks down the way the row said it did: landing-tool payloads (<span class="mono">pr-body.md</span> 468,
+<span class="mono">commit-msg.txt</span> 163, <span class="mono">pr-created.json</span> 103), panel API snapshots
+(<span class="mono">initiatives.json</span> 183, <span class="mono">init.json</span> 177, <span class="mono">state.json</span>
+176, <span class="mono">queue.json</span> 97), test and landing logs, probe scripts, screenshots. Almost none of it is worth
+keeping: it is one run's working set, written into a folder with no end.</p>
+
+<h2>2. The finding that is not clutter</h2>
+<div class="finding">
+<p><strong>49 folders held a file whose entire content was one line.</strong> 83 bytes, no newline problem, nothing else in
+the file:</p>
+<p class="mono">header = "Authorization: Bearer &lt;live token&gt;"</p>
+<p>A live credential, in the OS temp directory, in a folder nothing was deleting - 1,169 of these folders were already more
+than a day old. A temp file with a bearer token in it is readable by any process running as this user, and it outlives
+the run that wrote it by weeks.</p>
+</div>
+
+<h3>Who writes it: not the product</h3>
+<p>Checked before changing anything, against the tracked tree:</p>
+<table>
+<tr><th>Check</th><th>Answer</th></tr>
+<tr><td><span class="mono">git grep -n curlrc -- .</span> at base</td><td><span class="ok">no match</span> - no product code writes a curlrc</td></tr>
+<tr><td><span class="mono">git grep -n "Authorization: Bearer" -- lib routes server.js</span></td><td>2 hits, both a header object built in memory for <span class="mono">fetch</span> (<span class="cite">lib/jobs.js:1529</span>, <span class="cite">lib/session-reconcile.js:76</span>) - never a file</td></tr>
+<tr><td>The panel's own token</td><td>read from the live config, compared per request (<span class="cite">routes/maintenance.js:110</span>); the brief tells a worker a loopback read needs none (<span class="cite">lib/jobs.js:395</span>)</td></tr>
+<tr><td>The product's own comment on the subject</td><td><span class="cite">tools/ticket-watch.mjs:17</span> - "an exported shell variable - never a file, never a flag"</td></tr>
+</table>
+
+<h3>The instruction that causes it</h3>
+<p>Said plainly, because the row asked for it: <strong>the worker writes it by its own hand, and the instruction that invites
+it is the brief's SCRATCH paragraph.</strong> That paragraph (<span class="cite">lib/paths.js:612</span> at base) gives every
+run a folder of its own, names it, and says nothing at all about what must never be put in it. A run that has to POST to
+something with a bearer key, and has been told it has a private scratch folder, reaches for the one curl idiom that keeps a
+secret off the command line: <span class="mono">curl -K curlrc.txt</span>. Nothing in the product ever offered it a better
+route, so the habit is the brief's gap rather than a defect in a module.</p>
+
+<h3>What the split does about it</h3>
+<ul>
+<li><strong>The paragraph now says the rule and names the safe route</strong> (<span class="cite">lib/paths.js:656</span>):
+the folder is removed when the run settles, nothing worth keeping goes in it, and no key, token or password is written to a
+file there - pass a credential from the environment (<span class="mono">-H "Authorization: Bearer $KEY"</span>) or on
+stdin (<span class="mono">curl --config -</span>).</li>
+<li><strong>Even a file written by hand now dies with the run.</strong> A settle removes <span class="mono">&lt;scratchDir&gt;/&lt;job id&gt;</span>
+(<span class="cite">lib/jobs.js:6704</span> calling <span class="cite">lib/paths.js:728</span> <span class="mono">sweepRunScratch</span>),
+so the token's lifetime is the run's lifetime rather than the disk's.</li>
+<li><strong>Proved, not asserted</strong>: a test plants exactly this file inside a run's folder, drives the REAL
+<span class="mono">jobs.settle()</span>, and asserts the folder is gone and the settle logged what it removed
+(<span class="cite">test/paths.test.js</span>, "the REAL settle removes the run's folder").</li>
+</ul>
+
+<h2>3. The split, by lifetime</h2>
+<p>Three roots, three answers to "when does this go". Each resolves the same way the state directory does: a config key
+first, then the environment, then a default derived from the data directory. None of them is under the throwaway temp
+folder except scratch, which is what scratch is for.</p>
+<table>
+<tr><th>Root</th><th>Default</th><th>Resolution order</th><th>What lives there</th><th>When it goes</th></tr>
+<tr>
+  <td><span class="mono">dataDir</span></td>
+  <td><span class="mono">~/.wag</span></td>
+  <td><span class="mono">dataDir</span>, then <span class="mono">WAG_HOME</span>, then <span class="mono">~/.wag</span></td>
+  <td>job store, todos, locks, names, prices, attachments, server log</td>
+  <td>never - this is what a reader must not lose</td>
+</tr>
+<tr>
+  <td><span class="mono">scratchDir</span></td>
+  <td><span class="mono">&lt;os tmpdir&gt;/wag</span></td>
+  <td><span class="mono">scratchDir</span>, then <span class="mono">WAG_SCRATCH</span>, then <span class="mono">&lt;tmpdir&gt;/wag</span></td>
+  <td>one folder per run: comparisons, exported branches, a probe's output, screenshots</td>
+  <td><strong>when its run settles</strong> (<span class="cite">lib/paths.js:728</span>), with the bounded press as the
+      backstop for whatever a settle could not remove</td>
+</tr>
+<tr>
+  <td><span class="mono">cacheDir</span></td>
+  <td><span class="mono">&lt;dataDir&gt;/cache</span></td>
+  <td><span class="mono">cacheDir</span>, then <span class="mono">WAG_CACHE</span>, then <span class="mono">&lt;dataDir&gt;/cache</span></td>
+  <td>the settings and board snapshots a warm start replays: <span class="mono">tree-cache.json</span>, <span class="mono">snapshot-cache.json</span></td>
+  <td>only when the folder is over its cap, oldest entry first</td>
+</tr>
+</table>
+
+<h3>Why the cache root defaults under the data directory and not under the temp folder</h3>
+<p>Because a cache a warm start reads has to survive exactly what the temp folder does not: a disk cleaner, a reboot, an OS
+policy. The data directory is already the panel's durable per-user folder, resolved once at boot
+(<span class="cite">lib/paths.js:201</span>, <span class="cite">server.js:959</span>), and putting the cache beside
+<span class="mono">state/</span> and <span class="mono">logs/</span> keeps one rule for every durable path instead of
+introducing a fourth root to explain. A second instance (<span class="mono">PANEL_CONFIG</span>) keeps its cache inside
+its own folder, so a sandbox never shares the reader's cache - the same rule that already keeps a sandbox off the live
+job store.</p>
+<p>Two files moved there, and only two: the board frame the last build assembled and the tree list the last scan read.
+Both are regenerable (a boot without them just pays the build again) and both are the thing a warm start actually reads
+(<span class="cite">server.js:1320</span>, <span class="cite">lib/paths.js:309</span>). They were in
+<span class="mono">state/</span> before, which is where a cache should not be: <span class="mono">state/</span> is the
+folder whose loss costs a reader the board's history.</p>
+
+<h2>4. The cache cap</h2>
+<table>
+<tr><th>Rule</th><th>Value</th><th>Where</th></tr>
+<tr><td>Stated cap on the whole cache root</td><td class="num">256 MB</td><td><span class="cite">lib/maintenance.js:87</span> <span class="mono">CACHE_MAX_BYTES</span></td></tr>
+<tr><td>Under the cap</td><td>a press removes nothing</td><td><span class="cite">lib/maintenance.js:478</span></td></tr>
+<tr><td>Over the cap</td><td>oldest entry first, until back under it</td><td><span class="cite">lib/maintenance.js:470</span></td></tr>
+<tr><td>Per-press bound</td><td class="num">250 entries / 1.5 s</td><td>the same <span class="mono">MAX_SCRATCH_ENTRIES</span> / <span class="mono">MAX_SCRATCH_MS</span> the scratch sweep uses</td></tr>
+<tr><td>What the page says</td><td>the folder, the two file names, the rule and the cap</td><td><span class="cite">lib/maintenance.js:236</span> <span class="mono">describeCache</span></td></tr>
+</table>
+<p>Size, not age, is the point: an age rule deletes today's snapshot for being idle and keeps a stale 5 MB frame because
+it was rewritten an hour ago. The measurable state is how big the folder is; the promise is that a warm start still has
+its newest frame.</p>
+
+<h2>5. What was deliberately not changed</h2>
+<ul>
+<li><strong>The five existing targets keep their behaviour.</strong> Scratch still empties the resolved scratch folder in
+bounded slices; job-store temp files still go only when older than an hour; rotated logs still keep the newest 20; the two
+Hermes stores still go through the <span class="mono">hermes</span> CLI. The only text that changed on the scratch target is
+its own sentence, which now says a run's folder is removed at settle.</li>
+<li><strong>The live-run guard is untouched and still refuses.</strong> A scratch clean is refused, naming the runs, while any
+live job's cwd is inside scratch or its own folder exists (<span class="cite">lib/maintenance.js:150</span>,
+<span class="cite">lib/paths.js:685</span> <span class="mono">scratchHolders</span>). The settle sweep asks the same question
+through the same function, so a resumed thread's folder is not taken from under it.</li>
+<li><strong>No reader's folder is deleted by this landing.</strong> The 89 GB standing on this host stays standing: the
+Settings press (bounded) or each new run's own settle is what removes it. Nothing in this change walks a
+<span class="mono">allow/refuse</span> boundary differently than before, and nothing deletes outside a root the panel made
+(or the default temp folder it provisioned).</li>
+<li><strong>Other state-directory caches were left where they are</strong> - <span class="mono">projects.json</span>,
+<span class="mono">tiers.json</span>, <span class="mono">model-prices.json</span>. They are caches by nature and candidates
+for the same root, but no warm start replays them as a board frame, and moving them would widen this row past the two
+files whose loss a reader can measure.</li>
+</ul>
+
+<h2>6. Proof</h2>
+<table>
+<tr><th>Gate</th><th>Command</th><th>Result</th></tr>
+<tr><td>Paths, resolution and the settle sweep</td><td><span class="mono">node --test test/paths.test.js</span></td><td><span class="ok">44 pass, 0 fail</span></td></tr>
+<tr><td>Maintenance targets, cache cap, bounded press</td><td><span class="mono">node --test test/maintenance.test.js</span></td><td><span class="ok">31 pass, 0 fail</span></td></tr>
+<tr><td>Settings page code, state writer, HTTP paths</td><td><span class="mono">node --test test/settings-maintenance.test.js test/state-write.test.js test/paths-http.test.js</span></td><td><span class="ok">23 pass, 0 fail</span></td></tr>
+<tr><td>The project's recorded verify gate</td><td><span class="mono">npm run verify:row-chips</span></td><td><span class="ok">178 checks, 0 failed</span></td></tr>
+<tr><td>Settings &gt; Data in a real browser, sandbox panel</td><td><span class="mono">node tools/verify-settings-data.mjs</span></td><td><span class="ok">SETTINGS-DATA-VERIFY-OK</span> (cache row: path, source, measured size, rule, cap, open-folder press)</td></tr>
+<tr><td>A real settle removes the folder</td><td><span class="mono">jobs.settle()</span> against a planted run folder</td><td><span class="ok">folder gone; log: "scratch: run ab12cd34 settled - its folder ... removed"</span></td></tr>
+<tr><td>No product writer of a token file</td><td><span class="mono">git grep -n curlrc -- .</span></td><td><span class="ok">the only hits are the new test's fixture</span></td></tr>
+</table>
+<p class="note">Targeted runs only, as the row ordered. <span class="mono">npm run test:changed</span> was not run and the
+full suite was not run: the row forbids the first, and the second costs about 44 minutes on this host
+(<span class="mono">npm run test:full</span> measured 2,617 s in the last recorded run).</p>
+
+<h2>7. Where each root resolves on this host, now</h2>
+<table>
+<tr><th>Root</th><th>Path</th><th>Source</th></tr>
+<tr><td><span class="mono">dataDir</span></td><td class="mono">C:/Users/roper/.wag</td><td>default</td></tr>
+<tr><td><span class="mono">scratchDir</span></td><td class="mono">C:/Users/roper/AppData/Local/Temp/wag</td><td>default (the 89 GB above)</td></tr>
+<tr><td><span class="mono">cacheDir</span></td><td class="mono">C:/Users/roper/.wag/cache</td><td>default, first materialised by this landing's boot</td></tr>
+</table>
+<p>The Settings row for each folder prints the same three facts the table does (path, which rule answered, size), because
+"why is my board empty" and "why is this disk full" are both questions about a path that moved.</p>
+
+<p class="note">This page is frozen at the version it measured. Any later change to a root, a cap or the settle rule
+belongs in a new report, not an edit here.</p>
+
+</div>
+</body>
+</html>

@@ -54,8 +54,17 @@ try {
   });
   await page.goto(panel.base, { waitUntil: "domcontentloaded" });
   await openSettingsGroup(page, "data");
+  // Wait for the FIRST REAL PAINT, not merely for the absence of "measuring": the static markup says "…" until
+  // /api/state lands, and "…" does not match /measuring/, so a loose wait reads the placeholder as an answer.
   await page.waitForFunction(
-    () => !/measuring/.test(document.getElementById("data-dir-size").textContent) && !/measuring/.test(document.getElementById("scratch-dir-size").textContent),
+    () => {
+      const size = (id) => (document.getElementById(id)?.textContent || "").trim();
+      const pathText = (id) => (document.getElementById(id)?.textContent || "").trim();
+      return (
+        ["data-dir-size", "scratch-dir-size", "cache-dir-size"].every((id) => size(id) && size(id) !== "…" && !/measuring/.test(size(id))) &&
+        ["data-dir-path", "scratch-dir-path", "cache-dir-path"].every((id) => pathText(id) && pathText(id) !== "…")
+      );
+    },
     null,
     { timeout: 20_000 },
   );
@@ -65,8 +74,13 @@ try {
       dataPath: document.getElementById("data-dir-path").textContent,
       scratchSize: document.getElementById("scratch-dir-size").textContent,
       scratchPath: document.getElementById("scratch-dir-path").textContent,
+      // THE THIRD FOLDER (queue row 1453): the cache root that holds what a warm start reads, pruned by size.
+      cacheSize: document.getElementById("cache-dir-size").textContent,
+      cachePath: document.getElementById("cache-dir-path").textContent,
       openData: document.getElementById("btn-open-data")?.textContent || null,
       openScratch: document.getElementById("btn-open-scratch")?.textContent || null,
+      openCache: document.getElementById("btn-open-cache")?.textContent || null,
+      cacheRowTitle: document.getElementById("cache-dir-row")?.getAttribute("title") || null,
       drawerOpen: !document.getElementById("settings").classList.contains("hidden"),
     }));
   const actions = () => page.evaluate(() => [...document.querySelectorAll("#scratch-actions button")].map((b) => ({ id: b.id, text: b.textContent.trim() })));
@@ -87,6 +101,15 @@ try {
   check(norm(before.scratchPath).includes(norm(scratchDir)), "the Scratch row names the configured scratch directory");
   check(/^0 B/.test(before.scratchSize), "the Scratch row shows its size (a fresh folder is empty; the marker is not counted)", before.scratchSize);
   check(before.openData === "open folder" && before.openScratch === "open folder", "both rows have an open-folder button (not pressed)");
+  // THE CACHE ROOT: the third folder, resolved like the data directory (no cacheDir in this sandbox's config, so it
+  // derives from dataDir), painted with the same open-folder press and the copy that states the size rule.
+  console.log(`Cache directory  : ${before.cacheSize} | ${before.cachePath.slice(0, 200)}`);
+  check(norm(before.cachePath).includes(norm(path.join(dataDir, "cache"))), "the Cache row names <dataDir>/cache, resolved like the state directory");
+  check(/(the default|this instance's own folder)/.test(before.cachePath), "the Cache row says where that path came from", (before.cachePath.match(/— [^·]*/) || [""])[0].trim());
+  check(/\d+ files?/.test(before.cacheSize) && !/measuring/.test(before.cacheSize), "the Cache row shows a measured size, not a guess", before.cacheSize);
+  check(/pruned by size/.test(before.cachePath) && /under 256 MB/.test(before.cachePath), "the Cache row states the rule and the cap the press prunes against");
+  check(before.openCache === "open folder", "the Cache row has its own open-folder button (not pressed)");
+  check(/never lives under the OS temp folder/.test(before.cacheRowTitle || "") && /256 MB/.test(before.cacheRowTitle || ""), "the row's own copy says why the cache is not in the temp folder, and names the cap");
   check(idle.length === 1 && idle[0].id === "btn-clean-scratch" && idle[0].text === "clean scratch", "one Clean scratch button at rest", JSON.stringify(idle.map((b) => b.text)));
 
   // Something to clean: a nested file and a loose one. Press 1 arms; cancel disarms; press 1 again then go cleans.

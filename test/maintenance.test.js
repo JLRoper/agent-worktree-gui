@@ -1,7 +1,8 @@
-// Settings -> General -> Storage & cleanup, the backend half: the five targets, the bounded clean, the refusal
-// rules, the READ-ONLY process census, and the two Hermes targets (whose CLI is stubbed, because a test must never
-// prune a real 8 GB session store). Driven with temp directories and stubbed transport helpers; one test then
-// boots a real sandbox panel to prove the mount and the two verb shapes.
+// Settings -> General -> Storage & cleanup, the backend half: the six targets split by lifetime (per-run scratch, the
+// between-runs cache, the two leftover kinds), the bounded clean, the refusal rules, the READ-ONLY process census, and
+// the two Hermes targets (whose CLI is stubbed, because a test must never prune a real 8 GB session store). Driven with
+// temp directories and stubbed transport helpers; one test then boots a real sandbox panel to prove the mount and the
+// two verb shapes.
 import assert from "node:assert/strict";
 import { mkdir, readdir, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,6 +20,7 @@ import {
   parsePrunePreview,
 } from "../lib/hermes-maintenance.js";
 import {
+  CACHE_MAX_BYTES,
   LOG_ARCHIVES_KEEP,
   STATE_TEMP_MIN_AGE_MS,
   cleanMaintenanceTarget,
@@ -56,8 +58,9 @@ const configOf = (dir) => ({
   attachmentsDir: path.join(dir, "data", "attachments"),
 });
 
-// The contract's target list, in paint order: three the panel owns, then the two it prunes through the hermes CLI.
-const ALL_TARGET_IDS = ["scratch", "state-temp", "log-archives", "hermes-sessions", "hermes-checkpoints"];
+// The contract's target list, in paint order: the four the panel owns (per-run scratch, then the between-runs cache,
+// then the two leftover kinds), then the two it prunes through the hermes CLI.
+const ALL_TARGET_IDS = ["scratch", "cache", "state-temp", "log-archives", "hermes-sessions", "hermes-checkpoints"];
 
 // The route tests all present the same token. Named once, so no fixture carries a credential-shaped literal.
 const TEST_TOKEN = "tok-test-alpha";
@@ -155,6 +158,73 @@ test("a live run holding the scratch folder is a refusal, not a deletion", async
   assert.match(out.refused, /scratch is in use: a live run is working/);
   assert.equal(out.removedFiles, 0);
   assert.ok((await readdir(scratch)).includes("held.txt"));
+});
+
+// ---- the cache root: pruned by SIZE, never by age (queue row 1453) --------------------------------------------------
+// The split this row is about: scratch is per-run and dies with the run; the cache root is what the NEXT boot reads, so
+// its newest entry is the one that must survive a press. These three tests hold that difference down.
+test("the cache target reports the whole folder, its stated cap and how far over it is", async (t) => {
+  const dir = await sandbox(t);
+  const cache = path.join(dir, "cache");
+  await writeFiles(cache, ["tree-cache.json", "snapshot-cache.json"], { bytes: 32 });
+  const config = { ...configOf(dir), cacheDir: cache };
+
+  const targets = await readMaintenanceTargets({ config, jobs: [], keep: [], tmpdir: path.join(dir, "tmp") });
+  const target = targets.find((one) => one.id === "cache");
+  assert.ok(target, "the cache target is painted");
+  assert.equal(target.label, "Cache (settings and board snapshots)");
+  assert.equal(target.bytes, 64, "the whole folder is the measured set, not a removable subset");
+  assert.equal(target.files, 2);
+  assert.equal(target.capBytes, CACHE_MAX_BYTES);
+  assert.equal(target.overBytes, 0, "64 bytes is under the cap");
+  assert.match(target.detail, /pruned by size, oldest entry first/);
+  assert.match(target.detail, /256 MB/);
+});
+
+test("a cache press under the cap removes nothing at all", async (t) => {
+  const dir = await sandbox(t);
+  const cache = path.join(dir, "cache");
+  await writeFiles(cache, ["tree-cache.json", "snapshot-cache.json"], { bytes: 16 });
+  const config = { ...configOf(dir), cacheDir: cache };
+
+  const out = await cleanMaintenanceTarget({ target: "cache", config, dryRun: false });
+  assert.equal(out.ok, true);
+  assert.equal(out.removedFiles, 0, "a working cache is not trimmed to make room it does not need");
+  assert.equal(out.removedBytes, 0);
+  assert.equal(out.remaining, 2);
+  assert.deepEqual((await readdir(cache)).sort(), ["snapshot-cache.json", "tree-cache.json"]);
+});
+
+test("over the cap the OLDEST entry goes first and the newest snapshot survives", async (t) => {
+  const dir = await sandbox(t);
+  const cache = path.join(dir, "cache");
+  const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const mid = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  await writeFiles(cache, ["old.json"], { bytes: 40, mtime: old });
+  await writeFiles(cache, ["mid.json"], { bytes: 40, mtime: mid });
+  await writeFiles(cache, ["snapshot-cache.json"], { bytes: 40 });
+
+  const config = { ...configOf(dir), cacheDir: cache };
+  const out = await cleanMaintenanceTarget({ target: "cache", config, dryRun: false, limits: { maxBytes: 80 } });
+  assert.equal(out.removedFiles, 1, "120 bytes against an 80-byte cap: one entry is enough");
+  assert.equal(out.removedBytes, 40);
+  const left = (await readdir(cache)).sort();
+  assert.deepEqual(left, ["mid.json", "snapshot-cache.json"], "the oldest went, the newest two stayed");
+  assert.equal(out.remaining, 2);
+});
+
+test("a cache dry run counts the oldest-first set and unlinks nothing", async (t) => {
+  const dir = await sandbox(t);
+  const cache = path.join(dir, "cache");
+  await writeFiles(cache, ["a.json"], { bytes: 30, mtime: new Date(Date.now() - 9 * 60 * 60 * 1000) });
+  await writeFiles(cache, ["b.json"], { bytes: 30 });
+  const config = { ...configOf(dir), cacheDir: cache };
+
+  const out = await cleanMaintenanceTarget({ target: "cache", config, dryRun: true, limits: { maxBytes: 45 } });
+  assert.equal(out.dryRun, true);
+  assert.equal(out.removedFiles, 1);
+  assert.equal(out.removedBytes, 30);
+  assert.deepEqual((await readdir(cache)).sort(), ["a.json", "b.json"]);
 });
 
 // ---- the job-store temp files -------------------------------------------------------------------------------------
@@ -500,7 +570,7 @@ test("hermes-checkpoints falls back to a directory walk when `checkpoints status
   assert.equal(before.removedBytes, 0, "the walk measured the same 500 B before and after");
 });
 
-test("the route: the GET paints five targets and the two clean verbs answer the house shape", async (t) => {
+test("the route: the GET paints six targets and the two clean verbs answer the house shape", async (t) => {
   const dir = await sandbox(t);
   const home = await hermesHomeWithStores(dir);
   const config = { ...configOf(dir), token: TEST_TOKEN };
@@ -654,7 +724,7 @@ test("the route: GET answers without a token, POST needs one, and an unknown tar
 
   const bogus = await call("POST", MAINTENANCE_CLEAN_PATH, { token: TEST_TOKEN, body: { target: "everything" } });
   assert.equal(bogus.status, 400);
-  assert.match(bogus.body.error, /target must be one of: scratch, state-temp, log-archives/);
+  assert.match(bogus.body.error, /target must be one of: scratch, cache, state-temp, log-archives/);
 
   const fallthrough = await call("PUT", MAINTENANCE_PATH);
   assert.equal(fallthrough.handled, false, "an unanswered method falls through to the chain's own 404");

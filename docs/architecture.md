@@ -522,12 +522,19 @@ per-install by default.
 
 ### 7.9 State lives outside the checkout
 
-`lib/paths.js` is the only module that builds a data path. Two directories, two intents:
+`lib/paths.js` is the only module that builds a data path. Three directories, three lifetimes:
 
 | | Default | Contents | Promise |
 |---|---|---|---|
 | `dataDir` | `~/.wag` | job store, todos, locks, names, descriptions, prices, push-guard record, restart record, attachments, server log | survives re-clone, move, chmod |
-| `scratchDir` | `<tmpdir>/wag` | comparisons, exported branches, probe output | the OS may delete it whenever |
+| `scratchDir` | `<tmpdir>/wag` | comparisons, exported branches, probe output, one folder per run | a run's own folder is removed when the run settles (`sweepRunScratch`); the OS may delete the rest whenever |
+| `cacheDir` | `<dataDir>/cache` | the settings and board snapshots a warm start replays (`tree-cache.json`, `snapshot-cache.json`) | survives a run and a restart; pruned BY SIZE, oldest first, against a stated 256 MB cap (`lib/maintenance.js`) |
+
+The cache root resolves exactly like the state directory (`cacheDir`, then `WAG_CACHE`, then a
+default under the data directory) and never under the OS temp folder, so a disk cleaner cannot
+take a warm start with it. Scratch is what a run leaves behind; the cache is what the next boot
+reads back; the data directory is what a reader must not lose. Splitting by lifetime instead of by
+target is what makes each one safe to empty on its own rule.
 
 Before this module every path was derived from `path.dirname(CONFIG_PATH)` — inside the
 repository — which is why a fresh clone opened on an empty board and a deleted checkout took the
