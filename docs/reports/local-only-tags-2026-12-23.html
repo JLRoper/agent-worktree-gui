@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Six version tags in this clone and nowhere else: every one a renumbering left behind, none a release main ever carried</title>
+<style>
+  :root { --bg:#0d1117; --panel:#121821; --line:#232b36; --text:#c9d1d9; --dim:#8b949e; --green:#3fb950; --red:#e5534b; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:34px 22px 70px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 6px; }
+  h2 { font-size:16px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:22px 0 6px; color:var(--blue); }
+  p, li { margin:8px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code, pre { font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:12.5px; }
+  code { color:#a5d6ff; overflow-wrap:anywhere; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#c9d1d9; }
+  dl.facts { display:grid; grid-template-columns:210px 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:18px 0 6px; }
+  dl.facts dt { color:var(--dim); font-size:12.5px; }
+  dl.facts dd { margin:0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n { font-family:Consolas,monospace; overflow-wrap:anywhere; }
+  td.tight { white-space:nowrap; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--amber); }
+  .verdict { border-left:3px solid var(--blue); padding:8px 0 8px 12px; margin:14px 0; background:linear-gradient(90deg,rgba(88,166,255,.07),transparent); }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  .small { font-size:12.5px; color:var(--dim); }
+  .act { color:var(--green); font-weight:600; }
+  footer { margin-top:36px; padding-top:12px; border-top:1px solid var(--line); color:var(--dim); font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Six version tags in this clone and nowhere else: every one a renumbering left behind, none a release main ever carried</h1>
+<p class="sub">agent-worktree-gui <b>3.43.111</b> at <code>d7a9a5e9</code>, where this branch, <code>main</code> and
+<code>origin/main</code> are the same commit. Row 1482, a research row: no tag was written, nothing was deleted, nothing
+was pushed and no pin was edited to produce this page. It takes the six tags row 1477 found in neither the gate's
+findings nor its fossil notes and answers, for each one, the four questions that decide what it is. Frozen at the
+version it measured: a later main is a new report, never an edit to this one.</p>
+
+<dl class="facts">
+  <dt>6 tags in this clone only</dt><dd><code>v3.35.3</code>, <code>v3.35.5</code>, <code>v3.43.15</code>,
+    <code>v3.43.19</code>, <code>v3.43.42</code>, <code>v3.43.101</code>. Every one is annotated, every one is absent
+    from <code>git ls-remote --tags origin</code>, and a <code>git fetch --tags</code> cannot bring any of them back
+    because origin never had them.</dd>
+  <dt>0 on main, 0 on a branch</dt><dd>None of the six commits is an ancestor of main, and no ref other than its own tag
+    holds any of them: <code>git for-each-ref --contains &lt;commit&gt; refs/heads refs/remotes refs/tags</code> prints
+    one line, the tag itself.</dd>
+  <dt>0 of the six numbers released</dt><dd>main's history carries 1366 version numbers and not one of the six is
+    among them; <code>git log main -G'"version": "&lt;n&gt;"' -- package.json</code> returns nothing for each; and
+    <code>CHANGELOG.md</code> has no section for any of them.</dd>
+  <dt>6 of 6 annotated, with a tagger date</dt><dd>Written 3 to 175 seconds after the bump commit each one names, which
+    is the shape of a claim written at the cut: <code>tools/version.mjs:971</code> writes the tag and only
+    <code>--push</code> publishes it (<code>:978</code>), so an unpushed run leaves exactly this.</dd>
+  <dt>6 deletions, 0 writes</dt><dd>The one recommended action for all six is <code>git tag -d</code>, a local ref
+    delete that changes nothing on origin. Nothing in this row performed it.</dd>
+  <dt>0 would mask a release</dt><dd>Deleting any of the six loses no shipped release: each number was never carried,
+    and each cut's work is on main under a later number.</dd>
+  <dt>0 belong in the findings, 6 in a note</dt><dd>None is an anchor defect and none should fail the gate; all six
+    belong in the gate's output as a counted note, because being in neither list is the defect this row names.</dd>
+</dl>
+
+<h2>1. The answer</h2>
+<p>All six are the same object seen six times: <b>a bump commit written on a branch that was renumbered before it
+landed, tagged locally at the cut, and never pushed</b>. The branch's work reached main under a later number, so the
+number on the tag was never released by anybody, and the bump commit it names is now held by nothing but that tag.
+That is why no bucket in the gate can hold them: a <code>missing</code> finding needs a number main declared, an
+<code>off-main</code> finding needs a branch still holding the commit, and a fossil note is built from origin's tags,
+which never carried these.</p>
+<div class="verdict">
+<p><b>The plain answer to the row's last question: none of the six should join the gate's findings, and all six should
+join its output.</b> A finding is a claim about what origin publishes and what a reader of main can follow; a ref
+origin never saw cannot mislead that reader, and failing on it would keep every landing on this host red until somebody
+deleted it, which is the noise the pin file exists to prevent. But a tag that is in neither the failures nor the note
+list is invisible work with no owner, and that is the defect: the gate already computes these six (they are 6 of the
+137 entries in its <code>offMain</code> array) and then prints nothing about them. One printed note class settles it
+without failing a build.</p>
+</div>
+
+<h2>2. The six, measured</h2>
+<p>Every column is read from this checkout at <code>d7a9a5e9</code>. "Lag" is the tag's tagger date minus the committer
+date of the bump commit it names. "main read" is the highest number main had declared when the tag was written. "Landed
+as" is the release whose declaring commit first has the tagged branch's own work as an ancestor.</p>
+<table>
+<tr><th>tag</th><th>tag object</th><th>commit</th><th>annotated, tagged at</th><th>lag</th><th>on main</th><th>branch holds it</th><th>number released</th><th>main read</th><th>work landed as</th></tr>
+<tr><td class="n"><b>v3.35.3</b></td><td class="n">7d4af1c0</td><td class="n">38932e01</td><td class="tight">annotated, 2026-12-20 05:22:11</td><td class="tight">16 s</td><td class="tight bad">no</td><td class="tight bad">none</td><td class="tight bad">no</td><td class="tight">3.35.0</td><td class="n"><b>3.35.7</b> at 3f9e1dfa</td></tr>
+<tr><td class="n"><b>v3.35.5</b></td><td class="n">9a4374bf</td><td class="n">7fe5f7d8</td><td class="tight">annotated, 2026-12-20 05:31:09</td><td class="tight">20 s</td><td class="tight bad">no</td><td class="tight bad">none</td><td class="tight bad">no</td><td class="tight">3.35.0</td><td class="n"><b>3.35.13</b> at d1c76785</td></tr>
+<tr><td class="n"><b>v3.43.15</b></td><td class="n">479cd5bd</td><td class="n">bbe57541</td><td class="tight">annotated, 2026-12-21 21:18:21</td><td class="tight">10 s</td><td class="tight bad">no</td><td class="tight bad">none</td><td class="tight bad">no</td><td class="tight">3.43.14</td><td class="n"><b>3.43.20</b> at de00dabc</td></tr>
+<tr><td class="n"><b>v3.43.19</b></td><td class="n">a014a98a</td><td class="n">b56867eb</td><td class="tight">annotated, 2026-12-21 21:45:59</td><td class="tight">7 s</td><td class="tight bad">no</td><td class="tight bad">none</td><td class="tight bad">no</td><td class="tight">3.43.17</td><td class="n"><b>3.43.20</b> at de00dabc</td></tr>
+<tr><td class="n"><b>v3.43.42</b></td><td class="n">f4a06e57</td><td class="n">145d6f59</td><td class="tight">annotated, 2026-12-22 03:20:53</td><td class="tight">3 s</td><td class="tight bad">no</td><td class="tight bad">none</td><td class="tight bad">no</td><td class="tight">3.43.41</td><td class="n"><b>3.43.44</b> at c299dac0</td></tr>
+<tr><td class="n"><b>v3.43.101</b></td><td class="n">d3919ca3</td><td class="n">506df837</td><td class="tight">annotated, 2026-12-23 00:00:29</td><td class="tight">175 s</td><td class="tight bad">no</td><td class="tight bad">none</td><td class="tight bad">no</td><td class="tight">3.43.100</td><td class="n"><b>3.43.103</b> at 4dce4961</td></tr>
+</table>
+<p class="small">Six rows, six local-only version tags. Two further local-only refs are not version tags and are outside
+this row: <code>pre-land-backup</code> and <code>v3.43.5-origincheck</code>, the second being a probe name that
+<code>parseVersionTag</code> does not read as a version at all, because its pattern is anchored at both ends
+(<code>tools/release-history.mjs:21</code>). One cosmetic detail in the table above: the <code>v3.43.19</code> tag
+object carries the message <code>3.43.19</code> without the leading v, unlike the other five; the ref name is correct
+and only the message differs.</p>
+
+<h2>3. What main's own line read around each number</h2>
+<p>The row asks what main read around the number at the time, which is the evidence that the next number absorbed the
+gap. Left column: the release main carried either side of the missing number, with its declaring commit. Right column:
+the release the cut's work actually shipped in.</p>
+<table>
+<tr><th>missing number</th><th>main read before it</th><th>main read after it</th><th>work shipped as</th></tr>
+<tr><td class="n"><b>v3.35.3</b></td><td class="n">3.35.0<br><span class="small">8ed646a4 2026-12-20 04:32:23</span></td><td class="n">3.35.4<br><span class="small">a16c7ba7 2026-12-20 05:36:13</span></td><td class="n">3.35.7<br><span class="small">3f9e1dfa 2026-12-20 06:15:21</span></td></tr>
+<tr><td class="n"><b>v3.35.5</b></td><td class="n">3.35.4<br><span class="small">a16c7ba7 2026-12-20 05:36:13</span></td><td class="n">3.35.6<br><span class="small">b8b028d0 2026-12-20 05:59:54</span></td><td class="n">3.35.13<br><span class="small">69557459 2026-12-20 07:13:10</span></td></tr>
+<tr><td class="n"><b>v3.43.15</b></td><td class="n">3.43.14<br><span class="small">ae377e60 2026-12-21 18:39:38</span></td><td class="n">3.43.17<br><span class="small">93d62e41 2026-12-21 21:34:50</span></td><td class="n">3.43.20<br><span class="small">33ac5286 2026-12-21 21:52:07</span></td></tr>
+<tr><td class="n"><b>v3.43.19</b></td><td class="n">3.43.18<br><span class="small">2a38d146 2026-12-21 21:47:07</span></td><td class="n">3.43.20<br><span class="small">33ac5286 2026-12-21 21:52:07</span></td><td class="n">3.43.20<br><span class="small">33ac5286 2026-12-21 21:52:07</span></td></tr>
+<tr><td class="n"><b>v3.43.42</b></td><td class="n">3.43.41<br><span class="small">f78a12c3 2026-12-22 03:17:20</span></td><td class="n">3.43.43<br><span class="small">b337d6d5 2026-12-22 03:37:08</span></td><td class="n">3.43.44<br><span class="small">38a8aaf9 2026-12-22 03:44:17</span></td></tr>
+<tr><td class="n"><b>v3.43.101</b></td><td class="n">3.43.100<br><span class="small">d32ea5a3 2026-12-22 23:54:06</span></td><td class="n">3.43.102<br><span class="small">4e850f9c 2026-12-22 23:59:04</span></td><td class="n">3.43.103<br><span class="small">761ea62d 2026-12-23 00:05:04</span></td></tr>
+</table>
+<p class="note">Two of the six are one branch's two abandoned numbers: <code>v3.43.15</code> and <code>v3.43.19</code>
+were both cut for row 1367's jobs test, re-cut once on top of a fetch of origin/main, and the work landed as
+<code>3.43.20</code>. They are two local tags for one decision, and they are deleted together or not at all.</p>
+
+<h2>4. Each tag, with the one action it takes</h2>
+
+<h3>v3.35.3 at 38932e0165</h3>
+<ul>
+  <li><b>The claim.</b> An annotated tag object 7d4af1c0a5 naming a bump-only commit,
+      <code>chore: 3.35.3 - the version this landing carries</code>, written at 2026-12-20 05:21:55.
+      The tag was written 16 seconds after that commit and never pushed: origin has no
+      <code>v3.35.3</code> at all, so this is a name only this clone holds.</li>
+  <li><b>The branch it was cut on.</b> <code>20261220_0421_ASSISTANT-3_taskPriceLimitCodeConstantSoReaderCannot</code>, absent: no branch by that name survives, locally or on origin. The content commit under the bump is
+      <code>7d12ac95</code> (fix(queue-card): the task's price limit is a setting, and a cleared limit draws a neutral chip (row 1322)).</li>
+  <li><b>What main did.</b> main read <b>3.35.0</b> when the tag was written, and declared
+      <b>3.35.4</b> at 2026-12-20 05:36:13, so the number this branch had taken was
+      behind main's line before the landing answered.</li>
+  <li><b>Where the work went.</b> The same change is on main at <code>3f9e1dfa</code>, and first shipped in
+      <b>3.35.7</b> (3f9e1dfa, 2026-12-20 06:15:21). The number
+      changed; the work did not.</li>
+  <li><b>Recommended action.</b> <span class="act">delete the local tag</span>: <code>git tag -d v3.35.3</code>. It is a
+      local ref, so the delete writes nothing to the remote, and there is no commit on main to write it at instead.
+      It cannot be left as an allowed name either, because an allowed entry is a pin, and a pin that names no finding
+      fails this gate.</li>
+</ul>
+
+<h3>v3.35.5 at 7fe5f7d87d</h3>
+<ul>
+  <li><b>The claim.</b> An annotated tag object 9a4374bf31 naming a bump-only commit,
+      <code>chore: 3.35.5 - the version this landing carries</code>, written at 2026-12-20 05:30:49.
+      The tag was written 20 seconds after that commit and never pushed: origin has no
+      <code>v3.35.5</code> at all, so this is a name only this clone holds.</li>
+  <li><b>The branch it was cut on.</b> <code>20261220_0416_ASSISTANT-3_twoVerifyGatesRedMainTheirOwnFixtures</code>, absent: no branch by that name survives, locally or on origin. The content commit under the bump is
+      <code>e1b2edec</code> (test(harness): each side of both verify fixtures stands on its own commit (row 1320)).</li>
+  <li><b>What main did.</b> main read <b>3.35.0</b> when the tag was written, and declared
+      <b>3.35.6</b> at 2026-12-20 05:59:54, so the number this branch had taken was
+      behind main's line before the landing answered.</li>
+  <li><b>Where the work went.</b> The same change is on main at <code>d1c76785</code>, and first shipped in
+      <b>3.35.13</b> (69557459, 2026-12-20 07:13:10). The number
+      changed; the work did not.</li>
+  <li><b>Recommended action.</b> <span class="act">delete the local tag</span>: <code>git tag -d v3.35.5</code>. It is a
+      local ref, so the delete writes nothing to the remote, and there is no commit on main to write it at instead.
+      It cannot be left as an allowed name either, because an allowed entry is a pin, and a pin that names no finding
+      fails this gate.</li>
+</ul>
+
+<h3>v3.43.15 at bbe575419f</h3>
+<ul>
+  <li><b>The claim.</b> An annotated tag object 479cd5bdbe naming a bump-only commit,
+      <code>chore: 3.43.15 - the version this landing carries</code>, written at 2026-12-21 21:18:11.
+      The tag was written 10 seconds after that commit and never pushed: origin has no
+      <code>v3.43.15</code> at all, so this is a name only this clone holds.</li>
+  <li><b>The branch it was cut on.</b> <code>20261221_1732_KEY-741984_proveTheJobsSplice</code>, absent: no branch by that name survives, locally or on origin. The content commit under the bump is
+      <code>24931f1e</code> (test(jobs): a status move splices the jobs part and the next read answers the move (row 1367)).</li>
+  <li><b>What main did.</b> main read <b>3.43.14</b> when the tag was written, and declared
+      <b>3.43.17</b> at 2026-12-21 21:34:50, so the number this branch had taken was
+      behind main's line before the landing answered.</li>
+  <li><b>Where the work went.</b> The same change is on main at <code>de00dabc</code>, and first shipped in
+      <b>3.43.20</b> (33ac5286, 2026-12-21 21:52:07). The number
+      changed; the work did not.</li>
+  <li><b>Recommended action.</b> <span class="act">delete the local tag</span>: <code>git tag -d v3.43.15</code>. It is a
+      local ref, so the delete writes nothing to the remote, and there is no commit on main to write it at instead.
+      It cannot be left as an allowed name either, because an allowed entry is a pin, and a pin that names no finding
+      fails this gate.</li>
+</ul>
+
+<h3>v3.43.19 at b56867ebd3</h3>
+<ul>
+  <li><b>The claim.</b> An annotated tag object a014a98a34 naming a bump-only commit,
+      <code>chore: 3.43.19 - the version this landing carries</code>, written at 2026-12-21 21:45:52.
+      The tag was written 7 seconds after that commit and never pushed: origin has no
+      <code>v3.43.19</code> at all, so this is a name only this clone holds.</li>
+  <li><b>The branch it was cut on.</b> <code>20261221_1732_KEY-741984_proveTheJobsSplice</code>, absent: no branch by that name survives, locally or on origin. The content commit under the bump is
+      <code>127634dc</code> (test(jobs): a status move splices the jobs part and the next read answers the move (row 1367), re-cut on top of a fetch of origin/main).</li>
+  <li><b>What main did.</b> main read <b>3.43.17</b> when the tag was written, and declared
+      <b>3.43.20</b> at 2026-12-21 21:52:07, so the number this branch had taken was
+      behind main's line before the landing answered.</li>
+  <li><b>Where the work went.</b> The same change is on main at <code>de00dabc</code>, and first shipped in
+      <b>3.43.20</b> (33ac5286, 2026-12-21 21:52:07). The number
+      changed; the work did not.</li>
+  <li><b>Recommended action.</b> <span class="act">delete the local tag</span>: <code>git tag -d v3.43.19</code>. It is a
+      local ref, so the delete writes nothing to the remote, and there is no commit on main to write it at instead.
+      It cannot be left as an allowed name either, because an allowed entry is a pin, and a pin that names no finding
+      fails this gate.</li>
+</ul>
+
+<h3>v3.43.42 at 145d6f59e1</h3>
+<ul>
+  <li><b>The claim.</b> An annotated tag object f4a06e57d4 naming a bump-only commit,
+      <code>chore: 3.43.42 - the version this landing carries</code>, written at 2026-12-22 03:20:50.
+      The tag was written 3 seconds after that commit and never pushed: origin has no
+      <code>v3.43.42</code> at all, so this is a name only this clone holds.</li>
+  <li><b>The branch it was cut on.</b> <code>not recorded</code>, row 1387 names no tree, so the branch that carried this cut is not recorded anywhere. The content commit under the bump is
+      <code>68ef0955</code> (fix(queue): a filed notice closes as a notice, and the done count keeps to landed work (row 1387)).</li>
+  <li><b>What main did.</b> main read <b>3.43.41</b> when the tag was written, and declared
+      <b>3.43.43</b> at 2026-12-22 03:37:08, so the number this branch had taken was
+      behind main's line before the landing answered.</li>
+  <li><b>Where the work went.</b> The same change is on main at <code>c299dac0</code>, and first shipped in
+      <b>3.43.44</b> (38a8aaf9, 2026-12-22 03:44:17). The number
+      changed; the work did not.</li>
+  <li><b>Recommended action.</b> <span class="act">delete the local tag</span>: <code>git tag -d v3.43.42</code>. It is a
+      local ref, so the delete writes nothing to the remote, and there is no commit on main to write it at instead.
+      It cannot be left as an allowed name either, because an allowed entry is a pin, and a pin that names no finding
+      fails this gate.</li>
+</ul>
+
+<h3>v3.43.101 at 506df837ec</h3>
+<ul>
+  <li><b>The claim.</b> An annotated tag object d3919ca3ec naming a bump-only commit,
+      <code>chore: 3.43.101 - the version this landing carries</code>, written at 2026-12-22 23:57:34.
+      The tag was written 175 seconds after that commit and never pushed: origin has no
+      <code>v3.43.101</code> at all, so this is a name only this clone holds.</li>
+  <li><b>The branch it was cut on.</b> <code>20261222_2331_KEY-741984_stateCacheRoot</code>, survives at 90411d3a, which is on main and reads 3.43.103. The content commit under the bump is
+      <code>696a085f</code> (feat(paths): move projects.json, tiers.json and model-prices.json into the cache root (row 1459)).</li>
+  <li><b>What main did.</b> main read <b>3.43.100</b> when the tag was written, and declared
+      <b>3.43.102</b> at 2026-12-22 23:59:04, so the number this branch had taken was
+      behind main's line before the landing answered.</li>
+  <li><b>Where the work went.</b> The same change is on main at <code>4dce4961</code>, and first shipped in
+      <b>3.43.103</b> (761ea62d, 2026-12-23 00:05:04). The number
+      changed; the work did not.</li>
+  <li><b>Recommended action.</b> <span class="act">delete the local tag</span>: <code>git tag -d v3.43.101</code>. It is a
+      local ref, so the delete writes nothing to the remote, and there is no commit on main to write it at instead.
+      It cannot be left as an allowed name either, because an allowed entry is a pin, and a pin that names no finding
+      fails this gate.</li>
+</ul>
+
+<h2>5. Why the gate cannot see them, and what it does compute</h2>
+<p>The gate reads origin, and that is deliberate: a tag is a claim about what a reader of the remote can fetch. Two
+lines decide the blind spot, and they read from two different tag sources.</p>
+<ul>
+  <li><b>The fossil note is built from origin's tags.</b> <code>sourceTags</code> is origin's namespace when origin is
+      readable (<code>tools/verify-version-tags.mjs:584-590</code>); <code>unjoined</code>, <code>orphanTags</code> and
+      the <code>held</code> list are all derived from it (<code>:608-619</code>). A tag this clone alone carries never
+      enters any of the three.</li>
+  <li><b>The off-main computation is built from this checkout's tags.</b> <code>offMainTags(history)</code> walks
+      <code>history.tags</code> (<code>tools/release-history.mjs:334-352</code>), so the six are measured: they are in
+      the <code>--json</code> output's <code>offMain</code> array with <code>release:false</code> and
+      <code>branches:[]</code>.</li>
+  <li><b>Nothing prints that shape.</b> An <code>off-main</code> finding needs
+      <code>!release &amp;&amp; branches.length</code> (<code>tools/verify-version-tags.mjs:159</code>), which is false
+      for all six, and the printed summary has a line for the refused ones, for <code>held</code>, for
+      <code>unread</code> and for <code>staleLocal</code>, but none for the rest of <code>offMain</code>
+      (<code>:696-726</code>).</li>
+</ul>
+<p>The gate on this tree, one run, measured at this commit:</p>
+<pre>node tools/verify-version-tags.mjs --json --ref origin/main --main origin/main --limit 0
+  ref origin/main at d7a9a5e9, 1366 version bumps (0.1.0 .. 3.43.111), tagSource origin
+  findings           0  (unpinned failures: nothing here today)
+  all                13 computed findings: 3 backwards, 5 missing, 5 off-main
+  pinned             8 allowed by name
+  refused            5 repair instructions (the five unanchored releases of row 1481)
+  stalePins          0
+  held               125 fossil notes
+  offMain            137  (the six are among these, and printed nowhere)
+  staleLocal         1
+  exit 1 - red on the five repair instructions, not on anything this row found</pre>
+<p>So the six are not missing from the computation, they are missing from the classification. That matters for the
+recommendation: the data a note class needs is already in hand, and no new git read is owed.</p>
+
+<h2>6. Which of the six would mask a shipped release if deleted</h2>
+<p><b>None.</b> This is the sharpest difference between these six and the findings the gate does report: two of the
+eleven in row 1477 (<code>v3.43.14</code> and <code>v3.43.58</code>) would mask a real release if their gap were
+silenced, because main shipped those numbers and their anchors are absent. These six are the opposite shape, and three
+independent readings agree:</p>
+<ul>
+  <li><b>The walk.</b> main's package.json history carries 1366 numbers; none of the six is in it. The
+      neighbours are on both sides and the next number absorbed the gap in every case.</li>
+  <li><b>The line itself.</b> <code>git log main -G'"version": "&lt;number&gt;"' -- package.json</code> returns zero
+      commits for each of the six: main never wrote any of these lines, not even transiently.</li>
+  <li><b>The release record.</b> <code>CHANGELOG.md</code> has no section for any of the six numbers, while it does
+      carry a section for the release each cut's work shipped in.</li>
+</ul>
+<p>What deleting them does lose is the last surviving name of six commits. No branch holds them and no other tag does,
+so after the delete they are unreachable objects and a later <code>git gc</code> takes them. Their content is on main
+under the numbers in section 2, so nothing a reader of main can follow is lost; what goes is the record that those
+numbers were ever claimed locally, and this page is that record.</p>
+<p class="note">Contrast, for the reader deciding: the four <code>off-main</code> findings the gate does report stay
+findings because a branch still holds their commits, which is what makes them refusable claims a person can act on. The
+five fossil notes that were pins until their branches were deleted are the shape these six would join if they were ever
+pushed, and pushing six dead claims to make them visible would move the count from 125 to 131 without making any
+of them an anchor.</p>
+
+<h2>7. The recommendation, in the vocabulary the eleven findings use</h2>
+<p>Three actions exist in that vocabulary. For these six, one of them is available and two are not, which is worth
+saying plainly because it is the reason the current buckets cannot hold them.</p>
+<table>
+<tr><th>action</th><th>available for the six?</th><th>why</th></tr>
+<tr><td><b>write the tag at main's commit</b></td><td class="bad tight">no</td><td>main never carried any of the six
+numbers, so there is no commit on main that declares one. Writing <code>v3.35.3</code> at main's 3.35.7 commit would
+make the tag name a commit whose package.json reads 3.35.7, which is an <code>orphan-tag</code> finding, not a repair.</td></tr>
+<tr><td><b>delete the branch tag</b></td><td class="ok tight">yes, all six</td><td><code>git tag -d v&lt;number&gt;</code>
+deletes a ref that exists only in this clone. No remote write, no lease, nothing to force. This is the recommended
+action for every one of the six.</td></tr>
+<tr><td><b>leave it as an allowed name with a reason</b></td><td class="bad tight">no, today</td><td>an allowed name is a
+pin in <code>tools/version-tags-pins.json</code>, and a pin that names no live finding is a <code>stale-pin</code>
+failure (<code>tools/verify-version-tags.mjs:57-62</code>). These six produce no finding, so a pin for one would turn the
+gate red for the reason the file exists to keep it green.</td></tr>
+</table>
+<p>One action per tag, then, all six the same:</p>
+<pre>git tag -d v3.35.3 v3.35.5 v3.43.15 v3.43.19 v3.43.42 v3.43.101
+git for-each-ref --format='%(refname:short)' refs/tags | grep -E '^v3\.(35\.(3|5)|43\.(15|19|42|101))$'   # expect nothing</pre>
+<p>And the gate change this row recommends instead of a pin, stated as the next row's work rather than done here:
+<b>print the local-only shape as a counted note</b>, beside the fossil line, exit 0, naming each tag with its commit and
+whether main ever carried the number. It needs no new git read (the six are already in <code>offMain</code>), it fails
+nothing, and it is the one bucket that would have made row 1477's find unnecessary. A fixture for it belongs in
+<code>test/version-tags.test.js</code>, whose own harness already builds a checkout with an origin remote
+(<code>test/version-tags.test.js:32</code>) and a stale-local case to copy (<code>:204</code>): tag a commit locally,
+push nothing, and assert the note names it while <code>findings</code> stays empty.</p>
+
+<h2>8. What this row did not do</h2>
+<ul>
+  <li>No tag was written, moved or deleted: the six are still in this clone at the commits in section 2.</li>
+  <li>Nothing was pushed. This tree is a research tree and the brief is explicit that a push from it is the reader's to
+      grant.</li>
+  <li>No pin was edited. <code>tools/version-tags-pins.json</code> still holds 8 allowed and 5 repair entries, and
+      <code>verify:version-tags</code> is still red on the same five repair instructions row 1481 is parked on.</li>
+  <li>No unrelated finding was re-kinded. The one <code>stale-local</code> warning in this read is
+      <code>v3.43.109</code> (this checkout at <code>a563b20c</code>, origin at <code>12805903</code>), which is a
+      checkout that has not fetched, not an anchor defect, and it is not one of the six.</li>
+</ul>
+
+<h2>9. Reproducing every number here</h2>
+<pre>cd "$(git rev-parse --show-toplevel)"    # any checkout of this branch, at d7a9a5e9
+
+# 1. the local-only set: this checkout's tags minus origin's
+git for-each-ref --format='%(refname:short)' refs/tags | sort &gt; /tmp/local.txt
+git ls-remote --tags origin | sed -n 's|.*refs/tags/||p' | sed 's/^{}$//' | sort -u &gt; /tmp/remote.txt
+comm -23 /tmp/local.txt /tmp/remote.txt
+
+# 2. each tag: object, commit, tagger date, message
+git for-each-ref --format='%(refname:short) %(objecttype) %(taggerdate:iso-strict) %(contents:subject)' refs/tags/v3.35.3
+
+# 3. ancestry and containment, one line per commit
+git merge-base --is-ancestor &lt;commit&gt; main ; echo $?                      # 1: not on main
+git for-each-ref --contains &lt;commit&gt; refs/heads refs/remotes refs/tags   # the tag, and nothing else
+
+# 4. was the number ever a release
+git log main -G'"version": "3.35.3"' --format='%h %s' -- package.json        # empty
+git show main:CHANGELOG.md | grep -c '^## v3.35.3 '                          # 0
+
+# 5. the gate, and the six inside its own offMain array
+node tools/verify-version-tags.mjs --json --ref origin/main --main origin/main --limit 0</pre>
+<p>The tag and containment lines, verbatim from this read:</p>
+<pre>v3.35.3  object 7d4af1c0a5872de10aac3c62f3c3f9730c3778de  commit 38932e0165f65b33c2b44bd4c411cee874f1f62d
+    tag  tagged 2026-12-20T05:22:11-05:00  message &quot;v3.35.3&quot;
+    commit  2026-12-20T05:21:55-05:00  chore: 3.35.3 - the version this landing carries
+    refs holding 38932e0165f65b33c2b44bd4c411cee874f1f62d: refs/tags/v3.35.3 
+
+v3.35.5  object 9a4374bf3169668b0ec3ac1f655cc6cf84c5f3af  commit 7fe5f7d87da7fa4877adb06703c4989ff78673d7
+    tag  tagged 2026-12-20T05:31:09-05:00  message &quot;v3.35.5&quot;
+    commit  2026-12-20T05:30:49-05:00  chore: 3.35.5 - the version this landing carries
+    refs holding 7fe5f7d87da7fa4877adb06703c4989ff78673d7: refs/tags/v3.35.5 
+
+v3.43.15  object 479cd5bdbed7e03effc53f3658d1349a39e4846a  commit bbe575419fa8f7821caf78edfae62fcf3505bdc3
+    tag  tagged 2026-12-21T21:18:21-05:00  message &quot;v3.43.15&quot;
+    commit  2026-12-21T21:18:11-05:00  chore: 3.43.15 - the version this landing carries
+    refs holding bbe575419fa8f7821caf78edfae62fcf3505bdc3: refs/tags/v3.43.15 
+
+v3.43.19  object a014a98a3405d8b7d91a2349c226a583cf2de3c6  commit b56867ebd35b03bc23170462a7ebc91793a2f4ac
+    tag  tagged 2026-12-21T21:45:59-05:00  message &quot;3.43.19&quot;
+    commit  2026-12-21T21:45:52-05:00  chore: 3.43.19 - the version this landing carries
+    refs holding b56867ebd35b03bc23170462a7ebc91793a2f4ac: refs/tags/v3.43.19 
+
+v3.43.42  object f4a06e57d4dfbcac9622704173b49870f56b51e4  commit 145d6f59e1918af481e01e6259ae1bd597835e3c
+    tag  tagged 2026-12-22T03:20:53-05:00  message &quot;v3.43.42&quot;
+    commit  2026-12-22T03:20:50-05:00  chore: 3.43.42 - the version this landing carries
+    refs holding 145d6f59e1918af481e01e6259ae1bd597835e3c: refs/tags/v3.43.42 
+
+v3.43.101  object d3919ca3ec4bd99a3f4458ff9c9e4041e7ff82fb  commit 506df837ece5de0bc3fdbb0c6330913f8da777bc
+    tag  tagged 2026-12-23T00:00:29-05:00  message &quot;v3.43.101&quot;
+    commit  2026-12-22T23:57:34-05:00  chore: 3.43.101 - the version this landing carries
+    refs holding 506df837ece5de0bc3fdbb0c6330913f8da777bc: refs/tags/v3.43.101 
+
+</pre>
+
+<footer>
+<p>Measured at agent-worktree-gui 3.43.111, <code>d7a9a5e9</code>, on 2026-12-23 between 05:36 and 05:45 local
+(EST, UTC-5). The branch, <code>main</code> and <code>origin/main</code> were that same commit for the whole read.
+Frozen there: a later main is a new report.</p>
+<p>Nothing external is loaded by this page and no host folder is named in it: the scratch directory this row wrote its
+intermediate reads to is written as <code>&lt;scratch&gt;</code> where it would otherwise appear, and the only paths in
+the text are repository-relative. Command output quoted above is normalized to a plain hyphen where a source string
+carried a long dash.</p>
+</footer>
+</main>
+</body>
+</html>
