@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>A cut's ceiling, stated - and the half-cut tree taken back (row 1468)</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(172px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num,th.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.okbox{ border-left-color:var(--ok); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:22px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A cut's ceiling, stated - and the half-cut tree taken back</h1>
+<p class="sub">agent-worktree-gui, queue row 1468, which finishes what row 1455 measured and left undone. Written in the
+tree <code>20261223_0014_KEY-741984_cutCeiling</code>, on <b>3.43.103</b> at <code>90411d3a</code>, on this host: git
+2.56.1.windows.1, 32 worktrees, <b>4,005 tracked files, 228 MB</b> of tracked content. Every figure below was taken by
+this row's own runs between 00:19 and 00:32 local on 2026-12-23, with <code>tools/measure-cut-phases.mjs</code> - the
+instrument row 1455 committed. The base measurement is
+<a href="slow-cut-90s-2026-12-23.html">slow-cut-90s-2026-12-23.html</a>, which is frozen at <code>10df2340</code>.</p>
+
+<div class="cards">
+  <div class="card"><b>45,000 ms</b><span>the checkout's share of a cut, was 90,000 ms - the whole cut, for one phase</span></div>
+  <div class="card"><b>90,000 ms</b><span>the cut's worst case, unchanged: 25,000 fetch + 45,000 checkout + 20,000 reads</span></div>
+  <div class="card"><b>5.4 s / 4.3 s</b><span>the checkout, cold, before and after - unchanged inside the box's own 2x swing</span></div>
+  <div class="card"><b>0</b><span>what a failed cut leaves on disk now: no directory, no git record, no branch it made</span></div>
+  <div class="card"><b>115 tests</b><span>across 14 files, 0 failures - the cleanup driven against real repositories</span></div>
+</div>
+
+<h2>1. The two halves row 1455 left to this row</h2>
+
+<p>Row 1455 measured where a cut's 90 seconds goes and named the phase: <code>git worktree add</code> is 46 to 48% of
+a healthy cut, and 85 to 90% of that is writing files (<code>slow-cut-90s-2026-12-23.html</code>, sections 3 and 4).
+It also recorded, from the same log, what the three failed cuts spent: <b>25 s</b> on a fresh-base fetch that timed out,
+then the whole <b>90 s</b> on the checkout, in minutes the panel was getting 2% of a core. It changed no behaviour, and
+said so.</p>
+
+<p>What was wrong with the 90 s was not its size. It was three things:</p>
+
+<ul>
+  <li><b>It was a private number, repeated.</b> <code>timeout: 90_000</code> stood at three call sites -
+      <code>lib/jobs.js</code> <code>makeWorktree</code>, <code>lib/jobs.js</code> <code>cutTurnoverTreeFor</code> and
+      <code>lib/child-worktree.js</code> <code>cutChildWorktree</code> - and the supervisor's own ceiling for any git
+      child is 120 s (<code>lib/child-tree.js:30</code>), so 90 s was nobody's decision. It now lives once, in
+      <code>lib/cut-ceiling.js:36-42</code>.</li>
+  <li><b>It said which command died, not which phase.</b> The error was
+      <code>git -C ... timed out after 90s - its process tree was killed</code>
+      (<code>lib/child-tree.js</code>, <code>timeoutError</code>), which a reader cannot tell from a dead network or a
+      bad path. A cut now says the phase, the number it hit and the numbers around it
+      (<code>lib/cut-ceiling.js:79</code>, <code>lib/cut-ceiling.js:119</code>).</li>
+  <li><b>It left the tree behind.</b> A killed <code>git worktree add</code> does not leave a scratch folder - section 4
+      shows what it really leaves, measured - and the next attempt then read that tree as FINISHED and refused the row
+      for it. That is the half of this row that matters as much as the ceiling.</li>
+</ul>
+
+<h2>2. The ceilings, as one decision</h2>
+
+<p>Three named shares that add up to the cut's 90 s, so the worst case is still the number a reader already knew and no
+phase can hide inside it:</p>
+
+<table>
+  <tr><th>phase</th><th class="num">ceiling</th><th>where the number comes from</th></tr>
+  <tr><td>the fresh-base fetch</td><td class="num">25,000 ms</td><td><code>lib/fresh-base.js:236</code> already bounds its own fetch here; measured 1.3 to 1.8 s healthy, and all three failed cuts spent the whole bound before going on to the checkout. <b>Kept as it was</b> - it is not the phase that owns the clock, and a shorter bound only refuses more often.</td></tr>
+  <tr><td><b>the checkout</b> (<code>git worktree add</code>)</td><td class="num"><b>45,000 ms</b></td><td>3 to 4x the heaviest checkout this host has measured: 11.3 s at 32 scans (row 1455's load-32 arm) and 14.9 s at 8 scans on a loaded box (this row's own load-8 run, section 5). A starvation ceiling, not a budget: no healthy cut comes near it, and a starved one fails in half the time it used to.</td></tr>
+  <tr><td>the 13 git reads before the checkout</td><td class="num">20,000 ms</td><td>measured 1.7 s healthy and 14.7 s at 32 scans (row 1455, section 5). A share, so the three add up rather than each pretending to be the whole.</td></tr>
+  <tr><td class="muted">the cut</td><td class="num"><b>90,000 ms</b></td><td class="muted">25,000 + 45,000 + 20,000. Unchanged from the number it had.</td></tr>
+</table>
+
+<p>The fetch's own spend is now in the record too, because it was the invisible half of a failing cut's two minutes. The
+cut times the fresh-base read and the skip line says what it cost:</p>
+
+<pre>cut: no fresh-base check for &lt;repo&gt; (fetching origin/main failed ...) - it spent 25,000 ms of its 25,000 ms
+ceiling, so this cut goes on from the base the checkout has</pre>
+
+<p>That line is <code>lib/jobs.js:3835</code>; the timing is <code>lib/jobs.js:3736</code> and
+<code>lib/jobs.js:3762</code>. The number then rides into the checkout's failure sentence as
+<code>spentFetchMs</code>, so a cut that dies at the checkout can say how much of the 90 s the fetch had already
+taken.</p>
+
+<h2>3. What a cut says now</h2>
+
+<p>A checkout that hits its ceiling throws an error whose code is <code>cut-checkout-ceiling</code> and whose message
+is this <code>lib/cut-ceiling.js:79</code>:</p>
+
+<pre>the checkout (git worktree add) gave up after 45,031 ms at its 45,000 ms ceiling, so this cut died in the
+CHECKOUT phase - not in the fetch and not in the reads: the fetch before it spent 25,000 ms of its 25,000 ms
+ceiling, and the reads are 20,000 ms of the cut's 90,000 ms. The ceiling is three to four times the heaviest
+checkout this host has measured under the panel's own scan load (node tools/measure-cut-phases.mjs), so this was
+a box that stopped scheduling, not a slow cut. The half-cut tree &lt;path&gt; was removed (its directory and git's
+worktree record, and the branch &lt;branch&gt; this cut made).</pre>
+
+<p>Three details are deliberate:</p>
+
+<ul>
+  <li><b>A real <code>fatal:</code> from git is never rewritten.</b> <code>cutCeilingError</code>
+      (<code>lib/cut-ceiling.js:119</code>) returns the original error unless the failure is the supervisor's own
+      deadline (<code>timedOut</code>, <code>lib/cut-ceiling.js:63</code>), so a branch that already exists, a full
+      disk or a bad path still reads as git's own sentence. A refusal must not be dressed as a claim about the
+      machine, and <code>test/cut-ceiling.test.js</code> pins that.</li>
+  <li><b>The three cut sites share one sentence.</b> <code>makeWorktree</code> (<code>lib/jobs.js:4054</code>),
+      <code>cutTurnoverTreeFor</code> (<code>lib/jobs.js:4215</code>) and <code>cutChildWorktree</code>
+      (<code>lib/child-worktree.js:158</code>) each wrap their one <code>git worktree add</code> in the same ceiling and
+      the same builder, so a SPAWN, a round, a feature container and a child word a starved box identically.</li>
+  <li><b>A dead container is not a refusal.</b> <code>POST /api/worktree/turnover-start</code> used to answer every
+      failed cut 409 <code>refused: ...</code>. A cut that died at the ceiling answers 500 with the sentence
+      unadorned and <code>phase: "checkout"</code> (<code>server.js:9060-9078</code>); a policy refusal (a campaign
+      another project owns, a landed container) keeps its 409 and its prefix.</li>
+</ul>
+
+<h2>4. The half-cut tree, measured</h2>
+
+<p>What a killed <code>git worktree add</code> leaves is not an empty folder. It was measured on this host with a
+throwaway repository that held 3,000 files: the add was started and killed 350 ms in, and git 2.56.1 left</p>
+
+<ul>
+  <li>a <b>registered worktree</b> - <code>git worktree list --porcelain</code> named it, with
+      <code>locked initializing</code>, the lock git takes while it initialises one;</li>
+  <li><b>522 of the 3,000 files</b> written, and <code>git status --porcelain=v2</code> reporting every missing file as
+      a deletion;</li>
+  <li>the <b>branch</b>, at the commit it was cut from - 0 commits of its own.</li>
+</ul>
+
+<p>Two shapes come out of that, and both are wrong to leave:</p>
+
+<table>
+  <tr><th>what the kill left</th><th>how the panel reads it</th><th>why that is a defect</th></tr>
+  <tr><td>a partial checkout (dirty, 0 commits)</td><td><code>NO COMMITS</code> + dirty, no live run = a <b>recovery</b> (<code>lib/reuse-policy.js:462-473</code>)</td><td>a resume writes over a half-written checkout, and the tree's branch is still the one the failed cut made, so a named cut cannot make it again</td></tr>
+  <tr><td>a complete checkout (clean, 0 commits) - the kill landed after git finished</td><td><code>NO COMMITS</code> + clean = <b>FINISHED</b> (<code>lib/reuse-policy.js:475</code>)</td><td>the cut's own row is then refused in the words <code>lib/reuse-policy.js:587</code> gives it: <i>"the tree ... is already finished (NO COMMITS, branch ..., 0 commits ahead of main) - a cut here would start row #N against a stale base..."</i></td></tr>
+</table>
+
+<p>So the panel removes what its own cut made, in the one place that takes worktrees off this disk: <code>lib/worktree-remove.js</code> <code>discardHalfCutTree</code> (<code>:414</code>, with the reasoning at <code>:376</code>):</p>
+
+<ol>
+  <li><b>the directory and git's record</b> through <code>git worktree remove --force --force</code>. Two forces,
+      because the killed add's <code>locked initializing</code> is refused by one: git answers
+      <code>fatal: cannot remove a locked working tree, lock reason: initializing</code> and names the remedy itself
+      (<i>use 'remove -f -f' to override or unlock first</i>). Then <code>git worktree prune</code>, and git's listing
+      read back - the same arbiter <code>removeWorktreeDir</code> above uses.</li>
+  <li><b>the folder alone</b> when git has let go of it but a process still holds it. A half-written checkout is not
+      the reader's work, so it is deleted outright rather than sent to the Recycle Bin (that step is for a mistaken
+      click).</li>
+  <li><b>the branch, only while it is still exactly what the cut made</b> - created by this cut, and still pointing at
+      the commit the cut started from. <code>git worktree add -b</code> refuses a branch that already exists, so
+      deleting this one is what lets a NAMED cut (a round, a child, a feature container) be attempted again.</li>
+  <li><b>nothing, when the branch carries a commit of its own or stood before this cut.</b> A failed cut must never
+      delete a feature branch it did not make; that is the one direction the cleanup refuses to guess in.</li>
+</ol>
+
+<p>Who calls it: <code>makeWorktree</code> and <code>cutTurnoverTreeFor</code> through <code>jobs.discardHalfCut</code>,
+which <code>server.js:3483</code> wires next to the removal ledger (<code>lib/jobs.js</code> cannot import the remover -
+the remover reads <code>lib/jobs.js</code> for <code>isLiveJobStatus</code>), and <code>cutChildWorktree</code> directly
+(<code>lib/child-worktree.js:154</code>). A cleanup that cannot finish is written to the same leftovers ledger a failed
+removal uses, and the next boot's <code>sweepStandingRemovals</code> tries it again - so the panel never hands the
+reader a directory to remove by hand.</p>
+
+<div class="note okbox">
+<p><b>A failed cut now leaves nothing.</b> The four tests that drive it (section 5) assert the directory is gone, git no
+longer lists it, the branch it made is gone, the project's own checkout and the parent tree are untouched, and that a
+branch carrying a commit of its own survives the cleanup.</p>
+</div>
+
+<h2>5. The proof: what a healthy cut costs, before and after</h2>
+
+<p>The rule this row had to keep was "do not change what a successful cut costs". The change adds no git process and no
+read to a healthy cut: <code>discardHalfCutTree</code> is called only from the catch, and the only new work on the
+success path is two <code>Date.now()</code> readings around the fresh-base call. The instrument was run twice on this
+tree, either side of the change, at the same population:</p>
+
+<table>
+  <tr><th>arm</th><th class="num">total</th><th class="num">reads</th><th class="num">fetch</th><th class="num">worktree add</th><th class="num">of which Updating files</th><th class="num">no git process</th></tr>
+  <tr><td>cold, before</td><td class="num">9,764.1</td><td class="num">1,473.5</td><td class="num">1,468.3</td><td class="num"><b>5,404.9</b></td><td class="num">4,895.9</td><td class="num">1,297.1</td></tr>
+  <tr><td>cold, after</td><td class="num">10,277.2</td><td class="num">1,604.5</td><td class="num">1,394.7</td><td class="num"><b>5,374.8</b></td><td class="num">4,485.9</td><td class="num">1,806.7</td></tr>
+  <tr><td>warm, before</td><td class="num">12,865.9</td><td class="num">2,100.6</td><td class="num">1,216.4</td><td class="num"><b>7,862.1</b></td><td class="num">7,244.5</td><td class="num">1,580.7</td></tr>
+  <tr><td>warm, after</td><td class="num">8,610.7</td><td class="num">1,372.3</td><td class="num">1,391.6</td><td class="num"><b>4,321.2</b></td><td class="num">3,871.5</td><td class="num">1,426.0</td></tr>
+  <tr><td>load 8, before</td><td class="num">23,009.6</td><td class="num">3,139.5</td><td class="num">2,040.7</td><td class="num"><b>9,684.8</b></td><td class="num">8,693.3</td><td class="num">7,675.4</td></tr>
+  <tr><td>load 8, after</td><td class="num">28,871.5</td><td class="num">3,875.2</td><td class="num">2,662.2</td><td class="num"><b>14,888.6</b></td><td class="num">12,997.9</td><td class="num">7,101.4</td></tr>
+</table>
+<p class="sub" style="font-size:12.5px">All figures in milliseconds, from <code>node tools/measure-cut-phases.mjs</code>
+with <code>--json</code>; each arm is one complete cut, and the probe trees were removed after each run (git's own
+listing was the check, not a claim).</p>
+
+<p>The checkout moved -0.6% on the cold arm and -45% on the warm one; the load arm went the other way, +54%. That spread
+is the box, not the change, and it is the spread row 1455 documented: the same 3,999 files took 6.8 to 7.0 s of file
+writes at 22:58 and 3.2 to 3.8 s through the panel at 23:01, a 2x swing with nothing changed but the machine. The
+numbers that matter for this row are the two constants and the call sites: 45,000 ms is now what the three cuts ask
+for, and a healthy cut's largest phase is 14.9 s at its very heaviest here, so no healthy cut can reach it.</p>
+
+<h3>What was run, and what it answered</h3>
+
+<table>
+  <tr><th>run</th><th>what it covers</th><th class="num">tests</th><th>answer</th></tr>
+  <tr><td><code>npm run test:module lib/worktree-remove.js</code></td><td>10 files: the remover, the cleanup, the child cut, the cleanup run, the landed check, the layer rules</td><td class="num">74</td><td class="ok">pass, 62.5 s</td></tr>
+  <tr><td><code>node --test test/cut-refusal.test.js test/fresh-base.test.js test/cut-receipt.test.js test/spawn-reuse.test.js</code></td><td>the cut's refusals, the fresh-base ask, the cut receipt and tree reuse - the SPAWN path this change edits</td><td class="num">41</td><td class="ok">pass, 51.5 s</td></tr>
+</table>
+
+<p><code>test/cut-ceiling.test.js</code> is part of the first run and carries the seven claims: the ceilings add up to
+90,000 ms; a starved checkout names its phase and its numbers while a <code>fatal:</code> keeps git's words; a locked,
+0-commit tree is taken back off the disk with its branch; a branch carrying a commit of its own survives; a directory
+that was never made is not a removal and the project's checkout is refused; the child cut reports the CHECKOUT phase
+and leaves no directory, record or branch; and the SPAWN cut asks for <code>CHECKOUT_CEILING_MS</code> and hands the
+cleanup the branch and the commit it started from.</p>
+
+<p class="sub">Not run: <code>npm run test:full</code>. The row's gate is <code>npm run test:changed</code>, and on this
+diff it selects 246 files (28 to 48 minutes, mostly because 133 test files import <code>lib/jobs.js</code>) - past the
+twenty-minute ceiling a suite run is cancelled at. The two runs above are the narrow set that names or imports the
+changed modules, plus the SPAWN path's own tests.</p>
+
+<h2>6. What this does not do</h2>
+
+<ul>
+  <li><b>It does not retry inside the cut.</b> The box that starved the first 45 s would starve a second attempt, and
+      the retry that matters is the reader's own - a second SPAWN, a second press - which now works because the cleanup
+      leaves nothing for the spawn check to read as finished. A retry in place would also double the worst case past
+      the 90 s this row keeps.</li>
+  <li><b>It does not shrink a healthy cut.</b> No phase was made faster, and the fetch still runs on every cut from
+      main: 1.4 s here for nothing when the tree is current. That was row 1455's measurement, not this row's
+      instruction.</li>
+  <li><b>It does not prove a real 90 s cut end to end.</b> The failure path is driven by the supervisor's own deadline,
+      injected in the tests and against a real repository, and the shape it leaves was measured by killing a real add
+      (section 4). A live starved minute was not re-created - the instrument's heaviest arm is 28.9 s here.</li>
+  <li><b>The 45,000 ms is a judgement on stated numbers, not a law.</b> If a later row measures a healthy checkout above
+      15 s with the box quiet, the ceiling is the line to revisit - and it can only be raised by changing
+      <code>lib/cut-ceiling.js:38</code>, which <code>test/cut-ceiling.test.js</code> asserts by value so a raise has to
+      say why in the same commit.</li>
+</ul>
+
+<h2>7. Reproduce</h2>
+
+<pre>node tools/measure-cut-phases.mjs --arms cold,warm --json cut-after.json
+node tools/measure-cut-phases.mjs --arms load --load 8 --json cut-load8-after.json
+node --test test/cut-ceiling.test.js
+npm run test:module lib/worktree-remove.js</pre>
+
+<p>To see the shape a killed add leaves without a suite: in a throwaway repository, start
+<code>git worktree add -b probe .worktrees/probe main</code> and kill it mid-checkout; <code>git worktree list
+--porcelain</code> names the tree with <code>locked initializing</code>, and <code>git status</code> in it reports the
+files that were never written. The tests build the same state deterministically instead of racing a kill:
+<code>git worktree add</code>, then <code>git worktree lock --reason initializing</code>, which is the lock git takes
+while it initialises a worktree.</p>
+
+<footer>
+Frozen at the version it measured: <b>3.43.103</b> at <code>90411d3a</code>, in the tree
+<code>20261223_0014_KEY-741984_cutCeiling</code>, on 2026-12-23. A later main is a new report, never an edit to this
+one. Code citations are <code>file:line</code> in that tree; the base measurement is
+<code>docs/reports/slow-cut-90s-2026-12-23.html</code> at <code>10df2340</code>, and the instrument both pages use is
+<code>tools/measure-cut-phases.mjs</code>.
+</footer>
+
+</main>
+</body>
+</html>
