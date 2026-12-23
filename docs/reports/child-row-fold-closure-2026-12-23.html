@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The folded child group's spacer - where the +443.7 px was, and what the page really draws (row 1486)</title>
+<style>
+  :root { --bg:#12141a; --fg:#e6e8ee; --dim:#9aa3b2; --line:#2a2f3a; --ok:#4ec9a5; --bad:#ef6b6b; --warn:#e0b341; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  body { margin:0; padding:32px 40px 80px; background:var(--bg); color:var(--fg); font:14px/1.6 -apple-system,Segoe UI,Roboto,sans-serif; max-width:1180px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  h2 { font-size:16px; margin:32px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p { margin:8px 0; }
+  code, .mono { font-family:var(--mono); font-size:12.5px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:12.5px; }
+  th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#181b22; color:var(--dim); font-weight:600; }
+  td.n { text-align:right; font-family:var(--mono); white-space:nowrap; }
+  .bad { color:var(--bad); }
+  .ok { color:var(--ok); }
+  .warn { color:var(--warn); }
+  .dim { color:var(--dim); }
+  .box { border:1px solid var(--line); border-left:3px solid var(--warn); background:#171a21; padding:10px 14px; margin:14px 0; }
+  .box.bad { border-left-color:var(--bad); }
+  .box.ok { border-left-color:var(--ok); }
+  ul { margin:6px 0 6px 20px; padding:0; }
+  li { margin:3px 0; }
+  .cite { color:var(--dim); font-family:var(--mono); font-size:11.5px; }
+</style>
+</head>
+<body>
+<h1>A folded child group no longer reads +443.7 px - and the wiring that reaches the plan was never broken</h1>
+<p class="dim">Queue row 1486, continuing row 1485. Measured on the running panel at 1600x950 (board 1568 px with the rail closed, 1088 px with it open), version 3.43.115, tree <span class="mono">46d69490</span> = <span class="mono">origin/main</span>. The RED arm is <span class="mono">23f720fe^</span> = <span class="mono">b852f39c</span>, the commit before row 1485 landed. This page is frozen at those versions.</p>
+
+<div class="box ok">
+<p><strong>The short answer.</strong> <span class="mono">rowWindowFoldHidden</span> does reach the plan the page runs, and it always did on main. On the live board, with Menu's group folded shut, the plan resolves 11 hidden rows, zeroes all 11, and writes a 40 px spacer above the band where 12 rows stand - the 11 folded children at 0 and one 40.3 px row. The pad the DOM holds is that same 40 px, to the pixel.</p>
+<p><strong>The +443.7 px was the harness's own arithmetic.</strong> The per-frame record carried <span class="mono">above = start * rowH</span> - the uniform estimate row 1485's plan replaced - and compared it with a real sum that charged the folded rows 0, because they are still mounted (<span class="mono">display:none</span>) and measure 0. Twelve rows above the band at 40.296875 px is 484 px; the real sum was 40.3 px; 484 - 40.3 = 443.7 = 11 x 40.34. The page drew 40 px the whole time.</p>
+</div>
+
+<h2>1. The wiring, end to end, with what each step answers on the live page</h2>
+<table>
+<tr><th>step</th><th>where</th><th>what it does</th><th>read on the live board</th></tr>
+<tr><td>the scripts are classic</td><td class="mono">public/index.html:2065, :2070</td><td><span class="mono">project-row.js</span> then <span class="mono">row-window.js</span>, both plain <span class="mono">&lt;script src&gt;</span>, so one global scope</td><td class="mono">typeof childTreeOf === "function"</td></tr>
+<tr><td>the fold is recorded</td><td class="mono">public/board/project-row.js:875-879</td><td><span class="mono">toggleChildFold(key)</span> adds the parent's row key to <span class="mono">state.foldedParents</span></td><td>one key in the set, the parent row's own</td></tr>
+<tr><td>the parent edges</td><td class="mono">public/board/project-row.js:576-630</td><td><span class="mono">childTreeOf(project)</span> builds <span class="mono">parentOf</span>/<span class="mono">childrenOf</span> over <span class="mono">keyOf(project, path)</span>, the same key space <span class="mono">foldedParents</span> holds</td><td>fold key found as a parent key; 11 children under it</td></tr>
+<tr><td>the plan is called</td><td class="mono">public/board/row-order.js:927-928</td><td><span class="mono">rowWindowPlan(name, order, band)</span> - the module function, not a copy</td><td class="mono">String(rowWindowPlan)</span> contains <span class="mono">rowWindowFoldHidden</span></td></tr>
+<tr><td>the fold enters the plan</td><td class="mono">public/board/row-window.js:512-514</td><td><span class="mono">rowWindowHeights</span> gives each row a height, then <span class="mono">rowWindowFoldHidden</span> zeroes the rows a fold hides</td><td>the patched call returned a set of <strong>11</strong> keys on the fold press</td></tr>
+<tr><td>the pad is the sum</td><td class="mono">public/board/row-window.js:571-574, :954-955</td><td>the spacers sum those heights and are written into the two gap rows</td><td>plan <span class="mono">above=40</span>; DOM pad <span class="mono">40.0</span></td></tr>
+</table>
+<p>The served file is main's: <span class="mono">GET /board/row-window.js</span> from the running panel is byte-identical to <span class="mono">git show origin/main:public/board/row-window.js</span> once the server's CRLF endings are normalised (sha256 <span class="mono">ec3b54af...</span> both sides, 1210 lines). So the page under measure is not a stale build.</p>
+
+<h3>The live read that names it</h3>
+<p>Folded through the page's own control, at 1600x950, one frame after the fold and then with the band below the group:</p>
+<table>
+<tr><th>what</th><th class="n">value</th></tr>
+<tr><td>fold pressed</td><td class="mono">hide the 11 worktrees cut from feature/menu-oauth2-gateway</td></tr>
+<tr><td>rows the fold hides, from <span class="mono">rowWindowFoldHidden</span></td><td class="n ok">11</td></tr>
+<tr><td>their heights in the book after the re-measure</td><td class="n ok">all 0</td></tr>
+<tr><td>band below the group: <span class="mono">start</span> / <span class="mono">total</span></td><td class="n">13 / 49</td></tr>
+<tr><td>plan <span class="mono">above</span> / DOM pad above</td><td class="n ok">81 / 81 px</td></tr>
+<tr><td>same, one screen further: plan / DOM</td><td class="n ok">40 / 40 px</td></tr>
+<tr><td>12 rows above the band = 11 folded at 0 + 1 at 40.296875</td><td class="n">40.3 px</td></tr>
+</table>
+<p>12 rows stand above the band. The spacer is 40 px, not 484. The zeroing is in the page.</p>
+
+<h2>2. Where the +443.7 px came from</h2>
+<p>The harness's frame record used to report the spacers as an estimate (<span class="mono">tools/verify-child-row-scroll.mjs</span> at <span class="mono">46d69490</span>, lines 211-212):</p>
+<pre class="mono">above: e ? Math.round(e.start * rowH) : null,          // 12 x 40.296875 = 484
+below: e ? Math.round((e.drawn.length - e.end) * rowH) : null,</pre>
+<p>and the judge compared that number with the real heights of the rows <em>not in the DOM</em>. A folded child is still in the DOM - <span class="mono">public/board-table.css:2459</span> sets <span class="mono">display:none</span> on <span class="mono">tr.is-fold-hidden</span>, so it is mounted at 0 px and lands in the frame's <span class="mono">heights</span> map at 0, which also puts it in the frame's <span class="mono">keys</span>, which keeps it out of the hidden set. The estimate charged it a whole row; the real sum charged it nothing. One frame of the old run, verbatim from its ledger:</p>
+<table>
+<tr><th>frame</th><th class="n">start</th><th class="n">rows above</th><th class="n">estimate "above"</th><th class="n">DOM pad</th><th class="n">real hidden sum</th><th class="n">reported error</th></tr>
+<tr><td class="mono">up want=1459</td><td class="n">12</td><td class="n">12</td><td class="n bad">484</td><td class="n ok">40</td><td class="n">40.3</td><td class="n bad">+443.7</td></tr>
+</table>
+<p>443.7 / 11 = 40.34 px per folded child row: exactly the row height, charged eleven times. That is the whole of the number row 1485 could not explain.</p>
+
+<h2>3. The per-frame table, before and after, on the live board</h2>
+<p>Row 1485's harness, both arms over the same running panel by request routing, Menu (49 rows, 39 child rows), one group folded (11 children), 12 steps down and back up. <span class="mono">padA</span> is the spacer the page draws above the band; <span class="mono">plan</span> is the plan's own number for it; <span class="mono">real</span> is the sum of the real heights of the rows the pad stands for. The band leaves the group's top at <span class="mono">want 1459</span>.</p>
+
+<h3>RED - 23f720fe^ (b852f39c), the build before row 1485</h3>
+<table>
+<tr><th>frame</th><th class="n">start</th><th class="n">end</th><th class="n">padA</th><th class="n">plan</th><th class="n">real</th><th class="n">error</th><th class="n">blank-band frames this case</th></tr>
+<tr><td class="mono">down 1469</td><td class="n">2</td><td class="n">46</td><td class="n">81</td><td class="n dim">-</td><td class="n">161.2</td><td class="n bad">+40.8</td><td class="n" rowspan="3">24</td></tr>
+<tr><td class="mono">down 1524</td><td class="n">3</td><td class="n">48</td><td class="n">121</td><td class="n dim">-</td><td class="n">80.6</td><td class="n bad">+80.4</td></tr>
+<tr><td class="mono">down 1579</td><td class="n">4</td><td class="n">49</td><td class="n">161</td><td class="n dim">-</td><td class="n">40.3</td><td class="n bad">+120.7</td></tr>
+</table>
+<p class="dim">The pre-fix plan has no per-row heights at all, so the record's estimate and the DOM agree; the error is the folded children the pad still stands for, 40.17 to 40.34 px each. The case also failed 24 frames with a blank band where rows belong, and its table height swung 108.5 px.</p>
+
+<h3>GREEN - 46d69490 (this tree), same case</h3>
+<table>
+<tr><th>frame</th><th class="n">start</th><th class="n">end</th><th class="n">padA</th><th class="n">plan</th><th class="n">real</th><th class="n">error</th><th class="n">blank-band frames this case</th></tr>
+<tr><td class="mono">down 1459</td><td class="n">12</td><td class="n">49</td><td class="n">40</td><td class="n">40</td><td class="n">40.3</td><td class="n ok">-0.3</td><td class="n ok" rowspan="3">0</td></tr>
+<tr><td class="mono">down 1513</td><td class="n">14</td><td class="n">49</td><td class="n">121</td><td class="n">121</td><td class="n">120.4</td><td class="n ok">+0.6</td></tr>
+<tr><td class="mono">down 1567</td><td class="n">15</td><td class="n">49</td><td class="n">161</td><td class="n">161</td><td class="n">160.2</td><td class="n ok">+0.8</td></tr>
+</table>
+<p class="dim">Every frame's spacer is the plan's own number, and the number is within a pixel of the rows it stands for. Table height swing 10.5 px. The fold press itself drops the page 420 px (11 children at ~38 px), which is the fold working.</p>
+
+<h3>The case totals, all three tables, both widths</h3>
+<table>
+<tr><th>arm</th><th>case</th><th class="n">board</th><th class="n">blank-band frames</th><th class="n">pad error (fold)</th><th class="n">pad drawn != plan</th><th class="n">table height swing</th><th>verdict</th></tr>
+<tr><td>RED 23f720fe^</td><td>Menu FOLDED</td><td class="n">1568</td><td class="n bad">24</td><td class="n bad">+120.7 px</td><td class="n dim">n/a</td><td class="n bad">108.5 px</td><td class="bad">red</td></tr>
+<tr><td>GREEN 46d69490</td><td>Menu FOLDED</td><td class="n">1568</td><td class="n ok">0</td><td class="n ok">+0.8 px</td><td class="n ok">0 frames</td><td class="n ok">10.5 px</td><td class="ok">green</td></tr>
+<tr><td>RED 23f720fe^</td><td>Menu, no fold</td><td class="n">1568</td><td class="n">0</td><td class="n bad">-21.7 px</td><td class="n dim">n/a</td><td class="n">22.4 px</td><td class="bad">red</td></tr>
+<tr><td>GREEN 46d69490</td><td>Menu, no fold</td><td class="n">1568</td><td class="n">0</td><td class="n ok">+2.0 px</td><td class="n ok">0 frames</td><td class="n">20.8 px</td><td class="ok">green</td></tr>
+<tr><td>RED 23f720fe^</td><td>ai-development-factory, flat</td><td class="n">1568</td><td class="n">0</td><td class="n bad">-19.1 px</td><td class="n dim">n/a</td><td class="n">19.1 px</td><td class="bad">red (3 writes of 108 px by the browser's own anchoring)</td></tr>
+<tr><td>GREEN 46d69490</td><td>ai-development-factory, flat</td><td class="n">1568</td><td class="n">0</td><td class="n ok">+1.0 px</td><td class="n ok">0 frames</td><td class="n ok">1.9 px</td><td class="ok">green</td></tr>
+</table>
+<p><span class="mono">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --base 23f720fe^ --arm base</span> exits 1 with 5 failures; the same run with <span class="mono">--arm branch</span> exits 0 with <span class="mono">PASS every case held</span>.</p>
+
+<h2>4. The narrow pane, --rail: it had never run, and what it says now</h2>
+<div class="box bad">
+<p><strong>The flag did nothing.</strong> <span class="mono">--rail</span> was read into a label and a printed line and never touched the page: the run printed <span class="mono">pane widths: rail OPEN (narrow)</span> while measuring a 1568 px board. The row of the PR body that said "written, unrun" was the truth, and the arm could not have run as written.</p>
+</div>
+<p>It now opens the rail the way the reader has it: the remembered <span class="mono">wm.assistantOpen</span> flag is set before boot (<span class="mono">tools/verify-child-row-scroll.mjs:668</span>, the page's own key at <span class="mono">public/assistant.js:13</span> and <span class="mono">:291</span>), and an arm whose rail is not open is a loud failure, not a wide measurement under a narrow name. Board 1088 px, table 1220 px, the assistant rail beside it.</p>
+<table>
+<tr><th>arm</th><th>case</th><th class="n">blank-band frames</th><th class="n">pad error at the fold</th><th class="n">writes not honoured</th><th class="n">backward steps</th><th class="n">swing</th></tr>
+<tr><td>RED 23f720fe^ (2 runs)</td><td>Menu FOLDED</td><td class="n bad">23 to 24</td><td class="n bad">+120.7 to +160.7 px (3 to 4 child rows, 40.2 each)</td><td class="n bad">9 to 13, worst 92 px</td><td class="n bad">0 to 1</td><td class="n bad">108.5 to 145.9 px</td></tr>
+<tr><td>GREEN 46d69490 (3 runs)</td><td>Menu FOLDED</td><td class="n ok">0</td><td class="n ok">+0.4 to +3.0 px</td><td class="n bad">4 to 8, worst 270 px</td><td class="n bad">2 to 3</td><td class="n ok">10.3 to 11.7 px</td></tr>
+<tr><td>GREEN 46d69490</td><td>Menu, no fold</td><td class="n ok">0</td><td class="n ok">+1.3 to +1.7 px</td><td class="n bad">8 to 9, worst 264 px</td><td class="n">0 to 1</td><td class="n">13.4 to 14.6 px</td></tr>
+<tr><td>GREEN 46d69490</td><td>ai-development-factory, flat</td><td class="n ok">0</td><td class="n ok">-1.0 to +0.4 px</td><td class="n bad">8 to 11, worst 201 px</td><td class="n">0 to 1</td><td class="n ok">2.4 to 2.8 px</td></tr>
+</table>
+<p><strong>The number the row asked for: +120.7 to +160.7 px red, +0.4 to +3.0 px green</strong> - the fold's spacer at 1088 px is at zero. The larger green figure is one exact frame: a single child row the book still holds at 40 px while it measures 37, corrected by the settle pass inside the same run; the fold's own frames read -1.0 to +0.3 px. The rail arm still exits 1, and it is not the fold: every write it calls lost on the fixed arm is made by the page's own anchor. The recorder names the writer, and the counts match one for one in every run (4 lost and 4 <span class="mono">window.scrollBy</span> calls from <span class="mono">compensateAnchor</span> in the last, 8 and 8, 9 and 9 in the others) - <span class="mono">public/board/anchor.js:883</span>, reached from <span class="mono">scheduleAnchorCompensation</span>. That is the page holding the reader's place when content above the anchor grows; it is present on the red arm too (9 writes for 9 lost), it is older than row 1485, and it is not the folded-group wiring. Named here, not fixed: the row says not to widen this change.</p>
+
+<h2>5. What changed</h2>
+<p>One file, the harness: <span class="mono">tools/verify-child-row-scroll.mjs</span>. <span class="mono">public/board/row-window.js</span> and <span class="mono">public/board/project-row.js</span> are untouched by this row - the page was already right, and a change there would have been a change to working code on the strength of a bad measurement.</p>
+<ul>
+<li><strong>the frame record reports the pad the page draws</strong> (<span class="mono">:213-224</span> and <span class="mono">:267-278</span>): the spacer heights are read from the DOM's own gap rows, and the plan's own numbers travel beside them as <span class="mono">planAbove</span>/<span class="mono">planBelow</span> (only a build that keeps the per-row book records them, so the pre-fix arm carries none and is judged on the DOM alone);</li>
+<li><strong>the judge holds the page to that pad</strong> (<span class="mono">:559-633</span>): the pad against the real heights of the rows it stands for, and a new check that the pad the DOM holds is the plan's own spacer, counted as <span class="mono">&lt;n&gt; frame(s) where the pad the page draws is not the plan's own spacer</span> - the direct proof that the plan reached the page;</li>
+<li><strong>an estimated frame is reported, not failed</strong> (<span class="mono">:559-566</span>): a hidden row's height is a fact only once the pass has drawn it, so the first frames of a pass - whose pads the plan necessarily stands on the table's mean - are counted in <span class="mono">estErr</span> and kept out of the verdict. Without this the tool would hold the page to pixels it never measured, which is the same class of error as the +443.7 px itself;</li>
+<li><strong><span class="mono">--rail</span> opens the rail</strong> (<span class="mono">:663-698</span>), from boot, and fails when it does not.</li>
+</ul>
+<p>The tool's exit code still fails the pre-fix arm on the fold (blank bands and the pad error) and still passes the fixed arm on the wide pane.</p>
+
+<h2>6. What was run, and what was not</h2>
+<ul>
+<li><span class="mono">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --base 23f720fe^ --arm base</span> - exit 1, five failures, the folded case 24 blank-band frames and +120.7 px.</li>
+<li><span class="mono">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --arm branch</span> - exit 0, <span class="mono">PASS every case held</span>.</li>
+<li><span class="mono">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --base 23f720fe^ --arm base --rail</span> - exit 1, the folded case 23 to 24 blank-band frames and +120.7 to +160.7 px across two runs.</li>
+<li><span class="mono">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --arm branch --rail</span> - exit 1 on the anchor writes only; the fold's pad error +0.4 to +3.0 px, 0 blank bands, in three runs.</li>
+<li><span class="mono">npm run test:changed</span> - the repo's fast gate, on the commit that carries this page.</li>
+</ul>
+<p class="dim">Not run, and why: the full suite (<span class="mono">npm run test:full</span>) - this row is a tooling and evidence change on a turnover branch and the row's instruction is targeted runs only. The narrow pane's anchor compensation is measured and named, not chased: it is a different surface and the row forbids widening.</p>
+
+<h2>7. The duplicate pull request</h2>
+<p>PR #1562 (<span class="mono">wtgui/childRowScrollC</span>, the same row 1485 fix at <span class="mono">09b61ef0</span>) was closed as superseded: a comment naming #1561, which merged the same change as <span class="mono">cb15975</span>; nothing merged from #1562 and its branch was left in place.</p>
+</body>
+</html>
