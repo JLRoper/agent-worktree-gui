@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.117 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.118 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1372 releases from v0.1.0 (2026-10-20) to v3.43.117 (2026-12-23), 3875 commits listed between the tags. The landing's own version bump
+1373 releases from v0.1.0 (2026-10-20) to v3.43.118 (2026-12-23), 3879 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.118 — 2026-12-23 · 4 commits
+
+[`3ea5709`](https://github.com/JLRoper/agent-worktree-gui/commit/3ea570994839744539d2a0b036b43b8746e0cf74) · [compare v3.43.117...v3.43.118](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.117...v3.43.118)
+
+### Fixed
+
+- fix(board): a row height is a fact about the width it was measured at, and the rail is not the anchor's page (row 1487) ([`3ec4382`](https://github.com/JLRoper/agent-worktree-gui/commit/3ec4382b3fc8368c8b252ce237aa8486e8d99b21))
+- fix(board): finish row 1487 - the rail arm can now accept a hold, and the fold case folds ([`6f95877`](https://github.com/JLRoper/agent-worktree-gui/commit/6f958778dad2ff8fdc6210989f9e9438bbe38a76))
+
+### Docs & tests
+
+- docs: render the changelog - 1372 releases ([`f05d888`](https://github.com/JLRoper/agent-worktree-gui/commit/f05d8882b0c4dbb73a95dab2af96ad6935d08ce7))
+- docs: render the changelog - 1372 releases ([`1a9b878`](https://github.com/JLRoper/agent-worktree-gui/commit/1a9b87806c9de292f8edcd7319b71bcc6c4e8aef))
 
 ## v3.43.117 — 2026-12-23 · 3 commits
 
