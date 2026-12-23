@@ -503,7 +503,7 @@ async function run() {
     console.log(`   ${line("total", result.totalMs)}`);
     console.log(`   ${line("  reads (git, every process)", p.reads, result.totalMs)}`);
     console.log(`   ${line("  fresh-base fetch", p.fetch, result.totalMs)}`);
-    console.log(`   ${line("  worktree add (the 90 s ceiling)", p.add, result.totalMs)}`);
+    console.log(`   ${line("  worktree add (the checkout phase)", p.add, result.totalMs)}`);
     console.log(`   ${line("  other git", p.other, result.totalMs)}`);
     console.log(`   ${line("  no git process (panel JS)", p.outside, result.totalMs)}`);
     console.log(`   seam only: ${p.seamChildren} ms of children, of which add ${p.seamAdd} ms and reads ${p.seamReads} ms; saveParents ${p.saveParents} ms`);
