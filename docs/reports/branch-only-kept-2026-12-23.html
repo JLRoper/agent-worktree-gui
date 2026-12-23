@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The 18 kept branches: one verdict each - 2026-12-23</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1240px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:36px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:24px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; max-width:940px; }
+  .prov{ color:var(--ink); margin:0 0 10px; max-width:1040px; }
+  .prov b{ color:var(--accent); }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:24px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td.branch{ min-width:250px; overflow-wrap:anywhere; }
+  td.num{ white-space:nowrap; text-align:right; }
+  td.when{ white-space:nowrap; color:var(--ink); font-size:12.5px; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  .small{ font-size:12px; color:var(--muted); }
+  .muted{ color:var(--muted); }
+  .ok{ color:var(--ok); }
+  .warn{ color:var(--warn); }
+  .bad{ color:var(--bad); }
+  .verdict{ font:11.5px ui-monospace,Consolas,monospace; padding:1px 6px; border:1px solid var(--rule); border-radius:9px; white-space:nowrap; }
+  .v-archive{ color:var(--muted); border-color:#333a45; }
+  .v-land{ color:var(--ok); border-color:#24452f; }
+  .v-park{ color:var(--warn); border-color:#4a3a1f; }
+  .box{ border:1px solid var(--rule); border-radius:10px; padding:14px 16px; margin:20px 0 0; background:var(--sunk); }
+  .box h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+  .box ul{ padding-left:20px; margin:6px 0 0; }
+  .box li{ margin:6px 0; }
+  .warn-box{ border-color:#4a3a1f; background:#211d15; }
+  .hit{ color:var(--ink); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The 18 kept branches: one verdict each</h1>
+<p class="sub">Row 1462 kept 31 branch-only branches and named the 18 that carry work main never received. This row reads each of the 18 against main at its own merge base, reads the content, and gives one verdict: land, park, or archive. Nothing was deleted. The verdicts and their evidence are the answer.</p>
+
+<p class="prov"><b>Measured</b> 2026-12-23 in the agent-worktree-gui checkout, against local <code>main</code> at <code>90411d3a</code> (package.json <code>3.43.103</code>), which also read as <code>origin/main</code>. Row 1462's sweep was measured at <code>710a4de7</code> (3.43.99) and main took 10 commits after it, so every verdict below was re-measured at <code>90411d3a</code>. No fetch was run by this row.</p>
+<p class="prov"><b>The standard</b> Content is the judge. This repository squash-lands, so ancestry, <code>git branch --merged</code>, ahead-by-N and PR state prove nothing about what a branch would add. Every verdict was decided from the branch's own diff at its merge base, the text of the file it would add, and the landed commit on main that already does the same thing (or fails to).</p>
+
+<div class="cards">
+  <div class="card"><b>18</b><span>branches judged</span></div>
+  <div class="card"><b>12</b><span>archive: obsolete or superseded on main</span></div>
+  <div class="card"><b>4</b><span>land: unique, still worth main</span></div>
+  <div class="card"><b>2</b><span>park: needs a person's decision</span></div>
+  <div class="card"><b>0</b><span>deleted, pushed or merged by this row</span></div>
+  <div class="card"><b>0</b><span>had a remote copy</span></div>
+</div>
+
+<h2>How to read a verdict</h2>
+<p class="prov"><b>ARCHIVE</b> means the branch's unlanded content is provably obsolete, or is superseded by something on main, and the page or code it carries can be lost without losing a fact a reader still needs. The superseding commit and file:line are named in every archive block. It does not mean this row deleted it: the deletions are a second row, after a person has read this table.</p>
+<p class="prov"><b>LAND</b> means the content is unique on every ref, is still true or still open at main's tip, and a later row should cherry-pick it into a fresh tree and land it. The exact path to take is named.</p>
+<p class="prov"><b>PARK</b> means the ref holds more than one kind of content and the pieces do not share a fate, or the decision needs a person's call: the pieces are listed one by one with what each is worth.</p>
+<p class="prov"><b>Ahead</b> counts are printed for context only. They decided nothing, and the row-1345 case shows why: the branch reads 4 ahead while the feature it implements landed on main at <code>c44f4f83</code>.</p>
+
+<h2>One row per branch</h2>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Branch</th><th>Ahead</th><th>Paths (new / changed)</th><th>Never on main</th><th>Verdict</th><th>Why</th></tr></thead>
+<tbody>
+<tr>
+  <td class="branch"><code>20261221_0122_KEY-741984_lastFramePerTreeKeys</code><div class="small">tip <code>2cb04fdb</code>, last 2026-12-21 02:15</div></td>
+  <td class="num">4</td><td class="num">7 (3 / 4)</td><td class="num">3</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Row 1345's per-tree key landed as <code>c44f4f83</code> at 02:08:42, seven minutes before this tip: <code>lib/worktrees.js:599</code> <code>treeScanStamp</code>, read at <code>lib/scan.js:474</code>, pinned by <code>test/tree-scan-stamp.test.js</code>. This branch is the other implementation of the same key, and its page measures that other module.</td>
+</tr>
+<tr>
+  <td class="branch"><code>backup-row1345-prebase</code><div class="small">tip <code>2cb04fdb</code>, last 2026-12-21 02:15</div></td>
+  <td class="num">4</td><td class="num">7 (3 / 4)</td><td class="num">3</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Byte-for-byte the same tip as the branch above (<code>2cb04fdb</code>): the pre-rebase backup of that raced branch. It protects nothing once its source is archived; the pair is one decision, two refs.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/salvage-2026-12-21</code><div class="small">tip <code>ce990f28</code>, last 2026-12-21 01:01</div></td>
+  <td class="num">10</td><td class="num">17 (13 / 4)</td><td class="num">13</td>
+  <td><span class="verdict v-park">PARK</span></td>
+  <td>Four decisions in one ref: five research pages, four salvage patches, and the two spawn guards as code. One patch is the only copy of a deleted tree's 26-path diff, and the composer instrument exists on no other ref. Piece by piece below.</td>
+</tr>
+<tr>
+  <td class="branch"><code>salvage/run_969277b20cee4d67985110e91f5ef833</code><div class="small">tip <code>2fa4bf85</code>, last 2026-12-05 13:27</div></td>
+  <td class="num">1</td><td class="num">2 (2 / 0)</td><td class="num">2</td>
+  <td><span class="verdict v-park">PARK</span></td>
+  <td>A landscape page about two OTHER repositories' pipelines, plus a backup of the panel's own config that must never land. Both files are sole copy; a person decides whether the page goes to ai-development-factory first.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-clarifyAskOwnerDesign-0b0d6e-20261204-2012-1ea7</code><div class="small">tip <code>c44dc851</code>, last 2026-12-04 20:16</div></td>
+  <td class="num">8</td><td class="num">15 (2 / 12)</td><td class="num">2</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>The Ask-owner design landed as <code>d157ce1d</code> on 2026-12-01: <code>docs/clarify-ask-owner-design-2026-12-01.md</code> (359 lines), <code>lib/clarify-owner.js</code> and <code>test/clarify-ask-owner.test.js</code>. This pair's HTML and MD are earlier drafts of the same control, written before the implementation.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-clarifyAskOwnerDesign-0b0d6e-20261205-0156-72ae</code><div class="small">tip <code>9cf4fd46</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">8</td><td class="num">15 (2 / 12)</td><td class="num">2</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>The sibling of the branch above, same report blob (<code>edb18c71</code> for the HTML, the same for the MD). It goes with it.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-codeReviewPlan-82ef8b-20261204-2012-a60a</code><div class="small">tip <code>d2e971f4</code>, last 2026-12-04 20:16</div></td>
+  <td class="num">7</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-land">LAND</span></td>
+  <td>The only written assessment of initiative <code>init_mx566qdo_29v98x</code>: five parked rows 707-711, five candidates, and why the campaign has a queue but no intake. The initiative is still on the board's map and no page on main covers it.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-codeReviewPlan-82ef8b-20261205-0156-e820</code><div class="small">tip <code>e329d645</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">7</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-land">LAND</span></td>
+  <td>Its sibling, same report blob (<code>e5105d65</code>). One cherry-pick covers the pair.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-rootCauseWhySpawnCutsSpawnCheckRefusals-69a411-20261204-2012-0d0a</code><div class="small">tip <code>36199c97</code>, last 2026-12-04 20:17</div></td>
+  <td class="num">7</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-land">LAND</span></td>
+  <td>Row 852's five refusals, each attributed to the function that decided it. Two of its six fixes are on main now (the AS marker, the row-check label); its landing pre-flight fix is not (<code>lib/assistant.js:2538</code>), so the page is still a live list, not only history.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-rootCauseWhySpawnCutsSpawnCheckRefusals-69a411-20261205-0156-72ef</code><div class="small">tip <code>29731c07</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">7</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-land">LAND</span></td>
+  <td>Its sibling, same report blob (<code>8a24311b</code>). One cherry-pick and one allowlist line cover the pair.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-row-797-read-its-full-detail-in-wag-2a17b1-20261204-2012-d098</code><div class="small">tip <code>89261a8f</code>, last 2026-12-04 20:17</div></td>
+  <td class="num">7</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>A withdrawn 1.203.9 bump. Main is 3.43.103 and <code>v1.203.9</code> does not exist; the page's own conclusion is that the remedy it was asked for cannot be carried out. The version anchor it measured is now guarded by <code>verify:version-tags</code>.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-row-797-read-its-full-detail-in-wag-2a17b1-20261205-0156-91d6</code><div class="small">tip <code>2f918109</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">7</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Its sibling, same report blob (<code>2678f557</code>). It goes with it.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-cleanupInventoryRunCleanupChipPlanRead-adc676-20261204-2012-dd30</code><div class="small">tip <code>9355b5fa</code>, last 2026-12-04 20:16</div></td>
+  <td class="num">6</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>A dry run at 1.225.0 over 98 trees: 12 to drop, 32 to merge into a child, 54 to keep. All 12 trees it would drop are gone from the checkout, which holds 32 worktree entries today, and the plan's rules now live in <code>lib/cleanup-plan.js</code>.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-cleanupInventoryRunCleanupChipPlanRead-adc676-20261205-0156-7e2a</code><div class="small">tip <code>41d3a93e</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">6</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Its sibling, same report blob (<code>1e473cc2</code>). It goes with it.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-sweep-two-finished-trees-their-work-is-c379d1-20261204-2012-c696</code><div class="small">tip <code>590a25ff</code>, last 2026-12-04 20:17</div></td>
+  <td class="num">6</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Its two trees and both local branches are gone, PR #1009's squash merge <code>d35b3897</code> is on main, and later cleanup pages on main (2026-11-28, 2026-12-05, 2026-12-20, 2026-12-21) cover the practice. The page's subject is a one-off timing accident from 2026-11-29.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-sweep-two-finished-trees-their-work-is-c379d1-20261205-0156-5d46</code><div class="small">tip <code>8c0f2034</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">6</td><td class="num">14 (1 / 12)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Its sibling, same report blob (<code>7fe69f22</code>). It goes with it.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-charterResolver-ab5b22-20261204-2012-8be8</code><div class="small">tip <code>f79539a8</code>, last 2026-12-04 20:15</div></td>
+  <td class="num">6</td><td class="num">26 (1 / 24)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Its one new file asserts Assistant #1's charter moves to <code>assistants/assistant-1/charter.md</code>. Main deliberately does not migrate it (<code>lib/assistant.js:4495</code>, <code>lib/assistant/profile.js:5</code>), and row 1209's <code>71cf504b</code> closed the same defect with a stronger test.</td>
+</tr>
+<tr>
+  <td class="branch"><code>cleanup/wtgui-charterResolver-ab5b22-20261205-0156-e748</code><div class="small">tip <code>8b8983f1</code>, last 2026-12-05 01:56</div></td>
+  <td class="num">6</td><td class="num">26 (1 / 24)</td><td class="num">1</td>
+  <td><span class="verdict v-archive">ARCHIVE</span></td>
+  <td>Its sibling, same test blob. It goes with it.</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h2>The twelve archives: what main carries instead</h2>
+<p class="prov">Six pairs. In every one, the twelve changed cleanup paths are byte-identical to blobs main carried at <code>58df9376</code> (2026-12-03 22:37) and later replaced; for six of the seven pairs that is the whole code half. What is left unlanded is one page, or, for charterResolver, one test. Each unlanded file is a sole copy between the pair's two refs: deleting both loses it, which is why the pair is one decision.</p>
+
+<h3>1. The row-1345 pair - a raced second implementation</h3>
+<p class="prov"><b>Holds</b> <code>lib/tree-stamp.js</code> (new, 184 lines), <code>test/tree-stamp-skip.test.js</code> (new, 210 lines), <code>docs/reports/last-frame-per-tree-keys-2026-12-21.html</code> (new, 130 lines), and four edits: <code>lib/scheduler-lifecycle.js</code> (+66/-17), <code>lib/scheduler-passes.js</code> (+5), <code>lib/store.js</code> (+6/-1) and the 3.41.4 version line.</p>
+<p class="prov"><b>Main carries instead</b> <code>c44f4f83</code> (2026-12-21 02:08:42), "perf(snapshot,scan): a read answers the last frame while a rebuild is in flight, and a tree whose stamp holds is not re-read in full (row 1345)": <code>lib/worktrees.js:599</code> <code>treeScanStamp</code> reads the HEAD ref, the index mtime, the tree mtime, the base shas and the reflog mtime with no git process; <code>lib/scan.js:474</code> asks it before a full read; <code>test/tree-scan-stamp.test.js</code> (138 lines) pins the same refusals. The branch's last commit is 02:15:03, seven minutes after that landing: the two implementations raced and main kept the other one.</p>
+<p class="prov"><b>Why archive, not land</b> The page's own numbers describe the branch's module: it cites <code>lib/tree-stamp.js:110</code>, <code>:165</code> and <code>:31</code>, and its headline (5,187 to 37 ms) is that module's measurement. Landing it would put a measurement of a module main does not have beside a main that answers the same question another way. The feature is not lost, the second implementation is.</p>
+<p class="prov"><b>If both refs go</b> The page, <code>lib/tree-stamp.js</code> and its test are gone; no other ref holds them. Main keeps the behaviour.</p>
+
+<h3>2. The clarifyAskOwner pair - the design shipped under another path</h3>
+<p class="prov"><b>Holds</b> <code>docs/reports/clarify-worker-owner-handoff-2026-12-01.html</code> (568 lines) and its <code>.md</code> (413 lines): a design for one quiet row under the reader's answer row that hands a parked worker's card to the assistant that owns the worker, inside the gateway's own window.</p>
+<p class="prov"><b>Main carries instead</b> <code>d157ce1d</code> (2026-12-01 15:38), "feat(clarify): a permanent Ask owner control on every card": <code>docs/clarify-ask-owner-design-2026-12-01.md</code> (359 lines, the expanded specification of the same control, "a sibling row, not a fifth choice"), <code>lib/clarify-owner.js</code> (251 lines), <code>test/clarify-ask-owner.test.js</code> (198 lines, which asserts the card reads "Ask Assistant #3 to decide" at <code>:99</code>). The draft's central layout - outside <code>.tq-choices</code>, no answer value, drawn on every live card - is the shipped shape.</p>
+<p class="prov"><b>Why archive, not land</b> The drafts were written before the implementation and the landed document is the version that was built from. The page adds no fact the landed doc does not carry, and its own header names the 1.205.2 tree it measured, which is gone.</p>
+<p class="prov"><b>If both refs go</b> The two drafts are lost; the landed doc, the control and its test remain.</p>
+
+<h3>3. The row-797 pair - a version number main skipped</h3>
+<p class="prov"><b>Holds</b> <code>docs/reports/row-797-version-record-1.203.9-2026-11-29.html</code> (180 lines): the row asked for a bump to 1.203.9 and a tag; main moved from 1.203.8 to 1.203.12 while the tree was being worked, so 1.203.9 and 1.203.10 were skipped and the bump and the local tag were withdrawn. The page records the version gate's answer at four states.</p>
+<p class="prov"><b>Provable now</b> <code>package.json</code> reads <code>3.43.103</code> (1358 releases rendered); <code>git tag -l 'v1.203.*'</code> holds no <code>v1.203.9</code> and no <code>v1.203.10</code>. The remedy the page says cannot be carried out is now a number 2.24 minor lines behind, and <code>tools/verify-version-tags.mjs</code> is the gate that asks origin whether each declared version is tagged at the commit that declared it.</p>
+<p class="prov"><b>Why archive, not land</b> The page's subject is a decision that can no longer be taken, and its own conclusion is that main's record was correct. Nothing in it is actionable at 3.43.103.</p>
+<p class="prov"><b>If both refs go</b> The page is lost. The version it discussed, and the gate's history, are on main in the changelog and in the tags.</p>
+
+<h3>4. The cleanupInventory pair - a dry run over a board that no longer exists</h3>
+<p class="prov"><b>Holds</b> <code>docs/reports/cleanup-inventory-2026-12-03.html</code> (148 lines): the cleanup chip's dry run at 1.225.0, 586.9 s, over 98 trees. It would drop 12, merge 32 into a child, and keep 54.</p>
+<p class="prov"><b>Provable now</b> All 12 trees the page would drop are gone: <code>baseLabel-9b043b</code>, <code>baseLabel-d5dd4d</code>, <code>cleanUpAgentWorktreeGuiTreesAgain52Trees-a1c78d</code>, <code>cutGuardrails-cec931</code>, <code>landStagePicker-160489</code>, <code>linksTabCleanup-a84502</code>, <code>menuPushGuardWiring-1dd5e6</code>, <code>pipelineVerification-7b641c</code>, <code>repairReleaseTagsBackFillV12070V12080-021fe0</code>, <code>reviewKindLand2-379bd2</code>, <code>stagePicker-da61b9</code> and <code>worktreeLayerTests-ac5eff</code> were each checked for a directory and none is there. <code>git worktree list</code> holds 32 entries (main and 31 trees) against the page's 98, and the cleanup plan's rules live in <code>lib/cleanup-plan.js</code>, not the 1.225.0 route. The rounds of rows 1304, 1338 and 1457 moved the population after it.</p>
+<p class="prov"><b>Why archive, not land</b> The page is a plan for a board that is gone, and its own numbers describe a run against a route that has since been replaced. A reader acting on it today would be acting on 2026-12-03.</p>
+<p class="prov"><b>If both refs go</b> The dry run's record is lost; the trees it planned for are already gone.</p>
+
+<h3>5. The two-finished-trees pair - a page about two trees and an accident</h3>
+<p class="prov"><b>Holds</b> <code>docs/reports/worktree-cleanup-two-finished-trees-2026-11-29.html</code> (169 lines): two worktrees and their branches were removed by something other than the run that was reading them, and the page reconstructs the proofs it could no longer run.</p>
+<p class="prov"><b>Provable now</b> Both branches (<code>wtgui/do-not-redo-the-block-layer-it-is-816109</code> and <code>wtgui/land-branch-wtgui-do-not-redo-the-block-4f6b7b</code>) are gone from <code>refs/heads</code>; PR #1009's squash merge <code>d35b3897</code> is on main; the page's subject - a removal that happened outside the run, at 14:44 on 2026-11-29 - cannot recur. The practice it belonged to is written up in later pages on main: <code>worktree-cleanup-2026-11-28-1559.html</code>, <code>worktree-sweep-2026-12-05.html</code>, <code>worktree-cleanup-2026-12-20.html</code> and <code>worktree-cleanup-2026-12-21.html</code>.</p>
+<p class="prov"><b>Why archive, not land</b> It is a one-off incident report whose actors are gone and whose lesson (prove a removal before you claim it) is now in the practice pages and in the reap tooling.</p>
+<p class="prov"><b>If both refs go</b> The page is lost. No other ref holds it.</p>
+
+<h3>6. The charterResolver pair - a migration main refused</h3>
+<p class="prov"><b>Holds</b> <code>test/assistant-charter-resolution.test.js</code> (new, 132 lines) plus edits to 13 charter paths and the same 12 cleanup paths. The test asserts that Assistant #1's charter moves to <code>assistants/assistant-1/charter.md</code> at boot, that PUT then GET round-trips per id, and that an unknown id is refused rather than served #1's copy.</p>
+<p class="prov"><b>Main carries instead</b> <code>lib/assistant.js:4495</code>: <code>charterPathOf</code> returns the panel's own <code>charterFile</code> for Assistant #1 and a per-assistant path only for extras; <code>lib/assistant.js:4651</code> reads #1's charter from <code>this.charterFile</code>; <code>lib/assistant/profile.js:5</code> says the charter files "are not migrated". The defect the test was written for - a save that ignored <code>assistantId</code> - was closed on 2026-12-18 by <code>71cf504b</code>, "a charter save names its assistant, or is refused by name (row 1209)", with <code>test/assistant-charter-target.test.js</code> (232 lines) pinning a stronger contract: the other assistants' files stay byte-identical, an unknown id answers 404 by name, an unnamed save is refused once there is more than one assistant, and the pad route beside it aims the same way.</p>
+<p class="prov"><b>Why archive, not land</b> The test asserts a layout main deliberately did not take, so it would fail against main's code, and every claim of the contract it does share is already pinned more strongly. There is no page in this pair to land.</p>
+<p class="prov"><b>If both refs go</b> The test and the migration code are lost; main keeps the behaviour it chose, with the stronger test.</p>
+
+<h2>The four lands: what a later row cherry-picks</h2>
+
+<h3>1. The codeReview pair - the Code Review initiative's only assessment</h3>
+<p class="prov"><b>Take</b> <code>docs/reports/code-review-initiative-2026-12-01.html</code> (835 lines, 33 KB), identical on both refs (<code>e5105d65</code>). It is a self-contained page with inline CSS and no external image, script or stylesheet, and it carries no host path, so a docs-only cherry-pick into a fresh tree is the whole landing.</p>
+<p class="prov"><b>Why</b> It is the only written assessment of initiative <code>init_mx566qdo_29v98x</code>, which is still on the board's map (<code>GET /api/initiatives</code> lists it among 47), and <code>git grep</code> on main finds no page about it. Its measured claim - a queue that works, with no intake: nothing files a row when a PR appears - is still true of main's code, which has no scheduled PR sweep; its first recommended fix was such a sweep, and that recommendation is still unbuilt. The five parked rows 707-711 it names are closed now, which the page's own "measured at 1.205.2" header makes honest: it is a frozen assessment, not a live plan.</p>
+
+<h3>2. The spawn-cut pair - five refusals, one fix still open</h3>
+<p class="prov"><b>Take</b> <code>docs/reports/spawn-cut-refusals-2026-12-01.html</code> (484 lines, 44 KB), identical on both refs (<code>8a24311b</code>), plus one line in <code>tools/absolute-paths.allow</code>. The allowlist exists for exactly this case: a frozen record of something that already happened, which quotes the stores it was read from and cannot be rewritten. The page is self-contained and carries no external asset.</p>
+<p class="prov"><b>Why</b> It attributes five specific refusals to the function that decided each, with the store records quoted; no page on main does that. Two of its six named fixes are now visible on main: the AS marker is read where a model puts it (<code>lib/assistant/actions.js:189-191</code>, with <code>test/spawn-forms-suite.test.js</code> pinning both orders) and the row-check label is a named table (<code>lib/spawn-check.js:219</code> <code>ROW_CHECK_VIA</code>, with no "another tree" sentence left). One is not: <code>spawnCheck</code> takes <code>assistantId</code>, <code>taskId</code>, <code>project</code>, <code>tree</code> and <code>rowToken</code> and no landing shape (<code>lib/assistant.js:2538</code>), so the page's section 9 item (c) is still an open defect. That is why it is land, not archive: the page still names work main has not done.</p>
+<p class="prov"><b>Read it as a record, not a to-do list</b> It is frozen at 2026-12-01 and says so; a later row that reads it should check each fix against main before filing anything.</p>
+
+<h2>The two parks: what a person has to decide</h2>
+
+<h3>1. <code>cleanup/salvage-2026-12-21</code> - the salvage depot, 17 paths, four fates</h3>
+<p class="prov">This ref is a depot, not a branch with one subject. It was written on 2026-12-21 to keep four trees' work as patches plus the reports that went with them, and it also carries the two spawn guards as code. Its pieces do not share a fate, and deleting the ref now would lose at least one sole copy. Each piece, with what it is worth:</p>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Piece</th><th>What it is</th><th>Worth</th></tr></thead>
+<tbody>
+<tr><td class="branch"><code>docs/reports/composer-typing-2.30.2.html</code>, <code>docs/reports/composer-typing-2.30.2/measure-baseline.json</code>, <code>docs/reports/composer-typing-2.30.2/measure-busy-long.json</code>, <code>tools/measure-composer-typing.mjs</code>, the <code>measure:composer-typing</code> script in <code>package.json</code></td><td>The only measurement of the composer's per-keystroke cost (p50 4.8 ms, p95 15.4 ms against a blank page's 4.7 / 15.4) and the Playwright instrument that produced it, with both raw JSON runs.</td><td><b class="ok">LAND-worthy.</b> No equivalent page or tool on main, and the subject is still live: rows 1154-1157 were filed against the board work this page identifies as the real lag (the row-reorder flush of 51 to 73 ms), not the composer.</td></tr>
+<tr><td class="branch"><code>docs/reports/session-cost-model-switch-2026-12-14.html</code></td><td>Row 1103's answer: the session dollar figure is the gateway's per-model recorded cost, so a model switch adds a row instead of repricing history.</td><td><b class="warn">PARK.</b> Still a unique question and answer; main has newer session-cost pages (<code>session-cache-read-rate-2026-12-14.html</code>, <code>session-cost-1285-2026-12-19.html</code>) but none asks this.</td></tr>
+<tr><td class="branch"><code>docs/reports/cleanup-turnover-drop-2026-12-18.html</code></td><td>The proof for one deleted turnover tree and its branch, re-run in the pass that deleted it.</td><td><b class="muted">History.</b> The deletion happened; no main page covers that tree. Land only if the reader wants the proof kept.</td></tr>
+<tr><td class="branch"><code>docs/reports/worktree-triage-2026-12-18.html</code></td><td>Row 1212's triage of the unmerged and orphan trees.</td><td><b class="muted">Superseded.</b> The reap series on main (<code>worktree-reap-stage1-2026-12-18.html</code>, <code>worktree-reap-stage2-2026-12-18.html</code>, <code>worktree-count-truth-2026-12-21.html</code>) is the record of what happened next.</td></tr>
+<tr><td class="branch"><code>docs/reports/row-1232-clarify-links-2026-12-18.md</code></td><td>A negative result: a worker turn could not produce the purple clarify marker, because the clarify tool had no <code>links</code> field and a DELIVER line landed only at settle.</td><td><b class="muted">Obsolete.</b> Both halves shipped after it: the DELIVER grammar and clarify question links are in the briefs today, so the page's "cannot be produced in this build" no longer holds. It also quotes six host paths.</td></tr>
+<tr><td class="branch"><code>docs/reports/salvage-2026-12-21/20261130_1920_submitBringNewTurnViewNewestPageFivePlus.patch</code></td><td>26 paths of a deleted tree's work, lifted verbatim (<code>git diff 8a69b1ef..74d5ff1f</code>).</td><td><b class="bad">Sole copy.</b> That tree's branch no longer exists on any ref; the patch is all that is left of it. Nothing may delete this ref before this patch is landed, handed over, or deliberately dropped.</td></tr>
+<tr><td class="branch"><code>.../20261201_0429_integrationAgent.patch</code>, <code>.../20261201_0526_fanoutDrive.patch</code>, <code>.../20261210_2105_KEY-741984_clarifyQueue.patch</code></td><td>Three more trees' work as patches (29, 18 and 14 paths).</td><td><b class="muted">Duplicated by live trees.</b> Each patch's tip equals the HEAD its worktree still holds (<code>9ae2c429</code>, <code>28af68a2</code>, <code>692ae037</code>), so the patch is a snapshot, not the only copy.</td></tr>
+<tr><td class="branch"><code>lib/features/spawn.js</code>, <code>lib/jobs.js</code>, <code>test/landing-cut.test.js</code>, <code>test/repo-identity-guard.test.js</code></td><td>The repo-identity guard (row 864) and the brief-vs-landing guard (row 859), salvaged from tree <code>20261209_0952_ASSISTANT-1_spawnBriefLandingGuard</code> and rebased onto a 2026-12-21 main.</td><td><b class="warn">Duplicated by a live tree.</b> That tree's branch holds both guards (<code>bf104d12</code>, <code>9dfae7f2</code>, merge <code>932e1584</code>) with the same two test files. Neither guard is on main (<code>git grep push-vs-local-landing main</code> finds nothing), so their fate belongs to that tree's row, not to this depot.</td></tr>
+</tbody>
+</table>
+</div>
+<p class="prov"><b>Why park, not archive</b> Three pieces are archive-worthy, two are land-worthy, one patch is the only copy of a deleted tree's work, and the code is a duplicate of a live tree. No single verdict is true for all of it, and deleting the ref would lose the sole copy. <b>Why park, not land</b> Landing it whole would put a superseded triage page, an obsolete negative result and a config-shaped salvage diff on main beside the two pages worth taking.</p>
+
+<h3>2. <code>salvage/run_969277b20cee4d67985110e91f5ef833</code> - another repository's landscape, plus a config backup</h3>
+<p class="prov"><b><code>.agentboard/reports/poc-pipeline-landscape-2026-12-01.html</code></b> (180 lines) is a landscape of the break and rebuild pipelines in <code>ai-development-factory</code> and <code>sales-territory-poc</code>, read on 2026-12-01: nine stages S160-S168, two of six layer questions answered for real, the front-end stage declared as a stub. It names six host paths and it is not this repository's work; it sits in an untracked <code>.agentboard/reports</code> path, not <code>docs/reports</code>.</p>
+<p class="prov"><b><code>config.json.bak-assistant2-000940</code></b> (456 lines) is a copy of the panel's own config as Assistant #2 had it at 00:09:40: <code>host 0.0.0.0</code>, a Matrix room id, 13 projects and absolute paths. It must never land. The live config is the source of truth, and <code>config.example.json:34</code> has shipped <code>127.0.0.1</code> since row 1317 (<code>46b8b6bf</code>), so the backup's most consequential line is one main has since changed.</p>
+<p class="prov"><b>Both files are sole copy;</b> no other ref's tip tree holds either. <b>Why park, not archive</b> The landscape page is not provably obsolete - it is out of scope for this repository, and it may be worth handing to <code>ai-development-factory</code> before the ref goes. That is a person's call, and it is one command either way.</p>
+
+<h2>What this row did not do</h2>
+<div class="box">
+<ul>
+  <li>No branch, tag or remote ref was deleted, renamed or moved. The 18 refs are exactly as row 1462 left them.</li>
+  <li>Nothing was pushed and no pull request was opened. The measurement was read-only; the only write was this page and its <code>.md</code> sibling, committed on this research tree.</li>
+  <li>No worktree was created to compare a branch: every read was <code>git show</code>, <code>git diff</code>, <code>git rev-parse</code>, <code>git ls-tree</code> or <code>git log</code> against the existing refs.</li>
+  <li>The deletions this table recommends are a second row, to be cut after a person has read it.</li>
+</ul>
+</div>
+
+<h2>Limits</h2>
+<p class="prov">The population is local branches only: none of the 18 has a remote copy, so there is no remote tip to read and none was fetched. <code>main</code> and <code>origin/main</code> both read <code>90411d3a</code> when this page was measured; a landing after that commit is a new measurement, never an edit of this page. The sweep's base was <code>710a4de7</code> (3.43.99) and main took 10 commits while this row ran, which is why every verdict was re-measured at <code>90411d3a</code>. Blob identity is not semantic identity: a fix re-authored with different bytes reads as different, which is why the charter and row-1345 blocks name the landed behaviour at file:line rather than trusting the file names.</p>
+
+<h2>Reproduce</h2>
+<p class="prov">From the checkout that holds the branches, with <code>main</code> at <code>90411d3a</code>:</p>
+<pre style="overflow-x:auto;background:var(--sunk);border:1px solid var(--rule);border-radius:10px;padding:14px 16px;font:12.5px ui-monospace,Consolas,monospace;line-height:1.7">mb=$(git merge-base main &lt;branch&gt;)
+git diff --name-status -z "$mb" "&lt;branch&gt;"          # the branch's own paths, A/M/D/R
+git diff --numstat "$mb" "&lt;branch&gt;"                 # the numbers this page quotes
+git rev-parse "&lt;branch&gt;:&lt;path&gt;" ; git rev-parse "main:&lt;path&gt;"
+git log --format=%H --find-object=&lt;branch blob&gt; main -- &lt;path&gt;   # did main ever hold these bytes
+git worktree list                                   # the live trees today
+git for-each-ref refs/heads refs/remotes            # every other ref, for the sole-copy test</pre>
+<p class="prov">The sole-copy test compared each unlanded file's blob against the tip tree of every other local and remote ref (one <code>git ls-tree -r</code> per ref, membership tested in memory). A pair's page is held by its sibling and by nothing else; <code>salvage/run_969277b20cee4d67985110e91f5ef833</code>'s two files are held by no other ref at all.</p>
+
+<p class="small" style="margin-top:34px">Row 1472, agent-worktree-gui. Measured 2026-12-23 against main <code>90411d3a</code> (3.43.103). Frozen at that version: a later main is a new report, never an edit of this one.</p>
+
+</main>
+</body>
+</html>
