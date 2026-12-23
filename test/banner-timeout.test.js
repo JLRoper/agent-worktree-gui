@@ -2,20 +2,25 @@
 // the red banner's clock read from it at arm time.
 //
 // The seam-free half of `tools/verify-banner-timeout.mjs` (there is no layout engine and no real clock in `npm
-// test`): the reader is sliced out of `public/app.js` and driven over a stub localStorage, and the row is read out of
-// the shipped markup. What it pins is the part a typo moves silently — the key's name, the band, the default, a value
-// the browser stored that is not a number — plus the wiring that makes the red path arm a clock while the green note
-// keeps its own four seconds.
+// test`): the reader is sliced out of `public/board/banner.js` and `public/app.js`, in the page's own order, and
+// driven over a stub localStorage; the row is read out of the shipped markup. What it pins is the part a typo moves
+// silently - the key's name, the band, the default, a value the browser stored that is not a number - plus the wiring
+// that makes the red path arm a clock while the green note keeps its own four seconds.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const src = readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+// The band was cut out of public/app.js into public/board/banner.js (cut 1 of the six in
+// docs/reports/app-js-module-map-2026-12-22.html), and `readNow` - the one name the band held that belongs to the
+// toolbar - stayed behind. So the slice is the two files in the order public/index.html loads them: each name is
+// declared in exactly one of them, and the assertions below never learn which.
+const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const src = [page("public/board/banner.js"), page("public/app.js")].join("\n");
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 function grab(name) {
   const start = src.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, `public/app.js still carries ${name}()`);
+  assert.ok(start >= 0, `public/board/banner.js or public/app.js still carries ${name}()`);
   const end = src.indexOf("\n}\n", start);
   assert.ok(end > start, `${name}() is still a top-level function`);
   return src.slice(start, end + 3);
@@ -23,7 +28,7 @@ function grab(name) {
 
 const number = (name) => {
   const m = src.match(new RegExp(`const ${name} = (\\d+);`));
-  assert.ok(m, `public/app.js declares ${name}`);
+  assert.ok(m, `the banner's scripts declare ${name}`);
   return Number(m[1]);
 };
 const KEY = (src.match(/const BANNER_SECONDS_KEY = "([^"]+)";/) || [])[1];

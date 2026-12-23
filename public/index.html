@@ -2192,6 +2192,13 @@
        window's own load-time wiring (the buttons, the tab and search wiring, the reads that fill each tab, the drag, the
        display rows and the two switches) stays in app.js, because it reads `state` while it runs. -->
   <script src="/settings-window.js"></script>
+  <!-- The banner and the note, out of app.js (cut 1 of the six in docs/reports/app-js-module-map-2026-12-22.html's
+       card for public/app.js): the layer's place under the topbar, the seconds row that decides how long a red
+       failure stays, the red bar's clock with its pointer and keyboard holds, the green note's own four seconds, and
+       the listeners that place and time them. Loaded before app.js, which calls them by bare name and re-exports
+       them on window.WMApp.banner; it wires its own listeners and paints the seconds row as it loads, which reads
+       only the page's markup and localStorage, never `state`. -->
+  <script src="/board/banner.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
