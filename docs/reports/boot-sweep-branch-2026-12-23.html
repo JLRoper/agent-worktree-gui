@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1483 - the boot sweep takes a dead cut's branch with its directory - 2026-12-23</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1483 - the boot sweep takes a dead cut's branch with its directory</h1>
+<p class="sub">agent-worktree-gui <b>v3.43.112</b>, measured 2026-12-23 in the turnover tree <code>20261223_0636_KEY-741984_bootSweepBranch</code>, cut from main's <code>4b08b6c4</code> (v3.43.112). This page is frozen at that build: a later main is a new report. Every number below comes from a real repository and real git on this host - no fixture stands in for a ref.</p>
+
+<div class="cards">
+  <div class="card"><b>2</b><span>fields the ledger now carries: <code>cutMadeBranch</code>, <code>startSha</code></span></div>
+  <div class="card"><b>3</b><span>cases proved on real repositories</span></div>
+  <div class="card"><b>4</b><span>guards that can only KEEP a branch</span></div>
+  <div class="card"><b>0</b><span>new branches this landing deletes outside the ledger's own entries</span></div>
+</div>
+
+<h2>The defect, in the words row 1468 left behind</h2>
+<p>Row 1468 taught a cut to clean up after itself: <code>discardHalfCutTree</code> takes the directory, git's worktree record and the branch it made. Its closing note named the hole this row closes - <em>"if the cleanup itself cannot finish, the boot sweep later clears the directory but the remover never deletes a branch, so a round with a fixed name could still be refused already exists"</em>.</p>
+<p>Two halves of the panel met at that hole and neither owned it:</p>
+<ul>
+  <li><code>discardHalfCutTree</code> records a cleanup it could not finish in the leftovers ledger (<code>lib/worktree-remove.js</code>), with the path and, if it knew it, the branch;</li>
+  <li>the next boot's <code>sweepStandingRemovals</code> retries that path through <code>deleteWorktreeRow</code>, which deletes a worktree and NEVER a branch - deliberately, because a removal that fails must leave the branch standing.</li>
+</ul>
+<p>So the directory went and the ref stayed. A 0-commit branch whose tree no longer exists is exactly the state a named retry cannot get past: <code>git worktree add -b &lt;name&gt;</code> answers <code>fatal: a branch named ... already exists</code>, and the row that asked for the cut reads unstartable.</p>
+
+<h2>What the ledger records now, and what reads it</h2>
+<p>A failed cut's cleanup writes two fields beside the branch it already wrote (<code>lib/worktree-remove.js:490-501</code>): <code>cutMadeBranch</code> (true only when that cleanup's own <code>git worktree add -b</code> created the ref) and <code>startSha</code> (the commit it was cut from). Both survive a later failure of the same tree, exactly as <code>branch</code> does (<code>lib/worktree-remove.js:160-161</code>).</p>
+<p>The boot sweep reads them after the directory is gone (<code>lib/cleanup-run.js:661-685</code>) and asks <code>deleteUnusedCutBranch</code> (<code>lib/worktree-remove.js:595</code>) one question per entry that names a branch. The delete happens only when all of this holds:</p>
+<table>
+  <tr><th>Guard</th><th>Why it can only keep a branch</th><th>Where</th></tr>
+  <tr><td>The cut made it</td><td>no <code>cutMadeBranch</code>, no delete - a branch that stood before the cut is somebody's, and git cannot tell it apart from a dead cut's ref</td><td><code>lib/worktree-remove.js:614-617</code></td></tr>
+  <tr><td>Nothing used it</td><td>the ref is still at the cut's start commit, or <code>rev-list --count &lt;base&gt;..&lt;tip&gt;</code> is 0; a branch with a commit of its own is kept with the count and the commit in the sentence</td><td><code>lib/worktree-remove.js:686-694</code></td></tr>
+  <tr><td>A registered worktree does not hold it</td><td>any registration naming the branch (or the leftover path) keeps it; an unreadable listing keeps it too</td><td><code>lib/worktree-remove.js:622-636</code></td></tr>
+  <tr><td>A live run does not hold it</td><td>a run still going in that tree or on that branch keeps it; a run that has ended does not</td><td><code>lib/worktree-remove.js:638-646</code></td></tr>
+</table>
+<p>The base is the cut's start commit when the record has one, else the tree's recorded parent from <code>branch-parents.json</code>, else the project's main branch - so a child tree's own commits (legitimately ahead of main when it was cut from a turnover branch) are never mistaken for an empty branch. The delete itself is a compare-and-set on the exact commit the proof was about: <code>git update-ref -d refs/heads/&lt;name&gt; &lt;tip&gt;</code> (<code>lib/worktree-remove.js:700</code>). No force flag, no <code>branch -D</code>, and a commit landing between the read and the delete refuses the delete instead of being thrown away.</p>
+
+<h2>The three cases, on real repositories</h2>
+<p>Run against this tree's modules over throwaway repos under the scratch folder (removed afterwards). The transcript is the sweep's own answer, not a description of it.</p>
+
+<h3>1. A 0-commit branch whose cleanup could not finish: directory AND branch both gone</h3>
+<pre>== CASE 1: a half-cut tree whose own cleanup could not finish ==
+$ git worktree add -b wtgui/half-cut-retry .worktrees/half-cut-retry main   # a cut that died mid-cleanup
+cleanup ok=false  removedBranch=false  sentence: the half-cut tree .../.worktrees/half-cut-retry could not be removed
+    (fatal: failed to delete 'index': Permission denied), so it is still standing and the next attempt may read it as finished
+ledger: [{"branch":"wtgui/half-cut-retry","cutMadeBranch":true,"startSha":"448503f7de2e3676d0c091b0ca35d97531f190b3"}]
+$ git rev-list --count main..wtgui/half-cut-retry  -> 0
+$ git -C proj branch --list wtgui/half-cut-retry  -> + wtgui/half-cut-retry
+sweep ok=true removed=1 standing=0 branches=[{"branch":"wtgui/half-cut-retry","deleted":true,
+    "proof":"still at the commit the cut started from (448503f7)","kept":""}]
+$ after: directory exists? false   branch -> (none)   worktree list -> worktree .../proj
+$ after: .worktrees -> (empty)</pre>
+<p class="muted">The cleanup fails on a real Permission-denied seam and a held folder; the sweep then takes the tree and the ref. <span class="ok">Both gone, and the name is free for a retry.</span></p>
+
+<h3>2. A branch carrying one commit of its own: KEPT, with the count and the commit</h3>
+<pre>== CASE 2: a branch carrying one commit of its own ==
+$ git rev-list --count main..feature/one-commit  -> 1   tip 75581c5e
+sweep ok=true removed=1 branches=[{"branch":"feature/one-commit","deleted":false,
+    "kept":"it carries 1 commit of its own (75581c5e) ahead of main"}]
+$ after: directory exists? false   branch -> 75581c5e (unchanged)</pre>
+<p class="muted">The directory still goes - it is a leftover - and the branch is left exactly where it was. <span class="warn">The sentence names the count and the commit, so a reader can see what was kept and why.</span></p>
+
+<h3>3. A branch whose worktree is still registered: untouched, and so is the worktree</h3>
+<pre>== CASE 3: a branch whose worktree is still registered ==
+$ git worktree list  -> .../proj                      b6a6d2a [main]
+                     |  .../proj/.worktrees/live-tree  b6a6d2a [feature/held]
+sweep ok=true removed=1 branches=[{"branch":"feature/held","deleted":false,
+    "kept":"a registered worktree still holds it (<repo>/.worktrees/live-tree)"}]
+$ after: leftover dir exists? false   live tree exists? true   branch -> b6a6d2a3</pre>
+<p class="muted">A 0-commit branch is exactly a live tree right after a cut, so this guard is the one that keeps the sweep away from ordinary work.</p>
+
+<h2>The tests, and the red on the old code</h2>
+<p><code>test/boot-sweep-branch.test.js</code> pins six cases on real repositories: the three above, plus the start-commit proof on its own, a live run versus an ended run on the same branch, and a branch the ledger cannot prove the cut made. All six pass:</p>
+<pre>$ node --test test/boot-sweep-branch.test.js
+✔ a cut whose own cleanup could not finish leaves its branch recorded, and the next boot clears directory AND ref
+✔ the sweep deletes the recorded ref by the cut's own start commit, and says so
+✔ a branch that carries a commit of its own is KEPT, and the sweep names the commit and the count
+✔ a branch a registered worktree still holds is untouched, and so is the worktree
+✔ a branch a LIVE run holds is untouched, while the same branch held by a run that ended is deleted
+✔ a branch the ledger cannot prove the cut made is never deleted, however empty it looks
+ℹ tests 6  ℹ pass 6  ℹ fail 0  ℹ duration_ms 17576</pre>
+<p>The same file against the module as it stood (the two changed modules stashed, the test kept) is RED, which is what makes the green above a fix rather than a description:</p>
+<pre>$ git stash push -- lib/cleanup-run.js lib/worktree-remove.js && node --test test/boot-sweep-branch.test.js
+✖ a cut whose own cleanup could not finish ... 
+  AssertionError: the ledger must carry the cut's own record that it made the branch
+✖ the sweep deletes the recorded ref by the cut's own start commit, and says so
+  TypeError: Cannot read properties of undefined (reading '0')      &lt;- the sweep answered no `branches` at all
+$ git stash pop</pre>
+<p>The neighbouring suites that own the remover and the two sweeps pass unchanged (20 tests): <code>test/worktree-remove-retry.test.js</code>, <code>test/orphan-worktree-sweep.test.js</code>, <code>test/cut-ceiling.test.js</code>.</p>
+
+<h2>What was NOT changed</h2>
+<ul>
+  <li><b>A successful cut costs the same.</b> <code>discardHalfCutTree</code>'s happy path is untouched: no extra git call, no extra stat, the same directory + record + <code>branch -D</code>. The new fields are written only on the failure path it already took.</li>
+  <li><b>No widening of deletion.</b> The sweep deletes a branch only for an entry in the leftovers ledger, only when the cut's own record says it made it, only when it carries nothing ahead of its base, and only when no worktree or live run holds it. Nothing it did not already own is touched.</li>
+  <li><b>The orphan sweep still deletes folders only.</b> It has no branch record for the directories git forgot (the name on disk is not the ref), so it is not the place a ref can be proved - the ledger entry is. Guessing a branch from a directory name would be the widening this row forbids.</li>
+  <li><b>The orphan removal answers the same <code>ok</code>.</b> A branch kept with a reason is a KEEP, not a failure; only a git refusal to delete (said in <code>branches[].error</code>) makes the sweep's answer <code>ok:false</code>.</li>
+</ul>
+
+<h2>Where each piece lives</h2>
+<table>
+  <tr><th>File</th><th>What changed</th></tr>
+  <tr><td><code>lib/worktree-remove.js</code></td><td>the ledger's two new fields (<code>:160-161</code>), the failed cleanup writing them (<code>:490-501</code>), and <code>deleteUnusedCutBranch</code> with all four guards and the compare-and-set delete (<code>:560-706</code>)</td></tr>
+  <tr><td><code>lib/cleanup-run.js</code></td><td><code>sweepStandingRemovals</code> asks for the branch after the directory goes, with the cut book's parent as the base (<code>:591-598</code>, <code>:661-685</code>), and reports <code>branches[]</code> in its answer</td></tr>
+  <tr><td><code>server.js</code></td><td>the boot sweep's one line names the branches it deleted (<code>:3523-3546</code>)</td></tr>
+  <tr><td><code>test/boot-sweep-branch.test.js</code></td><td>the six cases above</td></tr>
+</table>
+
+<footer>Row 1483. Measured on agent-worktree-gui v3.43.112, tree <code>20261223_0636_KEY-741984_bootSweepBranch</code> at main's <code>4b08b6c4</code>. Gates: <code>node --test test/boot-sweep-branch.test.js</code> (6/6), the three neighbouring suites (20/20), <code>npm run test:changed</code>, <code>npm run verify:row-chips</code>. No full-suite run: the row asked for targeted runs only.</footer>
+
+</main>
+</body>
+</html>
