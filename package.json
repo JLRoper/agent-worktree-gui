@@ -109,6 +109,7 @@
     "verify:thinking-stream": "node tools/verify-thinking-stream.mjs",
     "verify:think-prefix": "node tools/verify-think-prefix.mjs",
     "verify:think-paragraph": "node tools/verify-think-paragraph.mjs",
+    "verify:thought-side-margin": "node tools/verify-thought-side-margin.mjs",
     "verify:agent-card-pin": "node tools/verify-agent-card-pin.mjs",
     "verify:flicker": "node tools/verify-console-flicker.mjs",
     "verify:gateway-wait": "node tools/verify-gateway-wait.mjs",

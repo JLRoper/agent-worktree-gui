@@ -1125,20 +1125,24 @@ async function saveTaskPriceLimitSetting(value) {
 
 $("task-price-limit")?.addEventListener("change", (e) => void saveTaskPriceLimitSetting(e.target.value));
 
-// ---- the reasoning rows' own side margin (queue row 1308) -------------------------------------------------------
+// ---- the reasoning rows' own side margin (queue rows 1308 and 1461) ----------------------------------------------
 //
-// The inset a thinking block keeps inside the console's box. Until this row existed it WAS the console text side margin
-// (--con-side, 10px) and nothing else, so a reader who wanted the reasoning set apart from the output under it had to
-// move every line in the console. The number is a PANEL setting: it lives in this panel's config.json
+// The inset a thinking block keeps inside the console's box, counted from the console's BOX EDGE the way Console text
+// side margin counts the rest of the text - which is what the Settings copy says and what the stylesheet computes
+// (public/console.css). The number is a PANEL setting: it lives in this panel's config.json
 // (POST /api/settings/con-thought-side), so it survives a restart and applies to every browser, and the stylesheet reads
-// it as one CSS variable with today's console margin as the fallback (public/console.css), so nothing here draws a
-// margin of its own.
+// it as one CSS variable with today's console margin as the fallback, so nothing here draws a margin of its own.
 //
-// TEN MEANS "FOLLOW THE CONSOLE". Ten px is the default and is exactly the inset the thoughts take today, so at ten this
-// applier writes NO variable at all: the row keeps resolving to Console text side margin, which is what a reader who
-// widened that margin expects of reasoning they never set apart. Any other value is written as the variable, counted
-// from the console's edge the same way, and 0 runs the thought out to that edge.
+// TEN MEANS "FOLLOW THE CONSOLE", AND IT IS ALSO THE FLOOR. Ten px is the default and exactly the inset the thoughts
+// take today, so at ten this applier writes NO variable at all: the row keeps resolving to Console text side margin,
+// which is what a reader who widened that margin expects of reasoning they never set apart. Ten is also the smallest
+// number the setting takes (queue row 1461): the row's margin is this number MINUS the console's own margin, so any
+// value under ten is a negative margin on a console at its default margin - the state that slid the reasoning out over
+// the console's left padding. The route refuses it by name rather than storing a number the row cannot draw honestly,
+// and a stored 0..9 from the wider range row 1308 shipped is migrated up to ten by the panel at boot (server.js
+// loadConfig) and announced on its boot line, so this page is never handed one and nothing is reinterpreted silently.
 const CON_THOUGHT_SIDE_DEFAULT = 10;
+const CON_THOUGHT_SIDE_MIN = 10;
 const CON_THOUGHT_SIDE_MAX = 60;
 const CON_THOUGHT_SIDE_VAR = "--con-thought-side";
 
@@ -1146,14 +1150,15 @@ function conThoughtSideStored() {
   const raw = state.settings?.conThoughtSide;
   if (raw === null || raw === "" || raw === undefined) return CON_THOUGHT_SIDE_DEFAULT;
   const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? Math.min(CON_THOUGHT_SIDE_MAX, Math.round(n)) : CON_THOUGHT_SIDE_DEFAULT;
+  if (!Number.isFinite(n)) return CON_THOUGHT_SIDE_DEFAULT;
+  return Math.min(CON_THOUGHT_SIDE_MAX, Math.max(CON_THOUGHT_SIDE_MIN, Math.round(n)));
 }
 
 // The one writer of the variable. `removeProperty` for the default is the whole of "no change for anyone who never
 // touches it": an absent property is what the row's own fallback chain reads as "the console's margin".
 function applyConThoughtSide(px = conThoughtSideStored()) {
   const n = Number(px);
-  const v = Number.isFinite(n) && n >= 0 ? Math.min(CON_THOUGHT_SIDE_MAX, Math.round(n)) : CON_THOUGHT_SIDE_DEFAULT;
+  const v = Number.isFinite(n) ? Math.min(CON_THOUGHT_SIDE_MAX, Math.max(CON_THOUGHT_SIDE_MIN, Math.round(n))) : CON_THOUGHT_SIDE_DEFAULT;
   const root = document.documentElement;
   if (v === CON_THOUGHT_SIDE_DEFAULT) root.style.removeProperty(CON_THOUGHT_SIDE_VAR);
   else root.style.setProperty(CON_THOUGHT_SIDE_VAR, `${v}px`);
@@ -1173,8 +1178,11 @@ function paintConThoughtSideSetting() {
 async function saveConThoughtSide(value) {
   const raw = String(value ?? "").trim();
   const px = raw === "" ? CON_THOUGHT_SIDE_DEFAULT : Number(raw);
-  if (!Number.isInteger(px) || px < 0 || px > CON_THOUGHT_SIDE_MAX) {
-    showBanner(`thought side margin: ${JSON.stringify(raw)} is not a whole number of px from 0 to ${CON_THOUGHT_SIDE_MAX}`);
+  if (!Number.isInteger(px) || px < CON_THOUGHT_SIDE_MIN || px > CON_THOUGHT_SIDE_MAX) {
+    showBanner(
+      `thought side margin: ${JSON.stringify(raw)} is not a whole number of px from ${CON_THOUGHT_SIDE_MIN} to ${CON_THOUGHT_SIDE_MAX}` +
+        ` - under ${CON_THOUGHT_SIDE_MIN} the reasoning would leave the console's text column`,
+    );
     applyConThoughtSide();
     paintConThoughtSideSetting();
     return;

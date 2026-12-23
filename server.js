@@ -590,16 +590,25 @@ function taskPriceLimitUsdFrom(value) {
 // THE DEFAULT IS 10, which is the console text side margin the row has always taken, so a panel that never touches this
 // row draws exactly what it drew before the row existed. For that same default the page writes NO variable at all, so
 // the row keeps following Console text side margin - a reader who widened that margin keeps their thoughts in step with
-// their text - and 0 runs the thought to the console's own edge. A value that is present but unreadable falls back to
-// the DEFAULT rather than to 0, for the same reason the price limit does: a typo must never flatten the reasoning into
-// the console's frame.
+// their text.
+//
+// THE FLOOR IS THAT SAME 10 (queue row 1461). Row 1308 shipped a range from 0, and the stylesheet spends the number as
+// a DIFFERENCE against the console's own margin: every stored value under the console's text margin therefore computed
+// a NEGATIVE margin, which slid the reasoning out over the console's left padding - the state the reader photographed.
+// The number is an INSET FROM THE CONSOLE'S BOX EDGE, and a row inscribed inside that box cannot be inset by less than
+// the box's own padding, so 10 is the smallest number that means anything: at it (and at anything the console's own
+// margin already exceeds) the row sits ON the console's text column, which is where it has always been drawn. A file
+// that still carries 0..9 is MIGRATED UP to 10 at boot rather than reinterpreted silently - see loadConfig, which names
+// the value it raised and rewrites the file. A value that is present but unreadable falls back to the DEFAULT rather
+// than to the floor, for the same reason the price limit does: a typo must never flatten the reasoning into the frame.
 const CON_THOUGHT_SIDE_DEFAULT = 10;
+const CON_THOUGHT_SIDE_MIN = 10;
 const CON_THOUGHT_SIDE_MAX = 60;
 function conThoughtSideFrom(value) {
   if (value === undefined || value === null || value === "") return CON_THOUGHT_SIDE_DEFAULT;
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) return CON_THOUGHT_SIDE_DEFAULT;
-  return Math.min(CON_THOUGHT_SIDE_MAX, Math.round(n));
+  if (!Number.isFinite(n)) return CON_THOUGHT_SIDE_DEFAULT;
+  return Math.min(CON_THOUGHT_SIDE_MAX, Math.max(CON_THOUGHT_SIDE_MIN, Math.round(n)));
 }
 
 // How long a parent the reader collapsed stays a decision about everything under it before the page writes every
@@ -836,7 +845,24 @@ async function loadConfig() {
   // The reasoning rows' own side margin, in px (Settings > Display). An absent key keeps today's ten, which is the
   // console text side margin the thoughts have always taken. The same normaliser the save route uses, so the number in
   // force after a restart is the number the route stored.
-  cfg.conThoughtSide = conThoughtSideFrom(cfg.conThoughtSide);
+  //
+  // A STORED NUMBER BELOW THE FLOOR IS MIGRATED, NOT REINTERPRETED (queue row 1461). Row 1308 shipped 0..60, and every
+  // value under the console's text margin drew a negative margin in the stylesheet; the floor is ten now. A file that
+  // still carries 0..9 is raised in the number in force, in the Settings box and in the file itself - and this boot line
+  // names the value it read, so the change is said out loud rather than discovered from a row that looks different.
+  const storedThoughtSide = cfg.conThoughtSide;
+  cfg.conThoughtSide = conThoughtSideFrom(storedThoughtSide);
+  if (storedThoughtSide !== undefined && storedThoughtSide !== null && storedThoughtSide !== "" && Number(storedThoughtSide) !== cfg.conThoughtSide) {
+    log(
+      `thought side margin: config.json's ${JSON.stringify(storedThoughtSide)} is outside ${CON_THOUGHT_SIDE_MIN}..${CON_THOUGHT_SIDE_MAX} - ` +
+        `${cfg.conThoughtSide}px is in force (the reasoning rows sit on the console's text column at the floor) and the file is being migrated to it`,
+    );
+    try {
+      await patchPanelConfig({ conThoughtSide: cfg.conThoughtSide });
+    } catch (e) {
+      log(`thought side margin: could not rewrite config.json (${String((e && e.message) || e)}) - ${cfg.conThoughtSide}px stays in force and the file still carries the old number`);
+    }
+  }
   // THE TWO LIVE-TREE CAPS (Settings > Board). The compiled numbers are the defaults; a stored value in config.json is
   // the reader's own. A hand-edited value that is not a whole number in range falls back to the default rather than to
   // 0, for the same reason the age threshold does: a typo must never stop every cut, and it must never remove the cap.
