@@ -305,6 +305,64 @@ test("5. one-per-feature with a branch for the key, and a project at free, both 
   assert.equal(rec.parent, "main", "and hangs beside main");
 });
 
+// ---- 7. ONE ALLOWANCE, ONE RECORD, ONE TREE, ONE AGENT ------------------------------------------------------
+// MEASURED (row 1458, 2026-12-23T01:54-01:56): a `SPAWN ... KIND turnover ROW 1456 hermes-skills` line asked for its
+// turnover branch, the reader allowed it, the container was cut - and NO agent card existed. A `ROW <id>` cut files
+// under NO campaign key by design, so the restarted cut could not find the branch it had just been allowed: its own
+// plan answered `ask` a second time, the row parked on a fresh permission record, and the panel held an allowed write
+// with no worker for it. Three attempts wrote three records and three trees with no card on any of them.
+//
+// The answer now hands the branch it made to the restarted cut as the container it stands on (lib/jobs.js reads a
+// NAMED container as the answer: `turnoverBranch` on the spec), so one allowance is one record, one tree and one agent.
+test("7. a ROW cut's allowed card starts the worker on the container it just cut, and raises no second card", async (t) => {
+  const p = panel(t);
+  // THE ROW SHAPE: `ROW <id>` links the row and files under no campaign key (`rowId`, never `taskId`).
+  const made = await p.assistant.startSpawn({ target: "demo", project: "demo", existing: false, rowId: 1, kind: "turnover", prompt: PROMPT }, { source: "assistant" });
+  assert.equal(made.asked, true, "the row cut asked for its feature's branch");
+  const card = String(rowNow(p.assistant).hold.value);
+  const askedBranch = p.remoteWrites.list().find((r) => r.id === card).branch;
+  assert.equal(p.askedCount(), 1, "exactly one card was raised");
+  assert.equal(jobsNow(p.jobs).length, 0, "and nothing was started before the answer");
+
+  const { resumed } = await answerCard(p, card, "once");
+  assert.equal(resumed.ok, true, `the allowed cut ran: ${resumed.error || ""}`);
+  assert.equal(p.askedCount(), 1, "the answer raised NO second card: one allowance answers one question");
+  assert.equal(p.remoteWrites.list().length, 0, "and no record is left waiting for the same branch");
+
+  // ONE TREE: the container the answer cut, and no second one named after the same feature at a later minute.
+  const trees = existsSync(path.join(p.dir, ".worktrees")) ? execFileSync("ls", [path.join(p.dir, ".worktrees")], { encoding: "utf8", shell: true }).trim().split("\n") : [];
+  assert.deepEqual(trees, [askedBranch], "one tree stands, on the branch the card named");
+  assert.deepEqual(p.project.turnoverBranches.map((e) => e.branch || e), [askedBranch], "the project's list carries it once");
+
+  // THE AGENT CARD: a run exists, works ON that container, on that branch, and the row names its thread.
+  const list = jobsNow(p.jobs);
+  assert.equal(list.length, 1, "the allowed write left ONE agent card - not a record with no agent");
+  const run = list[0];
+  assert.equal(run.branch, askedBranch, "the card stands on the branch the reader allowed");
+  assert.equal(path.resolve(run.cwd), path.resolve(path.join(p.dir, ".worktrees", askedBranch.replace(/[\\/]+/g, "-"))), "and its tree is the container the answer cut");
+  const row = rowNow(p.assistant);
+  assert.equal(row.state, "running", "the row the card named is running");
+  assert.equal(row.thread, run.thread, "on the agent card's own thread");
+  assert.equal(row.hold ?? null, null, "with its permission hold cleared");
+});
+
+test("7b. an allowance whose worker cannot start leaves NO card and an honest failure", async (t) => {
+  const p = panel(t);
+  // The card that asks is the real one; only the start of the restarted run is refused (the gateway is gone).
+  await p.assistant.startSpawn({ target: "demo", project: "demo", existing: false, rowId: 1, kind: "turnover", prompt: PROMPT }, { source: "assistant" });
+  const card = String(rowNow(p.assistant).hold.value);
+  p.assistant.spawner = async () => {
+    throw Object.assign(new Error("the gateway refused the run"), { code: "gateway-down" });
+  };
+  const { resumed } = await answerCard(p, card, "once");
+  assert.equal(resumed.ok, false, "the answer reports a failure, never a success it did not have");
+  assert.match(String(resumed.error || ""), /could not start|started nothing|gateway/, "and its reason names the failure");
+  assert.equal(jobsNow(p.jobs).length, 0, "no agent card was invented for a worker that never started");
+  const row = rowNow(p.assistant);
+  assert.equal(row.state, "queued", "the row is back in the queue, where a hand can start it");
+  assert.doesNotMatch(String(row.reason || ""), /starts again on this row/, "and its reason does not still read as a cut that started");
+});
+
 // ---- the seams the cases above stand on ---------------------------------------------------------------
 test("6. the raise site names its code, and the record's three states map to one hold answer", () => {
   assert.equal(TURNOVER_ASK_CODE, "turnover-ask");
