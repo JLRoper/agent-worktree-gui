@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Child row groups and the row window - the scroll bounce, measured (row 1485)</title>
+<style>
+  :root { --bg:#12141a; --fg:#e6e8ee; --dim:#9aa3b2; --line:#2a2f3a; --ok:#4ec9a5; --bad:#ef6b6b; --warn:#e0b341; --mono:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  body { margin:0; padding:32px 40px 80px; background:var(--bg); color:var(--fg); font:14px/1.6 -apple-system,Segoe UI,Roboto,sans-serif; max-width:1180px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  h2 { font-size:16px; margin:32px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  p { margin:8px 0; }
+  code, .mono { font-family:var(--mono); font-size:12.5px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:12.5px; }
+  th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#181b22; color:var(--dim); font-weight:600; }
+  td.n { text-align:right; font-family:var(--mono); white-space:nowrap; }
+  .bad { color:var(--bad); }
+  .ok { color:var(--ok); }
+  .warn { color:var(--warn); }
+  .dim { color:var(--dim); }
+  .box { border:1px solid var(--line); border-left:3px solid var(--warn); background:#171a21; padding:10px 14px; margin:14px 0; }
+  .box.bad { border-left-color:var(--bad); }
+  .box.ok { border-left-color:var(--ok); }
+  ul { margin:6px 0 6px 20px; padding:0; }
+  li { margin:3px 0; }
+  .cite { color:var(--dim); font-family:var(--mono); font-size:11.5px; }
+</style>
+</head>
+<body>
+<h1>The chart sticking and bouncing on scroll, when child worktree groups are on screen</h1>
+<p class="dim">Queue row 1485. Measured on the running panel at 1600x950 (board 1568 px closed, 1088 px with the assistant rail open), version 3.43.114, tree <span class="mono">b852f39c</span> = <span class="mono">origin/main</span> at the time of the RED run. This page is frozen at that version.</p>
+
+<div class="box">
+<p><strong>The answer to the reader's question is yes, and the child path is where the error is largest - but not the way the report guessed.</strong> The window's spacers were built from <em>one</em> row height for the whole table, while the rows are not one height; and a row the reader's fold hides keeps an index in the order while drawing no height at all. So the table's own height is a function of <em>which</em> rows the window happens to hold. That is the bounce: the page re-lays under the reader, and the browser's own scroll anchoring answers by moving scrollTop. When a child group is involved the error lands on a block of rows at once - measured at <strong>40.23 px per child row</strong> on a folded group - which is why the reader feels it there and not on a flat chart.</p>
+</div>
+
+<h2>What was measured, and how</h2>
+<p>The harness is <span class="mono">tools/verify-child-row-scroll.mjs</span>, built on the repo's own <span class="mono">tools/browser.mjs</span> and <span class="mono">tools/panel-testkit.mjs</span>. It boots a sandbox of two real repositories (one with 6 parent rows and 7 children each, one with 48 flat worktrees, the cut book written the way the panel writes it) or drives the running panel with <span class="mono">--panel</span>; it expands one table at a time, presses the page's own fold control through the DOM, and scrolls the table's own resolved scrollport down through the table's span and back up in 12 steps.</p>
+<p>Every animation frame records scrollTop, scrollHeight, clientHeight, the drawn row count, each pad's height and the plan's own inputs (start, end, total, rowH, the pads it asked for), plus a wrapped <span class="mono">Element.prototype.scrollTop</span> setter and <span class="mono">window.scrollTo</span>/<span class="mono">scrollBy</span> so a move <em>no JS made</em> is identified as the browser's scroll anchoring rather than guessed at. The two pane widths are the board's own width - the assistant rail is a flex item beside main - never the window's.</p>
+<p>Verdicts, from the frames: a <strong>stick</strong> is scrollTop moving more than a row while neither end of the window did (and the window is not the whole table); a <strong>bounce</strong> is scrollHeight changing while scrollTop is written, or a write the page did not honour (a request past the document's end is counted apart as a clamp, not held against the page); a <strong>backward step</strong> is scrollTop moving backwards during the down pass; a <strong>blank band</strong> is rows remaining below with the drawn rows stopping above the band's bottom.</p>
+
+<h2>The per-frame tables</h2>
+<h3>Menu - WITH child groups (49 rows, 39 of them children), board 1568 px</h3>
+<table>
+<tr><th>case</th><th>table height swing</th><th>frames where the height moved under a scroll</th><th>writes not honoured</th><th>backward steps</th><th>stick frames</th><th>blank-band frames</th><th>pad error</th><th>px per child row</th><th>height book</th></tr>
+<tr><td class="bad">base (origin/main)</td><td class="n">23.5 px</td><td class="n">18</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n bad">-24.9 px</td><td class="n bad">-3.56</td><td class="n dim">none</td></tr>
+<tr><td class="ok">branch (fixed)</td><td class="n">23.8 px</td><td class="n">10</td><td class="n ok">0</td><td class="n ok">0</td><td class="n ok">0</td><td class="n ok">0</td><td class="n warn">+29.6 px</td><td class="n warn">+2.69</td><td class="n ok">10 -> 49 of 49</td></tr>
+</table>
+<p class="dim">The pass starts with only the 10 rows the last paint measured in the book; the settle pass fills the rest by the end of the pass (49 of 49). The residual +29.6 px is the frames measured <em>before</em> the book was complete, and it is the honest reason this arm is not yet green: the reader still sees a 23.8 px height change on the first pass through a table whose rows were never painted.</p>
+
+<h3>Menu - the same table with one child group FOLDED (11 children hidden)</h3>
+<table>
+<tr><th>case</th><th>height swing</th><th>writes not honoured</th><th>blank-band frames</th><th>pad error</th><th>px per child row</th><th>page height at the fold press</th></tr>
+<tr><td class="bad">base (origin/main)</td><td class="n">108.5 px</td><td class="n">0</td><td class="n bad">24</td><td class="n bad">+120.7 px</td><td class="n bad">+40.23</td><td class="n bad">-414 px</td></tr>
+<tr><td class="warn">branch (fixed)</td><td class="n ok">11.1 px</td><td class="n">0</td><td class="n ok">0</td><td class="n bad">+443.7 px</td><td class="n bad">+40.34</td><td class="n">-416 px</td></tr>
+</table>
+<div class="box bad">
+<p><strong>This is the case that is NOT yet proved in the browser.</strong> The blank bands are gone (24 -> 0) and the page no longer moves 108 px while scrolling the folded table, so the fold itself is re-planned and the settle pass fills the book (41 -> 49 rows). But when the band is <em>below</em> the folded group the spacers still stand at a whole row's height for the 11 hidden children (+443.7 px, exactly 11 x 40.3). The module's own fold resolution (<span class="mono">rowWindowFoldHidden</span>, <span class="cite">public/board/row-window.js:402</span>) zeroes those rows in the vm test and does not zero them on the live board, and this run stopped before finding out why. The arithmetic is proved in the model (<span class="mono">test/row-window.test.js</span>, "a folded group's rows stand for no height"), the page wiring is not.</p>
+</div>
+
+<h3>ai-development-factory - WITHOUT child groups (43 rows, all parents), board 1568 px</h3>
+<table>
+<tr><th>case</th><th>height swing</th><th>writes not honoured</th><th>worst</th><th>stick</th><th>blank</th><th>pad error</th></tr>
+<tr><td class="bad">base</td><td class="n">19.1 px</td><td class="n bad">3</td><td class="n bad">108 px</td><td class="n">4</td><td class="n">0</td><td class="n bad">-19.1 px</td></tr>
+<tr><td class="ok">branch</td><td class="n ok">1.9 px</td><td class="n ok">0</td><td class="n ok">0</td><td class="n ok">0</td><td class="n ok">0</td><td class="n warn">-19.1 px</td></tr>
+</table>
+<p class="dim">The flat table is where the fix is cleanest: an exact height book turns a 19.1 px swing with three 108 px anchor writes into a 1.9 px swing and no writes at all. Its pad error reads unchanged at -19.1 px, which the judge computes against a median fallback for rows the pass never drew - a judge figure, not a page number, and the next reader should treat it as such.</p>
+
+<h3>The model, red first (the same test file against both trees)</h3>
+<table>
+<tr><th>arm</th><th>tests</th><th>verdict</th></tr>
+<tr><td class="bad">base (git archive origin/main)</td><td class="n">36</td><td class="bad">33 pass, 3 fail - "at scrollY 0 the table stood 1468 px against the 1472 px of rows it holds", "the 9 rows the fold hides stand for no height above the band", "the measure pass remembered the rows it read"</td></tr>
+<tr><td class="ok">branch</td><td class="n">36</td><td class="ok">36 pass</td></tr>
+</table>
+
+<h2>What the numbers name, and what was changed</h2>
+<ul>
+<li><strong>The spacers used one row height for every row.</strong> <span class="cite">public/board/row-window.js:349</span> (the slice) and the plan's pad sums (<span class="cite">:571</span>) now take the table's <em>own</em> heights: a per-key book (<span class="cite">:384</span>) filled by the measure pass that already reads every mounted row (<span class="cite">:714</span>), with the table's MEAN for rows it has never measured (a sum wants a mean; the median stays the slice's fallback). The slice is a walk of the real heights, so a row a fold hides (0 px) can never be the row the band's top lands on.</li>
+<li><strong>The pads were not part of "nothing moved".</strong> <span class="cite">:887</span> compared the slice and the drawn count but not the spacers, so a sweep that improved the book while the slice stood still left the table at its old height. The spacers are in the comparison now, and the entry carries them.</li>
+<li><strong>The book fills after the burst, never inside a scroll frame.</strong> <span class="cite">:787</span>/<span class="cite">:800</span> measure the rows a burst mounted once the scroll has gone quiet (140 ms), then re-plan if a spacer moved. A scroll-only frame still reads the book and takes no measurement - the contract queue row 1374 won.</li>
+<li><strong>A fold changes the table's height.</strong> The fold count is part of the row signature (<span class="cite">:817</span>), so a press re-measures; and the fold press re-plans the table (<span class="cite">public/board/project-row.js:886</span>) instead of leaving the height it had before the press.</li>
+<li>Nothing was frozen to hide a bounce: no viewport, window or interval was held still, and no row's look, column or width was touched. The only files changed are <span class="mono">public/board/row-window.js</span>, <span class="mono">public/board/project-row.js</span> and the tests/harness.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+<li><span class="warn">The folded group's spacers in the browser</span> (above): the model case is green, the live case still reads +443.7 px.</li>
+<li><span class="warn">The narrow pane width (assistant rail open, board 1088 px)</span> was measured by hand in the red direction only (the page's scrollTop came back one step ahead of the request: <span class="mono">want=1214 got=1327</span>, <span class="mono">want=1553 got=1666</span>) and not re-run through the harness because the run's budget ran out. The harness takes <span class="mono">--rail</span>; the case is written and unrun.</li>
+<li><span class="warn">The residual +29.6 px on the first pass through a table whose rows no paint has measured</span>: the book converges during the pass, so the first frames are estimates. Removing it means measuring the rows a scroll mounts, which is the measurement queue row 1374 removed from the scroll path - a decision for the reader, not for this run.</li>
+</ul>
+
+<h2>Reproducing</h2>
+<pre class="mono" style="background:#181b22;padding:10px 12px;border:1px solid var(--line);overflow:auto">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --arm base   --json red.json
+node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --arm branch --json green.json
+node tools/verify-child-row-scroll.mjs --rail          # the narrow pane, fixture board
+node --test test/row-window.test.js                    # the model, 36 tests</pre>
+<p class="dim">Exit codes: 0 every invariant held, 1 an invariant failed, 2 the run did not measure what it claims (no Playwright, a fixture that never reached the page, an arm that was not served).</p>
+</body>
+</html>

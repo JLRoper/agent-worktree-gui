@@ -332,21 +332,98 @@ function rowWindowBand(port = null) {
 }
 
 // Which indices of one table's drawn order the band covers, plus `overscan` rows past each edge. Pure: `total` is the
-// number of rows the table would draw, `bodyTop` is where the table starts, and every row is `rowH` tall. Both come
-// from the same space - viewport px - because the band does (rowWindowBand), so no scroll offset is converted here
-// and the answer is the same for a page, a card's own scroller, or a pane. A table entirely below the fold answers
-// start === end === 0, which is the honest answer (nothing is on screen) and leaves one spacer standing for it; the
-// plan's guard is what keeps that from ever being painted over a table the reader can see the top of.
-function rowWindowSlice({ total = 0, rowH = ROW_WINDOW_ROW_H, bodyTop = 0, band = null, overscan = ROW_WINDOW_OVERSCAN } = {}) {
+// number of rows the table would draw, `bodyTop` is where the table starts, and every row is `rowH` tall unless
+// `heights` says otherwise. Both come from the same space - viewport px - because the band does (rowWindowBand), so no
+// scroll offset is converted here and the answer is the same for a page, a card's own scroller, or a pane. A table
+// entirely below the fold answers start === end === 0, which is the honest answer (nothing is on screen) and leaves one
+// spacer standing for it; the plan's guard is what keeps that from ever being painted over a table the reader can see
+// the top of.
+//
+// `heights` IS THE TABLE'S OWN (queue row 1485). One row height for the whole table is only right while every row IS
+// that height, and a chart with child groups is not: a child row hangs one indent in, its lead cell carries a tick
+// where its parent carries the fold control, and a row whose chips wrap is taller than either. With one number the
+// index the band lands on is a guess, and the spacer under the drawn rows is a guess in the other direction - which is
+// why the table's own height depended on WHICH rows the window happened to hold. Given the heights, the slice is the
+// rows whose boxes really meet the band, and the spacers are the sum of the rows they stand for, so a window move
+// changes neither. A row a fold hides has height 0 and takes no band.
+function rowWindowSlice({ total = 0, rowH = ROW_WINDOW_ROW_H, bodyTop = 0, band = null, overscan = ROW_WINDOW_OVERSCAN, heights = null } = {}) {
   const n = Math.max(0, Math.round(Number(total) || 0));
   const h = Number(rowH) > 0 ? Number(rowH) : ROW_WINDOW_ROW_H;
   const b = band && Number.isFinite(band.top) ? band : rowWindowBand();
   const pad = Math.max(0, Number(overscan) || 0) * h;
+  if (heights && heights.length === n) {
+    // The band in the table's own content coordinates, widened by the overscan in px (the same reach the uniform
+    // arithmetic gives): the reading and the rows are in one space, so nothing is divided by an assumed height.
+    const top = Number(b.top) - Number(bodyTop) - pad;
+    const bottom = Number(b.bottom) - Number(bodyTop) + pad;
+    let y = 0;
+    let first = n;
+    let last = 0;
+    for (let i = 0; i < n; i += 1) {
+      const rowHeight = Number(heights[i]) || 0;
+      // A zero-height row (a folded child) can never be the row the band's top lands on: the next row that draws
+      // anything is, which is what keeps a folded group from pulling the window onto rows nobody can see.
+      if (first === n && y + rowHeight > top) first = i;
+      if (y < bottom) last = i + 1;
+      y += rowHeight;
+    }
+    return { start: Math.max(0, Math.min(n, first)), end: Math.max(Math.max(0, Math.min(n, first)), Math.min(n, last)) };
+  }
   const first = Math.floor((b.top - pad - bodyTop) / h);
   const last = Math.ceil((b.bottom + pad - bodyTop) / h);
   const start = Math.max(0, Math.min(n, first));
   const end = Math.max(start, Math.min(n, last));
   return { start, end };
+}
+
+// HOW TALL EACH ROW IN THE ORDER REALLY IS (queue row 1485). The book is filled by rowWindowMeasure, which already reads
+// every mounted row's rect after a paint, and by nothing on the scroll path - a scroll reads these numbers, it never
+// takes one. A row this table has never measured is answered with the table's MEAN, not its median: the mean is the
+// unbiased answer for a SUM of rows, and a sum is what a spacer is. (The median stays the number the slice's fallback
+// uses, because one wrapped row must not stretch the estimate for every row.)
+function rowWindowHeights(project, keys) {
+  const e = rowWindows.get(project);
+  const book = e && e.heights instanceof Map ? e.heights : null;
+  const mean = e && Number(e.avgH) > 0 ? Number(e.avgH) : rowWindowRowH(project);
+  const out = new Array(keys.length);
+  for (let i = 0; i < keys.length; i += 1) {
+    const h = book ? book.get(keys[i]) : undefined;
+    out[i] = Number.isFinite(h) ? Number(h) : mean;
+  }
+  return out;
+}
+
+// THE ROWS A FOLD HIDES DRAW NOTHING (queue row 1485). `public/board-table.css` sets `display: none` on
+// `tr.is-fold-hidden`, so a folded child takes no height in the table - but it still takes an INDEX in the order, and
+// the spacers used to stand for it at a whole row's height. Measured on the reader's own board: folding one group of
+// eleven children left a spacer of 1443 px under a table whose drawn rows measured 40 px, and the page lost 340 px in
+// the same frame the fold landed. The set is built from the reader's fold book and the table's own parent edges, over
+// the rows the chart draws, so a row whose parent the chart held back is not hidden by a fold it does not hang under.
+function rowWindowFoldHidden(project, keys) {
+  if (typeof state === "undefined" || !state || !state.foldedParents || !state.foldedParents.size) return null;
+  if (typeof childTreeOf !== "function") return null;
+  let tree = null;
+  try {
+    tree = childTreeOf(project);
+  } catch {
+    return null;
+  }
+  if (!tree || !tree.parentOf || typeof tree.parentOf.get !== "function") return null;
+  const onChart = new Set(keys);
+  const hidden = new Set();
+  for (const k of keys) {
+    let cur = tree.parentOf.get(k) || null;
+    let steps = 0;
+    while (cur && onChart.has(cur) && steps < 64) {
+      if (state.foldedParents.has(cur)) {
+        hidden.add(k);
+        break;
+      }
+      cur = tree.parentOf.get(cur) || null;
+      steps += 1;
+    }
+  }
+  return hidden.size ? hidden : null;
 }
 
 // A row the reader is USING: an open worktree (its detail holds the consoles), an inline question about it (delete,
@@ -377,6 +454,13 @@ function setRowWindow(project, plan, keys) {
     start: deferred && prev ? prev.start : plan.start,
     end: deferred && prev ? prev.end : plan.end,
     rowH: (prev && prev.rowH) || 0,
+    // The spacers the last plan asked for, so a later plan that only moved them is not read as "nothing happened".
+    above: deferred && prev ? Number(prev.above) || 0 : Number(plan.above) || 0,
+    below: deferred && prev ? Number(prev.below) || 0 : Number(plan.below) || 0,
+    // The height book travels with the table's own book, for the same reason the row height does: the tbody is rebuilt
+    // on every repaint, and a book stamped on the node would be thrown away with it (queue rows 1372 and 1485).
+    heights: prev && prev.heights instanceof Map ? prev.heights : new Map(),
+    avgH: (prev && Number(prev.avgH)) || 0,
     deferred,
   });
   rowWindowWatch(project);
@@ -422,6 +506,12 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null)
     if (typeof endChartHeldPass === "function") endChartHeldPass();
   }
   const rowH = rowWindowRowH(project);
+  // THE TABLE'S OWN HEIGHTS, and the rows a fold hides among them (queue row 1485). Both are read from the book the
+  // measure pass keeps and from the reader's fold book - no rect is read here, so the scroll path still takes no
+  // measurement of its own.
+  const heights = rowWindowHeights(project, drawable);
+  const foldedHidden = rowWindowFoldHidden(project, drawable);
+  if (foldedHidden) for (let i = 0; i < drawable.length; i += 1) if (foldedHidden.has(drawable[i])) heights[i] = 0;
   const tbody = state.tbodyEls.get(project);
   const port = rowWindowPort(tbody);
   const handed = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) && band.port === port ? band : null;
@@ -450,7 +540,7 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null)
   if (drawable.length && holdsRows && !(Number(height) > 0)) {
     return { total: drawable.length, drawn: drawable, start: 0, end: 0, keys: [], rowH, above: 0, below: 0, deferred: true };
   }
-  const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop: top, band: windowBand, overscan: ROW_WINDOW_OVERSCAN });
+  const { start: bandStart, end: bandEnd } = rowWindowSlice({ total: drawable.length, rowH, bodyTop: top, band: windowBand, overscan: ROW_WINDOW_OVERSCAN, heights });
   // The rows in use are kept while they are anywhere near the band: one index of reach is a screenful, and a reader
   // who scrolled away from an open row and back finds it still open with everything typed into it.
   let start = bandStart;
@@ -461,6 +551,10 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null)
     start = Math.min(start, i);
     end = Math.max(end, i + 1);
   }
+  // THE SPACERS STAND FOR THE ROWS THEY HIDE, at those rows' own heights (queue row 1485). A sum of the same number
+  // for every row was a table whose own height moved as the window moved: measured on the reader's board, one scroll
+  // through a project with child groups changed the page's height by 23.5 px and the browser's anchor answered by
+  // moving the reader; a folded group put 407 px of spacer under rows that draw nothing at all.
   // THE BLANK TABLE IS NOT A FAILURE SHAPE THIS CAN PAINT (queue row 1364). The reader's card drew its header row and
   // nothing under it: the slice came back empty while the top of the table was plainly on screen, so the tbody held
   // one spacer standing for a whole table. An empty slice is the honest answer only when the table really is off the
@@ -473,6 +567,11 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null)
     rowWindowGuards += 1;
     rowWindowGuardLast = { project, at: Date.now(), start, end, total: drawable.length };
   }
+  // The sums are taken AFTER the guard, because the guard's window is a different slice than the one the band cut.
+  let above = 0;
+  for (let i = 0; i < start; i += 1) above += Number(heights[i]) || 0;
+  let below = 0;
+  for (let i = end; i < drawable.length; i += 1) below += Number(heights[i]) || 0;
   return {
     total: drawable.length,
     drawn: drawable,
@@ -480,8 +579,8 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null)
     end,
     keys: drawable.slice(start, end),
     rowH,
-    above: start * rowH,
-    below: (drawable.length - end) * rowH,
+    above: Math.round(above),
+    below: Math.round(below),
   };
 }
 
@@ -637,36 +736,97 @@ function rowWindowMeasure(project) {
   const sig = `${rowWindowGeomGen}:${width}:${rowWindowRowSig(tbody)}`;
   if (Number(e.rowH) > 0 && e.sig === sig) return;
   const heights = [];
+  // THE BOOK THIS TABLE'S SPACERS ARE SUMMED FROM (queue row 1485). One rect per mounted row is already what this pass
+  // reads, so recording each row's own height costs no extra layout: the answer is stored against the row's key and
+  // used by every later plan of this table, which is what lets a spacer be the real height of the rows it hides rather
+  // than one number for all of them. A row the reader's fold hides is recorded as 0 - it draws nothing - and a row
+  // whose markup changes is overwritten here on the next paint.
+  const book = e.heights instanceof Map ? e.heights : (e.heights = new Map());
   for (const tr of tbody.querySelectorAll("tr.row")) {
-    if (tr.classList.contains("is-fold-hidden")) continue;
     const h = tr.getBoundingClientRect().height;
+    const key = tr.dataset ? tr.dataset.key : null;
+    if (key) book.set(key, tr.classList.contains("is-fold-hidden") ? 0 : Math.max(0, Number(h) || 0));
+    if (tr.classList.contains("is-fold-hidden")) continue;
     if (Number(h) > 0) heights.push(Number(h));
   }
   if (heights.length < 3) return;
   heights.sort((a, b) => a - b);
   const mid = heights[Math.floor(heights.length / 2)];
+  // The MEAN travels with the median: the median is what one row is taken to be (the slice's fallback), and the mean is
+  // what a SUM of unmeasured rows is taken to be (a spacer). They answer different questions, and a table whose rows
+  // are two heights - a parent row with its fold control, a child row without - has a median that is one of them and a
+  // mean that is neither, which is exactly the difference the spacers must not lose.
+  const mean = heights.reduce((a, b) => a + b, 0) / heights.length;
   // The measurement is a fact about this markup and this split whether or not it moved the number, so the cache is
   // stamped before the move test below: a height that did not move is still the height this table has.
   e.sig = sig;
+  if (Math.abs((Number(e.avgH) || 0) - mean) > 0.05) e.avgH = mean;
   // Only a real move is a measurement: a half-pixel difference would re-plan every sweep.
   if (!(Math.abs((Number(e.rowH) || 0) - mid) > 0.5)) return;
   e.rowH = mid;
 }
 
+// A ROW'S HEIGHT IS A FACT ABOUT THIS WIDTH (queue row 1485). Every book entry is dropped where the resolved scrollport
+// and the row measurement already are - on a resize - because a narrower board wraps a row's chips and every key in the
+// book would answer with the height it had at the old width.
+function rowWindowDropHeights() {
+  for (const e of rowWindows.values()) {
+    if (e && e.heights instanceof Map) e.heights.clear();
+  }
+}
+
+// THE BOOK FILLS AFTER THE BURST, NOT INSIDE A FRAME (queue row 1485). A scroll's own frame reads the book and takes no
+// measurement - that is the contract queue row 1374 won, and it is what keeps a wheel step cheap. The rows that frame
+// mounted are measured ONCE, when the scroll has stopped asking for frames, and only when the book has a gap: a board
+// whose scan is parked can go minutes without a paint, and without this pass a table the reader has scrolled through
+// would keep its estimate for every row the first paint never happened to draw. The pass is the paint's own measure,
+// on rows already on the page, and it re-plans the table only when the numbers it found moved a spacer.
+let rowWindowSettleTimer = 0;
+const rowWindowSettlePending = new Set();
+
+function rowWindowRunSettle() {
+  rowWindowSettleTimer = 0;
+  const projects = [...rowWindowSettlePending];
+  rowWindowSettlePending.clear();
+  for (const project of projects) {
+    if (!rowWindows.has(project)) continue;
+    rowWindowMeasure(project);
+    // The measure moved numbers the spacers are summed from, so the table is re-planned from them. A plan whose slice
+    // and spacers both came out the same answers false in one pass over the keys and writes nothing.
+    applyRowWindow(project, { fromScroll: false });
+  }
+}
+
+function scheduleRowWindowHeightSettle(project) {
+  if (!project || typeof setTimeout !== "function") return;
+  rowWindowSettlePending.add(project);
+  if (rowWindowSettleTimer) return;
+  // 140 ms is one long frame's worth of quiet: a scroll still asking for frames keeps the timer from being the thing
+  // that runs first, and a reader who has stopped gets the answering numbers on the next idle turn.
+  rowWindowSettleTimer = setTimeout(rowWindowRunSettle, 140);
+}
+
 // The row markup's own fingerprint, without a single geometry read: the same three numbers `columnSignature` watches,
 // because those are what a row's height is made of (a wrapped chip strip is a chip count and a text length before it is
 // a taller row). A DOM walk, not a layout flush.
+//
+// THE FOLD IS PART OF THE FINGERPRINT (queue row 1485). A fold changes no markup and no text - it hides rows where they
+// stand - so a signature that counted only rows/text/chips answered "nothing changed" for a press that moved every row
+// below it. Measured: the book kept the heights of rows the fold had just made zero, and the table stayed the height it
+// had before the press.
 function rowWindowRowSig(tbody) {
   let rows = 0;
   let text = 0;
   let chips = 0;
+  let folded = 0;
   for (const tr of tbody.rows || []) {
     if (!tr.classList || !tr.classList.contains("row")) continue;
     rows += 1;
     text += (tr.textContent || "").length;
     chips += tr.querySelectorAll(".sig, .chip").length;
+    if (tr.classList.contains("is-fold-hidden")) folded += 1;
   }
-  return `${rows}:${text}:${chips}`;
+  return `${rows}:${text}:${chips}:${folded}`;
 }
 
 // Is this key outside the window the table is drawn with? `placeRow` asks before it builds: a scan tick that lands on
@@ -715,19 +875,44 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
       end: prev ? prev.end : 0,
       rowH: prev ? prev.rowH || 0 : 0,
       sig: prev ? prev.sig || "" : "",
+      above: prev ? Number(prev.above) || 0 : 0,
+      below: prev ? Number(prev.below) || 0 : 0,
+      heights: prev && prev.heights instanceof Map ? prev.heights : new Map(),
+      avgH: prev ? Number(prev.avgH) || 0 : 0,
       deferred: true,
     });
     rowWindowWatch(project);
     return false;
   }
   const unchanged = Boolean(
-    prev && prev.keys === list && prev.start === plan.start && prev.end === plan.end && prev.drawn && prev.drawn.length === plan.drawn.length,
+    prev &&
+      prev.keys === list &&
+      prev.start === plan.start &&
+      prev.end === plan.end &&
+      prev.drawn &&
+      prev.drawn.length === plan.drawn.length &&
+      // THE SPACERS ARE PART OF "NOTHING MOVED" (queue row 1485). A plan whose slice is the same can still ask for
+      // different spacers - the height book improves as rows are measured - and a scroll that kept the slice while the
+      // book moved left the table at the height it had before the measurement. The pads are the table's other half.
+      Number(prev.above) === Number(plan.above) &&
+      Number(prev.below) === Number(plan.below),
   );
   // The book is written before the DOM is touched: a paint that threw half way cannot leave a table whose entry
   // describes a different slice than its rows do.
   // The row-height cache travels with the table's own book: the tbody is rebuilt on every repaint, so a signature
   // stamped on the NODE would be thrown away with it (queue row 1372).
-  rowWindows.set(project, { keys: list, drawn: plan.drawn, start: plan.start, end: plan.end, rowH: prev ? prev.rowH || 0 : 0, sig: prev ? prev.sig || "" : "" });
+  rowWindows.set(project, {
+    keys: list,
+    drawn: plan.drawn,
+    start: plan.start,
+    end: plan.end,
+    above: Number(plan.above) || 0,
+    below: Number(plan.below) || 0,
+    rowH: prev ? prev.rowH || 0 : 0,
+    sig: prev ? prev.sig || "" : "",
+    heights: prev && prev.heights instanceof Map ? prev.heights : new Map(),
+    avgH: prev ? Number(prev.avgH) || 0 : 0,
+  });
   // The table is on the page with a slice of its own, so its own box is watched from here on (queue row 1438): the
   // frame that follows a crossing is the one that re-plans it when it moves without a scroll.
   rowWindowWatch(project);
@@ -907,6 +1092,8 @@ function scheduleRowWindowSweep({ measure = false, read = false, trigger = "pain
         bands.set(port, band);
       }
       applyRowWindow(project, { band, bodyTop: known ? known.bodyTop : null, bodyH: known ? known.bodyH : null, fromScroll: !measured });
+      // The rows this frame mounted are measured once, after the burst, so the book converges without a repaint.
+      if (!measured) scheduleRowWindowHeightSettle(project);
     }
   });
 }
@@ -916,6 +1103,7 @@ function scheduleRowWindowSweep({ measure = false, read = false, trigger = "pain
 function onRowWindowResize() {
   rowWindowPorts = new WeakMap();
   rowWindowGeomGen += 1;
+  rowWindowDropHeights();
   scheduleRowWindowSweep({ measure: true, trigger: "resize" });
 }
 
@@ -975,6 +1163,7 @@ function rowWindowWatch(project) {
           // at a new width its rows are a different height, so the cache and the measurement both go.
           rowWindowPorts = new WeakMap();
           rowWindowGeomGen += 1;
+          rowWindowDropHeights();
           scheduleRowWindowSweep({ measure: true });
         });
       }

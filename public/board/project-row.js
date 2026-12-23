@@ -879,6 +879,11 @@ function toggleChildFold(key) {
   else state.foldedParents.add(key);
   saveFoldedParents();
   syncChildGroups(row.project);
+  // THE TABLE'S HEIGHT IS THE FOLD'S BUSINESS TOO (queue row 1485). The window's spacers stand for the rows they hide at
+  // those rows' OWN heights, and a row a fold hides draws none - so a fold changes the table by the whole height of the
+  // group it hides. Re-planning here is what keeps the table the height the reader is looking at, instead of the height
+  // it had before the press until the next scroll wanders into it.
+  if (typeof applyRowWindow === "function") applyRowWindow(row.project, { force: true });
 }
 // ---- end children under their parent
 
