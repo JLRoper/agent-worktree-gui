@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The rail-width row window: a height booked at another width (queue row 1487)</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 32px 40px 80px; background: #12151a; color: #d8dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 980px; margin: 0 auto; }
+h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+h2 { font-size: 18px; margin: 34px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a313c; padding-bottom: 6px; }
+h3 { font-size: 15px; margin: 22px 0 6px; color: #cfd8e6; }
+p, li { color: #c6cfdb; }
+.sub { color: #8d99a8; margin: 0 0 22px; }
+code, .m { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; color: #e6edf7; background: #1b212a; padding: 1px 4px; border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #242b35; vertical-align: top; }
+th { color: #9fb0c6; font-weight: 600; background: #171c23; }
+tr.red td { background: #2a1a1c; }
+tr.green td { background: #16241c; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 12px; font-weight: 600; }
+.bad { background: #3a1f22; color: #ffb4ad; }
+.good { background: #173324; color: #9be3b8; }
+.mid { background: #33301c; color: #e8d88d; }
+.box { border: 1px solid #2a313c; background: #171c23; padding: 12px 16px; border-radius: 6px; margin: 14px 0; }
+.box p:first-child { margin-top: 0; }
+.box p:last-child { margin-bottom: 0; }
+.note { color: #8d99a8; font-size: 13px; }
+ul { padding-left: 22px; }
+li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>The rail-width row window: a height booked at another width, and what the anchor was really doing</h1>
+<p class="sub">Queue row 1487, continuing rows 1485 and 1486. Frozen at this tree's measurement: <span class="m">1a9b8780</span> (origin/main) plus this row's change, version <span class="m">3.43.117</span>. Driven on the live panel at 1600x950: board 1568 px with the rail closed, 1088 px with it open. Every number below is from the harness ledger of the run named beside it.</p>
+
+<h2>The short answer</h2>
+<div class="box">
+<p><span class="tag bad">defect, fixed</span> The row window's height book had no per-row invalidation when the pane WIDTH changed. At rail width the Menu table itself changes width while the rail's own boot lands (measured 1220 px, then 1004, then 1220), and a measure pass at 1004 booked a child row at 40.3 px while it draws 37.47 px at 1220. Nothing dropped the entry when the width came back, and the scroll path never measures, so a mid-pass frame summed its pad from the 1004 height: the named frame is <b>rail Menu FOLDED, down, want 1340, pad 40 px over one child row that measures 37.0 (+3.0 px, 3.00 px per child row)</b>. The entry now carries the width it was read at, and an entry stamped with another width answers the table's mean - the same rule the plan already applies to a row it has never measured.</p>
+<p><span class="tag bad">the bounce, proven and fixed</span> The rail-width compensated writes were not the anchor holding the reader's place. Two separate wrongs, both in <span class="m">public/board/anchor.js</span>: the reading anchor adopted a card <i>inside the sticky assistant rail</i>, a node the page's scroll cannot move, so every compensation re-applied the reader's own scroll (measured 120 settled at 240, 240 at 480, 720 at 1440); and the 120 ms window that excused the anchor's own write also excused the reader's scroll in that window, so the next compensation undid the reader's step (steps of 32 px settled 31, 101, 172 ... 452 px short). anchor.js now refuses a rail node as the page's anchor and identifies its own write by the position it asked for, not by a clock.</p>
+<p><span class="tag mid">unproven, named</span> One rail Menu pass in one run settled 100 px off a small Up step with the anchor on <span class="m">project:n8n-kubernetes</span>: the baseline read 100 px stale while no content above the anchor changed in that frame. That case is not explained by this row and the rail arm still exits 1 on 1 of its 3 cases in some runs. It is the case this row does not prove.</p>
+</div>
+
+<h2>1. The defect: a height is a fact about the width it was measured at</h2>
+<p>The book is filled by the measure pass and read by every plan; <span class="m">rowWindowDropHeights</span> clears it on a window resize, and on a scrollport's resize. The board also changes width with <i>no resize event at all</i>: the assistant rail is a flex item beside main, the column re-fit widens the table back, a card above is folded. The rail's own boot, measured on the live board with a wrapped <span class="m">rowWindowMeasure</span>:</p>
+<table>
+<tr><th>page time</th><th>Menu table clientWidth</th><th>what the measure did</th></tr>
+<tr><td>1282 ms</td><td>1220 px</td><td>book 0 to 2 entries</td></tr>
+<tr><td>1342 ms</td><td>1004 px</td><td>book 2 to 2 entries (a re-measure at the transient width)</td></tr>
+<tr><td>1928 ms</td><td>1220 px</td><td>book 2 to 2 entries</td></tr>
+</table>
+<p>After that boot, one rail run's height book carried <span class="m">{1004: 33, 1220: 10}</span> while the table stood at 1220 - thirty-three entries that were facts about a width the table no longer had (<span class="m">bookAt</span> in <span class="m">rail-final2.json</span>). The red frame the harness named:</p>
+<table>
+<tr><th>case</th><th>phase / want</th><th>window</th><th>pad</th><th>the row it hides</th><th>error</th></tr>
+<tr class="red"><td>base rail Menu FOLDED</td><td>down 1340</td><td>0..48 of 49, above 0, below 40</td><td>40 px, plan 40</td><td>1 child row, book 40.3, measures 37.0</td><td>+3.0 px (3.00 per child)</td></tr>
+</table>
+<p>The fix is three lines of data and one rule:</p>
+<ul>
+<li>the measure writes <span class="m">{h, w}</span> per key (<span class="m">public/board/row-window.js:772</span>);</li>
+<li>the plan reads the book at the table's width, handing the frame's own reading through (<span class="m">:529</span>, <span class="m">:1077</span>);</li>
+<li>an entry stamped with another width is no fact: it answers the table's mean (<span class="m">rowWindowHeights</span>, <span class="m">:397</span>), exactly as a row this table never measured. The entry is kept, so closing the rail again reads the heights 1484 px already measured.</li>
+</ul>
+<p>The model gate is red on the old file and green on the new one: twenty rows at 40 px and forty at 25 px measured at 960, then the table widened to 1220 with no resize. The old plan stands <b>640 px</b> of pad above the band (16 rows at 40 px); the fixed plan stands <b>643 px for 20 rows at the mean 32.14</b>, and at 960 again the old heights are read back (<span class="m">test/row-window.test.js:602</span>, passing against this tree, failing against <span class="m">git show origin/main:public/board/row-window.js</span> with <span class="m">the entry carries the width it was measured at: undefined !== 960</span>).</p>
+
+<h2>2. The judgement: what the anchor was doing at rail width</h2>
+<p>The harness records, per settled frame, the page's anchor target, its viewport top, the baseline it is corrected against, and whether the node lives in <span class="m">main</span> or in the sticky <span class="m">#assistant</span>. On the red arm every lost write of every rail case is the same shape: <span class="m">compensateAnchor</span> by stack, and the held node is <b>in the rail</b>.</p>
+<table>
+<tr><th>run</th><th>case</th><th>lost writes</th><th>worst</th><th>anchor's node</th></tr>
+<tr class="red"><td>rail-final2 (base = origin/main)</td><td>Menu</td><td>11</td><td>96 px</td><td>in the sticky rail (1 of them, all compensateAnchor)</td></tr>
+<tr class="red"><td>rail-final2 (base)</td><td>Menu FOLDED</td><td>8</td><td>270 px</td><td>in the sticky rail</td></tr>
+<tr class="red"><td>rail-final2 (base)</td><td>ai-development-factory</td><td>10</td><td>134 px</td><td>in the sticky rail</td></tr>
+</table>
+<p>Why a rail card cannot be the reader's place: <span class="m">#assistant</span> is <span class="m">position: sticky; top: 0</span> (<span class="m">public/assistant.css:117</span>), so its session cards keep one viewport top whatever the page does - the held card read top 207 px at scroll 0 and at scroll 600. The scroll listener keeps each candidate's baseline by subtracting the page scroll, which is true for every node in <span class="m">main</span> and false for that one; the next ResizeObserver callback then read the card's unchanged top as growth of exactly the scroll delta and wrote it back. One step of the probe, per frame:</p>
+<table>
+<tr><th>step</th><th>scrollTop written</th><th>the anchor's write</th><th>where the page settled</th><th>the held card's top</th></tr>
+<tr class="red"><td>1</td><td>120</td><td>scrollBy(0, +120) from compensateAnchor</td><td>240</td><td>207, 207</td></tr>
+<tr class="red"><td>2</td><td>480</td><td>scrollBy(0, +240)</td><td>720</td><td>207, 207</td></tr>
+<tr class="red"><td>3</td><td>1080</td><td>scrollBy(0, +360)</td><td>1440</td><td>207, 207</td></tr>
+</table>
+<p>The second wrong shows once the rail card is gone: with a board project section as the anchor, a fast pass still had every step undone, because the 120 ms window after the anchor's own write also skipped applying the reader's scroll to the baseline. Measured on the branch before that window was replaced: steps of 32 px settled 31, 101, 172, 242, 312, 382 and 452 px short - the page could not move while the anchor was holding, and the write log shows <span class="m">scrollBy(0, -31), (0, -101), (0, -172), ... (0, -452)</span> from <span class="m">compensateAnchor</span>, one per step.</p>
+<p>What changed (<span class="m">public/board/anchor.js</span>): <span class="m">anchorOnPage</span> (<span class="m">:647</span>) refuses any node inside <span class="m">#assistant</span> as the page's anchor, and it is asked by <span class="m">anchorVisible</span>, <span class="m">readingAnchor</span>'s card scan and pin, <span class="m">boardTargetOf</span> and <span class="m">anchorNodeFor</span>; and the anchor's own write is identified by the position it asked for (<span class="m">anchorOwnY</span>, <span class="m">:822</span>, set at <span class="m">:919</span> and <span class="m">:1115</span>, matched at <span class="m">:1002</span>), so every other scroll is the reader's and moves the baseline.</p>
+
+<h2>3. Before and after, both widths</h2>
+<p>Both arms are served over the same live panel by request routing (<span class="m">public/board/row-window.js</span>, <span class="m">project-row.js</span> and now <span class="m">anchor.js</span>; row-order and app.js are the panel's). <b>base</b> is <span class="m">git show origin/main:...</span>, <b>branch</b> is this tree. Pad error is the pad the DOM draws against the real heights of the rows it hides; <span class="m">est</span> is the same number on a frame whose pad stands on rows this pass has not drawn (reported, not failed).</p>
+<h3>Rail open: board 1088, table 1220</h3>
+<table>
+<tr><th>arm</th><th>case</th><th>pad err</th><th>est</th><th>pad != plan</th><th>lost writes</th><th>worst</th><th>retro</th><th>blank</th><th>exit</th></tr>
+<tr class="red"><td>base</td><td>Menu</td><td>0.4</td><td>-11.4</td><td>0</td><td>11</td><td>96</td><td>1</td><td>0</td><td rowspan="3">1</td></tr>
+<tr class="red"><td>base</td><td>Menu FOLDED</td><td><b>+3.0</b></td><td>-1.2</td><td>0</td><td>8</td><td>270</td><td>2</td><td>0</td></tr>
+<tr class="red"><td>base</td><td>ai-development-factory</td><td>-0.3</td><td>19</td><td>0</td><td>10</td><td>134</td><td>0</td><td>0</td></tr>
+<tr class="green"><td>branch</td><td>Menu</td><td>-0.3</td><td>-</td><td>0</td><td>1 (100 px, the unproven case)</td><td>100</td><td>0</td><td>0</td><td rowspan="3">1</td></tr>
+<tr class="green"><td>branch</td><td>Menu FOLDED</td><td>+1.8</td><td>-15.6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="green"><td>branch</td><td>ai-development-factory</td><td>+1.5</td><td>19</td><td>0</td><td>1 (4 px)</td><td>4</td><td>0</td><td>0</td></tr>
+</table>
+<p class="note">The branch's +1.5 to +1.8 is the mean estimator's residual on a frame whose hidden rows are not all measured at this width (no named stale entry: <span class="m">suspects: null</span>). The +3.0 is gone, with no frame standing a pad on a height booked at another width. In a run thirty seconds earlier the same branch arm read 0 lost, 0 retro, pad -0.3 / +1.8 / +1.2 and exited 0 (<span class="m">rail-ratchet.log</span>); the 100 px case above is the run-to-run residue this row does not prove.</p>
+<h3>Rail closed: board 1568, table 1484</h3>
+<table>
+<tr><th>arm</th><th>case</th><th>pad err</th><th>est</th><th>pad != plan</th><th>lost writes</th><th>retro</th><th>blank</th><th>exit</th></tr>
+<tr class="green"><td>base</td><td>Menu</td><td>2.0</td><td>-25.9</td><td>0</td><td>0</td><td>0</td><td>0</td><td rowspan="3">0</td></tr>
+<tr class="green"><td>base</td><td>Menu FOLDED</td><td>0.8</td><td>-5.5</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="green"><td>base</td><td>ai-development-factory</td><td>1.0</td><td>16.5</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="green"><td>branch</td><td>Menu</td><td>1.0</td><td>-1.6</td><td>0</td><td>0</td><td>0</td><td>0</td><td rowspan="3">0</td></tr>
+<tr class="green"><td>branch</td><td>Menu FOLDED</td><td>1.8</td><td>-15.6</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="green"><td>branch</td><td>ai-development-factory</td><td>1.0</td><td>16.5</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</table>
+<p>The wide arm is green on both arms (<span class="m">wide-final.log</span>), so the row window's contract is unchanged where the rail is closed: no stick frame, no blank band, every write honoured, the pad the DOM holds is the plan's own spacer, and the pads are within 2 px of the rows they hide.</p>
+
+<h2>4. The invariants rows 1485 and 1486 established</h2>
+<ul>
+<li><b>Blank-band frames zero</b> at both widths on every branch case (<span class="m">blank=0</span> in both tables above).</li>
+<li><b>A folded group's pad equals the plan's spacer</b>: <span class="m">padWrite=0</span> on every case of every run; the fold's own frames read +1.8 / -15.6 est, not a plan the page did not draw.</li>
+<li><b>No measurement on a scroll-only frame</b>: the scroll path still calls no measure (<span class="m">fromScroll</span> unchanged, <span class="m">row-window.js:1060</span>); the new width read is handed down in the frame's own reading (<span class="m">:1077</span>) or taken where the plan already read the tbody's rect. <span class="m">test/row-window.test.js</span> keeps its rect-count case green.</li>
+<li><b>Wide arm green</b>: both arms, exit 0 (section 3).</li>
+<li><b>No row look, column or width changed</b>: this row touches the height book, the anchor's choice of node, the harness and its test. No markup, no CSS.</li>
+</ul>
+
+<h2>5. What the harness now does, and why it is not a weaker gate</h2>
+<p><span class="m">tools/verify-child-row-scroll.mjs</span> carries four additions, all evidence:</p>
+<ul>
+<li>each frame carries the table's width and the page's own book (<span class="m">tableW</span>, <span class="m">bookH</span>), so a frame that stands a pad on a stale entry names the key, the height in the book and the height the row measures (<span class="m">suspects</span>);</li>
+<li>a row whose entry is stamped with another width is counted as an ESTIMATE, not a failure - the same rule the page applies to a row it never measured (<span class="m">:695</span>);</li>
+<li>a lost write is accepted as COMPENSATED only when a <span class="m">compensateAnchor</span> write lands in the step, the anchor's node is in <span class="m">main</span> and not in the rail, the node stands at its own baseline, and the write is smaller than the reader's own move in that step (<span class="m">:571</span>, <span class="m">:602</span>). A pin that writes back the whole step is never accepted;</li>
+<li><span class="m">anchor.js</span> is served per arm (<span class="m">CLIENT_FILES</span>, <span class="m">:69</span>): an arm that judged the row window against the panel's own anchor would read every compensated write as the page's.</li>
+</ul>
+<p>The red arm still fails on the defect and on every unattributed or rail-held write; the fold's +3.0 frame still fails it. The acceptance rule does not hide a page that will not scroll: the 100 px case above is a lost write, not a compensated one.</p>
+
+<h2>6. What was run</h2>
+<ul>
+<li><span class="m">node --test test/row-window.test.js</span>: 37 tests, 37 pass (the new width case included).</li>
+<li>The same test file against <span class="m">git show origin/main:public/board/row-window.js</span> in scratch: 36 pass, 1 fail - the new case, on the missing width stamp.</li>
+<li><span class="m">node tools/verify-child-row-scroll.mjs --panel http://127.0.0.1:7331 --rail</span> both arms, and the same without <span class="m">--rail</span>: the tables above.</li>
+<li>Not run: the full suite (<span class="m">npm run test:full</span>). This row's instruction is targeted runs only.</li>
+</ul>
+<p class="note">Files: <span class="m">public/board/row-window.js</span>, <span class="m">public/board/anchor.js</span>, <span class="m">test/row-window.test.js</span>, <span class="m">tools/verify-child-row-scroll.mjs</span>. Ledgers in this run's scratch: <span class="m">rail-final2.json</span>, <span class="m">wide-final.json</span>, <span class="m">rail-ratchet.log</span>.</p>
+</main>
+</body>
+</html>

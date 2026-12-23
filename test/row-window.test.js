@@ -593,6 +593,48 @@ test("a resize drops every remembered row height, because a narrower board wraps
   assert.equal(e.heights.size, 0, "and a resize drops every one of them: a row's height is a fact about this width");
 });
 
+// A WIDTH CHANGE IS NOT A RESIZE EVENT (queue row 1487). The board changes width with no window resize at all: the
+// assistant rail opens and the table narrows by up to 480 px, the column re-fit widens it back, a card above is folded.
+// Every entry in the height book is then a fact about a width the table no longer has, and the scroll path never
+// measures, so a mid-pass frame sums its spacers from it - measured on the live board at rail width, one frame stood a
+// 40 px pad on a child row that drew at 37. The entry must carry the width it was read at, and an entry stamped with
+// another width must answer like a row this table has never measured: the table's mean.
+test("a row height booked at another table width is not a fact about this one (queue row 1487)", () => {
+  const h = harness({ rows: 60 });
+  const tbody = h.tbodyOf("alpha");
+  const table = tbody.parentElement;
+  h.ctx.applyRowWindow("alpha", { keys: h.keys, force: true });
+  // Two heights: twenty parent rows at 40 px and forty child rows at 25 px. The table's mean (30) is neither of them,
+  // so a pad that falls back to the mean cannot be confused with the stale entry.
+  const px = giveRowsTheirOwnHeights(h, (i) => (i < 20 ? 40 : 25));
+  const e = h.ctx.rowWindows.get("alpha");
+  assert.equal(e.heights.get(h.keys[0]).w, 960, "the entry carries the width it was measured at");
+  assert.equal(h.ctx.rowWindowHeights("alpha", [h.keys[0]], 960)[0], 40, "and answers with that height at that width");
+  h.window.scrollY = 900;
+  const at960 = h.ctx.rowWindowPlan("alpha", h.keys);
+  const staleAbove = h.keys.slice(0, at960.start).reduce((a, k) => a + px.get(k), 0);
+  assert.ok(at960.start > 5 && at960.above === Math.round(staleAbove), `at 960 the pad above is the rows it hides (${at960.start} rows, ${at960.above} px)`);
+  // The rail opens: the table is 1220 px wide with no window resize, and nothing has measured since.
+  table.tableWidth = 1220;
+  const mean = Number(e.avgH);
+  assert.ok(mean > 25 && mean < 40, `the mean of the rows this table measured is ${mean} px`);
+  assert.equal(h.ctx.rowWindowHeights("alpha", [h.keys[0]], 1220)[0], mean, "a row measured at 960 answers the mean at 1220");
+  const at1220 = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(at1220.above, Math.round(at1220.start * mean), `the pad above stands on the mean of the rows it hides (${at1220.start} rows, ${at1220.above} px)`);
+  assert.notEqual(at1220.above, Math.round(staleAbove), "the 960 px heights are not read at 1220 px");
+  // The reader closes the rail again: the entries at 960 are still the facts about 960, so nothing re-measures them.
+  table.tableWidth = 960;
+  const back = h.ctx.rowWindowPlan("alpha", h.keys);
+  assert.equal(back.above, Math.round(h.keys.slice(0, back.start).reduce((a, k) => a + px.get(k), 0)), "and closing the rail reads the 960 px heights again");
+  // A measure at the new width stamps the rows it read there, and only those rows.
+  table.tableWidth = 1220;
+  for (const tr of tbody.querySelectorAll("tr.row")) tr.rowHeight = tr.dataset.key === h.keys[0] ? 37 : 30;
+  e.sig = "";
+  h.ctx.rowWindowMeasure("alpha");
+  assert.equal(e.heights.get(h.keys[0]).w, 1220, "the measure stamps the width it read");
+  assert.equal(Math.round(e.heights.get(h.keys[0]).h * 100) / 100, 37, "with the height it read there");
+});
+
 // ---- 3 and 4. a scroll is a reconciliation, not a rebuild -----------------------------------------------------
 test("scrolling 25 rows brings a later row in and leaves the shared rows the same nodes", () => {
   const h = harness();

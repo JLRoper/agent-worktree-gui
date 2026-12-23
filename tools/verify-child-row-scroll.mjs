@@ -62,8 +62,11 @@ const WITH_NAME = opt("--with", "Menu");
 const WITHOUT_NAME = opt("--without", "ai-development-factory");
 
 // The one client file this row changes. A CHANGED FILE THAT IS NOT LISTED HERE IS AN ARM THAT MEASURES NOTHING, so the
-// list is checked against the branch's diff below rather than trusted.
-const CLIENT_FILES = ["public/board/row-window.js", "public/board/project-row.js"];
+// list is checked against the branch's diff below rather than trusted. Queue row 1487 added public/board/anchor.js: at
+// rail width the page's reading anchor was holding a card inside the sticky assistant rail, and the compensated writes
+// it produced are this row's second question - an arm that serves only the row window would judge the engine against
+// the panel's own anchor and read every one of them as the page's.
+const CLIENT_FILES = ["public/board/row-window.js", "public/board/project-row.js", "public/board/anchor.js"];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const gitOut = (args) =>
@@ -232,6 +235,11 @@ const installRecorder = () => {
         padSum: pads.reduce((a, p) => a + p.h, 0),
         tbTop: Math.round(tb.top * 10) / 10,
         tbH: Math.round(tb.height * 10) / 10,
+        // THE WIDTH THE ROW BOOK WAS SUMMED AT (queue row 1487). A row's height is a fact about the width it was
+        // measured at, and the board changes width with no window resize: the rail opens and narrows the table, the
+        // column re-fit widens it back. A pad summed from a height booked at another width is the mid-pass frame this
+        // row reproduces, so the width travels with every frame.
+        tableW: tbody.parentElement ? Math.round(Number(tbody.parentElement.clientWidth) || 0) : 0,
         realDrawn: Math.round(trs.reduce((a, t) => a + t.getBoundingClientRect().height, 0) * 10) / 10,
         firstKey: trs[0] ? String(trs[0].dataset.key || "") : null,
         lastKey: trs.length ? String(trs[trs.length - 1].dataset.key || "") : null,
@@ -258,8 +266,10 @@ const readSettled = () => {
   const trs = [...tbody.querySelectorAll("tr.row")];
   const rowH = e && Number(e.rowH) > 0 ? Number(e.rowH) : 29;
   const band = typeof rowWindowBand === "function" ? rowWindowBand(port) : null;
+  const anchorEl = typeof anchorState !== "undefined" && anchorState ? anchorState.el : null;
   return {
     want: S.want,
+    at: Math.round(performance.now()),
     y: Math.round(sc.scrollTop * 100) / 100,
     sh: sc.scrollHeight,
     ch: sc.clientHeight,
@@ -286,6 +296,27 @@ const readSettled = () => {
     padSum: pads.reduce((a, p) => a + p.h, 0),
     tbTop: Math.round(tb.top * 10) / 10,
     tbH: Math.round(tb.height * 10) / 10,
+    // THE WIDTH THE ROW BOOK WAS SUMMED AT (queue row 1487), and the book itself: the frame that stands a pad on a
+    // stale child-row height is named by the key, the height the book holds and the height the row measures.
+    tableW: tbody.parentElement ? Math.round(Number(tbody.parentElement.clientWidth) || 0) : 0,
+    bookH: e && e.heights instanceof Map ? Object.fromEntries(e.heights) : null,
+    avgH: e && Number(e.avgH) > 0 ? Math.round(Number(e.avgH) * 100) / 100 : null,
+    // WHAT THE PAGE'S ANCHOR IS HOLDING (queue row 1487): the element it re-finds, where it stands in the viewport
+    // and the baseline it is corrected against. A compensated scroll is the anchor holding the reader's place when
+    // that element moves with the page; a node that does not move with the page (a card in the sticky rail) turns
+    // every compensation into the reader's own scroll written a second time.
+    anchor: typeof anchorState !== "undefined" && anchorState ? {
+      target: anchorState.target ? `${anchorState.target.kind}:${anchorState.target.id}` : null,
+      top: Math.round(anchorEl && anchorEl.isConnected && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect().top : 0),
+      base: anchorState.top,
+      height: anchorState.height,
+      y: Math.round(window.scrollY),
+      // WHERE the held node lives (queue row 1487). `inRail` is the node the sticky assistant rail draws - it never
+      // moves with the page, so a compensation holding it is the reader's scroll written twice. `inMain` is the page's
+      // own scrolling content, the only place a compensation can legitimately hold the reader.
+      inRail: Boolean(anchorEl && anchorEl.closest && anchorEl.closest("#assistant")),
+      inMain: Boolean(anchorEl && anchorEl.closest && anchorEl.closest("main")),
+    } : null,
     tableTop: Math.round(table.top * 10) / 10,
     tableH: Math.round(table.height * 10) / 10,
     realDrawn: Math.round(trs.reduce((a, t) => a + t.getBoundingClientRect().height, 0) * 10) / 10,
@@ -422,6 +453,18 @@ async function runCase(page, { arm, project, label, fold = false }) {
       pageY: Math.round(window.scrollY),
       // The height book the plan sums its spacers from: a case that measured nothing is a case to report, not to judge.
       book: rowWindowEntry(name) && rowWindowEntry(name).heights ? rowWindowEntry(name).heights.size : null,
+      // THE WIDTHS THE BOOK HOLDS (queue row 1487): an entry stamped with a width other than the table's own is an
+      // entry the plan now answers with the table's mean. Counted per width so a transient measure is visible.
+      bookAt: (() => {
+        const ent = rowWindowEntry(name);
+        if (!ent || !(ent.heights instanceof Map)) return null;
+        const out = {};
+        for (const v of ent.heights.values()) {
+          const w = v && typeof v === "object" ? v.w : "old";
+          out[w] = (out[w] || 0) + 1;
+        }
+        return out;
+      })(),
       avgH: rowWindowEntry(name) ? Math.round(Number(rowWindowEntry(name).avgH || 0) * 100) / 100 : null,
     };
   }, project);
@@ -493,9 +536,18 @@ async function runCase(page, { arm, project, label, fold = false }) {
   const run = await page.evaluate(() => {
     window.__frs.on = false;
     const e = rowWindowEntry(window.__frs.name);
-    return { frames: window.__frs.frames, writes: window.__frs.writes, book: e && e.heights ? e.heights.size : null, avgH: e ? Math.round(Number(e.avgH || 0) * 100) / 100 : null };
+    const bookAt = (() => {
+      if (!e || !(e.heights instanceof Map)) return null;
+      const out = {};
+      for (const v of e.heights.values()) {
+        const w = v && typeof v === "object" ? v.w : "old";
+        out[w] = (out[w] || 0) + 1;
+      }
+      return out;
+    })();
+    return { frames: window.__frs.frames, writes: window.__frs.writes, book: e && e.heights ? e.heights.size : null, bookAt, avgH: e ? Math.round(Number(e.avgH || 0) * 100) / 100 : null };
   });
-  return { setup, step, down, up, settled, frames: run.frames, writes: run.writes, foldPress, bookEnd: run.book, avgEnd: run.avgH };
+  return { setup, step, down, up, settled, frames: run.frames, writes: run.writes, foldPress, bookEnd: run.book, bookAtEnd: run.bookAt, avgEnd: run.avgH };
 }
 
 // The per-case verdict. Every number here is read from the case's own frames.
@@ -515,15 +567,43 @@ function judge(c, label) {
   // (b) THE WRITE THAT WAS NOT HONOURED: the reader asked for a position and the page settled somewhere else. A request
   // past the document's own end is a CLAMP, not a bounce - the page cannot scroll further - so those frames are counted
   // apart and never held against the page.
+  //
+  // A COMPENSATED WRITE IS NOT A LOST ONE (queue row 1487). With the rail open the page's own anchor re-scrolls to keep
+  // the node the reader is on where it was while the content above it changes (the row window's spacers converging as
+  // rows are measured). The harness's exact `want` is not a reader's intent, and holding the page to it would call the
+  // anchor's work a defect. The write is accepted as COMPENSATED only when all three of these hold:
+  //   * a `compensateAnchor` write lands in this step (the recorder names the writer by stack);
+  //   * the anchor's node is the PAGE's scrolling content (`inMain`, and never the sticky rail's), because only a node
+  //     the page's scroll moves can be the reader's place;
+  //   * the node stands at its own baseline afterwards (`top == base`), so the compensation really held it;
+  //   * the write is SMALLER than the reader's own move in this step. An anchor that writes back the whole step is not
+  //     holding a place, it is pinning the page: measured at rail width before anchor.js stopped reading the reader's
+  //     scroll as its own, steps of 32 px settled 31, 101 ... 452 px short, and an acceptance rule without this bound
+  //     would have called every one of them a hold.
+  // Everything else stays a lost write: an unattributed scroll, one the rail's sticky card caused (the bounce row
+  // 1487 names and anchor.js no longer adopts), or one that undid the reader's move.
   const lost = [];
+  const comps = [];
   const clamps = [];
-  for (const r of rows) {
+  for (let i = 0; i < rows.length; i += 1) {
+    const r = rows[i];
     const d = Math.round((r.y - r.want) * 100) / 100;
     if (Math.abs(d) <= 1) continue;
     const maxY = Math.max(0, r.sh - r.ch);
-    if (r.want > maxY + 1) clamps.push({ phase: r.phase, want: r.want, got: r.y, maxY });
-    else lost.push({ phase: r.phase, want: r.want, got: r.y, delta: d });
+    if (r.want > maxY + 1) {
+      clamps.push({ phase: r.phase, want: r.want, got: r.y, maxY });
+      continue;
+    }
+    const prevAt = i > 0 && Number.isFinite(rows[i - 1].at) ? rows[i - 1].at - 2 : 0;
+    const attributed = (c.writes || []).some((w) => /compensateAnchor/.test(String(w.st || "")) && Number(w.at) >= prevAt && Number(w.at) <= Number(r.at) + 2);
+    const held = Boolean(r.anchor && r.anchor.inMain && !r.anchor.inRail && Math.abs(Number(r.anchor.top) - Number(r.anchor.base)) <= 1);
+    const stepFrom = i > 0 ? Number(rows[i - 1].y) : Number(c.setup && c.setup.lo);
+    const step = Number.isFinite(stepFrom) ? Math.abs(r.want - stepFrom) : 0;
+    const smallerThanStep = step >= 3 ? Math.abs(d) <= step - 3 : false;
+    if (attributed && held && smallerThanStep) comps.push({ phase: r.phase, want: r.want, got: r.y, delta: d, step, anchor: r.anchor.target, top: r.anchor.top, base: r.anchor.base });
+    else lost.push({ phase: r.phase, want: r.want, got: r.y, delta: d, step, anchor: r.anchor ? r.anchor.target : null, inRail: r.anchor ? r.anchor.inRail : null, attributed, smallerThanStep });
   }
+  c.compensated = comps;
   c.lostWrites = lost;
   c.clamps = clamps;
   // (c) A BACKWARD STEP WHILE GOING DOWN: the invariant the fix must hold.
@@ -585,6 +665,27 @@ function judge(c, label) {
     }
     const drawnSet = new Set(r.keys);
     const hiddenKeys = c.order.filter((k) => !drawnSet.has(k));
+    // THE STALE ENTRY, NAMED (queue row 1487). The frame's pad is summed from the page's own height book, so when the
+    // book holds a height for a hidden row that this pass has already measured differently, that key IS the frame's
+    // error. Recorded only against the keys the pass has drawn (a row it never measured is an estimate).
+    const suspects = [];
+    if (r.bookH) {
+      for (const k of hiddenKeys) {
+        const rec = r.bookH[k];
+        // The book is a plain number on the build before this row and `{h, w}` from it on (queue row 1487): the width
+        // the entry was read at travels with the height, so the frame can say WHICH width it is standing on.
+        const book = rec && typeof rec === "object" ? rec.h : rec;
+        const stampW = rec && typeof rec === "object" ? rec.w : null;
+        // An entry stamped with another width is not a fact about this frame - the page answers it with the table's
+        // mean, exactly as it does a row it has never measured - so it is an ESTIMATE below, never a stale height to
+        // name here (the same build that keeps the book would otherwise be held to a pixel it refused to measure).
+        const foreign = stampW != null && r.tableW != null && Number(stampW) !== Number(r.tableW);
+        const real = known.get(k);
+        if (foreign || book == null || real == null) continue;
+        const deltaBook = Math.round((Number(book) - Number(real)) * 10) / 10;
+        if (Math.abs(deltaBook) > 0.5) suspects.push({ key: k, book: Math.round(Number(book) * 100) / 100, atW: stampW, tableW: r.tableW ?? null, known: real, delta: deltaBook, child: kidOf.get(k) || 0, kind: kidOf.get(k) ? "child" : "parent" });
+      }
+    }
     let realHidden = 0;
     let frameEstimated = 0;
     const kidHeights = [...known.entries()].filter(([k]) => kidOf.get(k)).map(([, h]) => h).sort((a, b) => a - b);
@@ -593,7 +694,9 @@ function judge(c, label) {
     const fallback = (k) => (kidOf.get(k) ? medOf(kidHeights) : medOf(parHeights)) ?? r.rowH;
     for (const k of hiddenKeys) {
       const h = known.get(k);
-      if (h == null) {
+      const rec = r.bookH ? r.bookH[k] : null;
+      const foreign = Boolean(rec && typeof rec === "object" && r.tableW != null && Number(rec.w) !== Number(r.tableW));
+      if (h == null || foreign) {
         estimated += 1;
         frameEstimated += 1;
         realHidden += fallback(k);
@@ -616,7 +719,12 @@ function judge(c, label) {
       hiddenKids,
       hiddenParents: hiddenKeys.length - hiddenKids,
       rowH: r.rowH,
+      tableW: r.tableW ?? null,
       perChild: hiddenKids ? Math.round((err / hiddenKids) * 100) / 100 : null,
+      // The keys the book held at a height this pass has already measured differently (queue row 1487): the frame's
+      // error named, not averaged.
+      suspects: suspects.length ? suspects : null,
+      suspectPx: suspects.length ? Math.round(suspects.reduce((a, s) => a + s.delta, 0) * 10) / 10 : null,
     };
     // THE PLAN REACHES THE PAGE: when the entry carries the plan's own spacers, the pad the DOM holds must be them.
     if (r.planAbove != null || r.planBelow != null) {
@@ -643,6 +751,8 @@ function judge(c, label) {
     childPxPerRow: worstPad && worstPad.hiddenKids ? worstPad.perChild : null,
     framesWithChildren: childErrN,
     padMismatch,
+    // Every frame whose pad error is named by a book entry the pass already measured differently (queue row 1487).
+    suspects: rows.filter((r) => r.pad && r.pad.suspects && Math.abs(r.pad.err) > 2).map((r) => ({ phase: r.phase, want: r.want, err: r.pad.err, tableW: r.pad.tableW, suspects: r.pad.suspects })),
   };
   // ---- the verdicts -------------------------------------------------------------------------------------------
   const swing = rows.length ? Math.max(...rows.map((r) => r.tbH)) - Math.min(...rows.map((r) => r.tbH)) : 0;
@@ -650,12 +760,15 @@ function judge(c, label) {
   if (retro.length) bad.push(`${label}: ${retro.length} backward step(s) while scrolling DOWN (worst ${Math.min(...retro.map((r) => r.dy))} px)`);
   if (c.stick.length) bad.push(`${label}: ${c.stick.length} stick frame(s) - scrollTop moved and neither end of the window did`);
   if (c.blank.length) bad.push(`${label}: ${c.blank.length} frame(s) with a blank band where rows belong`);
-  if (c.lostWrites.length) bad.push(`${label}: ${c.lostWrites.length} scroll write(s) not honoured (worst ${Math.max(...c.lostWrites.map((l) => Math.abs(l.delta)))} px)`);
+  if (c.lostWrites.length) bad.push(`${label}: ${c.lostWrites.length} scroll write(s) not honoured and not a compensated anchor write (worst ${Math.max(...c.lostWrites.map((l) => Math.abs(l.delta)))} px${c.lostWrites.some((l) => l.inRail) ? "; one held a node in the sticky rail" : ""})`);
   if (c.padBook.padMismatch.length) {
     const worst = c.padBook.padMismatch.reduce((a, m) => Math.max(a, Math.abs(m.planAbove - Number(m.domAbove || 0)), Math.abs(m.planBelow - Number(m.domBelow || 0))), 0);
     bad.push(`${label}: ${c.padBook.padMismatch.length} frame(s) where the pad the page draws is not the plan's own spacer (worst ${Math.round(worst * 10) / 10} px) - the plan did not reach the page`);
   }
-  if (worstPad && Math.abs(worstPad.err) > 2) bad.push(`${label}: the pads the page draws stand ${worstPad.err} px away from the rows they hide (${worstPad.hiddenKids} child rows in them, ${worstPad.perChild} px per child row)`);
+  if (worstPad && Math.abs(worstPad.err) > 2) {
+    const named = worstPad.suspects && worstPad.suspects.length ? `; the book holds ${worstPad.suspects.slice(0, 3).map((s) => `${s.kind} ${s.key.split("/").pop()} at ${s.book}${s.atW != null ? ` (booked at ${s.atW} px)` : ""} while it measures ${s.known} (table ${worstPad.tableW} px)`).join(", ")}` : "";
+    bad.push(`${label}: the pads the page draws stand ${worstPad.err} px away from the rows they hide (${worstPad.hiddenKids} child rows in them, ${worstPad.perChild} px per child row${named})`);
+  }
   return bad;
 }
 
@@ -724,6 +837,9 @@ try {
               worstHeightMove: c.heightMoves.length ? Math.max(...c.heightMoves.map((h) => Math.abs(h.dsh))) : 0,
               lostWrites: c.lostWrites.length,
               worstLost: c.lostWrites.length ? Math.max(...c.lostWrites.map((l) => Math.abs(l.delta))) : 0,
+              compensated: c.compensated.length,
+              worstCompensated: c.compensated.length ? Math.max(...c.compensated.map((l) => Math.abs(l.delta))) : 0,
+              compensatedAnchors: [...new Set(c.compensated.map((l) => l.anchor))].slice(0, 4),
               clamps: c.clamps.length,
               retro: c.retro.length,
               stick: c.stick.length,
@@ -735,13 +851,15 @@ try {
               estimatedRows: c.padBook.estimatedRows,
               book: c.setup.book,
               bookEnd: c.bookEnd,
+              bookAt: c.setup.bookAt,
+              bookAtEnd: c.bookAtEnd,
               avgH: c.setup.avgH,
               foldDelta: c.foldPress && c.foldPress.found ? c.foldPress.delta : null,
               foldLabel: c.foldPress && c.foldPress.found ? c.foldPress.label : null,
             };
             armOut.cases.push({ summary, detail: c });
             console.log(
-              `${label.padEnd(38)} board=${String(c.setup.board).padEnd(5)} table=${String(c.setup.table).padEnd(5)} port=${c.setup.port.padEnd(5)} rows=${String(c.setup.total).padEnd(3)} rowH=${String(c.setup.rowH).padEnd(8)} swing=${String(c.swing).padEnd(6)} shMoves=${String(summary.heightMoves).padEnd(3)} lost=${String(summary.lostWrites).padEnd(3)} worstLost=${String(summary.worstLost).padEnd(5)} clamp=${String(summary.clamps).padEnd(2)} retro=${String(summary.retro).padEnd(2)} stick=${String(summary.stick).padEnd(2)} blank=${String(summary.blank).padEnd(2)} padErr=${String(summary.worstPadErr).padEnd(7)} estErr=${String(summary.estimatedPadErr).padEnd(7)} padWrite=${String(summary.padWriteMismatch).padEnd(2)} px/child=${String(summary.childPxPerRow).padEnd(6)} book=${summary.book}/${summary.bookEnd} avgH=${summary.avgH} foldΔ=${summary.foldDelta}`,
+              `${label.padEnd(38)} board=${String(c.setup.board).padEnd(5)} table=${String(c.setup.table).padEnd(5)} port=${c.setup.port.padEnd(5)} rows=${String(c.setup.total).padEnd(3)} rowH=${String(c.setup.rowH).padEnd(8)} swing=${String(c.swing).padEnd(6)} shMoves=${String(summary.heightMoves).padEnd(3)} lost=${String(summary.lostWrites).padEnd(3)} worstLost=${String(summary.worstLost).padEnd(5)} comp=${String(summary.compensated).padEnd(3)} worstComp=${String(summary.worstCompensated).padEnd(5)} clamp=${String(summary.clamps).padEnd(2)} retro=${String(summary.retro).padEnd(2)} stick=${String(summary.stick).padEnd(2)} blank=${String(summary.blank).padEnd(2)} padErr=${String(summary.worstPadErr).padEnd(7)} estErr=${String(summary.estimatedPadErr).padEnd(7)} padWrite=${String(summary.padWriteMismatch).padEnd(2)} px/child=${String(summary.childPxPerRow).padEnd(6)} book=${summary.book}/${summary.bookEnd} bookAt=${JSON.stringify(summary.bookAt)}/${JSON.stringify(summary.bookAtEnd)} avgH=${summary.avgH} foldΔ=${summary.foldDelta}`,
             );
           }
         }
@@ -768,5 +886,5 @@ if (result.errors.length) {
   if (!result.failures.length) exitCode = 2;
 }
 for (const f of result.failures) console.log(`FAIL  ${f}`);
-if (!result.failures.length && !result.errors.length) console.log("PASS  every case held: no backward step on a downward scroll, no stick frame, no blank band, every scroll write honoured, every pad the page draws is the plan's own spacer, and those pads are within 2 px of the rows they hide (requests past the document end are counted as clamps, not failures; a frame whose pad stands on a row this pass never drew is reported as an estimate, not a failure)");
+if (!result.failures.length && !result.errors.length) console.log("PASS  every case held: no backward step on a downward scroll, no stick frame, no blank band, every scroll write honoured or compensated by the page's anchor holding a node in `main` at its own baseline, every pad the page draws is the plan's own spacer, and those pads are within 2 px of the rows they hide (requests past the document end are counted as clamps, not failures; a frame whose pad stands on a row this pass never drew is reported as an estimate, not a failure)");
 process.exit(exitCode || (result.failures.length ? 1 : 0));

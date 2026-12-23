@@ -628,8 +628,25 @@ function nearestReadingLine(nodes, top) {
 // cannot hold anything, and following it would drag the page back.
 function anchorVisible(el) {
   if (!el || !el.isConnected) return false;
+  // A node the page's scroll cannot move is not a place in the page (anchorOnPage, queue row 1487).
+  if (!anchorOnPage(el)) return false;
   const r = el.getBoundingClientRect();
   return r.height > 8 && r.bottom > readingTop() && r.top < window.innerHeight;
+}
+
+// THE ASSISTANT RAIL IS NOT THE PAGE, AND THE ANCHOR MAY NOT HOLD IT (queue row 1487). `#assistant` is
+// `position: sticky; top: 0` (public/assistant.css): its session cards keep their viewport position whatever the page
+// does. The reading-line card used to be picked from EVERY `.job[data-thread]` in the document, so with the rail open
+// one of its own session cards sat on the reading line and won - a node the page's scroll cannot move. The scroll
+// handler keeps each candidate's baseline by subtracting the page scroll (`anchorState.top += anchorScrollY - y`),
+// which is true for every node in `main` and false for this one: the next ResizeObserver callback then reads the
+// card's unchanged top as growth of exactly the scroll delta and compensates by writing it back. Measured on the live
+// board at rail width (board 1088 px): a 120 px step settled at 240, 240 at 480, and 720 at 1440 - the reader's own
+// scroll written a second time, once per layout change in the pass. So the page's anchor is the page's: a candidate
+// inside the rail is never the reader's place in the document, and holding it is a bounce.
+function anchorOnPage(el) {
+  if (!el) return false;
+  return typeof el.closest === "function" ? !el.closest("#assistant") : true;
 }
 
 function anchorCardFor(thread) {
@@ -694,7 +711,12 @@ function anchorNodeFor(target) {
   // replaces it.
   if (target.kind === "el") return target.el && target.el.isConnected ? target.el : null;
   if (!target.id) return null;
-  if (target.kind === "card") return document.querySelector(`.job[data-thread="${CSS.escape(target.id)}"]`);
+  if (target.kind === "card") {
+    // A thread can be drawn twice - a board card and the rail's own session card - and the rail's copy never moves
+    // with the page (anchorOnPage, queue row 1487). The board's card is the one the page can hold.
+    const cards = [...document.querySelectorAll(`.job[data-thread="${CSS.escape(target.id)}"]`)];
+    return cards.find(anchorOnPage) || null;
+  }
   // A project is held by its section, not just the head: the section is what grows, and its top is the bar.
   if (target.kind === "project") return document.querySelector(`section.project[data-project="${CSS.escape(target.id)}"]`);
   if (target.kind === "fixed") return document.getElementById(target.id);
@@ -708,6 +730,10 @@ function anchorNodeFor(target) {
 // specific thing, the accordions around it are scenery unless their own header was hit.
 function boardTargetOf(el) {
   if (!el || !el.closest) return null;
+  // The assistant rail is not the board (anchorOnPage, queue row 1487): its session cards carry the same
+  // `.job[data-thread]` markup as the board's, and a click or a hover in the rail is not a claim on the page's reading
+  // line - the page cannot hold a node that never moves when it scrolls.
+  if (!anchorOnPage(el)) return null;
   const card = el.closest(".job[data-thread]");
   if (card) return { kind: "card", id: card.dataset.thread };
   const phead = el.closest(".project-head[data-toggle-project]");
@@ -768,12 +794,15 @@ function intentAnchorNode() {
 function readingAnchor() {
   if (state.anchorThread) {
     const pinned = document.querySelector(`.job[data-thread="${CSS.escape(state.anchorThread)}"]`);
-    if (pinned) return { el: pinned, pinned: true, target: { kind: "card", id: state.anchorThread } };
+    // A pinned thread whose only card is in the rail is not a place in the page (anchorOnPage, queue row 1487).
+    if (pinned && anchorOnPage(pinned)) return { el: pinned, pinned: true, target: { kind: "card", id: state.anchorThread } };
   }
   const intent = intentAnchorNode();
   if (intent) return { el: intent.el, pinned: false, intent: true, target: intent.target };
   const top = readingTop();
-  const card = nearestReadingLine(document.querySelectorAll(".job[data-thread]"), top);
+  // The rail's own session cards are `.job[data-thread]` too, and they never move with the page (queue row 1487).
+  const cards = [...document.querySelectorAll(".job[data-thread]")].filter(anchorOnPage);
+  const card = nearestReadingLine(cards, top);
   if (card) return { el: card, pinned: false, target: { kind: "card", id: card.dataset.thread } };
   const row = nearestReadingLine(document.querySelectorAll("#projects tr.row.expanded"), top);
   if (row) return { el: row, pinned: false, target: { kind: "row", id: row.dataset.key } };
@@ -783,7 +812,14 @@ function readingAnchor() {
 
 let anchorState = null;       // { el, target, top, height, pinned }
 let anchorScrollY = 0;        // page scrollY at the moment the baseline was measured
-let lastAnchorScrollAt = 0;   // our own scrollBy, so it is not read as the reader moving
+let lastAnchorScrollAt = 0;   // our own scrollBy: only the re-pick below reads it, so it waits for our write to settle
+// THE POSITION OUR OWN WRITE ASKED FOR (queue row 1487). A 120 ms window after our last write used to be the only
+// discriminator - and inside it the reader's scroll was NOT applied to the baseline either. The next compensation
+// then compared the anchor against a position the reader had already left and wrote the whole step back: measured on
+// the live board at rail width, steps of 32 px settled 31, 101, 172 ... 452 px short, so the page could not move at
+// all while the anchor was holding. A write knows the position it asked for, so that position identifies it exactly
+// and every scroll that is not it is the reader's.
+let anchorOwnY = null;
 let anchorRepickTimer = 0;
 // Set while a click's own hand-keeps-the-bar-still pass (keepInPlace) is running. Both it and the observer
 // answer the same layout change, and two answers measured a frame apart scroll the page one way and then the
@@ -880,6 +916,7 @@ function compensateAnchor() {
   if (!grewSelf && Math.abs(delta) > 1 && window.scrollY > 0) {
     lastAnchorScrollAt = Date.now();
     programmaticScroll();
+    anchorOwnY = Math.round(Number(window.scrollY) + delta);
     window.scrollBy(0, delta);
   }
   const after = anchorState.el.getBoundingClientRect();
@@ -950,8 +987,9 @@ function startAnchorObserver() {
     if (el) anchorObserver.observe(el);
   }
   // Every page scroll moves the anchor's viewport position, and the baseline has to move with it or the next
-  // resize reads the reader's own scrolling as growth. Our own compensation is excepted: it measures the
-  // element again after scrolling. A quiet moment then re-picks which element the reading line sits on.
+  // resize reads the reader's own scrolling as growth. Our own compensation is excepted by the POSITION it asked
+  // for (queue row 1487) - a time window also excepted the reader's scroll in the same 120 ms, and the next
+  // compensation then wrote that scroll back. A quiet moment re-picks which element the reading line sits on.
   document.addEventListener(
     "scroll",
     (e) => {
@@ -959,8 +997,17 @@ function startAnchorObserver() {
       const page = !target || target === document || target === document.scrollingElement || target === window;
       if (!page) return;
       const y = Math.round(window.scrollY);
-      if (anchorState && Date.now() - lastAnchorScrollAt > 120) anchorState.top += anchorScrollY - y;
+      // OUR OWN WRITE IS NOT THE READER MOVING: the position it asked for is the one it raised, and the tail of that
+      // write has already re-read the baseline. Every other scroll is the reader's and moves the baseline.
+      if (anchorOwnY != null && Math.abs(y - anchorOwnY) <= 1) {
+        anchorOwnY = null;
+        anchorScrollY = y;
+        return;
+      }
+      anchorOwnY = null;
+      if (anchorState) anchorState.top += anchorScrollY - y;
       anchorScrollY = y;
+      // Our own write is already handled above; this only keeps a re-pick from landing on top of one that just did.
       if (Date.now() - lastAnchorScrollAt < 250) return;
       clearTimeout(anchorRepickTimer);
       anchorRepickTimer = setTimeout(refreshAnchorBaseline, 160);
@@ -1065,6 +1112,7 @@ function holdAnchor(anchor, attempt = 0) {
   if (Math.abs(delta) > 2) {
     anchorMuteUntil = Date.now() + 220; // this hold owns the correction; the observer answers it too otherwise
     programmaticScroll();
+    anchorOwnY = Math.round(Number(window.scrollY) + delta);
     window.scrollBy(0, delta);
     refreshAnchorBaseline();
   }
