@@ -46,13 +46,14 @@
 
 <h2>The defect, as measured</h2>
 <p>The board drew <code>20261222_2348_ASSISTANT-2_oauth2BranchTriage</code> as a LIVE container in the oauth2-multi project: blue name, KIND <code>T</code>, verdict <code>container</code>, and no press anywhere on the row. It was not a tree - <code>git worktree list</code> held nothing on it - and it was not nothing either: the branch resolved two commits ahead of master.</p>
-<pre>browser.agent-worktree-gui$ git -C C:/ProjectDevelopment/oauth2-multi branch --list 20261222_2348_ASSISTANT-2_oauth2BranchTriage
+<pre>browser.agent-worktree-gui$ git -C oauth2-multi branch --list 20261222_2348_ASSISTANT-2_oauth2BranchTriage
 20261222_2348_ASSISTANT-2_oauth2BranchTriage 3865540
-$ git -C C:/ProjectDevelopment/oauth2-multi rev-list --count master..20261222_2348_ASSISTANT-2_oauth2BranchTriage
+$ git -C oauth2-multi rev-list --count master..20261222_2348_ASSISTANT-2_oauth2BranchTriage
 2
-$ git -C C:/ProjectDevelopment/oauth2-multi worktree list
-C:/ProjectDevelopment/oauth2-multi                                2f42127 [master]
-C:/ProjectDevelopment/oauth2-multi/.worktrees/DMR-39015-turnover ec58ad3 [20260710_1338_DMR-39015_authorizationCodeFlowPCKE]</pre>
+$ git -C oauth2-multi worktree list
+oauth2-multi                               2f42127 [master]
+oauth2-multi/.worktrees/DMR-39015-turnover ec58ad3 [20260710_1338_DMR-39015_authorizationCodeFlowPCKE]</pre>
+<p class="muted">The project is the oauth2-multi checkout this host carries (paths shown relative to its parent folder).</p>
 <p>The cause was one line of reasoning in the ledger: <code>resolveTurnoverRefs</code> answered <code>live</code> when the NAME resolved, and nothing ever asked whether a worktree existed. A container's tree goes when its worktree is released (the row's own removal, a cleanup pass, a worker's RELEASE), and the branch stays - so the name kept resolving and the row kept reading live, for ever, with nothing to press.</p>
 
 <h2>What the two ledgers answer for that branch today</h2>
