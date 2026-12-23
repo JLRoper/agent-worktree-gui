@@ -163,14 +163,17 @@ test("the renderer leaves a docs commit naming another project out of its releas
   // The CONTROL: without the list nothing is filtered, so the difference below is the list's doing and not a
   // blanket rule about reports.
   const control = renderRepo({ root: dir, full: true });
-  assert.match(section(control.text, "1.1.0"), /2 commits/);
+  // One entry, not two: the foreign report is listed here, and the landing's own bump is never an entry
+  // (test/changelog-bump.test.js pins that rule on its own).
+  assert.match(section(control.text, "1.1.0"), /1 commit/);
   assert.match(section(control.text, "1.1.0"), /PictureViewer/);
 
   installScope(dir);
   const render = renderRepo({ root: dir, full: true });
   const v110 = section(render.text, "1.1.0");
-  assert.match(v110, /## v1\.1\.0 .* 1 commit$/m, "only the bump is left in the release");
-  assert.match(v110, /chore: 1\.1\.0/);
+  assert.match(v110, /## v1\.1\.0 .* 0 commits$/m, "the report is out, and the landing's own bump was never an entry");
+  assert.doesNotMatch(v110, /chore: 1\.1\.0/, "the bump is the version line, not a bullet");
+  assert.match(v110, /_Only the landing's own version bump: this release carried nothing else\._/, "and the release says so");
   assert.doesNotMatch(v110, /PictureViewer|picture-manager/, "the foreign report is not listed");
   assert.equal(render.dropped, 1, "the render says how many it left out");
 
@@ -182,7 +185,7 @@ test("the renderer leaves a docs commit naming another project out of its releas
   const after = renderRepo({ root: dir, full: true });
   const v120 = section(after.text, "1.2.0");
   assert.match(v120, /delete the retest report copied in from another project/, "the removal is the fix and it is listed");
-  assert.match(v120, /2 commits/);
+  assert.match(v120, /1 commit/);
   assert.equal(after.dropped, 1, "still only the original report was left out");
   rmSync(dir, { recursive: true, force: true });
 });
@@ -205,7 +208,7 @@ test("a forward render renders again a section the file already carries that nam
   const second = renderRepo({ root: dir });
   assert.equal(second.mode, "forward", "the file is still the seed: the repair is not a --full walk");
   const repaired = section(second.text, "1.1.0");
-  assert.match(repaired, /## v1\.1\.0 .* 1 commit$/m);
+  assert.match(repaired, /## v1\.1\.0 .* 0 commits$/m, "the report is out, and the landing's own bump was never an entry");
   assert.doesNotMatch(repaired, /PictureViewer/);
   assert.equal(section(second.text, "1.0.0"), section(first.text, "1.0.0"), "a section that does not name another project is kept byte for byte");
   assert.equal(second.dropped, 1);
