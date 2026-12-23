@@ -19,11 +19,11 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 ## v3.43.117 — 2026-12-23 · 3 commits
 
-[`a35839b`](https://github.com/JLRoper/agent-worktree-gui/commit/a35839b3c9a3a4c2d901eba0f7dc87f732b16896) · [compare v3.43.116...v3.43.117](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.116...v3.43.117)
+[`745c27f`](https://github.com/JLRoper/agent-worktree-gui/commit/745c27f21eef9832e7262b9775aafb5b7633cc94) · [compare v3.43.116...v3.43.117](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.116...v3.43.117)
 
 ### Fixed
 
-- fix(tools): the harness's fixture arm runs twice - the marker carries the cut book (row 1486) ([`fa17fd2`](https://github.com/JLRoper/agent-worktree-gui/commit/fa17fd2a5ad719e91b3cb69d438dfdce02a02917))
+- fix(tools): the harness's fixture arm runs twice - the marker carries the cut book (row 1486) ([`6fb07df`](https://github.com/JLRoper/agent-worktree-gui/commit/6fb07df8b83ad9a920c1637fa5bbb0ae39b2083f))
 
 ### Docs & tests
 
