@@ -381,14 +381,29 @@ function rowWindowSlice({ total = 0, rowH = ROW_WINDOW_ROW_H, bodyTop = 0, band 
 // takes one. A row this table has never measured is answered with the table's MEAN, not its median: the mean is the
 // unbiased answer for a SUM of rows, and a sum is what a spacer is. (The median stays the number the slice's fallback
 // uses, because one wrapped row must not stretch the estimate for every row.)
-function rowWindowHeights(project, keys) {
+//
+// A ROW'S HEIGHT IS A FACT ABOUT THE WIDTH IT WAS MEASURED AT (queue row 1487). A window resize drops the whole book
+// (rowWindowDropHeights), but the board also changes width without one: the assistant rail opens and the table narrows,
+// the column re-fit widens it back, a card above is folded. Measured on the live board at rail width, the Menu table
+// stood 1220 px, narrowed to 1004 while the rail's own boot landed, and widened back to 1220 - and the measure pass that
+// ran at 1004 booked a child row at 40.3 px while it draws 37.47 px at 1220. Nothing dropped that entry when the width
+// came back, and the scroll path never measures, so a mid-pass frame summed a pad from the 1004 height: the +3 px
+// frame row 1486 measured (book 40, row 37), corrected only by the settle pass 140 ms later.
+//
+// So every entry carries the width it was read at, and an entry stamped with another width is no fact at all: the plan
+// answers the table's mean for it, exactly as it does for a row this table has never measured. The entry is kept, so a
+// reader who closes the rail again gets the heights that width already measured, and the next measure pass (whose
+// signature carries the width) overwrites the mounted rows at the new one.
+function rowWindowHeights(project, keys, width = null) {
   const e = rowWindows.get(project);
   const book = e && e.heights instanceof Map ? e.heights : null;
   const mean = e && Number(e.avgH) > 0 ? Number(e.avgH) : rowWindowRowH(project);
+  const at = Number(width) > 0 ? Math.round(Number(width)) : null;
   const out = new Array(keys.length);
   for (let i = 0; i < keys.length; i += 1) {
-    const h = book ? book.get(keys[i]) : undefined;
-    out[i] = Number.isFinite(h) ? Number(h) : mean;
+    const rec = book ? book.get(keys[i]) : undefined;
+    const height = rec && (at === null || Number(rec.w) === at) ? Number(rec.h) : NaN;
+    out[i] = Number.isFinite(height) ? height : mean;
   }
   return out;
 }
@@ -485,7 +500,7 @@ function setRowWindow(project, plan, keys) {
 // `band`: a sweep takes both in one reading before its frame (rowWindowReadNow) and hands them down together, so the
 // plan below reads no layout at all. It is used only with the band it came with - a band that does not carry this
 // table's scrollport means the snapshot was taken for a different box, and half a snapshot is worse than a read.
-function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null) {
+function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null, tableWidth = null) {
   const list = Array.isArray(keys) ? keys : [];
   const drawable = [];
   // ONE PASS FOR THE WHOLE TABLE (queue row 1395). The drawable filter is the page's one answer per row
@@ -506,13 +521,18 @@ function rowWindowPlan(project, keys, band = null, bodyTop = null, bodyH = null)
     if (typeof endChartHeldPass === "function") endChartHeldPass();
   }
   const rowH = rowWindowRowH(project);
+  const tbody = state.tbodyEls.get(project);
+  // THE WIDTH THE BOOK IS READ AT (queue row 1487). A frame hands its own reading down (the same snapshot the band
+  // and the table's top come from); a plan called on its own reads the table's width, which is already the layout it
+  // reads for the tbody's rect below. An entry measured at another width answers the table's mean.
+  const table = tbody && tbody.parentElement ? tbody.parentElement : null;
+  const width = Number(tableWidth) > 0 ? Math.round(Number(tableWidth)) : table ? Math.round(Number(table.clientWidth) || 0) : 0;
   // THE TABLE'S OWN HEIGHTS, and the rows a fold hides among them (queue row 1485). Both are read from the book the
   // measure pass keeps and from the reader's fold book - no rect is read here, so the scroll path still takes no
   // measurement of its own.
-  const heights = rowWindowHeights(project, drawable);
+  const heights = rowWindowHeights(project, drawable, width);
   const foldedHidden = rowWindowFoldHidden(project, drawable);
   if (foldedHidden) for (let i = 0; i < drawable.length; i += 1) if (foldedHidden.has(drawable[i])) heights[i] = 0;
-  const tbody = state.tbodyEls.get(project);
   const port = rowWindowPort(tbody);
   const handed = band && Number.isFinite(Number(band.top)) && Number.isFinite(Number(band.bottom)) && band.port === port ? band : null;
   const windowBand = handed || rowWindowBand(port);
@@ -745,7 +765,11 @@ function rowWindowMeasure(project) {
   for (const tr of tbody.querySelectorAll("tr.row")) {
     const h = tr.getBoundingClientRect().height;
     const key = tr.dataset ? tr.dataset.key : null;
-    if (key) book.set(key, tr.classList.contains("is-fold-hidden") ? 0 : Math.max(0, Number(h) || 0));
+    // The width travels WITH the height (queue row 1487): a reader who opens the rail measures these rows at 1220 px,
+    // closes it and measures them again at 1484, and the plan must know which of the two facts it is reading. A folded
+    // row is recorded at 0 - it draws nothing - and the width is the one this pass read, so a fold at another width
+    // does not smuggle a stale zero back in.
+    if (key) book.set(key, { h: tr.classList.contains("is-fold-hidden") ? 0 : Math.max(0, Number(h) || 0), w: width });
     if (tr.classList.contains("is-fold-hidden")) continue;
     if (Number(h) > 0) heights.push(Number(h));
   }
@@ -847,7 +871,7 @@ function rowWindowHides(project, key) {
 // reader's rank (reorder) owns the visible order, so a scroll only puts the newly reached rows where the list says
 // they belong. Every row that is in both windows keeps its node, and the answer says whether anything on the table
 // moved at all - a scroll inside the overscan's slack costs one comparison per key and no write.
-function applyRowWindow(project, { keys = null, force = false, band = null, bodyTop = null, bodyH = null, fromScroll = false } = {}) {
+function applyRowWindow(project, { keys = null, force = false, band = null, bodyTop = null, bodyH = null, tableW = null, fromScroll = false } = {}) {
   const tbody = state.tbodyEls.get(project);
   if (!tbody || !tbody.isConnected) {
     rowWindowUnwatch(project);
@@ -864,7 +888,7 @@ function applyRowWindow(project, { keys = null, force = false, band = null, body
   // before the `unchanged` return below, because a sweep that decides the window did not move still has to leave the
   // table's ends where the module put them.
   rowWindowSettlePads(project);
-  const plan = rowWindowPlan(project, list, band, bodyTop, bodyH);
+  const plan = rowWindowPlan(project, list, band, bodyTop, bodyH, tableW);
   // No box, no slice (queue row 1438): the table keeps the window it had and the book keeps the order, so the sweep a
   // re-shown pane asks for can cut one. Writing the empty plan here is the blank table the reader reported.
   if (plan.deferred) {
@@ -1046,7 +1070,11 @@ function rowWindowReadNow() {
       bands.set(port, band);
     }
     const rect = typeof tbody.getBoundingClientRect === "function" ? tbody.getBoundingClientRect() : null;
-    read.set(tbody, { band, bodyTop: rect ? Number(rect.top) || 0 : 0, bodyH: rect ? Number(rect.height) || 0 : 0 });
+    // The table's width is part of the same snapshot (queue row 1487): the plan reads the height book at the width the
+    // frame will draw at, so a width change between the event and the frame is visible to the plan without a second
+    // layout read inside it.
+    const table = tbody.parentElement || null;
+    read.set(tbody, { band, bodyTop: rect ? Number(rect.top) || 0 : 0, bodyH: rect ? Number(rect.height) || 0 : 0, tableW: table ? Math.round(Number(table.clientWidth) || 0) : 0 });
   }
   return { gen: rowWindowPaintGen, read };
 }
@@ -1091,7 +1119,7 @@ function scheduleRowWindowSweep({ measure = false, read = false, trigger = "pain
         band = rowWindowBand(port);
         bands.set(port, band);
       }
-      applyRowWindow(project, { band, bodyTop: known ? known.bodyTop : null, bodyH: known ? known.bodyH : null, fromScroll: !measured });
+      applyRowWindow(project, { band, bodyTop: known ? known.bodyTop : null, bodyH: known ? known.bodyH : null, tableW: known ? known.tableW : null, fromScroll: !measured });
       // The rows this frame mounted are measured once, after the burst, so the book converges without a repaint.
       if (!measured) scheduleRowWindowHeightSettle(project);
     }
