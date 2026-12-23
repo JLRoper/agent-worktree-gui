@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turnover retirement: the landing proof, the clock, and the first correction (row 1465)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14171c; color: #d7dce3; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; margin: 44px 0 10px; color: #f2f5f8; border-bottom: 1px solid #2a313b; padding-bottom: 6px; }
+  h3 { font-size: 16px; margin: 26px 0 8px; color: #cfd7e2; }
+  p { margin: 10px 0; }
+  .sub { color: #8e98a6; font-size: 14px; margin: 0 0 4px; }
+  .lede { font-size: 16px; color: #c2cad5; border-left: 3px solid #3f7f5c; padding: 10px 0 10px 14px; margin: 22px 0; background: #171c22; }
+  code, .mono { font-family: "Cascadia Code", ui-monospace, Consolas, monospace; font-size: 13px; }
+  code { background: #1d232b; border: 1px solid #262f3a; border-radius: 4px; padding: 1px 5px; color: #cfe3d6; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #242b34; vertical-align: top; }
+  th { color: #93a0b0; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .k { color: #9fd7b4; }
+  .warn { color: #d9bb8a; }
+  .bad { color: #e0a0a0; }
+  .dim { color: #8e98a6; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0; }
+  .card { background: #181d24; border: 1px solid #262f3a; border-radius: 8px; padding: 12px 14px; }
+  .card .n { font-size: 26px; font-weight: 650; color: #f2f5f8; font-variant-numeric: tabular-nums; }
+  .card .l { color: #93a0b0; font-size: 12.5px; }
+  pre { background: #171c22; border: 1px solid #262f3a; border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; color: #c8d2de; }
+  ul { margin: 8px 0 8px 20px; padding: 0; }
+  li { margin: 5px 0; }
+  .cite { color: #7f8b9b; font-size: 12.5px; }
+  footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid #2a313b; color: #8e98a6; font-size: 13px; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid #3a4250; color: #93a0b0; margin-left: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A turnover name leaves the record only when it has landed</h1>
+  <p class="sub">agent-worktree-gui, panel build 3.43.96, branch <span class="mono">20261222_2208_KEY-741984_turnoverRetire</span></p>
+  <p class="sub">Measured 2026-12-23 03:25 to 03:42 UTC against <span class="mono">config.json</span> sha256[:16] <span class="mono">4fed18031c2baad4</span> and <span class="mono">state/turnover-tips.json</span> sha256[:16] <span class="mono">4c580a638d3684d7</span>. A later board is a new measurement, never an edit to this page.</p>
+
+  <p class="lede"><strong>The answer.</strong> The ref check retires a name on a LANDING PROOF, a CLOSED CLOCK and a DEPENDANTS test, never on the absence of a branch. On this host the first plan retires <strong>173</strong> names, keeps <strong>19</strong>, and offers <strong>14</strong> - and every one of the 19 is printed by name with what proved it. The first correction is a dry-run tool with a backup, an audit file and a read-back; the second run with the plan named retired exactly the 173 on a copy of the state, and a fresh plan afterwards retires nothing.</p>
+
+  <div class="grid">
+    <div class="card"><div class="n k">173</div><div class="l">to retire: a merged pull request at the recorded tip</div></div>
+    <div class="card"><div class="n warn">19</div><div class="l">kept: 12 proved by main's history, 2 by content, 5 with no proof</div></div>
+    <div class="card"><div class="n">14</div><div class="l">offered: names that resolve in git now</div></div>
+    <div class="card"><div class="n dim">0</div><div class="l">past the 30-day window on the day this was run</div></div>
+  </div>
+
+  <h2>1. The measurement, and the one number that differs from the brief</h2>
+  <p>The row's brief expected three classes: <strong>13 live, 19 kept, 173 to retire</strong>. The dry run printed <strong>14 live, 19 kept, 173 to retire</strong>. Two of the three match exactly; the extra live name is the turnover tree this work is happening in, cut at 22:08 EST (03:08Z) tonight, after the two analyses were written. A second tree, <span class="mono">20261222_2244_KEY-741984_thoughtCentre</span>, was cut while this page was being written and reads live on a run made minutes later. Nothing in the rule was adjusted to reach either figure: a name that resolves is offered, and the board cuts turnover trees all day.</p>
+  <table>
+    <thead><tr><th>Class</th><th class="num">Count</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Live (offered)</td><td class="num">14</td><td>a ref answers the name now (13 at the brief's reading plus this tree's own branch)</td></tr>
+      <tr><td>To retire - pull request at the tip</td><td class="num">173</td><td>a MERGED pull request whose head sha is the recorded tip: the release stamp's own fact</td></tr>
+      <tr><td class="warn">Kept - tip on main</td><td class="num">12</td><td>proved landed, but no release stamp and no first-absence yet, so nothing dates the window</td></tr>
+      <tr><td class="warn">Kept - content on main</td><td class="num">2</td><td>the files its tip touched are byte-identical on main: a rewrite whose bytes landed</td></tr>
+      <tr><td class="warn">Kept - no landing record</td><td class="num">5</td><td>a merged pull request under the name at another sha, and no other proof: kept, printed, never auto-retired</td></tr>
+    </tbody>
+  </table>
+  <p>The two reports this design came from described the 19 as unprovable: "the merge-base is not an answer here (this repository squashes, so a landed sha is not an ancestor)". That is true of the squash path and not of the whole record. Measured here with <span class="mono">git merge-base --is-ancestor</span> and a content diff, 12 of the 19 have their recorded tip in main's history and 2 more have every touched file identical on main. The tiers were implemented as the brief specifies, so those 14 are proved - and still KEPT today, because the first-absence clock they need has not started. The next check starts it; they retire 30 days after it. The 5 that remain are the true in-doubt class, including #1356, whose recorded tip <span class="mono">e66998fd</span> is not the merged head <span class="mono">52e868d5</span>.</p>
+  <p class="cite">Evidence: audit JSON written by the dry run (path in section 4), the plan's per-name <span class="mono">proof</span> and <span class="mono">kept.cls</span> fields; <span class="mono">lib/turnover-retire.js:122</span> for the classification; <span class="mono">lib/turnover-proofs.js:94</span> for the two git tiers.</p>
+
+  <h2>2. The rule</h2>
+  <p>One pure module, <span class="mono">lib/turnover-retire.js</span>, plans; the ref check calls it; <span class="mono">setProjectTurnover</span> is still the only writer. Nothing else in the panel decides that a name should go.</p>
+  <table>
+    <thead><tr><th>Gate</th><th>Rule</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Landing proof (one of three)</td><td>a MERGED pull request whose head sha is the recorded tip; or the recorded tip an ancestor of main; or every file the tip touched byte-identical on main. The tip decides, never the name alone.</td><td class="cite mono">lib/turnover-retire.js:47, :170</td></tr>
+      <tr><td>Nothing hangs under it</td><td>no child tree names it as its parent (parents.json, branch-parents.json), and no board row stands on it</td><td class="cite mono">lib/turnover-retire.js:277; server.js:3620</td></tr>
+      <tr><td>Clock</td><td><span class="mono">releasedAt</span> when the entry has a release stamp; else <span class="mono">absentSince</span> from the tips book; neither means no clock and no retirement</td><td class="cite mono">lib/turnover-retire.js:94</td></tr>
+      <tr><td>Window</td><td>30 days from the clock. Inside it the name WAITS and is printed with <span class="mono">eligibleAt</span>.</td><td class="cite mono">lib/turnover-retire.js:43, :216</td></tr>
+      <tr><td>A name that resolves</td><td>offered, never planned: a re-cut under a released name wins over every stamp</td><td class="cite mono">lib/turnover-retire.js:160</td></tr>
+    </tbody>
+  </table>
+  <p><strong>The clock is a file.</strong> <span class="mono">absentSince</span> is written into <span class="mono">state/turnover-tips.json</span> by <span class="mono">TurnoverTips.noteAbsence</span> (<span class="mono">lib/turnover-tips.js:160</span>): once, on the first check that sees the name gone; never moved by a later check; removed when the name resolves. This panel restarted four times inside one hour during the analysis, so a clock in memory or in a snapshot stamp is a clock that resets on every boot.</p>
+
+  <h2>3. The two defects, and what was done to each</h2>
+  <h3>(a) The release stamp was computed and dropped: 0 of 523 entries carried one</h3>
+  <p>The pure rule stamps 173 of this project's 192 absent names when handed the same <span class="mono">gh pr list</span> output the panel reads - verified here by running it: <span class="mono">releaseStamps({absent, prs})</span> answered <span class="mono">stamps 173 skipped 19</span>. The live record carried zero, and two silences made that invisible:</p>
+  <ul>
+    <li><strong>An empty index read as an answer.</strong> <span class="mono">prIndex</span> answers an empty list for three different states - no host mapping, a host held in backoff, and a read that failed and was swallowed (<span class="mono">lib/project.js:388-395</span>). <span class="mono">mergedPrRecordsFor</span> turned that into <span class="mono">ok: true, prs: []</span>, which is indistinguishable from "nothing merged". The 02:18 GitHub 502s put the host in backoff and its empty answer was memoised for the cache window. <strong>Fixed:</strong> an empty list is now reported as no answer, with the three causes named (<span class="mono">server.js:3597</span>), so a held-back or unmapped host stamps nothing AND says so.</li>
+    <li><strong>The reason was computed and thrown away.</strong> <span class="mono">notStamped</span> was built and only returned, never logged. <strong>Fixed:</strong> one line per transition - <span class="mono">"19 absent names earned no release stamp - no merged pull request names &lt;name&gt; at its recorded tip &lt;sha&gt;"</span> (<span class="mono">server.js:3827</span>).</li>
+  </ul>
+  <p class="cite">What is not proven: which of the three causes silenced the 02:32 pass. Its log segment is gone. What is proven is that the code path could not tell them apart, and the rule works when the index answers - 173 stamps from the same input.</p>
+
+  <h3>(b) The recorded tip is not always the merged head: 19 names</h3>
+  <p>Example: #1356 merged head <span class="mono">52e868d5</span> against a recorded tip <span class="mono">e66998fd</span>, the same subject two minutes apart - a rewrite. The tip guard in <span class="mono">lib/turnover-release.js:65-72</span> is right to refuse the stamp, and a name-only match would cite the wrong landing. <strong>The retirement rule keeps them.</strong> With the three tiers measured, those 19 split 12 / 2 / 5 as in section 1: twelve are proved by main's history and two by content, and all fourteen are printed as proof-held-but-undated; the five with no proof at all are printed as in doubt. None of the 19 is retired by this change today, and none is retired on the first correction's apply either - the plan's list is the 173 stamped names only.</p>
+
+  <h2>4. The first correction: a dry run, a backup, an audit, a read-back</h2>
+  <p><span class="mono">tools/turnover-retire.mjs</span> is dry-run by default. It reads the panel's config, the store, the tips book, the two parent books and the project checkouts; it prints one row per class and writes one audit JSON that also holds the list as it was read, so it doubles as the backup the row asks for.</p>
+  <pre>node tools/turnover-retire.mjs --project agent-worktree-gui --config &lt;copy&gt;/config.json --state &lt;copy&gt;/state --limit 4</pre>
+  <pre>agent-worktree-gui: 206 named, 14 resolve now
+  pull requests    400 read
+  stamps earned    173, 19 absent name(s) earned none
+  proofs read      41
+  LIVE (offered)   14
+  KEPT             19 (5 with no landing record, 14 proved but undated, 0 held by a tree)
+  TO RETIRE        173 (0 past the window now, 173 waiting on it)
+  ...
+  audit + backup   .../backups/turnover-retire.20261222-2231.json
+  wrote            nothing (a dry run; --apply --plan &lt;that file&gt; retires exactly its names)</pre>
+  <p><strong>The second run, with the plan named, against a copy of the config and state.</strong> The projects' paths still resolve to the real checkouts, so the copy measures the fleet without touching a live file - the migration A's report describes. It retired exactly the 173 the audit lists, behind a sha-verified backup from the panel's own module (<span class="mono">lib/state-backup.js backupFile</span>), and read the file back:</p>
+  <pre>agent-worktree-gui: retired 173; the file now carries 33 entries (read back)
+TOTAL: retired 173 name(s)
+  read back        357 turnover name(s) in 25 project(s)
+  backup           .../backups/config.json.20261223-0332
+  audit            .../backups/turnover-retire-applied.20261222-2232.json</pre>
+  <p><strong>Checked independently, from the files:</strong> the copy's project row went from 206 entries to 33; of the 173 names in the plan, 0 remain; all 19 kept names remain; a fresh dry run of the same project afterwards answers <span class="mono">TO RETIRE 0</span>. A second <span class="mono">--apply</span> of the same audit is REFUSED - the stored list moved (206 planned, 33 stored) - which is the guard working: a plan is applied to the list it was made from or not at all.</p>
+  <p class="cite">The live board was NOT written to. Every write above landed in a copy under the run's scratch folder; the live <span class="mono">config.json</span> still carries its 206 entries. The audit names the exact command to repeat on live when the reader decides to sweep.</p>
+
+  <h3>The fleet, same tool, every project that names a turnover branch</h3>
+  <pre>TOTAL: 524 names in 19 project(s)
+  live             164
+  kept             129 (8 no landing record, 121 no clock, 0 held by a tree)
+  to retire        231 (0 past the window, 231 waiting on it)</pre>
+  <p>The brief's board-wide figure was 523 across 19 projects; the extra name is the same tree cut tonight. The 121 "no clock" names across the other projects are the ones the first-absence clock will date on the checks that follow - the tool prints them rather than retiring them, because a record it cannot date is not one it may drop.</p>
+
+  <h2>5. The write, and the guard that keeps a reader's save</h2>
+  <p>One write carries a rename, a release stamp and a retirement, and a pass that does none of the three writes nothing (<span class="mono">server.js:3756-3802</span>). It goes through <span class="mono">setProjectTurnover</span> with an <span class="mono">expect</span> guard (<span class="mono">server.js:3308, :3346</span>): the caller hands the signature of the list it planned from (<span class="mono">lib/project-turnover.js turnoverListSignature</span>), and a file whose list no longer matches is refused with both lengths and the first name that moved, so a save that lands mid-pass stands and the next pass plans again. A retired name leaves one panel log line and one assistant journal line, and only after the write answered ok (<span class="mono">server.js:3810</span>). Nothing here deletes a branch, touches a worktree or changes what a landing records.</p>
+
+  <h2>6. What the reader sees</h2>
+  <p>The chip's label carries both counts and the age of the answer, and marks a stamp older than twice the check clock:</p>
+  <pre>turnover: 13 branches, 192 gone · checked 19m ago · stale</pre>
+  <p><span class="mono">public/board-scaffold.js:899</span> draws the two counts (the gone count is <span class="mono">turnoverAbsent</span> on the same record, drawn even at 0); <span class="mono">:920</span> reads <span class="mono">turnoverCheckedAt</span> and <span class="mono">turnoverStaleAfterMs</span> from the wire and decides the mark. The clock is the PROJECT PASS the check runs on (<span class="mono">config.slowSeconds</span>, carried as twice that), not the 30-second guard inside it: a mark at twice 30 seconds would be lit on every project between two passes and would say nothing. The wire fields are stamped in <span class="mono">withTurnoverRefs</span> (<span class="mono">server.js:6972-6985</span>); the style is <span class="mono">public/board-table.css</span> <span class="mono">button.btn-turnover.is-stale</span>. This is the defect the row's screenshot showed: 51 dead containers drawn off a 19-minute-old stamp as if it were today's.</p>
+
+  <h2>7. The test - and it is the point</h2>
+  <p><span class="mono">test/turnover-retire.test.js</span>, nine tests, all passing (21.0 s):</p>
+  <table>
+    <thead><tr><th>Test</th><th>What it pins</th></tr></thead>
+    <tbody>
+      <tr><td>a name is retired only with a landing proof, a closed clock and nothing hanging under it</td><td>every class at once: retired, waiting, held, no-clock, in-doubt, offered</td></tr>
+      <tr><td>the clock is the release stamp when there is one and the first absence when there is not</td><td>a recorded tip's <span class="mono">at</span> is NOT a clock</td></tr>
+      <tr><td>no proof means no retirement, at any age and with no dependants</td><td>ten years absent and unlanded is still kept</td></tr>
+      <tr><td>over a real repository the proofs retire the landed names and keep the lost one</td><td>fixture repo: local merge, rewrite, unlanded tip, a child tree; the panel's own reads</td></tr>
+      <tr><td>... and the view never offers a name that resolves nowhere</td><td>the PROPERTY, over the whole list after the plan's write</td></tr>
+      <tr><td>absentSince is written once, survives a restart, and is cleared by the name coming back</td><td>the clock is a file</td></tr>
+      <tr><td>the chip carries both counts and marks a stamp older than twice the check clock</td><td>the case that would have caught the 51; fresh, stale and no-stamp</td></tr>
+      <tr><td>a booted panel retires a stamped name past its window and keeps the live one</td><td>the WIRING: a real panel boot, the stored file read back, the retired name gone and the live one kept</td></tr>
+      <tr><td>a second plan at the same instant retires nothing</td><td>idempotence at the rule</td></tr>
+    </tbody>
+  </table>
+  <p>Gates run, and what they answered: <span class="mono">node --test</span> over the twelve turnover/board-cleanup suites touched here - <strong>116 tests, 0 failed</strong>; <span class="mono">npm run verify:row-chips</span> - <strong>178 checks, 0 failed</strong>; <span class="mono">test/turnover-ref.test.js</span> alone - 18 tests, 0 failed, including its booted-panel read. <span class="mono">npm run test:changed</span> was asked to list its plan and refused itself: 269 files, 30 to 52 minutes, past the 20-minute ceiling a cancelled run answers nothing at. It was not run, and <span class="mono">test:full</span> was not run: this is not a turnover landing.</p>
+
+  <h2>8. What this change does not do, and what is left</h2>
+  <ul>
+    <li>It does not delete a branch, remove a worktree, or change what a landing records.</li>
+    <li>It does not retire the 19, or any name without a proof, and it does not retire a name whose clock has not closed - except through the named plan, deliberately.</li>
+    <li>It does not apply anything to the live board. The apply ran against a copy; the live list is unchanged.</li>
+    <li>Queue rows are not consulted as containers for the dependants test. The two parent books and the board's own rows are; a queue row hangs under a tree, and the tree's record names the container.</li>
+    <li>The 14 proved-but-undated names retire 30 days after the first check writes their <span class="mono">absentSince</span>. If the reader wants them gone sooner, the dry run prints them and the plan can name them - that is the same named-decision path as the 173.</li>
+    <li><span class="mono">prCacheSeconds</span> still memoises an empty pull-request answer for its window. The check now reports that answer as a failure and retries on the next pass, but a shorter cache for the empty case would make the first stamp land sooner; that is a separate, smaller change.</li>
+  </ul>
+
+  <footer>
+    Frozen against the numbers above: config.json sha256[:16] <span class="mono">4fed18031c2baad4</span>, tips book <span class="mono">4c580a638d3684d7</span>, panel build 3.43.96, 2026-12-23 03:25-03:42 UTC. Every count in this page came from a command whose output is quoted or from the audit JSON it wrote; every claim about the code names the file and line the claim lives at.
+  </footer>
+</main>
+</body>
+</html>

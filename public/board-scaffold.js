@@ -901,9 +901,31 @@ function turnoverKindShort(name) {
   if (kind === "local-turnover") return "local turnover";
   const entries = turnoverEntries(name);
   const absent = turnoverAbsentList(name);
-  if (!entries.length) return absent.length ? "absent" : turnoverReleasedList(name).length ? "released" : "none";
-  if (entries.length === 1) return entries[0].branch;
-  return `${entries.length} branches`;
+  // BOTH COUNTS, AND THE GONE ONE IS NEVER HIDDEN (queue row 1465). The label used to print the offered count alone, and
+  // that number was read as a statement about the record: "59 branches" was drawn while 192 names behind it resolved
+  // nowhere. The gone count is `turnoverAbsent` on this same record, and it is drawn even at 0 so the reader can see the
+  // number that used to be invisible. Released names are not counted here - they landed, and the bar says so in its own
+  // count; "gone" means gone with no landing record.
+  const gone = absent.length;
+  if (!entries.length) return gone ? `0 branches, ${gone} gone` : turnoverReleasedList(name).length ? `0 branches, 0 gone, ${turnoverReleasedList(name).length} released` : "none";
+  if (entries.length === 1) return `${entries[0].branch}, ${gone} gone`;
+  return `${entries.length} branches, ${gone} gone`;
+}
+
+// HOW OLD THE ANSWER IS, AND WHETHER IT IS TOO OLD TO READ AS TODAY'S (queue row 1465). `turnoverCheckedAt` is the
+// stamp's instant on the wire and `turnoverStaleAfterMs` is twice the clock the check actually runs on - the project
+// pass, carried with the record because the page cannot know the panel's cadence. A stamp older than that is MARKED, not
+// hidden: the count stays on the label and the mark says how much of it to trust. That is the defect the row exists for
+// - a chip drew 51 dead containers off a 19-minute-old stamp, and nothing on it said so.
+function turnoverChecked(name) {
+  const p = state.projects.get(name);
+  const at = String(p?.turnoverCheckedAt || "").trim();
+  if (!at) return { at: "", age: "", stale: false, after: 0 };
+  const age = wtWorktreeCount && typeof wtWorktreeCount.agoText === "function" ? wtWorktreeCount.agoText(at) : "";
+  const after = Number(p?.turnoverStaleAfterMs);
+  const t = Date.parse(at);
+  const stale = Number.isFinite(after) && after > 0 && Number.isFinite(t) ? Date.now() - t > after : false;
+  return { at, age, stale, after: Number.isFinite(after) ? after : 0 };
 }
 
 // WHAT A CUT FOR THIS PROJECT ACTUALLY STARTS FROM, said from the stored base (baseRefKind) rather than from whether
@@ -991,7 +1013,8 @@ function turnoverChipSig(name) {
   const entries = turnoverEntries(name).map((e) => `${e.branch}=${e.key}`).join(",");
   const absent = turnoverAbsentList(name).map((e) => `${e.branch}=${e.sha}`).join(",");
   const released = turnoverReleasedList(name).map((e) => `${e.branch}=${e.releasedPr}`).join(",");
-  return `${entries}|${absent}|${released}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}`;
+  const checked = turnoverChecked(name);
+  return `${entries}|${absent}|${released}|${turnoverKindFor(name)}|${turnoverKindLabel(turnoverKindFor(name))}|${turnoverBarOpen(name) ? "1" : "0"}|${checked.at}|${checked.stale ? "stale" : "fresh"}`;
 }
 
 function turnoverChipHtml(name) {
@@ -999,14 +1022,23 @@ function turnoverChipHtml(name) {
   const absent = turnoverAbsentList(name);
   const kind = turnoverKindFor(name);
   const open = turnoverBarOpen(name);
+  // THE AGE IS ON THE CHIP (queue row 1465): the short label carries both counts, and the checked age rides beside it so
+  // a reader can see how much of the answer is history. Past twice the check clock the chip is MARKED stale, because a
+  // stamp inherited across a restart is exactly what drew 51 dead containers as today's.
+  const checked = turnoverChecked(name);
+  const ageSay = checked.age ? ` · checked ${checked.age} ago` : "";
+  const staleSay = checked.stale ? " · stale" : "";
   // The chip's tooltip is the SAME kind-drawn sentence the bar prints, so the two surfaces cannot disagree about
   // where a cut starts; it used to assert the branch was the start whenever one was named, whatever kind was stored.
   // The LISTING comes first: one line per branch with the key it serves, and one line per ABSENT branch with the tip
   // it carried and why it is not offered (queue row 1217), so the chip answers "which branches, for which initiatives,
   // and what happened to the one that is gone" without opening anything.
-  const title = `${turnoverListing(name)}\n\n${turnoverKindSentence(name)} Click to change the base, the branches or the policy.`;
-  const label = `turnover: ${turnoverKindShort(name)}${entries.length > 1 ? ` - ${entries.map((e) => (e.key ? e.key : "no key")).join(", ")}` : ""}`;
-  return `<button type="button" class="btn-turnover${entries.length || kind === "local-turnover" ? " has-turnover" : ""}${open ? " is-open" : ""}" data-turnover-chip="${esc(name)}" data-turnover-project="${esc(name)}" data-turnover-sig="${esc(turnoverChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(title)}">turnover: ${esc(turnoverKindShort(name))}</button>`;
+  const ageLine = checked.at
+    ? `\n\nThe ref check that drew this answer ran ${checked.age ? `${checked.age} ago` : "at an unknown time"}${checked.stale ? ", which is older than twice the check clock - the counts above may have moved since" : ""}.`
+    : "";
+  const title = `${turnoverListing(name)}\n\n${turnoverKindSentence(name)}${ageLine} Click to change the base, the branches or the policy.`;
+  const label = `turnover: ${turnoverKindShort(name)}${ageSay}${staleSay}${entries.length > 1 ? ` - ${entries.map((e) => (e.key ? e.key : "no key")).join(", ")}` : ""}`;
+  return `<button type="button" class="btn-turnover${entries.length || kind === "local-turnover" ? " has-turnover" : ""}${checked.stale ? " is-stale" : ""}${open ? " is-open" : ""}" data-turnover-chip="${esc(name)}" data-turnover-project="${esc(name)}" data-turnover-sig="${esc(turnoverChipSig(name))}" aria-expanded="${open ? "true" : "false"}" aria-label="${esc(label)}" title="${esc(title)}">turnover: ${esc(turnoverKindShort(name))}${esc(ageSay)}${esc(staleSay)}</button>`;
 }
 
 // Repaint the chip in place when the branches or the open state moved - the same rule refreshRulesChip applies, on the
