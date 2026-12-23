@@ -30,10 +30,16 @@
 //      indent) is written in em so it scales with the text at both ends of the zoom's clamp.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
+import test, { after } from "node:test";
 import vm from "node:vm";
 import { readStyleSheets } from "./style-sheets.js";
-import { consoleSource, post, startPanel } from "../tools/panel-testkit.mjs";
+import { boot, consoleSource, post, stopBootedPanels } from "../tools/panel-testkit.mjs";
+
+// One file-level hook, registered once and never per test: boot()'s registry, swept after the last test. The route
+// test below used to call startPanel() directly inside a try/finally, which is the shape tools/panel-boot-audit.mjs
+// counts as a gap and docs/reports/panel-boot-net-2026-11-28.html says why: a finally is only reached if the throw is
+// INSIDE the try, so one line added between the boot and the try strands the child, while boot() unrefs it.
+after(stopBootedPanels);
 
 // The page's module: a classic script over `window`. Loaded the way public/index.html loads it (after the frame).
 globalThis.window = globalThis;
@@ -435,10 +441,11 @@ test("the applier writes no property at the default, writes 24px at 24, and the 
 
 test("the thought margin route stores the number and refuses anything outside 0 to 60 by name", async () => {
   // A stored value is read back at boot, which is the half a page reload needs: the applier paints from the payload.
-  const panel = await startPanel({ config: { conThoughtSide: 33 } });
+  // `published` is that payload - the name is not `boot`, which is the kit's panel starter this test calls first.
+  const panel = await boot({ config: { conThoughtSide: 33 } });
   try {
-    const boot = await (await fetch(`${panel.base}/api/config`)).json();
-    assert.equal(boot.conThoughtSide, 33, "config.json's number is what the boot publishes");
+    const published = await (await fetch(`${panel.base}/api/config`)).json();
+    assert.equal(published.conThoughtSide, 33, "config.json's number is what the boot publishes");
     const saved = await post(panel.base, "/api/settings/con-thought-side", { body: { px: 24 } });
     assert.equal(saved.status, 200, saved.text);
     assert.equal(saved.json.px, 24);
