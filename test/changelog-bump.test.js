@@ -91,6 +91,14 @@ test("the predicate reads the subject the landing tool writes, for its own versi
   }
   assert.equal(landingBumpCommit({ subject: BUMP("1.2.3") }, "1.2.3").why, "the landing's own version bump, which is the version line itself");
   assert.equal(landingBumpCommit({ subject: "chore: tidy the boilerplate" }, "1.2.3"), null);
+  // The files decide: the tool commits package.json and stops, so a bump-shaped subject carrying anything else is a
+  // commit with work folded into it and stays an entry (19 of this history's 862 bumps are that shape).
+  const bumpOnly = { subject: BUMP("1.2.3"), files: [{ status: "M", path: "package.json" }] };
+  const withCode = { subject: BUMP("1.2.3"), files: [{ status: "M", path: "package.json" }, { status: "M", path: "lib/tree-liveness.js" }] };
+  const withReport = { subject: BUMP("1.2.3"), files: [{ status: "M", path: "package.json" }, { status: "A", path: "docs/reports/x.html" }] };
+  assert.ok(landingBumpCommit(bumpOnly, "1.2.3"), "package.json alone is the bump");
+  assert.equal(landingBumpCommit(withCode, "1.2.3"), null, "a code file folded into the bump keeps it listed");
+  assert.equal(landingBumpCommit(withReport, "1.2.3"), null, "a report folded into the bump keeps it listed");
 });
 
 test("a bump-only release keeps its version line, lists no entries and says why", () => {
@@ -164,6 +172,29 @@ test("a bump naming another version is a listed entry, because it is not this re
     assert.doesNotMatch(v102, /chore: 1\.0\.2 - the version this landing carries/, "this release's own bump is not");
     assert.equal(render.bumped, 1, "only the release's own bump was left out");
     assert.match(section(render.text, "1.0.1"), /fix: the defect the first capability had/, "the release before it is untouched");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a bump-shaped commit that carries work stays listed, so nothing this release ships disappears", () => {
+  const dir = sandbox();
+  try {
+    setVersion(dir, "1.0.0");
+    commitAll(dir, "feat: the first capability");
+    // The shape 2.26.4 has: the bump commit also carries the fix and its test. Dropping it by its subject would
+    // hide the fix from the release, so the bump is the commit that changes package.json and nothing else.
+    setVersion(dir, "1.0.1");
+    file(dir, "liveness.js", "the fix the bump commit also carries\n");
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-q", "-m", BUMP("1.0.1")]);
+    assert.deepEqual(git(dir, ["show", "--name-only", "--format=", "HEAD"]).split("\n").filter(Boolean).sort(), ["liveness.js", "package.json"]);
+
+    const render = renderRepo({ root: dir, full: true });
+    const v101 = section(render.text, "1.0.1");
+    assert.match(v101, /the version this landing carries/, "the commit is listed, because it shipped a file");
+    assert.match(v101, /1 commit/);
+    assert.equal(render.bumped, 0, "nothing was dropped from this release");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
