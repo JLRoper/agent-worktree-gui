@@ -74,7 +74,7 @@ import { attachMeaning, filedOwnerPath, isInsidePath, jobTreePath, projectForTre
 import { mergeLabel, mergePrompt } from "./lib/merge-prompt.js";
 import { verifyLabel, verifyPrompt } from "./lib/verify-prompt.js";
 import { answerDeletes, answerLine, answeredChecks } from "./lib/verify-landed.js";
-import { deleteWorktreeRow } from "./lib/worktree-remove.js";
+import { deleteWorktreeRow, discardHalfCutTree } from "./lib/worktree-remove.js";
 import { ReleaseRequests, agentCleanupFrom, releaseWorktree, releasesEnabled } from "./lib/worktrees.js";
 import { INITIATIVE_TIER_INFO, initiativeTierFrom } from "./lib/initiative-permissions.js";
 import { INITIATIVE_ORDER_INFO, initiativeOrderModeFrom } from "./lib/initiative-view-order.js";
@@ -3474,6 +3474,13 @@ const removalLedgerFile = path.join(config.stateDir, "worktree-removals.json");
 // Every removal this panel makes passes the ledger, so a tree that fails on a click, a cleanup or a check agent's
 // answer is retried at the next boot without any caller having to remember to record it.
 const removeTreeWithLedger = (args = {}) => deleteWorktreeRow({ ...args, leftoversFile: removalLedgerFile });
+
+// A CUT THAT DIED AT ITS CEILING CLEANS UP AFTER ITSELF (queue row 1468). Injected into the job engine for the same
+// reason `jobs.naming` below is: lib/jobs.js cannot import the remover, because lib/worktree-remove.js reads
+// lib/jobs.js for `isLiveJobStatus`, and the same ledger has to accompany a cleanup that cannot finish so the boot
+// sweep (above) tries it again. The child cut imports the same act directly (lib/child-worktree.js) - one function,
+// three cut sites, so a starved cut leaves nothing wherever it was cut from.
+jobs.discardHalfCut = (args = {}) => discardHalfCutTree({ ...args, leftoversFile: removalLedgerFile, onLog: args.onLog || log });
 
 /**
  * The boot sweep: trees a failed removal left standing are tried again, through the remover and therefore through
@@ -8937,6 +8944,8 @@ const server = createServer(async (req, res) => {
           // A research tree may stand beside main: it never merges, so it has no roll-up to arrive at. An
           // implementation asked for with main has already been re-pointed at its container above.
           allowMainParent: plan.kind === "research",
+          // The cut's own log, so a half-cut tree's cleanup says what it took back (lib/child-worktree.js).
+          onLog: log,
         });
         if (!out.ok) throw new Error(out.error);
         // The two records a parent is read from, and the naming ledger's one line. Nothing here may fail the cut: the
@@ -9052,7 +9061,17 @@ const server = createServer(async (req, res) => {
         mainBranch: project.mainBranch || null,
         key: String(body.key || named.key || "").trim(),
       });
-      if (!made.ok) return sendJson(res, 409, { ok: false, error: `refused: ${made.error || "the container could not be started"}`, branch });
+      if (!made.ok) {
+        // A CUT THAT DIED AT ITS CEILING IS NOT A REFUSAL (queue row 1468). Nothing was denied: the box stopped
+        // scheduling, the checkout gave up inside its stated share of the cut's 90 s, and the sentence already names
+        // the phase, the number and what was cleaned up. It answers 500 with that sentence unadorned; a policy refusal
+        // (a campaign another project owns, a landed container) keeps the 409 and the `refused:` prefix it always had.
+        if (made.phase) {
+          log(`turnover: ${project.name} ${branch} died in the ${made.phase} - ${made.error}`);
+          return sendJson(res, 500, { ok: false, failed: true, phase: made.phase, error: made.error, cleanup: made.cleanup || null, branch });
+        }
+        return sendJson(res, 409, { ok: false, error: `refused: ${made.error || "the container could not be started"}`, branch });
+      }
       if (!made.checkout && made.path) await scheduler.adoptWorktree(project.name, made.path).catch(() => false);
       log(
         `turnover: ${project.name} started ${made.branch}${made.checkout ? " (the checkout stands on it)" : ` at ${made.path}${made.reused ? " (reused)" : ""}`} - local only, nothing pushed`,
