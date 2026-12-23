@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A pin must fail the build, not record a repair - 3.43.107, row 1474</title>
+<style>
+  :root {
+    --bg:#0b0e13; --card:#121722; --line:#1e2735; --ink:#cfd8e3; --ink2:#93a1b3; --dim:#6b7889;
+    --accent:#b07cff; --good:#6fd39a; --bad:#ff8f8a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:40px 28px 90px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:18px; margin:38px 0 6px; }
+  h3 { font-size:13px; margin:22px 0 6px; color:var(--ink2); text-transform:uppercase; letter-spacing:.08em; }
+  p { margin:8px 0; }
+  p.lede { color:var(--ink2); font-size:15px; }
+  .kicker { font:11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+  code { font-family:var(--mono); font-size:12.5px; background:#182031; padding:1px 5px; border-radius:4px; color:#d7e2f0; }
+  pre { background:#0e131d; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; }
+  pre code { background:none; padding:0; font-size:12px; line-height:1.55; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--ink2); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  .good { color:var(--good); } .bad { color:var(--bad); } .dim { color:var(--dim); }
+  ul { margin:8px 0 8px 18px; padding:0; } li { margin:4px 0; }
+  .small { font-size:12.5px; color:var(--ink2); }
+  .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 9px; font:11px var(--mono); color:var(--ink2); }
+  .pill.g { border-color:#2c5c3f; color:var(--good); } .pill.r { border-color:#5c2c2c; color:var(--bad); }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">agent-worktree-gui 3.43.107 &middot; version anchors &middot; queue row 1474</p>
+  <h1>A pin must fail the build, not record a repair</h1>
+  <p class="lede">A pin in <code>tools/version-tags-pins.json</code> used to mean one thing only: "the gate found this,
+  and it is not the worker's fault". It could also mean "the gate found this, somebody should write a tag, and this run
+  may not" - an unfixed defect dressed as a decision, printed with a repair command and never counted against the exit
+  code. That is how eight release tags naming commits <code>main</code> never carried sat in this history until a
+  changelog render was refused for them. Every entry now says which of exactly two things it is: <b>allowed</b> (a fact
+  about this history nobody can repair, with a written reason) or <b>repair</b> (an unfixed defect, which FAILS the
+  gate and names its tag, its commit and its command). A pin whose tag now resolves on <code>main</code> fails as
+  stale. The check is wired into the landing path, so a landing cannot walk past an off-main tag or a repair
+  instruction again.</p>
+
+  <p class="small">Measured on the tree that lands as <b>3.43.107</b> (head <code>98da7e4d</code> plus this row's
+  commits), against <code>origin/main</code> at <code>98da7e4d</code>, 1362 version bumps and 1498 tags. This page is
+  frozen at that reading: a later main is a new report.</p>
+
+  <h2>1. The defect, in the file it lived in</h2>
+  <p>The version-1 file held twelve pins. Three of them carried a repair command and a sentence that said the anchor
+  was still broken:</p>
+<pre><code>{
+  "kind": "missing",
+  "version": "1.82.2",
+  "sha": "87291111c8681382818b066fd2c8cc99693e519e",
+  "reason": "main first declared 1.82.2 at 87291111c8 ... Real: a released number with no anchor at all. Waiting on a tag write.",
+  "repair": "git tag -a v1.82.2 87291111c8 -m \"v1.82.2\" &amp;&amp; git push origin v1.82.2"
+}</code></pre>
+  <p>The gate computed that finding, matched the pin, printed it under a heading that said <code>pinned</code>, printed
+  the repair line, and did not add it to the count that decides the exit code. In version 1 the match arm was
+  <code>pinned.push({ ...f, reason: pin.reason, repair: pin.repair })</code> and the failure count was
+  <code>live.length + stale.length</code>; <code>repair</code> was a string carried for display. The run before this
+  row reported "FAIL - 11 failures ... 7 pinned by name and not counted here", and those seven included the three
+  entries whose own text said the tag had never been written.</p>
+  <p>The same shape was true of the off-main pins: six of them described tags <code>main</code> never carried and a
+  branch still held, and five of those branches had since been cut away, so those pins named nothing at all and were
+  being reported as <code>stale-pin</code> on every run while still sitting in the file.</p>
+
+  <h2>2. What changed</h2>
+  <table>
+    <tr><th>change</th><th>where</th><th>what it means</th></tr>
+    <tr>
+      <td>the pin file says its schema and every entry says its class</td>
+      <td><code>tools/version-tags-pins.json</code> (<code>"version": 2</code>), <code>tools/verify-version-tags.mjs:312</code></td>
+      <td><code>class: allowed</code> or <code>class: repair</code>, and nowhere to hide: an entry with no class is exit 2, so the file cannot leave "is this a defect" to the reader.</td>
+    </tr>
+    <tr>
+      <td>a repair instruction fails the gate</td>
+      <td><code>tools/verify-version-tags.mjs:439</code> (applyPins), <code>:452</code> (the refused split)</td>
+      <td>It is no longer a pin that passes. It is a failure that names the tag, the commit it points at and the command that ends it, and the exit code is 1 until that command runs.</td>
+    </tr>
+    <tr>
+      <td>an allowed entry that reads as an instruction is refused</td>
+      <td><code>tools/verify-version-tags.mjs:318</code> (<code>REPAIR_LANGUAGE</code>), <code>:322</code> (the "no tag write owed" excuse)</td>
+      <td>"Waiting on a tag write", a <code>git tag</code> command or "needs a tag write" in an allowed entry is a mislabelled repair. The phrase "no tag write owed" is explicitly not an instruction, because several allowed entries say exactly that.</td>
+    </tr>
+    <tr>
+      <td>a pin whose tag now resolves on main is stale, by name</td>
+      <td><code>tools/verify-version-tags.mjs:636</code></td>
+      <td>The stale line says "its tag vX now resolves on main at &lt;sha&gt; - the pin must be deleted in the commit that repaired the anchor", instead of the generic "no finding matches it".</td>
+    </tr>
+    <tr>
+      <td>the landing path runs the check on both refs</td>
+      <td><code>tools/landing-gates.mjs:142</code> (<code>versionTagsGate</code>), <code>:255</code> (<code>landingGates</code>)</td>
+      <td><code>npm run test:changed</code> and <code>npm run verify:landing-gates</code> now refuse a change that adds a finding, adds a pin over a finding main never carried, relabels a repair as allowed, adds a pin that names nothing, or leaves the check with more failures than the base had.</td>
+    </tr>
+    <tr>
+      <td>the check costs seconds, not minutes</td>
+      <td><code>tools/release-history.mjs:156</code>, <code>:195</code>, <code>:311</code></td>
+      <td>About 140 tags the walk cannot join cost one <code>git show</code> each, and a process spawn on this host is 100 to 300 ms: the same check took 1 m 52 s. One <code>git cat-file --batch</code> for the whole list makes it 7.2 s, which is what lets it run before every landing. Both landing-gate readings are <code>--offline</code>: refs, never the network.</td>
+    </tr>
+  </table>
+
+  <h2>3. The classification of the file</h2>
+  <p>Row 1454 landed first and wrote the eight tags it was authorised for, which removed seven wrong-commit pins. This
+  row read the file fresh at <code>98da7e4d</code> and classified what was left, then the findings the gate reported
+  with no pin at all. Nothing was deleted to make the gate green: the five entries removed below named no finding any
+  more, and the gate stays red with the five tag writes that are still owed.</p>
+
+  <h3>Allowed - eight entries, each a fact this history cannot repair</h3>
+  <table>
+    <tr><th>version</th><th>kind</th><th>the evidence the reason carries</th></tr>
+    <tr><td>1.78.0</td><td>backwards</td><td>the commit's patch replaces 1.79.0 with 1.78.0, its annotated tag is at that commit on main, and the changelog renders "compare v1.79.0...v1.78.0". A patch on an older line.</td></tr>
+    <tr><td>1.169.9</td><td>backwards</td><td>1.170.0 to 1.169.9, re-pointed by the 2026-12-23 repair; the number shipped and has its section.</td></tr>
+    <tr><td>1.170.5</td><td>backwards</td><td>1.171.0 to 1.170.5, the same release train; re-pointed by the same repair.</td></tr>
+    <tr><td>1.201.7</td><td>off-main</td><td>main read 1.201.5 then 1.201.8; the number was claimed on <code>wtgui/read-row-733-s-detail-first-593f9f</code>, which still holds the commit on origin.</td></tr>
+    <tr><td>2.22.3</td><td>off-main</td><td>main read 2.22.2 then 2.22.4; claimed on <code>20261211_0151_KEY-741984_settingsPersist</code>, which still holds the commit and whose annotated tag names it.</td></tr>
+    <tr><td>3.2.1</td><td>off-main</td><td>main read 3.2.0 then 3.2.2; claimed on <code>backup/row1174-pre-rebase</code>, a pre-rebase copy that still holds the commit.</td></tr>
+    <tr><td>3.35.1</td><td>off-main</td><td>main read 3.35.0 then 3.35.4; claimed on <code>keep/row1344-pre-replay</code>, a pre-replay copy that still holds the commit.</td></tr>
+    <tr><td>3.41.4</td><td>off-main</td><td>main read 3.41.3 then 3.42.0; claimed on <code>20261221_0122_KEY-741984_lastFramePerTreeKeys</code> and <code>backup-row1345-prebase</code>, both still holding the commit.</td></tr>
+  </table>
+  <p class="small">Each of these says the same thing in its reason: main never carried that number, so there is no commit
+  on main to re-point the tag at. That is the whole allowed class - a tag that genuinely cannot sit on main - and none
+  of the four new ones needed a tag write at all.</p>
+
+  <h3>Repair - five entries, each a tag write the build waits on</h3>
+  <table>
+    <tr><th>version</th><th>declared at</th><th>the evidence</th><th>the command the entry carries</th></tr>
+    <tr><td>1.82.2</td><td><code>87291111c8</code></td><td>no v1.82.2 on origin or in this checkout; the changelog carries its section</td><td><code>git tag -a v1.82.2 87291111c8... -m "v1.82.2" &amp;&amp; git push origin v1.82.2</code></td></tr>
+    <tr><td>1.173.2</td><td><code>7a8227c53e</code></td><td>no v1.173.2 anywhere; the section exists</td><td><code>git tag -a v1.173.2 7a8227c53e... -m "v1.173.2" &amp;&amp; git push origin v1.173.2</code></td></tr>
+    <tr><td>1.191.0</td><td><code>db287788d6</code></td><td>the CSS split landing (#940); no tag</td><td><code>git tag -a v1.191.0 db287788d6... -m "v1.191.0" &amp;&amp; git push origin v1.191.0</code></td></tr>
+    <tr><td>3.43.14</td><td><code>ae377e60ca</code></td><td>main's next release read 3.43.17; the number shipped, the tag never followed</td><td><code>git tag -a v3.43.14 ae377e60ca... -m "v3.43.14" &amp;&amp; git push origin v3.43.14</code></td></tr>
+    <tr><td>3.43.58</td><td><code>c09c8fb23d</code></td><td>main's next release read 3.43.60; the number shipped, the tag never followed</td><td><code>git tag -a v3.43.58 c09c8fb23d... -m "v3.43.58" &amp;&amp; git push origin v3.43.58</code></td></tr>
+  </table>
+  <p class="small">The last two were unpinned findings before this row. They are entered as repair instructions rather
+  than left live because the failure then names each one's own command; the finding is unchanged either way, and the
+  landing gate carries both because they exist on the base too.</p>
+
+  <h3>Removed - five entries that named nothing</h3>
+  <p>v1.203.27 (<code>c2fe26d8</code>), v1.203.4 (<code>aa84efb2</code>), v1.203.24 (<code>aff9833f</code>), v1.229.2
+  (<code>69f2f256</code>) and v1.231.0 (<code>60c49bb6</code>) were pinned when a branch still held their commits. At
+  this reading <code>git for-each-ref --contains &lt;sha&gt; refs/heads refs/remotes</code> returns nothing for all
+  five: the branches the reasons named (<code>20261130_0021_testBoardLookupsTestJsFails3TestsMain</code>,
+  <code>20261129_2108_TASK-787_row-787-read-its-full-de</code>, <code>20261203_2250_KEY-741984_cleanupTurnoverDrop</code>,
+  <code>origin/20261204_0039_KEY-741984_spawnLineDryRun</code>) are gone. A tag no branch holds is a fossil of a
+  rewritten history, not a claim somebody can land, so the gate reports those tags as notes and the pin's finding no
+  longer exists. Keeping the entries would have meant five stale-pin failures on every run for a permission nobody can
+  use; the reason each one carried is quoted in the file's own <code>read</code> line, and the tags themselves are
+  untouched on origin.</p>
+
+  <h2>4. The gate's own words at this reading</h2>
+<pre><code>version-tags: 1362 version bumps in package.json's history (v0.1.0 .. v3.43.107), ... against main at 98da7e4d...
+  5 repair instructions in tools/version-tags-pins.json: each names a tag write that is owed,
+  so the build is red until it is run - an entry that says a tag write is needed is a refusal, not a pass.
+  repair-pin   v1.82.2 is not tagged - first declared at 87291111c8 (2026-11-11) ...
+               fix: git tag -a v1.82.2 87291111c8681382818b066fd2c8cc99693e519e -m "v1.82.2" &amp;&amp; git push origin v1.82.2
+  ... (four more, each with its own command)
+  8 historical findings are allowed by name in tools/version-tags-pins.json: each is listed with the reason it is
+  not a defect. A pin that names no finding, or whose tag is now on main, fails this gate.
+FAIL - 5 failures across 1362 version bumps (0 unfixed, 5 repair instructions, 0 stale pins), 8 allowed by name and not counted here</code></pre>
+  <p>Exit code 1. That is the intended state of <code>main</code> until the five tags are written: the red is the work,
+  not a regression. What changed is that it can no longer be mistaken for a pass, and that the count is 5 rather than
+  the 11 findings this file used to report while still exiting 1 for the wrong reasons.</p>
+
+  <h2>5. The landing gate: what it refuses, and what it carries</h2>
+  <p>The check on its own is red on main, so a landing gate that ran it strictly would refuse every landing forever,
+  which is the "same historical findings" problem the pins file exists to stop. The gate therefore reads HEAD and the
+  base ref and refuses a change that makes the anchor situation worse. It never passes a failure: the five carried
+  repair instructions are printed with their commands under the PASS line, and the sentence says the check exits 1
+  until each runs.</p>
+  <table>
+    <tr><th>rule</th><th>what it refuses</th><th>code</th></tr>
+    <tr><td>a new unpinned finding</td><td>a bump this change adds that has no tag at its committing commit - the shape of a landing that forgot its anchor</td><td><code>landing-gates.mjs:172</code></td></tr>
+    <tr><td>a pin vetting a new finding</td><td>a class allowed OR repair entry that covers a finding the base never carried: a pin may not introduce a defect and pass</td><td><code>:178</code></td></tr>
+    <tr><td>a relabelled repair</td><td>an entry that was class repair at the base and is class allowed at HEAD - the anchor has to be repaired, not re-labelled</td><td><code>:185</code></td></tr>
+    <tr><td>a pin added that names nothing</td><td>a new entry with no matching finding, which would sit in the file as a permission for nothing</td><td><code>:198</code></td></tr>
+    <tr><td>a pin whose tag landed</td><td>any pin whose tag now resolves on main, whoever repaired it: delete it in the commit that displaces it</td><td><code>:192</code></td></tr>
+    <tr><td>any net regression</td><td>more failures at HEAD than at the base, as a summary guard for a shape the four rules above do not name</td><td><code>:206</code></td></tr>
+  </table>
+  <p>Its own output on this tree, with the five carried commands elided to one line each:</p>
+<pre><code>version-tags: PASS - 1362 bumps, 8 allowed pins, 5 repair instructions carried, 5 failures at HEAD
+against 14 at origin/main and none of them this change's
+  5 repair instructions carried from origin/main: the check exits 1 until each command runs,
+  and this change does not add one
+    v1.82.2  git tag -a v1.82.2 87291111c8681382818b066fd2c8cc99693e519e -m "v1.82.2" &amp;&amp; git push origin v1.82.2
+    ...</code></pre>
+  <p class="small">The base reading is 14 failures: the same five repair instructions once the three old entries are read
+  as instructions, six findings that had no pin at all, and the five stale pins this row deletes. HEAD is 5. The gate
+  says both numbers, which is the honest way to say "better, not green".</p>
+
+  <h2>6. The cost</h2>
+  <table>
+    <tr><th>reading</th><th>before</th><th>after</th></tr>
+    <tr><td>the check at HEAD, with origin</td><td>1 m 52 s</td><td>7.2 s</td></tr>
+    <tr><td>the check at the base ref, offline</td><td>n/a (never run)</td><td>7.1 s</td></tr>
+    <tr><td>the three landing gates together</td><td>about 5 s (two gates)</td><td>about 14 s (three)</td></tr>
+  </table>
+  <p>The cost was almost all process spawns: 137 orphan tags read with one <code>git show</code> each, then read again
+  from the remote tag list, plus one <code>git cat-file -e</code> per tag. A spawn on this host is 100 to 300 ms against
+  2 ms for the read itself, so the walk was never the problem. One <code>git cat-file --batch</code> for the whole list
+  (and one <code>--batch-check</code> for presence) is the whole fix, and the parity is tested against the single-commit
+  reader on the repository's own tags.</p>
+
+  <h2>7. The tests that pin this</h2>
+  <table>
+    <tr><th>case</th><th>proves</th></tr>
+    <tr><td><code>test/version-tags.test.js:440</code></td><td>a repair instruction fails with its tag, its commit and its command; when the command runs, the same entry is stale and says the tag now resolves on main; deleting it is the only green.</td></tr>
+    <tr><td><code>test/version-tags.test.js:490</code></td><td>an allowed entry whose reason is an instruction is refused, not passed.</td></tr>
+    <tr><td><code>test/version-tags.test.js:352</code></td><td>an allowed entry passes its own finding and is printed with its reason; the JSON says which class each entry is.</td></tr>
+    <tr><td><code>test/version-tags.test.js:401</code></td><td>a pin that names no finding fails as stale.</td></tr>
+    <tr><td><code>test/version-tags.test.js:517</code></td><td>the file must classify every entry, declare version 2, and give a repair a command that names its own tag.</td></tr>
+    <tr><td><code>test/landing-gates.test.js:194</code></td><td><b>the case that would have caught the 834-line changelog:</b> a repair-instruction pin over a release this change introduced cannot pass a landing. The gate refuses it by name.</td></tr>
+    <tr><td><code>test/landing-gates.test.js:183</code></td><td>a landing that adds an untagged release is refused with the tag, the commit and the command; <code>:220</code> proves the same bump tagged at its declaring commit passes.</td></tr>
+    <tr><td><code>test/landing-gates.test.js:229</code>, <code>:253</code></td><td>a pin that names nothing is refused; a tree with no anchor tool says SKIPPED rather than passing silently.</td></tr>
+  </table>
+
+  <h2>8. Limits, and what is still owed</h2>
+  <ul>
+    <li><b>Five tag writes are owed</b>, and this row does not write them: they are remote writes that need a person's
+    authorisation, and row 1477 is the reading that will propose them. The gate is red until they run, which is the
+    point of the repair class.</li>
+    <li><b>The landing gate compares refs, not time.</b> Tags are mutable refs and a ref carries no history, so the gate
+    can see a tag that now sits on main but not who moved it. That is why a pin whose tag landed is refused whoever
+    repaired it: the only correct action is always the same.</li>
+    <li><b>Its base is the ref it can read.</b> <code>origin/main</code> when it exists, else <code>main</code>, and a
+    base it cannot read is a refusal rather than a pass. A stale <code>origin/main</code> makes the gate stricter, never
+    looser.</li>
+    <li><b>The offline reading is the checkout's refs.</b> Both landing-gate readings skip <code>git ls-remote</code> to
+    stay off the network on every landing; the standalone command with origin is the authoritative read, and both say
+    which source they used.</li>
+    <li><b>A pin is still a written decision a reviewer has to read.</b> The gate stops a pin covering a finding main
+    never carried, and a repair instruction passing. It cannot tell a considered allowed entry from a careless one; the
+    reason field and the diff are where that is judged.</li>
+  </ul>
+
+  <p class="small">Files touched: <code>tools/version-tags-pins.json</code>, <code>tools/verify-version-tags.mjs</code>,
+  <code>tools/release-history.mjs</code>, <code>tools/landing-gates.mjs</code>, <code>tools/test-changed.mjs</code>,
+  <code>test/version-tags.test.js</code>, <code>test/landing-gates.test.js</code>, <code>docs/versioning.md</code>, and
+  this page. Landing policy: a pull request against <code>main</code>, merged by <code>npm run land:pr</code>.</p>
+</div>
+</body>
+</html>

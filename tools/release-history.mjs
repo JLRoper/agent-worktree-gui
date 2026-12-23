@@ -146,6 +146,75 @@ export function readVersionAtCommit(root = process.cwd(), commit) {
   }
 }
 
+// The same answer for a whole list of commits, in ONE subprocess. This repository carries about 140 tags the walk
+// cannot join, and one `git show` each cost 41 s on this host (a process spawn here is 100-300 ms against 2 ms for
+// the read): a gate that is wired into every landing cannot afford that for a question git can answer in one call.
+// `cat-file --batch` answers in request order, one entry per spec - `<oid> blob <size>\n<bytes>\n`, or
+// `<spec> missing\n` - so the parse below walks the specs and the bytes together rather than trusting the output
+// to be newline-delimited. A commit whose package.json cannot be read is absent from the map, which is the same
+// `null` readVersionAtCommit gives.
+export function readVersionsAtCommits(root = process.cwd(), commits = []) {
+  const specs = [...new Set((commits || []).filter(Boolean))];
+  const out = new Map();
+  if (!specs.length) return out;
+  let raw;
+  try {
+    raw = execFileSync("git", ["cat-file", "--batch"], {
+      cwd: repoRoot(root),
+      input: specs.map((c) => `${c}:package.json`).join("\n") + "\n",
+      stdio: ["pipe", "pipe", "ignore"],
+      timeout: 120000,
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  } catch {
+    return out; // the caller treats an absent entry as "cannot read" rather than guessing a version
+  }
+  let at = 0;
+  for (const spec of specs) {
+    const nl = raw.indexOf(0x0a, at);
+    if (nl < 0) break;
+    const header = raw.toString("utf8", at, nl);
+    at = nl + 1;
+    if (!/^[0-9a-f]{40,64} blob \d+$/.test(header)) continue; // `<spec> missing`, `<spec> ambiguous`, ...
+    const size = Number(header.split(" ")[2]);
+    const body = raw.toString("utf8", at, at + size);
+    at += size + 1; // the newline cat-file writes after the object
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && parsed.version != null) out.set(spec, String(parsed.version).trim());
+    } catch {
+      /* an unreadable package.json declares nothing */
+    }
+  }
+  return out;
+}
+
+// Which of these commits this checkout has at all, in one call. A tag on origin can name a commit this clone has
+// never fetched; the gate names those rather than calling them held or orphans. `cat-file --batch-check` answers
+// one line per spec, in order, with `<spec> missing` for the ones it cannot see.
+export function commitsPresent(root = process.cwd(), commits = []) {
+  const specs = [...new Set((commits || []).filter(Boolean))];
+  const out = new Set();
+  if (!specs.length) return out;
+  let raw;
+  try {
+    raw = execFileSync("git", ["cat-file", "--batch-check"], {
+      cwd: repoRoot(root),
+      input: specs.map((s) => `${s}^{commit}`).join("\n") + "\n",
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+      timeout: 120000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return out;
+  }
+  raw.split("\n").forEach((line, i) => {
+    if (i < specs.length && / commit \d+$/.test(line)) out.add(specs[i]);
+  });
+  return out;
+}
+
 // ---------- ancestry: a tag is an anchor only where the release branch carries its commit ----------
 //
 // THE ANCHOR IS JUDGED AGAINST MAIN, NOT AGAINST THE REF THAT HAPPENS TO BE CHECKED OUT. A tag is a
@@ -236,10 +305,11 @@ export function readReleaseHistory({ root = process.cwd(), ref = "HEAD", mainRef
   const known = new Set(versions.map((v) => `v${v.version}`));
   // A version the ref's walk does not carry is not automatically a false claim: a live branch bumps and tags
   // before it lands, and that tag is honest about its own commit. Read each such commit's tree and record what it
-  // says, so the tools report only the tags whose own package.json does not declare the number.
-  const orphanTags = [...byName.values()]
-    .filter((t) => t.version && !known.has(t.name))
-    .map((t) => ({ ...mark(t), declares: readVersionAtCommit(root, t.commit) === t.version }));
+  // says, so the tools report only the tags whose own package.json does not declare the number. One batched read
+  // for all of them: this is the group that made a 41 s gate out of a list of `git show`s.
+  const unjoined = [...byName.values()].filter((t) => t.version && !known.has(t.name));
+  const declared = readVersionsAtCommits(root, unjoined.map((t) => t.commit));
+  const orphanTags = unjoined.map((t) => ({ ...mark(t), declares: declared.get(t.commit) === t.version }));
   const commit = git(repoRoot(root), ["rev-parse", `${ref}^{commit}`]).trim();
   return {
     ref,

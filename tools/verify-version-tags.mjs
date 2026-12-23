@@ -42,13 +42,24 @@
 //                 shape, and the finding names it so a future decrease is still visible.
 //
 // PINS. A gate that fails every landing with the same historical findings is not a signal: a worker cannot tell
-// the defect it caused from the ones history already carried. A finding named in tools/version-tags-pins.json -
-// by kind, version, commit and, for a wrong anchor, the tag's own commit, with a written reason - is still
-// computed and still printed with that reason on every run; it simply does not fail the gate. A pin that names no
-// finding any more is itself a failure (a stale pin: the anchor was repaired, so the pin must go), so the file can
-// only ever name history and can never hide a new defect. This is not a deleted check and not a silence: the
-// number of pinned findings is on the gate's own line, every one is listed by name below the findings, and a
-// finding that is not pinned still exits 1 exactly as before.
+// the defect it caused from the ones history already carried. tools/version-tags-pins.json names a finding once, by
+// kind, version, commit and (for a wrong anchor) the tag's own commit, and the gate still computes and prints it
+// with that reason on every run. An entry is one of TWO things, and the file says which:
+//
+//   allowed  a fact about this history that a person has decided is not a defect - a number that went out as a
+//            patch on an older line, or a tag main never carried and never can. It carries a written reason and
+//            does not fail the gate. An `allowed` entry that reads as an instruction ("waiting on a tag write", a
+//            `git tag ...` command) is refused: that is a defect wearing a decision's clothes.
+//   repair   a defect whose fix is a command somebody still has to run. It FAILS the gate - exit 1 - and the
+//            failure names the tag, the commit it points at and the command. A pin may never mean "this is broken
+//            and I could not fix it" and pass; that is how eight unanchored releases sat in this history until a
+//            render was refused for them.
+//
+// A pin that names no finding any more is a stale pin and fails, so the file can describe history and can never
+// hide a new defect. A pin whose tag now resolves on main is stale for the same reason: the anchor it described
+// was repaired, so the pin must go in the commit that repaired it. A file with any structural problem (an entry
+// with no class, a repair entry with no command, a command that does not name its own tag) is exit 2: a gate that
+// cannot read its own pins would judge fewer findings than it printed.
 //
 //   node tools/verify-version-tags.mjs                 check HEAD
 //   node tools/verify-version-tags.mjs --ref <ref>     check another ref (a tag, a commit, origin/main)
@@ -57,17 +68,20 @@
 //   node tools/verify-version-tags.mjs --limit <n>     how many findings to print (default 40; 0 = all)
 //   node tools/verify-version-tags.mjs --pins <file>   read a different pin file (a fixture's own; a missing one
 //                                                      given on the command line is exit 2, not a silent pass)
+//   node tools/verify-version-tags.mjs --offline       judge this checkout's refs only; never read origin. The
+//                                                      landing gate uses this: it reads refs, never the network
 //
-// Exit codes: 0 every unpinned bump is tagged and agrees with origin, and every pin names a live finding; 1 at
-// least one finding that is not pinned, or a pin that names nothing; 2 the check could not run (including an
-// origin that is configured but unreadable, a main that cannot be read, or a pin file that does not parse - a
-// gate that cannot see the remote, the release branch or its own pins says so rather than passing).
+// Exit codes: 0 every unpinned bump is tagged and agrees with origin, every `repair` instruction is written, and
+// every pin names a live finding; 1 an unpinned finding, a repair instruction, or a pin that names nothing (or
+// whose tag is now on main); 2 the check could not run (including an origin that is configured but unreadable, a
+// main that cannot be read, or a pin file that does not parse - a gate that cannot see the remote, the release
+// branch or its own pins says so rather than passing).
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { branchesHolding, offMainTags, parseVersionTag, readReleaseHistory, readVersionAtCommit, repoRoot } from "./release-history.mjs";
+import { branchesHolding, commitsPresent, offMainTags, parseVersionTag, readReleaseHistory, readVersionsAtCommits, repoRoot } from "./release-history.mjs";
 
 // The gate's logic, separated from git and from the terminal so a test can drive every kind of finding
 // without building a repository. `versions` is the first appearance of each number, oldest first; `transitions`
@@ -281,31 +295,31 @@ export function judgeAnchors({ versions, localTags = [], remoteTags = null }) {
   return { versions: judged, staleLocal };
 }
 
-// A tag on origin can name a commit this checkout has not fetched. Its tree cannot be read, so its `declares` is
-// unknown and the gate neither calls it held nor calls it an orphan; it is counted and named instead of guessed at.
-function hasCommit(root, sha) {
-  if (!sha) return false;
-  try {
-    execFileSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: root, stdio: ["ignore", "ignore", "ignore"], timeout: 20000 });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ---------- the pins: history that is named once, not silenced ----------
 //
 // The gate fails a landing for every finding the history carries, which is the right rule and a useless signal:
 // fourteen findings on `main` before this file existed meant a worker could not tell the defect it caused from
 // the ones already there. A pin is a WRITTEN decision about one finding - its kind, its number, the commit it is
-// about, and (for a wrong anchor) the commit the tag points at, plus the reason. It never removes the finding
-// from the computation or from the output; it keeps that one finding from failing the gate, and a pin that names
+// about, (for a wrong anchor) the commit the tag points at, and its class. It never removes the finding from the
+// computation or from the output; an `allowed` pin keeps that one finding from failing the gate, and a `repair`
+// pin does the opposite - it is an unfixed defect and it fails the gate, naming its own command. A pin that names
 // no finding any more fails the gate itself, so the file can only describe history and can never hide a new
-// defect behind a broad rule. The dispositions it records are the ones docs/versioning.md already names: a real
-// anchor defect waiting on a tag write (with the command in `repair`), or a shape this history really has (a
-// hotfix landed on an older line) which the gate reports and the team has decided is not a defect.
+// defect behind a broad rule.
 export const PINS_FILE = "tools/version-tags-pins.json";
 export const PIN_KINDS = ["backwards", "missing", "wrong-commit", "lightweight", "orphan-tag", "off-main"];
+// The two things an entry may be, and the only two. There is no third class for "known broken": an entry that
+// needs a tag write is a repair, and a repair fails the build.
+export const PIN_CLASSES = ["allowed", "repair"];
+// An `allowed` entry is a written reason, never an instruction. This tripwire catches the sentence a repair entry
+// used to carry ("Waiting on a tag write.", a `git tag ...` command) sitting in an entry whose class says allowed.
+// It is deliberately narrow: the allowed reasons that describe a repair somebody already did ("its tag was
+// re-pointed by the 2026-12-23 repair") must not trip it. The `class` field is the contract; this stops the
+// plainest lie, it does not try to read English.
+export const REPAIR_LANGUAGE =
+  /\bgit tag\b|\bgit push\b|waiting (on|for) (a |the )?tag write|needs? (a |the )?tag write|tag write (is )?(needed|owed|required|pending)/i;
+// ...and the one sentence that must NOT trip it: an allowed reason is entitled to say that no tag write is owed,
+// which is the opposite of an instruction and the whole point of several entries here.
+export const REPAIR_EXCUSE = /\bno tag write (is )?(needed|owed|required|pending)\b/gi;
 
 // A finding's identity. `sha` is the commit the finding is about (the declaring commit for missing,
 // wrong-commit and backwards; the tagged commit for lightweight, orphan-tag and off-main). A wrong anchor also
@@ -318,7 +332,7 @@ export function findingIdentity(f) {
 
 // The file, validated rather than trusted. Every problem is named with its index, and a caller that finds any
 // problem must exit 2: a gate that cannot read its own pins would judge fewer findings than it printed.
-export function parsePins(text, { file = PINS_FILE } = {}) {
+export function parsePins(text, { file = PINS_FILE, requireClass = true } = {}) {
   const problems = [];
   let parsed;
   try {
@@ -355,9 +369,40 @@ export function parsePins(text, { file = PINS_FILE } = {}) {
       problems.push(`${at}: a wrong-commit pin must name the tagCommit it read, or a tag moved to another wrong commit would ride the same pin`);
       return;
     }
+    // The class is what the file must say out loud. A v1 file is read by the landing gate, never by the gate a
+    // person runs: an entry with no class that carries a `repair` command was an instruction then and is read as
+    // one now, so comparing a branch with its base does not depend on the base's file being migrated first.
+    const declared = p.class == null ? "" : String(p.class).trim();
+    const cls = declared || (p.repair ? "repair" : "allowed");
+    if (!PIN_CLASSES.includes(cls)) {
+      problems.push(`${at}: class "${cls}" is not one of ${PIN_CLASSES.join(", ")}`);
+      return;
+    }
+    if (requireClass && !declared) {
+      problems.push(`${at}: every entry says class: allowed or repair - a pin may not leave "is this a defect" to the reader`);
+      return;
+    }
+    if (requireClass && Number(parsed.version) !== 2) {
+      problems.push(`${file}: must declare "version": 2 - the file where every entry says class: allowed or repair`);
+      return;
+    }
     const reason = String(p.reason || "").trim();
     if (reason.length < 24) {
       problems.push(`${at}: reason must say what the finding is and why it is pinned (one sentence at least)`);
+      return;
+    }
+    const repair = p.repair == null ? null : String(p.repair).trim();
+    if (cls === "repair") {
+      if (!repair) {
+        problems.push(`${at}: a repair entry must carry the command that fixes it (git tag ... && git push ...), or the build is red with nothing to run`);
+        return;
+      }
+      if (!repair.includes(`v${p.version}`)) {
+        problems.push(`${at}: the repair command must name v${p.version} - the tag it writes`);
+        return;
+      }
+    } else if (repair) {
+      problems.push(`${at}: an allowed entry cannot carry a repair command - that is a repair instruction, and a repair instruction fails the gate`);
       return;
     }
     const pin = {
@@ -365,8 +410,12 @@ export function parsePins(text, { file = PINS_FILE } = {}) {
       version: String(p.version),
       sha: String(p.sha),
       tagCommit: kind === "wrong-commit" ? String(p.tagCommit) : "",
+      class: cls,
       reason,
-      repair: p.repair ? String(p.repair) : null,
+      repair: cls === "repair" ? repair : null,
+      // An allowed entry that reads as an instruction is refused at judging, not here: the file parses, and the
+      // gate says which entry it refuses and why, so the failure names the entry rather than the file.
+      readsAsRepair: cls === "allowed" && REPAIR_LANGUAGE.test(reason.replace(REPAIR_EXCUSE, "")),
     };
     const id = findingIdentity(pin);
     if (seen.has(id)) {
@@ -382,20 +431,27 @@ export function parsePins(text, { file = PINS_FILE } = {}) {
   return { pins: problems.length ? [] : pins, problems, note: parsed.note ? String(parsed.note) : null };
 }
 
-// Split what the gate computed into the findings a pin names (printed with their reason, not failing) and the
-// ones nobody has named. A pin with no finding left is `stale`: the anchor it described was repaired, or the
-// finding changed shape, and keeping it would hide the next finding that looks the same.
+// Split what the gate computed into the findings a pin names and the ones nobody has named. An `allowed` pin
+// passes its finding (printed with its reason); a `repair` pin, or an allowed entry whose reason reads as an
+// instruction, is REFUSED and fails the gate with its command. A pin with no finding left is `stale`: the anchor it
+// described was repaired, or the finding changed shape, and keeping it would hand the same permission to the next
+// finding that looks the same.
 export function applyPins(findings, pins) {
   const byId = new Map(pins.map((p) => [findingIdentity(p), p]));
-  const pinned = [];
+  const matched = [];
   const live = [];
   for (const f of findings) {
     const pin = byId.get(findingIdentity(f));
-    if (pin) pinned.push({ ...f, reason: pin.reason, repair: pin.repair });
+    // The pin's own fields are the record (class, reason, repair); the finding's are the message. They agree on
+    // kind, version, sha and tagCommit by construction - that is what identity means.
+    if (pin) matched.push({ ...f, ...pin });
     else live.push(f);
   }
-  const used = new Set(pinned.map((p) => findingIdentity(p)));
-  return { live, pinned, stale: pins.filter((p) => !used.has(findingIdentity(p))) };
+  const used = new Set(matched.map((m) => findingIdentity(m)));
+  const stale = pins.filter((p) => !used.has(findingIdentity(p)));
+  const refused = matched.filter((m) => m.class === "repair" || m.readsAsRepair);
+  const pinned = matched.filter((m) => m.class !== "repair" && !m.readsAsRepair);
+  return { live, pinned, refused, stale };
 }
 
 // The default file is optional - a fixture repository has no pins and nothing to pin - but a file named on the
@@ -407,13 +463,40 @@ export function readPins(root, file = PINS_FILE, { required = false } = {}) {
     text = readFileSync(at, "utf8");
   } catch (e) {
     if (e.code === "ENOENT" && !required) return { pins: [], problems: [], missing: true };
-    return { pins: [], problems: [`${file}: cannot be read - ${e.message}`] };
+    return { pins: [], problems: [`${file}: cannot be read - ${e.message}`], missing: false };
   }
   return { ...parsePins(text, { file }), missing: false };
 }
 
+// The same file as a REF carries it, read with that ref's own rules: a historical file had no class field, and its
+// `repair` command was what said "instruction" then. The landing gate reads the base this way, so comparing a
+// branch with its base never depends on the base having been migrated first. A ref that carries no such file is
+// the same empty pin set a tree with no pins file has; a ref that cannot be read at all is a problem (exit 2).
+export function readPinsAtRef(root, ref, file = PINS_FILE) {
+  const at = repoRoot(root);
+  let text;
+  try {
+    text = execFileSync("git", ["show", `${ref}:${file}`], {
+      cwd: at,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 20000,
+    });
+  } catch (e) {
+    let exists = true;
+    try {
+      execFileSync("git", ["cat-file", "-e", `${ref}:${file}`], { cwd: at, stdio: ["ignore", "ignore", "ignore"], timeout: 20000 });
+    } catch {
+      exists = false;
+    }
+    if (!exists) return { pins: [], problems: [], missing: true };
+    return { pins: [], problems: [`${ref}:${file}: cannot be read - ${String(e.stderr || e.message).trim().split("\n")[0]}`], missing: false };
+  }
+  return { ...parsePins(text, { file: `${ref}:${file}`, requireClass: false }), missing: false };
+}
+
 function parseArgs(argv) {
-  const opt = { ref: "HEAD", main: "main", json: false, limit: 40, pins: PINS_FILE, pinsGiven: false };
+  const opt = { ref: "HEAD", main: "main", json: false, limit: 40, pins: PINS_FILE, pinsGiven: false, pinsFrom: null, offline: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--ref") opt.ref = String(argv[(i += 1)] || "HEAD");
@@ -423,10 +506,29 @@ function parseArgs(argv) {
     else if (a === "--pins") {
       opt.pins = String(argv[(i += 1)] || "");
       opt.pinsGiven = true;
-    } else if (a === "--help" || a === "-h") opt.help = true;
+    } else if (a === "--pins-from") {
+      // The pin file as ANOTHER REF carries it, read with that ref's own rules (a v1 file there had no class).
+      // The landing gate compares a branch with its base, and must not read the branch's file twice.
+      opt.pinsFrom = String(argv[(i += 1)] || "");
+      opt.pinsGiven = true;
+    } else if (a === "--offline") opt.offline = true;
+    else if (a === "--help" || a === "-h") opt.help = true;
     else throw new Error(`unknown argument: ${a}`);
   }
   return opt;
+}
+
+// The command that settles a finding, in one line, for the kinds where a tag write is the answer. A finding with no
+// mechanical fix (a decrease, an orphan tag nobody can land) returns null: the gate prints no fix it cannot name.
+export function repairHint(f) {
+  const tag = `v${f.version}`;
+  const short = String(f.sha || "").slice(0, 10);
+  if (f.kind === "missing") return `git tag -a ${tag} ${short} -m "${tag}" && git push origin ${tag}`;
+  if (f.kind === "lightweight") return `git tag -f -a ${tag} ${short} -m "${tag}" && git push --force origin ${tag}`;
+  if (f.kind === "off-main") {
+    return `git tag -f -a ${tag} <the commit main carries> -m "${tag}" && git push --force origin ${tag}   # or delete it: git push origin :refs/tags/${tag} and name the branch that held it`;
+  }
+  return null;
 }
 
 function main(argv) {
@@ -438,11 +540,12 @@ function main(argv) {
     return 2;
   }
   if (opt.help) {
-    console.log("node tools/verify-version-tags.mjs [--ref <ref>] [--main <ref>] [--json] [--limit <n>] [--pins <file>]");
+    console.log("node tools/verify-version-tags.mjs [--ref <ref>] [--main <ref>] [--json] [--limit <n>] [--pins <file>] [--pins-from <ref>] [--offline]");
     console.log("  fails when a version bump in package.json's history has no annotated tag at its commit on origin,");
     console.log("  when a tag points at another commit, or when a number goes backwards - unless that exact finding is");
-    console.log(`  pinned by name in ${PINS_FILE}, which is printed with its reason and does not fail. A pin that names`);
-    console.log("  no finding any more (a stale pin) fails, so the file can never hide a new defect.");
+    console.log(`  pinned as class: allowed in ${PINS_FILE}, which is printed with its reason and does not fail. A pin of`);
+    console.log("  class: repair is an unfixed defect: it fails, names its tag, its commit and its command, and so does a");
+    console.log("  stale pin - so the file can describe history and can never record a defect and pass.");
     return 0;
   }
 
@@ -470,7 +573,10 @@ function main(argv) {
     return 2;
   }
 
-  const remote = readRemoteTags(root);
+  // --offline is the landing path's reading: refs only, never the network. Same judgment, over this checkout's own
+  // tags, and the run says which source it read - a landing gate that passed on a stale clone without saying so
+  // would be the worse failure.
+  const remote = opt.offline ? { kind: "none", reason: "offline: origin was not read" } : readRemoteTags(root);
   if (remote.kind === "error") {
     console.error(`version-tags: could not read origin's tags, so the anchor cannot be judged: ${remote.message}`);
     return 2;
@@ -496,18 +602,17 @@ function main(argv) {
   });
 
   // The tags the walk cannot join: a live branch's pre-landing anchor, or a number no commit declares. Judged from
-  // the same source as the anchors, so a tag this checkout never fetched is not silently held on nothing.
+  // the same source as the anchors, so a tag this checkout never fetched is not silently held on nothing. Both
+  // questions are asked in ONE call each: this list is about 140 tags on this history, and a spawn apiece cost 80
+  // seconds of a gate that runs before every landing.
   const known = new Set(versions.map((v) => `v${v.version}`));
-  const orphanTags = [];
-  const unreadTags = [];
-  for (const t of sourceTags) {
-    if (!t.version || known.has(t.name)) continue;
-    if (!hasCommit(root, t.commit)) {
-      unreadTags.push(t);
-      continue;
-    }
-    orphanTags.push({ ...t, declares: readVersionAtCommit(root, t.commit) === t.version });
-  }
+  const unjoined = sourceTags.filter((t) => t.version && !known.has(t.name));
+  const present = commitsPresent(root, unjoined.map((t) => t.commit));
+  const unreadTags = unjoined.filter((t) => !present.has(t.commit));
+  const declaredAt = readVersionsAtCommits(root, unjoined.filter((t) => present.has(t.commit)).map((t) => t.commit));
+  const orphanTags = unjoined
+    .filter((t) => present.has(t.commit))
+    .map((t) => ({ ...t, declares: declaredAt.get(t.commit) === t.version }));
 
   const refusedOffMain = offMain.filter((t) => !t.release && t.branches && t.branches.length && orphanTags.some((o) => o.name === t.name));
   const findings = checkReleaseTags({ ...history, versions: judged, orphanTags, offMain });
@@ -517,13 +622,29 @@ function main(argv) {
 
   // Read the pins before printing anything: a file that does not parse is exit 2, because the gate would
   // otherwise print findings it had silently stopped counting.
-  const pinsRead = readPins(root, opt.pins, { required: opt.pinsGiven });
+  const pinsRead = opt.pinsFrom ? readPinsAtRef(root, opt.pinsFrom, opt.pins) : readPins(root, opt.pins, { required: opt.pinsGiven });
   if (pinsRead.problems.length) {
     for (const p of pinsRead.problems) console.error(`version-tags: ${p}`);
     console.error("version-tags: the pin file could not be read, so nothing was judged");
     return 2;
   }
-  const { live, pinned, stale } = applyPins(findings, pinsRead.pins);
+  const { live, pinned, refused, stale: staleNamed } = applyPins(findings, pinsRead.pins);
+  // A pin whose tag now resolves on main is stale whatever the finding did: the anchor it described was repaired,
+  // so the pin has to go in the commit that repaired it. The message names the tag and the commit it reads now,
+  // which is the sentence a reader needs to delete the right entry.
+  const tagByName = new Map(sourceTags.map((t) => [t.name, t]));
+  const repaired = new Map();
+  for (const p of pinsRead.pins) {
+    if (p.kind !== "missing" && p.kind !== "off-main") continue;
+    const tag = tagByName.get(`v${p.version}`);
+    if (!tag || !history.main.commits.has(tag.commit)) continue;
+    repaired.set(
+      findingIdentity(p),
+      `its tag v${p.version} now resolves on main at ${String(tag.commit).slice(0, 10)} - the pin must be deleted in the commit that repaired the anchor`,
+    );
+  }
+  const stale = staleNamed.map((p) => ({ ...p, staleWhy: repaired.get(findingIdentity(p)) || null }));
+  const fails = live.length + refused.length + stale.length;
 
   if (opt.json) {
     console.log(JSON.stringify({
@@ -531,28 +652,45 @@ function main(argv) {
       commit: history.commit,
       main: { ref: history.main.ref, commit: history.main.commit },
       tagSource,
+      offline: Boolean(opt.offline),
       versions: versions.length,
       from: first ? first.version : null,
       to: last ? last.version : null,
+      // `findings` is what FAILS; `all` is every finding computed, pinned or not, by identity. The landing gate
+      // reads the two refs' `all` sets to tell a defect this change introduced from one main already carries.
       findings: live,
+      all: findings.map(findingIdentity),
       pinned,
+      refused,
       stalePins: stale,
-      pins: { file: opt.pins, present: !pinsRead.missing, count: pinsRead.pins.length },
+      pins: {
+        file: opt.pinsFrom ? `${opt.pinsFrom}:${opt.pins}` : opt.pins,
+        present: !pinsRead.missing,
+        count: pinsRead.pins.length,
+        entries: pinsRead.pins.map((p) => ({ identity: findingIdentity(p), class: p.class })),
+      },
       staleLocal,
       offMain: offMain.map((t) => ({ name: t.name, commit: t.commit, release: t.release, branches: t.branches })),
       held: held.map((t) => ({ name: t.name, version: t.version, commit: t.commit })),
       unread: unreadTags.map((t) => ({ name: t.name, commit: t.commit })),
-      ok: live.length === 0 && stale.length === 0,
+      ok: fails === 0,
     }, null, 2));
-    return live.length || stale.length ? 1 : 0;
+    return fails ? 1 : 0;
   }
 
   const tagged = judged.filter((v) => v.tag && v.tag.commit === v.sha && v.tag.annotated).length;
+  const pinsLabel = opt.pinsFrom ? `${opt.pinsFrom}:${opt.pins}` : opt.pins;
+  const sourceLine =
+    tagSource === "origin"
+      ? "as origin publishes them"
+      : opt.offline
+        ? "(read from this checkout: --offline, origin was not read)"
+        : "(read from this checkout: no origin remote)";
   console.log(
     `version-tags: ${versions.length} version bump${versions.length === 1 ? "" : "s"} in package.json's history` +
       (first ? ` (v${first.version} .. v${last.version})` : "") +
       `, ${tagged} tagged and annotated at the commit that first declared them ` +
-      (tagSource === "origin" ? "as origin publishes them" : "(read from this checkout: no origin remote)") +
+      sourceLine +
       `, against ${history.main.ref} at ${String(history.main.commit).slice(0, 10)}`,
   );
   if (refusedOffMain.length) {
@@ -586,39 +724,57 @@ function main(argv) {
     for (const s of shown) console.log(`  ${s.kind.padEnd(12)} ${s.message}`);
     if (shown.length < staleLocal.length) console.log(`  ... and ${staleLocal.length - shown.length} more (--limit 0 prints all)`);
   }
-  // The history that is named rather than silenced. Every pinned finding is printed with the reason a reader can
+  // A repair instruction is a failure and it leads the output: the defect, the tag it is about, the commit and the
+  // command that ends it. This is the block a pin used to print as "waiting on a tag write" and pass.
+  if (refused.length) {
+    console.log(
+      `  ${refused.length} repair instruction${refused.length === 1 ? "" : "s"} in ${pinsLabel}: ` +
+        "each names a tag write that is owed, so the build is red until it is run - an entry that says a tag write is needed is a refusal, not a pass.",
+    );
+    for (const p of refused) {
+      console.log(`  ${"repair-pin".padEnd(12)} ${p.message}`);
+      console.log(`  ${"".padEnd(12)} what it is: ${p.reason}`);
+      if (p.class !== "repair") {
+        console.log(`  ${"".padEnd(12)} refused: the entry says class: allowed but its reason is a repair instruction - classify it as repair and give the command, or repair the anchor`);
+      }
+      console.log(`  ${"".padEnd(12)} fix: ${p.repair || repairHint(p) || "repair the anchor, then delete this pin"}`);
+    }
+    console.log("");
+  }
+  // The history that is named rather than silenced. Every allowed pin is printed with the reason a reader can
   // disagree with, and the count is here so a green gate never reads as "nothing was found".
   if (pinned.length) {
     console.log(
-      `  ${pinned.length} historical finding${pinned.length === 1 ? "" : "s"} ${pinned.length === 1 ? "is" : "are"} pinned by name in ${opt.pins}: ` +
-        "each is listed with the reason it is not a defect, or the tag write it waits on. A pin that names no finding fails this gate.",
+      `  ${pinned.length} historical finding${pinned.length === 1 ? "" : "s"} ${pinned.length === 1 ? "is" : "are"} allowed by name in ${pinsLabel}: ` +
+        "each is listed with the reason it is not a defect. A pin that names no finding, or whose tag is now on main, fails this gate.",
     );
     for (const p of pinned) {
-      console.log(`  ${"pinned".padEnd(12)} ${p.message}`);
+      console.log(`  ${"allowed".padEnd(12)} ${p.message}`);
       console.log(`  ${"".padEnd(12)} why: ${p.reason}`);
-      if (p.repair) console.log(`  ${"".padEnd(12)} repair: ${p.repair}`);
     }
     console.log("");
   }
   if (stale.length) {
     for (const p of stale) {
       console.log(
-        `  ${"stale-pin".padEnd(12)} ${p.kind} v${p.version} at ${p.sha.slice(0, 10)} is pinned in ${opt.pins} and no finding matches it any more - ` +
+        `  ${"stale-pin".padEnd(12)} ${p.kind} v${p.version} at ${p.sha.slice(0, 10)} is pinned in ${pinsLabel} and no finding matches it any more - ` +
           "remove the pin (the anchor it described was repaired) or correct its kind, commit or tag commit",
       );
+      if (p.staleWhy) console.log(`  ${"".padEnd(12)} ${p.staleWhy}`);
     }
     console.log("");
   }
   if (live.length) {
     const shown = opt.limit ? live.slice(0, opt.limit) : live;
-    for (const f of shown) console.log(`  ${f.kind.padEnd(12)} ${f.message}`);
+    for (const f of shown) {
+      console.log(`  ${f.kind.padEnd(12)} ${f.message}`);
+      const hint = repairHint(f);
+      if (hint) console.log(`  ${"".padEnd(12)} fix: ${hint}`);
+    }
     if (shown.length < live.length) console.log(`  ... and ${live.length - shown.length} more (--limit 0 prints all)`);
     console.log("");
-    const missing = live.filter((f) => f.kind === "missing");
-    if (missing.length) {
-      console.log("  Tag the commit that declared each number - annotated, with the version as its message:");
-      console.log(`    git tag -a v${missing[0].version} ${missing[0].sha.slice(0, 10)} -m "v${missing[0].version}"`);
-      console.log("  then re-render the changelog with npm run changelog and push the tags with git push origin --tags.");
+    if (live.some((f) => f.kind === "missing")) {
+      console.log("  A tag names a release: write it - annotated, with the version as its message - then re-render with npm run changelog.");
       console.log("");
     }
     if (refusedOffMain.length) {
@@ -629,24 +785,25 @@ function main(argv) {
     }
   }
   // A stale pin fails on its own: it is a permission for a finding that no longer exists, and leaving it would
-  // hand the same permission to the next finding of that shape.
-  const fails = live.length + stale.length;
+  // hand the same permission to the next finding of that shape. A repair instruction fails because the defect it
+  // names is not fixed, and the fix is the command printed with it. Nothing here can be waved through.
   if (fails) {
     console.log(
-      `FAIL - ${fails} finding${fails === 1 ? "" : "s"} across ${versions.length} version bumps` +
-        (stale.length ? ` (${live.length} unpinned, ${stale.length} stale pin${stale.length === 1 ? "" : "s"})` : "") +
-        (pinned.length ? `, ${pinned.length} pinned by name and not counted here` : ""),
+      `FAIL - ${fails} failure${fails === 1 ? "" : "s"} across ${versions.length} version bumps` +
+        ` (${live.length} unfixed, ${refused.length} repair instruction${refused.length === 1 ? "" : "s"}, ` +
+        `${stale.length} stale pin${stale.length === 1 ? "" : "s"})` +
+        (pinned.length ? `, ${pinned.length} allowed by name and not counted here` : ""),
     );
     return 1;
   }
   console.log(
     (tagSource === "origin" ? "  every bump carries an annotated tag at its own commit on origin" : "  every bump carries an annotated tag at its own commit") +
-      `, every tag names a commit ${history.main.ref} carries, and no v<version> tag points elsewhere`,
+      `, every tag names a commit ${history.main.ref} carries, no v<version> tag points elsewhere, and no pin records an unfixed defect`,
   );
   if (pinned.length) {
     console.log(
-      `  ${pinned.length} historical finding${pinned.length === 1 ? "" : "s"} ${pinned.length === 1 ? "is" : "are"} pinned by name in ${opt.pins} and printed above - ` +
-        "nothing unpinned remains, and a pin that stops naming a finding will fail this gate",
+      `  ${pinned.length} historical finding${pinned.length === 1 ? "" : "s"} ${pinned.length === 1 ? "is" : "are"} allowed by name in ${pinsLabel} and printed above - ` +
+        "nothing unpinned remains, and a pin that stops naming a finding (or whose tag lands on main) will fail this gate",
     );
   }
   console.log("PASS");

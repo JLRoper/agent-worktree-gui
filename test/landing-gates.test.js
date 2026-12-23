@@ -1,17 +1,21 @@
-// The two gates a landing meets before it selects a test file (row 1280).
+// The three gates a landing meets before it selects a test file (row 1280, row 1474).
 //
-// WHY THIS FILE EXISTS. Both checks were right and neither ran where a landing looks. The css-split origin half was
-// reachable only from `npm run verify:css-split`, and the absolute-paths gate only from .githooks/pre-push - so a
-// receipt-less rule edit sat red on main until a later row happened to run the gate, and two records row 1273 landed
-// unrecorded refused every push until the row after it allowlisted them. tools/landing-gates.mjs is the wiring:
-// `npm run test:changed` runs both, whatever the diff selects.
+// WHY THIS FILE EXISTS. Both original checks were right and neither ran where a landing looks. The css-split origin
+// half was reachable only from `npm run verify:css-split`, and the absolute-paths gate only from .githooks/pre-push -
+// so a receipt-less rule edit sat red on main until a later row happened to run the gate, and two records row 1273
+// landed unrecorded refused every push until the row after it allowlisted them. tools/landing-gates.mjs is the
+// wiring: `npm run test:changed` runs all three, whatever the diff selects.
 //
 // WHAT IT PINS:
-//   - this repository's own tree passes both, so the wiring is not a red on the tree that carries it;
+//   - this repository's own tree passes all three, so the wiring is not a red on the tree that carries it;
 //   - an absolute path with no ALLOW entry is REFUSED, and the refusal names the file, the line and the exact entry to
 //     add - on a fixture, so the count in the entry is the fixture's and not this repo's;
 //   - a file that grew past its recorded count is refused with its NEW total, which is the count the allowlist means;
 //   - a tree that cannot resolve the css-split base says SKIPPED with the reason instead of passing silently;
+//   - a landing that adds an untagged release is REFUSED by the anchor gate, with the tag, the commit and the command;
+//   - a repair-instruction pin over that release does NOT make it pass - the row that adds a pin to record a defect
+//     it cannot fix is the defect this gate was built for;
+//   - the same bump, tagged at the commit that declares it, passes;
 //   - tools/test-changed.mjs runs landingGates BEFORE it selects a test, and the hook still runs the same tool.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -20,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ALLOW_FILE } from "../tools/absolute-paths.mjs";
-import { absolutePathsGate, cssOriginGate, landingGates } from "../tools/landing-gates.mjs";
+import { absolutePathsGate, cssOriginGate, landingGates, versionTagsGate } from "../tools/landing-gates.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 // The fixture's path, declared once. The gate under test refuses a drive-letter path, so a fixture has to hold one;
@@ -48,12 +52,14 @@ async function commit(repo, files) {
   git(repo, "commit", "-q", "-m", "fixture");
 }
 
-test("this repository's tree passes both gates - the wiring is not a red on the tree that carries it", () => {
+test("this repository's tree passes all three gates - the wiring is not a red on the tree that carries it", () => {
   const gates = landingGates({ root: ROOT });
   assert.equal(gates.absolutePaths.ok, true, gates.absolutePaths.lines.join("\n"));
   assert.match(gates.absolutePaths.summary, /^absolute-paths: clean - \d+ tracked files, \d+ paths in \d+ allowlisted files, none new$/, gates.absolutePaths.summary);
   assert.equal(gates.cssOrigin.ok, true, gates.cssOrigin.lines.join("\n"));
   assert.match(gates.cssOrigin.summary, /^css-split origin: (green - \d+ sheets|SKIPPED - )/, gates.cssOrigin.summary);
+  assert.equal(gates.versionTags.ok, true, gates.versionTags.lines.join("\n"));
+  assert.match(gates.versionTags.summary, /^version-tags: (PASS - |SKIPPED - )/, gates.versionTags.summary);
   assert.equal(gates.ok, true, gates.lines.join("\n"));
 });
 
@@ -149,4 +155,106 @@ test("the command line answers both ways, so a reader can run the gate on its ow
   assert.equal(refused.status, 1, `${refused.stdout}${refused.stderr}`);
   assert.match(`${refused.stdout}${refused.stderr}`, /landing gates: REFUSED/, "the refusal is named on the command line too");
   assert.match(`${refused.stdout}${refused.stderr}`, /docs\.md:1\b/, "and it names the file and line");
+});
+
+// ---------- the anchor gate: a pin may never pass a landing by recording a defect ----------
+
+const PKG = (version) => `{\n  "name": "fixture",\n  "version": "${version}"\n}\n`;
+
+// A repository that carries the anchor tool itself, main anchored at 0.1.0, and a work branch carrying an
+// UNTAGGED 0.2.0 - the shape of a landing that bumped and forgot its anchor. The tool is copied from this repo so
+// the gate runs the real check, not a stand-in: a fixture that re-implemented it would prove nothing about it.
+async function anchorRepo(t) {
+  const repo = await fixture(t);
+  await commit(repo, {
+    "tools/verify-version-tags.mjs": await readFile(path.join(ROOT, "tools", "verify-version-tags.mjs"), "utf8"),
+    "tools/release-history.mjs": await readFile(path.join(ROOT, "tools", "release-history.mjs"), "utf8"),
+    "package.json": PKG("0.1.0"),
+    "README.md": "anchor fixture\n",
+  });
+  git(repo, "tag", "-a", "v0.1.0", "-m", "v0.1.0");
+  git(repo, "checkout", "-q", "-b", "work");
+  await writeFile(path.join(repo, "package.json"), PKG("0.2.0"), "utf8");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "chore: 0.2.0 - the version this landing carries");
+  return { repo, bump: git(repo, "rev-parse", "HEAD") };
+}
+
+test("a landing that adds an untagged release is refused, naming the tag, the commit and the command", async (t) => {
+  const { repo, bump } = await anchorRepo(t);
+  const gate = versionTagsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, false, gate.lines.join("\n"));
+  assert.match(gate.summary, /^version-tags: REFUSED - 1 failure this change adds or leaves/, gate.summary);
+  const text = gate.lines.join("\n");
+  assert.match(text, /this change adds a finding main never carried, and nobody has named it/, text);
+  assert.match(text, new RegExp(`v0\\.2\\.0 is not tagged - first declared at ${bump.slice(0, 10)}`), text);
+  assert.match(text, new RegExp(`fix: git tag -a v0\\.2\\.0 ${bump.slice(0, 10)} -m "v0\\.2\\.0"`), text);
+});
+
+test("a repair-instruction pin cannot make a new finding pass a landing", async (t) => {
+  const { repo, bump } = await anchorRepo(t);
+  await writeFile(
+    path.join(repo, "tools", "version-tags-pins.json"),
+    JSON.stringify({
+      version: 2,
+      pins: [
+        {
+          kind: "missing",
+          version: "0.2.0",
+          sha: bump,
+          class: "repair",
+          reason: "the fixture's 0.2.0 shipped with no tag at all, so this build is red until the command runs",
+          repair: `git tag -a v0.2.0 ${bump} -m "v0.2.0" && git push origin v0.2.0`,
+        },
+      ],
+    }),
+    "utf8",
+  );
+  const gate = versionTagsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, false, gate.lines.join("\n"));
+  const text = gate.lines.join("\n");
+  assert.match(text, /a class repair pin covers a finding main never carried - a pin may not introduce a defect and pass/, text);
+  assert.match(text, /v0\.2\.0 is not tagged - first declared at/, "and the entry is printed as the refusal it is, not as a decision");
+});
+
+test("the same bump, tagged at the commit that declares it, passes the anchor gate", async (t) => {
+  const { repo, bump } = await anchorRepo(t);
+  git(repo, "tag", "-a", "v0.2.0", bump, "-m", "v0.2.0");
+  const gate = versionTagsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, true, gate.lines.join("\n"));
+  assert.match(gate.summary, /^version-tags: PASS - /, gate.summary);
+  assert.deepEqual(gate.head.findings, [], "the anchor is at the commit that declares the number");
+});
+
+test("a pin this change adds that names no finding is refused", async (t) => {
+  const { repo, bump } = await anchorRepo(t);
+  git(repo, "tag", "-a", "v0.2.0", bump, "-m", "v0.2.0");
+  await writeFile(
+    path.join(repo, "tools", "version-tags-pins.json"),
+    JSON.stringify({
+      version: 2,
+      pins: [
+        {
+          kind: "off-main",
+          version: "9.9.9",
+          sha: bump,
+          class: "allowed",
+          reason: "a pin for a tag this fixture never had, so the gate must refuse the entry it cannot match",
+        },
+      ],
+    }),
+    "utf8",
+  );
+  const gate = versionTagsGate({ root: repo, base: "main" });
+  assert.equal(gate.ok, false, gate.lines.join("\n"));
+  assert.match(gate.lines.join("\n"), /a pin this change adds names no finding at HEAD - a pin must describe something the gate reports/);
+});
+
+test("a tree with no version-anchor tool says SKIPPED, with the reason, rather than passing silently", async (t) => {
+  const repo = await fixture(t);
+  await commit(repo, { "README.md": "no tool here\n" });
+  const gate = versionTagsGate({ root: repo });
+  assert.equal(gate.ok, true, "a gate that cannot see its evidence does not refuse a landing it knows nothing about");
+  assert.ok(gate.skipped, "and it must say why, rather than report a pass it did not run");
+  assert.match(gate.summary, /^version-tags: SKIPPED - this tree carries no tools\/verify-version-tags\.mjs/);
 });

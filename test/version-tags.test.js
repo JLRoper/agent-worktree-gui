@@ -304,7 +304,7 @@ test("a tag on a side branch whose commit main never carried is refused by name"
     /off-main\s+v0\.2\.0 points at [0-9a-f]{10}, which is not an ancestor of main - the tag is held by wtgui\/side; re-point it/,
     "the finding is the tag, the commit and the branch, not a wrong-commit about a number main does not carry",
   );
-  assert.match(r.out, /FAIL - 1 finding/);
+  assert.match(r.out, /FAIL - 1 failure/);
 });
 
 // The other side of the same rule: a commit no branch holds cannot be landed, so a tag on it is a fossil of a
@@ -345,21 +345,18 @@ test("the branch's own pre-landing anchor is held, not refused", async (t) => {
 });
 
 // A gate that fails every landing with the same historical findings is not a signal. A pin names ONE finding by
-// kind, number and commit, prints it with its reason, and stops only that finding failing; a pin whose finding is
-// gone fails the gate itself, so the file can never hide the next defect of the same shape. These cases drive the
-// real tool against a bare origin, because the pin file's default path, the exit codes and the JSON are the
-// contract a landing reads.
-test("a pin stops its own finding failing and no other, and a pin left naming nothing fails", async (t) => {
-  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0", "0.3.0"]);
+// kind, number and commit, prints it with its reason, and - when its class is allowed - stops only that finding
+// failing. A pin whose finding is gone fails the gate itself, so the file can never hide the next defect of the
+// same shape. These cases drive the real tool against a bare origin, because the pin file's default path, the exit
+// codes and the JSON are the contract a landing reads.
+test("an allowed pin stops its own finding failing and is printed with its reason", async (t) => {
+  // 0.1.9 lands after main read 0.2.0: a real decrease, and an allowed entry is what says so.
+  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0", "0.1.9"]);
   git(dir, ["tag", "-a", "v0.1.0", shas[0], "-m", "v0.1.0"]);
+  git(dir, ["tag", "-a", "v0.2.0", shas[1], "-m", "v0.2.0"]);
+  git(dir, ["tag", "-a", "v0.1.9", shas[2], "-m", "v0.1.9"]);
   git(dir, ["push", "origin", "--tags"]);
   const pins = path.join(dir, "pins.json");
-  const pin = {
-    kind: "missing",
-    version: "0.2.0",
-    sha: shas[1],
-    reason: "the fixture's 0.2.0 shipped on main with no tag and is waiting on a tag write",
-  };
 
   // A pin file named on the command line is a claim that it exists; a gate that shrugged would judge fewer
   // findings than it printed.
@@ -367,32 +364,175 @@ test("a pin stops its own finding failing and no other, and a pin left naming no
   assert.equal(absent.code, 2, `${absent.out}${absent.err}`);
   assert.match(absent.err, /pins\.json: cannot be read/);
 
-  await writeFile(pins, JSON.stringify({ pins: [pin] }), "utf8");
-  const one = tool(GATE, ["--ref", "main", "--pins", pins], dir);
-  assert.equal(one.code, 1, `${one.out}${one.err}`);
-  assert.match(one.out, /pinned\s+v0\.2\.0 is not tagged/, "the pinned finding is still computed and still printed");
-  assert.match(one.out, /why: the fixture's 0\.2\.0 shipped on main/);
-  assert.match(one.out, /missing\s+v0\.3\.0 is not tagged/, "the neighbour the pin does not name still fails");
-  assert.match(one.out, /FAIL - 1 finding .*1 pinned by name and not counted here/);
+  const bare = tool(GATE, ["--ref", "main", "--pins", pins, "--json"], dir);
+  assert.equal(bare.code, 2, "the same, through the JSON route");
+
+  await writeFile(pins, JSON.stringify({ version: 2, pins: [] }), "utf8");
+  const red = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(red.code, 1, `${red.out}${red.err}`);
+  assert.match(red.out, /backwards\s+package\.json goes backwards: 0\.2\.0 -> 0\.1\.9 at [0-9a-f]{10}/);
+  assert.match(red.out, /FAIL - 1 failure .*\(1 unfixed, 0 repair instructions, 0 stale pins\)/);
+
+  const pin = {
+    kind: "backwards",
+    version: "0.1.9",
+    sha: shas[2],
+    class: "allowed",
+    reason: "a patch on the 0.1 line landed after main read 0.2.0, and the number, its tag and its section all agree",
+  };
+  await writeFile(pins, JSON.stringify({ version: 2, pins: [pin] }), "utf8");
+  const green = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(green.code, 0, `${green.out}${green.err}`);
+  assert.match(green.out, /allowed\s+package\.json goes backwards: 0\.2\.0 -> 0\.1\.9/, "the pinned finding is still computed and still printed");
+  assert.match(green.out, /why: a patch on the 0\.1 line landed after main read 0\.2\.0/, "with the reason a person wrote");
+  assert.match(green.out, /1 historical finding is allowed by name .* and printed above/);
+  assert.match(green.out, /PASS/);
 
   const json = JSON.parse(tool(GATE, ["--ref", "main", "--pins", pins, "--json"], dir).out);
-  assert.deepEqual(json.findings.map((f) => f.version), ["0.3.0"], "findings is what fails");
-  assert.deepEqual(json.pinned.map((f) => f.version), ["0.2.0"], "and the pinned one is reported beside it");
-  assert.equal(json.ok, false);
+  assert.deepEqual(json.findings, [], "findings is what fails, and an allowed pin keeps its own finding out of it");
+  assert.deepEqual(json.pinned.map((f) => f.version), ["0.1.9"]);
+  assert.deepEqual(json.refused, []);
+  assert.deepEqual(json.stalePins, []);
+  assert.equal(json.ok, true);
   assert.equal(json.pins.count, 1);
+  assert.deepEqual(json.pins.entries.map((e) => e.class), ["allowed"], "the JSON says which class each entry is");
+});
 
-  // Repair the anchor the pin described: the finding is gone, so the pin names nothing and the gate refuses it
-  // rather than quietly keeping a permission nobody needs any more.
+test("a pin that names no finding fails as a stale pin", async (t) => {
+  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0", "0.1.9"]);
+  git(dir, ["tag", "-a", "v0.1.0", shas[0], "-m", "v0.1.0"]);
   git(dir, ["tag", "-a", "v0.2.0", shas[1], "-m", "v0.2.0"]);
-  git(dir, ["tag", "-a", "v0.3.0", shas[2], "-m", "v0.3.0"]);
+  git(dir, ["tag", "-a", "v0.1.9", shas[2], "-m", "v0.1.9"]);
+  git(dir, ["push", "origin", "--tags"]);
+  const pins = path.join(dir, "pins.json");
+  await writeFile(
+    pins,
+    JSON.stringify({
+      version: 2,
+      pins: [
+        {
+          kind: "backwards",
+          version: "0.1.9",
+          sha: shas[2],
+          class: "allowed",
+          reason: "a patch on the 0.1 line landed after main read 0.2.0, and the number, its tag and its section all agree",
+        },
+        {
+          kind: "backwards",
+          version: "0.0.9",
+          sha: shas[0],
+          class: "allowed",
+          reason: "a pin for a finding this fixture's history does not have, so the gate must refuse it",
+        },
+      ],
+    }),
+    "utf8",
+  );
+  const r = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assert.match(r.out, /stale-pin\s+backwards v0\.0\.9 at [0-9a-f]{10} is pinned in .*pins\.json and no finding matches it any more/);
+  assert.match(r.out, /FAIL - 1 failure .*\(0 unfixed, 0 repair instructions, 1 stale pin\)/);
+});
+
+// THE CASE THAT WOULD HAVE CAUGHT THE 834-LINE CHANGELOG. A pin that says a tag write is needed is a refusal, not a
+// pass: it fails the gate, it names the tag, the commit and the command, and when that command is run the pin is
+// stale until it is deleted. None of those three states is green.
+test("a repair instruction fails the gate with its tag, its commit and its command, then goes stale when the tag lands", async (t) => {
+  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", shas[0], "-m", "v0.1.0"]);
+  git(dir, ["push", "origin", "--tags"]);
+  const pins = path.join(dir, "pins.json");
+  await writeFile(
+    pins,
+    JSON.stringify({
+      version: 2,
+      pins: [
+        {
+          kind: "missing",
+          version: "0.2.0",
+          sha: shas[1],
+          class: "repair",
+          reason: "the fixture's 0.2.0 shipped on main with no tag at all, so the build is red until the command runs",
+          repair: `git tag -a v0.2.0 ${shas[1]} -m "v0.2.0" && git push origin v0.2.0`,
+        },
+      ],
+    }),
+    "utf8",
+  );
+
+  const refused = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(refused.code, 1, `${refused.out}${refused.err}`);
+  assert.match(refused.out, /1 repair instruction in .*pins\.json: each names a tag write that is owed/, "a repair instruction is printed as a refusal, not a decision");
+  assert.match(refused.out, new RegExp(`repair-pin\\s+v0\\.2\\.0 is not tagged - first declared at ${shas[1].slice(0, 10)}`), "the failure names the tag and the commit");
+  assert.match(refused.out, new RegExp(`fix: git tag -a v0\\.2\\.0 ${shas[1]} -m "v0\\.2\\.0" && git push origin v0\\.2\\.0`), "and the command that ends it");
+  assert.match(refused.out, /FAIL - 1 failure .*\(0 unfixed, 1 repair instruction, 0 stale pins\)/);
+
+  const json = JSON.parse(tool(GATE, ["--ref", "main", "--pins", pins, "--json"], dir).out);
+  assert.deepEqual(json.findings, [], "nothing is unpinned");
+  assert.deepEqual(json.refused.map((f) => f.version), ["0.2.0"], "the repair instruction is a failure of its own kind");
+  assert.equal(json.ok, false, "a file holding one is not ok, whatever else it says");
+
+  // Run the command the failure named: the anchor is repaired, so the pin now describes nothing.
+  git(dir, ["tag", "-a", "v0.2.0", shas[1], "-m", "v0.2.0"]);
   git(dir, ["push", "origin", "--tags"]);
   const stale = tool(GATE, ["--ref", "main", "--pins", pins], dir);
   assert.equal(stale.code, 1, `${stale.out}${stale.err}`);
   assert.match(stale.out, /stale-pin\s+missing v0\.2\.0 at [0-9a-f]{10} is pinned in .*pins\.json and no finding matches it any more/);
-  assert.match(stale.out, /FAIL - 1 finding .*\(0 unpinned, 1 stale pin\)/);
+  assert.match(stale.out, new RegExp(`its tag v0\\.2\\.0 now resolves on main at ${shas[1].slice(0, 10)}`), "the stale line says the anchor is on main now");
 
-  await writeFile(pins, JSON.stringify({ pins: [] }), "utf8");
+  // Delete the pin in the commit that repaired the anchor - the only way this file gets to be green.
+  await writeFile(pins, JSON.stringify({ version: 2, pins: [] }), "utf8");
   const green = tool(GATE, ["--ref", "main", "--pins", pins], dir);
   assert.equal(green.code, 0, `${green.out}${green.err}`);
   assert.match(green.out, /PASS/);
+});
+
+test("an allowed entry whose reason is a repair instruction is refused, not passed", async (t) => {
+  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", shas[0], "-m", "v0.1.0"]);
+  git(dir, ["push", "origin", "--tags"]);
+  const pins = path.join(dir, "pins.json");
+  await writeFile(
+    pins,
+    JSON.stringify({
+      version: 2,
+      pins: [
+        {
+          kind: "missing",
+          version: "0.2.0",
+          sha: shas[1],
+          class: "allowed",
+          reason: "the fixture's 0.2.0 shipped on main with no tag and is waiting on a tag write",
+        },
+      ],
+    }),
+    "utf8",
+  );
+  const r = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assert.match(r.out, /refused: the entry says class: allowed but its reason is a repair instruction/);
+  assert.match(r.out, /FAIL - 1 failure .*1 repair instruction/);
+});
+
+test("the pin file must classify every entry and give a repair its own command", async (t) => {
+  const { dir, shas } = await remoteFixture(t, ["0.1.0", "0.2.0"]);
+  git(dir, ["tag", "-a", "v0.1.0", shas[0], "-m", "v0.1.0"]);
+  git(dir, ["push", "origin", "--tags"]);
+  const pins = path.join(dir, "pins.json");
+  const entry = { kind: "missing", version: "0.2.0", sha: shas[1], reason: "the fixture's 0.2.0 shipped on main with no tag at all" };
+  const cases = [
+    [{ version: 2, pins: [entry] }, /every entry says class: allowed or repair/, "an entry with no class"],
+    [{ version: 1, pins: [{ ...entry, class: "repair", repair: `git tag -a v0.2.0 ${shas[1]} -m "v0.2.0"` }] }, /must declare "version": 2/, "a v1 file"],
+    [{ version: 2, pins: [{ ...entry, class: "repair" }] }, /a repair entry must carry the command that fixes it/, "a repair with no command"],
+    [{ version: 2, pins: [{ ...entry, class: "repair", repair: `git tag -a v9.9.9 ${shas[1]} -m "v9.9.9"` }] }, /the repair command must name v0\.2\.0/, "a command for another tag"],
+    [{ version: 2, pins: [{ ...entry, class: "allowed", repair: `git tag -a v0.2.0 ${shas[1]} -m "v0.2.0"` }] }, /an allowed entry cannot carry a repair command/, "an allowed entry carrying a command"],
+    [{ version: 2, pins: [{ ...entry, class: "deferred" }] }, /class "deferred" is not one of allowed, repair/, "a class that is neither"],
+  ];
+  for (const [body, want, what] of cases) {
+    await writeFile(pins, JSON.stringify(body), "utf8");
+    const r = tool(GATE, ["--ref", "main", "--pins", pins], dir);
+    assert.equal(r.code, 2, `${what}: ${r.out}${r.err}`);
+    assert.match(r.err, want, what);
+    assert.match(r.err, /the pin file could not be read, so nothing was judged/, "exit 2 says nothing was judged");
+  }
 });

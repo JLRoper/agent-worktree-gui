@@ -190,22 +190,24 @@ if (!process.env.WTGUI_TEST_SKIP_REAP) {
   }
 }
 
-// THE LANDING GATES, BEFORE ANY TEST IS SELECTED (row 1280). Both of these are gates about the WHOLE TREE, so the
-// selection rule cannot reach them: a changed sheet is named by no test unless that test happens to spell its file
-// name, and a doc that adds a path is named by none. Left to the selection, a receipt-less rule edit or an
-// unrecorded absolute path was found by whichever later landing ran the gate by hand - which is how row 1218's
-// .deliver-pop edits stayed red on main and row 1273's two records stopped the next push. They run here instead,
-// whatever the diff selects, and they are the SAME checks a push meets: tools/absolute-paths.mjs is what
-// .githooks/pre-push runs on the commit, and the css-split origin half is what `verify:css-split --stream` runs.
-// A red stops the run before a test file starts, because the fix belongs in the commit being made, not after it.
+// THE LANDING GATES, BEFORE ANY TEST IS SELECTED (row 1280, row 1474). All three are gates about the WHOLE TREE, so
+// the selection rule cannot reach them: a changed sheet is named by no test unless that test happens to spell its
+// file name, a doc that adds a path is named by none, and a version anchor is named by none either. Left to the
+// selection, a receipt-less rule edit or an unrecorded absolute path was found by whichever later landing ran the
+// gate by hand - which is how row 1218's .deliver-pop edits stayed red on main and row 1273's two records stopped the
+// next push. They run here instead, whatever the diff selects, and they are the SAME checks a push meets:
+// tools/absolute-paths.mjs is what .githooks/pre-push runs on the commit, the css-split origin half is what
+// `verify:css-split --stream` runs, and the anchor gate is tools/verify-version-tags.mjs read on both refs. A red
+// stops the run before a test file starts, because the fix belongs in the commit being made, not after it.
 const gates = landingGates({ root });
 console.log("test:changed - the landing gates, on this working tree:");
 for (const l of gates.lines) console.log(`  ${l}`);
 if (!gates.ok) {
   console.log(
     "test:changed - the landing gates refused above. A rule edit needs an ACCEPTED_EDITS receipt in " +
-      "tools/verify-css-split.mjs, and a path a reader cannot open needs an entry in tools/absolute-paths.allow - " +
-      "in the commit that makes the change, not the next one. No test file was run.",
+      "tools/verify-css-split.mjs, a path a reader cannot open needs an entry in tools/absolute-paths.allow, and a " +
+      "version anchor needs its tag, or a class: allowed pin with a written reason, in the commit that makes the " +
+      "change - a pin of class: repair is a failure, not a pass. No test file was run.",
   );
   process.exit(1);
 }
