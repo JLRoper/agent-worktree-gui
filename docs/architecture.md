@@ -304,7 +304,7 @@ agree about which tree a TODO, a lock, a name or a release refers to.
 
 | Noun | Shape | Owner | Lives in |
 |---|---|---|---|
-| **Project** | `{name, path, mainBranch, remote, baseBranches, prRepo, activityAt, empty, tier}` | `lib/projects.js` (discovery), `Store.ensureProject` | memory + `projects.json` cache; `tier` + the stat baseline in `tiers.json` |
+| **Project** | `{name, path, mainBranch, remote, baseBranches, prRepo, activityAt, empty, tier}` | `lib/projects.js` (discovery), `Store.ensureProject` | memory + the `projects.json` cache; `tier` + the stat baseline in the `tiers.json` cache (both in the cache root, §7.9) |
 | **Row** | one worktree: branch, head, ahead/behind, verdict, dirty/untracked, `mergeable`, `sync`, `signals`, `scannedAt` | `lib/scan.js` produces, `Store.putRow` assembles | memory |
 | **Job** | one agent run: `{id, thread, status, runId, project, path, prompt, model, usage…}` | `lib/jobs.js` | `jobs.json` |
 | **Thread** | a Hermes session id; a panel thread name *is* the session id | `lib/jobs.js`, `lib/subagents.js` | gateway + `jobs.json` |
@@ -526,15 +526,34 @@ per-install by default.
 
 | | Default | Contents | Promise |
 |---|---|---|---|
-| `dataDir` | `~/.wag` | job store, todos, locks, names, descriptions, prices, push-guard record, restart record, attachments, server log | survives re-clone, move, chmod |
+| `dataDir` | `~/.wag` | job store, todos, locks, names, descriptions, push-guard record, restart record, attachments, server log | survives re-clone, move, chmod |
 | `scratchDir` | `<tmpdir>/wag` | comparisons, exported branches, probe output, one folder per run | a run's own folder is removed when the run settles (`sweepRunScratch`); the OS may delete the rest whenever |
-| `cacheDir` | `<dataDir>/cache` | the settings and board snapshots a warm start replays (`tree-cache.json`, `snapshot-cache.json`) | survives a run and a restart; pruned BY SIZE, oldest first, against a stated 256 MB cap (`lib/maintenance.js`) |
+| `cacheDir` | `<dataDir>/cache` | the snapshots a warm start replays (`tree-cache.json`, `snapshot-cache.json`) and the three caches a rebuild or a sweep rewrites (`projects.json`, `tiers.json`, `model-prices.json`) | survives a run and a restart; pruned BY SIZE, oldest first, against a stated 256 MB cap (`lib/maintenance.js`) |
 
 The cache root resolves exactly like the state directory (`cacheDir`, then `WAG_CACHE`, then a
 default under the data directory) and never under the OS temp folder, so a disk cleaner cannot
 take a warm start with it. Scratch is what a run leaves behind; the cache is what the next boot
 reads back; the data directory is what a reader must not lose. Splitting by lifetime instead of by
 target is what makes each one safe to empty on its own rule.
+
+Row 1459 moved the last three regenerable caches out of `state/`: `projects.json` (what the last
+discovery pass found), `tiers.json` (each repository's tier and the stat baseline its hourly gate
+compares) and `model-prices.json` (the panel's copy of the price table). Each is rewritten by a
+rebuild or a sweep, and each sat beside the job store, the queues and the ledgers, where the size
+prune could not name it and a reader's clean had no business reaching.
+
+An install that ran before the move still has its copies in `state/`, so the first boot after it
+ADOPTS them (`adoptCacheFiles`, called by `ensureDirs` before the registry and the tier book are
+constructed): a COPY into the cache root, never a move, never a delete. A downgrade, a second
+build and a tool still reading the old path all find the file they always read, and a reader does
+not lose its tiers on the first boot after the change and pay a re-probe of the whole fleet
+instead. The adoption is recorded once per state directory in that directory's `migrations.json`
+(`kind: "cache-files"`): a cache file the size prune later removes is rebuilt from a fresh read,
+never resurrected from a stale copy the state directory still holds. A cache path the config names
+(`projectsCacheFile`, `tiersFile`, `modelPricingFile`) is the reader's decision and is never copied
+over. The checkout migration follows the same rule: `migrateState` copies those three names into
+the cache root when the boot names one, so an upgrade off a checkout does not land them where
+nothing reads them.
 
 Before this module every path was derived from `path.dirname(CONFIG_PATH)` — inside the
 repository — which is why a fresh clone opened on an empty board and a deleted checkout took the
