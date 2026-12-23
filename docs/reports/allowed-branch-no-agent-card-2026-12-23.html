@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Row 1458 - an allowed turnover branch leaves one record, one tree and one agent card</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1458 - an allowed turnover branch now leaves one record, one tree and one agent card</h1>
+<p class="sub">agent-worktree-gui <b>3.43.100</b>, measured on base <b>3.43.99</b> (<code>origin/main</code> <code>710a4de7</code>) on 2026-12-23, in the turnover tree <code>20261222_2324_KEY-741984_turnoverAgentCard</code>. The defect was read from the live panel at 127.0.0.1:7331 (its own state files and the 01:54-01:56 server log), then reproduced and fixed against the shipped modules.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">5</b><span>permission records for two branches, before the fix, all <code>thread: null</code></span></div>
+  <div class="card"><b class="bad">3</b><span>containers cut by three retries, one feature</span></div>
+  <div class="card"><b class="bad">0</b><span>agent cards on any of those branches</span></div>
+  <div class="card"><b class="ok">1</b><span>card, 1 tree, 1 agent after the fix</span></div>
+</div>
+
+<h2>What the reader saw</h2>
+<p>A <code>SPAWN BUDGET 1800 AS scratchSweep KIND turnover ROW 1456 hermes-skills</code> line asked for its feature's turnover branch. The project <code>hermes-skills</code> is at <code>turnoverPolicy: ask</code>, so the cut parked on the panel's permission card. The reader pressed <b>Allow once</b>, the container tree was cut, and the DECIDED list then held two records for one row:</p>
+<pre><code>tick  turnover branch allowed once: add the feature's turnover branch 20261222_2056_KEY-741984_scratchSweep ...
+warn  no agent card on this board for branch 20261222_2056_KEY-741984_scratchSweep in the hermes-skills checkout
+      - the write is on record, its agent is not</code></pre>
+
+<p>The live panel agrees, and it is worse than one record:</p>
+<table>
+  <tr><th>read</th><th>what it held</th><th>where</th></tr>
+  <tr><td>permission records</td><td><code>rw_mxzhcpb2_rqzd8d</code> (2054), <code>rw_mxzhd41p_0ck2wz</code>, <code>rw_mxzhdjya_zwr9h0</code>, <code>rw_mxzhdsch_nawsjb</code> (2055), <code>rw_mxzhe9md_jss1ar</code> (2056): all <code>choice: once</code>, all <code>thread: null</code>, all <code>assistantId: null</code>, and the <code>agent</code> field is a title string, not an agent</td><td><code>GET /api/permissions/history</code>, entries 64 turnover rows</td></tr>
+  <tr><td>trees</td><td><code>20261222_2054_KEY-741984_scratchSweep</code>, <code>20261222_2055_...</code>, <code>20261222_2056_...</code> - three containers for one feature</td><td>the project's <code>.worktrees</code> folder</td></tr>
+  <tr><td>agent cards</td><td><b>none</b>: <code>GET /api/jobs</code> holds 85 records and not one names any of those branches or a tree under <code>hermes-skills</code></td><td><code>GET /api/jobs</code></td></tr>
+  <tr><td>the panel's own log</td><td><code>01:56:44 remote-write rw_mxzhe9md_jss1ar: the granted write was resumed (ok)</code> - the answer read as a success</td><td><code>~/.wag/logs/server.out.log.20261223T020000967Z-06ea96b8</code></td></tr>
+</table>
+
+<h2>The cause, from the record back to the key</h2>
+<p>The branch name in the reader's screenshot is the proof of the first step. <code>lib/project-turnover.js:412</code> <code>turnoverTicketFrom</code> answers <code>KEY-741984</code> for an <b>empty</b> key (it is <code>KEY-${keyNumber("work")}</code>), and <code>turnoverNameFor({key:"", name:"scratchSweep", at:01:54:49Z})</code> reproduces <code>20261222_2054_KEY-741984_scratchSweep</code> exactly. So <b>the ask carried no key at all</b>. That is by design for this shape of line: <code>lib/features/spawn.js:263-264</code> takes the campaign row from <code>spec.taskId</code> only, and <code>ROW &lt;id&gt;</code> sets <code>rowId</code>, so <code>campaignKey</code> is <code>""</code> (<code>lib/features/spawn.js:515</code>) and the cut files under <code>rowOnly</code> instead (<code>:594</code>).</p>
+<p>Reuse is decided by KEY and nothing else: <code>lib/project-turnover.js:488</code> asks <code>turnoverBranchForKey(project, wanted)</code> and with <code>wanted === ""</code> that answers nothing, so <code>planTurnoverCut</code> falls through to <code>action: "ask"</code> again. Since the answer had filed the branch under the same empty key, the restarted cut could not see the branch it had just been allowed:</p>
+<ol>
+  <li>the reader allows; <code>lib/turnover-ask.js:311</code> cuts the container;</li>
+  <li><code>allowTurnoverAsk</code> files it with <code>remember(made.branch, "")</code> (a keyless entry), cuts nothing else;</li>
+  <li>the restart <code>resumeRowAfterAsk</code> builds a spec with <code>rowId</code> and no turnover branch, so the cut re-plans: empty key, no branch for it, <b>ask again</b> - a second permission record, a second container, and no worker;</li>
+  <li><code>startSpawn</code> came back <code>{asked: true, id: null}</code>, so <code>resumeRowAfterAsk</code> answered <code>#1 was released, but the cut started nothing</code>, and the server logged <code>resumed (ok)</code> at <code>server.js:9772</code> because the result carries no <code>status</code> field.</li>
+</ol>
+
+<div class="note warnbox">
+<b>The failure also read as a success on the row.</b> The release writes <code>state: queued</code> with <code>"the turnover branch was allowed - the cut starts again on this row"</code>, and <code>lib/assistant/queue.js:1232</code> makes a <code>state</code> write to the state the row already has a <b>no-op</b> for every state but <code>parked</code>. So the failure path's own <code>queueMutate(state: "queued", reason: "the allowed cut could not start: ...")</code> changed nothing, and the row kept the sentence that reads as a cut that started.
+</div>
+
+<h2>The reproduction, before and after</h2>
+<p>Driven through the shipped modules only - <code>Assistant.startSpawn</code>, the real <code>Jobs.create</code>/<code>makeWorktree</code>/<code>cutTurnoverTreeFor</code>, the real <code>RemoteWrites</code>, the real <code>allowTurnoverAsk</code> - over a fabricated repo on <code>main</code> with <code>turnoverPolicy: ask</code>, one queued row, and the <code>ROW 1</code> shape of cut (<code>rowId</code>, never <code>taskId</code>):</p>
+<table>
+  <tr><th>measurement</th><th>before</th><th>after</th></tr>
+  <tr><td>cards raised by one SPAWN plus one Allow once</td><td class="bad">2</td><td class="ok">1</td></tr>
+  <tr><td>resume result</td><td class="bad"><code>ok: false</code>, <code>#1 was released, but the cut started nothing</code></td><td class="ok"><code>ok: true</code></td></tr>
+  <tr><td>containers on disk</td><td class="bad">1 (of the first branch) + a second record waiting</td><td class="ok">1</td></tr>
+  <tr><td>agent cards (<code>jobs.list()</code>)</td><td class="bad">0</td><td class="ok">1, <code>branch</code> = the answered branch, <code>cwd</code> = its container</td></tr>
+  <tr><td>the row</td><td class="bad">parked on a fresh record <code>rw_mxzmyphe_gpt3ch</code></td><td class="ok">running on the card's own thread, no hold</td></tr>
+</table>
+<pre><code>before  ASKED: true  asks: 1  state: parked
+        record branch: 20261222_2331_KEY-741984_fixPushGate  (the empty-key ticket)
+        ANSWER ok: true  resume ok: false  error: #1 was released, but the cut started nothing
+        asks after the answer: 2      jobs: 0      trees: [ 20261222_2331_KEY-741984_fixPushGate ]
+        row end: parked | hold: {"kind":"permission","value":"rw_mxzmyphe_gpt3ch"}
+
+after   ASKED: true  asks: 1  state: parked
+        ANSWER ok: true  resume ok: true
+        asks after the answer: 1      jobs: 1  branch 20261222_2333_KEY-741984_fixPushGate
+        row end: running | hold: null | thread wtgui-fix-the-push-gate-in-lib-pus-f6e248</code></pre>
+
+<h2>The fix</h2>
+<p>Three changes, and each one closes a different reading of the same defect.</p>
+<h3>1. The answer hands its branch to the restarted cut - one allowance, one question</h3>
+<p><code>lib/turnover-ask.js:323-330</code>: <code>allowTurnoverAsk</code> now puts the branch it just cut on the restart's spec as <code>turnoverBranch</code>. <code>lib/features/spawn.js:594-599</code> forwards it to <code>jobs.create</code>, and <code>lib/jobs.js:3829</code> already knows that shape - <em>"A CONTAINER BRANCH NAMED ON THE CUT IS THE ANSWER, not a question"</em> - so the restarted cut stands on that container and never consults the policy a second time. This is the whole of <b>"without granting the permission twice"</b>: the second card cannot exist because the question has an answer on the spec, not because a duplicate was suppressed afterwards.</p>
+<h3>2. A failed allowance cannot leave a success sentence on the row</h3>
+<p><code>lib/turnover-ask.js:212-224</code>: the start's failure is written through the one door that rewrites prose with no state move (<code>queue-ops.js:1658</code> <code>case "note"</code>), because the <code>state</code> door is a no-op on a row that is already <code>queued</code>. A reader who opens that row now reads <code>the allowed cut could not start: ...</code>.</p>
+<h3>3. The server's own line tells the two outcomes apart</h3>
+<p><code>server.js:9776</code>: a resume that answers <code>ok: false</code> logs <code>the granted write was NOT resumed - &lt;reason&gt;</code>. The old line printed <code>resumed (ok)</code> for both, which is how three failed allowances were logged as three successes.</p>
+
+<div class="note">
+<b>What is deliberately untouched.</b> The turnover policy and its three values are unchanged, and the <code>ask</code> gate still refuses to cut a branch nobody allowed: <code>lib/project-turnover.js:534-546</code> is exactly as it was. What an <em>approval</em> records is unchanged too - <code>lib/approvals.js</code> and <code>lib/permissions-history.js</code> are not in this diff, and the permission record's own shape is the same one the box already answered. The <code>turnoverBranch</code> field is a fact the resume passes to the cut, not a grant.
+</div>
+
+<h2>What this does not fix, and why it is named here</h2>
+<p>Row 1458 has a second half: the records the park named were not visible in <code>GET /api/approvals</code>, so an operator reading that list saw nothing to answer. That route is the gateway's approval transport; a panel question like this one is published by <code>GET /api/remote-write/state</code> (and drawn in the dock), which is where this reader did answer it. Nothing in this landing changes either list, and the duplicate-record loop that made the missing list feel like a lost card is ended at its cause instead: with the branch named on the restart, the second ask never happens, so a retry cannot write a second record. The dedupe that makes a repeated answer idempotent is therefore <b>(row, branch)</b> held by the spec, not a new key invented for it - and the test below counts the records to prove it (<code>askedCount() === 1</code>, <code>remoteWrites.list().length === 0</code>).</p>
+
+<h2>The tests, and the one that failed today</h2>
+<p>Both new cases are in <code>test/turnover-ask-holds-row.test.js</code> and both were run against the pre-fix tree before the fix was re-applied, so the failure is measured and not asserted.</p>
+<table>
+  <tr><th>case</th><th>what it pins</th><th>before the fix</th><th>after</th></tr>
+  <tr><td><code>7.</code> <span class="muted">line 317</span></td><td>a <code>ROW</code> cut's allowed card starts the worker on the container it just cut, and raises no second card: one record, one tree on the answered branch, ONE agent card whose <code>branch</code> and <code>cwd</code> are the container, and the row running on that thread</td><td class="bad">fails: <code>the allowed cut ran: #1 was released, but the cut started nothing</code></td><td class="ok">passes</td></tr>
+  <tr><td><code>7b.</code> <span class="muted">line 349</span></td><td>an allowance whose worker cannot start leaves NO card and an honest failure: <code>resumed.ok === false</code>, no job, the row back in <code>queued</code>, and its reason no longer reads <em>"starts again on this row"</em></td><td class="bad">fails: <code>and its reason does not still read as a cut that started</code></td><td class="ok">passes</td></tr>
+</table>
+<p>The six cases already in the file still pass unchanged, including the ones that must keep asking: a deny (3), an expiry (4), and a project at <code>free</code> or <code>one-per-feature</code> with a branch already filed (5).</p>
+
+<h2>Gates run on this tree</h2>
+<table>
+  <tr><th>gate</th><th>answer</th></tr>
+  <tr><td><code>node --test test/turnover-ask-holds-row.test.js</code></td><td class="ok">8 tests, 8 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/turnover-*.test.js test/spawn-*.test.js test/project-turnover.test.js</code></td><td class="ok">344 tests, 344 pass, 0 fail (192.1 s)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed</td></tr>
+  <tr><td><code>verify:landing-gates</code> (absolute-paths, css-split)</td><td class="ok">PASS - 4000 tracked files, no new path; 21 sheets, 0 unexplained</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>the project's gate; its answer is recorded in the landing commit and the PR, not in this page</td></tr>
+</table>
+
+<footer>
+Row 1458, assistant-3, turnover tree <code>20261222_2324_KEY-741984_turnoverAgentCard</code>. Every number on this page was read from the live panel, the tree's own test run, or the reproduction above; nothing here is estimated. The panel's per-run scratch directory and the fabricated repositories are gone with the run.
+</footer>
+
+</main>
+</body>
+</html>
