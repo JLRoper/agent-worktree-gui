@@ -83,7 +83,7 @@ const esc = (s) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-const fmtUsd = new Function(`${sliceBetween(read("public/app.js"), "function fmtUsd(usd) {", "// What this session has spent", "public/app.js")}; return fmtUsd;`)();
+const fmtUsd = new Function(`${sliceBetween(read("public/board/stats-row.js"), "function fmtUsd(usd) {", "// What this session has spent", "public/board/stats-row.js")}; return fmtUsd;`)();
 
 const renderer = new Function(
   "esc",

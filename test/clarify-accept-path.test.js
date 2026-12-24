@@ -137,10 +137,11 @@ test("one press answers a question once, greys every copy, and clears both surfa
   // builds the shipped page rather than a page with a hole in it.
   const clock = sliceBetween(page, "const WINDOW_OVER_NOTE", "// One clock for the page");
   const helpers = // turnBlock moved to public/render-jobs.js in step 7 of docs/reports/module-map-2026-11-07.html, so the
-  // region ends on the next declaration that stayed, fmtTokens. The card's deliverable popovers left app.js for
-  // public/board/deliver-popovers.js (rank 4 of the app.js split, row 1361), so the region is the question band's
-  // own tail now and carries nothing from that block.
-  sliceBetween(page, "// Every card that draws this question", "function fmtTokens(n) {");
+  // region ends on the next declaration that stayed, the model popover's own `let modelPop`. The card's deliverable
+  // popovers left app.js for public/board/deliver-popovers.js (rank 4 of the app.js split, row 1361), and the stats
+  // row beside them left for public/board/stats-row.js, so the region is the question band's own tail now and
+  // carries nothing from either block.
+  sliceBetween(page, "// Every card that draws this question", "let modelPop = null;");
   const build = pageHarness(
     `${decls}\n${clock}\n${helpers}\n${declaredIn(settings, "applyQuestionAnswered")}`,
     ["document", "state", "apiFetch", "renderConversation", "assistantSessionFor", "window", "showBanner"],

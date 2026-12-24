@@ -22,7 +22,7 @@ import { queueCardsSource, sliceBetween, sliceRegions } from "../tools/panel-tes
 import { readStyleSheets } from "./style-sheets.js";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
-const app = read("../public/app.js");
+const statsRow = read("../public/board/stats-row.js");
 const css = readStyleSheets().replace(/\r\n/g, "\n");
 const cards = queueCardsSource();
 const region = sliceRegions(cards, "the queue sub-tab");
@@ -33,9 +33,10 @@ const esc = (s) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-// The page's own dollar formatter, sliced out of public/app.js: the card row and this test cannot drift on "$9.18"
+// The page's own dollar formatter, sliced out of public/board/stats-row.js (the stats row moved there from app.js
+// in row 1361's cut 9): the card row and this test cannot drift on "$9.18"
 // against "$9.2", and a figure under a cent keeps reading "<$0.01" rather than "free".
-const fmtUsd = new Function(`${sliceBetween(app, "function fmtUsd(usd) {", "// What this session has spent", "public/app.js")}; return fmtUsd;`)();
+const fmtUsd = new Function(`${sliceBetween(statsRow, "function fmtUsd(usd) {", "// What this session has spent", "public/board/stats-row.js")}; return fmtUsd;`)();
 
 const build = (settings = { taskPriceLimitUsd: 10 }) => {
   // THE PRICE LIMIT IS A SETTING NOW (queue row 1322), so the renderer reads `state.settings.taskPriceLimitUsd` where it

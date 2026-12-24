@@ -18,7 +18,7 @@ import test from "node:test";
 import { queueCardsSource, sliceBetween, sliceRegions } from "../tools/panel-testkit.mjs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
-const app = read("../public/app.js");
+const statsRow = read("../public/board/stats-row.js");
 const region = sliceRegions(queueCardsSource(), "the queue sub-tab");
 
 const esc = (s) =>
@@ -27,8 +27,8 @@ const esc = (s) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-// The page's own dollar formatter, sliced out of public/app.js, so this file cannot drift from the card on "$1.00".
-const fmtUsd = new Function(`${sliceBetween(app, "function fmtUsd(usd) {", "// What this session has spent", "public/app.js")}; return fmtUsd;`)();
+// The page's own dollar formatter, sliced out of public/board/stats-row.js, so this file cannot drift from the card on "$1.00".
+const fmtUsd = new Function(`${sliceBetween(statsRow, "function fmtUsd(usd) {", "// What this session has spent", "public/board/stats-row.js")}; return fmtUsd;`)();
 
 const build = () => {
   const state = { settings: { taskPriceLimitUsd: 10 } };

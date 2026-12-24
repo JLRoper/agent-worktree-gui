@@ -40,7 +40,7 @@
 //  10. a ONE-call turn reads "(1 call)" and two read "(2 calls)", while a capped count keeps its plus and its plural
 //      ("200+ calls") - queue row 1137, where the head drew "(1 calls)".
 //
-// The functions are the shipped ones, sliced out of public/app.js and public/turns.js and run with the page's own
+// The functions are the shipped ones, sliced out of public/board/stats-row.js and public/turns.js and run with the page's own
 // globals (elapsed from public/core/dom-format.js, turnLive from public/board-scaffold.js), the way
 // test/turn-closed-form.test.js reads its renderer with no browser. The chip's space is a rendered one and is proven
 // in test/e2e/turn-head-figures.spec.mjs; here only the rule that draws it is pinned.
@@ -50,8 +50,8 @@ import test from "node:test";
 import { sliceBetween } from "../tools/panel-testkit.mjs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
-const app = read("../public/app.js");
 const turnWords = read("../public/board/turn-words.js");
+const statsRow = read("../public/board/stats-row.js");
 const turns = read("../public/turns.js");
 const css = read("../public/console-turns.css");
 const domFormat = read("../public/core/dom-format.js");
@@ -67,7 +67,7 @@ const headSrc = sliceBetween(
   'function turnHead(turn, index, open, copy = "", inline = false) {',
   "function inlinePrompt(turn, inline) {",
 );
-const fmtTokSrc = sliceBetween(app, "function fmtTok(n) {", "// A ten-cell meter");
+const fmtTokSrc = sliceBetween(statsRow, "function fmtTok(n) {", "// A ten-cell meter", "public/board/stats-row.js");
 const figuresSrc = sliceBetween(turnWords, "function isWaiting(j) {", "// A minimized card is a head and one line");
 const elapsedSrc = sliceBetween(domFormat, "function elapsed(j) {", "// Row order inside a project");
 const liveSrc = sliceBetween(scaffold, "const LIVE_STATUS = new Set(", "// An approval is only a question");
