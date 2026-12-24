@@ -82,10 +82,14 @@ test("the module declares only: no top-level statement runs while it loads", asy
 });
 
 test("the header says where the five went and why, at the cut in app.js", async () => {
+  // The note that records the renderers' move travelled with the band into public/board/question.js (cut 3, row
+  // 1361), and app.js reads the band's own note at the cut that names the module it went to.
   const page = await read("app.js");
-  const cut = page.indexOf("// THE QUESTION RENDERERS MOVED OUT OF THIS FILE.");
-  assert.ok(cut >= 0, "app.js carries no comment at the cut");
-  const block = page.slice(cut, cut + 1400);
+  const band = await read("board/question.js");
+  assert.ok(page.includes("public/board/question.js"), "app.js carries no comment naming the module at the cut");
+  const cut = band.indexOf("// THE QUESTION RENDERERS MOVED OUT OF THIS FILE.");
+  assert.ok(cut >= 0, "the band carries no comment at the cut");
+  const block = band.slice(cut, cut + 1400);
   assert.match(block, /public\/turn-question\.js/, "the cut comment must name the file they went to");
   assert.match(block, /split-proof\.mjs/, "the cut comment must name the proof that the move is a move");
   assert.doesNotMatch(block, /[\u2013\u2014]/, "no en or em dash in the comment");

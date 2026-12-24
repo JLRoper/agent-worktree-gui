@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, cut 3: the agent's own question (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, cut 3: the agent's own question</h1>
+<p class="meta">Queue row 1361, tree <code>20261223_2021_KEY-741984_appJsSplit1</code>, turnover branch of the same
+name. Measured on its base <code>6f958778</code> (public/app.js 13,435 lines). A later main is a new report, never an
+edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 507 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/question.js</code>: the reader's picks and drafts, the question box's saved look, the card's own
+parts, the two view folds, the page's one question clock, the answer and hand-off paths, and the landing that brings a
+parked card to the reader. Not one body was rewritten, not one name renamed, not one call site touched.</p>
+<p><b>The numbers.</b> <code>public/app.js</code> 13,435 lines before, <b>12,958</b> after
+(<code>git diff --numstat</code>: +30 -507; the 30 are the re-export door and the note that marks the cut).
+The new file is <b>567 lines</b>: a 60-line header and the 507 moved. <code>public/index.html</code> 2,341 lines
+before, 2,349 after: one comment and one script tag, above <code>/app.js</code>.</p>
+</div>
+
+<h2>1. The seam, name by name</h2>
+<p>The map's card (<code>docs/reports/app-js-module-map-2026-12-22.html</code>, section 4, cut 3) names 40 top-level
+names. All 40 moved. The card's block was 508 lines; the band measured here is 507, and the card counts the separator
+blank above the section comment, which stays in app.js.</p>
+<table>
+<thead><tr><th>What</th><th>The names</th></tr></thead>
+<tbody>
+<tr><td>the reader's state</td><td><code>questionPicks</code>, <code>questionDrafts</code>,
+  <code>questionMoreOpen</code>, <code>questionReaskOpen</code>, <code>questionFlights</code></td></tr>
+<tr><td>the box's look</td><td><code>Q_LOOK_KEY</code>, <code>Q_TINTS</code>, <code>Q_SIZE_MIN</code>,
+  <code>Q_SIZE_MAX</code>, <code>Q_SIZE_DEFAULT</code>, <code>Q_WIDTH_MIN</code>, <code>Q_WIDTH_MAX</code>,
+  <code>qLook</code>, <code>qLookState</code>, <code>paintQLook</code>, <code>paintBrowserName</code>,
+  <code>questionBrowser</code>, <code>browserName</code></td></tr>
+<tr><td>the card's parts</td><td><code>questionFlightKey</code>, <code>questionInFlight</code>,
+  <code>questionHead</code>, <code>questionBase</code>, <code>questionLinks</code>, <code>questionShape</code>,
+  <code>questionOwner</code></td></tr>
+<tr><td>the view folds</td><td><code>toggleQuestionBody</code>, <code>toggleQuestionReask</code></td></tr>
+<tr><td>the clock</td><td><code>cardWindowOver</code>, <code>clockLabel</code>, <code>fmtLeft</code>,
+  <code>tickQuestionClocks</code></td></tr>
+<tr><td>the answer path</td><td><code>questionCardsFor</code>, <code>paintQuestionFlight</code>,
+  <code>forgetQuestionScratch</code>, <code>answerRunQuestion</code>, <code>askOwnerQuestion</code></td></tr>
+<tr><td>the landing</td><td><code>parkLanded</code>, <code>landParkBlock</code>, <code>landClarifyQuestion</code>,
+  <code>landApprovalBlock</code></td></tr>
+</tbody>
+</table>
+<p>Name parity is exact across the two files: 620 top-level names in <code>public/app.js</code> at
+<code>6f958778</code>, and 580 in app.js plus 40 in the module now, with none dropped, none added and none declared
+twice.</p>
+
+<h2>2. The bytes</h2>
+<table>
+<thead><tr><th>Span moved</th><th class="n">Lines</th><th>sha256</th></tr></thead>
+<tbody>
+<tr><td>app.js 2,655-3,161, LF</td><td class="n">507</td>
+  <td class="mono">f1f30a932a2d3369028c3b050536da7d818506d6b85bc8eea34027d12ce65217</td></tr>
+<tr><td>the same span, CRLF in the checkout</td><td class="n">507</td>
+  <td class="mono">06103399bf0c53446790a4470149b39870ba6bd6237c008c7823aa6000b5c5a3</td></tr>
+</tbody>
+</table>
+<p>The module's body is byte-identical to the base band (<code>moved === band</code> on the 507 lines). Two notes that
+record earlier moves (RECOMMENDED_RE and the card's renderers, both to <code>public/turn-question.js</code>) sat inside
+the band and travelled with it; they are the band's own bytes, not new text. The three em dashes inside the band's
+comments are likewise the band's own; no new text in this cut uses one.</p>
+
+<h2>3. What it reaches out for</h2>
+<p>By bare name, at call time, exactly as before the move. Nothing from app.js, which is what makes the band
+liftable: it reads no <code>state</code> and no app.js binding, at load or after.</p>
+<table>
+<thead><tr><th>Name</th><th>Declared in</th></tr></thead>
+<tbody>
+<tr><td><code>$</code>, <code>esc</code>, <code>absoluteFileTarget</code>, <code>fileBaseAttr</code></td>
+  <td>public/core/dom-format.js</td></tr>
+<tr><td><code>apiFetch</code></td><td>public/core/transport.js</td></tr>
+<tr><td><code>RECOMMENDED_RE</code>, <code>WINDOW_OVER_NOTE</code></td><td>public/turn-question.js</td></tr>
+<tr><td><code>showBanner</code></td><td>public/board/banner.js</td></tr>
+<tr><td><code>applyQuestionAnswered</code>, <code>applyQuestionClosed</code></td><td>public/settings.js</td></tr>
+<tr><td><code>renderConversation</code>, <code>renderJobs</code></td><td>public/board/conversation.js</td></tr>
+<tr><td><code>placedNodes</code></td><td>public/board/console-rows.js</td></tr>
+<tr><td><code>programmaticScroll</code></td><td>public/board/job-line.js</td></tr>
+<tr><td><code>wtTurnFold</code>, <code>wtClarifyAnswerCard</code></td><td>globals from earlier classic scripts</td></tr>
+</tbody>
+</table>
+
+<h2>4. Load order</h2>
+<p><code>public/index.html</code> loads classic scripts, so the page is one global scope. The new tag sits after
+<code>/board/banner.js</code> (which defines <code>showBanner</code>) and before <code>/app.js</code>, which calls these
+names by bare name and builds <code>window.WMApp.question</code> while it loads; a later tag would leave that door
+reading names still in their temporal dead zone. The module declares only: its one load-time read is
+<code>qLookState</code>'s <code>qLook()</code> over localStorage, and it registers no listener and reads no app.js
+binding. The door carries all 40 names.</p>
+
+<h2>5. Proof</h2>
+<table>
+<thead><tr><th>What ran</th><th class="n">Result</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><code>node --test test/clarify-*.test.js</code></td><td class="n">351 tests, 0 failed</td>
+  <td>the whole clarify family, including every test that slices app.js for this band</td></tr>
+<tr><td><code>node --test test/panel-clock-clocks.test.js test/turn-question-module.test.js test/approvals-dock-shape.test.js</code></td>
+  <td class="n">21 tests, 0 failed</td><td>the clock tick, the load contract, the dock's shape</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="n">178 checks, 0 failed</td>
+  <td>a real browser on a real panel: the board draws its rows and raises no page error</td></tr>
+<tr><td><code>npm run verify:clarify-shape</code></td><td class="n">39/39</td>
+  <td>the card is drawn and answered in the page, which threw nothing</td></tr>
+<tr><td><code>npm run verify:clarify-cards</code></td><td class="n">26/26</td>
+  <td>the chosen label reaches the gateway through the moved answer path</td></tr>
+<tr><td><code>npm run verify:panel-boot</code></td><td class="n">PASS</td>
+  <td>no panel-booting file is exposed</td></tr>
+</tbody>
+</table>
+
+<h3>The page probe, both trees</h3>
+<p>A throwaway probe booted the panel from this tree and from an export of <code>6f958778</code>, opened each page in
+headless Chromium and read the band off the live page. Every value matched but the door: the 40-name
+<code>typeof</code> map, <code>Q_LOOK_KEY</code>, <code>Q_TINTS</code>, the five size/width constants,
+<code>qLookState</code>, <code>questionHead</code> on a recommended and a plain choice, <code>questionShape</code> on a
+complete and a short card, <code>questionLinks</code> with a URL and a relative file target,
+<code>clockLabel(45000)</code> / <code>clockLabel(0)</code> / <code>fmtLeft(90000)</code> /
+<code>fmtLeft(3600000)</code>, and the resolved browser name. The branch answered <code>door: 40</code> where the base
+answered <code>-1</code>, and both pages raised 0 errors.</p>
+
+<h3>Two gates that fail the same way on the base</h3>
+<p>Named rather than hidden. <code>verify:clarify-card-links</code> and <code>verify:clarify-pane</code> both stop
+before any card is drawn: the sandbox worker run never parks, so the stub's <code>clarify.request</code> never arrives
+(<code>timed out after 40000ms waiting for the stub's clarify.request</code>, and 2/18 checks in the pane gate). An
+export of <code>6f958778</code> in a scratch folder fails both with the same sentences, so neither is this cut.
+<code>verify:approvals-dock</code> answers 40/43 on this tree and 40/43 on the base, with the same three FAILs (the dock
+head's unfold, the caret and the pending focus), so those are pre-existing too.</p>
+
+<h2>6. What stays, and why the bigger cut was not taken</h2>
+<p>The single largest band in <code>public/app.js</code> is the Settings &gt; Display rows the map calls cut 6: at
+<code>6f958778</code> its declarations run 10,599-11,116, 518 lines and 60 top-level names (the map measured 747 lines
+at its own base, of which it says 689 move). It is not self-contained. The map's card records nine
+<code>state</code> reads, six <code>showBanner</code> calls, seven other app.js names, and 33 listener registrations at
+load; the settings window's boot block below the declarations (the button, the tab strip and the reads that fill each
+tab) reads <code>state</code> while it runs and stays, and the Display rows' own listeners are wired in that same
+load-time block. The map rates cut 6 medium to high. This row moved the largest block that is a leaf, as the brief
+allowed, and left cut 6 to its own row and its own proof.</p>
+
+<h2>7. Files this cut touches</h2>
+<table>
+<thead><tr><th>File</th><th class="n">Change</th></tr></thead>
+<tbody>
+<tr><td><code>public/board/question.js</code></td><td class="n">new, 567 lines</td></tr>
+<tr><td><code>public/app.js</code></td><td class="n">+30 -507 (door, note)</td></tr>
+<tr><td><code>public/index.html</code></td><td class="n">+8 (one comment, one tag)</td></tr>
+<tr><td><code>tools/panel-testkit.mjs</code></td><td class="n">+30 -14: the splice now puts the band's own bytes back at its banner, and still puts RECOMMENDED_RE and the renderers back from turn-question.js</td></tr>
+<tr><td><code>test/clarify-shape.test.js</code></td><td class="n">+4 -2: questionShape read from the module</td></tr>
+<tr><td><code>test/panel-clock-clocks.test.js</code></td><td class="n">+7 -3: the question clock's body read from the module, and the module holds no interval</td></tr>
+<tr><td><code>test/turn-question-module.test.js</code></td><td class="n">+7 -3: the renderers' cut note found in the module that now carries it</td></tr>
+</tbody>
+</table>
+<p class="sml">No behaviour change is claimed beyond the move: not one body was rewritten, no name was renamed, no call
+site changed, and the page's rows are drawn by the same code as before.</p>
+
+</body>
+</html>

@@ -2211,6 +2211,14 @@
        them on window.WMApp.banner; it wires its own listeners and paints the seconds row as it loads, which reads
        only the page's markup and localStorage, never `state`. -->
   <script src="/board/banner.js"></script>
+  <!-- The agent's own question, out of app.js (cut 3 of the six in docs/reports/app-js-module-map-2026-12-22.html's
+       card for public/app.js): the reader's picks and drafts, the question box's saved look behind Settings > Display,
+       the card's own parts, the two view folds, the page's one question clock, the answer and hand-off paths, and the
+       landing that brings a parked card to the reader. Loaded after /board/banner.js, whose showBanner it calls, and
+       before app.js, which calls these names by bare name and re-exports them on window.WMApp.question; it declares
+       only, so that order costs nothing and nothing here waits on boot. The card's renderers are /turn-question.js,
+       an earlier cut, and the Settings row that writes the look stays in the Settings window. -->
+  <script src="/board/question.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
