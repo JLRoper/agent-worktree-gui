@@ -674,6 +674,14 @@ export function readSource(relPath) {
 // markers still name the SHIPPED bodies - not a rewrite, the module's own bytes - and the page the test runs is the
 // page the browser runs. A source with no move banner is returned untouched.
 const QUESTION_BAND_BANNER = "// ---- the agent's own question lives in public/board/question.js";
+// THE SENTENCE THAT ENDS THE BAND'S RECORD, and only there: cut 3 left TWO banners in app.js that begin with the text
+// above - the door near the top of the file ("... and is re-exported here", where window.WMApp.question re-exports the
+// names) and the record further down, where the block actually sat. A match that starts at the FIRST banner runs all the
+// way to this sentence at the end of the RECORD, and on 2026-12-24 that span was 105,980 characters: 106 KB of the page
+// deleted (the path helpers at app.js:1446, the collapse cascade at 1501, FIXED_CARDS at 1703, the tier selector at
+// 1808) and replaced with the band. Every marker in that span answered "missing markers", which is what test/turn-fold
+// and test/tiered-collapse reported as 11 red tests. The record is the LAST banner, so that is where the band goes back.
+const QUESTION_BAND_RECORD_END = "The door is window.WMApp.question, at the top of this file.";
 let movedPage = null;
 function pageWithMovedModules(src) {
   const text = String(src);
@@ -685,11 +693,13 @@ function pageWithMovedModules(src) {
   if (hasBand) {
     const bandSrc = readFileSync(path.join(ROOT, "public", "board", "question.js"), "utf8");
     const bandAt = bandSrc.indexOf("const questionPicks");
-    if (bandAt >= 0) {
-      out = out.replace(
-        /\/\/ ---- the agent's own question lives in public\/board\/question\.js[\s\S]*?The door is window\.WMApp\.question, at the top of this file\.\r?\n/,
-        bandSrc.slice(bandAt),
-      );
+    // Sliced by index, not replaced by a regular expression, so the anchor is the banner this source's own record
+    // carries rather than the first one a pattern happens to find.
+    const startAt = bandSrc && bandAt >= 0 ? out.lastIndexOf(QUESTION_BAND_BANNER) : -1;
+    const endAt = startAt < 0 ? -1 : out.indexOf(QUESTION_BAND_RECORD_END, startAt);
+    if (bandAt >= 0 && startAt >= 0 && endAt > startAt) {
+      const after = out.indexOf("\n", endAt);
+      out = out.slice(0, startAt) + bandSrc.slice(bandAt) + out.slice(after < 0 ? out.length : after + 1);
     }
   }
   const moduleSrc = readFileSync(path.join(ROOT, "public", "turn-question.js"), "utf8");
