@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1501: the landing gate is three checks and four readings - two docs said two</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1040px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  pre .g { color: #7fd39b; }
+  pre .r { color: #f08a80; }
+  pre .d { color: #7f93a6; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .bad { color: #a1221b; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warn { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>Row 1501: the landing gate is three checks and four readings - two docs said two</h1>
+<p class="meta">Queue row 1501. Turnover tree and branch <span class="mono">20261224_0026_KEY-741984_landingGateDocs</span>.
+Measured at version <span class="mono">3.43.132</span>, base <span class="mono">origin/main</span> at
+<span class="mono">d22497e7</span>, 2026-12-24. The gate output quoted here is from this tree before its own commit; the
+doc text quoted is what the row's commit carries. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The answer in one paragraph.</b> <span class="mono">tools/landing-gates.mjs</span> composes
+<b>three tree-wide checks, read as four readings</b>: the absolute-paths gate (<span class="mono">tools/absolute-paths.mjs</span>);
+the css split as <b>both</b> its halves, the pin (<span class="mono">pinHalf</span>) and the origin
+(<span class="mono">originHalf</span>); and the version-anchor gate, which runs
+<span class="mono">tools/verify-version-tags.mjs</span> once at HEAD and again at the base.
+<span class="mono">AGENTS.md:48</span> and <span class="mono">docs/agents/driving-the-board.md:107</span> both said
+"the two tree-wide landing gates" and named only the split's <b>origin</b> half. That is the picture row 1280 wired,
+before row 1474 added the anchor gate and row 1497 the pin. Both docs now state the three and the four, each in its own
+voice, and neither invents a third description. Two further stale statements in
+<span class="mono">driving-the-board.md</span> were corrected while in it (the self-merge sentence at
+<span class="mono">:26</span> and the clarify shape at <span class="mono">:139</span>). Nothing under
+<span class="mono">tools/</span>, <span class="mono">lib/</span> or <span class="mono">test/</span> was touched: where
+the code is stale the finding is reported below, not edited. The gate is green on this tree and printed four summary
+lines in <b>17.878 s</b>.</p>
+</div>
+
+<h2>1. What the gate composes today</h2>
+
+<p>Four readings over three checks, in the order <span class="mono">landingGates()</span> prints them
+(<span class="mono">tools/landing-gates.mjs:307</span>): absolute-paths, css-split pin, css-split origin, version-tags.
+The three imports that build them are <span class="mono">tools/landing-gates.mjs:53-55</span>.</p>
+
+<table>
+<tr><th>Reading</th><th>Composed by</th><th>What it reads</th><th>What it refuses</th></tr>
+<tr>
+<td><b>absolute-paths</b></td>
+<td><span class="mono">absolutePathsGate()</span>, <span class="mono">tools/landing-gates.mjs:68</span>, over
+<span class="mono">scanWorktree</span> <span class="mono">tools/absolute-paths.mjs:155</span>,
+<span class="mono">loadAllowlist</span> <span class="mono">:248</span>,
+<span class="mono">evaluate</span> <span class="mono">:266</span>,
+<span class="mono">refusalLines</span> <span class="mono">:299</span></td>
+<td>Every tracked file (4048 here) and <span class="mono">tools/absolute-paths.allow</span> (303 files, 1797
+recorded paths). The same <span class="mono">evaluate()</span> <span class="mono">.githooks/pre-push</span> runs on
+the commit, read against the working tree.</td>
+<td>A drive-letter path that is new, one that is over its recorded count in an already allowed file, or an unreadable
+allowlist line. The refusal names the file, the line and the allow entry to add.</td>
+</tr>
+<tr>
+<td><b>css split, the pin half</b></td>
+<td><span class="mono">cssPinGate()</span>, <span class="mono">tools/landing-gates.mjs:119</span>, over
+<span class="mono">pinHalf</span> <span class="mono">tools/verify-css-split.mjs:434</span></td>
+<td>The sheets <span class="mono">public/index.html</span> links, parsed into a normalized rule stream (comments
+dropped, whitespace collapsed, at-rule context kept), against <span class="mono">tools/css-split-pin.txt</span>. No git
+history, no browser.</td>
+<td>A rule lost, added, duplicated or edited; a sheet renamed, added, dropped or unpinned; a load order change; header
+counts that disagree with the sheets. This is the only reading that claims <i>nothing moved since the pin was
+written</i>.</td>
+</tr>
+<tr>
+<td><b>css split, the origin half</b></td>
+<td><span class="mono">cssOriginGate()</span>, <span class="mono">tools/landing-gates.mjs:97</span>, over
+<span class="mono">originHalf</span> <span class="mono">tools/verify-css-split.mjs:1438</span></td>
+<td>The pre-split sheet and that commit's <span class="mono">chart.css</span> out of git, compared as a multiset with
+the sheets today, one entry per selector.</td>
+<td>A rule edit with no <span class="mono">ACCEPTED_EDITS</span> receipt in
+<span class="mono">tools/verify-css-split.mjs</span>, and a rule that left both the sheets and
+<span class="mono">chart.css</span> (named by the line it used to sit on). A rule a later row added passes it as
+"added since", which is exactly why the pin is needed beside it.</td>
+</tr>
+<tr>
+<td><b>the anchor gate</b></td>
+<td><span class="mono">versionTagsGate()</span>, <span class="mono">tools/landing-gates.mjs:185</span>, running
+<span class="mono">tools/verify-version-tags.mjs</span> twice (<span class="mono">--json --offline</span>, and the base
+also with <span class="mono">--pins-from</span> so the base is read with its own pins file)</td>
+<td>HEAD and the base ref, <span class="mono">origin/main</span> unless <span class="mono">--base</span> names another
+(<span class="mono">tools/landing-gates.mjs:193</span>). Refs only, never the network.</td>
+<td>A finding this change adds (<span class="mono">:221</span>); a class pin over a finding the base never carried
+(<span class="mono">:221</span>); a repair instruction relabelled as allowed (<span class="mono">:228</span>); a pin
+whose tag now resolves on main (<span class="mono">:236</span>); a pin that names nothing at HEAD
+(<span class="mono">:241</span>); and any net increase in the check's failures (<span class="mono">:249</span>).</td>
+</tr>
+</table>
+
+<h3>The pin is one claim, the origin is another</h3>
+
+<p>The two css halves are not two views of one question. The pin is a multiset of the rules in the sheets today, written
+from measurement by <span class="mono">--pin</span> and never typed; it fails on any rule moved, edited, duplicated or a
+sheet added or dropped (<span class="mono">tools/verify-css-split.mjs:8-15</span>). The origin half asks a different
+question of git: every <span class="mono">(selector, declaration block)</span> entry of the pre-split file is still on
+the page or in <span class="mono">chart.css</span> today, exactly once, unedited but for the recorded edits and removals
+(<span class="mono">tools/verify-css-split.mjs:17-25</span>). A tree that moves a rule between sheets passes the origin
+and fails the pin, which is the failure row 1497 found unpaid by every later row.</p>
+
+<h3>The anchor gate carries, it does not pass</h3>
+
+<p>The check is legitimately red on main for history a branch may not write a tag for, so the gate compares the two
+refs instead of demanding a green check. What it refuses is damage this change adds. What it does <b>not</b> do is call
+the carried findings a pass: every repair instruction at the base is printed with its tag, its commit and its command,
+and the check's own exit is 1 until each runs (<span class="mono">tools/landing-gates.mjs:254-265</span>). Two classes
+of pin are what make that honest: <span class="mono">allowed</span> is a fact main cannot repair and
+<span class="mono">repair</span> is an unfixed defect that fails the gate
+(<span class="mono">tools/verify-version-tags.mjs:49-56</span>).</p>
+
+<h2>2. Three checks, four readings</h2>
+
+<p>The split is counted once because its second reading is not a second scan. <span class="mono">landingGates()</span>
+hands the origin half's own <span class="mono">measured</span> sheets to the pin
+(<span class="mono">tools/landing-gates.mjs:304</span>), so the added cost of the pin is its parse and compare, about
+5 ms (<span class="mono">tools/landing-gates.mjs:111-112</span>). The file's header calls them "the three repo-wide
+checks" (<span class="mono">:2</span>) and its closing line says "the css split as both its pin and its origin"
+(<span class="mono">:345</span>). Both docs now use the same count.</p>
+
+<table>
+<tr><th>Claim</th><th>Read on the landing path?</th><th>Where it runs instead</th></tr>
+<tr><td>every pre-split rule still present, once, unedited</td><td class="ok">yes, origin half</td><td><span class="mono">test/css-split-origin.test.js</span>, <span class="mono">npm run verify:css-split --stream</span></td></tr>
+<tr><td>nothing moved since the pin was written</td><td class="ok">yes, pin half</td><td><span class="mono">test/css-split-pin.test.js</span>, <span class="mono">npm run verify:css-split</span></td></tr>
+<tr><td>no new drive-letter path, no unrecorded growth</td><td class="ok">yes</td><td><span class="mono">.githooks/pre-push</span> on the commit</td></tr>
+<tr><td>no version anchor this change adds or leaves worse</td><td class="ok">yes, two refs</td><td><span class="mono">npm run verify:version-tags</span></td></tr>
+<tr><td>the browser parsed these sheets into the rules the parser read (HALF B)</td><td class="bad">no, by design</td><td><span class="mono">npm run verify:css-split</span> only</td></tr>
+</table>
+
+<p>The last row is the one claim a landing deliberately does not make. HALF B boots the real panel under Playwright and
+reads <span class="mono">document.styleSheets</span>; it is not a cost a gate that runs on every landing may pay
+(<span class="mono">tools/verify-css-split.mjs:27-48</span>, <span class="mono">tools/landing-gates.mjs:125-129</span>).
+Both docs now say so, in one clause each rather than a paragraph, so a worker reading either one knows the limit.</p>
+
+<p>Cost on this tree, measured today: <span class="mono">time node tools/landing-gates.mjs</span> answered PASS in
+<b>17.878 s</b> wall (0.093 user, 0.077 sys), all four summary lines green. The tool's own header measures the fixed
+cost at 20.4 s on the tree it was written against, split as a 2 s scan, 3 s of css-split reading and the anchor gate's
+two refs at about 7 s each.</p>
+
+<h2>3. The two docs, before and after</h2>
+
+<h3>AGENTS.md: the rule a brief carries</h3>
+
+<p>Before (<span class="mono">d22497e7</span>), the paragraph named two gates and only the split's origin half:</p>
+
+<pre><span class="d">// AGENTS.md:48-54, before</span>
+`test:changed` also runs the two tree-wide landing gates BEFORE it selects a test file, because
+neither subject belongs to one test: `tools/absolute-paths.mjs` refuses a drive-letter path that is
+not in `tools/absolute-paths.allow` (the same tool `.githooks/pre-push` runs on the commit), and the
+css split's origin half refuses a rule edit with no `ACCEPTED_EDITS` receipt in
+`tools/verify-css-split.mjs`. Both failures name the file, the line and the record to add, and the
+fix belongs in the commit that makes the change, not the next one. `npm run verify:landing-gates`
+runs the same two on demand.</pre>
+
+<p>After (<span class="mono">AGENTS.md:48-61</span>), the same paragraph in the page's own terse register, naming the
+third check, both halves of the split, the anchor gate's refusals and the count:</p>
+
+<pre><span class="d">// AGENTS.md:48-61, after</span>
+`test:changed` also runs the three tree-wide landing checks BEFORE it selects a test file, because
+none of their subjects belongs to one test: `tools/absolute-paths.mjs` refuses a drive-letter path
+that is not in `tools/absolute-paths.allow` (the same tool `.githooks/pre-push` runs on the commit);
+the css split, read as both its halves, has its pin refuse sheets that no longer match
+`tools/css-split-pin.txt` and its origin half refuse a rule edit with no `ACCEPTED_EDITS` receipt in
+`tools/verify-css-split.mjs`; and the anchor gate reads `tools/verify-version-tags.mjs` at HEAD and
+again at the base (`origin/main` unless `--base` names another), refusing a finding this change adds,
+a pin over a finding the base never carried, a repair instruction relabelled as allowed, a pin that
+names nothing, and any net increase in the check's failures. Three checks, four readings: the split
+is counted once because its pin reads the origin half's own measurement of the sheets, and the one
+claim a landing does not make is the split's HALF B, the rule stream the browser applied, which
+still runs only under `npm run verify:css-split`. Every refusal names the file, the line and the
+record to add, and the fix belongs in the commit that makes the change, not the next one. `npm run
+verify:landing-gates` runs the same readings on demand.</pre>
+
+<h3>driving-the-board.md: the page that explains the rule and its history</h3>
+
+<p>Before (<span class="mono">d22497e7</span>), four lines that described the state after row 1280 only:</p>
+
+<pre><span class="d">// docs/agents/driving-the-board.md:106-109, before</span>
+`test:changed` carries two checks of its own, before it selects a test file: the absolute-paths
+gate the pre-push hook runs, and the css split's origin half (a rule edit needs a receipt). Both
+are about the whole tree, so the selection rule could never reach them, and both were right but
+unconsulted until row 1280 wired them there. `npm run verify:landing-gates` runs the same two.</pre>
+
+<p>After (<span class="mono">docs/agents/driving-the-board.md:107-119</span>), the page keeps its explaining voice and
+adds the history that made the picture move:</p>
+
+<pre><span class="d">// docs/agents/driving-the-board.md:107-119, after</span>
+`test:changed` carries three checks of its own, before it selects a test file: the absolute-paths
+gate the pre-push hook runs; the css split, read as both its halves, the pin that refuses sheets
+that no longer match `tools/css-split-pin.txt` and the origin half that refuses a rule edit with no
+receipt; and the anchor gate, `tools/verify-version-tags.mjs` read at HEAD and again at the base
+(`origin/main` unless `--base` names another), which refuses a finding this change adds, a pin over a
+finding the base never carried, a repair instruction relabelled as allowed, a pin naming nothing,
+and any net increase in the check's failures. All three are about the whole tree, so the selection
+rule could never reach them; all three were right and unconsulted until row 1280 wired the first two
+there, row 1474 the anchor, and row 1497 the pin. That is four readings of three checks: the pin
+reads the origin half's own measurement of the sheets rather than scanning them twice, and the one
+claim a landing deliberately does not make is the split's HALF B, the rule stream the browser
+applied, which still runs only under `npm run verify:css-split`. `npm run verify:landing-gates` runs
+the same readings on demand.</pre>
+
+<h3>Do the two agree now?</h3>
+
+<p>Yes. They do not describe different gates anywhere: the same three checks, the same four readings, the same base
+default, the same refusal list, the same HALF B limit. What differs is register, which is the difference the two pages
+exist for: <span class="mono">AGENTS.md</span> is the rule a brief carries, compressed; the board page explains why the
+rule exists and records which row wired which reading. If one has to be treated as the source, it is
+<span class="mono">docs/agents/driving-the-board.md:107-119</span>, because it carries the history (rows 1280, 1474,
+1497) and the reason the pin is not a duplicate of the origin; <span class="mono">AGENTS.md:48-61</span> states the same
+facts without the history. Above both sits the tool: where a doc and
+<span class="mono">tools/landing-gates.mjs</span> disagree, the tool is the authority, and this row was not allowed to
+edit it.</p>
+
+<h2>4. Other staleness, fixed and left</h2>
+
+<h3>Fixed beside the gate paragraph</h3>
+
+<table>
+<tr><th>Where</th><th>What it said</th><th>What is true</th></tr>
+<tr><td><span class="mono">docs/agents/driving-the-board.md:26-29</span></td>
+<td><span class="mono">self-merge</span> "lands it with `npm run land:pr`, reads back MERGED and proves the touched files
+on <b>the landing branch</b>"</td>
+<td><span class="mono">lib/landing-policy.js:10-14</span> names both mechanisms ("the repository's own <code>npm run land:pr</code>
+where its package.json has one, else by the authenticated REST merge as the signed-in user") and the proof is
+"on <b>origin/main</b>" (<span class="mono">:61</span>). The single-mechanism sentence is what stopped two workers in a
+repository with no root package.json and no land tool (rows 1169 and 1171 of ai-development-factory), and the comment at
+<span class="mono">lib/landing-policy.js:15-23</span> records exactly that repair.</td></tr>
+<tr><td><span class="mono">docs/agents/driving-the-board.md:139-143</span></td>
+<td>"raise a clarify card with <b>up to</b> four choices"</td>
+<td>The four are a closed vocabulary, one per direction, recommended first
+(<span class="mono">lib/clarify-shape.js:21</span>), and the panel bounces a card offering fewer than four once, with the
+shape to fix (<span class="mono">lib/clarify-shape.js:202-203</span>,
+<span class="mono">lib/assistant/briefing.js:635</span>). "Up to four" read as permission to offer two.</td></tr>
+</table>
+
+<h3>Left alone, with the check that says so</h3>
+
+<table>
+<tr><th>Claim left as found</th><th>Why</th></tr>
+<tr><td>The suite measurement at 3.31.9, main <span class="mono">12452a23</span>, 2026-12-19: 39m 53s, 726 files, 6198
+tests (<span class="mono">docs/agents/driving-the-board.md:88-99</span>)</td>
+<td>It names the version, the commit and the date it measured, and its internal arithmetic holds (6188 pass + 3 fail + 7
+skipped = 6198). Restamping it means running the full suite on a later tree, which is a different row and a different
+report; this row was told never to run it.</td></tr>
+<tr><td>Row numbers in the prose: 1092, 1280, 1474, 1497</td><td>History, and each one is the row that did what the
+sentence says. They are identifiers, not a count that moves.</td></tr>
+<tr><td>"the three kinds" (<span class="mono">AGENTS.md:16</span>) and "its five states"
+(<span class="mono">docs/agents/driving-the-board.md:162</span>)</td>
+<td>Checked: <span class="mono">docs/tree-kinds.md</span> still names three, and
+<span class="mono">docs/queue-row-model.md:191-204</span> still lists five stored states. No drift.</td></tr>
+<tr><td>Every relative link in both docs (9)</td><td>All resolve from their own directory:
+<span class="mono">docs/agents/driving-the-board.md</span>, <span class="mono">docs/initiatives-and-waves.md</span>,
+<span class="mono">docs/state-backups.md</span>, <span class="mono">docs/bugs.md</span>,
+<span class="mono">docs/tree-kinds.md</span>, <span class="mono">docs/queue-row-model.md</span>,
+<span class="mono">docs/turnover-workflow.md</span>, <span class="mono">docs/child-worktrees-and-rollups.md</span>,
+<span class="mono">docs/using-the-board.md</span>. The report link at
+<span class="mono">docs/agents/driving-the-board.md:105</span> is present.</td></tr>
+<tr><td>The endpoint list (<span class="mono">AGENTS.md:24-36</span>)</td><td>Each route is still mounted:
+<span class="mono">routes/assistant-queue.js:55</span>, <span class="mono">routes/initiatives.js:17</span>,
+<span class="mono">routes/bugs.js:40</span>, <span class="mono">server.js:9505</span> (deliverables),
+<span class="mono">POST /api/bugs</span> at <span class="mono">routes/bugs.js:9</span>.</td></tr>
+<tr><td>The two landing modes and the shipped default <span class="mono">pr-only</span></td>
+<td>Still <span class="mono">lib/landing-policy.js:32</span>, unchanged by this row.</td></tr>
+<tr><td><span class="mono">docs/versioning.md</span>'s own landing-gate sentence</td>
+<td>It names the anchor gate's refusals correctly and is outside this row's files, so it was read and not edited.</td></tr>
+</table>
+
+<h2>5. Findings against the code (reported, not edited)</h2>
+
+<div class="box warn">
+<p><b>F1. A comment that is one half behind the code it documents.</b>
+<span class="mono">tools/test-changed.mjs:193-201</span> still reads "All three are gates about the WHOLE TREE" and
+describes the split as "the css-split origin half is what <code>verify:css-split --stream</code> runs". The call it documents,
+<span class="mono">tools/test-changed.mjs:202</span>, goes through <span class="mono">landingGates()</span>, which has read
+the pin half since row 1497. A comment, not behaviour: nothing refuses wrongly, but a worker reading the code beside the
+gates is told the pin is not read there.</p>
+</div>
+
+<div class="box warn">
+<p><b>F2. The refusal sentence has no remedy for the pin.</b> <span class="mono">tools/test-changed.mjs:205-212</span>
+prints three remedies for a refused landing: an <span class="mono">ACCEPTED_EDITS</span> receipt, an entry in
+<span class="mono">tools/absolute-paths.allow</span>, and "a version anchor needs its tag, or a class: allowed pin with a
+written reason". The pin half is now a fourth way to be refused, and it has no clause: a worker red on a moved sheet is
+told to fix one of the other two. The one-line addition this row would make, if it were allowed to touch the tool:
+"a sheet that moved needs <code>node tools/verify-css-split.mjs --pin</code> re-measured in the commit that moved it".</p>
+</div>
+
+<div class="box warn">
+<p><b>F3. One sentence in AGENTS.md is coarser than the anchor gate, and could not be corrected.</b>
+<span class="mono">AGENTS.md:59-60</span> now reads "Every refusal names the file, the line and the record to add", which
+is exact for the absolute-paths gate and both css halves and coarser than the anchor gate, whose refusals name a version,
+a tag and a pin or command instead. The sentence came from the two-gate version of the paragraph. The correcting edit was
+submitted and <b>refused by the protected agent-instruction file gate</b> (the approval prompt timed out, and silence is
+not consent), was not retried, and is reported here for the reader's decision rather than routed around.</p>
+</div>
+
+<h2>6. What ran, and what did not</h2>
+
+<pre><span class="d">$ node tools/landing-gates.mjs          # this tree, 2026-12-24, exit 0, 17.878 s wall</span>
+<span class="g">absolute-paths: clean - 4048 tracked files, 1797 paths in 303 allowlisted files, none new</span>
+<span class="g">css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt</span>
+<span class="g">css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost</span>
+<span class="g">version-tags: PASS - 1387 bumps, 8 allowed pins, 5 repair instructions carried, 6 failures at HEAD against 6 at origin/main and none of them this change's</span>
+  5 repair instructions carried from origin/main: the check exits 1 until each command runs, and this change does not add one
+    v1.82.2  git tag -a v1.82.2 87291111... -m "v1.82.2" <span class="d">&amp;&amp;</span> git push origin v1.82.2
+    <span class="d">(four more, each printed with its tag, commit and command)</span>
+
+landing gates: PASS - all three checks ran on this tree, the css split as both its pin and its origin</pre>
+
+<table>
+<tr><th>Command</th><th>Answer</th></tr>
+<tr><td><span class="mono">npm run test:changed -- --list</span></td><td>2 changed files, 4 test files selected (4 by name, 0 by import): <span class="mono">test/paths-http.test.js</span>, <span class="mono">test/paths.test.js</span>, <span class="mono">test/run-approval-permissions.test.js</span>, <span class="mono">test/test-changed.test.js</span></td></tr>
+<tr><td><span class="mono">npm run test:changed</span></td><td class="ok">4 files, 1 batch, 72 tests, 72 pass, 0 fail, 15.9 s, exit 0</td></tr>
+<tr><td><span class="mono">npm run verify:row-chips</span></td><td class="ok">178 checks, 0 failed, no page error raised</td></tr>
+<tr><td><span class="mono">npm run test:full</span></td><td>Not run. The project gate reserves it for a turnover landing of a suite change, and this row is docs only.</td></tr>
+<tr><td><span class="mono">npm run verify:css-split</span></td><td>Not run. Its HALF B boots a browser; the sheets are untouched (<span class="mono">git diff --stat</span> names no sheet), and the landing path's pin and origin halves both read green above.</td></tr>
+</table>
+
+<h2>7. Anchors</h2>
+
+<p class="sml">Everything above can be re-read from the tree at this row's commit: the composition is
+<span class="mono">tools/landing-gates.mjs:301-311</span> and its imports at <span class="mono">:53-55</span>; the two css
+readings are <span class="mono">tools/verify-css-split.mjs:434</span> and <span class="mono">:1438</span>; the anchor
+gate's refusals are <span class="mono">tools/landing-gates.mjs:215-251</span>; the pin classes are
+<span class="mono">tools/verify-version-tags.mjs:44-62</span>; the landing modes are
+<span class="mono">lib/landing-policy.js:5-19</span>; the docs are <span class="mono">AGENTS.md:48-61</span> and
+<span class="mono">docs/agents/driving-the-board.md:107-119</span>. The queue row that asked for this is 1501, and the
+two rows that moved the gate underneath the docs are 1474 (the anchor) and 1497 (the pin).</p>
+
+</body>
+</html>

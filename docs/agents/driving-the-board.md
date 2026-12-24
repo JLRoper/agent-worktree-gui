@@ -23,9 +23,10 @@ Three sentences to act on:
 
 The merge up is local: it is not a push and it is not a pull request. The push, the gate and the
 request happen once, on the turnover branch. What that request then does belongs to the project
-(`lib/landing-policy.js`): `self-merge` opens it, lands it with `npm run land:pr`, reads back
-MERGED and proves the touched files on the landing branch; `pr-only` opens it and parks the row
-on the reviewer with the request and its head sha.
+(`lib/landing-policy.js`): `self-merge` opens it and lands it with the repository's own
+`npm run land:pr` where its package.json has one, else by the authenticated REST merge as the
+signed-in user, and either way reads back MERGED and proves the touched files on origin/main;
+`pr-only` opens it and parks the row on the reviewer with the request and its head sha.
 
 ## The nouns
 
@@ -103,10 +104,19 @@ The gate while working is still `npm run test:changed` plus the row's `verify:<s
 report says what was run and what it answered, never a suite it meant to run. The
 measurement, the three reds and their lines: `docs/reports/full-suite-on-main-3.31.9-2026-12-19.html`.
 
-`test:changed` carries two checks of its own, before it selects a test file: the absolute-paths
-gate the pre-push hook runs, and the css split's origin half (a rule edit needs a receipt). Both
-are about the whole tree, so the selection rule could never reach them, and both were right but
-unconsulted until row 1280 wired them there. `npm run verify:landing-gates` runs the same two.
+`test:changed` carries three checks of its own, before it selects a test file: the absolute-paths
+gate the pre-push hook runs; the css split, read as both its halves, the pin that refuses sheets
+that no longer match `tools/css-split-pin.txt` and the origin half that refuses a rule edit with no
+receipt; and the anchor gate, `tools/verify-version-tags.mjs` read at HEAD and again at the base
+(`origin/main` unless `--base` names another), which refuses a finding this change adds, a pin over a
+finding the base never carried, a repair instruction relabelled as allowed, a pin naming nothing,
+and any net increase in the check's failures. All three are about the whole tree, so the selection
+rule could never reach them; all three were right and unconsulted until row 1280 wired the first two
+there, row 1474 the anchor, and row 1497 the pin. That is four readings of three checks: the pin
+reads the origin half's own measurement of the sheets rather than scanning them twice, and the one
+claim a landing deliberately does not make is the split's HALF B, the rule stream the browser
+applied, which still runs only under `npm run verify:css-split`. `npm run verify:landing-gates` runs
+the same readings on demand.
 
 ## Where the truth lives
 
@@ -126,10 +136,12 @@ summary.
 ## Ask, do not guess
 
 When a decision belongs to the reader (a landing policy, a budget, a scope change, which of two
-designs), raise a clarify card with up to four choices, the recommended one first, and say what
-happens under each. The answer comes back into the same turn, so the work continues rather than
-stalling. A worker blocked on an ambiguity raises it early instead of inventing an answer, and an
-assistant that guesses must say it is guessing.
+designs), raise a clarify card with four choices, one for each direction (`Finish:`, `Deeper:`,
+`Route:`, `Ask:`), the recommended one first, and say what happens under each. The answer comes
+back into the same turn, so the work continues rather than stalling; a card with fewer than four
+choices, or a body over 500 words, is bounced back once with the shape to fix. A worker blocked on
+an ambiguity raises it early instead of inventing an answer, and an assistant that guesses must say
+it is guessing.
 
 A progress report is not a question, and a question is not a decision the assistant is allowed
 to make for the reader. Ask once, in one sentence, with the choices the reader can pick.
