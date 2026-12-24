@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The click arm, three ways: its price, the quiet reading, and the two board shapes it never measured</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --warn:#8a5a00; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .owed { color: var(--warn); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--warn); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The click arm, three ways: its price, the quiet reading, and the two board shapes it never measured</h1>
+<p class="sub">The arm is <code>tools/measure-main-loop.mjs --only clicks</code>. This page answers the three things the 3.43.161 arm left untrustworthy, and says plainly which of them has a number and which does not yet. The page's own default section state was not touched.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.168</strong>, measured on the tree of commit <code>7f47acc8</code> (the instrument and the verify tool as committed); the report and the version bump are the only files added above it. Measured 2026-12-24 between 19:45 and 21:05 UTC. A later main is a new report, never an edit to this one.</p>
+
+<div class="verdict">
+<strong>Read this first.</strong> Two of the three questions are answered with numbers, on a 12-row sandbox the verify tool builds itself: the quiet reading (section 4) and the folder branch plus the every-section-open click (section 5). <strong>The third has no number in this landing.</strong> The repeatable arm is built and committed, but the 625-row board it needs was still being read when this run's budget ran out, so the second run's wall clock is <span class="owed">owed</span>, not measured (section 3). Nothing below is extrapolated from the small board to the full one.
+</div>
+
+<h2>1. The three questions, and what this landing can say about each</h2>
+<table>
+<tr><th>Question the row asked</th><th>Answer in this landing</th><th>Evidence</th></tr>
+<tr><td><strong>COST</strong>: 36 min 45 s from the seed call to 625 of 625 read is not a repeatable price. Make a repeatable arm, prove a second run's wall clock, and write down how an operator re-takes it tomorrow.</td><td class="owed">OWED. The warm-board cost mode is built, committed and re-runnable (<code>tools/verify-click-arm.mjs --full-board</code>), and its fixture build is measured at 207 s for 625 rows. The read it needs was still running when the budget ran out: 429 of 625 rows at 20:35:35 UTC, about 31 minutes in. No arm run was taken against that board, so <strong>no second-run wall clock exists in this landing</strong>.</td><td>section 3</td></tr>
+<tr><td><strong>WHAT THE SPREAD MEANS</strong>: five samples of 4.7 to 14.5 ms, only round 1 quiet, rounds 2 to 5 with one scan applying and 5 to 13 queued. Report the quiet reading separately, with the scan state beside every sample, and say which number to compare against the baseline.</td><td class="win">ANSWERED on the sandbox: the arm waits for the scan queue to drain, writes <code>quiet</code> and <code>quietWhy</code> beside every sample, and <code>clickSummary</code> names the comparable reading. Both sandbox samples are quiet (11.6 and 16.9 ms, queue at <code>inFlight 0, size 0</code> before and after, <code>completed 18</code> on both reads). The full-board quiet/busy split is owed with section 3.</td><td>section 4</td></tr>
+<tr><td><strong>THE UNPROVEN DOM</strong>: the folder branch never ran (<code>opened.folder: false</code> in both proofs), and no click number exists for a board with every section open.</td><td class="win">ANSWERED on the sandbox: <code>--force-collapsed-folder</code> boots the page with the root collapsed (<code>drawn 0</code> while <code>rowsInState 12</code>), and the arm then opens the folder (<code>opened.folder: true</code>) and presses a row. The every-section-open shape is measured too: 4.7 ms with 2 of 2 projects expanded and 12 rows drawn. The 625-row versions of both are owed with section 3.</td><td>section 5</td></tr>
+</table>
+
+<h2>2. What was measured, and what the arm does before it presses</h2>
+<p>The gesture is unchanged: a real mouse click on a row's <code>td.name</code>, traced from the renderer's <code>EventDispatch</code> to the first <code>Paint</code> after it through CDP (<code>tools/measure-main-loop.mjs</code> <code>clickToPaint</code>). Everything this landing adds is about <em>when a sample may be taken and what is recorded beside it</em>.</p>
+<p>The sandbox is built by the verify tool: throwaway repositories under one scan root, each with a checkout and linked worktrees, commits frozen 20 days back, seeded with <code>tierSeed: "recent"</code> (<code>lib/projects.js:671</code> <code>seedBoard</code>) so the tier gate does not park the rows. The small proofs use 2 repositories of 6 rows each (12 rows); the cost mode builds 25 of 25 rows each (625 rows), the same fixture the 3.43.161 arm used.</p>
+
+<h2>3. COST: the repeatable arm is built, its number is owed</h2>
+<p>The previous arm's price was two costs glued together: the board's (36 min 45 s from the seed call to 625 of 625 read, on this host) and the arm's. The cost mode separates them and keeps the board <em>warm</em>: the fixture is built once, a sandbox is booted on it once, the read is waited out once, and the arm is then taken <strong>twice against the same live panel</strong>. The second run is the number the row asked for.</p>
+<table>
+<tr><th>Phase</th><th class="n">Wall clock</th><th>Status in this landing</th></tr>
+<tr><td>fixture build (25 repos, 24 linked worktrees each, 625 rows)</td><td class="n mono">207 s</td><td class="win">measured; the run's own line reads <code>built 25 repositories x 25 rows (625 rows) in 207s</code></td></tr>
+<tr><td>boot to 625 of 625 rows read</td><td class="n mono">in progress</td><td class="owed">not finished: 429 of 625 rows at 20:35:35 UTC, about 31 minutes after the boot (the same board took 36 min 45 s in the 3.43.161 run)</td></tr>
+<tr><td>arm run 1 on the warm board (5 rounds, <code>--viewport 1440x900</code>)</td><td class="n mono">never started</td><td class="owed">owed</td></tr>
+<tr><td><strong>arm run 2, the repeatable price</strong></td><td class="n mono">never started</td><td class="owed">owed; this is the number the row exists for</td></tr>
+</table>
+<p>The read's own shape, from the run's polling: 43 of 625 rows at 20:07, 94 at 20:10, 212 at 20:19, 384 at 20:29, 429 at 20:35, with the scan queue holding 1 in flight and 2 to 15 queued for the whole window. That is the panel's scan pace on this host, not the fixture's, and it is why the board has to be kept warm rather than rebuilt.</p>
+<h3>What an operator must do to re-take this number tomorrow</h3>
+<pre>
+# 1. once: build the board, boot it, let it read, then arm it twice on the same live panel.
+#    The directory is the warm board and the tool never deletes it.
+node tools/verify-click-arm.mjs --full-board --dir &lt;warm-sandbox-dir&gt; --rounds 5 --json cost-day1.json
+
+# 2. keep that panel alive. Its pid, port and directory are in <dir>/sandbox.json, and the tool prints the base URL.
+#    While it lives, a re-take is ONE run and costs what run 2 cost:
+node tools/measure-main-loop.mjs --base http://127.0.0.1:&lt;port&gt; --only clicks --click-rounds 5 --viewport 1440x900 --out clicks-today.json
+
+# 3. if the panel is gone (a reboot, a close), re-boot the same fixture. The panel keeps readings in memory and
+#    nothing writes them to disk, so a re-boot re-reads every row: expect the read in the table above, not a warm start.
+node tools/verify-click-arm.mjs --full-board --warm --dir &lt;warm-sandbox-dir&gt; --rounds 5 --json cost-tomorrow.json
+</pre>
+<p class="muted">The two numbers a reader should want from step 1 are printed as <code>run 1: Ns</code> and <code>run 2: Ns</code> and written into the JSON under <code>cost.runs</code>. This landing does not carry them.</p>
+
+<h2>4. What the spread meant: the quiet reading is now its own reading</h2>
+<p>The 3.43.161 arm published five samples and a note that only round 1 was quiet. That was true and it was not enough: the numbers a reader takes away are the spread, and a spread measured while a project pass is applying measures the <em>scheduler</em>, not the click. A scan's apply is synchronous on the page's one loop, so a pass landing between the press and the paint is inside the number.</p>
+<h3>The rule, which the instrument now states in its own JSON</h3>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>quiet</code></td><td>true only when the scan queue read <code>inFlight 0</code> and <code>size 0</code> when the board was read, <strong>no scan completed</strong> between that read and the click's first paint (<code>scanAfter.completed === scanBefore.completed</code>), and <code>liveRuns 0</code></td></tr>
+<tr><td><code>quietWhy</code></td><td>why it is not quiet, in the board's words, for example <code>"1 scan(s) in flight, 13 queued when the board was read"</code> or <code>"2 scan(s) completed during the sample"</code></td></tr>
+<tr><td><code>quietWait</code></td><td>how long the arm waited for the queue to drain, and how many polls it took</td></tr>
+<tr><td><code>clickSummary.quiet</code> / <code>.busy</code></td><td>the two sets with count, rounds, min, max and median, so a spread can never be quoted without saying which set it came from</td></tr>
+<tr><td><code>clickSummary.comparable</code></td><td><strong>the number a reader should compare</strong>: the first quiet sample with the reason it was chosen, or an explicit <code>ms: null</code> with "no quiet sample in this run" when the queue never drained</td></tr>
+</table>
+<p>Before each sample the arm waits for the queue to drain (<code>waitQuiet</code>, <code>--quiet-wait</code>, 90 s default, <code>0</code> to opt out). The wait is setup and is never timed into the sample.</p>
+<h3>The old five samples, and the new run beside them</h3>
+<table>
+<tr><th>Run</th><th>Rounds</th><th>Click to paint</th><th>Scan queue at the sample</th><th>Quiet set</th><th>Comparable reading</th></tr>
+<tr><td>3.43.161 arm, 625 rows</td><td class="n">5</td><td class="mono">6.8, 8.6, 14.5, 4.7, 9.5 ms</td><td class="mono">round 1: 0 in flight, 0 queued. rounds 2 to 5: 1 in flight, 5 to 13 queued</td><td class="n">1 of 5</td><td class="mono">6.8 ms, which that arm did not name</td></tr>
+<tr><td>this arm, 12 rows</td><td class="n">2</td><td class="mono">11.6, 16.9 ms</td><td class="mono">0 in flight, 0 queued, <code>completed 18</code> before and after, at both samples</td><td class="n win">2 of 2</td><td class="mono win">11.6 ms (round 1, quiet)</td></tr>
+</table>
+<p>The sandbox run has no busy sample at all, so it cannot show the split by example: it shows that a quiet board now produces a quiet verdict and a named comparable reading, and that a sample carries the scan counter on both sides. The split <em>by example</em> needs the 625-row board, where rounds 2 to 5 are busy, and that is owed with section 3.</p>
+<h3>Which number to compare against the baseline, in one sentence</h3>
+<p><strong>Compare <code>clickSummary.comparable.ms</code>, never the spread.</strong> On a quiet board that is the round-1 quiet sample; when no sample is quiet the summary sets it to <code>null</code> and says why, and a reader must then say the board was busy rather than quote a busy number against the 3.41.2 baseline (80.2 / 92.8 / 157.0 ms for a row expand with one project open, <code>docs/reports/measure-main-loop-3.41.2.html</code> section 5).</p>
+
+<h2>5. The DOM: the folder branch forced, and every section open</h2>
+<h3>5.1 The folder branch, which no earlier proof reached</h3>
+<p>The arm opens a collapsed folder when it finds one (<code>tools/measure-main-loop.mjs</code> <code>armRows</code>), but the shipped page boots with every folder open (<code>state.collapsedRoots</code> empty, <code>public/board/project-order.js:311</code> writes <code>root-group</code> without <code>collapsed</code>), so both earlier proofs recorded <code>opened.folder: false</code> and the branch was code nobody had run. The instrument now takes <code>--force-collapsed-folder</code>: it writes the root's own key into the page's <code>wm.collapsedRoots</code> storage (<code>public/app.js:1556</code> <code>loadCollapsedRoots</code>) and reloads, which is exactly the browser that remembers a collapsed folder. Nothing in the page changed; its default is still every folder open.</p>
+<table>
+<tr><th>Reading</th><th>Value</th><th>What it proves</th></tr>
+<tr><td><code>forcedFolder.stored</code></td><td class="mono">["&lt;sandbox&gt;/repos"]</td><td>the key the page reads at boot is in its own storage</td></tr>
+<tr><td><code>forcedFolder.everyRootCollapsed</code></td><td class="mono win">true</td><td>after the reload the root section carries <code>collapsed</code></td></tr>
+<tr><td><code>forcedFolder.drawn</code> / <code>rowsInState</code></td><td class="mono">0 / 12</td><td>a collapsed folder draws no row while the board holds twelve</td></tr>
+<tr><td><code>rowArm.before</code></td><td class="mono">rowsInState 12, drawn 0, real 0, expandedProjects 0</td><td>the arm starts from that empty DOM</td></tr>
+<tr><td><code>rowArm.opened</code></td><td class="mono win">folder true, project true, section true</td><td><strong>the folder branch ran</strong>: the arm opened the folder, then the project inside it</td></tr>
+<tr><td><code>rowArm.waitedMs</code> / <code>armRows.after</code></td><td class="mono">8 / drawn 6, real 6</td><td>rows were there 8 ms later, and the click found one</td></tr>
+<tr><td>samples</td><td class="mono">11.8 ms, 2.6 ms</td><td>two real click-to-paint numbers behind a folder the arm opened, board drawn 6 both times</td></tr>
+</table>
+<h3>5.2 A click with every section open</h3>
+<p>Every click number this instrument has published was taken with one project open. The arm now takes a last sample after the app's own <strong>Expand all</strong> (<code>setEverythingOpen(true)</code>, the same function Ctrl+] calls, <code>public/app.js:1955</code>), waits until the page says every project is expanded <em>and</em> a real row is drawn, then presses the same row. It runs last, so the one-project numbers before it are untouched, and it records the expanded count and the drawn count beside the number.</p>
+<table>
+<tr><th>Reading</th><th>Value</th></tr>
+<tr><td><code>projectsInState</code> / <code>expandedProjects</code></td><td class="mono">2 / 2 (<code>allSectionsOpen: true</code>)</td></tr>
+<tr><td><code>board</code></td><td class="mono">rowsInState 12, drawn 12, real 12, liveRuns 0, expandedProjects 2</td></tr>
+<tr><td><code>expandMs</code></td><td class="n">29</td></tr>
+<tr><td>click to paint, every section open</td><td class="n mono win">4.7 ms</td></tr>
+<tr><td><code>phases</code> of that sample</td><td class="mono">queueMs 4.4, styleMs 1.1, layoutMs 0.4, paintMs 1.5, afterTaskMs 0.8, spanMs 4.7</td></tr>
+<tr><td>quiet</td><td class="mono">true (queue 0 in flight, 0 queued, <code>completed 18</code> before and after, no live run)</td></tr>
+</table>
+<p>This is the shape the row asked for and it is a number from a real click, but it is a <strong>12-row board</strong>: every section open there is 2 sections and 12 drawn rows. The 625-row version of the same sample is owed with section 3, and the difference matters, because drawing 625 rows across 25 open sections is the shape a reader means by "every section open".</p>
+
+<h2>6. What this does not claim</h2>
+<ul>
+<li><strong>It does not claim a second-run wall clock, or any arm number on the 625-row board.</strong> The board was still being read when the budget ran out. The cost mode's code path is committed and re-runnable, and its fixture build (207 s) is measured; the read, run 1 and run 2 are not.</li>
+<li><strong>It does not claim a full-board quiet/busy split.</strong> Both sandbox samples are quiet, so the split is proved by rule and by field, not by a run that had busy samples beside quiet ones.</li>
+<li><strong>It does not claim a 625-row every-section-open number, or a 625-row folder-collapsed number.</strong> Both shapes are proved on the 12-row sandbox.</li>
+<li><strong>It does not claim the page changed.</strong> No default section state, no fold storage, no row window. The files in this change are the instrument, the click-arm verify tool and this page.</li>
+<li><strong>It does not claim a clean host.</strong> The numbers were taken on this developer machine with whatever else was running on it; the live-run count and the scan counter are recorded beside every sample for exactly that reason.</li>
+<li><strong>It does not claim a re-boot is cheap.</strong> The panel keeps readings in memory and nothing writes them to disk, so a fresh boot of the same fixture re-reads every row; the operator recipe says so.</li>
+<li>No full suite was run (the row's own instruction: targeted runs only). Gates: <code>npm run test:changed</code> (1 file, 8 tests, 8 pass), <code>npm run verify:row-chips</code> (178 checks, 0 failed), <code>node tools/verify-click-arm.mjs</code> (36 checks, 0 failed).</li>
+</ul>
+
+<h2>7. Reproduce</h2>
+<pre>
+# the three small halves on sandboxes the tool builds itself: armed, folder-collapsed, refused
+node tools/verify-click-arm.mjs --json verify.json
+
+# the cost mode: build the 625-row fixture once, read it once, arm twice on the same warm panel
+node tools/verify-click-arm.mjs --full-board --dir &lt;warm-sandbox-dir&gt; --rounds 5 --json cost.json
+
+# tomorrow, with the fixture still on disk and no panel alive
+node tools/verify-click-arm.mjs --full-board --warm --dir &lt;warm-sandbox-dir&gt; --rounds 5 --json cost-tomorrow.json
+
+# the arm alone, against a panel that is already serving
+node tools/measure-main-loop.mjs --base http://127.0.0.1:PORT --only clicks --click-rounds 5 --viewport 1440x900 --out clicks.json
+</pre>
+
+<footer>Measured on agent-worktree-gui 3.43.168 on the tree of commit <code>7f47acc8</code>, 2026-12-24. Files changed: <code>tools/measure-main-loop.mjs</code>, <code>tools/verify-click-arm.mjs</code>, this page. The 36-check run was <code>node tools/verify-click-arm.mjs --json verify.json</code> at 20:00 UTC; the full-board cost run started at 19:53 UTC and had read 429 of 625 rows when the budget ended, so its arm runs never happened.</footer>
+</main>
+</body>
+</html>
