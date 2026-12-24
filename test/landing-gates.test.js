@@ -24,7 +24,11 @@
 //   - the same bump, tagged at the commit that declares it, passes;
 //   - tools/test-changed.mjs runs landingGates BEFORE it selects a test, and the hook still runs the same tool;
 //   - landing-gates.mjs imports BOTH halves of verify:css-split by name, so a later edit cannot delete one of them
-//     and leave the file reading half a check.
+//     and leave the file reading half a check;
+//   - the session-cost gate is the fourth check (row 1506): the queue card's cost row and tally are drawn from the
+//     shipped renderer, and the gate refuses when its own tool reports a failed check - but it SKIPS on a machine with
+//     no browser and REFUSES on a HARNESS-NOT-RUN, which is the rot that went unnoticed for weeks because nothing ran
+//     it. Its tool is run as a child in the tree being landed, never in this checkout.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -32,7 +36,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ALLOW_FILE } from "../tools/absolute-paths.mjs";
-import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, versionTagsGate } from "../tools/landing-gates.mjs";
+import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, sessionCostGate, versionTagsGate } from "../tools/landing-gates.mjs";
 import { measureSheetSet, pinText } from "../tools/verify-css-split.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
@@ -61,7 +65,7 @@ async function commit(repo, files) {
   git(repo, "commit", "-q", "-m", "fixture");
 }
 
-test("this repository's tree passes all three gates - the wiring is not a red on the tree that carries it", () => {
+test("this repository's tree passes all four gates - the wiring is not a red on the tree that carries it", () => {
   const gates = landingGates({ root: ROOT });
   assert.equal(gates.absolutePaths.ok, true, gates.absolutePaths.lines.join("\n"));
   assert.match(gates.absolutePaths.summary, /^absolute-paths: clean - \d+ tracked files, \d+ paths in \d+ allowlisted files, none new$/, gates.absolutePaths.summary);
@@ -71,11 +75,20 @@ test("this repository's tree passes all three gates - the wiring is not a red on
   assert.match(gates.cssOrigin.summary, /^css-split origin: (green - \d+ sheets|SKIPPED - )/, gates.cssOrigin.summary);
   assert.equal(gates.versionTags.ok, true, gates.versionTags.lines.join("\n"));
   assert.match(gates.versionTags.summary, /^version-tags: (PASS - |SKIPPED - )/, gates.versionTags.summary);
+  assert.equal(gates.sessionCost.ok, true, gates.sessionCost.lines.join("\n"));
+  // A machine with no Playwright is the one legitimate skip: the gate says so, and says why. A green run carries the
+  // count it measured, so "green" here is never a line with no number behind it.
+  assert.match(gates.sessionCost.summary, /^session-cost: (green - \d+\/\d+ checks held|SKIPPED - )/, gates.sessionCost.summary);
   assert.equal(gates.ok, true, gates.lines.join("\n"));
-  // The pin's summary prints before the origin's, in the order verify:css-split itself prints its two halves.
+  // The pin's summary prints before the origin's, in the order verify:css-split itself prints its two halves, and the
+  // session-cost gate prints last - the order the landing reads them in.
   assert.ok(
     gates.lines.indexOf(gates.cssPin.summary) < gates.lines.indexOf(gates.cssOrigin.summary),
     `the pin is read first, like the gate it comes from\n${gates.lines.join("\n")}`,
+  );
+  assert.ok(
+    gates.lines.indexOf(gates.sessionCost.summary) > gates.lines.indexOf(gates.versionTags.summary),
+    `the session-cost gate is printed after the anchor gate\n${gates.lines.join("\n")}`,
   );
 });
 
@@ -239,7 +252,7 @@ test("a tree that links sheets but carries no pin is refused, not skipped", asyn
   assert.match(gate.lines.join("\n"), /fix: node tools\/verify-css-split\.mjs --pin/, gate.lines.join("\n"));
 });
 
-test("landing-gates.mjs imports both halves of verify:css-split by name", async () => {
+test("landing-gates.mjs imports both halves of verify:css-split by name, and composes the session-cost gate", async () => {
   // Being read is the part a later edit deletes silently: the defect row 1497 found was one import line short, and
   // nothing in the suite noticed because the pin's own test read the module directly.
   const source = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
@@ -250,9 +263,18 @@ test("landing-gates.mjs imports both halves of verify:css-split by name", async 
   );
   assert.match(source, /export function cssPinGate\(\{ root, sheets = null \}\)/, "and composes the pin half into a gate of its own");
   const compose = source.indexOf("const cssPin = cssPinGate({ root");
-  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags]");
+  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost]");
   assert.ok(compose > 0 && list > compose, "the pin gate is computed and printed by landingGates()");
-  assert.match(source, /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok/, "and it refuses the landing");
+  assert.match(source, /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok/, "and it refuses the landing");
+
+  // THE FOURTH CHECK (row 1506). The session-cost gate is a tool this module runs by name, so the wiring a later edit
+  // could delete is the path, the exported gate and its place in the composed verdict - the same three places the pin
+  // is held in above. It is named as a constant so the refusal and the run cannot disagree about which file.
+  assert.match(source, /const SESSION_COST_TOOL = "tools\/verify-session-cost\.mjs"/, "the session-cost tool is named once");
+  assert.match(source, /export function sessionCostGate\(\{ root, run = runSessionCost \} = \{\}\)/, "and composed into a gate of its own");
+  assert.match(source, /spawnSync\(process\.execPath, \[tool\], \{ cwd: root/, "which runs the tool in the tree being landed, not this checkout");
+  assert.match(source, /const sessionCost = sessionCostGate\(\{ root \}\)/, "landingGates() computes it");
+  assert.match(source, /for \(const gate of \[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost\]\)/, "and prints every gate's summary, notes and refusal in the order the checks run");
 });
 
 test("test:changed runs both gates before it selects a test file, and the pre-push hook runs the same tool", async () => {
@@ -388,4 +410,78 @@ test("a tree with no version-anchor tool says SKIPPED, with the reason, rather t
   assert.equal(gate.ok, true, "a gate that cannot see its evidence does not refuse a landing it knows nothing about");
   assert.ok(gate.skipped, "and it must say why, rather than report a pass it did not run");
   assert.match(gate.summary, /^version-tags: SKIPPED - this tree carries no tools\/verify-version-tags\.mjs/);
+});
+
+// ---------- the session-cost gate: the runner that stops the next rot (row 1506) ----------
+
+// The tool's four answers, injected. The point of this seam is that the VERDICT is exercised without a browser: the
+// real tool is a 555-line harness that boots Chromium, and a test that can only ever see its green proves nothing
+// about whether a red would refuse a landing. Each shape below is a real one the tool prints.
+const toolSays = (status, stdout) => () => ({ status, signal: null, error: null, stdout, stderr: "" });
+
+test("the session-cost gate turns its own tool's four answers into a pass, a refusal, or a named skip", () => {
+  const green = sessionCostGate({ root: ROOT, run: toolSays(0, "PASS  a check\n\n53/53 checks held - records: the three built in\n") });
+  assert.equal(green.ok, true, green.lines.join("\n"));
+  assert.match(green.summary, /^session-cost: green - 53\/53 checks held/, "a green run carries the count it measured");
+
+  // Exit 1: a check failed. The refusal quotes the FAIL line and carries the fix, because a refusal that names no
+  // edit is a refusal the next run reproduces identically.
+  const red = sessionCostGate({
+    root: ROOT,
+    run: toolSays(1, "PASS  a check\nFAIL  the tally's own figure is the sum of the records  0.24 vs 0.25\n\n52/53 checks held, 1 FAILED\n"),
+  });
+  assert.equal(red.ok, false, "a failed check must refuse the landing");
+  assert.match(red.summary, /^session-cost: REFUSED - 1 check failed/, red.summary);
+  assert.match(red.lines.join("\n"), /FAIL {2}the tally's own figure is the sum of the records/, "the failing check is quoted");
+  assert.match(red.lines.join("\n"), /fix: the harness hands the page's globals in as arguments/, "and the refusal carries the fix");
+
+  // Exit 2a: no browser on this machine. That is the one legitimate skip - and it says so, so a reader is never told
+  // a check ran that did not.
+  const noBrowser = sessionCostGate({
+    root: ROOT,
+    run: toolSays(2, "BROWSER-HALF-NOT-RUN  the session row's cost and the task's tally - no Playwright install found (set PANEL_PLAYWRIGHT_ROOT)\n"),
+  });
+  assert.equal(noBrowser.ok, true, "a machine with no Playwright does not refuse the landing");
+  assert.ok(noBrowser.skipped, "and it must say why");
+  assert.match(noBrowser.summary, /^session-cost: SKIPPED - /, noBrowser.summary);
+  assert.match(noBrowser.skipped, /no Playwright install found/, "the reason is the tool's own sentence");
+
+  // Exit 2b: HARNESS-NOT-RUN. THIS is the rot row 1506 exists for - the shipped card reads a page global the harness
+  // does not hand in - and it must REFUSE, not skip: treating it as a skip is the whole defect, because then the tree
+  // that broke the card lands and the harness stays broken.
+  const harness = sessionCostGate({ root: ROOT, run: toolSays(2, "HARNESS-NOT-RUN  the session-cost cards could not be drawn - state is not defined\n") });
+  assert.equal(harness.ok, false, "a HARNESS-NOT-RUN is this tree's defect and must refuse the landing");
+  assert.match(harness.summary, /^session-cost: REFUSED - the harness is short of a page name/, harness.summary);
+  assert.match(harness.lines.join("\n"), /state is not defined/, "the refusal quotes the name the card wanted");
+
+  // Exit 2c and an exit 0 with no total: fail closed. A status nobody can explain, and a runner that printed nothing,
+  // are both refusals - never a pass.
+  const mystery = sessionCostGate({ root: ROOT, run: toolSays(2, "something went wrong\n") });
+  assert.equal(mystery.ok, false, "an exit 2 that names neither marker is not a pass");
+  assert.match(mystery.summary, /exited 2 and named no reason/);
+  const silent = sessionCostGate({ root: ROOT, run: toolSays(0, "PASS  a check\n") });
+  assert.equal(silent.ok, false, "exit 0 with no check total measured nothing");
+  assert.match(silent.summary, /printed no check total/);
+  const died = sessionCostGate({ root: ROOT, run: () => ({ status: null, signal: "SIGTERM", error: null, stdout: "", stderr: "" }) });
+  assert.equal(died.ok, false, "a killed run is a refusal");
+  assert.match(died.summary, /did not finish/);
+});
+
+test("the session-cost gate says SKIPPED on a tree that carries no queue card, and never boots a browser to find out", async (t) => {
+  const repo = await fixture(t);
+  await commit(repo, { "README.md": "no card here\n" });
+  let runs = 0;
+  const gate = sessionCostGate({ root: repo, run: () => { runs += 1; return { status: 0, stdout: "1/1 checks held", stderr: "" }; } });
+  assert.equal(gate.ok, true, "a fixture has no subject to measure");
+  assert.ok(gate.skipped, "and the gate says why");
+  assert.match(gate.summary, /^session-cost: SKIPPED - this tree carries no tools\/verify-session-cost\.mjs/);
+  assert.equal(runs, 0, "and it did not run the tool to discover that");
+
+  // The other half of the subject test: the tool is here, the page it draws is not.
+  await commit(repo, { "tools/verify-session-cost.mjs": "// a stand-in: this test never runs it\n" });
+  const noSubject = sessionCostGate({ root: repo, run: () => { runs += 1; return { status: 0, stdout: "1/1 checks held", stderr: "" }; } });
+  assert.equal(noSubject.ok, true);
+  assert.ok(noSubject.skipped);
+  assert.match(noSubject.summary, /^session-cost: SKIPPED - this tree carries no public\/board\/queue-row\.js/);
+  assert.equal(runs, 0, "still no run: the subject test comes before the tool");
 });

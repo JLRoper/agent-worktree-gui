@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hand-run gates - what runs, what nobody runs, and the runner the session-cost gate got</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 80px; background: #0e1319; color: #d7dee6;
+         font: 15px/1.6 "Segoe UI", system-ui, sans-serif; max-width: 1180px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fa; }
+  .sub { color: #8b9aa9; font-size: 13px; margin-bottom: 28px; }
+  h2 { font-size: 19px; margin: 40px 0 10px; color: #f2f6fa; border-bottom: 1px solid #223040; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 24px 0 6px; color: #cfe0ef; }
+  p { margin: 8px 0; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #16202b; padding: 1px 5px; border-radius: 4px; color: #b8d8f0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 4px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #1d2a36; vertical-align: top; }
+  th { color: #93a6b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.n { text-align: right; color: #93a6b8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.p { font-family: Consolas, monospace; font-size: 12.5px; color: #b8d8f0; white-space: nowrap; }
+  tr.wire td { background: #1b2a1f; }
+  tr.watch td { background: #2a2718; }
+  .quote { background: #0a0f14; border: 1px solid #1d2a36; border-radius: 6px; padding: 12px 14px;
+           font-family: Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; color: #c3d3e2; margin: 12px 0; }
+  .box { border-left: 3px solid #3f6f8f; background: #131c25; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .ok { border-left-color: #3d7a4d; }
+  .warn { border-left-color: #8a6a2a; }
+  .bad { border-left-color: #8a3a3a; }
+  ul { margin: 6px 0 6px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .big { font-size: 17px; color: #f2f6fa; }
+  .muted { color: #8b9aa9; }
+  .num { font-variant-numeric: tabular-nums; }
+</style></head><body>
+
+<h1>The session-cost gate runs nowhere, and it is not the only one</h1>
+<div class="sub">agent-worktree-gui 3.43.137 at base commit d5fc75f4, plus the commit that carries this page.
+Measured on this host, 2026-12-24. Queue row 1506. Every number below was taken in this run; the commands are quoted
+beside the readings.</div>
+
+<div class="box ok">
+<p class="big">The decision: the gate rides <b>test:changed's tree-wide block</b> - the fourth check in
+<code>tools/landing-gates.mjs</code> - and it costs the landing path <b>about 2 seconds</b> (measured 1.47 to 2.39 s;
+17.1 s of landing gates became 19.5 to 20.4 s).</p>
+</div>
+
+<h2>1. Why this path, and what the other two cost</h2>
+
+<p>The other two candidates were rejected on evidence, not taste:</p>
+
+<table>
+<tr><th>Path</th><th>Cost on the landing path</th><th>What it actually stops</th></tr>
+<tr><td><b>a line in test:changed's tree-wide block</b> (taken)</td><td class="num">+1.5 to 2.6 s per landing</td>
+    <td>the next rot AND the next false red: the check runs on every landing, whatever the diff selects</td></tr>
+<tr><td>its own npm script plus a line in the landing list</td><td class="num">0 s</td>
+    <td>nothing new. <code>verify:session-cost</code> already existed (package.json:55) - that IS the state that
+    rotted, and AGENTS.md is a file this run was refused permission to write (see section 6)</td></tr>
+<tr><td>a scheduled check with a visible result</td><td class="num">0 s</td>
+    <td>nothing, until a scheduler exists. This repo has none: docs/landing-waves-auto-1.155.0-2026-11-22.md says
+    "No scheduler, no cron, no timer", and the only clock is a Hermes job OUTSIDE the repo - a runner nobody can read
+    in the tree is the same rumour one level out</td></tr>
+</table>
+
+<p>Why a browser gate is affordable here at all, when this repo deliberately keeps the css split's HALF B off the
+landing path: the two are not the same shape. HALF B boots the real panel twice (measured 25 s this run, exit 0, both
+halves). The session-cost gate boots no panel, opens no port and reads no queue file: it sets one synthetic page built
+from the shipped renderer and stylesheets and measures it at 480 and 1160 px. That is 2 s, not 25 s.</p>
+
+<h2>2. What was measured</h2>
+
+<table>
+<tr><th>Reading</th><th class="n">Wall</th><th>How</th></tr>
+<tr><td>the gate, run alone (4 runs)</td><td class="num">1.47 / 1.59 / 1.95 / 2.39 s</td><td><code>node tools/verify-session-cost.mjs</code>, exit 0, 53/53 checks held</td></tr>
+<tr><td>the gate, four at once (one per worktree)</td><td class="num">1.72 / 1.77 / 2.11 / 2.13 s</td><td>four concurrent children, so a loaded host does not blow it up</td></tr>
+<tr><td>a bare node start, for scale</td><td class="num">0.23 s</td><td><code>node -e "0"</code></td></tr>
+<tr><td>the landing gates BEFORE this change</td><td class="num">17.11 s</td><td><code>node tools/landing-gates.mjs</code>, exit 0</td></tr>
+<tr><td>the landing gates AFTER</td><td class="num">19.49 / 20.45 s</td><td>same command, exit 0, four summaries plus the new one</td></tr>
+<tr><td>css-split HALF B, for contrast</td><td class="num">25 s</td><td><code>node tools/verify-css-split.mjs</code>, both halves, two real panel boots</td></tr>
+<tr><td>test:changed on the clean tree</td><td class="num">280 s</td><td>9 files selected, 128 tests, 128 pass, 0 fail, 0 skipped, 0 todo, exit 0</td></tr>
+<tr><td>test:changed on the BROKEN tree</td><td class="num">31 s</td><td>exit 1 at the landing gates, "No test file was run"</td></tr>
+<tr><td>verify:row-chips (this project's verify surface)</td><td class="num">69.7 s</td><td>178 checks, 0 failed, exit 0</td></tr>
+</table>
+
+<p>The delta the landing pays is the gate's own run plus a node start: <b>about 1.7 to 2.6 seconds</b>. The landing-gate
+total moved 17.1 s to 19.5-20.4 s across those runs; the anchor gate's two git reads dominate the rest and move with
+the base, which is why the per-check number above is the one to trust.</p>
+
+<h2>3. The wiring</h2>
+
+<ul>
+<li><code>tools/landing-gates.mjs:307</code> names the tool once (<code>SESSION_COST_TOOL</code>) and
+    <code>:309</code> names the page it measures (<code>SESSION_COST_SUBJECT</code>, public/board/queue-row.js).</li>
+<li><code>tools/landing-gates.mjs:339</code> is <code>sessionCostGate({ root, run })</code>. It runs the tool as a child
+    in the tree being landed (<code>cwd: root</code>), never in this checkout, and turns the tool's four answers into a
+    verdict:
+  <ul>
+  <li>exit 0 with a count -> green, and the count is printed. Exit 0 with NO count is a refusal: a runner that printed
+      nothing measured nothing.</li>
+  <li>exit 1 -> REFUSED, quoting the FAIL lines and carrying the fix.</li>
+  <li>exit 2 with <code>BROWSER-HALF-NOT-RUN</code> / "no Playwright install found" -> SKIPPED with the tool's own
+      sentence. That is the one legitimate skip.</li>
+  <li>exit 2 with <code>HARNESS-NOT-RUN</code> -> REFUSED. This is the rot the row was opened for, and treating it as a
+      skip is the whole defect: the tree that broke the card would land and the harness would stay broken.</li>
+  <li>any other status, or a killed run -> REFUSED. A status nobody can explain is not a pass.</li>
+  </ul></li>
+<li><code>tools/landing-gates.mjs:412</code> composes it into <code>landingGates()</code>, and <code>:419</code> prints
+    every gate's summary, notes and refusal in the order the checks run. That last part fixed a real reading defect the
+    fourth gate exposed: the summaries used to be listed first and every note appended after them, so the anchor gate's
+    five carried repair instructions printed UNDER the next gate's summary and read as that gate's output.</li>
+<li><code>tools/test-changed.mjs:193</code> is the comment that now says four checks, five readings, and
+    <code>:218</code> is the refusal paragraph, which now names the queue card's harness as the fifth fix.</li>
+<li><code>docs/agents/driving-the-board.md:107-124</code> describes all four checks, the 2 s cost and the HALF B
+    contrast. AGENTS.md would have carried the same sentence; the write was refused (section 6).</li>
+<li><code>test/landing-gates.test.js</code>: the composed conjunction and printed list are re-pinned to four gates
+    (:273-275), and two new cases hold the verdict without a browser - the four answers of the tool
+    (:422) and the subject test that never boots a browser to discover there is no subject (:470).</li>
+</ul>
+
+<h2>4. The proof: the gate fails from where it was wired</h2>
+
+<p>Not from a hand command. The tree was broken on purpose in the shape of the original rot - a page global taught to
+the shipped card and not handed in by the harness - and <code>npm run test:changed</code> was run:</p>
+
+<div class="quote">  session-cost: REFUSED - the harness is short of a page name the shipped card reads
+    HARNESS-NOT-RUN  the session-cost cards could not be drawn - taskCostCapUsd is not defined
+    fix: the harness hands the page's globals in as arguments, so a name a card in public/board/ adds to what it reads is a name tools/verify-session-cost.mjs must pass too; node tools/verify-session-cost.mjs reads the whole check
+
+test:changed - the landing gates refused above. ... No test file was run.
+exit 1, 31.0 s</div>
+
+<p>The plant was <code>public/board/queue-row.js</code>: one line reading <code>taskCostCapUsd</code> inside
+<code>taskPriceLimitUsd()</code>, the same place row 1322's <code>state.settings</code> read broke it. The file was
+copied aside first, restored with a copy back (not <code>git checkout</code>, which would have discarded any other work
+in it), and <code>cmp</code> reports the restore byte-identical, <code>git status</code> clean, no plant left.
+The other three gates printed green in the same run, so the refusal is attributable to this check and nothing else.</p>
+
+<div class="box warn">
+<p><b>What the wiring does NOT claim.</b> On a machine with no Playwright the landing prints
+<code>session-cost: SKIPPED - ...</code> and lands. That is deliberate and visible, not silent - but it means the check
+is only as good as the machine's browser install. And unlike the anchor gate this gate does not compare against the
+base: it is green on main today, so a red at HEAD is this change's. If it ever goes red on main, every landing pays it
+until it is fixed - which is the point of a landing gate, and is stated here so the next reader does not have to
+discover it.</p>
+</div>
+
+<h2>5. Every other hand-run gate on this repo</h2>
+
+<p>How the set was computed, so it can be re-run: every file directly in <code>tools/</code> plus <code>harness/</code>
+(484 files), then, per file, whether its name appears in a package script, in <code>.githooks/*</code>, in
+<code>tools/test-changed.mjs</code> / <code>tools/landing-gates.mjs</code> (directly or through their imports), in any
+test file (directly or through its imports), in <code>server.js</code> / <code>lib/**</code>, or in a launcher
+(<code>*.cmd</code>, <code>*.sh</code>, <code>docker/</code>). Whatever is left is listed below.</p>
+
+<table>
+<tr><th>Who runs it</th><th class="n">Files</th></tr>
+<tr><td>a package script names it</td><td class="num">248</td></tr>
+<tr><td><code>npm run verify:all</code> reaches it (a verify-*.mjs no script names individually)</td><td class="num">106</td></tr>
+<tr><td>a test file names or imports it</td><td class="num">45</td></tr>
+<tr><td>the landing path names or imports it</td><td class="num">13</td></tr>
+<tr><td>imported by a wired tool</td><td class="num">3</td></tr>
+<tr><td>a git hook</td><td class="num">2</td></tr>
+<tr><td>the app itself spawns it</td><td class="num">2</td></tr>
+<tr><td>a launcher (<code>start-background.cmd</code>)</td><td class="num">1</td></tr>
+<tr><td><b>NO RUNNER AT ALL</b></td><td class="num"><b>64</b></td></tr>
+</table>
+
+<p class="muted">The fleet behind that table: 134 files declare <code>HARNESS: LIVE GATE</code>, and all 134 are named
+by a package script - the contract in test/harness.test.js makes sure of that. What that contract does NOT ask is
+whether anything RUNS them: 106 of the 329 verify-*.mjs files are reachable only by <code>npm run verify:all</code>,
+which is a hand command. Three checks rode the landing path before this row and four do now, and only two of the four
+(verify-css-split, verify-session-cost) declare themselves LIVE GATE harnesses. The rest are browser harnesses and real
+panel boots that no landing can carry - they are the case for a scheduled <code>verify:all</code> with a visible result
+and a queue row when it is red, not for a hundred more lines in test:changed.</p>
+
+<h3>The 64 with no runner anywhere, and a verdict on each</h3>
+<table>
+<tr><th>File</th><th class="n">Lines</th><th>Verdict</th></tr>
+<tr class=""><td class="p">tools/capture-assistant-chip.mjs</td><td class="n">223</td><td>leave - a photograph for row 1171's report; a picture is not a pass/fail claim, and re-running it is what a re-measure asks for</td></tr>
+<tr class=""><td class="p">tools/capture-header-stats.mjs</td><td class="n">428</td><td>leave - evidence for row 1391's report, same shape as the other captures</td></tr>
+<tr class=""><td class="p">tools/capture-initiatives-redesign.mjs</td><td class="n">411</td><td>leave - evidence for the Initiatives redesign's report (it refuses with exit 1 when its own page will not build, which is a capture's own guard)</td></tr>
+<tr class=""><td class="p">tools/capture-kind-column.mjs</td><td class="n">193</td><td>leave - a before/after photograph set for the Kind column</td></tr>
+<tr class=""><td class="p">tools/capture-orphan-group.mjs</td><td class="n">220</td><td>leave - evidence for row 1175's report</td></tr>
+<tr class=""><td class="p">tools/capture-permissions-reask.mjs</td><td class="n">214</td><td>leave - the rendered proof for the permissions popup's expired row</td></tr>
+<tr class=""><td class="p">tools/capture-settings-glossary.mjs</td><td class="n">172</td><td>leave - a before/after photograph set for the Settings glossary</td></tr>
+<tr class=""><td class="p">tools/capture-turn-pool.mjs</td><td class="n">633</td><td>leave - evidence for row 1286's report, on the real panel</td></tr>
+<tr class=""><td class="p">tools/capture-turnover-released.mjs</td><td class="n">199</td><td>leave - evidence for row 1390's report</td></tr>
+<tr class=""><td class="p">tools/capture-wave-lane-options.mjs</td><td class="n">466</td><td>leave - the five wave-lane drawings in a report; it refuses when its page will not build</td></tr>
+<tr class=""><td class="p">tools/cascade-pairs.mjs</td><td class="n">187</td><td>leave - a read-only analysis of which sheet wins a (selector, property) pair; the css pin and origin gates hold the sheets' claim already</td></tr>
+<tr class=""><td class="p">tools/check-gateway-clarify.mjs</td><td class="n">183</td><td>leave - an ENVIRONMENT diagnostic, the `npm run doctor` model: refusing a landing on it would refuse every machine whose gateway lacks that API</td></tr>
+<tr class=""><td class="p">tools/consolidate-rules.mjs</td><td class="n">165</td><td>leave - it WRITES an assistant's standing rules; a gate that edits the reader's store is not a gate</td></tr>
+<tr class="wire"><td class="p">tools/e2e-aggressive-http.mjs</td><td class="n">276</td><td>WIRE - an end-to-end acceptance claim over real HTTP and no test names it: give it test:e2e:aggressive-http beside the ten e2e scripts that exist, and a boot cost of its own</td></tr>
+<tr class=""><td class="p">tools/initiatives-measure.mjs</td><td class="n">567</td><td>leave - the measurements a redesign was judged by, kept beside its report</td></tr>
+<tr class=""><td class="p">tools/measure-console-cross-talk.mjs</td><td class="n">1214</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-expand-frames.mjs</td><td class="n">578</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-grab.mjs</td><td class="n">581</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class="wire"><td class="p">tools/measure-console-height-tick.mjs</td><td class="n">550</td><td>wire the TWO cases into the shipped console gate, then retire this: it exists because a height below the cap and the real 30 s resync are not driven there</td></tr>
+<tr class=""><td class="p">tools/measure-console-jitter-merge.mjs</td><td class="n">657</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-lag.mjs</td><td class="n">1038</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-live.mjs</td><td class="n">652</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-press-only.mjs</td><td class="n">547</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-routing.mjs</td><td class="n">758</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-scroll-hop.mjs</td><td class="n">589</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-soak.mjs</td><td class="n">862</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-console-stream-lag.mjs</td><td class="n">978</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-discovery-tiers.mjs</td><td class="n">341</td><td>leave - before/after for the two-tier discovery gate, which already exists</td></tr>
+<tr class=""><td class="p">tools/measure-drawable-filter.mjs</td><td class="n">737</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-frame-apply.mjs</td><td class="n">298</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-frame-diff.mjs</td><td class="n">88</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-git-spawns.mjs</td><td class="n">341</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-initiatives-read.mjs</td><td class="n">261</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-jobs-move.mjs</td><td class="n">381</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-pane-containment.mjs</td><td class="n">504</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-pane-scroll-long-tasks.mjs</td><td class="n">792</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-reasoning-preview-bytes.mjs</td><td class="n">368</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-render-ledger.mjs</td><td class="n">178</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-row-reorder-flush.mjs</td><td class="n">679</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-stream-jitter.mjs</td><td class="n">1056</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-thinking-live.mjs</td><td class="n">450</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-tool-output-cap.mjs</td><td class="n">175</td><td>leave - a measurement of what a tool result costs a transport</td></tr>
+<tr class=""><td class="p">tools/measure-turn-draw.mjs</td><td class="n">309</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-turnover-bar.mjs</td><td class="n">178</td><td>leave - a measurement, not a claim: it answers a question once and has no threshold to enforce</td></tr>
+<tr class=""><td class="p">tools/measure-whole-tool-stream.mjs</td><td class="n">165</td><td>leave - the same measurement with the caps lifted, for comparison</td></tr>
+<tr class="watch"><td class="p">tools/module-surface-map.mjs</td><td class="n">679</td><td>leave (watch) - its own header says RESEARCH, not a gate, so it is right not to be on a path; but that third state is invisible to test/harness.test.js and to verify:all, which is worth one line in that contract</td></tr>
+<tr class=""><td class="p">tools/perf-075-vs-078.mjs</td><td class="n">742</td><td>leave - a one-off comparison between two published builds</td></tr>
+<tr class=""><td class="p">tools/pipeline-exec-poc-rounds.mjs</td><td class="n">547</td><td>leave - the seat a pipeline stage's prompt is handed for the 24-stage document; the panel's own driver is lib/task-pipeline.js and this runs INSIDE a stage</td></tr>
+<tr class=""><td class="p">tools/pipeline-exec-round.mjs</td><td class="n">411</td><td>leave - a pipeline round driven through the panel's own driver, run inside a stage</td></tr>
+<tr class=""><td class="p">tools/pipeline-exec-stage-seat.mjs</td><td class="n">80</td><td>leave - one stage's seat, run by that stage's prompt</td></tr>
+<tr class=""><td class="p">tools/pipeline-exec-worker.mjs</td><td class="n">338</td><td>leave - one stage's work in a real browser, run by that stage's prompt</td></tr>
+<tr class=""><td class="p">tools/pipeline-selfcheck.mjs</td><td class="n">217</td><td>leave - a stage's self-check from the panel's bundle, run inside a stage (and --record writes the result)</td></tr>
+<tr class=""><td class="p">tools/pop-a.mjs</td><td class="n">820</td><td>leave - slot A of a campaign probe; the campaign's report is the artifact</td></tr>
+<tr class=""><td class="p">tools/pop-b.mjs</td><td class="n">607</td><td>leave - slot B of the same campaign</td></tr>
+<tr class=""><td class="p">tools/pop-c.mjs</td><td class="n">701</td><td>leave - slot C of the same campaign</td></tr>
+<tr class="watch"><td class="p">tools/probe-pipeline-ledger.mjs</td><td class="n">79</td><td>leave (or fold into a test) - it reproduces three named ledger defects against this checkout; if any of them can regress, the regression belongs in a test file, not in a probe</td></tr>
+<tr class=""><td class="p">tools/probe-wave-lane-scaling.mjs</td><td class="n">210</td><td>leave - a lane-count probe kept beside the wave-lane report</td></tr>
+<tr class=""><td class="p">tools/render-report-notes.mjs</td><td class="n">232</td><td>leave - a report renderer run on demand</td></tr>
+<tr class=""><td class="p">tools/repair-pipeline-bundle.mjs</td><td class="n">124</td><td>leave - a repair one-shot against a LIVE bundle; a gate may not rewrite a reader's bundle</td></tr>
+<tr class=""><td class="p">tools/report-token-cache.mjs</td><td class="n">42</td><td>leave - a 42-line report renderer run on demand</td></tr>
+<tr class=""><td class="p">tools/rules-multiset.mjs</td><td class="n">101</td><td>leave - a base-vs-tree rule multiset read; the css pin is the committed version of the same claim</td></tr>
+<tr class=""><td class="p">tools/set-role-prompts.mjs</td><td class="n">129</td><td>leave - it WRITES the built-in roles' prompts; state writers do not belong on a landing path</td></tr>
+<tr class=""><td class="p">tools/split-proof.mjs</td><td class="n">320</td><td>leave - the proof for a completed cut (the five bodies public/turn-question.js holds); a one-time comparison</td></tr>
+<tr class=""><td class="p">tools/turnover-release.mjs</td><td class="n">373</td><td>leave - the release stamp against a REAL store, dry-run first; a landing gate may not write the turnover registry</td></tr>
+</table>
+
+<p>Two of the 64 are claims that should be wired and are not: <b>tools/e2e-aggressive-http.mjs</b> (an end-to-end
+acceptance over real HTTP that no test names) and the two undriven console-height cases inside
+<b>tools/measure-console-height-tick.mjs</b> (they belong in the shipped console gate, after which that tool retires).
+The rest are the repo's lab bench - photographs, measurements, campaign probes, stage seats, state writers and repairs -
+and the honest verdict on a photograph or a repair one-shot is that it must not run on every landing. A measurement is
+not a claim: nothing it prints can pass or fail a commit.</p>
+
+<div class="box">
+<p><b>The one structural gap this inventory found beyond the row's question:</b> a harness may declare
+<code>HARNESS: RESEARCH</code> (tools/module-surface-map.mjs does) and that third state is unknown to both readers that
+matter - test/harness.test.js only holds LIVE GATE and FROZEN EVIDENCE, and tools/verify.mjs discovers
+<code>verify-*.mjs</code> only. A RESEARCH harness is therefore neither wired, nor skipped by name, nor counted
+anywhere. That is the same shape as this row: a declaration with no reader.</p>
+</div>
+
+<h2>6. What was not done, and why</h2>
+
+<ul>
+<li><b>AGENTS.md was not edited.</b> The write was refused by the host: AGENTS.md is a protected agent-instruction
+    file and the approval prompt timed out, so the change never landed. The same description, with the cost, is in
+    <code>docs/agents/driving-the-board.md</code>, which AGENTS.md already points at for the gate rules. If the reader
+    wants the one-paragraph version in AGENTS.md, that is a one-line paste from the doc.</li>
+<li><b>The full suite was not run.</b> The brief says targeted runs only; test:changed (128 tests, all green) and the
+    project's verify surface (178 checks, all green) were run instead.</li>
+<li><b>No other gate was wired.</b> Section 5 says which two deserve it; doing that inside this row would be two landings
+    in one and the second would land unreviewed.</li>
+</ul>
+
+<h2>7. How to check this page</h2>
+<div class="quote">node tools/landing-gates.mjs                     # four summaries, the last one session-cost
+node tools/verify-session-cost.mjs              # the gate on its own: 53/53 checks held
+npm run test:module test/landing-gates.test.js  # 16 tests, the four-answer seam and the real-tree green
+npm run test:changed                            # the landing path, gates then the selected set</div>
+
+</body></html>

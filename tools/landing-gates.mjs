@@ -32,19 +32,28 @@
 //        applied) still runs only under `npm run verify:css-split`, and that is the one claim the landing does not
 //        make.
 //
+//   FIVE   verify:session-cost was registered, correct, and run by NOBODY (row 1506). It measures the queue card's
+//        session row and its task tally, drawn from the shipped renderer at 480 and 1160 px, and it rotted against main
+//        for weeks: row 1322 made the card read a page global the harness did not hand in, the gate threw at its first
+//        card and ran no check at all, and the only people who found out were workers who ran it by accident and paid a
+//        red that was not theirs. Row 1502 fixed the crash and gave it a HARNESS-NOT-RUN guard - which stops the next
+//        false red, not the next rot. It is the fourth check below now, and the cost is why that is affordable: about
+//        2 s measured on this host, because it boots no panel, opens no port and reads no queue file.
+//
 // WHAT IT IS NOT. It is not the full suite and it replaces nothing: it is the fixed cost (measured 20.4 s on this
 // tree at 7ce839eb: the whole-tree scan 2 s, the two css-split halves 3 s, and the anchor gate's two refs the rest -
 // 7 s a ref, where the same check cost 112 s before its 140 per-tag tree reads became one call) a landing pays before
 // it selects a test file, so a gate whose subject is the whole tree is not reachable only by remembering to run it.
-// All three checks are cheap because all three already exist; this file is the wiring. The css split is counted once:
+// The session-cost gate added about 2 s to that figure on 2026-12-24 (17.1 s -> 19.1 s measured on this host).
+// All four checks are cheap because all four already exist; this file is the wiring. The css split is counted once:
 // its pin half reads the origin half's measurement, so wiring it added no second scan of the sheets.
 //
-//   node tools/landing-gates.mjs            # all three checks (the css split as its pin and its origin)
+//   node tools/landing-gates.mjs            # all four checks (the css split as its pin and its origin)
 //   node tools/landing-gates.mjs --base X   # compare the anchor gate against X instead of origin/main
 //   npm run test:changed                    # runs these first (tools/test-changed.mjs)
 //   npm run verify:landing-gates            # the same, as a verify:<surface>
 //
-// Exit 0 when all three pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
+// Exit 0 when all four pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
 // its base (a shallow clone, an export), or a pin half on a tree that links no sheets (an export of another project,
 // a fixture), is reported as SKIPPED with the reason and does not refuse: a gate that cannot see its evidence says so,
 // and never reports a pass it did not run. A tree that DOES link sheets and carries no readable pin is a refusal - the
@@ -293,6 +302,103 @@ export function versionTagsGate({ root = ROOT, base = null } = {}) {
   };
 }
 
+// ---------- the session-cost gate (row 1506) ----------
+
+const SESSION_COST_TOOL = "tools/verify-session-cost.mjs";
+// The page the gate measures: the queue card's session row and its task tally, drawn by the shipped renderer. Its
+// absence is the signal that this tree has no such subject (an export of another project, a fixture), and it is the
+// file whose page globals the harness has to hand in, so it is also the file whose change this gate is watching.
+const SESSION_COST_SUBJECT = "public/board/queue-row.js";
+
+// The tool, run as a child in the tree being landed. `cwd: root` is what makes it measure THIS tree: the tool resolves
+// its own repository from its own file URL, so a gate that ran it from this checkout would judge the wrong build. Exit
+// codes are the tool's own documented contract (0 every check held, 1 a check failed, 2 the harness could not run), and
+// a run that does not finish inside the ceiling is a refusal, never a pass.
+function runSessionCost({ root, tool }) {
+  const r = spawnSync(process.execPath, [tool], { cwd: root, encoding: "utf8", timeout: 180000, windowsHide: true });
+  return { status: r.status, signal: r.signal, error: r.error, stdout: String(r.stdout || ""), stderr: String(r.stderr || "") };
+}
+
+// THE SESSION-COST GATE, IN THE LANDING PATH (row 1506). `npm run verify:session-cost` was registered and correct and
+// nothing ran it, so the queue card's cost row and tally rotted against main: row 1322 made the shipped card read
+// `state.settings.taskPriceLimitUsd`, the harness never handed `state` in, and the gate threw at the first card and ran
+// no check for weeks. Row 1502 fixed that and made the crash a named HARNESS-NOT-RUN exit 2 - a guard, which stops the
+// next FALSE RED and not the next ROT, because rot needs a runner. This is the runner: `npm run test:changed` reads it
+// on every landing, whatever the diff selects, the same way it reads the other three.
+//
+// THE COST IS WHY IT CAN BE HERE (measured on this host, 2026-12-24): 1.59 / 1.95 / 2.39 s standalone, and 1.72 / 1.77 /
+// 2.11 / 2.13 s with four of them running at once - against the 17.1 s the checks below already cost. A browser gate is
+// not automatically a landing cost: this one boots no panel, opens no port and reads no queue file, it sets one
+// synthetic page built from the shipped files and measures it. css-split's HALF B, the other browser half in this repo,
+// boots the real panel and is deliberately NOT here - that is the difference this gate does not have to pay.
+//
+// EXIT 2 IS TWO DIFFERENT ANSWERS and they are kept apart. A machine with no Playwright is SKIPPED with the tool's own
+// sentence (a gate that cannot see its evidence says so, and never reports a pass it did not run). A HARNESS-NOT-RUN is
+// REFUSED, because that one is this tree's defect: the shipped card reads a page global the harness does not pass, which
+// is exactly the rot above. An exit 2 that names neither is refused as well - a status nobody can explain is not a pass.
+export function sessionCostGate({ root, run = runSessionCost } = {}) {
+  const tool = path.join(root, SESSION_COST_TOOL);
+  if (!existsSync(tool)) {
+    const skipped = `this tree carries no ${SESSION_COST_TOOL}`;
+    return { ok: true, skipped, summary: `session-cost: SKIPPED - ${skipped}, so it has no queue card to measure`, lines: [] };
+  }
+  if (!existsSync(path.join(root, SESSION_COST_SUBJECT))) {
+    const skipped = `this tree carries no ${SESSION_COST_SUBJECT}`;
+    return { ok: true, skipped, summary: `session-cost: SKIPPED - ${skipped}, so there is no shipped card to draw`, lines: [] };
+  }
+  const r = run({ root, tool });
+  const out = `${r.stdout}${r.stderr}`.trim();
+  const rows = out.split(/\r?\n/).map((l) => l.trim());
+  const line = (re) => rows.find((l) => re.test(l)) || null;
+  const total = line(/^\d+\/\d+ checks held/) || line(/\bchecks held\b/);
+  const fails = rows.filter((l) => /^FAIL\b/.test(l));
+  const reason = line(/^HARNESS-NOT-RUN\b/) || line(/^BROWSER-HALF-NOT-RUN\b/) || line(/\bno Playwright install found\b/);
+  const fix = (lines) => [
+    ...lines,
+    "  fix: the harness hands the page's globals in as arguments, so a name a card in public/board/ adds to what it reads is a name tools/verify-session-cost.mjs must pass too; node tools/verify-session-cost.mjs reads the whole check",
+  ];
+
+  if (r.error || r.signal) {
+    const why = r.error ? `${r.error.code || r.error.message}` : `killed by ${r.signal}`;
+    return { ok: false, summary: `session-cost: REFUSED - the gate did not finish (${why})`, lines: [`  node tools/verify-session-cost.mjs did not answer: ${why}`] };
+  }
+  if (r.status === 0) {
+    // A green run has to carry its count: 0 with no total is a runner that printed nothing, which is not a measurement.
+    if (!total) {
+      return {
+        ok: false,
+        summary: "session-cost: REFUSED - the gate exited 0 and printed no check total",
+        lines: ['  node tools/verify-session-cost.mjs exited 0 with no "<n>/<n> checks held" line, so nothing was measured'],
+      };
+    }
+    return { ok: true, skipped: null, summary: `session-cost: green - ${total}`, lines: [], checks: total };
+  }
+  if (r.status === 1) {
+    const lines = fails.length ? fails.slice(0, 10).map((f) => `  ${f}`) : [`  ${reason || "the gate exited 1 and named no check"}`];
+    if (fails.length > 10) lines.push(`  ... and ${fails.length - 10} more: node tools/verify-session-cost.mjs`);
+    return {
+      ok: false,
+      summary: `session-cost: REFUSED - ${fails.length} check${fails.length === 1 ? "" : "s"} failed${total ? ` (${total})` : ""}`,
+      lines: fix([...lines, `  ${total || "no summary line"}`]),
+    };
+  }
+  if (r.status === 2 && /BROWSER-HALF-NOT-RUN|no Playwright install found/.test(out)) {
+    const skipped = String(reason || "no Playwright install found on this machine").replace(/^BROWSER-HALF-NOT-RUN\s+/, "");
+    return { ok: true, skipped, summary: `session-cost: SKIPPED - ${skipped}`, lines: [] };
+  }
+  if (r.status === 2 && /HARNESS-NOT-RUN/.test(out)) {
+    return { ok: false, summary: "session-cost: REFUSED - the harness is short of a page name the shipped card reads", lines: fix([`  ${reason}`]) };
+  }
+  return {
+    ok: false,
+    summary: `session-cost: REFUSED - the gate exited ${r.status === null ? "with no status" : r.status} and named no reason`,
+    lines: [
+      `  node tools/verify-session-cost.mjs exited ${r.status} without a HARNESS-NOT-RUN or BROWSER-HALF-NOT-RUN line`,
+      "  a status nobody can explain is not a pass: run it by hand and read what it printed",
+    ],
+  };
+}
+
 // All of them, with the lines a caller prints. The summaries always print - a green run says what it measured - and a
 // refusal adds the block that names the file, the line and the fix. The css split is one check with two halves, and
 // both are read here (row 1497): the pin's summary prints beside the origin's, before it, in the order the gate itself
@@ -303,22 +409,28 @@ export function landingGates({ root = ROOT, base = null } = {}) {
   const cssOrigin = cssOriginGate({ root });
   const cssPin = cssPinGate({ root, sheets: cssOrigin.measured && cssOrigin.measured.length ? cssOrigin.measured : null });
   const versionTags = versionTagsGate({ root, base });
-  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok;
-  const lines = [absolutePaths.summary, cssPin.summary, cssOrigin.summary, versionTags.summary];
-  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags]) {
+  const sessionCost = sessionCostGate({ root });
+  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok;
+  // EACH GATE'S NOTES PRINT UNDER ITS OWN SUMMARY (row 1506). The summaries used to be listed first and every note
+  // appended after them, so the anchor gate's carried repair instructions landed under the NEXT gate's summary - and
+  // with a fourth gate refusing, five tag commands read as that refusal's output. The order a reader sees is now the
+  // order the checks run in, and a refusal block is only ever the refusing gate's.
+  const lines = [];
+  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost]) {
+    lines.push(gate.summary);
     if (gate.notes) lines.push(...gate.notes);
     if (gate.ok) continue;
     lines.push(...gate.lines);
     lines.push("");
   }
-  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, lines };
+  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, lines };
 }
 
 // ---------- the command line ----------
 
 function main(argv) {
   if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all three checks on this working tree)");
+    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all four checks on this working tree)");
     return 0;
   }
   let base = null;
@@ -342,7 +454,7 @@ function main(argv) {
   for (const l of verdict.lines) console.log(l);
   if (verdict.ok) {
     console.log("");
-    console.log("landing gates: PASS - all three checks ran on this tree, the css split as both its pin and its origin; a landing that changes a rule, adds a path or moves a version anchor must record it");
+    console.log("landing gates: PASS - all four checks ran on this tree, the css split as both its pin and its origin and the queue card's cost row drawn at 480 and 1160 px; a landing that changes a rule, adds a path, moves a version anchor or teaches a card a new page global must record it");
     return 0;
   }
   console.log("");
