@@ -2281,6 +2281,23 @@
        /core/dom-format.js and `modelsState` from /board/spawn.js) are read at call time, after every script
        has loaded. -->
   <script src="/board/stats-row.js"></script>
+  <!-- The header badges, out of app.js (rank 12 of the seams left in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams): the Review count and the table
+       filter it drives, the press that clears a reviewed row, the collision ruling press and the record it
+       writes back, the painter every counting button shares, and the Clarify, Collisions and Permissions
+       buttons. Loaded immediately before app.js, which calls these names by bare name and re-exports them on
+       window.WMApp.headerBadges; the ten functions and three signature lets only declare, so that order costs
+       nothing and nothing here waits on boot. SEVEN LOAD-TIME STATEMENTS STAYED IN app.js, which is why this
+       is a C-tier cut: the four press registrations and the three CLARIFY_PROSE, COLLISIONS_PROSE and
+       PERMISSIONS_PROSE constants, which read the buttons' own titles when app.js runs. This file reads all
+       seven by bare name at call time, along with the names it reads elsewhere (`state`, `renderAll` and
+       `reviewModeOn` from app.js, `$` from /core/dom-format.js, `apiFetch` from /core/transport.js,
+       `headerButtonOn` from /core/header-buttons.js, `wtReviewLane` from /core/review-lane.js, `placeRow`
+       from /board/row-order.js, `renderJobs` from /board/conversation.js, `reorderProjects` from
+       /board/project-order.js, `showBanner` from /board/banner.js, `clarifyPendingCount` from
+       /clarify-history.js, `collisionPendingCount` from /collision-history.js and `permissionsPendingCount`
+       from /permissions-history.js), after every script has loaded. -->
+  <script src="/board/header-badges.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

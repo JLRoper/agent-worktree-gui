@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the header badges: public/board/header-badges.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the header badges: public/board/header-badges.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261224_0045_KEY-741984_appJsCut10</code>, its turnover branch of the same
+name. Cut 10 of the split, and the first C-tier one: every landed cut before it moved a block that only declared.
+The seam is rank 12 of <code>docs/reports/appjs-seams-2026-12-24.html</code>, measured there as 297 lines and 16 names
+at <code>public/app.js:10277-10573</code> when that map was written. This page measures the same seam on this tree's
+base <code>369b7ddb</code>, which is also <code>origin/main</code>, where <code>public/app.js</code> is 11,954 lines.
+A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 238 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/header-badges.js</code>: the Review count and the table filter it drives, the one press that
+clears a reviewed row, the collision ruling press and the record it writes back onto every row that carries the
+pair, the painter every counting button shares, and the Clarify, Collisions and Permissions buttons with their
+three signature lets. Thirteen declarations and no load-time work of their own.</p>
+<p><b>Seven load-time statements did not move.</b> Four listener registrations and the three
+<code>*_PROSE</code> constants stayed in <code>public/app.js</code>, with their bytes and their order, and the
+module reads all seven by bare name at call time. That is what makes this a C-tier cut: the block moved, the
+wiring did not, and every one of the seven is named in section 3 with the line it lives on after the cut.</p>
+</div>
+
+<h2>1. The seam, located by content and re-measured before a byte was cut</h2>
+<p>The map's line numbers were stale by 84 lines on this base (several cuts landed above the band since), so the
+span was found by its own words and then measured:</p>
+<ul>
+  <li>it opens on its banner, <code>// ---- the header's REVIEW control</code>, at <code>public/app.js:8795</code>;</li>
+  <li>it ends where the next banner begins, <code>// ---- the header's ACTIVE AGENTS marker</code>, at
+      <code>public/app.js:9092</code>, so the span is <code>8795-9091</code>;</li>
+  <li>it declares <b>16</b> names: <code>paintReviewChip</code>, <code>paintReviewTable</code>,
+      <code>toggleReviewFilter</code>, <code>reviewPress</code>, <code>collisionPress</code>,
+      <code>applyCollisionRecord</code>, <code>paintCountBadge</code>, <code>clarifyBadgeSig</code>,
+      <code>paintClarifyButton</code>, <code>collisionsBadgeSig</code>, <code>paintCollisionsButton</code>,
+      <code>permissionsBadgeSig</code>, <code>paintPermissionsButton</code>, <code>CLARIFY_PROSE</code>,
+      <code>COLLISIONS_PROSE</code>, <code>PERMISSIONS_PROSE</code>;</li>
+  <li>of those, <b>7</b> lines are load-time statements: the four <code>addEventListener</code> registrations and the
+      three constants whose initialisers read a button's <code>title</code> out of the markup.</li>
+</ul>
+<p>297 lines, 16 names and 7 load-time statements: the map's 297 and 16 match exactly, and the 7 are the map's
+"four listeners and three prose consts". <span class="ok">Two figures confirmed, nothing added.</span></p>
+<p>The whole span, as bytes, on the base:</p>
+<table>
+<tr><th>what</th><th>lines</th><th class="hash">sha256, LF</th><th class="hash">sha256, CRLF in the checkout</th></tr>
+<tr><td>the 297-line span, <code>public/app.js:8795-9091</code> at the base</td><td class="n">297</td>
+  <td class="hash">051e971597f539457d01752079ed84761ccfae3475ec4daa3d3b603e277f3169</td>
+  <td class="hash">f87aa4ece14da90217c73b19c106f2ad069204962278af0edb037b242b283d42</td></tr>
+<tr><td>the 238 moved lines, <code>public/board/header-badges.js:67-304</code> after the cut</td><td class="n">238</td>
+  <td class="hash">aa54b4cf0ad04d1d802ea12c44ee36cecc3c318bdaf76b44f71c60388f7b71ca</td>
+  <td class="hash">b034f5e6672c94eec7d183f3ceeefe482b47203e6357d46fd72a63ef7edbe3c7</td></tr>
+</table>
+<p>Both pairs of hashes were reproduced from the new file, not copied: the moved run is the module's line 67 through
+line 304, and the 297-line span was rebuilt from the base by putting the seven staying pieces back in place between
+the moved pieces. <b>297 = 238 + 59</b>, and the reconstruction is byte-identical to the base span, so the
+decomposition is exact and nothing was left out of the accounting.</p>
+
+<h2>2. A move, not a conversion</h2>
+<p>No import, no export, no rename, no body rewritten, no reformatting. <code>public/index.html:2300</code> loads the
+new file immediately before <code>/app.js</code> at <code>:2301</code>, the position every landed cut used, with a
+comment that names what it reads and says which seven lines stayed. <code>public/app.js</code> gains one door,
+<code>window.WMApp.headerBadges</code> at <code>598-616</code>, which re-exports the ten functions the block
+declares. The three signature lets are deliberately not on the door: they are the module's own repaint state, and a
+door entry would freeze a copy of a value the module moves.</p>
+<p>The three <code>let</code> initialisers (<code>clarifyBadgeSig</code>, <code>collisionsBadgeSig</code>,
+<code>permissionsBadgeSig</code>) now run when the earlier script runs. Each is the empty string, none of them is read
+before the painter that owns it is first called, and that first call is the load-time start call below the block in
+<code>app.js</code>, which still runs after every script has loaded. Nothing observable runs earlier.</p>
+<p><b>The 8 long dashes in the moved bytes are the source's own</b>, inside two tooltips and two banner lines of the
+Review control. Every line written for this cut, in the module, <code>app.js</code>, <code>index.html</code>, the
+three repointed tests and this page, carries none.</p>
+
+<h2>3. The seven that stayed, one by one</h2>
+<p>Each row gives the line the piece had inside the base span, the line it lives on after the cut, the piece's own
+sha256, and what it now does for the module.</p>
+<table>
+<tr><th>#</th><th>the piece</th><th class="n">base lines</th><th class="n">after the cut</th><th>why it stays</th><th class="hash">sha256, LF</th></tr>
+<tr><td>1</td><td><code>$("btn-review")?.addEventListener("click", ...)</code></td><td class="n">8860-8864</td><td class="n">8833-8837</td>
+  <td>a registration that runs when the script runs; it calls <code>toggleReviewFilter</code> in the module</td>
+  <td class="hash">8241d88f4cf8e71ffecda03092f9f68c47dc51cd6223d041d2c8ebcf0916a2a1</td></tr>
+<tr><td>2</td><td><code>$("btn-review-all")?.addEventListener("click", ...)</code></td><td class="n">8865-8869</td><td class="n">8838-8842</td>
+  <td>same; it awaits <code>reviewPress({ op: "review-all" })</code></td>
+  <td class="hash">96b117f9cdecb1b18ad20dcb711034ddce7d68cddb0d4b9957d2d9d415920925</td></tr>
+<tr><td>3</td><td><code>document.addEventListener("click", ...)</code> for <code>[data-review-done]</code></td><td class="n">8909-8924</td><td class="n">8843-8858</td>
+  <td>same; the result chip's press, and it re-arms the button on a refusal</td>
+  <td class="hash">f518031cc8dde0020d7ecba6e808a04a7e02decb35f04ee10367cf2f1b5a33cb</td></tr>
+<tr><td>4</td><td><code>document.addEventListener("click", ...)</code> for <code>[data-collision-rule]</code></td><td class="n">8980-8993</td><td class="n">8859-8872</td>
+  <td>same; the ruling press behind a collision card, calling <code>collisionPress</code></td>
+  <td class="hash">25d5e7a7b21cd1e39959b2c25151453c70026f9f72a64178f5748f2d908b6158</td></tr>
+<tr><td>5</td><td><code>const CLARIFY_PROSE</code></td><td class="n">9012-9015</td><td class="n">8877-8880</td>
+  <td>reads <code>#btn-clarify</code>'s own title at load, before any painter has touched it</td>
+  <td class="hash">46ce26ca5e2bdd1818b5fe64354bf7cac881de6d4f69d980f5c05584dc931d9c</td></tr>
+<tr><td>6</td><td><code>const COLLISIONS_PROSE</code></td><td class="n">9043-9049</td><td class="n">8881-8887</td>
+  <td>reads <code>#btn-collisions</code>'s title the same way</td>
+  <td class="hash">524843bbfc36c62588fe3b6dcba299e1de6a6db815168babeddf0b04188f0633</td></tr>
+<tr><td>7</td><td><code>const PERMISSIONS_PROSE</code></td><td class="n">9067-9074</td><td class="n">8888-8895</td>
+  <td>reads <code>#btn-permissions</code>'s title the same way</td>
+  <td class="hash">0270cde27fd9bd24ad23390eeb0d206a097eb9e4bc194b2af91888876f3ec3f4</td></tr>
+</table>
+<p>All seven hashes come off the new <code>public/app.js</code> at the line ranges in the fourth column, and each
+piece occurs exactly once in that file. Their relative order is the order they had, so the load-time sequence is
+unchanged: registration, registration, registration, registration, constant, constant, constant. The three
+constants now sit together under their own banner, which is a change of position and not of order; the four
+registrations keep the arguments and the <code>await</code>s they always had.</p>
+
+<h3>Two more load-time calls below the block, which the module answers</h3>
+<p>Three start calls further down <code>app.js</code> call the painters that moved, and they were never inside the
+seam: <code>clarifyHistoryCountStart(); paintClarifyButton();</code> at <code>:9268-9269</code>,
+<code>collisionHistoryCountStart(); paintCollisionsButton();</code> at <code>:9314-9315</code> and
+<code>permissionsHistoryCountStart(); paintPermissionsButton();</code> at <code>:9359-9360</code>. They keep working
+because the module's tag is immediately before <code>/app.js</code>: the functions exist before any of these lines
+runs, exactly as they did when they were declared 900 lines above them in the same file. This is the wiring a hidden
+C-tier cut breaks, so it is named here and proved on the page in section 6.</p>
+
+<h3>What the module reads elsewhere</h3>
+<p>Fourteen names outside the block, every one of them read at call time, plus the three constants that stayed:</p>
+<table>
+<tr><th>name</th><th>declared in</th><th class="n">line</th></tr>
+<tr><td><code>state</code>, <code>renderAll</code>, <code>reviewModeOn</code></td><td><code>public/app.js</code></td><td class="n">the file the module loads before</td></tr>
+<tr><td><code>$</code></td><td><code>public/core/dom-format.js</code></td><td class="n">30</td></tr>
+<tr><td><code>apiFetch</code></td><td><code>public/core/transport.js</code></td><td class="n">64</td></tr>
+<tr><td><code>headerButtonOn</code></td><td><code>public/core/header-buttons.js</code></td><td class="n">145</td></tr>
+<tr><td><code>wtReviewLane</code></td><td><code>public/core/review-lane.js</code></td><td class="n">171</td></tr>
+<tr><td><code>placeRow</code></td><td><code>public/board/row-order.js</code></td><td class="n">529</td></tr>
+<tr><td><code>renderJobs</code></td><td><code>public/board/conversation.js</code></td><td class="n">838</td></tr>
+<tr><td><code>reorderProjects</code></td><td><code>public/board/project-order.js</code></td><td class="n">131</td></tr>
+<tr><td><code>showBanner</code></td><td><code>public/board/banner.js</code></td><td class="n">131</td></tr>
+<tr><td><code>clarifyPendingCount</code></td><td><code>public/clarify-history.js</code></td><td class="n">693</td></tr>
+<tr><td><code>collisionPendingCount</code></td><td><code>public/collision-history.js</code></td><td class="n">367</td></tr>
+<tr><td><code>permissionsPendingCount</code></td><td><code>public/permissions-history.js</code></td><td class="n">476</td></tr>
+</table>
+<p>That is one more pair than the map named: it lists <code>state</code>, <code>renderAll</code>,
+<code>reviewModeOn</code> and "9 from other scripts", and the 9 it names are <code>apiFetch</code>,
+<code>clarifyPendingCount</code>, <code>collisionPendingCount</code>, <code>permissionsPendingCount</code>,
+<code>placeRow</code>, <code>renderJobs</code>, <code>reorderProjects</code>, <code>showBanner</code> and (by the
+count) <code>$</code>. Re-measured, the block also reads <code>headerButtonOn</code> and <code>wtReviewLane</code>,
+which the map's list omits, so the real figure is 11 from other scripts and 3 from <code>app.js</code>. Every one of
+the 14 is declared by a script the shell loads before the module or by the file that loads after it, and none is
+read at load: the module has no load-time statement at all.</p>
+
+<h2>4. Parity: no name added, dropped or declared twice</h2>
+<table>
+<tr><th>where</th><th class="n">top-level declarations</th></tr>
+<tr><td><code>public/app.js</code> at the base <code>369b7ddb</code></td><td class="n">515</td></tr>
+<tr><td><code>public/app.js</code> after the cut</td><td class="n">502</td></tr>
+<tr><td><code>public/board/header-badges.js</code></td><td class="n">13</td></tr>
+<tr><td>the two files together</td><td class="n">515</td></tr>
+</table>
+<p>Measured by a column-0 declaration scan on all three files: 515 distinct names before, 502 + 13 after, the same
+set of names, not one repeated across the two files, and no other script under <code>public/</code> declares any of
+the 13. The three names that make the seam's 16 but not the module's 13 are the constants in section 3, which are
+counted in the 502.</p>
+
+<h2>5. Tests repointed: three files, no assertion changed</h2>
+<p>Nothing in the suite imports the module (it is a classic script), but three tests sliced
+<code>public/app.js</code> for text that has moved. Each now reads the module for the moved half and keeps reading
+<code>app.js</code> for the half that stayed. Not one regex, expected value or assertion changed.</p>
+<table>
+<tr><th>file</th><th class="n">lines</th><th>what</th></tr>
+<tr><td><code>test/review-lane.test.js</code></td><td class="n">268 to 271</td>
+  <td>the <code>paintReviewChip</code> slice and the <code>reviewPress</code> slice now come off the module; the
+      reviewPress slice ends on <code>async function collisionPress(</code>, the next declaration in the module,
+      where it ended on <code>document.addEventListener("click"</code> (which stayed). The three assertions that read
+      the registration (the re-arm, the two presses' arguments) still read <code>app.js</code>.</td></tr>
+<tr><td><code>test/header-without-human.test.js</code></td><td class="n">88 to 90</td>
+  <td>the painter and its count read the module; the file still asks <code>app.js</code> whether each header button
+      has a press bound, which is the wiring that stayed.</td></tr>
+<tr><td><code>test/clarify-history.test.js</code></td><td class="n">560 to 562</td>
+  <td>the one-painter assertion, the three calling buttons and the two badge lines read the module; the markup and
+      the stylesheet assertions are untouched.</td></tr>
+</table>
+
+<h2>6. Proof, as the last nine cuts proved it</h2>
+<h3>Runs, and what each answered</h3>
+<table>
+<tr><th>run</th><th>answer</th></tr>
+<tr><td><code>node --check</code> on <code>public/app.js</code>, the module and the three tests</td><td class="ok">clean, five files</td></tr>
+<tr><td><code>node --test</code> on the three repointed files</td><td class="ok">40 tests, 0 failed</td></tr>
+<tr><td><code>npm run test:module public/board/header-badges.js</code></td><td class="ok">3 files, 40 tests, 0 failed</td></tr>
+<tr><td><code>node --test</code> on six neighbours at the seam (header-buttons-toggle, hot-mark, active-button-toggle, board-lookups, header-without-human, row-chips)</td><td class="ok">73 tests, 0 failed</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td class="ok">PASS, all three checks</td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td class="ok">0 new hits</td></tr>
+<tr><td><code>npm run absolute-paths</code></td><td class="ok">clean, none new</td></tr>
+</table>
+<p class="sml"><code>test:changed</code> and <code>test:full</code> were not run: row 1361's house rules say
+targeted tests only, and <code>test:changed</code>'s own plan is 186 files. <code>verify:session-cost</code> was not
+run either: cut 9 measured it red at the base and it exercises the stats row, which this cut does not touch.</p>
+
+<h3>The page, twice: this tree against a base export</h3>
+<p>A throwaway probe booted the panel from this tree and from a <code>git archive</code> export of the base
+<code>369b7ddb</code> over the same git fixture (one project, three worktrees, two deliveries through the panel's own
+settle seam, one collision pair from the panel's own scan), pressed each project's header to unfold its rows, and
+read both live pages with the same code. The probe was deleted before this commit.</p>
+<table>
+<tr><th>reading</th><th>base 369b7ddb</th><th>this tree</th></tr>
+<tr><td>project sections drawn</td><td class="n">3</td><td class="n">3</td></tr>
+<tr><td>board rows drawn</td><td class="n">4</td><td class="n">4</td></tr>
+<tr><td>page errors and console errors</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td><code>window.WMApp.headerBadges</code></td><td>absent</td><td class="ok">10 names, all functions</td></tr>
+<tr><td><code>CLARIFY_PROSE</code>, <code>COLLISIONS_PROSE</code>, <code>PERMISSIONS_PROSE</code></td><td>the markup's three sentences</td><td class="ok">the same three, character for character</td></tr>
+<tr><td>the three buttons' painted titles</td><td>prefix plus sentence</td><td class="ok">identical, and identical after a second paint</td></tr>
+</table>
+<p>Then, on this tree's page, each of the seven staying pieces was driven, and each answered:</p>
+<table>
+<tr><th>piece</th><th>driven how</th><th>what it did</th></tr>
+<tr><td>1, the Review press</td><td>a real press on <code>#btn-review</code></td>
+  <td class="ok"><code>state.reviewMode</code> true, <code>aria-pressed</code> "true", the banner said "showing the 1
+  row awaiting a check", and the table rebuilt to that one row</td></tr>
+<tr><td>2, the Mark all press</td><td>a real press on <code>#btn-review-all</code> once the filter was on</td>
+  <td class="ok">one <code>POST /api/review</code> with <code>op review-all</code>; the count went to zero and the
+  badge went quiet</td></tr>
+<tr><td>3, the result chip's press</td><td>a real press on the row's own <code>✓ Reviewed</code></td>
+  <td class="ok">one <code>POST /api/review</code> with <code>op reviewed</code> for that tree; the count painted down
+  from the answer, 2 to 1</td></tr>
+<tr><td>4, the collision ruling press</td><td>the row's collision diamond, then the card's ruling control</td>
+  <td class="ok">one <code>POST /api/collisions</code> with <code>op rule</code>; the row's own words went from open to
+  "1 collision, resolved on this worktree", so <code>applyCollisionRecord</code> repainted it in the same frame</td></tr>
+<tr><td>5, 6 and 7, the prose constants</td><td>read off the page, then two more paints</td>
+  <td class="ok">each equals the sentence <code>index.html</code> ships on its button, and a second paint leaves all
+  three titles character for character, so the prefix is not growing</td></tr>
+</table>
+
+<h2>7. Lines per file, before and after</h2>
+<table>
+<tr><th>file</th><th class="n">before</th><th class="n">after</th><th class="n">change</th></tr>
+<tr><td><code>public/app.js</code></td><td class="n">11,954</td><td class="n">11,758</td><td class="n">-196</td></tr>
+<tr><td><code>public/board/header-badges.js</code></td><td class="n">0</td><td class="n">304</td><td class="n">+304</td></tr>
+<tr><td><code>public/index.html</code></td><td class="n">2,411</td><td class="n">2,428</td><td class="n">+17</td></tr>
+<tr><td><code>test/review-lane.test.js</code></td><td class="n">268</td><td class="n">271</td><td class="n">+3</td></tr>
+<tr><td><code>test/header-without-human.test.js</code></td><td class="n">88</td><td class="n">90</td><td class="n">+2</td></tr>
+<tr><td><code>test/clarify-history.test.js</code></td><td class="n">560</td><td class="n">562</td><td class="n">+2</td></tr>
+</table>
+<p class="sml"><code>app.js</code> is 196 lines shorter than the 297 removed because 101 lines went back in: 59 lines
+of the seven staying pieces, 20 lines of banner over them, the 21-line door and one blank line.</p>
+
+<h2>8. What this cut did not do</h2>
+<ul>
+  <li>no second block: the rate history beside this seam (rank 1) and the active-agents marker below it are
+      untouched;</li>
+  <li>no rename, no reformatting, no load-order change, no behaviour change;</li>
+  <li>no new assertion and no weakened one: the three tests were repointed at the same text in its new home;</li>
+  <li>the next cuts are later rows: nothing else in <code>public/app.js</code> was opened.</li>
+</ul>
+
+</body>
+</html>

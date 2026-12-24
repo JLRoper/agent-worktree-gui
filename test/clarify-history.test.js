@@ -543,18 +543,20 @@ test("the route answers items, the item total, the attempt count and the outstan
 // markup, the painter exists once, and EVERY counting button calls it. A future hand-rolled badge fails here.
 test("the header markup carries the clarify badge, hidden at zero, and every counting button is painted by one function", () => {
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  // The painters moved to the header-badges module at cut 10 of row 1361: the one painter every counting
+  // button calls, and the three buttons that call it.
+  const badges = readFileSync(new URL("../public/board/header-badges.js", import.meta.url), "utf8");
   const css = readStyleSheets();
   assert.match(html, /<span id="clarify-badge" hidden>0<\/span>/, "the badge is in the button and starts hidden");
   assert.equal(html.indexOf('id="human-badge"'), -1, "the Human badge this test was written against is gone");
-  assert.equal((app.match(/function paintCountBadge\(/g) || []).length, 1, "one painter, not two");
-  assert.match(app, /function paintCollisionsButton\(\)[\s\S]*?paintCountBadge\(btn, \$\("collisions-badge"\), n, "has-waiting"\)/);
-  assert.match(app, /function paintPermissionsButton\(\)[\s\S]*?paintCountBadge\(btn, \$\("permissions-badge"\), n, "has-waiting"\)/);
-  assert.match(app, /function paintClarifyButton\(\)[\s\S]*?paintCountBadge\(btn, \$\("clarify-badge"\), n, "has-unanswered"\)/);
+  assert.equal((badges.match(/function paintCountBadge\(/g) || []).length, 1, "one painter, not two");
+  assert.match(badges, /function paintCollisionsButton\(\)[\s\S]*?paintCountBadge\(btn, \$\("collisions-badge"\), n, "has-waiting"\)/);
+  assert.match(badges, /function paintPermissionsButton\(\)[\s\S]*?paintCountBadge\(btn, \$\("permissions-badge"\), n, "has-waiting"\)/);
+  assert.match(badges, /function paintClarifyButton\(\)[\s\S]*?paintCountBadge\(btn, \$\("clarify-badge"\), n, "has-unanswered"\)/);
   // Zero is quiet on both: the painter hides the badge and clears the class, and the CSS keeps a hidden badge hidden
   // (`display: inline-block` on the badge would otherwise beat the [hidden] attribute it is drawn with).
-  assert.match(app, /badge\.hidden = n === 0/);
-  assert.match(app, /btn\.classList\.toggle\(cls, n > 0\)/);
+  assert.match(badges, /badge\.hidden = n === 0/);
+  assert.match(badges, /btn\.classList\.toggle\(cls, n > 0\)/);
   assert.match(css, /#clarify-badge\[hidden\] \{ display: none; \}/);
   assert.match(css, /#btn-clarify\.has-unanswered/);
 });

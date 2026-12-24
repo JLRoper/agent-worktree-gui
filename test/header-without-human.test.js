@@ -20,6 +20,8 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (p) => readFileSync(path.join(ROOT, p), "utf8");
 const html = read("public/index.html");
 const app = read("public/app.js");
+// The Review control's painter moved to the header-badges module at cut 10 of row 1361; app.js keeps its press.
+const badges = read("public/board/header-badges.js");
 const css = readStyleSheets();
 const pkg = JSON.parse(read("package.json"));
 
@@ -58,8 +60,8 @@ test("each of the four kinds keeps a header surface, and every one of them is bo
   // Review items: the header's one count, with a badge and a filter press, and a bulk press beside it.
   assert.ok(html.includes('id="btn-review"'), "#btn-review is in the header");
   assert.ok(html.includes('id="review-badge"'), "the review count is drawn");
-  assert.match(app, /function paintReviewChip\(\)/, "the review count has its painter");
-  assert.match(app, /wtReviewLane\.count\(state\.rows\.values\(\)\)/, "and it counts the rows the board draws");
+  assert.match(badges, /function paintReviewChip\(\)/, "the review count has its painter");
+  assert.match(badges, /wtReviewLane\.count\(state\.rows\.values\(\)\)/, "and it counts the rows the board draws");
   assert.ok(html.includes('id="btn-review-all"'), "the bulk press survives");
 });
 

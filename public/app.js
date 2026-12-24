@@ -595,6 +595,27 @@ window.WMApp.statsRow = {
   statsLine,
 };
 
+// ---- the header badges live in public/board/header-badges.js, and are re-exported here --------------
+//
+// The block was cut out of this file into public/board/header-badges.js: the Review count and the table
+// filter it drives, the press that clears a reviewed row, the collision ruling press and the record it
+// writes back, the painter every counting button shares, and the three counting buttons themselves. That
+// is rank 12 in docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, a C-tier cut
+// because seven load-time statements stayed behind in this file: the four press registrations and the
+// three CLARIFY/COLLISIONS/PERMISSIONS_PROSE constants. It was a move, not a rewrite: nothing was renamed
+// and no call site changed. public/board/header-badges.js is a classic script the shell loads before this
+// one, so its top-level declarations are page-wide and every bare name here is the same binding it was
+// before the move.
+//
+// This object is the re-export, under the same names: one door for the later steps of the split. The
+// three signature lets (clarifyBadgeSig, collisionsBadgeSig, permissionsBadgeSig) are deliberately not
+// here: they are the module's own repaint state, and a door entry would freeze a copy of a value the
+// module moves.
+window.WMApp.headerBadges = {
+  paintReviewChip, paintReviewTable, toggleReviewFilter, reviewPress, collisionPress,
+  applyCollisionRecord, paintCountBadge, paintClarifyButton, paintCollisionsButton, paintPermissionsButton,
+};
+
 // Declared BEFORE `state`: it is read while the state literal below is built, and a `const` further
 // down the file would still be in its temporal dead zone at that moment (the read would throw and get
 // swallowed, leaving an empty history).
@@ -8792,71 +8813,23 @@ function flashHotCard(thread) {
   card.classList.add("hot-flash");
 }
 
-// ---- the header's REVIEW control ----------------------------------------------------------------------------
-// One count of the rows awaiting review, and the filter that shows exactly those rows. The count is read from
-// state.rows through public/core/review-lane.js, the same list the table draws, so the number and the rows it filters
-// to are the same number by construction: a delivery whose tree was archived or deleted is not a row, and is not
-// counted here whatever the store still holds.
+// ---- the header's counts: the WIRING stays here, the declarations are in public/board/header-badges.js ----
 //
-// ZERO IS QUIET, the same rule every header count follows: no badge, no amber, and a button that says the lane is
-// empty
-// rather than one that looks broken.
-function paintReviewChip() {
-  const btn = $("btn-review");
-  if (!btn) return;
-  const n = wtReviewLane.count(state.rows.values());
-  const badge = $("review-badge");
-  const label = $("review-label");
-  const all = $("btn-review-all");
-  const on = reviewModeOn();
-  // The General switch decides whether the lane's controls exist at all; the count and the filter decide the rest.
-  // Off is absent (no button, no gap), and the companion "Mark all" goes with it: a control that clears a lane the
-  // reader has switched out of the header is a control with nothing to act on.
-  btn.hidden = !headerButtonOn("btn-review");
-  if (badge) {
-    badge.hidden = n === 0;
-    badge.textContent = String(n);
-  }
-  if (label) label.textContent = on ? `▣ Review ${n}` : "▣ Review";
-  btn.classList.toggle("has-review", n > 0);
-  btn.classList.toggle("is-on", on);
-  btn.setAttribute("aria-pressed", on ? "true" : "false");
-  btn.title = n
-    ? `Review — ${n} finished row${n === 1 ? "" : "s"} whose result you have not checked yet. This is the header's one count of results to read. ${on ? "The table is filtered to them now: click to show everything again." : "Click to filter the table to exactly these rows."} Each row carries an amber ▣ — not the yellow lock and not the blue turnover mark — with ✓ Reviewed beside it, and a one-line result chip: the first clause of the run's summary, its age and whether it has been checked. The chip opens the card behind it — the whole summary, the report as a real link, and its next steps as chips — without adding a line to the row. Mark all reviewed clears the batch in one press.`
-    : `Review — nothing is waiting for a check: no finished row on this board has a result you have not seen. This is the header's one count of results to read${on ? "; the filter is on, so the table is showing nothing - click to show every row again" : ""}. A row lands here when a run ends with something to read, and leaves when you press ✓ Reviewed.`;
-  if (all) {
-    all.hidden = !headerButtonOn("btn-review-all") || !(on && n > 0);
-    all.textContent = `Mark all ${n} reviewed`;
-  }
-}
-
-// The filter's own repaint: a STRUCTURAL rebuild, because the narrowing is a property of each section too - a project
-// that holds none of the lane's rows goes quiet, and one the lane forces open has to be drawn open (its class comes
-// from projectDrawsOpen). An incremental row paint cannot change a fold, so this is the one path that rebuilds the
-// sections.
-function paintReviewTable() {
-  paintReviewChip();
-  renderAll();
-  reorderProjects();
-  renderJobs();
-}
-
-function toggleReviewFilter() {
-  state.reviewMode = !state.reviewMode;
-  // The two narrowings are exclusive (see setUnfiledFilter): choosing the review lane takes the table back from the
-  // Initiatives tab's unfiled filter rather than stacking two rules a reader cannot see together.
-  if (state.reviewMode) state.unfiledMode = false;
-  paintReviewTable();
-  const n = wtReviewLane.count(state.rows.values());
-  showBanner(
-    state.reviewMode
-      ? n
-        ? `Review: showing the ${n} row${n === 1 ? "" : "s"} awaiting a check — press H to step into one, or ✓ Reviewed to clear it`
-        : "Review: nothing is awaiting a check — the table is empty while the filter is on; click Review again for every row"
-      : "Review: every row is shown again",
-  );
-}
-
+// The block was cut out of this file into public/board/header-badges.js (cut 10, row 1361): the Review
+// control's count and the filter that narrows the table to it, the one press that clears a reviewed row,
+// the collision ruling press and the record it writes back onto every row that carries the pair, the
+// painter every counting button shares, and the Clarify, Collisions and Permissions buttons with their
+// three signature lets. That is rank 12 in docs/reports/appjs-seams-2026-12-24.html's map of the
+// remaining seams, and it is a C-tier cut: seven load-time statements could not travel with it.
+//
+// WHAT STAYED, AND WHY. The four listener registrations below run when this script runs, so they are the
+// calls into the module rather than part of it. The three constants at the end of this block read the
+// buttons' own titles out of the markup at load, before any painter has touched them. All seven keep
+// their names, their bytes and their order, and public/board/header-badges.js - which the shell loads
+// before this file - reads them by bare name at call time, exactly as this file did.
+//
+// THE PRESSES ARE WIRED, NOT COPIED. reviewPress, collisionPress and toggleReviewFilter belong to the
+// module; the registrations here hand them the same arguments they always did.
 $("btn-review")?.addEventListener("click", (e) => {
   e.stopPropagation();
   toggleReviewFilter();
@@ -8866,45 +8839,6 @@ $("btn-review-all")?.addEventListener("click", async (e) => {
   e.stopPropagation();
   await reviewPress({ op: "review-all" });
 });
-
-// One press, one route. `reviewed` clears the row it names; `review-all` clears the batch. Both answer with the new
-// count and the row itself, so a page whose socket is asleep still paints the truth from the answer.
-async function reviewPress({ op, path = null, project = null, key = null }) {
-  const body = { op };
-  if (path) body.path = path;
-  if (project) body.project = project;
-  try {
-    const r = await apiFetch("/api/review", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.ok === false) {
-      showBanner(`${op === "review-all" ? "Mark all reviewed" : "Reviewed"}: ${d.error || `HTTP ${r.status}`}`);
-      return false;
-    }
-    // THE ANSWER IS PAINTED AS WELL AS THE SNAPSHOT. The route sends the full snapshot to every page and this one
-    // also holds the row it just changed; painting both means a reader never sees the amber mark a second after
-    // pressing it, however the socket is behaving.
-    if (d.row && key) placeRow(project, { ...d.row, project, path: d.row.path || path });
-    else if (key) {
-      const row = state.rows.get(key);
-      if (row) {
-        // The row's own record is the delivery's home: stamp it here so the marker, the card and the count agree even
-        // before the snapshot arrives.
-        row.review = d.row || (row.review ? { ...row.review, reviewedAt: new Date().toISOString(), awaiting: false } : row.review);
-        placeRow(row.project, row);
-      }
-    }
-    paintReviewTable();
-    showBanner(d.message || (op === "review-all" ? "Marked reviewed" : "Reviewed"));
-    return true;
-  } catch (err) {
-    showBanner(`${op === "review-all" ? "Mark all reviewed" : "Reviewed"}: ${err.message || err}`);
-    return false;
-  }
-}
 
 document.addEventListener("click", async (e) => {
   const done = e.target.closest("[data-review-done]");
@@ -8922,61 +8856,6 @@ document.addEventListener("click", async (e) => {
   if (!ok && done.isConnected) done.disabled = false;
 });
 
-// THE RULING PRESSES. A collision card carries its own controls (`data-collision-rule` with a pick of a/b/clear, and
-// `data-collision-ask`), drawn under BOTH rows. One route, `/api/collisions`, answers with the pair's new state; the
-// page paints it onto every row that carries the pair and repaints the board and the button, so a reader who presses
-// "coll-two goes first" sees the second row's card say the same thing in the same frame, without waiting for a socket.
-async function collisionPress({ op, key, pick = null }) {
-  if (!key) return false;
-  try {
-    const r = await apiFetch("/api/collisions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ op, key, pick }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.ok === false) {
-      showBanner(`Collision: ${d.error || `HTTP ${r.status}`}`);
-      return false;
-    }
-    if (d.record) applyCollisionRecord(d.record);
-    renderAll();
-    showBanner(d.say || (pick === "clear" ? "Ruling withdrawn - the pair goes back to the assistants" : "Ruled"));
-    return true;
-  } catch (err) {
-    showBanner(`Collision: ${err.message || err}`);
-    return false;
-  }
-}
-
-// One record, every row that carries it. The route answers with the pair as the store now holds it; each row's copy
-// also knows which side it is (`other`, `role`), so only the fields the ruling owns are overwritten - a row is never
-// handed the other row's counterpart.
-function applyCollisionRecord(rec) {
-  if (!rec || !rec.key) return;
-  for (const row of state.rows.values()) {
-    const list = Array.isArray(row.collisions) ? row.collisions : [];
-    const i = list.findIndex((c) => c && c.key === rec.key);
-    if (i < 0) continue;
-    list[i] = {
-      ...list[i],
-      state: rec.state,
-      ruling: rec.ruling || null,
-      canAsk: !!rec.canAsk,
-      // git's own answer travels with the press too: the card says WHY this one is the reader's.
-      merge: rec.merge || list[i].merge || null,
-      // Both sides travel with the answer, so the card on this row can still name the counterpart (and its task)
-      // after a press: a pair is ONE record and both rows draw it.
-      a: rec.a || list[i].a || null,
-      b: rec.b || list[i].b || null,
-      files: Array.isArray(rec.files) ? rec.files : list[i].files,
-      relations: Array.isArray(rec.relations) ? rec.relations : list[i].relations,
-      stoodDown: Array.isArray(rec.stoodDown) ? rec.stoodDown : list[i].stoodDown,
-      readerAt: rec.readerAt || list[i].readerAt,
-    };
-  }
-}
-
 document.addEventListener("click", async (e) => {
   const rule = e.target.closest("[data-collision-rule]");
   const ask = rule ? null : e.target.closest("[data-collision-ask]");
@@ -8991,54 +8870,13 @@ document.addEventListener("click", async (e) => {
   if (!ok && el.isConnected) el.disabled = false;
 });
 
-/**
- * ONE PAINTING CODE for the header's counting buttons. Every one of them says the same thing the same way: the badge
- * carries the number and is hidden at ZERO (a quiet button, never a broken-looking one), and a class is the highlight
- * that says something is waiting. Only the colour is the caller's - purple for Clarify, red for Collisions, amber
- * for Permissions - because the
- * colour is the meaning and the shape is not. Returns the number painted, so a caller can word its title from the same
- * count it just drew.
- */
-function paintCountBadge(btn, badge, count, cls = "has-waiting") {
-  const n = Math.max(0, Math.floor(Number(count) || 0));
-  if (badge) {
-    badge.hidden = n === 0;
-    badge.textContent = String(n);
-  }
-  if (btn && cls) btn.classList.toggle(cls, n > 0);
-  return n;
-}
+// ---- the three prose constants: load-time work, so they stay in this file --------------------------
+// Each one captures the sentence the markup ships on its button, once, so a repaint prefixes the count to
+// the same words instead of growing a new prefix. They are read by the module's painters at call time.
 
 // The prose the markup ships on the button, captured once: every repaint prefixes the count to the SAME sentence, so a
 // title does not grow a new prefix each time the number changes.
 const CLARIFY_PROSE = String(document.getElementById("btn-clarify")?.title || "").trim();
-
-// The header button's count: how many CLARIFY ITEMS are still waiting on an answer. The number comes from
-// public/clarify-history.js (`clarifyPendingCount`), which reads `outstanding` off the history route - items whose
-// state is "open", so three asks of one question count one and an answered, cancelled or timed-out item counts
-// nothing. Painted by `paintCountBadge`, in the button's own purple.
-let clarifyBadgeSig = "";
-function paintClarifyButton() {
-  const btn = $("btn-clarify");
-  if (!btn) return;
-  const n = typeof clarifyPendingCount === "function" ? clarifyPendingCount() : 0;
-  paintCountBadge(btn, $("clarify-badge"), n, "has-unanswered");
-  // The count is the only thing in this button that changes, so the same count must not rewrite the title every tick.
-  const sig = String(n);
-  if (sig === clarifyBadgeSig) return;
-  clarifyBadgeSig = sig;
-  btn.setAttribute(
-    "aria-label",
-    n
-      ? `Clarify - ${n} question${n === 1 ? "" : "s"} waiting on you. ${CLARIFY_PROSE}`.trim()
-      : `Clarify - nothing is waiting on you: every question this panel asked has an answer, a reason or a reply. ${CLARIFY_PROSE}`.trim(),
-  );
-  // WHAT A PRESS DOES, with the count in front of it so a reader who hovers the button can tell "nothing waiting" from
-  // "I have not looked yet" without opening it.
-  btn.title = n
-    ? `Clarify - ${n} question${n === 1 ? "" : "s"} waiting on you. ${CLARIFY_PROSE}`.trim()
-    : `Clarify - nothing is waiting on you. ${CLARIFY_PROSE}`.trim();
-}
 
 // The Collisions button's count: how many PAIRS are waiting on a person. The number comes from
 // public/collision-history.js (`collisionPendingCount`), which reads `waiting` off /api/collisions/history - the store's
@@ -9047,23 +8885,6 @@ function paintClarifyButton() {
 // count. Painted by `paintCountBadge`, as Clarify's and Permissions' are, in the collision violet.
 const COLLISIONS_PROSE = String(document.getElementById("btn-collisions")?.title || "").trim();
 
-let collisionsBadgeSig = "";
-function paintCollisionsButton() {
-  const btn = $("btn-collisions");
-  if (!btn) return;
-  const n = typeof collisionPendingCount === "function" ? collisionPendingCount() : 0;
-  paintCountBadge(btn, $("collisions-badge"), n, "has-waiting");
-  // The count is the only thing in this button that changes, so the same count must not rewrite the title every tick.
-  const sig = String(n);
-  if (sig === collisionsBadgeSig) return;
-  collisionsBadgeSig = sig;
-  const line = n
-    ? `Collisions - ${n} pair${n === 1 ? "" : "s"} waiting on you: two live trees touching the same work, which nothing has stopped yet but which will cost one of them its edits if nobody rules.`
-    : `Collisions - nothing is waiting on you: every pair this panel has seen is settled by a rule, a landing or a verdict. Auto-ruled pairs are in the history, never in this count.`;
-  btn.setAttribute("aria-label", `${line} ${COLLISIONS_PROSE}`.trim());
-  btn.title = `${line} ${COLLISIONS_PROSE}`.trim();
-}
-
 // The Permissions button's count: how many permission requests are WAITING on a person. The number comes from
 // public/permissions-history.js (`permissionsPendingCount`), which paints the larger of two feeds: the live requests
 // /api/state carries in `approvals` (the same map the approval dock counts) and the permissions route's `outstanding`
@@ -9071,23 +8892,6 @@ function paintCollisionsButton() {
 // window closed counts nothing, and a request on both feeds is one question. Painted by `paintCountBadge`, as
 // Clarify's and Collisions' are, in the permission box's own amber.
 const PERMISSIONS_PROSE = String(document.getElementById("btn-permissions")?.title || "").trim();
-
-let permissionsBadgeSig = "";
-function paintPermissionsButton() {
-  const btn = $("btn-permissions");
-  if (!btn) return;
-  const n = typeof permissionsPendingCount === "function" ? permissionsPendingCount() : 0;
-  paintCountBadge(btn, $("permissions-badge"), n, "has-waiting");
-  // The count is the only thing in this button that changes, so the same count must not rewrite the title every tick.
-  const sig = String(n);
-  if (sig === permissionsBadgeSig) return;
-  permissionsBadgeSig = sig;
-  const line = n
-    ? `Permissions - ${n} request${n === 1 ? "" : "s"} waiting on you.`
-    : `Permissions - nothing is waiting on you: every request this panel held has an answer or a reason.`;
-  btn.setAttribute("aria-label", `${line} ${PERMISSIONS_PROSE}`.trim());
-  btn.title = `${line} ${PERMISSIONS_PROSE}`.trim();
-}
 
 // ---- the header's ACTIVE AGENTS marker ------------------------------------------------------------------------
 // One amber bolt that is DRAWN ONLY WHILE AN AGENT IS WORKING, and the press that lands on one. It is the other half
