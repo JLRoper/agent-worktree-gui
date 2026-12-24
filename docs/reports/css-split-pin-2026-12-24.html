@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1495: the css-split pin was stale, and five board-table rules were never pinned</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1040px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .bad { color: #a1221b; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warn { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>Row 1495: the css-split pin was stale, and five board-table rules were never pinned</h1>
+<p class="meta">Queue row 1495. Turnover tree <span class="mono">20261223_2318_KEY-741984_cssSplitPin</span>. Measured at
+version <span class="mono">3.43.127</span> against <span class="mono">origin/main</span> at <span class="mono">6506741d</span>
+(3.43.126), 2026-12-24 UTC. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The answer in one paragraph.</b> The pin is the side that was stale; the sheets moved, deliberately, and nothing was
+deleted from any sheet. <span class="mono">tools/css-split-pin.txt</span> was last written by
+<span class="mono">b1416d3d</span> (row 1475, 3.43.107). Sixty-nine commits landed between it and
+<span class="mono">origin/main</span>, and exactly one of them touched a stylesheet: <span class="mono">2e09b086</span>
+(row 1478, 3.43.109), which appended 24 lines to <span class="mono">public/board-table.css</span> carrying five rule
+blocks the pin never saw. On the parent of that commit the pin and the sheets agree exactly (3833 rules, the 19 split
+sheets hold 3742); at that commit, and at the same numbers on <span class="mono">origin/main</span>, they disagree by
+<b>0 lost and 5 added</b>, and the pin header's split subtotal reads <b>3742</b> against the page's <b>3747</b>. Nothing was
+lost and nothing was edited, so the pin is what went stale. It is fixed the way the repo's own tool writes it:
+<span class="mono">node tools/verify-css-split.mjs --pin</span> moved the pin 3833 to 3838 rules and the split subtotal
+3742 to 3747. No assertion was touched, no stylesheet was edited, and the same pin now reads green in both places that
+check it.</p>
+</div>
+
+<h2>1. What was red, and the two sentences it printed</h2>
+<p><span class="mono">node --test test/css-split-pin.test.js</span> on this tree's base, before anything was changed:</p>
+<pre>tests 5   pass 3   fail 2</pre>
+<table>
+<thead><tr><th>Assertion</th><th>What it printed</th></tr></thead>
+<tbody>
+<tr><td><b>1.</b> the committed pin is the rule multiset the sheets hold today<br>
+<span class="mono">test/css-split-pin.test.js:26</span></td>
+<td><span class="mono">tools/css-split-pin.txt and the sheets disagree (0 lost, 5 added, 0 sheet(s) gone, 0 unpinned):
+re-pin with the row that changed a sheet</span></td></tr>
+<tr><td><b>2.</b> the pin header's split subtotal is the page's own<br>
+<span class="mono">test/css-split-pin.test.js:43</span></td>
+<td><span class="mono">the pin header and the page count the same split rules</span>, with <span class="mono">3742 !==
+3747</span></td></tr>
+</tbody></table>
+<p class="sml">The second failure is not a second defect. It is the same stale header: the header's split subtotal is
+rendered from the measurement that wrote the pin, so it reads the pin's own 3742 while the page's sheets hold 3747. The
+other three tests in the file passed on the base, including the two canaries that prove this pin bites (one deleted rule
+is named; one renamed sheet fails the surface map).</p>
+
+<h2>2. Which side is stale: four checkpoints, one conclusion</h2>
+<p>Every row is the gate's own <span class="mono">parsePin</span>, <span class="mono">measureSheetSet</span> and
+<span class="mono">comparePin</span> (<span class="mono">tools/verify-css-split.mjs:334</span>, <span class="mono">:375</span>,
+<span class="mono">:385</span>) run against a minimal export of that revision: its <span class="mono">public/index.html</span>,
+every sheet that page links, and its own pin file.</p>
+<table>
+<thead><tr><th>Revision</th><th>What it is</th><th class="n">Pin header</th><th class="n">Sheets measured</th><th>Delta</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr><td class="mono">b1416d3d</td><td>the last commit that wrote the pin (row 1475, 3.43.107)</td>
+<td class="n">3833 rules, 3742 split</td><td class="n">3833 rules, 3742 split</td><td>0 lost, 0 added</td>
+<td class="ok">agree</td></tr>
+<tr><td class="mono">2e09b086^</td><td>its parent, = the tree the pin was written on</td>
+<td class="n">3833 rules, 3742 split</td><td class="n">3833 rules, 3742 split</td><td>0 lost, 0 added</td>
+<td class="ok">agree</td></tr>
+<tr><td class="mono">2e09b086</td><td>row 1478's landing (3.43.109), +24 lines in board-table.css</td>
+<td class="n">3833 rules, 3742 split</td><td class="n">3838 rules, 3747 split</td><td>0 lost, <b>5 added</b></td>
+<td class="bad">disagree</td></tr>
+<tr><td class="mono">6506741d</td><td><span class="mono">origin/main</span> today (3.43.126)</td>
+<td class="n">3833 rules, 3742 split</td><td class="n">3838 rules, 3747 split</td><td>0 lost, <b>5 added</b></td>
+<td class="bad">disagree</td></tr>
+<tr><td class="mono">this tree</td><td>after <span class="mono">--pin</span> (3.43.127)</td>
+<td class="n">3838 rules, 3747 split</td><td class="n">3838 rules, 3747 split</td><td>0 lost, 0 added</td>
+<td class="ok">agree</td></tr>
+</tbody></table>
+<p>The window between the pin and <span class="mono">origin/main</span> is what settles which side moved:</p>
+<pre>git log --oneline b1416d3d..origin/main | wc -l          # 69 commits
+git log --oneline b1416d3d..origin/main -- 'public/*.css'  # 1 commit: 2e09b086
+git log --oneline b1416d3d..origin/main -- tools/css-split-pin.txt  # nothing: nobody re-pinned</pre>
+<p>So in 69 landings exactly one stylesheet changed and the pin was not re-measured once. The five added keys are the
+whole of the delta, the pin lost none, and no sheet is gone or unpinned. A stale pin is the only reading that fits: if a
+sheet had been reverted or edited, the delta would carry lost keys as well.</p>
+
+<h2>3. The five rules, and why board-table.css is their sheet</h2>
+<p>The added rules are row 1478's released-container controls. Re-pinning freezes them where they are, so each one was
+placed and checked before the pin was written (the check the pin cannot make itself):</p>
+<table>
+<thead><tr><th>Rule (today's line)</th><th>What draws it</th><th>Why this sheet</th></tr></thead>
+<tbody>
+<tr><td class="mono">.btn-del-container-branch<br>public/board-table.css:734</td>
+<td><span class="mono">public/board/project-row.js:1014</span>, the container row's delete&hellip; button</td>
+<td rowspan="3">The container row is drawn by the board table, and these three sit directly under
+<span class="mono">.btn-start-turnover</span> and its own <span class="mono">:hover</span> and <span class="mono">:disabled</span>
+faces (<span class="mono">public/board-table.css:719</span>, <span class="mono">:729</span>, <span class="mono">:730</span>),
+which is the same control shape for the same row.</td></tr>
+<tr><td class="mono">.btn-del-container-branch:hover<br>public/board-table.css:744</td><td>same button</td></tr>
+<tr><td class="mono">.btn-del-container-branch:disabled<br>public/board-table.css:745</td><td>same button, while the gate refuses</td></tr>
+<tr><td class="mono">.chip.chip-no-tree<br>public/board-table.css:749</td>
+<td><span class="mono">public/board/project-row.js:954</span>, the released container's chip</td>
+<td rowspan="2">The <span class="mono">.chip</span> base rule is in this sheet (<span class="mono">public/board-table.css:571</span>),
+and this is the only sheet that holds any <span class="mono">.chip.chip-*</span> variant (<span class="mono">:629</span> and
+these two). The paint is a state ink, not a shared skin: it is read by one row renderer.</td></tr>
+<tr><td class="mono">.chip.chip-no-tree.is-never-started<br>public/board-table.css:754</td>
+<td><span class="mono">public/board/project-row.js:959</span>, the container cut and never given a tree</td></tr>
+</tbody></table>
+<p class="sml">These are additions, not edits or moves: the delta has 0 lost and 0 unpinned, and the origin half of the
+gate reads them as added since the split (679 added since, 0 lost, 53 removed and all 53 accepted, 0 unexplained edits).
+Nothing about the rules is changed by this row.</p>
+
+<h2>4. Red then green, in both directions</h2>
+<p>The two assertions were evaluated against four pairings of pin and sheets, with the gate's own functions and the same
+predicates the test file asserts (<span class="mono">test/css-split-pin.test.js:26</span> and <span class="mono">:43</span>).
+This is the row's proof in both directions: the stale pin fails and the re-measured pin passes, and the re-measured pin
+still fails the moment a sheet moves.</p>
+<table>
+<thead><tr><th>Pin</th><th>Sheets</th><th>Assertion 1</th><th>Assertion 2</th></tr></thead>
+<tbody>
+<tr><td>stale, <span class="mono">b1416d3d</span> (3833 / 3742)</td><td><span class="mono">origin/main</span> today (3838 / 3747)</td>
+<td class="bad">FAIL, 0 lost / 5 added</td><td class="bad">FAIL, 3742 vs 3747</td></tr>
+<tr><td>stale, <span class="mono">b1416d3d</span> (3833 / 3742)</td><td>its own tree, <span class="mono">b1416d3d</span> (3833 / 3742)</td>
+<td class="ok">PASS, 0 lost / 0 added</td><td class="ok">PASS, 3742 vs 3742</td></tr>
+<tr><td>re-measured (3838 / 3747)</td><td><span class="mono">origin/main</span> today (3838 / 3747)</td>
+<td class="ok">PASS, 0 lost / 0 added</td><td class="ok">PASS, 3747 vs 3747</td></tr>
+<tr><td>re-measured (3838 / 3747)</td><td>today plus one probe rule (3839 / 3748)</td>
+<td class="bad">FAIL, 0 lost / 1 added</td><td class="bad">FAIL, 3747 vs 3748</td></tr>
+</tbody></table>
+<p>The probe rule for the last row is one extra rule appended to a copy of <span class="mono">board-table.css</span> in
+scratch, named <span class="mono">.probe-extra-rule-1495</span>; the tree never held it. The last row is the direction that
+matters for a re-pin: a pin that agreed with everything would be useless, and this one reads a sheet change as one added
+key and a moved split subtotal.</p>
+<p>The real test file, run on this tree after the re-pin:</p>
+<pre>node --test test/css-split-pin.test.js
+tests 5   pass 5   fail 0</pre>
+<p class="sml">The three canaries in that file are unchanged and green: a deleted rule is named
+(<span class="mono">.wave-lane-dot.is-queued</span>, exactly one lost, no added), a renamed sheet fails the surface map by
+both names, and a truncated pin is refused rather than read as a shorter one.</p>
+
+<h2>5. The same pin in two places, and the gate that never reads it</h2>
+<p>The pin is checked twice, and both readings were asked before anything was fixed:</p>
+<ul>
+<li><b>The test file.</b> <span class="mono">test/css-split-pin.test.js</span>, assertions 1 and 2, the two failures this
+row is about.</li>
+<li><b>The gate.</b> <span class="mono">npm run verify:css-split</span> (<span class="mono">node tools/verify-css-split.mjs</span>)
+checks the same pin in its HALF A, and it printed <b>the same two failures with the same numbers</b> on the stale side:
+<span class="mono">FAIL counts: the pin says 19 sheets / 3742 rules, the page says 19 / 3747</span> and
+<span class="mono">FAIL pin: 0 lost, 5 added</span>, exit 1, with the origin half and all five browser checks passing.
+So the gate was answering these two for the <b>same</b> reason, not a different one: there was no second red hiding behind
+the first, and nothing here was charged twice in error. On the fixed tree the same command prints nine PASS lines, exit 0.</li>
+<li><b>The gate every landing runs first does not read the pin.</b> <span class="mono">npm run test:changed</span> runs
+<span class="mono">tools/landing-gates.mjs</span> before it selects a test, and that module imports only
+<span class="mono">originHalf</span> from the gate (<span class="mono">tools/landing-gates.mjs:42</span>,
+<span class="mono">:82</span>); its own header says the pin is a separate claim. At the stale base that check was green
+(<span class="mono">css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost</span>),
+so the cheap pre-landing gate never saw the pin, and the red surfaced through test selection instead. That is why the pin
+was checked in two places and still cost every worker the prove-it-is-not-mine step.</li>
+</ul>
+<p class="sml">A note for whichever row owns the gate next: putting HALF A's pin check into the landing gates would make
+the pin a fixed pre-landing cost (it is pure text, a fraction of the origin half). This row does not change that wiring;
+it only records that the double check exists and that the two readings agree.</p>
+
+<h2>6. What changed, exactly</h2>
+<table>
+<thead><tr><th>Path</th><th class="n">Lines</th><th>What</th></tr></thead>
+<tbody>
+<tr><td class="mono">tools/css-split-pin.txt</td><td class="n">+7 / -1</td>
+<td>written by <span class="mono">node tools/verify-css-split.mjs --pin</span>, never typed: the header's counts line
+(3833 to 3838 rules, 3742 to 3747 split), one <span class="mono"># re-pin:</span> note for this landing, and the five
+board-table.css rule lines. The diff is 7 added and 1 removed for exactly that reason.</td></tr>
+<tr><td class="mono">tools/verify-css-split.mjs</td><td class="n">+1 / -0</td>
+<td>one entry at the top of <span class="mono">PIN_REPINS</span> (<span class="mono">tools/verify-css-split.mjs:296</span>),
+which the pin's header renders into its <span class="mono"># re-pin:</span> lines; it names the five rules, their landing
+(2e09b086, row 1478, 3.43.109), and the counts this re-measure moved.</td></tr>
+<tr><td class="mono">package.json</td><td class="n">+1 / -1</td>
+<td><span class="mono">3.43.126</span> to <span class="mono">3.43.127</span>, written by
+<span class="mono">node tools/version.mjs apply patch --no-claim</span> as its own commit.</td></tr>
+</tbody></table>
+<p><b>No assertion was weakened or changed.</b> Both assertions ask the question this pin exists to answer: is the committed
+file the multiset the sheets hold today, and does its header's split subtotal equal the page's own measurement with only
+<span class="mono">chart.css</span> and <span class="mono">blocks.css</span> counted out. The failure was never in their
+wording; it was that the file they read had not been re-measured by the landing that moved the sheets. No stylesheet is
+touched by this row, so there is nothing for the assertions to re-learn.</p>
+
+<h2>7. What is not here</h2>
+<ul>
+<li><span class="mono">test:full</span> was not run. The row's brief says targeted runs only; the project's fast gate
+(<span class="mono">npm run test:changed</span>) ran 4 selected files, 25 tests, 0 failures in 83.8 s, exit 0.</li>
+<li>No stylesheet, no page and no board script was changed: <span class="mono">public/app.js</span> and
+<span class="mono">public/index.html</span> are untouched, which is row 1361's cut 8 lane.</li>
+<li>No browser capture is new here. The gate's own browser half read the pinned sheets out of the live page on this tree
+(21 sheets, 3838 rules, 0 differ, two boots agreeing) and that is quoted in section 5; nothing about the pin changes what
+the page draws.</li>
+<li>The five rules' landing (row 1478) is not re-litigated: they are judged placed and correct here, and this row neither
+moves nor edits them.</li>
+</ul>
+
+<h2>8. How to re-run this</h2>
+<pre>node --test test/css-split-pin.test.js            # 5 tests, 0 fail on this tree
+node tools/verify-css-split.mjs --stream          # HALF A only: counts, pin, origin
+node tools/verify-css-split.mjs                   # both halves, 9 PASS, exit 0
+npm run test:changed                              # landing gates, then 4 selected files
+
+# the red-on-the-base half, without cutting a worktree:
+git archive 6506741d | tar -x -C &lt;scratch&gt;       # a base export
+# measure it with the gate's own parsePin / measureSheetSet / comparePin;
+# the base reads 3833 pinned against 3838 measured, 0 lost and 5 added</pre>
+
+</body>
+</html>
