@@ -2357,6 +2357,16 @@
        queueMicrotask), and `state`, paintConfigLine and frameMarkerOf are all read inside the bodies, at call time,
        from files the shell loads before this one. -->
   <script src="/board/stream-frames.js"></script>
+  <!-- The console pin sweep, out of app.js (rank 10 of the seams left in docs/reports/appjs-seams-2026-12-24.html's
+       map of the remaining seams, "The console pin sweep", measured there as a 30-line band at 9623-9652): the 400 ms
+       pass that puts a pinned console back on its newest line when a rebuild, a resize or the browser's own clamp
+       moved it. Loaded immediately before app.js, which re-exports the name on window.WMApp.consolePins. ONE START
+       CALL STAYED IN app.js (setInterval(sweepConsolePins, 400);, with its four-line comment, at the point in that
+       file's load it always ran, so the one timer the page keeps off its clock registers when it always did), which
+       is why this is a C-tier cut. Nothing here runs at load: the one declaration only declares, and every name the
+       sweep reads (placedNodes, stickSubConsole, outDragging, stickConsole, paintAtEnd, paintToBottom) is read
+       inside the function, at call time, from a /board file the shell loads before this one. -->
+  <script src="/board/console-pins.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

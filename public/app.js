@@ -707,6 +707,20 @@ window.WMApp.streamFrames = {
   noteStreamFrame, frameStream, watchStreamFrames,
 };
 
+// ---- the console pin sweep lives in public/board/console-pins.js, and is re-exported here ----------------------
+//
+// The function was cut out of this file into public/board/console-pins.js: the 400 ms pass that re-pins a console
+// the page itself moved off its newest line. That is rank 10 in docs/reports/appjs-seams-2026-12-24.html's map of
+// the remaining seams, "The console pin sweep", measured there as a 30-line band at 9623-9652. It was a move, not a
+// rewrite: nothing was renamed and no call site changed, and the interval that calls it stayed in this file. The
+// module is a classic script the shell loads before this one, so its top-level declarations are page-wide and every
+// bare name here is the same binding it was before the move.
+//
+// This object is the re-export, under the same name: one door for the later steps of the split.
+window.WMApp.consolePins = {
+  sweepConsolePins,
+};
+
 // Declared BEFORE `state`: it is read while the state literal below is built, and a `const` further
 // down the file would still be in its temporal dead zone at that moment (the read would throw and get
 // swallowed, leaving an empty history).
@@ -8381,31 +8395,18 @@ document.addEventListener(
   true,
 );
 
-// Whatever moved a pinned console off its newest line - a rebuild, the browser clamping a replaced node, a resize -
-// is corrected here within a frame or two. Only pinned consoles are touched, so reading history is never interrupted.
-// And only boxes that GREW since this pass last looked: one that did not cannot have left its reader behind, so a
-// still page pays a comparison per box and no layout at all. The measured 60 calls and 44.7 ms a streaming window
-// spent here were this pass measuring boxes that had not moved.
-function sweepConsolePins() {
-  for (const pre of placedNodes("pre.job-out")) {
-    const grewSince = pre._sweepGrow !== pre._grow;
-    pre._sweepGrow = pre._grow;
-    if (grewSince) {
-      // A console under the reader's own corner gesture is not re-pinned: the box belongs to the pointer for the
-      // length of the drag, and a scroll that lands mid-gesture is one of the things that made the corner feel
-      // unsteady.
-      if (outDragging(pre)) continue;
-      stickConsole(pre);
-      // Stuck to the tail by the page itself, so the chip is off: said, not measured (see paintAtEnd).
-      paintAtEnd(pre);
-      continue;
-    }
-    // The one case the paint path cannot answer: a console the reader took over. Its chip is told the truth here -
-    // at most twice a second, and only while somebody is actually reading back through a streaming turn.
-    if (pre._chipDirty) paintToBottom(pre);
-  }
-  for (const box of placedNodes(".sub-console")) stickSubConsole(box);
-}
+// ---- the console pin sweep lives in public/board/console-pins.js, and its interval stays here -----------------
+//
+// The function was cut out of this file into public/board/console-pins.js (cut 16, row 1361): sweepConsolePins,
+// with its comment. That is rank 10 in docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams,
+// "The console pin sweep", measured there as a 30-line band at 9623-9652 and re-measured on this base at
+// 8389-8418. It was a move, not a rewrite: nothing was renamed and no call site changed, and the module is
+// re-exported on window.WMApp.consolePins, at the top of this file.
+//
+// WHAT STAYED, AND WHY. The interval below stays: it runs when this script runs, so it is the call into the module
+// rather than part of it, and it registers the one timer the page keeps off its clock at the same point in app.js's
+// load it always did. It keeps its bytes and its comment.
+
 // THE ONE INTERVAL public/app.js KEEPS. It is the console pin sweep and 400 ms is its own measurement, not a
 // round number: it is the cadence the scroll path was tuned at (rows 1342 and 1343 froze it), so it does not ride
 // the page clock in public/core/panel-clock.js, which ticks once a second. Everything else the page did on a timer
