@@ -2298,6 +2298,20 @@
        /clarify-history.js, `collisionPendingCount` from /collision-history.js and `permissionsPendingCount`
        from /permissions-history.js), after every script has loaded. -->
   <script src="/board/header-badges.js"></script>
+  <!-- Settings > Display, out of app.js (rank 15 of the seams left in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, and the map's only D-tier cut): the two
+       fonts and the console's row spacing, the three console text styles, the panel's contrast ladder, the add-agent
+       bar's green and its place, the command card's look and its seven rows, the question box's look, and the
+       settings window's own boot wiring (its buttons, the tabs and the search, and the calls that fill the Skills,
+       Permissions, Pipelines, Bundles and Prompt tabs). Loaded immediately before app.js, which re-exports these names
+       on window.WMApp.settingsDisplay. The map priced this cut at 58 lines of load-time work staying behind;
+       measured, THREE statements stay in app.js: paintGeneralSweep();, because its callee reads the state literal
+       while app.js is still building it, and void loadPromptBudget(); and initPromptDocToc();, because both callees
+       are still declared there. The band's other 43 statements run from this file, in the order they had, and every
+       name they read at load is declared here, in /core/dom-format.js, in /settings.js or in /settings-window.js;
+       the names they read at press time (`state` and the appliers' helpers from app.js, `apiFetch` from
+       /core/transport.js, `showBanner` from /board/banner.js) are read after every script has loaded. -->
+  <script src="/settings-display.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

@@ -19,7 +19,9 @@ const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g
 const base = read("public/base.css");
 const board = read("public/board-table.css");
 const chrome = read("public/chrome.css");
-const app = read("public/app.js");
+// The contrast ladder was cut out of public/app.js into public/settings-display.js (cut 11, row 1361), which the page
+// loads before app.js: the region is read where the page loads it.
+const app = [read("public/settings-display.js"), read("public/app.js")].join("\n");
 const settings = read("public/settings.js");
 
 // The :root block's palette, as declared.

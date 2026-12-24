@@ -174,7 +174,8 @@ test("the picker's lists and the file's ranges are the same lists", () => {
   // public/app.js owns the two pickers; lib/looks.js owns what the route will store. A size added to one and not the
   // other is a control that offers a value the route refuses (or a file value no picker can show), and it looks like
   // nothing at all in a screenshot. This is where that drift is caught.
-  const app = readSource("public/app.js").replace(/\r\n/g, "\n");
+  // The two pickers live in public/settings-display.js now (cut 11, row 1361), which the page loads before app.js.
+  const app = [readSource("public/settings-display.js"), readSource("public/app.js")].join("\n").replace(/\r\n/g, "\n");
   const sizes = /const TERM_SIZES = \[([^\]]+)\];/.exec(app);
   const weights = /const TERM_WEIGHTS = \[([\s\S]*?)\n\];/.exec(app);
   assert.ok(sizes && weights, "public/app.js still declares TERM_SIZES and TERM_WEIGHTS");

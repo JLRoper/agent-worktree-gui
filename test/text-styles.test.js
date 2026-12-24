@@ -16,7 +16,9 @@ import { readStyleSheets } from "./style-sheets.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => readFileSync(path.join(root, f), "utf8");
-const src = read("public/app.js");
+// The text styles were cut out of public/app.js into public/settings-display.js (cut 11, row 1361), which the page
+// loads before app.js, so the page's text is read in that order.
+const src = [read("public/settings-display.js"), read("public/app.js")].join("\r\n");
 const settings = read("public/settings.js");
 // Fonts, text styles and the pickers they fill were cut out of app.js into public/settings-window.js (cut 8 of the
 // eight in docs/reports/module-separation-2026-11-28.html).
