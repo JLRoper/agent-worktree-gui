@@ -2,8 +2,9 @@
 // opens in the browser this machine is registered to use.
 // HARNESS: LIVE GATE — `npm run verify:clarify-card-links`.
 //
-//   node tools/verify-clarify-card-links.mjs               # this checkout, card capture
-//   node tools/verify-clarify-card-links.mjs --keep        # leave the sandbox on disk
+//   node tools/verify-clarify-card-links.mjs                    # this checkout, card capture
+//   node tools/verify-clarify-card-links.mjs --keep             # leave the sandbox on disk
+//   node tools/verify-clarify-card-links.mjs --against <rev>    # also run the RED arm on a `git archive` of <rev>
 //
 // WHAT THIS IS. A worker parks on a question that needs the reader to LOOK at something: a report it wrote, a build
 // page. The card used to print the path as escaped text, so the reader copied it out of the card and pasted it into
@@ -21,6 +22,19 @@
 // WHY A REAL RUN. A stub gateway raises a real `clarify.request` on a real worker thread, so the card under test is the
 // card a reader gets - drawn by the shipped questionPrompt from the record the panel actually holds - and not a
 // hand-written DOM fragment. The capture is that card.
+//
+// WHY THE FIXTURE ASKS FOUR CHOICES (queue row 1489). This gate used to stop at "the panel holds the question": the
+// stub asked with two choices, and this panel no longer RAISES such a card at all. lib/clarify-shape.js's shape gate
+// bounces a first ask that offers fewer than four options back to the asking agent (POST /v1/runs/<id>/clarify with
+// "clarify refused: it offers 2 options ... pass 4 options as choices") and draws no card while it waits for the
+// rewrite, so every assertion below was unreachable and the gate proved nothing. A real worker reads that bounce and
+// asks again; the stub cannot, so the fixture asks the shape this panel does draw: four choices. The arm refuses to
+// read GREEN on a bounce - a record with no question is a failure, and it prints the bounce sentence it saw.
+//
+// THE RED ARM. `--against <rev>` exports <rev> with `git archive` into scratch, boots a second sandbox from that root
+// and runs the SAME fixture and the SAME assertions against it: on a build without the Links block the anchor
+// assertions must fail, which is the proof they can fail at all. That arm is expected RED; one that comes back green
+// says VACUOUS and exits 1, because a base that passes means these assertions measure nothing.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -31,6 +45,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const TREE = path.resolve(HERE, "..");
+const opt = (name, fallback = null) => (argv.includes(name) ? (argv[argv.indexOf(name) + 1] ?? fallback) : fallback);
 
 const { startPanel, waitFor } = await import(pathToFileURL(path.join(TREE, "tools", "panel-testkit.mjs")).href);
 const { loadPlaywright, notRun, withBrowser, openPage } = await import(pathToFileURL(path.join(TREE, "tools", "browser.mjs")).href);
@@ -58,6 +73,9 @@ const REQUEST_ID = "links-req-1";
 const REPORT_REL = "docs/reports/clarify-card-links-2026-11-11.html";
 // One path in the TEXT (the old-style call, no `links` field at all would look like this) and two entries in the FIELD.
 const QUESTION = `The links report at ${REPORT_REL} is ready - should the card ship it as the decided fix?`;
+// FOUR, the fewest this panel will draw (lib/clarify-shape.js SHAPE_CHOICE_MIN). A two-choice ask is bounced back to
+// the asking agent and never becomes a card, which is what made every assertion below unreachable - see the header.
+const CHOICES = ["Ship it as drawn (Recommended)", "Hold it", "Split the links out", "Ask me on Monday"];
 const URL_ONE = "https://example.test/run/7";
 
 // ---- the stub gateway: one real run, one real clarify.request carrying links --------------------------------
@@ -81,7 +99,7 @@ function makeStub(links) {
         }
       });
     });
-  const pending = () => [{ kind: "clarify", prompt_id: REQUEST_ID, question: QUESTION, choices: ["Ship it (Recommended)", "Hold"], links }];
+  const pending = () => [{ kind: "clarify", prompt_id: REQUEST_ID, question: QUESTION, choices: CHOICES, links }];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     if (url.pathname === "/v1/capabilities") {
@@ -113,7 +131,7 @@ function makeStub(links) {
         const park = setTimeout(() => {
           timers.delete(park);
           try {
-            res.write(`event: clarify.request\ndata: ${JSON.stringify({ event: "clarify.request", prompt_id: REQUEST_ID, question: QUESTION, choices: ["Ship it (Recommended)", "Hold"], multi_select: false, timeout_s: 600, links, timestamp: Math.floor(Date.now() / 1000) })}\n\n`);
+            res.write(`event: clarify.request\ndata: ${JSON.stringify({ event: "clarify.request", prompt_id: REQUEST_ID, question: QUESTION, choices: CHOICES, multi_select: false, timeout_s: 600, links, timestamp: Math.floor(Date.now() / 1000) })}\n\n`);
           } catch {
             /* the listener went away with the panel */
           }
@@ -158,12 +176,36 @@ function makeStub(links) {
   };
 }
 
-async function main() {
-  const playwright = loadPlaywright();
-  if (!playwright) {
-    console.log(notRun("the clarify card's links", "playwright is not installed (set PANEL_PLAYWRIGHT_ROOT)"));
-    process.exit(2);
-  }
+// A `git archive` of one revision, extracted into scratch and given a repo of its own (the panel reads
+// `git rev-parse HEAD` for its version line). This is the RED arm's root: the page it boots is the build that rev
+// carried, driven by this file's own stub, fixture and assertions.
+const msys = (p) => {
+  const s = String(p).replace(/\\/g, "/");
+  return /^[A-Za-z]:\//.test(s) ? `/${s[0].toLowerCase()}${s.slice(2)}` : s;
+};
+function exportRoot(rev, dir) {
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const tarFile = `${dir}.tar`;
+  rmSync(tarFile, { force: true });
+  execFileSync("git", ["-C", TREE, "archive", "--format=tar", `--output=${tarFile}`, rev], {
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  execFileSync("tar", ["-x", "-f", msys(tarFile), "-C", msys(dir)], { stdio: ["ignore", "pipe", "pipe"] });
+  rmSync(tarFile, { force: true });
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", windowsHide: true });
+  git("init", "-q", "-b", "main");
+  git("-c", "user.name=gate", "-c", "user.email=gate@example.test", "add", "-A");
+  git("-c", "user.name=gate", "-c", "user.email=gate@example.test", "commit", "-qm", `export ${rev}`);
+  return dir;
+}
+
+// ONE ARM. The root decides which build is under test; everything else - the fixture repo, the stub, the question, the
+// assertions - is identical, which is what makes a red arm and a green arm the same measurement of two builds.
+async function runArm({ root, label, shot = null, keep = false }) {
+  checks = 0;
+  failures = 0;
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-links-"));
   const repo = path.join(dir, "repos", "demo");
   const empty = path.join(dir, "empty");
@@ -221,7 +263,7 @@ async function main() {
 
   const panel = await startPanel({
     dir,
-    root: TREE,
+    root,
     config: {
       scanRoots: [empty],
       projects: [{ name: "demo", path: repoPath, mainBranch: "main" }],
@@ -245,8 +287,9 @@ async function main() {
   };
 
   try {
+    console.log(`\n===== ${label}`);
+    console.log(`root:    ${root}`);
     console.log(`sandbox: ${panel.base}`);
-    console.log(`tree:    ${TREE}`);
     console.log(`stub:    ${stubUrl}`);
 
     section("a real worker run parks on a question that carries links");
@@ -259,9 +302,17 @@ async function main() {
         return ask || false;
       },
       { timeoutMs: 40_000, stepMs: 250, what: "the stub's clarify.request with links" },
-    );
+    ).catch(() => false);
     ok("the panel holds the question", Boolean(parked), parked ? `run ${parked.runId}` : "never arrived");
-    if (!parked) throw new Error("nothing parked, so there is no card to look at");
+    if (!parked) {
+      // A BOUNCE IS THE ONE REASON THIS READ IS EMPTY, and it is worth naming: the panel refused the ask's SHAPE and
+      // answered the gateway instead of drawing a card (lib/clarify-shape.js). Without this line the arm reads like a
+      // dropped stream.
+      const bounced = stub.seen.answers.find((a) => /clarify refused/.test(String(a.answer || "")));
+      if (bounced) note(`the panel bounced the ask: ${bounced.answer}`);
+      note("nothing parked, so there is no card to look at");
+      return { checks, failures };
+    }
     // The record the CARD draws from, read where the page reads it: this is the field, normalized by the panel.
     const held = parked.question?.links || [];
     ok("the question's links survive into the job record", held.length === 2, JSON.stringify(held.map((l) => [l.kind, l.label])));
@@ -273,7 +324,7 @@ async function main() {
     const named = await (await fetch(`${panel.base}/api/open-file`)).json().catch(() => ({}));
     note(`registered browser: ${named.browser || "(none resolved - the ladder falls through)"} ${named.progId || ""}`);
 
-    mkdirSync(SHOT_DIR, { recursive: true });
+    if (shot) mkdirSync(path.dirname(shot), { recursive: true });
     await withBrowser(
       async ({ page, pageErrors }) => {
         await page.setViewportSize({ width: 1440, height: 980 });
@@ -306,6 +357,7 @@ async function main() {
               title: a.getAttribute("title"),
               text: a.textContent.replace(/\s+/g, " ").trim(),
             })),
+            choiceValues: [...q.querySelectorAll("button.tq-choice[data-qvalue]")].map((b) => b.dataset.qvalue),
             // The old-style call: a bare path in the TEXT, which the card links without a `links` field.
             textAnchors: [...q.querySelectorAll(".tq-question a")].map((a) => a.dataset.openFile || a.dataset.openUrl || null),
             questionText: q.querySelector(".tq-question")?.textContent?.trim() || "",
@@ -328,26 +380,41 @@ async function main() {
         ok("a bare path in the question TEXT is clickable too", card.textAnchors.includes(REPORT_REL), JSON.stringify(card.textAnchors));
         ok("the question's own words are intact", card.questionText.includes("is ready - should the card ship it as the decided fix?"),
           card.questionText.slice(0, 70));
+        ok("the four choices the fixture asked are the card's buttons", CHOICES.every((c) => card.choiceValues.includes(c)),
+          `${card.choiceValues.length} button(s): ${card.choiceValues.join(" | ")}`);
 
         // The capture is the CARD, not the page: at 1440x980 the card sits below the fold of a board with a project
         // section above it, and a picture with the Links section cut off proves nothing. An ELEMENT screenshot scrolls
         // it into view and clips to it, so the picture is the card whatever the board above it is doing.
-        const cardEl = await page.$('tr.detail .job[data-thread="th-worker"] .turn-question');
-        await cardEl.screenshot({ path: CARD_SHOT });
-        note(`capture: ${CARD_SHOT}`);
+        if (shot) {
+          const cardEl = await page.$('tr.detail .job[data-thread="th-worker"] .turn-question');
+          await cardEl.screenshot({ path: shot });
+          note(`capture: ${shot}`);
+        }
 
         section("the click reaches the panel's own opener");
         // The click is the reader's, unmodified. The page posts to /api/open-file, and the answer is the launcher that
         // actually started - so this asserts the route AND the ladder, not that a handler exists.
-        const [response] = await Promise.all([
-          page.waitForResponse((r) => r.url().includes("/api/open-file") && r.request().method() === "POST", { timeout: 20_000 }),
-          page.click('tr.detail .job[data-thread="th-worker"] .tq-links a[data-open-file]'),
-        ]);
-        const answer = await response.json().catch(() => ({}));
-        ok("the click posts the file link to /api/open-file", response.status() === 200, `HTTP ${response.status()}`);
-        ok("the route opened the file it was told to", answer.path?.endsWith(REPORT_REL.replace(/\//g, path.sep)) || answer.path?.endsWith(REPORT_REL), String(answer.path));
-        ok("the answer names the launcher that started", Boolean(answer.via), `${answer.via} (${answer.progId || "no progId"})`);
-        ok("the file:/// URL went to that launcher", Boolean(answer.url) && answer.url.startsWith("file:///"), String(answer.url));
+        const linkSel = 'tr.detail .job[data-thread="th-worker"] .tq-links a[data-open-file]';
+        if (!(await page.$(linkSel))) {
+          // The red arm lands here: a build with no Links block has no anchor to click, and the assertions below would
+          // otherwise throw inside Promise.all and turn a measured RED into an uncaught error.
+          ok("the file link is there to click", false, "no .tq-links a[data-open-file] in the card");
+          ok("the click posts the file link to /api/open-file", false, "no anchor");
+          ok("the route opened the file it was told to", false, "no anchor");
+          ok("the answer names the launcher that started", false, "no anchor");
+          ok("the file:/// URL went to that launcher", false, "no anchor");
+        } else {
+          const [response] = await Promise.all([
+            page.waitForResponse((r) => r.url().includes("/api/open-file") && r.request().method() === "POST", { timeout: 20_000 }),
+            page.click(linkSel),
+          ]);
+          const answer = await response.json().catch(() => ({}));
+          ok("the click posts the file link to /api/open-file", response.status() === 200, `HTTP ${response.status()}`);
+          ok("the route opened the file it was told to", answer.path?.endsWith(REPORT_REL.replace(/\//g, path.sep)) || answer.path?.endsWith(REPORT_REL), String(answer.path));
+          ok("the answer names the launcher that started", Boolean(answer.via), `${answer.via} (${answer.progId || "no progId"})`);
+          ok("the file:/// URL went to that launcher", Boolean(answer.url) && answer.url.startsWith("file:///"), String(answer.url));
+        }
 
         section("a file outside every project opens, at the reader's request");
         const outside = await POST("/api/open-file", { path: outsidePath });
@@ -367,13 +434,45 @@ async function main() {
   } finally {
     await panel.stop().catch(() => {});
     await stub.close();
-    if (!argv.includes("--keep")) rmSync(dir, { recursive: true, force: true });
+    if (!keep) rmSync(dir, { recursive: true, force: true });
     else console.log(`      kept sandbox: ${dir}`);
   }
+  return { checks, failures };
+}
 
-  console.log(`\n${failures ? "FAILED" : "OK"} - ${checks - failures}/${checks} checks passed`);
+async function main() {
+  const playwright = loadPlaywright();
+  if (!playwright) {
+    console.log(notRun("the clarify card's links", "playwright is not installed (set PANEL_PLAYWRIGHT_ROOT)"));
+    process.exit(2);
+  }
+  const keep = argv.includes("--keep");
+  const against = opt("--against");
+  const green = await runArm({ root: TREE, label: "this checkout (expected GREEN)", shot: CARD_SHOT, keep });
+  console.log(`\nGREEN ARM - ${green.checks - green.failures}/${green.checks} checks passed`);
+  let red = null;
+  if (against) {
+    const exportDir = path.join(tmpdir(), `wtgui-links-against-${Date.now()}`);
+    exportRoot(against, exportDir);
+    try {
+      red = await runArm({ root: exportDir, label: `AGAINST ${against} (expected RED)`, shot: null, keep });
+    } finally {
+      if (!keep) rmSync(exportDir, { recursive: true, force: true });
+    }
+    console.log(`\nRED ARM - ${red.checks - red.failures}/${red.checks} checks passed`);
+    if (red.failures === 0) {
+      // A base that passes every anchor assertion means these assertions cannot tell the build they name from one
+      // without it: they are measuring something else.
+      console.log(`\nVACUOUS - ${against} passed every check, so these assertions prove nothing about the Links block`);
+      process.exit(1);
+    }
+  }
+  const failed = green.failures > 0 || (red && red.failures === 0);
+  console.log(
+    `\n${failed ? "FAILED" : "OK"} - green ${green.checks - green.failures}/${green.checks}${red ? `, red ${red.checks - red.failures}/${red.checks} (${red.failures} failed as required)` : ""}`,
+  );
   console.log(`card capture: ${CARD_SHOT}`);
-  process.exit(failures ? 1 : 0);
+  process.exit(failed ? 1 : 0);
 }
 
 main().catch((e) => {

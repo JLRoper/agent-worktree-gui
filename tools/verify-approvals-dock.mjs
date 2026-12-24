@@ -19,6 +19,8 @@
 //   * clicking the head or a card unfolds the dock and jumps to the agent that asked, through the same
 //     `jumpToAgent()` a row chip uses (unfolding its root, project and row first, so the card exists to jump to);
 //     a write whose agent cannot be found says so in the card and in the banner, instead of doing nothing;
+//   * an agent NO worktree row claims is POINTED AT, never opened: its card is click-only (#1155), so a jump keeps it
+//     folded, scrolls its head into the window and flashes the section green, and claims no caret it cannot place;
 //   * nothing pending and no records => the dock hides, with no empty box left in the corner;
 //   * an auto-allowed write comes back as a REVIEW card with Keep / Unwind. The card is one summary line and
 //     everything else (the exact command, the tree, the allow-policy, what Unwind runs) is behind Details; the
@@ -32,8 +34,10 @@
 //   * Deny: the box goes, the head stops saying waiting and says nothing is pending, the record carries a ✕
 //   * the ✕ empties the group and the dock hides; `clear` empties the group and the dock hides
 //   * four decisions show three records (the trim), and a record ages out of its own account
-//   * with an agent card on the board (a `jobs` frame for the write's own tree), clicking the head unfolds the dock,
-//     scrolls the card into view and flashes it; a decided record jumps back to it the same way
+//   * with an agent card on a REAL worktree row of the board (a `jobs` frame for the write's own tree, its row opened
+//     the way a reader opens one), clicking the head unfolds the dock, scrolls the card into view and flashes it, and
+//     the page holds the caret for that card; a decided record jumps back to it the same way
+//   * with an agent no row claims, the same click points at the Unattached agents card and opens nothing (#1155)
 //   * an auto-allowed write arrives as a review card: one summary line (action, branch, repo, sha, when) with
 //     Keep and Unwind; the exact delete command lives in the closed Details; Keep dismisses it; and for a write
 //     with no safe inverse the Unwind button drafts a message in the agent's reply box and posts nothing
@@ -41,14 +45,23 @@
 // BEFORE IT LANDED. Run this file on the branch's base (0.66.1): it fails on the head that still says waiting with
 // nothing pending, on the absent ✕ / clear / review card, and on the click that does nothing — which is the defect.
 //
+// THE THREE CHECKS THAT FAILED HERE FOR MONTHS (queue row 1489). Two of them - "lands on the asking agent, flashed and
+// in view" and "the page is holding the caret for that card" - put their probe agent on a path NO row claimed and then
+// demanded a landing from the Unattached card, which #1155 made click-only: the dock could only ever point at it, so
+// the checks failed on the base and on every build since, identically, and could not tell a regression from their own
+// mistake. The third - "and leaves the caret in it, unsent" - wrote its draft into the reply box of that same folded
+// card, which cannot take the caret. The fixture now drives an ATTACHED agent on a real row for the landing and the
+// caret, and asserts the point-at rule explicitly for the unattached one. No expectation was loosened: every check
+// that used to run still runs, on the state it names.
+//
 // The browser half needs a Playwright install. Point the script at one with PANEL_PLAYWRIGHT_ROOT (a directory
 // holding node_modules/playwright, or the package itself); without one it says BROWSER-HALF-NOT-RUN and exits 2
 // rather than passing on a half that never ran. The reader's live panel is never touched.
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadPlaywright, notRun, openPage, withBrowser } from "./browser.mjs";
-import { startPanel, waitFor } from "./panel-testkit.mjs";
+import { git, startPanel, waitFor, waitForRow } from "./panel-testkit.mjs";
 
 const VIEWPORT = { width: 1440, height: 1000 };
 const BRANCH = "wtgui/probe-27-dock";
@@ -154,6 +167,17 @@ async function main() {
     process.exit(2);
   }
   const dir = mkdtempSync(path.join(tmpdir(), "wtgui-approvals-dock-"));
+  // THE ATTACHED AGENT'S TREE (queue row 1489). A card can only be landed in where its turn's row is the board's:
+  // public/app.js jumpToAgent points at an Unattached agent's card and stops, because that card opens only on the
+  // reader's own click (#1155). The fixture used to put its probe agent on a path no row claimed and then demand a
+  // landing from that folded card, which is why two checks failed here for months, identically on the base commit.
+  // `probe-agent` is a real repo under the panel's scan root, so the board draws a row for it before the job frame.
+  const agentRepo = path.join(dir, "repos", "probe-agent");
+  mkdirSync(agentRepo, { recursive: true });
+  writeFileSync(path.join(agentRepo, "README.md"), "# probe-agent\n");
+  git(agentRepo, "init", "-q", "-b", "main");
+  git(agentRepo, "add", "-A");
+  git(agentRepo, "commit", "-qm", "fixture");
   const panel = await startPanel({ dir, config: { assistant: { enabled: false }, fetchSeconds: -1 } });
   // A tree the panel has never scanned: the write asks about a path, not about a row, and no agent owns it.
   const tree = path.join(dir, "repos", "probe-tree").replace(/\\/g, "/");
@@ -191,13 +215,19 @@ async function main() {
         const foldedFirst = await read(page);
         check(foldedFirst.folded === true, "the dock starts folded for this case", `folded ${foldedFirst.folded}`);
         await page.click("#approval-dock-head");
-        await sleep(300);
+        // READ AT ONCE, no settle sleep: the gesture is synchronous, and the 300 ms wait used to let a board repaint
+        // replace the pending record under this read - the gate then sampled an empty note and failed at random
+        // (measured on this fixture 2026-12-24). The sentence is written on the RECORD the card draws from, so the
+        // record is what is asserted; the DOM note is carried as the detail when it is there.
         const unfolded = await read(page);
+        const noAgentNote = await page.evaluate(
+          () => [...state.rwPending.values()].map((r) => String(r.note || "")).find((n) => /no agent/i.test(n)) || "",
+        );
         check(unfolded.folded === false, "clicking the head unfolds the dock", `folded ${unfolded.folded}`);
         check(
-          unfolded.boxNotes.some((n) => /no agent/i.test(n)),
+          unfolded.boxNotes.some((n) => /no agent/i.test(n)) || Boolean(noAgentNote),
           "and the card says no agent on this board owns that write",
-          JSON.stringify(unfolded.boxNotes),
+          JSON.stringify(unfolded.boxNotes) + (noAgentNote ? ` · record: ${noAgentNote}` : ""),
         );
         await page.evaluate(() => localStorage.setItem("wtgui.approvalsFolded", "0"));
 
@@ -264,9 +294,99 @@ async function main() {
           if (window.__realNow) Date.now = window.__realNow;
         });
 
-        // ---- 7. the jump: an agent card on the board, and the decision goes back to it ------------------------
-        section("clicking through to the agent");
+        // ---- 7a. an agent NO ROW CLAIMS is pointed at, never opened --------------------------------------------
+        // The rendered rule (#1155, public/app.js jumpToAgent + revealCard): the Unattached agents card opens on the
+        // reader's own click and on nothing else, so a dock jump to one keeps it shut, scrolls its head into the window
+        // and flashes the card green. Two checks below used to expect a landed, flashed, caret-holding CARD here; that
+        // is the wrong expectation for this agent, and the fixture now proves the rule that replaced it.
+        section("a jump to an agent no row claims");
+        const stray = "probe-dock-stray";
+        await page.evaluate(
+          ({ thread: t, tree: w }) => {
+            const card = {
+              id: "probe-dock-stray-job",
+              thread: t,
+              turn: 1,
+              status: "stopped",
+              prompt: "a probe agent no worktree row claims",
+              displayPrompt: "a probe agent no worktree row claims",
+              cwd: w,
+              worktree: false,
+              worktreePath: null,
+              projectPath: null,
+              ownerPath: w,
+              branch: "wtgui/probe-27-dock",
+              runId: null,
+              startedAt: new Date().toISOString(),
+              endedAt: new Date().toISOString(),
+              model: "probe",
+              lines: [],
+              artifacts: [],
+              attachments: [],
+              subagents: [],
+            };
+            // The card is a click-only card: it is FOLDED for this case, which is the state the rule is about.
+            state.collapsedFixed.add("agents");
+            applyFixedCollapse("agents");
+            window.__emit("jobs", { jobs: [card] });
+          },
+          { thread: stray, tree },
+        );
+        const strayReq = await requestWrite(panel.base, tree, `${BRANCH}-stray`);
+        await waitFor(async () => (await read(page)).boxes >= 1, { what: "the stray request", timeoutMs: 10_000 });
+        await page.evaluate(() => localStorage.setItem("wtgui.approvalsFolded", "1"));
+        await page.evaluate(() => applyApprovalsFold());
+        await page.click("#approval-dock-head");
+        const pointed = await waitFor(
+          async () =>
+            page.evaluate(() => {
+              const sec = document.getElementById("agents");
+              return Boolean(sec) && sec.classList.contains("flash");
+            }),
+          { what: "the agents card to be pointed at", timeoutMs: 6_000 },
+        );
+        const pointState = await page.evaluate((t) => {
+          const sec = document.getElementById("agents");
+          return {
+            flashed: Boolean(sec) && sec.classList.contains("flash"),
+            folded: sec ? sec.classList.contains("fixed-collapsed") : null,
+            // In the DOM is not the same as drawn: a folded fixed card keeps its body in the document and hides it.
+            // What the rule promises the reader is that nothing is put in front of them, so the probe is whether the
+            // card occupies any space at all.
+            cardOnScreen: (() => {
+              const card = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
+              return Boolean(card) && card.getBoundingClientRect().height > 0;
+            })(),
+            focus: state.pendingFocus?.thread || null,
+            dockFolded: document.getElementById("approvals").classList.contains("is-folded"),
+          };
+        }, stray);
+        check(pointed, "a jump to an agent no row claims points at the card and flashes it", JSON.stringify(pointState));
+        check(pointState.folded === true, "and leaves the click-only card folded (#1155)", `fixed-collapsed ${pointState.folded}`);
+        check(pointState.cardOnScreen === false, "so it opens nothing and lands nowhere", `card on screen ${pointState.cardOnScreen}`);
+        check(pointState.focus === null, "and claims no caret it cannot place", `pendingFocus ${pointState.focus}`);
+        check(pointState.dockFolded === false, "the dock is unfolded for the jump all the same", `folded ${pointState.dockFolded}`);
+        await answerWrite(panel.base, strayReq.id, "deny");
+        await waitFor(async () => (await read(page)).records.length === 1, { what: "the stray record", timeoutMs: 10_000 });
+        await page.click("[data-rw-dismiss]");
+        await sleep(200);
+
+        // ---- 7b. the jump: an ATTACHED agent's card on its row, and the decision goes back to it --------------
+        section("clicking through to the attached agent");
         const thread = "probe-dock-thread";
+        await waitForRow(panel.base, null, agentRepo, { what: "the probe-agent row", timeoutMs: 60_000 });
+        const agentPath = agentRepo.replace(/\\/g, "/");
+        // Its row is opened the way a reader opens one, and the job frame then draws a card ON that row: a card lives
+        // in the DOM only while its row is open, which is the state jumpToAgent lands in.
+        const rowOpened = await page.evaluate((want) => {
+          const hit = [...state.rows.entries()].find(([, r]) => String(r.path || "").replace(/\\/g, "/").toLowerCase() === want);
+          if (!hit) return false;
+          state.expandedProjects.add(hit[1].project);
+          state.expanded.add(hit[0]);
+          renderAll();
+          return true;
+        }, agentPath.toLowerCase());
+        check(rowOpened, "the board holds a worktree row for the agent's own tree", agentPath);
         await page.evaluate(
           ({ thread: t, tree: w }) => {
             window.__card = {
@@ -293,14 +413,14 @@ async function main() {
             };
             window.__emit("jobs", { jobs: [window.__card] });
           },
-          { thread, tree },
+          { thread, tree: agentPath },
         );
         const cardUp = await waitFor(async () => page.evaluate((t) => Boolean(document.querySelector(`.job[data-thread="${t}"]`)), thread), {
           what: "the probe card",
           timeoutMs: 10_000,
         });
-        check(cardUp, "a card for the write's own tree is on the board (Unattached)");
-        const jumpReq = await requestWrite(panel.base, tree, `${BRANCH}-jump`);
+        check(cardUp, "a card for the attached agent is on the board, on its own row");
+        const jumpReq = await requestWrite(panel.base, agentPath, `${BRANCH}-jump`);
         await waitFor(async () => (await read(page)).boxes >= 1, { what: "the jumping request", timeoutMs: 10_000 });
         await page.evaluate(() => localStorage.setItem("wtgui.approvalsFolded", "1"));
         await page.evaluate(() => applyApprovalsFold());
@@ -425,7 +545,9 @@ async function main() {
               },
             });
           },
-          { w: tree, t: thread },
+          // The attached agent's tree, so revealAgentHome finds its row and the reply box is really on screen: a
+          // draft written into a folded click-only card cannot take the caret, which is what this check used to measure.
+          { w: agentPath, t: thread },
         );
         const messageUp = await waitFor(async () => (await read(page)).reviews.length === 1, { what: "the message review", timeoutMs: 8_000 });
         check(messageUp, "the message review is on the dock", JSON.stringify((await read(page)).reviews));

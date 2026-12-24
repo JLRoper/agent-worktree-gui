@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1489 - three verify gates that proved nothing</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  ul{ margin:6px 0 6px 18px; padding:0; } li{ margin:4px 0; }
+  .note{ border-left:3px solid var(--warn); padding:8px 12px; background:rgba(240,198,116,.06); border-radius:0 8px 8px 0; margin:14px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1489 - three verify gates that proved nothing</h1>
+<p class="sub">Measured on turnover branch <code>20261223_2047_KEY-741984_vacuousGates</code> at <code>871e77ce</code>, which is main and version 3.43.119, on 2026-12-24.
+This page is frozen at that version: a later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">25 / 25</b><span>verify:clarify-card-links, this build. Red arm on the build before the Links block: 6 / 26.</span></div>
+  <div class="card"><b class="ok">75 / 75</b><span>verify:clarify-pane, this build. Red arm on the build before the pane: 41 / 69.</span></div>
+  <div class="card"><b class="ok">49 / 49</b><span>verify:approvals-dock, which read 40 / 43 with the same three FAILs on every build.</span></div>
+  <div class="card"><b class="ok">0</b><span>product files touched: public/app.js and public/index.html are untouched, and no gate was deleted.</span></div>
+</div>
+
+<h2>The short version</h2>
+<table>
+  <tr><th>gate</th><th>what it did before this row</th><th>what it does now</th></tr>
+  <tr>
+    <td><code>verify:clarify-card-links</code></td>
+    <td>Stopped at <code>FAIL the panel holds the question - never arrived</code> and threw <code>nothing parked, so there is no card to look at</code>. Every assertion about the Links block was unreachable.</td>
+    <td>Raises a real clarify card carrying two links and clicks its file anchor through <code>POST /api/open-file</code>. 25 / 25. A <code>--against &lt;rev&gt;</code> arm boots a <code>git archive</code> of an older build and must come back red.</td>
+  </tr>
+  <tr>
+    <td><code>verify:clarify-pane</code></td>
+    <td>2 / 18. Twelve of its checks read <code>no question</code>, <code>no block</code>, then it died on a 30 s click timeout because there was no choice button to press.</td>
+    <td>75 / 75: the question and the approval are drawn in the turn output, in every fold, in the viewport, once, and the timed-out card keeps its trace. Its own <code>--root</code> arm reads 41 / 69 on the build before the pane.</td>
+  </tr>
+  <tr>
+    <td><code>verify:approvals-dock</code></td>
+    <td>40 / 43, with three FAILs that were identical on a base export of the pre-cut commit - so they could not tell a regression from their own blind spot.</td>
+    <td>49 / 49, with the three named and fixed (two stale expectations, one stale fixture state) and five new checks that pin the rule the old expectation contradicted.</td>
+  </tr>
+</table>
+
+<h2>Gate 1 - the Links block could never be drawn</h2>
+<h3>The step it stopped at</h3>
+<pre>-- a real worker run parks on a question that carries links
+PASS  the run is started through the panel's own reply route: HTTP 202
+      (timed out after 40000ms waiting for the stub's clarify.request with links)
+FAIL  the panel holds the question - never arrived
+Error: nothing parked, so there is no card to look at</pre>
+
+<h3>Why</h3>
+<p>Not a dropped stream. The stub asked a two-choice question, and this panel refuses to RAISE a card whose ask breaks the reader's shape rule:</p>
+<ul>
+  <li><code>lib/clarify-shape.js:203</code> <code>SHAPE_CHOICE_MIN = 4</code>, judged by <code>checkAsk</code> at <code>lib/clarify-shape.js:219</code>.</li>
+  <li><code>server.js:2562</code> turns the gate on for the running panel (<code>clarifyShape: true</code>).</li>
+  <li><code>lib/jobs.js:6412</code> is the bounce: a first ask with fewer than four options is answered back to the run (<code>POST /v1/runs/&lt;id&gt;/clarify</code>) and no card is raised while the panel waits for the rewrite. The marker is what makes the SECOND bad attempt draw.</li>
+</ul>
+<p>A real worker reads that bounce and asks again. The stub cannot, so the question stayed parked and invisible for ever. Measured directly against the same panel, with no gate in the way:</p>
+<pre>POST /v1/runs/stub-shape/clarify
+{"answer":"clarify refused: it offers 2 options. Keep it under 500 words and pass 4 options as choices, then ask again.",
+ "request_id":"shape-probe-1"}
+question on record: NONE        &lt;- 2 choices
+question on record: { requestId: 'shape-probe-1', choices: [ 4 labels ] }   &lt;- 4 choices</pre>
+
+<h3>What it does now</h3>
+<ul>
+  <li>The stub asks four choices, the shape this panel draws, and the run parks for real.</li>
+  <li>The card is asserted from the record the page reads: two anchors, the file anchor carrying the relative path, the URL anchor carrying its URL, the labels as the anchors' text, the bare path in the question text linked too, and the four choices drawn as buttons.</li>
+  <li>The click is asserted through <code>POST /api/open-file</code>, down to the launcher that answered (<code>via</code>, <code>progId</code>, the <code>file:///</code> URL).</li>
+  <li>A record with no question is still a FAIL, and the arm now prints the bounce sentence it saw, so a future shape change reads as a bounce and not as a lost stream.</li>
+  <li><code>--against &lt;rev&gt;</code> exports that revision with <code>git archive</code>, boots a second sandbox from it and runs the same fixture and the same assertions. A base that passes is printed as <code>VACUOUS</code> and exits 1.</li>
+</ul>
+<h3>The numbers</h3>
+<table>
+  <tr><th>arm</th><th>root</th><th>checks</th><th>answer</th></tr>
+  <tr><td>green</td><td>this checkout, <code>871e77ce</code></td><td>25 / 25</td><td class="ok">OK</td></tr>
+  <tr><td>red</td><td><code>6d79eb6c</code> - the commit before "feat(clarify): give a question links"</td><td>6 / 26</td><td class="bad">20 failed, as required (no <code>.tq-links</code>, no anchor, nothing to click)</td></tr>
+</table>
+
+<h2>Gate 2 - the pane was never drawn either</h2>
+<h3>The step it stopped at</h3>
+<p>2 / 18. The first twelve checks read the job record and found <code>no question</code>; the turn output held <code>0 question block(s)</code>; then the run died waiting for a choice button that did not exist:</p>
+<pre>FAIL  a real clarify.request reaches the panel's own job record: no question
+FAIL  the turn output holds the question: 0 question block(s)
+FAIL  the run completed: page.click: Timeout 30000ms exceeded.
+      waiting for locator('.job[data-thread="clarify-pane"] .turn-question button.tq-choice[data-qvalue="Move the card above the console"]')</pre>
+<p>The cause is the same one, twice over: its first question offered three choices and its second offered two, so the shape gate at <code>lib/jobs.js:6412</code> bounced both and raised neither.</p>
+
+<h3>What it does now, and the four readings the new fixture exposed</h3>
+<p>Both questions now ask four choices. With a card finally on screen, four of the gate's own readings turned out to be describing an older page, and each was corrected at the source:</p>
+<table>
+  <tr><th>check</th><th>what it read</th><th>why that was wrong</th></tr>
+  <tr>
+    <td>"every choice drawn"</td>
+    <td>every <code>button.tq-choice</code></td>
+    <td>The card draws ONE control that is not one of the offered choices: the no-preference answer at <code>public/turn-question.js:213</code>. The reading now counts <code>button.tq-choice:not(.is-any)</code>.</td>
+  </tr>
+  <tr>
+    <td>"offering no live control on a wait that is over"</td>
+    <td>every <code>button</code> in the closed trace</td>
+    <td>The trace keeps the re-ask and the show-the-rest disclosure, which are live on purpose and answer nothing. The reading now counts controls that could answer: <code>button[data-qanswer], button.tq-send, textarea.tq-other</code>, not disabled.</td>
+  </tr>
+  <tr>
+    <td>"turnLive still counts an open approval"</td>
+    <td>set the turn's status to <code>done</code></td>
+    <td><code>done</code> is terminal (<code>public/board-scaffold.js:161</code>), so <code>turnLive</code> answers false before it ever looks at the approval. The case the function documents is <code>interrupted</code> - a status in neither set - and that is the fixture's status now.</td>
+  </tr>
+  <tr>
+    <td>"one block per question: the pinned and off-page copies..."</td>
+    <td>a one-line <code>const away = turns.filter(...)</code></td>
+    <td><code>public/board/conversation.js:584</code> now wraps that predicate over two lines and also carries a store-placed card. The regex reads the first line of the predicate, which is the property it names: not on the page, not pinned.</td>
+  </tr>
+</table>
+<p>The dock check in the same gate also stopped assuming its injected card is the only card: the dock honestly lists every pending approval, the run's own included, so the check now finds its card by command. That is a reading of what the dock does, not a loosened assertion - the card, its two choices and the waiting head are all still required.</p>
+
+<h3>The numbers</h3>
+<table>
+  <tr><th>arm</th><th>root</th><th>checks</th><th>answer</th></tr>
+  <tr><td>green</td><td>this checkout, <code>871e77ce</code></td><td>75 / 75</td><td class="ok">OK</td></tr>
+  <tr><td>red</td><td><code>8158027f</code> - the commit before "a clarify question is drawn in the turn output"</td><td>41 / 69</td><td class="bad">28 failed: the card arrives below the fold, a folded turn draws no block, a timed-out card leaves no trace, the pinned and off-page copies draw none</td></tr>
+</table>
+<p class="note">The red arm's last check is <code>the run completed: ENOENT</code>: that build has no <code>public/board/stream-body.js</code>, so the source-shape half of the gate cannot read the file it was written against. The 28 behavioural failures happen before it and are the red this arm exists for.</p>
+
+<h2>Gate 3 - the dock's three FAILs, named</h2>
+<table>
+  <tr><th>check</th><th>what it read</th><th>verdict</th></tr>
+  <tr>
+    <td>"clicking the head unfolds the dock and lands on the asking agent, flashed and in view"</td>
+    <td><code>{"folded":false,"flash":false,"top":0,"bottom":0}</code></td>
+    <td class="warn">Stale expectation. The fixture put its probe agent on a path no row claimed and then demanded a landing from the Unattached agents card. Since #1155 (<code>033a0231</code>) that card opens only on the reader's own click: <code>public/app.js:5164</code> <code>revealCard</code> hands a click-only card to <code>pointAtCard</code> at <code>public/app.js:5126</code>, and <code>public/board/spawn.js:743</code> makes the same call for an agent no row claims. The gesture could only ever point, so the check failed identically on the base and on every build since.</td>
+  </tr>
+  <tr>
+    <td>"and the page is holding the caret for that card"</td>
+    <td><code>pendingFocus null</code></td>
+    <td class="warn">Stale expectation, same cause: <code>jumpToAgent</code> sets <code>state.pendingFocus</code> only on the branch that lands (<code>public/board/spawn.js:769</code>), and the point-at branch returns before it.</td>
+  </tr>
+  <tr>
+    <td>"and leaves the caret in it, unsent"</td>
+    <td><code>focused false</code></td>
+    <td class="warn">Stale fixture state. The Unwind drafts into the agent's reply box and calls <code>box.focus()</code> (<code>public/board/approvals.js:986-996</code>); the box was inside that same folded click-only card, and a hidden element cannot take the caret. The draft was written and the reader was told it was - into a card they could not see.</td>
+  </tr>
+</table>
+
+<h3>What changed, and what was added</h3>
+<ul>
+  <li>The fixture now creates <code>probe-agent</code>, a real repo under the panel's scan root, so the board draws a worktree row for it before the job frame. The row is opened the way a reader opens one, the job frame lands a card on it, and the write under test is at that path. The landing, the flash, the caret and the record's jump back are all proved on that attached agent.</li>
+  <li>Five new checks pin the rule the old expectation contradicted, on an agent no row claims: the jump flashes the Unattached card and keeps it folded, opens nothing, claims no caret, and still unfolds the dock.</li>
+  <li>The no-agent sentence is read from the record the card draws from, at once, instead of 300 ms after the click. That read used to sample an empty note when a board repaint replaced the record under it - measured on this fixture, and the reason this one check could fail at random.</li>
+</ul>
+<h3>The numbers</h3>
+<table>
+  <tr><th>arm</th><th>root</th><th>checks</th><th>answer</th></tr>
+  <tr><td>before</td><td>this checkout, before the row</td><td>40 / 43</td><td class="bad">the three above</td></tr>
+  <tr><td>after</td><td>this checkout, after the row</td><td>49 / 49</td><td class="ok">OK, run twice</td></tr>
+</table>
+
+<h2>What this row did not do</h2>
+<ul>
+  <li>No product file was touched. <code>public/app.js</code>, <code>public/index.html</code> and every other file under <code>public/</code> are unchanged: this row is gates and fixtures only.</li>
+  <li>No gate was deleted, and none was made to pass by dropping a check. Three checks were REWRITTEN onto the state they name, and one was made deterministic; every check that used to run still runs.</li>
+  <li>No suite was run. <code>npm run test:changed</code> reports that no test names or imports these three files, and its own landing gates read <code>absolute-paths: clean</code>, <code>css-split: green</code>, <code>version-tags: PASS</code>.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre>npm run verify:clarify-card-links
+node tools/verify-clarify-card-links.mjs --against 6d79eb6c
+npm run verify:clarify-pane
+node tools/verify-clarify-pane.mjs --root &lt;git-archive of 8158027f&gt;
+npm run verify:approvals-dock</pre>
+</main>
+</body>
+</html>
