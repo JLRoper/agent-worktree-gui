@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A gate that could not draw its own page - 3.43.136, row 1502</title>
+<style>
+  :root {
+    --bg:#0b0e13; --card:#121722; --line:#1e2735; --ink:#cfd8e3; --ink2:#93a1b3; --dim:#6b7889;
+    --accent:#b07cff; --good:#6fd39a; --bad:#ff8f8a; --warn:#f0c674;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:40px 28px 90px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:18px; margin:38px 0 6px; }
+  h3 { font-size:13px; margin:22px 0 6px; color:var(--ink2); text-transform:uppercase; letter-spacing:.08em; }
+  p { margin:8px 0; }
+  p.lede { color:var(--ink2); font-size:15px; }
+  .kicker { font:11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+  code { font-family:var(--mono); font-size:12.5px; background:#182031; padding:1px 5px; border-radius:4px; color:#d7e2f0; }
+  pre { background:#0e131d; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; }
+  pre code { background:none; padding:0; font-size:12px; line-height:1.55; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--ink2); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  .good { color:var(--good); } .bad { color:var(--bad); } .dim { color:var(--dim); } .warn { color:var(--warn); }
+  ul { margin:8px 0 8px 18px; padding:0; } li { margin:4px 0; }
+  .small { font-size:12.5px; color:var(--ink2); }
+  .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 9px; font:11px var(--mono); color:var(--ink2); }
+  .pill.g { border-color:#2c5c3f; color:var(--good); } .pill.r { border-color:#5c2c2c; color:var(--bad); }
+  .pill.w { border-color:#5c4f2c; color:var(--warn); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">agent-worktree-gui 3.43.136 &middot; session-cost verifier &middot; queue row 1502</p>
+  <h1>A gate that could not draw its own page</h1>
+  <p class="lede"><code>npm run verify:session-cost</code> was red on <code>origin/main</code> with
+  <code>ReferenceError: state is not defined</code>, and it never reached a single check. This is the third species the
+  row asked about: not a miswired check and not one that cannot fail, but a check that cannot run where it is run. The
+  card is rebuilt from the shipped bodies inside a <code>new Function</code>, and a page global the product reads,
+  <code>state</code>, was never handed to it. The fix is one binding, made explicit; a guard now turns the next such
+  miss into a named exit 2 instead of a crash; and a test pins the wiring. Both directions were watched: green at
+  <code>origin/main</code> (53/53, exit 0), and red on three trees broken on purpose, each failing the check it was
+  meant to trip (exit 1). No assertion was removed, relaxed or skipped to get there.</p>
+
+  <p class="small">Measured on the tree that lands this row, on top of 3.43.135; the landing's own bump carries the next
+  number (3.43.136 at this reading, computed against the base at merge time, not on the branch). The red, the green and
+  the three deliberate breaks were all taken against <code>git archive f15d3ef1</code> (<code>origin/main</code>, which
+  declared 3.43.135) under a scratch directory, so every figure here is main's product content and nothing of this
+  row's. The red was first reproduced at <code>ce71cd1a</code>, the main this row started on;
+  <code>public/board/queue-row.js</code> is byte-identical across the two bases
+  (<code>git diff --stat ce71cd1a f15d3ef1</code> lists it not at all), so the breaks and their line numbers stand on
+  both. This page is frozen at that reading: a later main is a new report.</p>
+
+  <h2>1. The red, in full</h2>
+  <p>The gate loads, prints its record lines, and dies inside the card renderer before Chromium is handed a page. The
+  stack is the whole diagnosis: an evaluation at <code>tools/verify-session-cost.mjs:88</code> (the
+  <code>new Function</code> that rebuilds the card), a function at anonymous line 618, a caller at 721, and a card
+  builder at 1631.</p>
+<pre><code>      records: the three measured records built into this gate (4 job records, 4 threads)
+      the sum reads ~$9.30 over 3 priced session(s)
+&lt;anonymous_script&gt;:618
+    const raw = state &amp;&amp; state.settings ? state.settings.taskPriceLimitUsd : undefined;
+                ^
+
+ReferenceError: state is not defined
+    at taskPriceLimitUsd (eval at &lt;anonymous&gt; (file:///.../tools/verify-session-cost.mjs:88:18), &lt;anonymous&gt;:618:17)
+    at queueTaskTally (eval at &lt;anonymous&gt; (file:///.../tools/verify-session-cost.mjs:88:18), &lt;anonymous&gt;:721:19)
+    at Object.taskCardHtml (eval at &lt;anonymous&gt; (file:///.../tools/verify-session-cost.mjs:88:18), &lt;anonymous&gt;:1631:19)
+    at card (file:///.../tools/verify-session-cost.mjs:260:50)
+    at pageHtml (file:///.../tools/verify-session-cost.mjs:272:53)
+    at file:///.../tools/verify-session-cost.mjs:408:14
+exit 1</code></pre>
+  <p>The name is read at <code>public/board/queue-row.js:675</code>, inside <code>taskPriceLimitUsd()</code>, and that
+  function is reached from <code>queueTaskTally</code> where the tally's colour band is decided. It is a real page
+  global: <code>public/app.js:652</code> declares <code>const state = {</code>, and <code>GET /api/state</code>
+  publishes the settings payload into it. The card body is correct; the harness had no page.</p>
+
+  <h2>2. Which species it turned out to be</h2>
+  <table>
+    <tr><th>species</th><th>the question that decides it</th><th>this gate</th></tr>
+    <tr>
+      <td>miswired (the pin gate, row 1474)</td>
+      <td>does it check the thing it claims to check?</td>
+      <td class="good">yes. Its 53 assertions read the drawn cost, duration, hover text, tally sum, freeze, scope and
+      geometry from the shipped renderer.</td>
+    </tr>
+    <tr>
+      <td>vacuous (rows 1489, 1497)</td>
+      <td>can it fail at all?</td>
+      <td class="good">yes, and it was watched failing three times below, once per claim.</td>
+    </tr>
+    <tr>
+      <td><b>cannot run where it runs</b></td>
+      <td>does the harness supply everything the subject reads?</td>
+      <td class="bad">no. Six of the page's names were passed into the <code>new Function</code>; the seventh,
+      <code>state</code>, was not, so the run died before check 1.</td>
+    </tr>
+  </table>
+  <p>The cause is dated and narrow. Queue row 1322 (commit <code>3f9e1dfa</code>, "the task's price limit is a
+  setting") moved the limit out of the renderer and onto the page's settings payload, and the card started reading
+  <code>state</code>. That commit taught the unit test the new binding:
+  <code>test/queue-session-cost.test.js:41</code> builds the same slice and passes <code>state</code> as a
+  <code>new Function</code> argument, with a comment saying why. The standalone tool slices the same bodies and was not
+  updated. Nothing in the landing path runs <code>verify:session-cost</code>, so the red sat on main until a worker ran
+  it by hand and had to spend part of its proof budget showing the red was not its own change (row 1361 cut 9).</p>
+  <p>This is the distinction that matters for scoring: the check is not wrong about the product, and it is not incapable
+  of failing. Its harness simply holds a smaller environment than the page it stands in for, and the check has no way to
+  say so. The defect is in the harness, and it is reported as one.</p>
+
+  <h2>3. What changed</h2>
+  <table>
+    <tr><th>change</th><th>where</th><th>what it means</th></tr>
+    <tr>
+      <td>the page's <code>state</code> is an argument of the rebuilt renderer</td>
+      <td><code>tools/verify-session-cost.mjs:101</code> (<code>const pageState = { settings: {} };</code>),
+      <code>:110</code> (the <code>"state"</code> parameter), <code>:119</code> (the call passes it)</td>
+      <td>The shipped <code>taskPriceLimitUsd()</code> takes its own documented fallback, because this synthetic page has
+      received no settings payload. No limit number is restated in the tool: the band the chip draws is the unit test's
+      subject, where four limits are pinned, and this gate reads text, hover and geometry rather than colour. The run
+      says so on its own note line.</td>
+    </tr>
+    <tr>
+      <td>a missing page name is a named harness exit, not a crash</td>
+      <td><code>tools/verify-session-cost.mjs:425-443</code>, the <code>HARNESS-NOT-RUN</code> line at <code>:434</code></td>
+      <td>A <code>ReferenceError</code> out of the shipped bodies now prints the name it needed, says it is a harness
+      gap rather than a product failure, and exits 2. Any other error keeps its stack, because that one is a defect in
+      the check and should be read as one.</td>
+    </tr>
+    <tr>
+      <td>the exit-code contract says what 2 now means</td>
+      <td><code>tools/verify-session-cost.mjs:30</code></td>
+      <td>0 every check held; 1 a check failed; 2 the harness could not run (no Playwright, or the synthetic page could
+      not be drawn), which is never a pass.</td>
+    </tr>
+    <tr>
+      <td>a test pins the wiring</td>
+      <td><code>test/queue-session-cost.test.js:312</code></td>
+      <td>Reads the tool's own parameter list and call, and the page's real declaration, and asserts the guard is
+      present. The harness cannot be imported (it is a script with top-level browser work), so its wiring is what is
+      pinned. The predicate is false on main's copy of the tool, which is what makes it a regression test rather than a
+      sentence.</td>
+    </tr>
+  </table>
+  <p class="small">The row's file list names <code>test/session-cost.test.js</code>; the test that covers this gate is
+  <code>test/queue-session-cost.test.js</code> (the card's cost and tally), and that is the file this row changed.</p>
+
+  <h2>4. Both directions</h2>
+  <h3>Green at origin/main</h3>
+  <p><code>git archive origin/main</code> was extracted to a scratch tree and only the fixed tool was copied in. The
+  product content is main's, untouched:</p>
+<pre><code>$ node tools/verify-session-cost.mjs
+...
+PASS  the compact card draws neither figure  0 / 0
+PASS  the wide pane draws the same number of figures  3
+PASS  no session row overflows a wide card  0/0/0
+
+53/53 checks held - records: the three measured records built into this gate
+exit 0</code></pre>
+  <p>The same tool in this checkout answers the same, and the row's own gates are green: <code>npm run test:changed</code>
+  (16/16 in one file, exit 0) and <code>npm run verify:row-chips</code> (178 checks, 0 failed).</p>
+
+  <h3>Red on a tree broken on purpose</h3>
+  <p>Three separate archives of <code>origin/main</code>, each with one defect the gate exists to catch planted in
+  <code>public/board/queue-row.js</code> and the fixed tool copied in. Each break is one edit, named with the line it
+  changed.</p>
+  <table>
+    <tr><th>break</th><th>the gate's answer</th></tr>
+    <tr>
+      <td>the session row drops its duration: <code>queueSessionCostHtml</code>'s text becomes the cost alone
+      (<code>public/board/queue-row.js:625</code>)</td>
+      <td class="bad">4 FAIL, 49/53, exit 1<br>
+      <code>FAIL  session 1 (e3c3be4c) reads "~$9.20 &middot; 1m"  "~$9.20"</code><br>
+      <code>FAIL  session 2 (41da7878) reads "~$0.03 &middot; 37m"  "~$0.03"</code><br>
+      <code>FAIL  row 1285's own card reads "~&lt;$0.01 &middot; 12m"  "~&lt;$0.01"</code></td>
+    </tr>
+    <tr>
+      <td>the tally stops summing: <code>usd += stats.cost_usd</code> becomes <code>usd = usd || stats.cost_usd</code>,
+      so only the first session is counted (<code>public/board/queue-row.js:742</code>)</td>
+      <td class="bad">3 FAIL, 50/53, exit 1<br>
+      <code>FAIL  the running tally reads "~$9.30 so far"  "~$9.20 so far"</code><br>
+      <code>FAIL  the tally's own figure is the sum of the records  ~$9.20 vs ~$9.30</code><br>
+      <code>FAIL  the done tally is a plain total: "~$9.30"  "~$9.20"</code></td>
+    </tr>
+    <tr>
+      <td>an estimate loses its mark: the tilde is dropped from the money text
+      (<code>public/board/queue-row.js:623</code>)</td>
+      <td class="bad">4 FAIL, 49/53, exit 1<br>
+      <code>FAIL  session 1 (e3c3be4c) reads "~$9.20 &middot; 1m"  "$9.20 &middot; 1m"</code><br>
+      <code>FAIL  row 1285's own card reads "~&lt;$0.01 &middot; 12m"  "&lt;$0.01 &middot; 12m"</code></td>
+    </tr>
+  </table>
+
+  <h3>The honest-skip path, watched</h3>
+  <p>The guard was proved by removing the <code>"state"</code> argument from the fixed tool in a scratch copy, which is
+  exactly the shape of the original bug:</p>
+<pre><code>HARNESS-NOT-RUN  the session-cost cards could not be drawn - state is not defined
+      this gate rebuilds the shipped card in a `new Function` and hands the page's own globals in as arguments
+      (esc, fmtUsd, state, assistantIds, sessionById, assistantThreadName, relTime). A name the shipped card reads from
+      public/app.js and this harness does not pass is a HARNESS gap, not a product failure: no check ran and nothing passed.
+exit 2</code></pre>
+  <p>That is not a pass and not a product failure: it names the name and the place the name comes from. If a future
+  build makes the card read something this synthetic page genuinely cannot supply, the answer is that line and exit 2,
+  not a red that reads like a regression.</p>
+
+  <h2>5. What this did not do</h2>
+  <ul>
+    <li>No assertion was deleted, relaxed, renamed or skipped. The gate held 53 checks before this row once it could
+    build its page, and holds the same 53 after: the count is identical in the green run and in every red run (49/53,
+    50/53) above.</li>
+    <li>No product file was touched. <code>public/board/queue-row.js</code>, <code>public/app.js</code> and the board
+    lane belong to row 1361 and are unmodified here; the three breaks above were planted in scratch archives, never in
+    this tree.</li>
+    <li>No suite run. <code>npm run test:changed</code> (one file, 16 tests) and the row's
+    <code>npm run verify:row-chips</code> were the gates; <code>test:full</code> was not run.</li>
+    <li>No confusion of the two red kinds: an exit 1 still means a check failed against the product, and an exit 2 now
+    means the harness could not run. Nothing about this fix can turn a failed check into an exit 0.</li>
+  </ul>
+
+  <h2>6. What this changes about how these get scored</h2>
+  <p>Three species, three questions, and they are cheap to separate before a worker spends a proof budget:</p>
+  <ol>
+    <li><b>Does it name the right subject?</b> A miswired gate asserts a proxy and passes while the real thing is
+    broken (row 1474's pins, which recorded a repair instead of failing).</li>
+    <li><b>Can it fail?</b> A vacuous gate asserts something that is always true (rows 1489 and 1497). Break the thing
+    on purpose and watch it go red.</li>
+    <li><b>Can it run where it is run?</b> This row. The assertions are sound and the failure is real, but the harness
+    does not supply the environment its subject needs, so the red carries no information about the product.</li>
+  </ol>
+  <p>The third species has a signature worth recognising: the failure arrives before any check line, from code the
+  repository does not own (an <code>eval</code>, a generated page, a subprocess), and the message names a symbol rather
+  than a measurement. The repair is to complete the harness, never to soften the check; and when the environment
+  genuinely cannot be completed, the answer is an exit that says so and names what it needs.</p>
+  <p>One thing this row does not fix, and should not fix from here: the gate is still run only by hand. The reason the
+  red survived row 1322 was not the missing argument, it was that nothing in the landing path runs
+  <code>verify:session-cost</code>, so the argument was never missed. That is a wiring change in the landing gate, filed
+  separately.</p>
+
+  <h2>Appendix: the commands behind this page</h2>
+<pre><code># the red, against main's own tool
+git archive origin/main | tar -x -C &lt;scratch&gt;/main-red
+cd &lt;scratch&gt;/main-red &amp;&amp; node tools/verify-session-cost.mjs        # exit 1, the stack in section 1
+
+# the green, main's product content with the fixed tool copied in
+git archive origin/main | tar -x -C &lt;scratch&gt;/main-a
+cp tools/verify-session-cost.mjs &lt;scratch&gt;/main-a/tools/verify-session-cost.mjs
+cd &lt;scratch&gt;/main-a &amp;&amp; node tools/verify-session-cost.mjs           # 53/53, exit 0
+
+# the three breaks, each on its own archive with the fixed tool copied in
+cd &lt;scratch&gt;/main-b1 &amp;&amp; node tools/verify-session-cost.mjs          # 4 FAIL, 49/53, exit 1 (duration dropped)
+cd &lt;scratch&gt;/main-b2 &amp;&amp; node tools/verify-session-cost.mjs          # 3 FAIL, 50/53, exit 1 (tally not a sum)
+cd &lt;scratch&gt;/main-b3 &amp;&amp; node tools/verify-session-cost.mjs          # 4 FAIL, 49/53, exit 1 (tilde dropped)
+
+# the guard
+cd &lt;scratch&gt;/guard &amp;&amp; node tools/verify-session-cost.mjs            # HARNESS-NOT-RUN, exit 2
+
+# the row's gates, in this tree
+npm run test:changed                                                 # 16/16, exit 0
+npm run verify:row-chips                                             # 178 checks, 0 failed</code></pre>
+</div>
+</body>
+</html>
