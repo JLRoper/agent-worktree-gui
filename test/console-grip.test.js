@@ -29,6 +29,9 @@ const appSrc = page("public/app.js");
 // public/board/console-grip-zoom.js (cut 13, row 1361), which the page loads before app.js: the declarations this
 // file slices by name are read from the module now, and the wheel registration it drives from app.js stayed there.
 const zoomSrc = page("public/board/console-grip-zoom.js");
+// The 400 ms pin sweep was cut out of app.js into public/board/console-pins.js (cut 16, row 1361), loaded before
+// app.js: the guard that leaves a console to the pointer is read from the module now.
+const pinsSrc = page("public/board/console-pins.js");
 const gripSrc = page("public/core/console-grip.js");
 // Cut 1 of render-jobs.js: turnBody draws the grip in public/board/stream-body.js, loaded before the card.
 const jobsSrc = `${page("public/board/stream-body.js")}
@@ -270,7 +273,7 @@ test("the writers that would move a console ask the gesture first", () => {
   assert.ok(grab(consoleSrc, "paintStreamConsole").includes("globalThis.consoleHeld?.(out)"), "not even its markup built");
   assert.ok(grab(consoleSrc, "drawJobLine").includes("!globalThis.consoleHeld?.(out)"), "nor is it re-pinned by a line arriving");
   assert.ok(
-    /if \(outDragging\(pre\)\) continue;|if \(!outDragging\(pre\)\) stickConsole\(pre\);/.test(appSrc),
+    /if \(outDragging\(pre\)\) continue;|if \(!outDragging\(pre\)\) stickConsole\(pre\);/.test(pinsSrc),
     "the 400ms sweep leaves the box to the pointer",
   );
 });
