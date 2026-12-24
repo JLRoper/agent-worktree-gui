@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>The version-tags gate refuses a real anchor defect, not a landing that worked</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#12141a; color:#d8dee9; font:15px/1.6 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1180px; }
+  h1 { font-size:26px; margin:0 0 6px; color:#fff; }
+  h2 { font-size:19px; margin:34px 0 10px; color:#8fc7ff; border-bottom:1px solid #26303d; padding-bottom:5px; }
+  h3 { font-size:15px; margin:20px 0 6px; color:#c8d3e0; }
+  p, li { margin:6px 0; }
+  code { font-family:Consolas,"Cascadia Mono",monospace; font-size:13px; color:#a9d5b8; background:#0d1117; padding:1px 4px; border-radius:3px; }
+  pre { font-family:Consolas,"Cascadia Mono",monospace; font-size:12.5px; line-height:1.5; color:#cfe3d6; background:#0d1117; border:1px solid #26303d; border-radius:6px; padding:12px 14px; overflow-x:auto; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid #26303d; }
+  th { color:#9fb0c4; font-weight:600; background:#171b24; }
+  .ok { color:#86d99a; } .no { color:#ff8f8f; } .warn { color:#ffcc66; } .dim { color:#8b97a6; }
+  .card { background:#171b24; border:1px solid #26303d; border-radius:8px; padding:14px 18px; margin:14px 0; }
+  ul { margin:6px 0 6px 20px; }
+</style>
+</head>
+<body>
+<h1>The version-tags gate refuses a real anchor defect, not a landing that worked</h1>
+<p class="dim">Frozen at package <code>3.43.157</code>, branch
+<code>20261224_1223_KEY-741984_versionTagsAfterMerge3</code>, cut from <code>origin/main</code> at <code>a41a1fbc</code>.
+Every number, exit code and reading below was run on this host on 2026-12-24, in that tree. The landing moves the
+number above the base through the repository&#39;s own <code>npm run land:pr</code>; no measurement was taken after that
+move. A later main is a new report, never an edit to this one.</p>
+
+<h2>1. The defect, in one paragraph</h2>
+<p>This repository lands by rebase or squash (<code>tools/land-pr.mjs:120</code> is the default method, <code>:41-45</code> the squash fallback). A landing therefore replaces the
+branch&#39;s bump commit with a new commit on main that declares the same number, and puts the release tag on the commit
+main carries (<code>tools/release-tag.mjs</code>, called by <code>land-pr.mjs</code> after the merge). A branch that has
+merged main back then holds BOTH commits, and <code>package.json</code>&#39;s history reports the branch&#39;s own copy
+first, because <code>tools/release-history.mjs:63-87</code> walks the file oldest first by commit date and
+<code>:92-101</code> keeps the FIRST declaration of each number. The gate compared the tag with that first declaration
+(<code>tools/verify-version-tags.mjs:171</code>, the <code>wrong-commit</code> branch) and so reported a correct anchor
+as <code>wrong-commit</code>.</p>
+<p>That is why <code>npm run test:changed</code> on the just-merged tree refused on version-tags alone while
+<code>node tools/verify-version-tags.mjs</code> read PASS at main: the landing path compares the two refs&#39;
+<code>all</code> sets (<code>tools/landing-gates.mjs:212-236</code>), and the identity
+<code>wrong-commit|3.43.157|&lt;branch copy&gt;|&lt;landed commit&gt;</code> exists at the branch and not at main. Green on
+main, red on the landing that produced main: the shape of a gate everybody learns to ignore.</p>
+
+<h2>2. Rows 1507 and 1520: checked, and not the same defect</h2>
+<p>Both rows repointed pins today, but not version-tag pins:</p>
+<table>
+<tr><th>Row</th><th>Commit</th><th>What it repointed</th><th>Subsystem</th></tr>
+<tr><td>1507</td><td><code>9b70532f</code></td><td>six <b>source</b> pins, in <code>test/*.test.js</code>, at the file a cut moved their subject into</td><td>the stale-source-pin scan</td></tr>
+<tr><td>1520</td><td><code>40b65d49</code></td><td>one more <b>source</b> pin (<code>test/skills-search-chord.test.js</code>), plus three gate counts that said four</td><td>the stale-source-pin scan and the landing gate&#39;s own wording</td></tr>
+</table>
+<p>Neither commit touches <code>tools/version-tags-pins.json</code>: <code>git log --all --
+tools/version-tags-pins.json</code> shows its last change was <code>bce28532</code> (row 1481, removing five repair pins
+after writing the tags they named). So this row&#39;s defect is the same FAMILY as theirs, a guard keyed to a location a
+landing moved, and it is not the same defect: theirs was a pin naming a file, fixed by re-pointing the pin; this one is
+the gate&#39;s own anchor identity, and it is fixed once, in the gate, with no pin written at all. Rows 1507 and 1520 are
+neither reused nor contradicted here.</p>
+
+<h2>3. The rule the gate now applies</h2>
+<p>One exported predicate, <code>tools/verify-version-tags.mjs:116</code>, used by the finding and by the note that
+explains it, so the two cannot disagree:</p>
+<pre>export function anchorLandedByMain(v, main) {
+  if (!main || !main.commits || !v || !v.tag || !v.tag.commit) return false;
+  if (v.tag.commit === v.sha) return false;                          // the ordinary anchor
+  if (v.tag.onMain !== true || v.tag.declares !== true) return false; // ancestry, and the tag's own tree
+  return !main.commits.has(v.sha);                                   // the copy main never took
+}</pre>
+<p><code>declares</code> is <code>package.json</code> AT THE TAGGED COMMIT, read in one batched call
+(<code>tools/verify-version-tags.mjs:655-666</code>, using <code>release-history.mjs:156</code>&#39;s
+<code>cat-file --batch</code> read). The anchor is exempt only when all three hold: the tag names a commit main
+carries, that commit&#39;s own <code>package.json</code> declares this number, and the commit the walk found first is one
+main never took. Everything else is judged exactly as before:</p>
+<ul>
+<li>a tag on a commit main does not carry is still <code>wrong-commit</code>, with the ancestry sentence naming the
+branch that holds it, and still <code>off-main</code> where a branch holds it (<code>:175-195</code>);</li>
+<li>two commits main both carries are still compared with the first declaration, so a tag moved forward onto a later
+real commit is still refused;</li>
+<li>a message-less tag at the landed commit is still <code>lightweight</code>, and the fix line names the commit it
+actually tags;</li>
+<li>a caller that measured no main exempts nothing (<code>main</code> defaults to null at <code>:130</code>).</li>
+</ul>
+<p>Nothing is silenced. Every exempted anchor is printed by name (<code>:766-778</code>), counted in the
+&quot;tagged and annotated&quot; total (<code>:750</code>), and carried in the JSON as <code>landed</code>
+(<code>:727</code>), so a pass states how many anchors were judged against main instead of the tip. The pin file is not
+touched: an allowed pin still prints with its reason, a repair pin still fails, and a pin that names no finding still
+fails as stale.</p>
+
+<h2>4. Reproduced in this tree, and both readings taken</h2>
+<p>The shape was built with plumbing, so no working-tree file changed and <code>git status</code> stayed empty
+throughout. From <code>a41a1fbc</code>:</p>
+<pre>TREE_M = 4015fca0^{tree}                       (the landed bump's tree: 4f0488b0's tree plus the version bump)
+B = commit-tree TREE_M -p 4f0488b0             the branch's own copy of the bump, committer date 11:04:00
+    -m "chore: 3.43.157 - the version this landing carries"
+MERGE_TREE = git merge-tree --write-tree B a41a1fbc   -> 178936619a237be068c15d4be9571ea44f07a23a
+                                                       (identical to a41a1fbc's tree: the merge adds nothing)
+MERGE = commit-tree MERGE_TREE -p B -p a41a1fbc -m "Merge origin/main into the branch after the landing"</pre>
+<p>So the branch holds its own copy <code>94944d00ff</code> (older than the landed <code>4015fca01e</code>, which is
+what makes the walk report it first), the tag <code>v3.43.157</code> names <code>4015fca01e</code> on main, the merge
+commit is <code>4af3b97d23</code>, and checking that commit out changed no file on disk because its tree IS main&#39;s
+tree. The tag ref was never written for this half: the real, already-landed <code>v3.43.157</code> is exactly the anchor
+a landing leaves.</p>
+
+<h3>Before (the tool, at the merged commit)</h3>
+<pre>node tools/verify-version-tags.mjs --ref repro/vt-merged --main main --offline --json
+exit 1
+versions=1412  findings=1  pinned=8  pinsRead=8  stalePins=0  ok=false  all=9
+LIVE: wrong-commit "v3.43.157 points at 4015fca01e on this checkout, but 3.43.157 first appeared at 94944d00ff"</pre>
+
+<h3>Before (the landing path, HEAD at the merged commit)</h3>
+<pre>versionTagsGate({ root: this tree })        the check <code>npm run test:changed</code> runs first (<code>tools/test-changed.mjs:210</code>)
+ok=false
+version-tags: REFUSED - 1 failure this change adds or leaves, against origin/main at a41a1fbc35
+  this change adds a finding origin/main never carried, and nobody has named it
+    v3.43.157 points at 4015fca01e on this checkout, but 3.43.157 first appeared at 94944d00ff</pre>
+
+<h3>After (the same two calls, same refs, same pins)</h3>
+<pre>node tools/verify-version-tags.mjs --ref repro/vt-merged --main main --offline
+exit 0
+version-tags: 1412 version bumps in package.json's history (v0.1.0 .. v3.43.157), 1412 tagged and annotated at
+  the commit that first declared them or at the commit main carries for them (read from this checkout:
+  --offline, origin was not read), against main at a41a1fbc35
+  1 anchor names the commit main carries, not the copy repro/vt-merged still holds: v3.43.157@4015fca0 - a
+  landing re-created that bump commit, so the tag is judged against the commit that carries the number and
+  against main, never against the tip the landing replaced
+  ...
+PASS
+
+versionTagsGate({ root: this tree })
+ok=true
+version-tags: PASS - 1412 bumps, 8 allowed pins, 0 repair instructions carried, 0 failures at HEAD against
+  0 at origin/main and none of them this change's</pre>
+
+<h3>How many pins, before and after</h3>
+<table>
+<tr><th>Reading</th><th>versions</th><th>findings</th><th>pins read</th><th>pins passing</th><th>stale</th><th>refused</th><th>held</th><th>offMain</th><th>all</th><th>verdict</th></tr>
+<tr><td>main, pre-fix</td><td>1412</td><td>0</td><td>8</td><td>8</td><td>0</td><td>0</td><td>131</td><td>136</td><td>8</td><td class="ok">PASS</td></tr>
+<tr><td>merged shape, pre-fix</td><td>1412</td><td>1</td><td>8</td><td>8</td><td>0</td><td>0</td><td>131</td><td>136</td><td>9</td><td class="no">REFUSED</td></tr>
+<tr><td>main, post-fix</td><td>1412</td><td>0</td><td>8</td><td>8</td><td>0</td><td>0</td><td>131</td><td>136</td><td>8</td><td class="ok">PASS</td></tr>
+<tr><td>merged shape, post-fix</td><td>1412</td><td>0</td><td>8</td><td>8</td><td>0</td><td>0</td><td>131</td><td>136</td><td>8</td><td class="ok">PASS</td></tr>
+</table>
+<p>The eight pinned identities are byte-identical before and after; the sets were compared in code, not by eye:
+<code>backwards|1.169.9</code>, <code>backwards|1.170.5</code>, <code>backwards|1.78.0</code>,
+<code>off-main|1.201.7</code>, <code>off-main|2.22.3</code>, <code>off-main|3.2.1</code>,
+<code>off-main|3.35.1</code>, <code>off-main|3.41.4</code>, each with the commit it is about. So no previously-failing
+pin stopped being read: eight were read before, eight were read after, the same eight, and each one still printed with
+its reason. The count that moved is the FINDINGS total (9 to 8), and the identity that left it is the
+<code>wrong-commit</code> about the pre-landing copy. The only reading that changed shape is the landed anchor, which
+appears as <code>landed</code> (1 entry: version 3.43.157, walk commit <code>94944d00ff</code>, tag commit
+<code>4015fca01e</code>).</p>
+
+<h2>5. The gate can still fail: a tag on a commit main does not carry</h2>
+<p>With the fixed tool in place, the real tag <code>v3.43.157</code> was re-pointed at the merge commit
+<code>4af3b97d23</code>: a commit that declares 3.43.157, that the branch holds, and that main never carried. Both the
+tool and the landing path refused it, by name:</p>
+<pre>node tools/verify-version-tags.mjs --ref repro/vt-merged --main main --offline
+  wrong-commit v3.43.157 points at 4af3b97d23 on this checkout, but 3.43.157 first appeared at 94944d00ff - and
+  4af3b97d23 is not an ancestor of main (held by repro/vt-merged)
+FAIL - 1 failure across 1412 version bumps (1 unfixed, 0 repair instructions, 0 stale pins), 8 allowed by name
+  and not counted here
+exit 1
+
+versionTagsGate({ root })    HEAD at 4af3b97d23
+ok=false
+version-tags: REFUSED - 1 failure this change adds or leaves, against origin/main at a41a1fbc35
+  this change adds a finding origin/main never carried, and nobody has named it
+    v3.43.157 points at 4af3b97d23 on this checkout, but 3.43.157 first appeared at 94944d00ff - and
+    4af3b97d23 is not an ancestor of main (held by repro/vt-merged)</pre>
+<p>That is the narrowness the exemption needs: the tag&#39;s own commit declares the number, and the tag is still refused
+because main does not carry it. Then the tag was restored byte for byte (<code>git cat-file tag v3.43.157</code> kept
+before the plant, written back with <code>git mktag</code> and <code>git update-ref</code>): original tag object
+<code>10c612c3</code>, restored object <code>10c612c3</code>, peeled commit <code>4015fca01e</code>, and
+<code>git status --porcelain</code> empty. The merged shape read PASS again afterwards. The reproduction branch
+<code>repro/vt-merged</code> was deleted; no other ref was written.</p>
+
+<h2>6. The tests, red before the fix and green after</h2>
+<p>Four cases added to <code>test/version-tags.test.js:359-453</code>, all driving the real tool in a throwaway
+repository, with fixed commit dates so the walk&#39;s order is the same on every run:</p>
+<table>
+<tr><th>Case</th><th>On the old tool</th><th>On this tool</th></tr>
+<tr><td><code>:385</code> a landing that re-created the bump commit is judged against the commit that carries it</td><td class="no">fails: exit 1, wrong-commit</td><td class="ok">passes: PASS, <code>landed</code> names both commits</td></tr>
+<tr><td><code>:407</code> a tag moved onto a commit the landing did not carry is still refused</td><td class="ok">passes (it is refused)</td><td class="ok">passes (still refused, same message)</td></tr>
+<tr><td><code>:424</code> a message-less tag at the landed commit is still refused</td><td class="no">fails: refused as wrong-commit, never as lightweight</td><td class="ok">passes: lightweight, naming the tagged commit</td></tr>
+<tr><td><code>:437</code> the exemption reaches the landing&#39;s shape and no wider</td><td class="no">fails: the two-on-main edge was exempted by nothing, but the landing shape was refused</td><td class="ok">passes: both edges as stated</td></tr>
+</table>
+<p>Measured by restoring <code>a41a1fbc:tools/verify-version-tags.mjs</code> into the tree and running only these cases
+(<code>node --test --test-name-pattern="landing|exemption|landed commit" test/version-tags.test.js</code>): 5 tests, 2
+pass, 3 fail. With the fixed tool the whole file is 23 of 23.</p>
+
+<h3>A red test that was already red on main</h3>
+<p><code>test/release-tags.test.js:238</code> (<code>the pin file is validated</code>) has been failing since
+<code>3a6ba16e</code> made <code>requireClass</code> default true on 2026-12-23: every entry in its fixture was refused
+for a missing class before the reason, the <code>tagCommit</code> and the duplicate problems the case exists to prove.
+It stayed invisible because <code>npm run test:changed</code> only selects that file when the version-tags tool is in
+the diff, which is this row. Proved pre-existing by stashing this row&#39;s changes and running the case against the tree
+as committed: fail. It is fixed in one line (<code>:253</code>), by reading the fixture as the v1 shape it builds, which
+is the same shape <code>readPinsAtRef</code> gives a base ref&#39;s file. No assertion was weakened or removed.</p>
+
+<h2>7. What ran, and what was left alone</h2>
+<pre>npm run test:changed       11 files, 148 tests, 0 failed, exit 0 (405.8s)
+npm run verify:row-chips   178 checks, 0 failed
+node --test test/release-tags.test.js   18 of 18
+node tools/verify-version-tags.mjs at the tree   1412 bumps, 8 allowed pins, PASS</pre>
+<p>The full suite was not run: this row&#39;s brief says targeted runs only, never the full suite, and
+<code>npm test</code> refuses by design. Files changed by this row: <code>tools/verify-version-tags.mjs</code>,
+<code>test/version-tags.test.js</code>, <code>test/release-tags.test.js</code> (the pre-existing red above), and this
+page. The pin scan, the landing gates runner, the job runner, the scan subsystem, and the board&#39;s main script and
+page were not touched; <code>tools/landing-gates.mjs</code> and <code>tools/release-history.mjs</code> were read only.
+<code>tools/version-tags-pins.json</code> is unchanged: this fix writes no pin, and removes none.</p>
+</body>
+</html>
