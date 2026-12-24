@@ -1,0 +1,233 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>public/app.js phase 2 step 2.1: the click router behind a door, 1,676 lines out and two lines changed</title>
+<style>
+:root{ --ink:#191714; --paper:#fbf9f4; --rule:#ded7cb; --muted:#6b645b; --accent:#7a4bd0; --bar:#b79ce8; --warn:#b4453a; --green:#3f7f5f; --blue:#2f6f9f; }
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --bar:#6f4fa8; --warn:#e5534b; --green:#6fbf8f; --blue:#7fb3da; }
+}
+html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+h2{ font-size:19px; margin:38px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+h3{ font-size:16px; margin:24px 0 8px; }
+.sub{ color:var(--muted); margin:0 0 14px; font-size:16px; }
+.stamp{ font-size:13px; color:var(--muted); margin:0 0 22px; }
+.cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:18px 0 6px; }
+.card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+.card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+.card span{ color:var(--muted); font-size:12.5px; }
+table{ border-collapse:collapse; width:100%; font-size:14px; }
+th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+code{ font:13px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+.note{ border-left:3px solid var(--accent); padding:6px 0 6px 12px; color:var(--muted); margin:14px 0; }
+ol li, ul li{ margin:6px 0; }
+.tag{ font-size:11px; padding:1px 6px; border:1px solid var(--rule); border-radius:10px; color:var(--muted); white-space:nowrap; }
+.tag.cut{ border-color:var(--accent); color:var(--accent); }
+.tag.new{ border-color:var(--green); color:var(--green); }
+.tag.up{ border-color:var(--warn); color:var(--warn); }
+.tag.done{ border-color:var(--blue); color:var(--blue); }
+.wrap{ overflow-x:auto; }
+.verdict{ border:1px solid var(--accent); border-radius:12px; padding:16px 18px; margin:22px 0 8px; }
+.verdict h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+.verdict ul{ margin:8px 0 0; padding-left:18px; }
+.verdict li{ margin:9px 0; }
+pre.cmd{ background:rgba(127,127,127,.10); border:1px solid var(--rule); border-radius:8px; padding:10px 12px;
+  overflow-x:auto; font:12.5px ui-monospace,Consolas,monospace; line-height:1.5; white-space:pre-wrap; }
+pre.out{ background:rgba(127,127,127,.06); border:1px solid var(--rule); border-left:3px solid var(--green); border-radius:8px;
+  padding:10px 12px; overflow-x:auto; font:12.5px ui-monospace,Consolas,monospace; line-height:1.5; white-space:pre-wrap; }
+footer{ margin-top:44px; border-top:1px solid var(--rule); padding-top:14px; color:var(--muted); font-size:13px; }
+.kicker{ font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; }
+.mono{ font:12.5px ui-monospace,Consolas,monospace; }
+.next{ border:1px solid var(--green); border-radius:12px; padding:16px 18px; margin:18px 0; }
+.next h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; color:var(--green); }
+@media print{ main{ max-width:none; } .wrap{ overflow:visible; } }
+</style></head><body><main>
+
+<p class="kicker">agent-worktree-gui, queue row 1518, the landing: public/app.js loses the click router to public/board/click-router.js</p>
+<h1>app.js phase 2 step 2.1: the click router behind a door</h1>
+<p class="sub">The page's one delegated click listener was 1,676 lines inside <span class="mono">public/app.js</span>. Its body is now a named function in <span class="mono">public/board/click-router.js</span>, its registration stayed in app.js at the position it ran, and the module is re-exported as one door. This page is the proof the cut owes: a normalised comparison against the base that says exactly what changed, name parity and the door's key list, the five landing checks, and a booted page driving four press shapes against a git archive of the base.</p>
+<p class="stamp">Measured on <span class="mono">20261224_0514_KEY-741984_appjsClickRouter</span>, base <span class="mono">origin/main</span> at <span class="mono">734f7d4b</span> (version 3.43.152), 2026-12-24. <span class="mono">public/app.js</span> 10,863 lines to 9,220, <span class="mono">public/board/click-router.js</span> 1,715 lines (new), <span class="mono">public/index.html</span> 2,507 to 2,518. Every figure here is a command in section 8, run on this tree; a later main is a new report, never an edit to this one.</p>
+
+<div class="verdict">
+<h2>The answer on one screen</h2>
+<ul>
+<li><b>The cut is a seam refactor, and the two comparisons that prove it are both empty.</b> A hash can prove a move; this one is not a move, because the registration cannot leave app.js. So the comparison is a normalisation: put the base's two changed lines into the new file's shape and the new file's body into the base's shape, then ask git's diff. <b>A</b> (the statement against the router function, 1,674 lines) is empty. <b>B</b> (the other 10,862 lines of app.js) is empty. Nothing else in the file moved, was reflowed or was renamed.</li>
+<li><b>Exactly two lines changed in the moved text, and neither can change behaviour.</b> The arrow's signature became the function's, and <span class="mono">});</span> became <span class="mono">}</span>. An arrow and a function differ in four bindings: <span class="mono">this</span>, <span class="mono">arguments</span>, <span class="mono">new.target</span> and <span class="mono">super</span>. The body, with its comments and strings stripped, has <b>0</b> of each, and it never names itself, so hoisting has nothing to reach.</li>
+<li><b>Name parity holds in both directions.</b> The router declares exactly one page-wide name, <span class="mono">onBoardClick</span>, and app.js reads that one name at the position the arrow ran: the router is <b>listener 6 of 11</b> on the base's page and <b>listener 6 of 11</b> on this one, with the ten others in the same order. The router registers <b>no</b> listener of its own. The door's key list, read out of the live page, is exactly <span class="mono">["onBoardClick"]</span>, and <span class="mono">WMApp.clickRouter.onBoardClick === window.onBoardClick</span> is <b>true</b>, so the door carries the name the page registers.</li>
+<li><b>The gates are green on the tree that carries the cut.</b> All five landing checks PASS (<span class="mono">verify:session-cost</span> reads 53/53), <span class="mono">verify:row-chips</span> answers <b>178 checks, 0 failed</b>, and <span class="mono">npm run test:changed</span> passes with the sixteen repointed pins. The full suite was not run: the brief for this row asks for targeted runs and never <span class="mono">test:full</span>.</li>
+<li><b>The booted page behaves identically on both sides.</b> A base export (<span class="mono">git archive 734f7d4b</span>) and this tree, each on its own panel over its own copy of the same fixture: a card press, a chip press, an empty-space press and a double press, with the page's state read after each. <b>Five readings, five equal</b>, and <b>0 page errors and 0 console errors</b> on both sides.</li>
+</ul>
+</div>
+
+<div class="cards">
+<div class="card"><b>1,676</b><span>lines out of public/app.js</span></div>
+<div class="card"><b>33</b><span>lines in, in two blocks</span></div>
+<div class="card"><b>2</b><span>lines changed in the moved text</span></div>
+<div class="card"><b>0</b><span>diff left after normalisation</span></div>
+<div class="card"><b>1</b><span>key on the door</span></div>
+<div class="card"><b>178/178</b><span>row-chip checks, 0 failed</span></div>
+</div>
+
+<h2>1. What the cut did, in one table</h2>
+<p>The statement was the largest single statement left in <span class="mono">public/app.js</span> and the biggest band in <span class="mono">docs/reports/appjs-5k-route-2026-12-24.html</span>'s route. It is one click listener: <span class="mono">document.addEventListener("click", async (e) => {</span> at <span class="mono">public/app.js:5727</span> on the base, through its closing <span class="mono">});</span> at <span class="mono">public/app.js:7402</span>.</p>
+<div class="wrap"><table>
+<tr><th>File</th><th class="n">base 734f7d4b</th><th class="n">this tree</th><th class="n">+</th><th class="n">-</th><th>What moved</th></tr>
+<tr><td class="mono">public/app.js</td><td class="n">10,863</td><td class="n">9,220</td><td class="n">33</td><td class="n">1,676</td><td>the statement's body out; the re-export block at <span class="mono">app.js:724-739</span> and the registration banner plus <span class="mono">document.addEventListener("click", onBoardClick);</span> at <span class="mono">app.js:5744-5759</span> in</td></tr>
+<tr><td class="mono">public/board/click-router.js</td><td class="n">-</td><td class="n">1,715</td><td class="n">1,715</td><td class="n">0</td><td>new: a 39-line header comment, then <span class="mono">async function onBoardClick(e)</span> with the base's 1,674 body lines, then its terminator</td></tr>
+<tr><td class="mono">public/index.html</td><td class="n">2,507</td><td class="n">2,518</td><td class="n">11</td><td class="n">0</td><td>an 11-line comment and <span class="mono">&lt;script src="/board/click-router.js"&gt;&lt;/script&gt;</span> at <span class="mono">index.html:2380</span>, immediately before <span class="mono">/app.js</span> at <span class="mono">index.html:2381</span></td></tr>
+<tr><td class="mono">test/*.test.js</td><td class="n">-</td><td class="n">-</td><td class="n">70</td><td class="n">22</td><td>sixteen pins repointed, in 16 files: each one names the router in its source list, and not one assertion changed</td></tr>
+</table></div>
+<p class="note">The arithmetic closes: 10,863 - 1,676 + 33 = 9,220. The 33 lines are 16 for the re-export block and 17 for the registration banner and the line it holds.</p>
+
+<h2>2. Why a hash cannot prove this cut, and what replaced it</h2>
+<p>Phase 1's cuts were <i>moves</i>: a contiguous block left app.js byte for byte and the proof was a hash on either side. This one cannot be a move, and the file's own header says why: the registration is a load-time statement, it keeps its place among the page's eleven document click listeners, and that order is what decides which listener wins a <span class="mono">stopPropagation</span>. So the registration stayed and the body came here, which is a text change, and a text change needs a comparison rather than a hash.</p>
+<p>The comparison normalises both ends and then leaves the judgement to <span class="mono">git diff</span>. Two readings, both empty or both named:</p>
+<div class="wrap"><table>
+<tr><th>Reading</th><th>What is compared</th><th class="n">Lines each side</th><th>Result</th></tr>
+<tr><td><b>A</b></td><td>the base's statement, with its two changed lines rewritten into the function's shape, against <span class="mono">public/board/click-router.js</span> from its signature line to its last line (the header comment stripped, because a header is new prose and prose is not behaviour)</td><td class="n">1,676 and 1,676</td><td><span class="tag new">identical</span> 0 diff lines</td></tr>
+<tr><td><b>B</b></td><td>the base's app.js with that statement replaced by one placeholder line, against this tree's app.js with the two blocks this cut added replaced by the same placeholder</td><td class="n">9,188 and 9,188</td><td><span class="tag new">identical</span> 0 diff lines</td></tr>
+</table></div>
+<p>Reading B is the one that answers "no untouched code was reformatted". It is not a spot check on a few functions: it is every remaining line of a 10,863-line file, exactly, and the diff is empty. The statement was found by its own shape rather than its first line, because the page registers eleven click listeners and four of them are <span class="mono">async (e) =&gt; {</span> arrows: the script takes the one whose terminator sits at column 0 after the longest body, then asserts that the line after the terminator is blank, and the result lands on <span class="mono">5727-7402</span>, the span the route and the file's own header name.</p>
+
+<h2>3. The two lines that changed, and why neither is a behaviour change</h2>
+<div class="wrap"><table>
+<tr><th>Base</th><th>This tree</th><th>Why it is the same thing</th></tr>
+<tr><td class="mono">document.addEventListener("click", async (e) =&gt; {</td><td class="mono">async function onBoardClick(e) {</td><td>the same one event parameter, the same async body, the same listener: <span class="mono">document.addEventListener("click", onBoardClick);</span> registers it at <span class="mono">public/app.js:5759</span>, the position the arrow ran at</td></tr>
+<tr><td class="mono">});</td><td class="mono">}</td><td>the statement's terminator became the function's, because the call that used to end it is the registration line now</td></tr>
+</table></div>
+<p>An arrow and a function declaration are not the same thing, so the seam owes the four places where they differ. The body was scanned with its line comments, block comments, string literals and template literals stripped first, so a mention inside prose cannot be read as a use:</p>
+<div class="wrap"><table>
+<tr><th>Binding an arrow and a function bind differently</th><th class="n">Uses in the moved body</th><th>What it would have taken to matter</th></tr>
+<tr><td class="mono">this</td><td class="n">0</td><td>the arrow read <span class="mono">this</span> as the script's <span class="mono">window</span>; a listener's is <span class="mono">document</span>. Any use at any depth would have been a behaviour change, including inside a nested arrow</td></tr>
+<tr><td class="mono">arguments</td><td class="n">0</td><td>an arrow has none of its own; a function has the listener's</td></tr>
+<tr><td class="mono">new.target</td><td class="n">0</td><td>only a function can be constructed, and nothing constructs this one</td></tr>
+<tr><td class="mono">super</td><td class="n">0</td><td>nothing here is a method</td></tr>
+</table></div>
+<p>Two more differences, disposed of the same way. <b>Hoisting:</b> a function declaration is hoisted, an arrow expression is not, and that only matters if something reads the name before the registration line runs. Nothing does: the router's file has exactly one column-0 statement (<span class="mono">async function onBoardClick(e) {</span> at <span class="mono">public/board/click-router.js:40</span>), it runs nothing at load, and the body never names itself, so there is no recursion to hoist for. <b>Call time:</b> the body reads everything else when a press happens, from scripts the shell has already loaded, which is the same moment the arrow read them.</p>
+<p class="note">The row's pinned line is kept: <span class="mono">const state = {</span> is still at <span class="mono">public/app.js:795</span>, untouched, and reading B proves it sits in an identical file around it.</p>
+
+<h2>4. Name parity, and the door's key list</h2>
+<p>Name parity has two halves: the name that arrived, and the names the moved body borrows.</p>
+<h3>The name that arrived</h3>
+<div class="wrap"><table>
+<tr><th>Reading</th><th>Base</th><th>This tree</th></tr>
+<tr><td>document click listeners on the page</td><td class="n">11</td><td class="n">11</td></tr>
+<tr><td>the router's own position among them</td><td class="n">6th, an inline arrow</td><td class="n">6th, <span class="mono">onBoardClick</span></td></tr>
+<tr><td>click listeners the router module registers itself</td><td class="n">-</td><td class="n">0</td></tr>
+<tr><td>page-wide declarations in the router module</td><td class="n">-</td><td class="n">1 (<span class="mono">onBoardClick</span>)</td></tr>
+<tr><td>other names in <span class="mono">public/</span> that declare <span class="mono">onBoardClick</span></td><td class="n">-</td><td class="n">0, so nothing shadows it and it shadows nothing</td></tr>
+</table></div>
+<p>The ten other listeners keep their order on both sides: their registrations are lines 3812, 5054, 5452, 5518, 5550, 6794, 7062, 7078, 8767 and 8976 on this tree, and 3795, 5037, 5435, 5501, 5533, 8437, 8705, 8721, 10410 and 10619 on the base, with the router between the fifth and the seventh on both.</p>
+<h3>The names the body borrows</h3>
+<p>The body is byte-identical to the base's (reading A), so not one identifier inside it was renamed, reordered or re-scoped: a byte-identical body cannot have changed a name. What did change is the <i>enclosing</i> scope, from an arrow at the top level of app.js to a function at the top level of a second classic script. That is only safe because both scripts are classic scripts at the top level of the same page: <span class="mono">public/index.html</span> carries no <span class="mono">type="module"</span> anywhere (0 module scripts, read off the live page), so both files' top-level declarations land in the same global environment record and the body's 59 reads of <span class="mono">state</span> resolve to the one <span class="mono">const</span> at <span class="mono">public/app.js:795</span>.</p>
+<h3>The door</h3>
+<p><span class="mono">public/app.js:724-739</span> is the re-export: <span class="mono">window.WMApp.clickRouter = { onBoardClick };</span>. Read out of the booted page rather than out of the file:</p>
+<pre class="out">door present                  true
+Object.keys(door)             ["onBoardClick"]
+typeof door.onBoardClick      function
+door.onBoardClick === window.onBoardClick   true
+window.onBoardClick.length    1
+module scripts on the page    0
+script order                  ... /board/console-pins.js, /board/click-router.js, /app.js, /core/update-check.js ...</pre>
+<p class="note">One key, and it is the page-wide function the registration line reads. The door is the shape later steps of phase 2 attach to; the registration is deliberately not in it, because a door that installed the listeners would change the page's listener order.</p>
+
+<h2>5. The gates</h2>
+<p>All five landing checks ran on this tree (the css split as both its pin and its origin), and the row's own verify gate ran beside them:</p>
+<pre class="out">absolute-paths: clean - 4082 tracked files, 1797 paths in 303 allowlisted files, none new
+css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt
+css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+version-tags: PASS - 1407 bumps, 8 allowed pins, 0 repair instructions carried, 0 failures at HEAD
+session-cost: green - 53/53 checks held - records: the three measured records built into this gate
+stale-pins: green - every pin's literal is in a file its binding reads (781/781 test file(s), 1345 source binding(s), 1192 absence pin(s) excluded, 3.10s)
+
+landing gates: PASS - all five checks ran on this tree
+
+test:changed - 19 changed files against origin/main, 187 test files selected
+test:changed - 187 file(s), 1 batch, 434.5s, exit 0</pre>
+<pre class="out">verify:row-chips            178 checks, 0 failed        (a throwaway panel over a real git fixture, driven in headless Chromium)</pre>
+<p>The sixteen repointed pins, and why they had to move: each of them reads the page's scripts and slices a region out of the result, or asserts a press is routed there. The region they read is in the router now, so the router joined their source list at the position the page loads it. Not one assertion was relaxed:</p>
+<div class="wrap"><table>
+<tr><th>Test file</th><th>What it reads, and where that region lives now</th></tr>
+<tr><td class="mono">test/agent-card-scroll-pin.test.js</td><td>the console fold's press, read from the page's scripts in page order</td></tr>
+<tr><td class="mono">test/assistant-command-card.test.js</td><td>the code fold's press</td></tr>
+<tr><td class="mono">test/card-deliverables.test.js</td><td>the press that forgets a delivery row</td></tr>
+<tr><td class="mono">test/cleanup-drop-all.test.js</td><td>the attribute the document routes, and the absence of a <span class="mono">call === "drop"</span> in the router as well as app.js: that assertion's own message already said "and none in the click router either", so it is stronger now than when it was written</td></tr>
+<tr><td class="mono">test/console-command-card-look.test.js</td><td>the command card's look (<span class="mono">settings-display.js</span>) and the code fold's press, in page order</td></tr>
+<tr><td class="mono">test/console-fold-hold.test.js</td><td>the console fold's hold</td></tr>
+<tr><td class="mono">test/deliverables-ui.test.js</td><td>the card's files popup open, and the click-away beside it</td></tr>
+<tr><td class="mono">test/focus-mode.test.js</td><td>the board's single-click fold of a project head: its harness now runs the shipped pair, the router's function and the registration line that names it, so the same <span class="mono">vm</span> registers the same handler the page does</td></tr>
+<tr><td class="mono">test/landing-policy.test.js</td><td>the landing chip's press</td></tr>
+<tr><td class="mono">test/project-gate.test.js</td><td>the gate editor's presses</td></tr>
+<tr><td class="mono">test/queue-single-press.test.js</td><td>a queue row's one press, read with the replies module</td></tr>
+<tr><td class="mono">test/row-chips.test.js</td><td>the row chip's popup press, read through one <span class="mono">boardScripts()</span> helper in page order</td></tr>
+<tr><td class="mono">test/session-follow-latch.test.js</td><td>the jump chip's press that relatches the tail</td></tr>
+<tr><td class="mono">test/steerable.test.js</td><td>the steer's press, sliced from the page's scripts</td></tr>
+<tr><td class="mono">test/think-toggle-one-key.test.js</td><td>the think press</td></tr>
+<tr><td class="mono">test/turn-fold.test.js</td><td>the turn pager's two arrow presses</td></tr>
+</table></div>
+<p class="note">The first ten repoints came with the cut itself; the last six were found by the gate, not by a guess: <span class="mono">npm run test:changed</span> selected 186 files against the cut, and seven checks in six files read app.js for a region that had left it. They were failing for the right reason, the same reason as the ten: the region moved, the pin still pointed at the old file. Each was repointed at the file that now carries it, and all six files were run on their own before the gate was run again.</p>
+<p class="note">The full suite was not run, by the brief's rule for this row: targeted runs only, never <span class="mono">test:full</span>. What ran is <span class="mono">npm run test:changed</span> (the five gates, then the tests that name or import the changed files) and the row's <span class="mono">verify:row-chips</span>.</p>
+
+<h2>6. The booted page, against an archive of the base</h2>
+<p>The comparison that a text diff cannot make: two live pages, one from <span class="mono">git archive 734f7d4b</span> and one from this tree, each on its own panel process over its own copy of the same git fixture (one project, two worktrees, one commit ahead on each, no assistant), at 1440x900. The base export carries the arrow and no router file; the tree carries the router and the registration. That is the only difference between the two exports.</p>
+<p>Four press shapes, in this order, with the page's state read after each. Each row is the same reading taken twice:</p>
+<div class="wrap"><table>
+<tr><th>Press</th><th>What it reaches in the router</th><th>base</th><th>this tree</th><th>equal</th></tr>
+<tr><td>before any press</td><td>-</td><td class="mono">collapsed true, rows 3, gate null</td><td class="mono">collapsed true, rows 3, gate null</td><td><span class="tag new">yes</span></td></tr>
+<tr><td><b>1 card press</b><br><span class="mono">.project-head[data-toggle-project]</span></td><td>the project card's fold gesture</td><td class="mono">collapsed false, rows 3</td><td class="mono">collapsed false, rows 3</td><td><span class="tag new">yes</span></td></tr>
+<tr><td><b>2 chip press</b><br><span class="mono">[data-gate-project]</span></td><td>the gate chip, which opens the gate bar and stops the press there</td><td class="mono">gateBar seam-proj, 1 close button, chip "btn-gate is-open", aria-expanded true</td><td class="mono">gateBar seam-proj, 1 close button, chip "btn-gate is-open", aria-expanded true</td><td><span class="tag new">yes</span></td></tr>
+<tr><td><b>3 empty-space press</b><br>(40,120) on <span class="mono">DIV.chipbox</span></td><td>the click-away family: the press reaches the chain and answers no branch</td><td class="mono">unchanged: gateBar seam-proj, rows 3, 0 popovers</td><td class="mono">unchanged: gateBar seam-proj, rows 3, 0 popovers</td><td><span class="tag new">yes</span></td></tr>
+<tr><td><b>4 double press</b><br>on the card head, twice</td><td>two presses through the same chain, back to back</td><td class="mono">collapsed false (fold then unfold), gateBar seam-proj</td><td class="mono">collapsed false (fold then unfold), gateBar seam-proj</td><td><span class="tag new">yes</span></td></tr>
+</table></div>
+<p>The empty-space point is found rather than guessed: the harness scans the viewport for a point where <span class="mono">elementFromPoint</span> answers an element that is not inside a button, an anchor, a field, a label, a chip or a card, and presses that. On both sides it found (40,120) over <span class="mono">DIV.chipbox</span>.</p>
+<pre class="out">base panel   http://127.0.0.1:51805   root .../wag/f67f6e73/base-734f7d4b
+tree panel   http://127.0.0.1:56490   root .../.worktrees/20261224_0514_KEY-741984_appjsClickRouter
+
+base: pageErrors 0   consoleErrors 0
+tree: pageErrors 0   consoleErrors 0
+five readings, five equal: true
+exit 0</pre>
+<p class="note">The base page's own load is part of the proof, not a formality: the export boots the same server, the same script list and the same fixture, so a difference in the board's rows, its chips or its folds would appear in a reading rather than in a reviewer's eye. The only files that differ between the two exports are the three this landing touched.</p>
+
+<h2>7. What this page does not prove, and what is left</h2>
+<ul>
+<li><b>It does not prove the rest of the page.</b> Four presses reach four kinds of branch. The other branches of a 1,674-line chain are covered by their own tests (<span class="mono">verify:row-chips</span> drives many of them through a real panel) and by the fact that the body is byte-identical, which is the strongest claim available for text that did not move.</li>
+<li><b>The full suite is not part of this landing</b>, by the brief: targeted runs only. The next turnover landing that asks for <span class="mono">test:full</span> carries that reading.</li>
+<li><b>Two prose corrections to the new file's header were made in this landing</b>, both in comment text only: the base commit it names is now the one it lands on (<span class="mono">734f7d4b</span>, 3.43.152) as well as the one it was first read on, and the em dash count it quotes is the measured 23 rather than 22. Reading A and reading B were re-run after both edits and are still empty.</li>
+<li><b>Phase 2 has four steps left</b> in <span class="mono">docs/reports/appjs-5k-route-2026-12-24.html</span>'s route. This is step 2.1 of five; app.js is 9,220 lines against the route's target of under 5,000.</li>
+</ul>
+
+<h2>8. The commands</h2>
+<pre class="cmd"># 1. the base, exported rather than checked out (never a worktree for a comparison)
+git archive --format=tar 734f7d4b | tar -x -C /c/Users/roper/AppData/Local/Temp/wag/f67f6e73/base-734f7d4b
+
+# 2. reading A and reading B: the normalised comparison, four files under the scratch dir
+node &lt;scratch&gt;/seam-compare2.mjs
+
+# 3. what the cut did, per file
+git diff --numstat 734f7d4b -- public/app.js public/index.html public/board/click-router.js
+wc -l public/app.js public/board/click-router.js public/index.html
+
+# 4. the four bindings an arrow and a function differ in, with comments and strings stripped first
+python &lt;scratch&gt;/scan-body.py public/board/click-router.js
+
+# 5. the eleven click listeners and the router's position among them, both sides
+grep -n 'document.addEventListener("click"' public/app.js
+
+# 6. the gates
+node tools/landing-gates.mjs
+npm run test:changed
+node tools/verify-row-chips.mjs
+
+# 7. the booted page against the base archive: four press shapes, both sides
+node &lt;scratch&gt;/seam-drive.mjs
+node &lt;scratch&gt;/door-probe.mjs</pre>
+
+<footer>
+agent-worktree-gui, queue row 1518, the first seam refactor of the app.js split. Base <span class="mono">734f7d4b</span> (3.43.152), branch <span class="mono">20261224_0514_KEY-741984_appjsClickRouter</span>. The four reading tools this page quotes (<span class="mono">seam-compare2.mjs</span>, <span class="mono">scan-body.py</span>, <span class="mono">seam-drive.mjs</span>, <span class="mono">door-probe.mjs</span>) ran from a scratch directory outside the repository, and each of them is a script shown in section 8's command list.
+</footer>
+</main></body></html>

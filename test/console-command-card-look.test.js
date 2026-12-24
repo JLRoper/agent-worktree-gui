@@ -48,9 +48,10 @@ await import("../public/core/assistant-command.js");
 const M = globalThis.wtAssistantCommand;
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-// The command card's look was cut out of public/app.js into public/settings-display.js (cut 11, row 1361), which the
-// page loads before app.js, so the page's two files are read in that order.
-const app = [read("../public/settings-display.js"), read("../public/app.js")].join("\n");
+// The command card's look was cut out of public/app.js into public/settings-display.js (cut 11, row 1361), and the code
+// fold's press into public/board/click-router.js (step 2.1); the page loads both before app.js, so its three scripts are
+// read in that order.
+const app = [read("../public/settings-display.js"), read("../public/board/click-router.js"), read("../public/app.js")].join("\n");
 const css = readStyleSheets();
 const html = read("../public/index.html");
 const consoleJs = consoleSource(); // public/board/console.js and its four cuts, in page order

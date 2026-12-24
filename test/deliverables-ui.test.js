@@ -22,7 +22,9 @@ import { readStyleSheets } from "./style-sheets.js";
 import { deliverBlock, deliverSource } from "./deliver-source.js";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+// The click router is public/board/click-router.js since step 2.1 (row 1518), loaded immediately before app.js: the
+// card's popup press and the click-away beside it are the router's now, so the page's scripts are read in page order.
+const app = [readFileSync(new URL("../public/board/click-router.js", import.meta.url), "utf8"), readFileSync(new URL("../public/app.js", import.meta.url), "utf8")].join("\n");
 // The list's own code moved to public/deliverables.js in step 3 of docs/reports/module-map-2026-11-07.html's
 // order of work; the page's wiring for it stayed in public/app.js. Row 643 then moved the badge, the rows, the
 // keydown and the openers on to public/board/deliver-rows.js, so an assertion reads the surface as the page loads

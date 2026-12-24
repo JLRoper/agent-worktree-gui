@@ -209,8 +209,15 @@ test("a 404 from the gateway is the gone refusal, and the row settles in the sam
 // docs/reports/module-separation-2026-11-28.html), so both files are read and the page order is preserved.
 // The replies module is read through test/replies-source.js: the barrel and its pieces, joined in page order, so a
 // function this file slices is found wherever row 1271's split put it.
+// The click router is public/board/click-router.js since step 2.1 (row 1518), loaded immediately before app.js, so the
+// page's scripts are read in that order: a steer's press is the router's now.
 const pageSource = () =>
-  [readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), readRepliesSource()]
+  [
+    readFileSync(new URL("../public/board/click-router.js", import.meta.url), "utf8"),
+    readFileSync(new URL("../public/app.js", import.meta.url), "utf8"),
+    readRepliesSource(),
+  ]
+    .map((src) => src.replace(/\r\n/g, "\n"))
     .join("\n");
 
 function pageRegion(src, name) {

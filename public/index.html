@@ -2367,6 +2367,17 @@
        sweep reads (placedNodes, stickSubConsole, outDragging, stickConsole, paintAtEnd, paintToBottom) is read
        inside the function, at call time, from a /board file the shell loads before this one. -->
   <script src="/board/console-pins.js"></script>
+  <!-- The board's delegated click router, out of app.js (step 2.1 of phase 2 in docs/reports/appjs-5k-route-2026-12-24.html's
+       route, a 1,676-line band at public/app.js:5727-7402): the body of the page's one document click listener that
+       reads a press against the board's controls, every branch in the order it has always run. It is a SEAM REFACTOR,
+       not a move: the body's signature and terminator became a named function's, and its every other byte came across
+       untouched. Loaded immediately before app.js, which registers it (document.addEventListener("click",
+       onBoardClick); at the line the arrow ran on) and re-exports it on window.WMApp.clickRouter. THE REGISTRATION
+       STAYED IN app.js at its own position because this file's script order is the page's listener order, and that
+       order is what decides which of the eleven document click listeners wins a stopPropagation. Nothing here runs at
+       load: the one declaration only declares, and every name the body reads (state and the /board helpers beside it)
+       is read at press time, from files the shell loads before this one. -->
+  <script src="/board/click-router.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

@@ -19,6 +19,9 @@ import test from "node:test";
 import vm from "node:vm";
 
 const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+// The click router is public/board/click-router.js since step 2.1 (row 1518): app.js's registration names the
+// function that module declares, so both files are read and a named listener is run exactly as the page runs it.
+const router = readFileSync(new URL("../public/board/click-router.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
 // One registration's own source: from its opening line to the closing `});` at column 0. Every callback nested
 // inside it is indented, so the first `\n});\n` after the start is the end of the listener. `anchor` picks the
@@ -29,6 +32,18 @@ function listenerSource(opening, anchor) {
     const end = app.indexOf("\n});\n", at);
     assert.ok(end > at, `the registration ends at column 0: ${opening}`);
     const text = app.slice(at, end + 5);
+    if (text.includes(anchor)) return text;
+  }
+  // THE NAMED FORM (step 2.1, row 1518). app.js registers the name the router declares, so the shipped pair is the
+  // function's own source and that one registration line; a vm run of the two registers the same handler the page has.
+  const reg = 'document.addEventListener("click", onBoardClick);';
+  if (app.includes(reg)) {
+    // The declaration, not the header comment's mention of it: the router's own header quotes the signature, so the
+    // find is anchored on a whole line. The function is the file's last statement, so its source is the slice to the end.
+    const decl = "\nasync function onBoardClick(e) {\n";
+    const fnAt = router.lastIndexOf(decl) + 1;
+    assert.ok(fnAt > 0, `public/board/click-router.js declares the listener app.js registers`);
+    const text = `${router.slice(fnAt).trimEnd()}\n${reg}`;
     if (text.includes(anchor)) return text;
   }
   assert.fail(`app.js still carries the registration: ${opening} / ${anchor}`);

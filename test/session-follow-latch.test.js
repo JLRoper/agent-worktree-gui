@@ -280,7 +280,8 @@ test("the shipped page arms on submit, reads the reader's scroll, and relatches 
   assert.ok(replies.includes("typeof followTailSubmit === \"function\") followTailSubmit(thread, target);\n  // The flight is claimed"), "Queue reply arms it too");
   assert.ok(replies.includes("typeof followTailSubmit === \"function\") followTailSubmit(thread, pressed);"), "Ctrl+Enter / Steer arms it too");
 
-  const app = page("public/app.js");
+  // The jump chip's press is public/board/click-router.js's since step 2.1, and the page loads it just before app.js.
+  const app = `${page("public/board/click-router.js")}\n${page("public/app.js")}`;
   assert.ok(app.includes("followTail: { on: false, thread: null },"), "the latch has its page record");
   assert.ok(app.includes("        followTailScroll(pre);"), "the session pane's own scroll asks the latch");
   assert.ok(app.includes('followTailEvent(body, "jump", { thread: followTailThreadOf(body) });'), "the jump chip relatches");

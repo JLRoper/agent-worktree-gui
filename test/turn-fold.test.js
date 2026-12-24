@@ -31,7 +31,9 @@ import { sliceBetween, sliceRegion } from "../tools/panel-testkit.mjs";
 await import("../public/core/turn-fold.js");
 const fold = globalThis.wtTurnFold;
 
-const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+// The turn pager's two arrow presses are public/board/click-router.js's since step 2.1, which the page loads
+// immediately before app.js; the slices below still read app.js for everything else.
+const app = [readFileSync(new URL("../public/board/click-router.js", import.meta.url), "utf8"), readFileSync(new URL("../public/app.js", import.meta.url), "utf8")].join("\n");
 // The Ctrl+[ turns tier is sliced out of app.js below, so the two sources it reads are read here too, line endings
 // normalised the way the slice markers expect.
 const appSource = app.replaceAll("\r\n", "\n");

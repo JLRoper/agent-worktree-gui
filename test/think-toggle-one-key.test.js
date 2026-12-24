@@ -24,7 +24,8 @@ const consoleSrc = consoleSource(); // public/board/console.js and its four cuts
 // Cut 1 of render-jobs.js: the stream body is public/board/stream-body.js, loaded before the card.
 const renderSrc = `${readSource("public/board/stream-body.js")}\n${readSource("public/board/conversation.js")}\n${readSource("public/render-jobs.js")}`;
 const turnsSrc = readSource("public/turns.js");
-const appSrc = readSource("public/app.js");
+// The think press is public/board/click-router.js's since step 2.1, loaded immediately before app.js.
+const appSrc = `${readSource("public/board/click-router.js")}\n${readSource("public/app.js")}`;
 const indexSrc = readSource("public/index.html");
 
 // ---- the stream's body, taken from the page ------------------------------------------------------
