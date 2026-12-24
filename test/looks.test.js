@@ -22,7 +22,9 @@ import vm from "node:vm";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const source = {
-  app: page("public/app.js"),
+  // The Settings > Display band lives in public/settings-display.js (cut 11, row 1361), which the page loads before
+  // app.js, so the page's text is read in that order.
+  app: [page("public/settings-display.js"), page("public/app.js")].join("\n"),
   settings: page("public/settings.js"),
   anchor: page("public/board/anchor.js"),
   html: page("public/index.html"),

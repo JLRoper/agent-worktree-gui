@@ -21,7 +21,9 @@ import { readStyleSheets } from "./style-sheets.js";
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const css = readStyleSheets();
 const html = page("public/index.html");
-const src = page("public/app.js");
+// The Settings > Display band was cut out of public/app.js into public/settings-display.js (cut 11, row 1361), and
+// the page loads that file first: the band is read the way the page loads it, module then app.js.
+const src = [page("public/settings-display.js"), page("public/app.js")].join("\n");
 
 // The fonts block runs from its own heading to the text styles that follow it: the lists, the retired ids, the picker
 // label, the sets, the store read, and then the row-spacing setting. One region, because they share `termSize()`.

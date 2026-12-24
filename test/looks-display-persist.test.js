@@ -45,7 +45,9 @@ const CMD_LOOK_LIMITS = LOOKS.CMD_LOOK_LIMITS || {};
 
 const page = (rel) => readSource(rel).replace(/\r\n/g, "\n");
 const source = {
-  app: page("public/app.js"),
+  // The Settings > Display band lives in public/settings-display.js (cut 11, row 1361), which the page loads before
+  // app.js: the source is read in the page's order.
+  app: [page("public/settings-display.js"), page("public/app.js")].join("\n"),
   settings: page("public/settings.js"),
   looks: page("public/core/looks.js"),
   themeHue: page("public/core/theme-hue.js"),
