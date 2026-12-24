@@ -1,6 +1,7 @@
 // The task pipeline window's client half — the dialog the Queue row opens.
 //
-// The renderer and the controller are the page's own code, sliced out of public/assistant.js and driven against the
+// The renderer and the controller are the page's own code, sliced out of public/assistant/task-pipeline-window.js (it
+// left public/assistant.js in queue row 1515, with its markers) and driven against the
 // model lib/pipeline-window.js actually produces, so the markup is tested against the answer the route really sends.
 // What this pins:
 //
@@ -25,7 +26,13 @@ import { buildTaskPipelineWindow } from "../lib/pipeline-window.js";
 import { queueCardsSource, sliceRegion, sliceRegions } from "../tools/panel-testkit.mjs";
 import { readStyleSheets } from "./style-sheets.js";
 
-const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+// THE REGION IS SLICED FROM THE FILE THAT NOW CARRIES IT, AND THAT IS A DELIBERATE REPOINT (queue row 1515). The task
+// pipeline window was cut out of public/assistant.js into public/assistant/task-pipeline-window.js as one factory,
+// because that file is one strict IIFE and no band of it can leave and resolve by bare name. The begin and end
+// markers travelled with the band, byte for byte, so this test slices the same 654 lines it always did - the factory
+// body, which is the region between the two markers - from the file the page loads immediately before assistant.js.
+// The old slice would have thrown by name if the markers were missing, so nothing here passes by accident.
+const pipeWindowSource = readFileSync(new URL("../public/assistant/task-pipeline-window.js", import.meta.url), "utf8");
 
 const esc = (s) =>
   String(s ?? "")
@@ -57,7 +64,7 @@ const plain = (html) =>
     .trim();
 
 const cards = queueCardsSource(); // public/queue-cards.js and its cuts, in page order
-const windowRegion = sliceRegion(assistant, "the task pipeline window");
+const windowRegion = sliceRegion(pipeWindowSource, "the task pipeline window");
 const queueRegion = sliceRegions(cards, "the queue sub-tab");
 
 const buildWindow = () =>
