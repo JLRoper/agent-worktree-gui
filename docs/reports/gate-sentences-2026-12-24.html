@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1503 - the gate sentences now match the gates</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14.5px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  ul{ margin:6px 0 6px 18px; padding:0; } li{ margin:4px 0; }
+  .note{ border-left:3px solid var(--warn); padding:8px 12px; background:rgba(240,198,116,.06); border-radius:0 8px 8px 0; margin:14px 0; }
+  .stop{ border-left:3px solid var(--bad); padding:8px 12px; background:rgba(229,83,75,.07); border-radius:0 8px 8px 0; margin:14px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Row 1503 - the gate sentences now match the gates</h1>
+<p class="sub">Measured on turnover branch <code>20261224_0105_KEY-741984_gateSentences</code> at <code>ce71cd1a</code>, which carries main and version 3.43.134, on 2026-12-24.
+This page is frozen at that version: a later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b class="ok">2</b><span>sentences fixed in <code>tools/test-changed.mjs</code>: the comment above the gate call and the refusal that follows a red.</span></div>
+  <div class="card"><b class="ok">4 / 4</b><span>gate readings tripped on purpose and read back: path, css pin, css origin, version anchor.</span></div>
+  <div class="card"><b class="bad">1</b><span>sentence still to write in <code>AGENTS.md</code>: the protected agent-instruction gate blocked it and its approval timed out.</span></div>
+  <div class="card"><b class="ok">0</b><span>behaviour changed: no gate's allow or refuse list, no test selection rule, no output line other than the two sentences.</span></div>
+</div>
+
+<h2>The short version</h2>
+<table>
+  <tr><th>defect</th><th>what it said</th><th>what it says now</th></tr>
+  <tr>
+    <td>The comment at <code>tools/test-changed.mjs:193</code></td>
+    <td>"All three are gates about the WHOLE TREE" and "the css-split origin half is what <code>verify:css-split --stream</code> runs", while <code>landingGates()</code> at <code>:202</code> also reads the pin half.</td>
+    <td>Three checks, four readings, none of them reads the diff; the css split is read as BOTH its halves, its PIN (sheets against <code>tools/css-split-pin.txt</code>) and its ORIGIN (a rule edit with no <code>ACCEPTED_EDITS</code> receipt), and the pin takes the origin's own measurement of the sheets.</td>
+  </tr>
+  <tr>
+    <td>The refusal at <code>tools/test-changed.mjs:205</code></td>
+    <td>Named a receipt, an allowlist entry and an anchor pin, and gave no remedy for the PIN: a worker whose sheets moved past <code>tools/css-split-pin.txt</code> was told what failed and not what to do.</td>
+    <td>Adds "a sheet that moved since the pin was written needs the pin re-measured with <code>node tools/verify-css-split.mjs --pin</code> and committed beside the sheets", names <code>tools/version-tags-pins.json</code> for the anchor, and keeps every other remedy verbatim.</td>
+  </tr>
+  <tr>
+    <td><code>AGENTS.md:59</code></td>
+    <td>"Every refusal names the file, the line and the record to add" - exact for the path and css gates, too coarse for the anchor gate, which names a version, a tag and a pin or command.</td>
+    <td>NOT WRITTEN. The protected gate refused the write and the approval prompt timed out, so the file is untouched (see the last section for the exact sentence and the approval needed).</td>
+  </tr>
+</table>
+
+<h2>What the code actually runs, and the disagreement it found</h2>
+<p>The row's premise is confirmed at <code>tools/landing-gates.mjs:301</code>: <code>landingGates()</code> makes four readings and prints four summaries in this order -
+<code>absolutePaths</code>, <code>cssPin</code>, <code>cssOrigin</code>, <code>versionTags</code> - and <code>ok</code> is the AND of all four (<code>:306</code>).
+<code>cssPinGate</code> (<code>:119</code>) is passed the origin half's <code>measured</code> array (<code>:304</code>), so the split is one scan of the sheets and two verdicts on it.
+The comment understated that in the one place a worker reads before a landing, so the comment was corrected to the behaviour, not the other way round. No gate's allow or refuse list was touched.</p>
+<div class="note">The disagreement, reported as the row asked: the comment said the landing path read "the css-split origin half", while the code at the call site reads the pin half too. The behaviour was already the fuller one (row 1497 wired the pin); only the sentence was stale.</div>
+
+<h2>The four trips, each read back</h2>
+<p>Every trip was made in the working tree, read with <code>node tools/test-changed.mjs --list</code>, and reverted with <code>git checkout --</code> before the next one.
+<code>--list</code> is legitimate here because a gate refusal exits before any test is selected (<code>tools/test-changed.mjs:212</code>), so the run below never started a test process.</p>
+
+<h3>1. absolute-paths, tripped by a backslash path in a doc</h3>
+<pre>test:changed - the landing gates, on this working tree:
+  absolute-paths: REFUSED - 1 file(s) new, 0 over their recorded count
+  css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt
+  css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+  absolute-paths: refused - 1 file naming a folder on this machine
+
+docs/agents/driving-the-board.md
+  docs/agents/driving-the-board.md:169           [backslash] &lt;a drive-letter path in a scratch folder&gt;
+  add to tools/absolute-paths.allow:
+    docs/agents/driving-the-board.md | 1 | &lt;say why this path is there - the reader cannot open it, so the reason is the record&gt;</pre>
+<p>The tool's own block already carried the file, the line and the record to add, which is what the AGENTS.md sentence describes for this gate. Nothing about it changed. The path itself is elided here on purpose: this page is committed, and the very gate it quotes would refuse the page that transcribed the path.</p>
+
+<h3>2. css pin, tripped by one declaration in a rule that arrived after the split</h3>
+<pre>  css-split pin: REFUSED - 1 lost, 1 added, 0 sheet(s) gone, 0 sheet(s) unpinned
+  css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+    pin: every sheet the page links holds exactly the rules the pin measured, once each and unedited
+      1 lost, 1 added, 0 sheet(s) gone, 0 sheet(s) unpinned
+      lost   queue.css  |.as-qpane .as-task-tally.is-unlimited|color:var(--dim);background:var(--panel-2);border-color:var(--line);
+      added  queue.css  |.as-qpane .as-task-tally.is-unlimited|color:var(--dim-ink);background:var(--panel-2);border-color:var(--line);
+    fix: node tools/verify-css-split.mjs --pin   # re-measure it in the row that changed a sheet, and commit the pin with it</pre>
+<p>This is the trip the row was about: before the change the tool printed its block and then a remedy that named only the receipt, the allowlist and the anchor, so this worker was left with a failed pin and no instruction. The block now ends with the re-measure remedy, and the shared paragraph names the same command, so neither reading is silent.</p>
+
+<h3>3. css origin, tripped by an edit to a rule that was there at the split</h3>
+<pre>  css-split pin: REFUSED - 1 lost, 1 added, 0 sheet(s) gone, 0 sheet(s) unpinned
+  css-split origin: REFUSED - 21 sheets, 124 accepted edit(s), 53 accepted removal(s), 1 unexplained, 0 lost
+
+  css-split origin: refused - 1 edited rule with no receipt
+
+    public/base.css:13   :root
+      was  --bg:#0f1115; ... --dim:#9aa4b2; ... (trimmed)
+      now  --bg:#0f1115; ... --dim:#9aa4b3; ... (trimmed)
+      add this receipt to ACCEPTED_EDITS in tools/verify-css-split.mjs, beside the rule it records:
+        { sel: ":root", was: "...", now: "...", by: "&lt;version&gt;, row &lt;id&gt; - what the edit does" }</pre>
+<p>The origin refusal names the sheet, the line, both values and the receipt to add, so the AGENTS.md sentence is exact for it. The pin refused in the same run, as it should: a rule edit is a sheet movement.</p>
+
+<h3>4. version anchor, tripped by a pin that names no finding</h3>
+<pre>  version-tags: REFUSED - 1 failure this change adds or leaves, against origin/main at f15d3ef19d
+    a pin this change adds names no finding at HEAD - a pin must describe something the gate reports
+      fix: git tag -a v9.9.8 0000000000 -m "v9.9.8" &amp;&amp; git push origin v9.9.8</pre>
+<p>This is the gate that makes the AGENTS.md sentence too coarse: the refusal names a version, the pin that was wrong, and a command, not a file and a line. That is why the sentence wanted rewording rather than the gate.</p>
+
+<h3>The sentence every one of those four runs ended with</h3>
+<pre>test:changed - the landing gates refused above. A rule edit needs an ACCEPTED_EDITS receipt in tools/verify-css-split.mjs; a sheet that moved since the pin was written needs the pin re-measured with `node tools/verify-css-split.mjs --pin` and committed beside the sheets; a path a reader cannot open needs an entry in tools/absolute-paths.allow; and a version anchor needs its tag, or a class: allowed pin with a written reason in tools/version-tags-pins.json, in the commit that makes the change - a pin of class: repair is a failure, not a pass. No test file was run.</pre>
+<p>One paragraph, four remedies, in the order the four summaries print. It is the sentence a worker sees last, so each gate's fix is reachable from it without scrolling back.</p>
+
+<h2>AGENTS.md: what was needed and what happened</h2>
+<p>The write was attempted once, with the row's sentence, and the protected agent-instruction gate answered:</p>
+<pre>BLOCKED: write to protected agent-instruction file(s) (AGENTS.md) approval prompt timed out without a user response.
+Silence is not consent. The user has NOT consented to this write. Do NOT retry it or attempt the same edit via another path.</pre>
+<p>The file is untouched (<code>git status</code> names only <code>tools/test-changed.mjs</code> and this page). The approval that was needed is the agent-instruction write approval for <code>AGENTS.md</code>, the same one row 1501's worker lost to a timeout.
+The edit, ready for whoever can approve it, replaces <code>AGENTS.md:59-60</code>:</p>
+<pre>Every refusal names what it refuses and the record to add: the file and the line for a path or a rule edit, the version, its tag and the pin or command for the anchor gate. The fix belongs in the commit that makes the change, not the next one.</pre>
+<div class="stop">The AGENTS.md half of row 1503 is OPEN. Nothing in this tree claims it landed: the doc still reads "the file, the line and the record to add" at line 59.</div>
+
+<h2>What was run</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node tools/landing-gates.mjs</code> (before and after the edit)</td><td><span class="ok">PASS</span> - 3,838 rules in 21 sheets, 125 accepted edits, 6 failures at HEAD against 6 at origin/main, none new.</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td><span class="ok">exit 0</span> - 8 test files (the tests that name <code>tools/test-changed.mjs</code>), 109 tests, 109 pass, 0 fail, 292.9 s.</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">PASS</span> - 178 checks, 0 failed.</td></tr>
+  <tr><td>the four trips above</td><td>Each gate printed its own refusal block and the shared remedy paragraph; every trip was reverted and the gate re-read green before the next.</td></tr>
+</table>
+
+<h2>Files</h2>
+<ul>
+  <li><code>tools/test-changed.mjs:193-214</code> - the comment above the gate call and the refusal after it. Sentences only.</li>
+  <li><code>docs/reports/gate-sentences-2026-12-24.html</code> - this page.</li>
+  <li><code>AGENTS.md</code> - untouched; the sentence and the approval are above.</li>
+</ul>
+</main>
+</body>
+</html>
