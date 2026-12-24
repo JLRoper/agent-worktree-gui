@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W13 the click, re-measured: 3.43.156 against the W1 baseline at 3.41.2</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>W13: the click, re-measured. 3.43.156 against the W1 baseline at 3.41.2</h1>
+<p class="sub">The W1 instrument, <code>tools/measure-main-loop.mjs</code>, run unchanged against today's build on a sandbox panel, and set line for line against the 2026-12-21 baseline it produced.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.156</strong>, commit <code>ca9012b2</code>, measured 2026-12-24 between 15:44 and 15:54 UTC on a sandbox panel at 127.0.0.1:7391. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><div class="k">cold click, row expand</div><div class="v">9.7 ms</div><div class="d">was 157.0 ms at 3.41.2</div></div>
+  <div class="card"><div class="k">warm click, row expand</div><div class="v">11.0 ms</div><div class="d">was 86.5 ms at 3.41.2</div></div>
+  <div class="card"><div class="k">steady-state frame</div><div class="v">2.36 MB</div><div class="d">the /api/board body; was 3.38 MB</div></div>
+  <div class="card"><div class="k">build, phase log median</div><div class="v">297.0 ms</div><div class="d">was 889.0 ms (see 4 for the shape)</div></div>
+</div>
+
+<h2>1. Which instrument this is, and that it is W1's</h2>
+<p>W1's measurement is <code>docs/reports/measure-main-loop-3.41.2.html</code>, landed 2026-12-21 by row 1341 (<code>77f03546</code>, <code>97d55a40</code>) and re-labelled at its measured viewport by row 1370 (<code>0ada99f1</code>). Its numbers come from <code>tools/measure-main-loop.mjs</code>, whose own header names the click method at <code>tools/measure-main-loop.mjs:20</code>: "click-to-paint per interaction from a CDP trace: the renderer's EventDispatch for the input, then the first Paint after it". The click arm is <code>tools/measure-main-loop.mjs:685-747</code>; <code>--click-rounds</code> defaults to 3 (<code>tools/measure-main-loop.mjs:53</code>), so round 1 is the first press after a fresh page load and rounds 2 and 3 are the same press warm.</p>
+<p>Today's arm ran that file, unchanged, from this tree. The only flag is <code>--viewport 1440x900</code>, which the instrument itself documents as the way to reproduce the baseline (<code>tools/measure-main-loop.mjs:38-41</code>): the 3.41.2 page really had 900 px of viewport while its JSON declared 1000. This run opened at 1440x900 and the page reported 1440x900 (<code>viewport.agrees: true</code>), so the two arms are the same size.</p>
+<p>Three other instruments were W1's own and were run unchanged for the numbers below: <code>tools/measure-frame-diff.mjs</code> (the frame's bytes and its changing leaf share), and the panel's own phase log via <code>GET /api/diagnostics</code> for the build, which is exactly where the 3.41.2 report's construction figures came from. No new harness was written for this row, and no product file was changed.</p>
+
+<h2>2. Cold and warm click latency, both arms</h2>
+<p>"Cold" is round 1 of the row-expand arm: the first press on a freshly loaded page. "Warm" is rounds 2 and 3 of the same arm. The interaction is one click on a worktree row's name cell that opens the row's detail (<code>tools/measure-main-loop.mjs:690-722</code>), timed from the renderer's EventDispatch to the first Paint after it.</p>
+<table>
+<tr><th>arm</th><th>build</th><th class="n">cold, n</th><th class="mono">cold readings (ms)</th><th class="n">cold median</th><th class="n">cold min / max</th><th class="n">spread</th></tr>
+<tr><td>baseline</td><td>3.41.2 <span class="muted">(2f41efc6)</span></td><td class="n">1</td><td class="mono">157.0</td><td class="n">157.0</td><td class="n">157.0 / 157.0</td><td class="n">n/a</td></tr>
+<tr><td>today</td><td>3.43.156 <span class="muted">(ca9012b2)</span></td><td class="n">2</td><td class="mono">9.3, 10.0</td><td class="n">9.7</td><td class="n">9.3 / 10.0</td><td class="n">0.7</td></tr>
+</table>
+<p class="muted">The baseline's cold arm is a single reading: W1 recorded one round 1, so it has no spread to quote. This row's cold arm is one round 1 per run, two runs, so its spread is real but thin. A single cold number with no spread is not a measurement, and the baseline does not have one.</p>
+<table>
+<tr><th>arm</th><th>build</th><th class="n">warm, n</th><th class="mono">warm readings (ms)</th><th class="n">warm median</th><th class="n">warm min / max</th><th class="n">spread</th></tr>
+<tr><td>baseline</td><td>3.41.2</td><td class="n">2</td><td class="mono">80.2, 92.8</td><td class="n">86.5</td><td class="n">80.2 / 92.8</td><td class="n">12.6</td></tr>
+<tr><td>today</td><td>3.43.156</td><td class="n">4</td><td class="mono">8.2, 9.0, 13.0, 15.1</td><td class="n">11.0</td><td class="n">8.2 / 15.1</td><td class="n">6.9</td></tr>
+</table>
+<p>Cold: <strong>16.3x faster</strong> (157.0 to 9.7 ms). Warm: <strong>7.9x faster</strong> (86.5 to 11.0 ms). Both medians are far inside one display frame (16.7 ms at 60 Hz), which neither was at 3.41.2.</p>
+<table>
+<tr><th>same arm, supporting interactions (ms)</th><th class="n">baseline n</th><th class="mono">baseline</th><th class="n">today n</th><th class="mono">today</th></tr>
+<tr><td>tab switch (Queue / Chat / back)</td><td class="n">4</td><td class="mono">117.6, 45.7, 69.7, 54.1</td><td class="n">8</td><td class="mono">23.5, 24.6, 50.7, 84.2, 23.5, 12.5, 47.6, 48.8</td></tr>
+<tr><td>scroll, click-to-paint (null = no renderer paint, a compositor scroll)</td><td class="n">3</td><td class="mono">2.2, 35.0, 512.7</td><td class="n">6</td><td class="mono">5.7, null, null, 22.3, null, null</td></tr>
+<tr><td>queue edit, form open then save</td><td class="n">2</td><td class="mono">31.3, 28.1</td><td class="n">4</td><td class="mono">10.4, 10.5, 12.4, 8.3</td></tr>
+</table>
+<p class="muted">The two tab-switch arms are not the same set of presses in the same order in every run, so read them as a range, not a pair. The scroll's baseline long tasks (51 to 334 ms, one 920 ms frame gap) are gone: today's six scroll rounds carry no long task at all and every frame gap is 20 to 42 ms.</p>
+
+<h2>3. Steady-state frame size, both arms</h2>
+<table>
+<tr><th>reading</th><th class="n">3.41.2</th><th class="n">3.43.156</th><th>source</th></tr>
+<tr><td>board frame served by <code>/api/state</code></td><td class="n">4,476,903 B</td><td class="n">3,369,209 B</td><td class="mono">3,366,657 / 3,369,209 / 3,369,209 / 3,369,209 / 3,369,209 on four reads</td></tr>
+<tr><td>the board part alone (<code>/api/board</code>)</td><td class="n">3,375,387 B</td><td class="n">2,363,592 B</td><td>one read each</td></tr>
+<tr><td>rows in state / projects in state</td><td class="n">770 / 131</td><td class="n">377 / 382 / 134</td><td>the instrument's own census</td></tr>
+<tr><td>board bytes per row</td><td class="n">4,384 B</td><td class="n">6,228 B</td><td>derived, board part divided by rows</td></tr>
+<tr><td>leaf values changed between two frames 6 s apart</td><td class="n">3,046</td><td class="n">2,505</td><td>102,570 to 104,380 leaves in today's frame</td></tr>
+<tr><td>the changing part, as a share of the frame</td><td class="n">1.3%</td><td class="n">1.3%</td><td>48,186 B of 3,653,114 B identical</td></tr>
+<tr><td>bytes the page's own EventSource saw in a quiet window</td><td class="n">one full board frame, 4,255,586 B in 15 s</td><td class="n">52 row frames, 2,242 to 16,086 B</td><td>W1: <code>stream15s</code>; today: the idle windows' frames</td></tr>
+</table>
+<div class="verdict">
+<strong>This arm is content-limited and must not be read as a win.</strong> Today's sandbox board held 377 to 382 rows against 770 in the baseline, because the sandbox's own discovery pass had not finished filling the fleet when the run started (see section 8). Fewer rows is a smaller frame for a reason that has nothing to do with a wave, and board bytes per row went <em>up</em> (4,384 to 6,228 B). What this arm does evidence is the wire: a quiet 8 s window today carries only row-sized frames of 2,242 to 16,086 B, where the baseline's 15 s window carried one 4.26 MB full board frame.
+</div>
+
+<h2>4. Build time, both arms</h2>
+<p>The build has three honest readings and they are not the same quantity, so all three are given with the shape of each sample.</p>
+<table>
+<tr><th>reading</th><th class="n">3.41.2</th><th class="n">3.43.156</th><th>shape</th></tr>
+<tr><td>the first read of the frame, after boot</td><td class="n">1292.5 ms</td><td class="n">820.0 ms</td><td>one read each; today's answered 3,366,657 B</td></tr>
+<tr><td>a warm read of the same frame</td><td class="n">68.2 ms</td><td class="n">49.0, 50.9, 78.2, 322.1 ms</td><td>today: four reads, median 78.2 ms</td></tr>
+<tr><td>snapshot construction, panel phase log</td><td class="n">median 889, max 1657</td><td class="n">median 297.0, max 494.0</td><td>W1: n=52 in the ring. Today: n=14, and the ring logs only phases at or above 250 ms</td></tr>
+<tr><td>serialisation, panel phase log</td><td class="n">n=7, median 846, max 1073</td><td class="n">no sample in the ring</td><td>nothing serialised a frame above the 250 ms threshold in this run</td></tr>
+<tr><td>boot, navigation to the first project section</td><td class="n">2325 ms (section at 2172)</td><td class="n">3436 / 5007 ms (section at 2962 / 4872)</td><td>not like for like: today's sandbox discovery walked 134 projects</td></tr>
+</table>
+<p>The phase log comparison is between the slow tail of each arm, not two medians of the same population: the baseline's ring kept 52 samples with a median of 889 ms, and today's threshold log kept 14 samples, all at or above 250 ms, with a median of 297.0 ms and a maximum of 494.0 ms against the baseline's 1657 ms. Read that as "the slowest builds are 3.4x shorter", not as "the median build fell by a factor of 3.0".</p>
+
+<h2>5. The board was not empty, and the readings say so</h2>
+<p>The panel's own job store (<code>GET /api/jobs</code>, the live panel at 127.0.0.1:7331) was read before the arm and then every three seconds through it, 77 samples between 15:48:11 and 15:53:56 UTC.</p>
+<ul>
+  <li>Before the arm: 112 jobs in the store, <strong>2 running</strong>: this row's own run (<code>647d00fb</code>) and one worker run (<code>d2c68bfa</code>) that started at 15:44.</li>
+  <li>During the arm: <strong>2 running in every one of the 77 samples</strong>, the same two ids. No third run appeared and none of the two finished.</li>
+  <li>So the board was not worker-free: one other run was live throughout. The sandbox panel the numbers were taken on is a separate process with its own store and its own port, so that run's traffic never entered the measured panel; what it shares is the machine, and W1's baseline had three sibling trees running turns on the same machine for the same reason.</li>
+  <li>Inside the measured panel, the instrument's own scan counter was non-zero during the click rounds: <code>inFlight</code> 1 to 8 across the tab-switch rows (<code>tools/measure-main-loop.mjs:82-92</code>). That is the sandbox finishing its discovery walk, not a worker, and it is recorded on every click row in the raw JSON.</li>
+</ul>
+
+<h2>6. What the numbers evidence, wave by wave</h2>
+<p>Fifteen waves. This report closes W13 and nothing else. A number that improved cannot stand in for a wave nobody did.</p>
+<table>
+<tr><th>wave</th><th>evidenced here?</th><th>what the reading actually says</th></tr>
+<tr><td><strong>W1</strong> measure what a click actually costs</td><td>yes, as the yardstick</td><td>Its instrument is the one run here; the baseline figures are its own. W1 needed the instrument, not this report.</td></tr>
+<tr><td><strong>W2</strong> draw only what is visible</td><td>yes</td><td>One project open drew 9 / 7 rows in the DOM for a 377 / 382-row board; the baseline drew 92 rows for one open project. Nodes at boot: 19261 / 18685 today against 20173 then.</td></tr>
+<tr><td><strong>W3</strong> send only what changed</td><td>yes, strongly</td><td>A quiet window carries row frames of 2,242 to 16,086 B and no full board frame; the baseline's window carried one 4,255,586 B board frame. Only 1.3% of the frame's bytes change between two frames 6 s apart.</td></tr>
+<tr><td><strong>W4</strong> let the main thread rest</td><td>partly</td><td>All four idle windows carry zero long tasks and frame gaps of 20 to 24 ms. The baseline's idle section recorded a 116 ms row listener and 507-node churn. The panel's own loop-lag maxima were not compared, so this is one side of the question.</td></tr>
+<tr><td><strong>W5</strong> build off the request path</td><td>no</td><td>Nothing here polls a cheap route while a frame builds, so the claim that a build no longer holds the loop is unproven by this run. The baseline's concurrent-poll arm (65 samples, p50 3.3 ms, worst 1,158.9 ms) has no counterpart today.</td></tr>
+<tr><td><strong>W6</strong> build the frame per project, patch the apply</td><td>no</td><td>The apply rounds exist (applySnapshot 21.6, 21.7, 10.2, 10.4, 219.6, 219.6, 8.6, 8.6 ms) but there is no baseline apply arm to set them against, and a per-project build is a server shape this instrument does not read.</td></tr>
+<tr><td><strong>W7</strong> small wins: the boot gate, the returning tab's payload</td><td>no</td><td>Boot was 3436 and 5007 ms today against 2325 ms then, on a sandbox that walked 134 projects against 131. A slower boot is not evidence for the boot gate either way.</td></tr>
+<tr><td><strong>W8</strong> the follow-ups: band read, served-frame rule, tag</td><td>no</td><td>None of those three is a click, a frame size or a build time, and this instrument reads none of them.</td></tr>
+<tr><td><strong>W9</strong> the layout-bound path</td><td>yes, for the row expand</td><td>Layout inside the click fell from 11.1 / 12.1 / 66.0 ms to 2.2 / 2.4 / 2.9 / 4.7 ms, and the task that contains the click from 94 to 11 ms at its median. That is the read side of the layout path, on this one interaction.</td></tr>
+<tr><td><strong>W10</strong> the row builder's warm path</td><td>no</td><td>This instrument expands an existing row; it does not draw a new row, so the row builder's warm path is not in these numbers.</td></tr>
+<tr><td><strong>W11</strong> the landing gate, one number one owner</td><td>no</td><td>A gate is a harness claim, not a latency; nothing here touches it.</td></tr>
+<tr><td><strong>W12</strong> the scroll window holds its nodes</td><td>partly</td><td>Six scroll rounds today carry no long task and frame gaps of 20 to 42 ms, where the baseline recorded long tasks of 51 to 334 ms and one 920 ms gap. A scroll that no longer removes and re-inserts rows is consistent with this, but the node identity of the pool was not counted.</td></tr>
+<tr><td><strong>W13</strong> the click, re-measured</td><td><strong>this report</strong></td><td>Cold 157.0 to 9.7 ms, warm 86.5 to 11.0 ms, same instrument, same viewport, same interaction.</td></tr>
+<tr><td><strong>W14</strong> the turnover bar says it once</td><td>no</td><td>No reading of the turnover bar is taken here.</td></tr>
+<tr><td><strong>W15</strong> the wave strip becomes one ribbon</td><td>no</td><td>No reading of the wave strip is taken here.</td></tr>
+</table>
+<p>Two of the fifteen are still unproven by anything this run measured, and they are the ones a reader might assume from the frame numbers: <strong>W5</strong> has no quiet-loop proof today, and <strong>W6</strong> has no apply comparison. W10 is unproven too, and it is the one the frame size would most tempt a reader to credit.</p>
+
+<h2>7. Method, and what these numbers do not say</h2>
+<ul>
+  <li><strong>Sandbox, not the reader's board.</strong> A second panel process from this tree's <code>server.js</code> on port 7391, with <code>PANEL_CONFIG</code> naming its own config, its own data directory copied from the live store, its own cache and scratch directories, <code>spawnEnabled: false</code>, the matrix bridge off, and scans frozen after boot. The instrument's one write is its Add task form; it wrote into the copy.</li>
+  <li><strong>Viewport.</strong> 1440x900 in both arms, applied and met today (<code>page.viewportSize()</code> and <code>window.innerWidth/innerHeight</code> both 1440x900).</li>
+  <li><strong>Compositor.</strong> Click to paint is the renderer's first Paint. The display frame on the compositor thread would add one refresh interval and is not claimed.</li>
+  <li><strong>Board content.</strong> Today's board held 377 to 382 rows and 134 projects; the baseline's held 770 rows and 131 projects. The clicks are set against a DOM of 19261 / 18685 nodes against 20173, so the two boards were within 7 percent of each other in the DOM the click walks, but the frame-size arm is content-limited as section 3 says.</li>
+  <li><strong>Board activity.</strong> One other run was live throughout (section 5); the measured panel was a separate process on its own port.</li>
+  <li><strong>Raw evidence.</strong> <code>click-remeasured-3.43.156-framediff.json</code> holds the two frames and every changed leaf path. The two full run JSONs are not committed: the CDP trace rows inside them carry machine folders, which this repo refuses to land in a push, and every figure above is read out of them by the generator that wrote this page.</li>
+</ul>
+
+<h2>8. Why today's board was smaller, said plainly</h2>
+<p>The sandbox re-discovers the fleet at boot. On the current build that discovery walks 134 projects and fills each project's rows on its own pass, and the tier gate only reads rows for projects inside <code>tierDays</code>. In the time this row had, the sandbox reached 377 to 382 rows of the live board's 625. The clicks were taken once the board had settled and the scan queue was draining, and both runs saw the same census to within five rows, so the two runs are comparable to each other. They are not a full-board arm, and the honest way to read a full-board arm is to re-run this same instrument when the sandbox has finished filling, which is a new report with a new build number.</p>
+
+<h2>9. Reproduce</h2>
+<pre># a sandbox panel with its own store, its own port, spawns off, scans frozen after boot
+PANEL_CONFIG=&lt;scratch&gt;/panel.json node server.js
+# W1's instrument, unchanged, at the size the baseline had
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7391 --viewport 1440x900 --out run1.json
+node tools/measure-frame-diff.mjs --base http://127.0.0.1:7391 --gap 6000 --out framediff.json
+# the build, from the panel's own phase log
+curl -s http://127.0.0.1:7391/api/diagnostics</pre>
+
+<footer>
+Measured on agent-worktree-gui 3.43.156 at commit ca9012b2, 2026-12-24, on 127.0.0.1:7391 (sandbox, own data directory copied from the live store). Baseline read from docs/reports/measure-main-loop-3.41.2.json, measured at 3.41.2 commit 2f41efc6 on 2026-12-21. Harness under tools/, none of it loaded by the panel. No product file was changed by this measurement and no suite was run.
+</footer>
+</main>
+</body>
+</html>
