@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.151 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.152 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1406 releases from v0.1.0 (2026-10-20) to v3.43.151 (2026-12-24), 3963 commits listed between the tags. The landing's own version bump
+1407 releases from v0.1.0 (2026-10-20) to v3.43.152 (2026-12-24), 3965 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.152 — 2026-12-24 · 2 commits
+
+[`edb6b42`](https://github.com/JLRoper/agent-worktree-gui/commit/edb6b42824255713036e1958a01b5085fa096f5b) · [compare v3.43.151...v3.43.152](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.151...v3.43.152)
+
+### Fixed
+
+- fix(test): repoint the pipeline-modal pin at the file that carries the mode (row 1522) ([`57d11b6`](https://github.com/JLRoper/agent-worktree-gui/commit/57d11b6c5a109c73090655d68ad5d6eab37b6aa3))
+
+### Docs & tests
+
+- docs: render the changelog - 1406 releases ([`0463aec`](https://github.com/JLRoper/agent-worktree-gui/commit/0463aec0d9cd34460854ba3622e63d24d208edf2))
 
 ## v3.43.151 — 2026-12-24 · 2 commits
 
