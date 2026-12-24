@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The promotion read no row: a one second claim held the reader's own open</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The promotion read no row: a one second claim held the reader's own open</h1>
+<p class="sub">A red test on main, the measurement that says it is not a flake, and the side that was wrong.</p>
+<p class="frozen">Frozen at <code>origin/main</code> <code>778050cf</code> (version <strong>3.43.170</strong>), plus this change. The red arm is that commit's own tree, run by <code>node --test test/discovery-tiers.test.js</code>; the green arm is the same file with <code>lib/scheduler-passes.js</code> patched. A later main is a new report.</p>
+
+<h2>1. What was found, in one paragraph</h2>
+<p>The row says the test at <code>test/discovery-tiers.test.js:157</code> is red on main, and it is: <code>assert.equal(scanned.length, before + 1, "its rows were read")</code> (<code>test/discovery-tiers.test.js:162</code>) answers <span class="loss">1 !== 2</span>. The cause is the claim guard added for KEY-741984: <code>fullPassProject</code> asks <code>claimedThisSecond</code> before every row it is about to read (<code>lib/scheduler-passes.js:465</code>) and leaves a row whose <code>lastFast</code> stamp is under one second old to "the read already on its way" (<code>PASS_CLAIM_SECOND_MS = 1000</code>, <code>lib/scheduler-passes.js:38</code>). But <code>lastFast</code> is written by every reader, not only by the due clock: by the pass itself after each row it reads (<code>lib/scheduler-passes.js:478</code>) and by <code>promoteNow</code> for every row of the repo it just promoted (<code>lib/scheduler-lifecycle.js:683</code>). So a promotion that follows another read of the same repo inside one second does not defer to a read in flight, it finds a read that has already LANDED and cancels its own. On the old tier that cancellation is final: <code>enqueueDue</code> refuses an old repo's rows outright (<code>lib/scheduler-lifecycle.js:756</code>) and <code>promoteNow</code> parks them again when the probe still reads old (<code>lib/scheduler-lifecycle.js:686</code>), so no later pass re-reads them before the next promotion. The reader's open therefore reported a promotion and read nothing.</p>
+
+<h2>2. First question: is it a flake?</h2>
+<p>No. The count did not move in any ordered run.</p>
+<table>
+  <tr><th>run</th><th>shape</th><th>answer</th><th>the target assertion</th></tr>
+  <tr><td>1 to 3</td><td class="mono">node --test test/discovery-tiers.test.js</td><td class="loss">fail 3 of 3</td><td class="mono">its rows were read: 1 !== 2 at :162, every run</td></tr>
+  <tr><td>reversed</td><td>the file's 11 top level <code>test()</code> blocks emitted in reverse order, imports rewritten to absolute paths, run from the same tree</td><td class="loss">5 pass, 6 fail</td><td class="mono">tierPromotions 1 !== 2 (reversed line 325), a SETUP assertion, never the row count</td></tr>
+</table>
+<p>The reversed run says something useful and something limited. Useful: the file is order dependent by construction, because <code>scanned</code>, <code>store</code> and <code>scheduler</code> are module level singletons and every later case is a delta over what the earlier cases did. Reversing the registration order means the promotions the target case expects never happened, so it fails at <code>scheduler.stats.tierPromotions</code> before it reaches the row count. Limited: that run cannot answer the row count either way, so it is reported for what it is rather than counted as evidence of stability. What does answer the flake question is the ordered arm, three times, always 1 !== 2 at the same line with the same message.</p>
+<p>One further measurement separates "flaky" from "clock windowed": inserting <code>await new Promise((r) =&gt; setTimeout(r, 1200))</code> immediately before <code>openProject</code> in a scratch copy of the same file makes all 11 tests pass, with no code change. A failure that turns green purely by waiting out one second is not a race, it is a boundary being used as a gate.</p>
+
+<h2>3. The measurement that names the cause</h2>
+<p>Instrumented on a scratch copy of the test (imports made absolute, one <code>console.error</code> added at the skip site in <code>lib/scheduler-passes.js</code>, then the file restored byte for byte from a copy):</p>
+<pre>DIAGSKIP old-repo pos/old-repo undefined             1798150490278 true   &lt;- first promotion: no claim, it reads
+DIAGSKIP old-repo pos/old-repo 1798150490279 1798150490937 true   &lt;- the click: claim 658 ms old, skipped
+DIAG stats: tierPromotions 2, rowScans 1, passHeld 1</pre>
+<p>Read it as three facts. The first promotion (the stat gate's, from the case above) had no claim on the pair and read the row, which is why <code>rowScans</code> is 1. The promotion the reader's open triggers sees a claim 658 ms old, writes it off as "a read is on its way", and adds one to <code>passHeld</code> instead of to <code>rowScans</code>. And <code>promoteNow</code> then stamps every row of the repo with <code>Date.now()</code> (<code>lib/scheduler-lifecycle.js:683</code>), so the promotion's own report line says it re-read the rows it never touched.</p>
+
+<h2>4. Which side was wrong: the code, not the test</h2>
+<p>The test encodes a promise the code still states in its own words, in two places, and the guard is what broke it. The reasoning, in the order that decided it:</p>
+<ol>
+  <li><strong>The promise is the module's.</strong> <code>promoteProject</code> is documented as "the full discovery probe ... and then today's full treatment for its rows" (<code>lib/scheduler-lifecycle.js:636-638</code>), and <code>openProject</code> as "an old repo is probed and read once, so the rows under the section the reader just opened are current" (<code>lib/scheduler-lifecycle.js:698-700</code>). The test asserts exactly that sentence.</li>
+  <li><strong>The guard was written for a different claim.</strong> <code>claimedThisSecond</code>'s own comment describes the due clock's claim, written "in the same breath as it puts the row on the queue" (<code>lib/scheduler-passes.js:112-122</code>), and <code>docs/reports/scan-pass-overlap-2026-12-24.html</code> measures the waste as one duplicate per pair per pass across a fleet pass. Neither names a promotion, and neither can be true of a stamp written after a read finished.</li>
+  <li><strong>There is no second reader behind a promotion.</strong> The skip is safe only where someone else will read the row. On the old tier nobody will: <code>enqueueDue</code> returns before it looks at rows (<code>lib/scheduler-lifecycle.js:756</code>), and <code>promoteNow</code> re-parks the rows when the probe still answers old (<code>lib/scheduler-lifecycle.js:686</code>). The skip does not defer the read, it cancels it, which is the opposite of what the guard's comment claims ("the next pass will read it again", <code>lib/scheduler-passes.js:454</code>).</li>
+  <li><strong>The depth is not the same.</strong> A due clock read is a fast read; a pass reads at full depth (<code>lib/scheduler-passes.js:404</code>), and full depth is what re-derives verdict and cherry classification. Deferring a full read to a fast read that landed 600 ms earlier hands the reader the weaker answer.</li>
+  <li><strong>The cost of the fix is bounded.</strong> Promotions are serialized on one chain and capped (<code>promoteProject</code>, <code>lib/scheduler-lifecycle.js:646-665</code>), and arrive on a click or on a stat movement, never once per repo per pass. The waste the guard removed was fleet wide and per pass; the exemption can cost one duplicate read of one repo's rows, once.</li>
+</ol>
+<div class="verdict">
+  <strong>Verdict: the code dropped a read it once did.</strong> The fix is one condition, at the place the guard is asked, and it does not touch the guard's own rule, the tier book, or the due clock.
+</div>
+<p class="mono">lib/scheduler-passes.js:465<br>if (!promote &amp;&amp; this.claimedThisSecond(project.name, r.path)) {</p>
+<p><code>promote</code> is <code>fullPassProject</code>'s own parameter (<code>lib/scheduler-passes.js:194</code>), and <code>promote: true</code> is passed from exactly one caller, <code>promoteNow</code> (<code>lib/scheduler-lifecycle.js:681</code>). Every other pass keeps the guard exactly as KEY-741984 wrote it: the boot pass, the tick's pass, the refresh pass, and the single-project pass.</p>
+
+<h2>5. The test that was added, and why that shape</h2>
+<p>The other half of the promise had no case of its own: the old side asserted that a promotion DID read, but nothing asserted that a recent project costs nothing, which is the sentence the test's own name carries ("a recent one costs nothing"). The new case, at <code>test/discovery-tiers.test.js:173</code>, opens <code>new-repo</code> and asserts four things: the open is answered, it is not a promotion, the read count does not move, and <code>stats.tierPromotions</code> does not move. It is a delta over the counts before it, like every case in this file, so it holds whatever order the file is read in as long as the setup cases ran.</p>
+<p>No count was loosened. The red assertion at <code>:162</code> still says <code>before + 1</code>, and the assertion above it still says <code>tierPromotions === 2</code>.</p>
+
+<h2>6. The evidence after the change</h2>
+<div class="cards">
+  <div class="card"><div class="k">test file, 3 runs</div><div class="v win">12 / 12</div><div class="d">pass, three times in a row</div></div>
+  <div class="card"><div class="k">A/B, same test file</div><div class="v win">1 fail to 0</div><div class="d">old lib 11 pass 1 fail, new lib 12 pass</div></div>
+  <div class="card"><div class="k">npm run test:changed</div><div class="v win">40 / 40</div><div class="d">6 files, 12.3 s</div></div>
+  <div class="card"><div class="k">verify:row-chips</div><div class="v win">178 / 0</div><div class="d">checks, failed</div></div>
+</div>
+<table>
+  <tr><th>arm</th><th>command</th><th>answer</th></tr>
+  <tr><td>red, on main</td><td class="mono">node --test test/discovery-tiers.test.js</td><td class="loss">11 pass, 1 fail, "its rows were read" 1 !== 2, 3 of 3 runs</td></tr>
+  <tr><td>A/B, new test file on the OLD lib</td><td class="mono">git show HEAD:lib/scheduler-passes.js &gt; lib/scheduler-passes.js</td><td class="loss">11 pass, 1 fail, the same assertion</td></tr>
+  <tr><td>green, fixed lib</td><td class="mono">node --test test/discovery-tiers.test.js</td><td class="win">12 pass, 0 fail, 3 of 3 runs</td></tr>
+  <tr><td>the gate the project records</td><td class="mono">npm run test:changed</td><td class="win">6 files, 40 tests, 40 pass, exit 0</td></tr>
+  <tr><td>the project's verify gate</td><td class="mono">npm run verify:row-chips</td><td class="win">178 checks, 0 failed</td></tr>
+</table>
+<p>The A/B row is the one that pins cause to fix: the SAME new test file fails on the old <code>lib/scheduler-passes.js</code> with the same assertion, and passes on the patched one. Nothing else in the tree changed between those two runs.</p>
+
+<h2>7. What this does not claim</h2>
+<ul>
+  <li><strong>No fleet measurement.</strong> The waste this fix can reintroduce is stated as a bound, not measured: one duplicate read of one repo's rows per promotion, on a click or a stat movement. Measuring it would mean driving the live fleet through a promotion with a click instrument, and the click instrument is another lane's file.</li>
+  <li><strong>The reversed order run is not a green arm.</strong> It fails 6 of 11 for setup reasons, as section 2 says. It is reported because the brief asked for it, and because the shape of its failure (a setup assertion, not the row count) is itself evidence the file cannot be reordered independently.</li>
+  <li><strong>The other 5 test files were read as part of <code>test:changed</code>, not one by one.</strong> <code>test/scan-pass-overlap.test.js</code> is the KEY-741984 case and it is green with the exemption in place: it exercises the due clock's claim, which the exemption does not touch, and its own comment at <code>test/scan-queue.test.js:305-312</code> counts a row read by EITHER reader, which stays true.</li>
+  <li><strong>A cleaner separation is still open.</strong> The real defect is that <code>lastFast</code> is one book for two facts, "a read is in flight" and "a read landed". Telling them apart needs a second mark on the pair, which is a larger change than this row's lane. The exemption is the narrow half of that, and the comment at the call site says so.</li>
+</ul>
+
+<footer>
+  Row: the tier and project modules, this test file, this report. Files touched: <code>lib/scheduler-passes.js</code>, <code>test/discovery-tiers.test.js</code>, this page, <code>package.json</code> (version), <code>CHANGELOG.md</code> (rendered).
+</footer>
+</main>
+</body>
+</html>
