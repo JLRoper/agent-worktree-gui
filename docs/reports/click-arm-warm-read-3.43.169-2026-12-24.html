@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The click arm's 625-row board: the read rate, the curve, and why a warm re-boot is not a warm board</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --warn:#8a5a00; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .owed { color: var(--warn); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--warn); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The click arm's 625-row board: the read rate, the curve, and why a warm re-boot is not a warm board</h1>
+<p class="sub">The arm is <code>tools/measure-main-loop.mjs --only clicks</code> and the tool that drives it is <code>tools/verify-click-arm.mjs --full-board</code>. This page reports what the 3.43.169 attempt measured on a 625-row board, and says plainly that <strong>no arm run happened</strong>: the board was still reading when the run's budget ended, for the third time in this row.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.169</strong>, measured on the tree of commit <code>9cfec42a</code> plus the verify tool's change in <code>de77f72e</code>; the report is the only file added above that change. Measured 2026-12-24 between 21:05 and 22:03 UTC on this host. A later main is a new report, never an edit to this one.</p>
+
+<div class="verdict">
+<strong>Read this first.</strong> The board did not finish reading inside one run: <strong>520 of 625 rows at 51 minutes 3 seconds</strong>, with one scan in flight and six queued at the last mark, and the run was stopped there by its budget. <strong>No arm run was taken, so all three numbers the row owes are still unproven on 625 rows</strong>: the second run's wall clock (section 1, item a), the full-board quiet versus busy split (item b), and the 625-row folder-collapsed and every-section-open clicks (item c). What this attempt does carry is the read's own price and curve (section 3) and the mechanism that makes a re-booted fixture useless as a warm board (section 5), which is the reason the persistent warm sandbox has to be a live panel and not a directory.
+</div>
+
+<h2>1. The three owed numbers, and where they stand</h2>
+<table>
+<tr><th>Owed</th><th>Standing after this attempt</th></tr>
+<tr><td><strong>(a) the second arm run's wall clock</strong>, on the 625-row board, the number that says whether this arm can be re-taken tomorrow</td><td class="owed">UNPROVEN. The cost mode arms the same live panel twice, but it does not arm a board that is still being read, and this run never reached the first arm. No wall clock exists for a full-board run in this landing.</td></tr>
+<tr><td><strong>(b) the full-board quiet versus busy split</strong>, using <code>comparable.ms</code> that <code>clickSummary</code> names</td><td class="owed">UNPROVEN. The split is measured per sample and the instrument names <code>comparable</code> correctly (proved on 12 rows, section 6), but a full board would have to be read first to take it: a board with a scan queue applying is busy by the instrument's own rule and could not be published as the quiet reading.</td></tr>
+<tr><td><strong>(c) the 625-row folder-collapsed click and the 625-row every-section-open click</strong></td><td class="owed">UNPROVEN. Both are proved on the 12-row sandbox only. The tool now takes the folder-collapsed shape as a third full-board run (<code>tools/verify-click-arm.mjs:485</code>), which is the code that would produce it, and no board existed to run it against.</td></tr>
+</table>
+
+<h2>2. What this attempt did measure</h2>
+<p>The fixture is the one the earlier arms used: 25 throwaway repositories of 25 rows each (a checkout plus 24 linked worktrees), commits frozen 20 days back, seeded with <code>tierSeed: "recent"</code> so no row is parked on the old tier's stat gate. The build took <strong>227 s</strong> in this run, against 207 s in the 3.43.168 attempt: the same fixture, the same shape, 20 s slower on this host's load.</p>
+<p>The sandbox was booted once on that fixture at <strong>21:12:19 UTC</strong> and the read was then polled every five seconds, never restarted. The host's own panel job store was sampled around the read: <strong>128 jobs with 1 live run</strong> when this row's turn started (that one was this run), <strong>137 jobs with 3 live</strong> while the board was reading, and <strong>143 jobs with 1 live</strong> when the run was stopped. Two other assistant turns came and went inside the read window, which is the load the panel was scanning against.</p>
+
+<h2>3. The read: 520 rows in 51 minutes, about 10 rows a minute</h2>
+<p>The wait prints where it is on every poll that moves (<code>tools/verify-click-arm.mjs:357</code> <code>waitFullRead</code>), so the read has a curve rather than an interruption. Each row below is the first poll at or past that beat:</p>
+<table>
+<tr><th class="n">Elapsed</th><th class="n">Rows read</th><th class="n">Rows/min so far</th><th class="n">In flight</th><th class="n">Queued</th><th class="n">Completed</th></tr>
+<tr><td class="n">+5m 10s</td><td class="n">39 of 625</td><td class="n">7.5</td><td class="n">1</td><td class="n">7</td><td class="n">1771</td></tr>
+<tr><td class="n">+10m 00s</td><td class="n">93 of 625</td><td class="n">9.3</td><td class="n">1</td><td class="n">4</td><td class="n">3221</td></tr>
+<tr><td class="n">+15m 19s</td><td class="n">154 of 625</td><td class="n">10.1</td><td class="n">1</td><td class="n">8</td><td class="n">4840</td></tr>
+<tr><td class="n">+20m 25s</td><td class="n">219 of 625</td><td class="n">10.7</td><td class="n">1</td><td class="n">0</td><td class="n">5725</td></tr>
+<tr><td class="n">+25m 04s</td><td class="n">250 of 625</td><td class="n">10.0</td><td class="n">1</td><td class="n">10</td><td class="n">7373</td></tr>
+<tr><td class="n">+30m 07s</td><td class="n">310 of 625</td><td class="n">10.3</td><td class="n">1</td><td class="n">11</td><td class="n">9196</td></tr>
+<tr><td class="n">+35m 03s</td><td class="n">410 of 625</td><td class="n">11.7</td><td class="n">1</td><td class="n">18</td><td class="n">10974</td></tr>
+<tr><td class="n">+40m 03s</td><td class="n">459 of 625</td><td class="n">11.5</td><td class="n">1</td><td class="n">11</td><td class="n">12893</td></tr>
+<tr><td class="n">+45m 01s</td><td class="n">487 of 625</td><td class="n">10.8</td><td class="n">0</td><td class="n">0</td><td class="n">14874</td></tr>
+<tr><td class="n">+50m 02s</td><td class="n">516 of 625</td><td class="n">10.3</td><td class="n">1</td><td class="n">10</td><td class="n">16846</td></tr>
+<tr><td class="n">+51m 03s</td><td class="n">520 of 625</td><td class="n">10.2</td><td class="n">1</td><td class="n">6</td><td class="n">17219</td></tr>
+</table>
+<p>The last mark is where the budget ended: <strong>520 of 625 at +51m 03s, 10.2 rows/min</strong>, one scan applying and six queued. The <code>/api/state</code> snapshot taken on the same beat read 519 rows with 14 queued, so the board was moving in both readings, not stalled, and not close enough to finish that an arm could be taken.</p>
+
+<h3>Three attempts, three prices for the same board</h3>
+<table>
+<tr><th>Attempt</th><th class="n">Rows read at the stop</th><th class="n">Elapsed to that reading</th><th>Outcome</th></tr>
+<tr><td>3.43.161</td><td class="n">625 of 625</td><td class="n">36 min 45 s (from the seed call)</td><td>read completed, arm run never happened in that landing</td></tr>
+<tr><td>3.43.168</td><td class="n">429 of 625</td><td class="n">about 31 min</td><td>budget ended, no arm run</td></tr>
+<tr><td>3.43.169 (this)</td><td class="n">520 of 625</td><td class="n">51 min 03 s</td><td>budget ended, no arm run</td></tr>
+</table>
+<p>That is the finding, in one line: <strong>the same fixture reads in 37 minutes on one pass and is still 105 rows short after 51 on another</strong>. The board's price is the panel's scan pace against whatever else the host is doing, and it is not a number a worker can plan a run around.</p>
+
+<h2>4. The pace belongs to the scheduler, not to the fixture</h2>
+<p>Each row is re-armed at its own offset, <code>row.nextReadAt = new Date(clock + row.pollSeconds * 1000).toISOString()</code> (<code>lib/scheduler-lifecycle.js:1125</code>), and the scan queue held exactly one scan in flight for the whole window, with 0 to 19 queued behind it. So the read is a serial walk at the panel's configured width (<code>threads: 1</code> in the sandbox's own config), not a fan-out, and the fixture's 625 rows are 625 turns of that walk. Nothing about the click, the arm or the instrument changes the price; widening it is the scheduler's lane, not this one's.</p>
+
+<h2>5. Why <code>--warm</code> is not a warm board, and what the persistent warm sandbox has to be</h2>
+<p>The 3.43.168 page described <code>--warm --dir &lt;sandbox&gt;</code> as the tomorrow path. It is not, and the code says so: the panel's row store is <strong>in memory</strong>. <code>lib/store.js:7</code> constructs <code>projects</code> and <code>rows</code> as <code>Map</code>s and nothing writes a verdict to disk; the sandbox's own <code>logs/</code> directory in this run held <code>projects.json</code> (the discovery cache), <code>parents.json</code>, <code>tree-names.json</code> and the assistant files, and no rows file at all. A re-booted fixture therefore keeps the 227 s build and <strong>pays the whole read again</strong>.</p>
+<p>The persistent warm sandbox is consequently a <strong>panel process that stays up</strong>, not a directory on disk, and the tool now arms one it did not boot:</p>
+<pre># once: build the board, boot it, let it read
+node tools/verify-click-arm.mjs --full-board --dir &lt;sandbox&gt; --rounds 5 --read-deadline 75 --json cost-day1.json
+# keep that panel alive. Its pid and port are in &lt;sandbox&gt;/sandbox.json
+# tomorrow: one arm, no build and no read
+node tools/verify-click-arm.mjs --full-board --attach http://127.0.0.1:&lt;port&gt; --rounds 5 --json cost-today.json</pre>
+<p><code>--attach</code> uses the given base and never boots or re-reads (<code>tools/verify-click-arm.mjs:464</code>, <code>:48</code>); in cost mode the 12-row halves are skipped unless <code>--small</code> is passed (<code>:83</code>), and the three arms it takes are run 1, run 2 and the folder-collapsed run 3 (<code>:485</code>). With a live panel the arm's price is one run, which is the number (a) that is still owed; without one, tomorrow's number costs a board, and on this host that board cost 51 minutes and did not finish.</p>
+
+<h2>6. What is proved at this commit, so the instrument is not in question</h2>
+<p>The 12-row halves ran in this same invocation before the full board, on a fresh sandbox, all checks passing: the armed half's two samples were quiet at <strong>2.9 ms</strong> and <strong>3.1 ms</strong> with the queue at <code>inFlight 0, size 0</code> before and after each; the every-section-open sample was <strong>7.5 ms</strong> with <strong>2 of 2</strong> projects expanded and 12 rows drawn; the collapsed-folder half booted with <strong>every root collapsed</strong> (<code>drawn 0</code> while <code>rowsInState 12</code>), the arm opened the folder and then the project (<code>opened.folder: true</code>), and its two samples were <strong>3.9 ms</strong> and <strong>10.7 ms</strong> with rows drawn. The refusal half took no sample and said <code>no real row on the board: []</code> in its own words. Those are the numbers the 3.43.168 page published, reproduced at 3.43.169 by the tool as it now stands.</p>
+
+<h2>7. What is owed, and the one decision it needs</h2>
+<ul>
+<li><strong>Owed and blocked on a warm board:</strong> (a) the second arm run's wall clock, (b) the full-board quiet versus busy split with <code>comparable.ms</code>, (c) the 625-row folder-collapsed and every-section-open clicks. None of the three can be taken from a board that is still being read: the instrument's own rule marks such a board busy, and publishing those samples as the quiet reading would be the defect this row was filed on.</li>
+<li><strong>The unblock that needs no code:</strong> keep one sandbox panel alive between runs and use <code>--attach</code>. That is one decision by whoever owns this host's sandbox, not a change in this lane.</li>
+<li><strong>The unblock that needs the scheduler's lane:</strong> a 625-row fixture read at <code>threads: 1</code> is 625 serial turns. A wider scan for a throwaway fixture, or persisted readings, would make the read a few minutes. Both are the scheduler's files, and this row does not touch them.</li>
+</ul>
+
+<h2>8. What was not run</h2>
+<ul>
+<li>No arm run on the 625-row board, by the finding above.</li>
+<li>The full suite was not run: the row's brief orders targeted runs only. <code>npm run test:changed</code> is green on this tree (absolute-paths, css-split pin and origin, version-tags, session-cost, stale-pins) and reports that no test names or imports <code>tools/verify-click-arm.mjs</code>, which is a sentence and not a pass.</li>
+<li><code>npm run verify:row-chips</code> is this project's verify gate and its result is recorded in the landing commit's report, not invented here.</li>
+</ul>
+
+<footer>
+Written from the run's own stdout log (219 poll marks, 5 s apart) and the <code>/api/state</code> and <code>/api/diagnostics</code> readings taken at the stop. The instrument, the arm and this report are the only files this work touched; the page's default section state, fold storage and row window were not changed, and the board's main script, page, pin scan, scheduler and job runner were not touched.
+</footer>
+</main>
+</body>
+</html>
