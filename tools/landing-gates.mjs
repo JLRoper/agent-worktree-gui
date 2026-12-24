@@ -418,8 +418,10 @@ const STALE_PINS_TOOL = "tools/stale-source-pins.mjs";
 // comparison costs a few `git show`s, and only when there ARE findings, so a clean landing pays nothing for it.
 //
 // TWO ANSWERS ARE BOTH REFUSALS: a finding (a pin whose literal no file of its set carries) and a NOT-RUN (a test file
-// the scan could not tokenize, a binding it could not resolve). The second is why this gate is worth its cost - a pin
-// nobody could read is exactly the silent member - and it is never reported as a pass.
+// the scan could not tokenize, a binding it could not resolve, a pin whose SUBJECT names no binding). The second is why
+// this gate is worth its cost - a pin nobody could read is exactly the silent member - and it is never reported as a
+// pass. The subject class is read here because the scan's exit 2 covers it: a pin whose subject names nothing is a pin
+// that was never judged, and reading exit 2 as green is the failure this gate exists to stop (row 1523).
 //
 // THE COST, measured on this host (2026-12-24): 2.3 s for 781 test files, 1,710 source bindings and 1,192 absence pins
 // on a clean tree, against the ~19 s the other four checks already cost. That is why it rides here rather than in a
@@ -439,10 +441,13 @@ export function staleSourcePinsGate({ root = ROOT, base = null, scan = scanStale
   const result = scan({ root });
   const counts =
     `${result.stats.parsed}/${result.stats.files} test file(s), ${result.stats.bindings} source binding(s), ` +
-    `${result.stats.absences} absence pin(s) excluded`;
+    `${result.stats.absences} absence pin(s) excluded, ${result.stats.subjectsAllowed || 0} subject(s) allowed`;
   const notRun = [
     ...result.parseErrors.map((e) => `  ${e.test}:${e.line || "?"} could not be parsed: ${e.why}`),
     ...result.unresolved.map((u) => `  ${u.test}:${u.line || "?"} ${u.name}: ${u.why}${u.rhs ? ` (${u.rhs})` : ""}`),
+    ...(result.unbound || []).map(
+      (u) => `  ${u.test}:${u.line || "?"} the subject ${JSON.stringify(u.subject || u.name)} names no binding, so the pin was never judged`,
+    ),
   ];
   if (notRun.length) {
     return {
@@ -452,7 +457,8 @@ export function staleSourcePinsGate({ root = ROOT, base = null, scan = scanStale
         ...notRun.slice(0, 10),
         ...(notRun.length > 10 ? [`  ... and ${notRun.length - 10} more: node tools/stale-source-pins.mjs`] : []),
         "  a pin this scan cannot read is a test nobody looked at: teach tools/stale-source-pins.mjs the shape (it names",
-        "  the expression above) or fix the file it cannot tokenize. NOT-RUN is never a pass.",
+        "  the expression above), bind the subject to the file it reads, or name the shape in the scan's allowance table",
+        "  when it answers to nothing by design. NOT-RUN is never a pass.",
       ],
       seconds: result.seconds,
     };
