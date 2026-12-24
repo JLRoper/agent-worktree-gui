@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the console's line buffers: public/board/console-buffers.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the console's line buffers: public/board/console-buffers.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261223_2147_KEY-741984_appJsCut6</code>, its turnover branch of the same name.
+Seam chosen by row 1488's map, <code>docs/reports/appjs-seams-2026-12-24.html</code>, rank 3 of its 15 units. Measured
+on this tree's base <code>55645890</code>, where <code>public/app.js</code> is 12,582 lines and <code>origin/main</code>
+sits at the same commit. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 165 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/console-buffers.js</code>: the tab's own buffer of a turn's console lines with the record's own
+60-line tail behind it, the by-lid merge that repairs that buffer after a dropped stream, a reconnect or a reload, and
+the ceiling on how many turn buffers the tab holds. Not one body rewritten, not one name renamed, not one call site
+touched. One cut, and no second block was taken.</p>
+<p><b>The numbers.</b> <code>public/app.js</code> 12,582 lines before, <b>12,444</b> after
+(<code>git diff --numstat</code>: <code>+28 -165</code>; the 28 are the re-export door and the note that records the
+cut). The new file is <b>203 lines</b>: a 38-line header, one separator blank, and the 165 moved.
+<code>public/index.html</code> 2,367 lines before, 2,377 after: one comment and one script tag.</p>
+</div>
+
+<h2>1. The seam, name by name</h2>
+<p>The block is the console's storage layer. The console's own drawing was already out of <code>app.js</code>
+(<code>public/board/console.js</code>, <code>console-rows.js</code>, <code>console-stream.js</code>,
+<code>console-tools.js</code>); what stayed behind was the thing those files read.</p>
+<table>
+<tr><th>Name</th><th>Where it was at 55645890</th><th>What it does</th><th>Callers outside this block</th></tr>
+<tr><td class="mono">jobLines</td><td class="n">public/app.js:1007</td>
+    <td>Hands one turn's lines to every renderer: the tab's own array when it watched the turn stream, the record's own
+        60-line tail when it did not (a reload, or a card for a turn that settled before this page opened).</td>
+    <td><code>board/console-rows.js:1059</code>, <code>console-stream.js:719</code>, <code>1336</code>,
+        <code>1709</code>, <code>board/conversation.js:347</code>, <code>board/stream-body.js:187</code>,
+        <code>board/replies/send.js:258</code>, and <code>app.js:2310</code> (the condensed console), which is
+        <code>app.js:2173</code> after this cut.</td></tr>
+<tr><td class="mono">reconcileJobLines</td><td class="n">public/app.js:1035</td>
+    <td>The merge between the record and the buffer, by lid: it only inserts a line or repairs the words of one, and it
+        renews the screen's licence to repaint when it changed what the console draws.</td>
+    <td>Called from <code>jobLines</code> itself and from the two console tests. No other script names it.</td></tr>
+<tr><td class="mono">MAX_TURN_BUFFERS</td><td class="n">public/app.js:1145</td>
+    <td>The ceiling on how many turn buffers the tab holds, newest first: 120.</td>
+    <td>The tests only. No page script reads the number.</td></tr>
+<tr><td class="mono">trimJobLines</td><td class="n">public/app.js:1147</td>
+    <td>Evicts settled buffers past the ceiling and bumps the repaint counter for each one it drops; a live turn is
+        never evicted.</td>
+    <td><code>board/job-line.js:723</code>, inside <code>recordJobLine</code> - the moment a new buffer can cross the
+        ceiling. No load-time call anywhere.</td></tr>
+</table>
+<p>Names it reads, all at CALL time, none at load: <code>state</code> (<code>public/app.js:585</code>),
+<code>turnLive</code> (<code>public/board-scaffold.js:163</code>), <code>consoleMdIsProse</code> and
+<code>consoleMdPhysicalLines</code> (<code>public/core/console-markdown.js:277</code> and
+<code>:366</code>). Every one of those scripts is loaded by the shell before the tag this cut adds.</p>
+
+<h2>2. Why this block was safe, re-measured before a byte was cut</h2>
+<p><b>Located by content, never by the map's line numbers.</b> The map measured the block at
+<code>public/app.js:941-1107</code> when the file was 13,435 lines. On this base the file is 12,582 lines and the
+same text sits at <code>996-1162</code>; it was found by its own markers - the
+<code>// ---------------- agents ----------------</code> header above it, <code>jobLines</code>' own comment below
+that, and <code>trimJobLines</code>' closing brace - and then counted: <b>165 lines</b> from the comment at 997
+through the brace at 1161.</p>
+<p><b>The map's 167 is that span plus two lines that are not the block.</b> 941-1107 counts the section header above
+the block and the blank line under it. The header stays in <code>app.js</code> (see section 8), so the move is the 165
+lines between them. The count of declarations agrees with the map exactly: <b>4</b>.</p>
+<div class="box warnbox">
+<p><b>Two of the brief's paraphrases do not survive measurement, and neither changes the work.</b></p>
+<ul>
+<li>The brief for this run says <code>40 top-level names</code>. The map's own table row for rank 3 reads
+    <code>167 | 4 | 0 | 1 + 4 | 9</code> and its section 4.5 spells the four out by name; the block declares
+    <b>four</b> - <code>jobLines</code>, <code>reconcileJobLines</code>, <code>MAX_TURN_BUFFERS</code>,
+    <code>trimJobLines</code>. The 40 is the map's "4 names" and "0 load-time" columns read as one figure.</li>
+<li>The map lists <code>$</code> among the names this block reads. It does not read <code>$</code>: the 165 lines
+    contain no occurrence of it. The block reads one name from app.js (<code>state</code>) and three from other
+    scripts, not four.</li>
+</ul>
+<p>Neither is a stop condition the brief names - there are not MORE outside reads than the map said, there is no
+load-time work, and no name has to change - so the cut was made, with the four names the map itself names.</p>
+</div>
+<p><b>Not one line runs at load.</b> Every top-level line between 997 and 1161 is a comment, a declaration, or one of
+the three braces that close those declarations (1015, 1137, 1161). The block's one load-time statement is
+<code>const MAX_TURN_BUFFERS = 120;</code>, a literal initializer that reads nothing.</p>
+<p><b>No name needs to change.</b> Eight code references in six other scripts depend on <code>jobLines</code> and
+<code>trimJobLines</code> by bare name, and two more scripts name <code>jobLines()</code> in comments. A classic
+script's top-level declarations are page-wide, so every one of them is the same binding it was.</p>
+
+<h2>3. The move</h2>
+<p>No import, no export, no rename, no body rewritten, no reformatting. The block is byte-identical to the base span in
+both byte forms, and the same two hashes come off the new file at
+<code>public/board/console-buffers.js:39-203</code>:</p>
+<pre>base   LF    git show 55645890:public/app.js | sed -n '997,1161p' | sha256sum
+             dff53ed35d7bf65a89076b721bc044aa05cd25b274fd9eeef4c8cb1bb4381ff7
+base   CRLF  git show 55645890:public/app.js | sed -n '997,1161p' | sed 's/$/\r/' | sha256sum
+             fe50086e568ad44da4f92ac1bc6a45ae110bd4298d9c6424073bf226cedaa8d9
+moved  CRLF  node -e "const fs=require('fs'),c=require('crypto');const t=fs.readFileSync('public/board/console-buffers.js','utf8').split('\n').slice(38,203).join('\n')+'\n';console.log(c.createHash('sha256').update(t).digest('hex'))"
+             fe50086e568ad44da4f92ac1bc6a45ae110bd4298d9c6424073bf226cedaa8d9
+moved  LF    the same command, then .replace(/\r\n/g,'\n') before hashing
+             dff53ed35d7bf65a89076b721bc044aa05cd25b274fd9eeef4c8cb1bb4381ff7</pre>
+<p class="sml">The CRLF form is quoted because this host checks out CRLF (core.autocrlf=true) and an MSYS
+<code>sed</code> strips the CR when it pipes: the two forms are named so a reader with either command gets a matching
+number. Measured span: 9,100 bytes CRLF, 8,935 bytes LF.</p>
+<p><b>What stayed behind, and why.</b> The block sat under the <code>agents</code> section header. That header stays in
+<code>app.js</code>: four test slices read the page between it and the next header (see section 8), and moving it
+would move four markers for no gain. What moved is the block, byte for byte, under a header of its own.</p>
+
+<h2>4. Load order</h2>
+<table>
+<tr><th>public/index.html</th><th>Line</th><th>Why there</th></tr>
+<tr><td class="mono">/board/turn-words.js</td><td class="n">2239</td><td>cut 2's module, unchanged</td></tr>
+<tr><td class="mono">/board/console-buffers.js</td><td class="n">2249</td><td>immediately before <code>/app.js</code>,
+    which calls these names by bare name and re-exports them on <code>window.WMApp.consoleBuffers</code></td></tr>
+<tr><td class="mono">/app.js</td><td class="n">2250</td><td>was 2240; the new tag and its comment moved it down</td></tr>
+</table>
+<p>Nothing in the block runs at load, so the position costs nothing and nothing waits on boot. The four declarations
+are initialised by this file before <code>app.js</code> is evaluated, and the names it reads from
+<code>app.js</code> and from the core scripts are read at call time.
+<code>app.js:531-545</code> is the one door, <code>window.WMApp.consoleBuffers</code>, the 21st beside the 20 already
+there, listing the same four names. <code>app.js:1014-1024</code> is the note where the block was.</p>
+
+<h2>5. Name parity</h2>
+<table>
+<tr><th>Where</th><th>Top-level names</th></tr>
+<tr><td><code>public/app.js</code> at <code>55645890</code> (the base)</td><td class="n">553</td></tr>
+<tr><td>minus the 4 that moved</td><td class="n">549</td></tr>
+<tr><td><code>public/app.js</code> after this cut</td><td class="n">549</td></tr>
+<tr><td><code>public/board/console-buffers.js</code></td><td class="n">4</td></tr>
+<tr><td>total, against the 553 before the cut</td><td class="n">553</td></tr>
+</table>
+<p>None added, none dropped, none declared twice: the four names in the new file are exactly the four that left
+<code>app.js</code>, no name appears in both files, and no other one of the page's scripts declares any of the
+four.</p>
+
+<h2>6. Tests and gates</h2>
+<table>
+<tr><th>Run</th><th>Answer</th></tr>
+<tr><td><code>node --test test/console-memory-bounds.test.js test/console-reply-buffer-reconcile.test.js</code></td>
+    <td class="ok">17 tests, 0 failed</td></tr>
+<tr><td><code>npm run test:module public/board/console-buffers.js -- --list</code></td>
+    <td>2 files: <code>test/console-memory-bounds.test.js</code>, <code>test/console-reply-buffer-reconcile.test.js</code></td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td>
+    <td class="ok">PASS: absolute-paths clean, css-split origin green, version-tags 6 failures at HEAD against 6 at
+    origin/main and none of them this change's</td></tr>
+<tr><td><code>node --check public/app.js</code>, <code>node --check public/board/console-buffers.js</code></td>
+    <td class="ok">both clean</td></tr>
+<tr><td><code>npm run test:changed</code></td>
+    <td class="warn">187 files, exit 1: one file red, and it is red on the base too (below)</td></tr>
+<tr><td>the 14 console and board files run by hand, on this tree</td>
+    <td class="warn">127 tests, 117 passed, 10 failed - all 10 in <code>test/tiered-collapse.test.js</code></td></tr>
+<tr><td>the same set on a <code>git archive</code> export of <code>55645890</code></td>
+    <td class="warn">110 tests, 100 passed, 10 failed - the same 10, same messages</td></tr>
+</table>
+<p><b>Two red files on this base, neither of them this cut's.</b> <code>test/turn-fold.test.js</code> (1 test) fails
+with <code>missing markers const normPath = (p) =&gt; .. // ---- the collapse cascade</code> and
+<code>test/tiered-collapse.test.js</code> (10 tests) fails with the same kind of missing-marker error, and both read
+identically on an export of the base commit with none of this cut's files in it. They are the base's own reds, met
+here and not caused here: this cut touches neither the collapse cascade nor <code>normPath</code>, and its two test
+repoints are in the console files.</p>
+<p><b>Two test files repointed, the way cut 5 repointed one.</b> <code>test/console-memory-bounds.test.js</code> and
+<code>test/console-reply-buffer-reconcile.test.js</code> used to slice the block out of <code>public/app.js</code>
+between the <code>agents</code> header and the <code>minimize / expand a card</code> header. They read
+<code>public/board/console-buffers.js</code> from the block's own first comment now, and both assert the same
+behaviour: no assertion changed. Targeted runs only; <code>test:full</code> was not run, because this is one cut of a
+turnover row and not the turnover landing.</p>
+
+<h2>7. The page proof</h2>
+<p><code>verify:row-chips</code> is the committed gate: a real browser on a real panel drawing real board rows, and
+its last line is <code>no page error was raised while driving the board: 0</code>. A throwaway probe added the
+before/after comparison the cut itself needs, booting a panel from this tree and from a <code>git archive</code> export
+of <code>55645890</code> over the same kind of git fixture (one project, one worktree one commit ahead), opening both
+pages in headless Chromium, pressing the project's own header to unfold its rows, and reading both with the same
+code:</p>
+<table>
+<tr><th>Reading</th><th>This tree</th><th>Base 55645890</th></tr>
+<tr><td>page errors</td><td class="ok">0</td><td class="ok">0</td></tr>
+<tr><td>board rows drawn (DOM <code>tr.row[data-key]</code>)</td><td class="n">2</td><td class="n">2</td></tr>
+<tr><td>rows the panel read (<code>state.rows.size</code>)</td><td class="n">2</td><td class="n">2</td></tr>
+<tr><td><code>window.WMApp</code> doors</td><td class="n">28</td><td class="n">27</td></tr>
+<tr><td><code>Object.keys(window.WMApp.consoleBuffers).length</code></td><td class="n">4</td><td class="n">-1</td></tr>
+<tr><td>the door's keys</td><td class="mono">MAX_TURN_BUFFERS, jobLines, reconcileJobLines, trimJobLines</td>
+    <td>none</td></tr>
+<tr><td><code>typeof jobLines</code>, <code>reconcileJobLines</code>, <code>trimJobLines</code></td>
+    <td class="mono">function, function, function</td><td class="mono">the same three</td></tr>
+<tr><td><code>MAX_TURN_BUFFERS</code></td><td class="n">120</td><td class="n">120</td></tr>
+<tr><td><code>trimJobLines()</code> on an empty board</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td><code>jobLines("no-such-turn")</code></td><td class="mono">[]</td><td class="mono">[]</td></tr>
+<tr><td><code>reconcileJobLines("no-such-turn", [])</code></td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td><code>reconcileJobLines("no-such-turn", [{lid:1,text:"x"}])</code> (no record to merge)</td>
+    <td class="n">0</td><td class="n">0</td></tr>
+</table>
+<p>Every behavioural reading is identical on the two sides; the only differences are the door the cut adds
+(28 doors here against 27, and a 4-key object that does not exist on the base) and where the code lives. The probe
+file was deleted before the commit.</p>
+
+<h2>8. What did not move, and what is next</h2>
+<p><b>Nothing was left behind as a call.</b> This block has no load-time line, no listener and no timer: the one thing
+<code>app.js</code> keeps that touches it is <code>jobLines(j.id)</code> at <code>app.js:2173</code>, a call site that
+works exactly as it did. The <code>agents</code> section header above the note stays for a measured reason:
+<code>test/tiered-collapse.test.js</code> and <code>test/turn-fold.test.js</code> use it as the END marker of their
+slices, and the console's two tests read it as the start. Moving it would have meant four marker edits for no
+behaviour gained; the header is a section label, not content of the block.</p>
+<p><b>The console is now three cuts, as the map says.</b> This one is rank 3, the buffers. Rank 10 (the grip and the
+card's zoom, 88 lines at <code>6628-6715</code> when the file was 13,435) and rank 11 (the pin sweep, 30 lines) are
+still in <code>app.js</code>, and each leaves its own wiring line behind - <code>window.addEventListener("wheel",
+onConsoleWheel, ...)</code> for the grip, <code>setInterval(sweepConsolePins, 400)</code> for the pin. The map's
+remaining order after this cut is the deliverable popovers and the stats row (rank 4, 403 lines), the live pulse
+(rank 5, 173 lines), and the two console pieces above.</p>
+<p><b>Two things a later cut will meet here.</b> The note this cut leaves begins at <code>app.js:1014</code> and the
+<code>minimize / expand a card</code> section follows it at 1026, so app.js's agents section is now one header and one
+record. And the two red test files named in section 6 are still red: a later row that owns the collapse cascade will
+find them, and should fix them where they stand rather than around this cut.</p>
+
+<h2>9. How to check this page</h2>
+<pre>git show af8213cd --stat
+git show 55645890:public/app.js | sed -n '997,1161p' | sha256sum        # dff53ed3...
+sed -n '39,203p' public/board/console-buffers.js | sha256sum           # dff53ed3... on an LF checkout
+grep -cE '^(async function|function|const|let|var|class) ' public/app.js                    # 549
+grep -cE '^(async function|function|const|let|var|class) ' public/board/console-buffers.js  # 4
+grep -n 'board/console-buffers.js' public/index.html                    # 2249, above /app.js at 2250
+npm run verify:row-chips                                               # 178 / 0 / 0
+npm run test:module public/board/console-buffers.js</pre>
+
+</body>
+</html>
