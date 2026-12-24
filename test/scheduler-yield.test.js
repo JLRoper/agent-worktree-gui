@@ -176,6 +176,36 @@ test("a background full pass defers as ONE heavy unit, and the floor offers it o
   assert.equal(gate.stats().heavyRunning, 0, "the pass releases its slot when it returns");
 });
 
+test("the scheduler hands the gate the floor's round, so a wide fleet's claim outlives it and a small fleet's does not", () => {
+  // No injected gate: this is the one the Scheduler constructor builds, wired with `roundMs: () => this.floorRoundMs()`.
+  const fleetOf = (n) =>
+    Array.from({ length: n }, (_, i) => ({ name: `p${i}`, path: `sandbox/p${i}`, mainBranch: "main", remote: "", tier: "recent" }));
+  const build = (n) => {
+    const projects = fleetOf(n);
+    const store = new Store();
+    for (const project of projects) store.ensureProject(project);
+    const pool = { isBusy: () => false, canEnqueue: () => true, inFlight: 0, size: 1 };
+    const scheduler = new Scheduler({ config: { projects, fullPassConcurrency: 2 }, store, pool, getProjects: () => projects });
+    scheduler.countTiers(projects); // the tick's own split (scheduler-lifecycle.js), which floorRoundMs reads
+    return scheduler;
+  };
+
+  // 133 recent projects at 2 offers a tick is 67 ticks, and the measured sweep of floorDue is 66 s - past the base
+  // minute, so the claim gets two rounds: 134 s.
+  const wide = build(133);
+  assert.equal(wide.stats.tierRecent, 133);
+  assert.equal(wide.stats.floorSweep, 133, "countTiers hands the tick the list the floor sweeps");
+  assert.equal(wide.floorRoundMs(), 67_000);
+  assert.equal(wide.scanGate.roundLengthMs(), 67_000, "the gate the constructor built asks the scheduler");
+  assert.equal(wide.scanGate.claimLifetimeMs(), 134_000);
+
+  // Six projects at 2 an offer is 3 ticks, and the floor's own 5 s offer interval makes the real sweep 5 s. Two rounds
+  // is 10 s, shorter than the base, so a small fleet pays exactly the minute it always paid.
+  const small = build(6);
+  assert.equal(small.floorRoundMs(), 5_000);
+  assert.equal(small.scanGate.claimLifetimeMs(), 60_000);
+});
+
 test("a due heavy row stands aside for one tick and is parked for the next one, not stamped as read", async () => {
   const { scheduler, store, traffic, gate, reads } = harness();
   gate.observe(PROJECT.name, HEAVY_SCAN_MS * 3);
