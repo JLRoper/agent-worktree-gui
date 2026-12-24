@@ -1,7 +1,8 @@
 // THE CLICK INSTRUMENT ARMS ITSELF, REFUSES A BOARD WITH NOTHING TO PRESS, AND CAN BE RE-TAKEN FOR THE PRICE OF ONE RUN.
 //
 //   node tools/verify-click-arm.mjs [--keep] [--json <file>]
-//   node tools/verify-click-arm.mjs --full-board --dir <sandbox> [--rounds 5] [--warm] [--json <file>]
+//   node tools/verify-click-arm.mjs --full-board --dir <sandbox> [--rounds 5] [--warm] [--read-deadline 75] [--small] [--json <file>]
+//   node tools/verify-click-arm.mjs --full-board --attach http://127.0.0.1:<port> [--rounds 5] [--json <file>]
 //
 // WHAT THIS GUARDS. tools/measure-main-loop.mjs ran TWICE at 625 of 625 rows and both attempts died on its own
 // precondition, verbatim `no real row on the board: []` (queue row 1527, PR #1607). The board was full and the DOM
@@ -30,6 +31,26 @@
 // sandbox on it, waits until every row is read, then takes the arm TWICE against that same live panel and reports the
 // wall clock of each run. `--warm --dir <sandbox>` is the tomorrow path: the same fixture, no rebuild, booted again.
 //
+// Three things this mode owes a reader of its number, and where each is recorded:
+//
+//   6. THE READ'S PACE. `--read-deadline <minutes>` (default 75) bounds the wait, and every poll that moves prints
+//      `read +Xm Ys: R of N rows (R rows/min)` on stdout, so a run that cannot finish the read inside one budget is
+//      a rate and a timeline rather than an interruption. Nothing is extrapolated from a small board to the full one.
+//   7. WAS THE BOARD ALONE. The host's own panel job store is read before every arm (`jobsAtStart`), beside the
+//      sandbox's job store and its scan queue, because a run started by another tree paints into the same loop as the
+//      click: a quiet reading taken while the host was busy is not the reading this mode exists to take.
+//   8. THE TWO SHAPES NO PROOF HAD REACHED ON A FULL BOARD. Run 3 takes the same click behind a folder the arm
+//      opened (`--force-collapsed-folder`), which is the 625-row folder-collapsed click; every run also measures the
+//      every-section-open click (`rowExpandAllOpen`), so that shape has a full-board number from runs 1 and 2 as well.
+//
+// THE PERSISTENT WARM SANDBOX, AND WHY `--warm` IS NOT IT. The panel's row store is IN MEMORY (`lib/store.js:7`, rows
+// and projects are Maps; nothing writes a verdict to disk), so re-booting the same fixture directory re-reads every
+// row: `--warm` saves the 207 s fixture build and none of the read. `--attach <base>` is the re-take that costs one
+// arm: it uses a panel that is already warm and read, takes the job store sample and the three runs, and never boots
+// or re-reads anything. Keep the sandbox panel alive (its `/sandbox.json` carries the pid and port) and tomorrow's
+// number is one `--attach`. In cost mode the 12-row halves are skipped unless `--small` is passed, because they are a
+// proof of the instrument and not part of the arm's price.
+//
 // All sandboxes are throwaway repos with hand-cut worktrees, their own PANEL_CONFIG, port and logs, and an apiServer
 // pointed at a dead port. The live panel and the live gateway are never touched. Without a Playwright install the
 // script says BROWSER-HALF-NOT-RUN and exits 2 rather than passing on a half that never ran.
@@ -57,6 +78,9 @@ const DIR_OPT = opt("--dir", "");
 const RUN_ROUNDS = Number(opt("--rounds", 5));
 const FULL_PROJECTS = Number(opt("--projects", 25));
 const FULL_ROWS = Number(opt("--rows", 25)); // per project, checkout included: 25 x 25 = 625
+const READ_DEADLINE_MIN = Number(opt("--read-deadline", 75));
+const ATTACH = opt("--attach", "");
+const SMALL = argv.includes("--small") || !FULL_BOARD; // the 12-row halves are a proof of the instrument, not the arm's price
 
 let failures = 0;
 let checks = 0;
@@ -330,70 +354,157 @@ async function boardReading(base) {
   return { projects: (state.projects || []).length, rows: rows.length, read, queue };
 }
 
-async function waitFullRead(base, { deadlineMs = 45 * 60 * 1000, stepMs = 5000, what = "every row read" } = {}) {
+async function waitFullRead(base, { deadlineMs = READ_DEADLINE_MIN * 60 * 1000, stepMs = 5000, what = "every row read", log = false } = {}) {
   const startedAt = Date.now();
   const timeline = [];
   let last = await boardReading(base);
   const settled = (b) => b.rows > 0 && b.read === b.rows && b.queue && b.queue.inFlight === 0 && b.queue.size === 0;
-  const mark = () => timeline.push({ atMs: Date.now() - startedAt, projects: last.projects, rows: last.rows, read: last.read, queue: last.queue });
+  const mark = () => {
+    timeline.push({ atMs: Date.now() - startedAt, projects: last.projects, rows: last.rows, read: last.read, queue: last.queue });
+    if (log) {
+      const secs = Math.round((Date.now() - startedAt) / 1000);
+      const rate = secs >= 15 ? Math.round((last.read / secs) * 600) / 10 : null;
+      note(`read +${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s: ${last.read} of ${last.rows} rows${rate === null ? "" : ` (${rate} rows/min)`}, queue ${JSON.stringify(last.queue)}`);
+    }
+  };
   mark();
+  let polls = 0;
   while (!settled(last) && Date.now() - startedAt < deadlineMs) {
     await new Promise((r) => setTimeout(r, stepMs));
     last = await boardReading(base);
+    polls += 1;
     const prev = timeline[timeline.length - 1];
     if (!prev || prev.rows !== last.rows || prev.read !== last.read) mark();
+    else if (log && polls % 24 === 0) mark(); // a stalled board still says where it is, every two minutes
   }
-  return { settled: settled(last), ms: Date.now() - startedAt, ...last, timeline: timeline.slice(0, 4).concat(timeline.length > 8 ? timeline.slice(-4) : timeline.slice(4)) };
+  return {
+    settled: settled(last),
+    ms: Date.now() - startedAt,
+    polls,
+    ...last,
+    marks: timeline.length,
+    timeline,
+  };
 }
 
-async function costHalf({ dir, rounds, warm }) {
-  const repos = path.join(dir, "repos");
+// ---- THE PANEL'S JOB STORE, ASKED BEFORE EVERY ARM --------------------------------------------------------------
+// A run another tree started paints into the same renderer loop as the click, so "was the board alone" is a fact to
+// read, not a promise to make. The host panel's store is the one other rows write to; the sandbox's own store and
+// scan queue are the board's. Both are recorded beside each arm's wall clock.
+function hostPanelBase() {
+  try {
+    const common = git(ROOT, ["rev-parse", "--git-common-dir"]).toString().trim();
+    const at = path.resolve(ROOT, common, "wtgui-hooks", "panel");
+    return readFileSync(at, "utf8").trim().replace(/\/+$/, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+async function jobStore(base, what) {
+  const at = new Date().toISOString();
+  if (!base) return { at, what, error: "no panel URL to ask" };
+  try {
+    const body = await (await fetch(`${base}/api/jobs`, { signal: AbortSignal.timeout(8000) })).json();
+    const list = Array.isArray(body) ? body : body.jobs || [];
+    const live = list.filter((j) => j.status === "running" || j.status === "starting");
+    return { at, what, base, jobs: list.length, live: live.length, which: live.map((j) => String(j.id || j.worktree || "?")) };
+  } catch (err) {
+    return { at, what, base, error: String((err && err.message) || err) };
+  }
+}
+
+async function armStartFacts(panelBase, hostBase, label) {
+  const [host, sandbox, scan] = await Promise.all([
+    jobStore(hostBase, `${label} host panel job store`),
+    jobStore(panelBase, `${label} sandbox job store`),
+    boardReading(panelBase).catch((err) => ({ error: String((err && err.message) || err) })),
+  ]);
+  note(`${label}: host live runs ${host.live ?? "?"} of ${host.jobs ?? "?"}, sandbox live runs ${sandbox.live ?? "?"}, board ${scan.read ?? "?"} of ${scan.rows ?? "?"} read, queue ${JSON.stringify(scan.queue || null)}`);
+  return { host, sandbox, board: { read: scan.read ?? null, rows: scan.rows ?? null, queue: scan.queue || null } };
+}
+
+async function costHalf({ dir, rounds, warm, attach = "" }) {
   const out = {};
-  if (!warm) {
+  const workDir = dir || mkdtempSync(path.join(os.tmpdir(), "wag-click-attach-"));
+  const repos = path.join(workDir, "repos");
+  const outDir = workDir;
+  if (attach) {
+    out.fixture = { attached: true, base: attach, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS };
+    note(`attached to the warm sandbox at ${attach} (nothing built, nothing re-read: the panel already holds the board)`);
+  } else if (!warm) {
     const buildAt = Date.now();
     if (existsSync(path.join(repos, "arm-01"))) {
       note(`fixture already on disk at ${repos}, not rebuilt`);
-      out.fixture = { built: false, dir, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS };
+      out.fixture = { built: false, dir: workDir, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS };
     } else {
       buildRepos(repos, { projects: FULL_PROJECTS, rows: FULL_ROWS });
-      out.fixture = { built: true, dir, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS, ms: Date.now() - buildAt };
+      out.fixture = { built: true, dir: workDir, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS, ms: Date.now() - buildAt };
       note(`built ${FULL_PROJECTS} repositories x ${FULL_ROWS} rows (${FULL_PROJECTS * FULL_ROWS} rows) in ${Math.round(out.fixture.ms / 1000)}s`);
     }
   } else {
-    out.fixture = { built: false, warm: true, dir, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS };
+    out.fixture = { built: false, warm: true, dir: workDir, projects: FULL_PROJECTS, rows: FULL_PROJECTS * FULL_ROWS };
     note(`warm boot of the fixture at ${repos}`);
   }
 
-  // THE FIRST READ IS THE PRICE OF THE BOARD, and it is timed on its own.
-  const panel = await startPanel({
-    dir,
-    keep: true,
-    reuseConfig: true,
-    root: ROOT,
-    freeze: { ageMs: 20 * 24 * 60 * 60 * 1000 },
-    config: panelConfig(repos, { tierSeed: "recent" }),
-  });
-  note(`full-board sandbox ${panel.base} (dir ${dir})`);
-  const board = await waitFullRead(panel.base);
-  out.board = { ms: board.ms, projects: board.projects, rows: board.rows, read: board.read, settled: board.settled, timeline: board.timeline };
+  // THE FIRST READ IS THE PRICE OF THE BOARD, and it is timed on its own. With --attach the panel is already holding
+  // the board, so this settles on the first poll and the read costs one request instead of the whole scan window.
+  let panel = null;
+  if (!attach) {
+    panel = await startPanel({
+      dir: workDir,
+      keep: true,
+      reuseConfig: true,
+      root: ROOT,
+      freeze: { ageMs: 20 * 24 * 60 * 60 * 1000 },
+      config: panelConfig(repos, { tierSeed: "recent" }),
+    });
+    note(`full-board sandbox ${panel.base} (dir ${workDir})`);
+  }
+  const base = (attach || panel.base).replace(/\/+$/, "");
+  const board = await waitFullRead(base, { log: true });
+  out.board = { ms: board.ms, deadlineMin: READ_DEADLINE_MIN, polls: board.polls, projects: board.projects, rows: board.rows, read: board.read, settled: board.settled, queue: board.queue, marks: board.marks, timeline: board.timeline };
   note(
     `board: ${board.read} of ${board.rows} rows read, ${board.projects} project(s), in ${Math.round(board.ms / 1000)}s${board.settled ? "" : " (NOT settled)"}`,
   );
   check(board.rows > 0 && board.read === board.rows, "every row on the 625-row board carries a reading before the first arm", `${board.read} of ${board.rows}`);
   check(board.settled === true, "the scan queue was empty when the board was declared read", JSON.stringify(board.queue));
 
-  // TWO ARMS ON THE SAME LIVE PANEL. The second one is the number this row exists for.
-  const runA = await measure(panel.base, path.join(dir, "clicks-1.json"), { rounds, extra: ["--quiet-wait", "180000"] });
+  // THREE ARMS ON THE SAME LIVE PANEL. The second one is the wall clock this row exists for; the third is the same
+  // click behind a folder the arm has to open. Each arm is preceded by a job store read, because "run alone" is a
+  // fact about the host and the sandbox, not a promise this tool can make on its own.
+  const hostBase = hostPanelBase();
+  note(`host panel job store: ${hostBase || "unreadable (the arm cannot say whether the host was busy)"}`);
+  const factsA = await armStartFacts(base, hostBase, "before run 1");
+  const runA = await measure(base, path.join(outDir, "clicks-1.json"), { rounds, extra: ["--quiet-wait", "180000"] });
   note(`run 1: ${Math.round(runA.wallMs / 1000)}s, ${(runA.json?.phases?.rowExpand || []).filter((r) => typeof r.ms === "number").length} sample(s)`);
-  const runB = await measure(panel.base, path.join(dir, "clicks-2.json"), { rounds, extra: ["--quiet-wait", "180000"] });
+  const factsB = await armStartFacts(base, hostBase, "before run 2");
+  const runB = await measure(base, path.join(outDir, "clicks-2.json"), { rounds, extra: ["--quiet-wait", "180000"] });
   note(`run 2: ${Math.round(runB.wallMs / 1000)}s, ${(runB.json?.phases?.rowExpand || []).filter((r) => typeof r.ms === "number").length} sample(s)`);
+  const factsC = await armStartFacts(base, hostBase, "before run 3 (folder collapsed)");
+  const runC = await measure(base, path.join(outDir, "clicks-3.json"), { rounds, extra: ["--quiet-wait", "180000", "--force-collapsed-folder"] });
+  note(`run 3: ${Math.round(runC.wallMs / 1000)}s, ${(runC.json?.phases?.rowExpand || []).filter((r) => typeof r.ms === "number").length} sample(s), folder collapsed on boot`);
+  const pack = (n, armRun, facts, file) => ({
+    run: n,
+    wallMs: armRun.wallMs,
+    ok: armRun.ok,
+    json: path.join(outDir, file),
+    jobsAtStart: facts,
+    arm: armRun.json?.phases?.rowArm || null,
+    forcedFolder: armRun.json?.phases?.forcedFolder || null,
+    summary: armRun.json?.phases?.clickSummary || null,
+    allOpen: armRun.json?.phases?.rowExpandAllOpen || null,
+    errors: armRun.json?.phases?.errors || [],
+  });
   out.runs = [
-    { run: 1, wallMs: runA.wallMs, ok: runA.ok, json: path.join(dir, "clicks-1.json"), summary: runA.json?.phases?.clickSummary || null, allOpen: runA.json?.phases?.rowExpandAllOpen || null, errors: runA.json?.phases?.errors || [] },
-    { run: 2, wallMs: runB.wallMs, ok: runB.ok, json: path.join(dir, "clicks-2.json"), summary: runB.json?.phases?.clickSummary || null, allOpen: runB.json?.phases?.rowExpandAllOpen || null, errors: runB.json?.phases?.errors || [] },
+    pack(1, runA, factsA, "clicks-1.json"),
+    pack(2, runB, factsB, "clicks-2.json"),
+    pack(3, runC, factsC, "clicks-3.json"),
   ];
   check(runA.ok && Boolean(runA.json), "the first arm on the warm board wrote its JSON", runA.ok ? "exit 0" : String(runA.stderr).split("\n").slice(-2).join(" "));
   check(runB.ok && Boolean(runB.json), "the second arm on the same warm board wrote its JSON", runB.ok ? "exit 0" : String(runB.stderr).split("\n").slice(-2).join(" "));
-  for (const [i, armRun] of [runA, runB].entries()) {
+  check(runC.ok && Boolean(runC.json), "the folder-collapsed arm on the warm board wrote its JSON", runC.ok ? "exit 0" : String(runC.stderr).split("\n").slice(-2).join(" "));
+  for (const [i, armRun] of [runA, runB, runC].entries()) {
     const samples = (armRun.json?.phases?.rowExpand || []).filter((r) => typeof r.ms === "number");
     check(samples.length === rounds, `run ${i + 1} produced all ${rounds} samples`, `${samples.length} sample(s)`);
     check(
@@ -404,30 +515,42 @@ async function costHalf({ dir, rounds, warm }) {
     const allOpen = armRun.json?.phases?.rowExpandAllOpen || null;
     check(Boolean(allOpen) && !allOpen.skipped && allOpen.allSectionsOpen === true, `run ${i + 1} took a number with every section open`, allOpen && `${allOpen.expandedProjects} of ${allOpen.projectsInState} expanded`);
   }
+  // THE FOLDER SHAPE ON THE FULL BOARD: the page really booted collapsed, the arm really opened it, and the samples
+  // behind it are measured with rows drawn - the three facts the 12-row sandbox proved and the full board owed.
+  const forcedC = out.runs[2].forcedFolder;
+  const armC = out.runs[2].arm;
+  check(Boolean(forcedC) && forcedC.everyRootCollapsed === true, "run 3 booted with every folder collapsed on the full board", forcedC && JSON.stringify(forcedC.roots));
+  check(Boolean(forcedC) && forcedC.drawn === 0 && forcedC.rowsInState === board.rows, "the collapsed folder drew no row while the full board held its rows", forcedC && `drawn ${forcedC.drawn}, rowsInState ${forcedC.rowsInState}`);
+  check(Boolean(armC) && armC.opened && armC.opened.folder === true, "the arm opened the folder on the full board (the 625-row folder-collapsed click)", armC && JSON.stringify(armC.opened));
+  const samplesC = (runC.json?.phases?.rowExpand || []).filter((r) => typeof r.ms === "number");
+  check(samplesC.every((s) => s.board && s.board.drawn > 0), "every folder-collapsed sample was taken with rows drawn", samplesC.map((s) => `${s.ms}ms drawn=${s.board && s.board.drawn}`).join(" "));
   const comparable = out.runs[1].summary?.comparable || null;
   check(Boolean(comparable) && Number.isFinite(comparable.ms), "run 2 names a comparable quiet reading", JSON.stringify(comparable));
   note(`run 2 comparable: ${JSON.stringify(comparable)}`);
   note(`run 2 quiet set: ${JSON.stringify(out.runs[1].summary?.quiet || null)}`);
   note(`run 2 busy set: ${JSON.stringify(out.runs[1].summary?.busy || null)}`);
+  note(`run 3 comparable: ${JSON.stringify(out.runs[2].summary?.comparable || null)}`);
+  note(`run 2 / run 1 wall clock: ${Math.round(runB.wallMs / 1000)}s / ${Math.round(runA.wallMs / 1000)}s`);
 
-  await panel.stop();
+  if (panel) await panel.stop();
   return out;
 }
 
-const armed = await armHalf();
-const folded = await folderHalf();
-const refused = await refuseHalf();
+const armed = SMALL ? await armHalf() : null;
+const folded = SMALL ? await folderHalf() : null;
+const refused = SMALL ? await refuseHalf() : null;
+if (!SMALL) console.log("      (the 12-row halves are skipped in cost mode: pass --small to run them beside the full board)");
 let cost = null;
 if (FULL_BOARD) {
-  if (!DIR_OPT) {
-    console.log("FAIL  --full-board needs --dir <sandbox> (the fixture is not deleted for you: the warm board is the point)");
+  if (!DIR_OPT && !ATTACH) {
+    console.log("FAIL  --full-board needs --dir <sandbox> or --attach <base> (the fixture is not deleted for you: the warm board is the point)");
     failures += 1;
     checks += 1;
   } else {
-    cost = await costHalf({ dir: path.resolve(DIR_OPT), rounds: RUN_ROUNDS, warm: WARM });
+    cost = await costHalf({ dir: DIR_OPT ? path.resolve(DIR_OPT) : "", rounds: RUN_ROUNDS, warm: WARM, attach: ATTACH });
   }
-} else if (DIR_OPT || WARM) {
-  console.log("      (--dir/--warm only mean something with --full-board; ignored)");
+} else if (DIR_OPT || WARM || ATTACH) {
+  console.log("      (--dir/--warm/--attach only mean something with --full-board; ignored)");
 }
 
 const summary = {
