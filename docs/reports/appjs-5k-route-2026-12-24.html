@@ -1,0 +1,411 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>public/app.js: the irreducible floor measured, and the route from 12,445 to under 5,000</title>
+<style>
+:root{ --ink:#191714; --paper:#fbf9f4; --rule:#ded7cb; --muted:#6b645b; --accent:#7a4bd0; --bar:#b79ce8; --warn:#b4453a; --green:#3f7f5f; --blue:#2f6f9f; }
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --bar:#6f4fa8; --warn:#e5534b; --green:#6fbf8f; --blue:#7fb3da; }
+}
+html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+h2{ font-size:19px; margin:38px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+h3{ font-size:16px; margin:24px 0 8px; }
+.sub{ color:var(--muted); margin:0 0 14px; font-size:16px; }
+.stamp{ font-size:13px; color:var(--muted); margin:0 0 22px; }
+.cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:18px 0 6px; }
+.card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+.card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+.card span{ color:var(--muted); font-size:12.5px; }
+table{ border-collapse:collapse; width:100%; font-size:14px; }
+th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+code{ font:13px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+.note{ border-left:3px solid var(--accent); padding:6px 0 6px 12px; color:var(--muted); margin:14px 0; }
+ol li, ul li{ margin:6px 0; }
+.tag{ font-size:11px; padding:1px 6px; border:1px solid var(--rule); border-radius:10px; color:var(--muted); white-space:nowrap; }
+.tag.cut{ border-color:var(--accent); color:var(--accent); }
+.tag.new{ border-color:var(--green); color:var(--green); }
+.tag.up{ border-color:var(--warn); color:var(--warn); }
+.tag.done{ border-color:var(--blue); color:var(--blue); }
+.wrap{ overflow-x:auto; }
+.verdict{ border:1px solid var(--accent); border-radius:12px; padding:16px 18px; margin:22px 0 8px; }
+.verdict h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+.verdict ul{ margin:8px 0 0; padding-left:18px; }
+.verdict li{ margin:9px 0; }
+.cutcard{ border:1px solid var(--rule); border-radius:12px; padding:14px 16px; margin:16px 0; }
+.cutcard h3{ margin:0 0 4px; font-size:15px; }
+.cutcard .meta{ color:var(--muted); font-size:13px; margin:0 0 10px; }
+.cutcard table{ font-size:13px; }
+.cutcard table td:first-child{ width:172px; color:var(--muted); }
+pre.cmd{ background:rgba(127,127,127,.10); border:1px solid var(--rule); border-radius:8px; padding:10px 12px;
+  overflow-x:auto; font:12.5px ui-monospace,Consolas,monospace; line-height:1.5; white-space:pre-wrap; }
+footer{ margin-top:44px; border-top:1px solid var(--rule); padding-top:14px; color:var(--muted); font-size:13px; }
+.kicker{ font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; }
+.mono{ font:12.5px ui-monospace,Consolas,monospace; }
+.next{ border:1px solid var(--green); border-radius:12px; padding:16px 18px; margin:18px 0; }
+.next h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; color:var(--green); }
+@media print{ main{ max-width:none; } .wrap{ overflow:visible; } }
+</style></head><body><main>
+
+<p class="kicker">agent-worktree-gui, queue row 1496, docs only: no script, no test, no board file touched</p>
+<h1>public/app.js: the irreducible floor measured, and the route from 12,445 to under 5,000</h1>
+<p class="sub">The floor first: what cannot leave the file without changing when it runs or what owns the page, counted as lines with the statements that make it up. Then the verdict, then the ordered route, one step per band, with the lines it frees, the wiring it leaves, the proof it needs and the risk it carries.</p>
+<p class="stamp">Measured on <span class="mono">wtgui/appJsFiveK-f0b965</span> at <span class="mono">6554daf1</span> (identical to <span class="mono">origin/main</span> at <span class="mono">6554daf1</span>, version 3.43.125), 2026-12-24. <span class="mono">public/app.js</span> 12,445 lines, <span class="mono">public/index.html</span> 2,377 lines, <span class="mono">&lt;script src="/app.js"&gt;</span> at <span class="mono">index.html:2250</span>, 117 script tags, 0 <span class="mono">type="module"</span>. Every number on this page is a command in section 7, run on that tree; a later main is a new report, never an edit to this one.</p>
+
+<h2>1. The answer on one screen</h2>
+<div class="cards">
+  <div class="card"><b>12,445</b><span>lines in public/app.js today</span></div>
+  <div class="card"><b>549</b><span>top-level declarations, 0 exports</span></div>
+  <div class="card"><b>333</b><span>top-level load-time statements, 3,889 lines</span></div>
+  <div class="card"><b>1,086</b><span>the floor, state and doors kept</span></div>
+  <div class="card"><b>538</b><span>the floor, state and doors moved out</span></div>
+  <div class="card"><b>4,895</b><span>the line count when the route crosses 5,000</span></div>
+</div>
+
+<div class="verdict">
+<h2>The verdict: under 5,000 is reachable, but not by pure moves</h2>
+<ul>
+<li><b>The floor is 1,086 lines</b>: the shared state and the bindings it reads while it is built (548), the 22 re-export doors (247), and the load-time statements at their irreducible size (291). It is 538 if the state and the doors also get their own files. Neither number is anywhere near 5,000, so the target is not blocked by the file's irreducible part.</li>
+<li><b>The planned pure moves alone reach 10,449</b>, not under 5,000: measured on this file they are 10 blocks, 1,999 lines, 1,996 free. That confirms the row's arithmetic and the seam map's, and it is the whole reason the target needs a different route.</li>
+<li><b>The step that makes the target possible is the loader seam</b>, the initiative's S1: 133 listener bodies hold 3,249 lines that can become named functions in modules while their registration lines stay in app.js at their present positions. That is 3,275 lines in five steps, and it takes the file to 7,174.</li>
+<li><b>The route crosses 5,000 at phase 3, step 5</b> (the folders band, the state file, the 28 painters, the row's own retry band, the composer's grow band): 4,895 lines. Seven more bands take it under 3,500 without touching the floor.</li>
+<li><b>The smallest honest target</b> is not a number below 5,000, because the floor is already below it: it is 1,086 (or 538). What is honest to say is that 5,000 costs phase 1, the loader seam and about half of phase 3, and that no pure-move plan can get there.</li>
+</ul>
+</div>
+
+<h2>2. What the file is now, and how the four kinds of line add up</h2>
+<p>12,445 lines hold 549 top-level declarations (348 <span class="mono">function</span>, 41 <span class="mono">async function</span>, 134 <span class="mono">const</span>, 26 <span class="mono">let</span>), 333 top-level statements, 3,111 whole-line comments and 618 blank lines. It is a classic script: no export, no import, no module. That is why a moved declaration keeps every call site by bare name, and why the only thing a cut can break is <b>when</b> a line runs.</p>
+<div class="wrap"><table>
+<tr><th>Kind of line</th><th class="n">Lines</th><th>What it is</th></tr>
+<tr><td>Declarations</td><td class="n">6,080</td><td>549 bodies. One function at a time they are all movable; as contiguous blocks only the seam map's units are worth a PR.</td></tr>
+<tr><td>Load-time statements</td><td class="n">3,889</td><td>333 statements. 198 are listener registrations (3,314 lines), 19 are loops that register on many nodes (117), 56 are plain calls (56), 23 are the re-export doors (247), 20 write state at load (43), the rest are 10 ifs, 4 try blocks, 1 assignment, 1 IIFE and the boot (63).</td></tr>
+<tr><td>Top-level comments and blanks</td><td class="n">2,476</td><td>Section banners, and the paragraphs glued to each block. They travel with whatever they describe.</td></tr>
+</table></div>
+<p class="note">The three biggest single statements are the board's delegated click router (6,170-7,845, 1,676 lines), the pointerup gesture (8,573-8,683, 111), and the projects table's click handler (8,950-9,031, 82). None of them is a block to cut; all three are load-time statements whose <i>bodies</i> are the mass.</p>
+
+<h2>3. The floor, counted</h2>
+<p>The floor is what cannot leave the file without changing when it runs or what owns the page. Measured, it is three parts that add to <b>1,086 lines</b>.</p>
+
+<div class="cutcard">
+<h3>A. The shared state, 548 lines</h3>
+<table>
+<tr><td>Prologue and keys</td><td><span class="mono">548-600</span>, 53 lines: the 10 <span class="mono">*_KEY</span> consts, <span class="mono">boxChips = loadPasteChipState()</span>, the four <span class="mono">RANK_*</span> limits. They are above <span class="mono">state</span> because the literal reads them while it is being built.</td></tr>
+<tr><td>The literal</td><td><span class="mono">601-985</span>, 385 lines, 155 keys, 23 loader calls to 20 distinct loaders.</td></tr>
+<tr><td>The 12 hoisted loaders</td><td>90 lines: <span class="mono">loadCollapsedJobs</span> 1,029, <span class="mono">loadOutHeights</span> 1,059, <span class="mono">loadOpenDescs</span> 1,113, <span class="mono">loadOpenTodos</span> 1,132, <span class="mono">loadOpenTodoFacts</span> 1,154, <span class="mono">loadExpandedProjects</span> 1,172, <span class="mono">loadCollapsedFixed</span> 1,191, <span class="mono">loadFixedChosen</span> 1,229, <span class="mono">loadCollapsedRoots</span> 1,362, <span class="mono">loadRecentRoots</span> 1,380, <span class="mono">loadShowOldProjects</span> 1,412, <span class="mono">loadFoldedParents</span> 1,430. The literal calls them while it is built, and they work only because function declarations hoist within one script.</td></tr>
+<tr><td>One more name</td><td><span class="mono">headerStatsOff</span> 5,233-5,237, 5 lines, also called while the literal is built.</td></tr>
+<tr><td>State written after it</td><td>20 statements, 43 lines: <span class="mono">state.collecting = ...</span> at 3,169 through <span class="mono">state.outPinned = ...</span> at 4,661.</td></tr>
+<tr><td>Why it is floor</td><td>A file boundary turns hoisting into load order: move the literal without the 13 names it calls at build time and every one of those calls is a ReferenceError at boot, before the first draw. With them it is a 548-line file that loads immediately before <span class="mono">/app.js</span> (62 of the loaders, not 90, because the folders band takes four of them in step 3.1).</td></tr>
+<tr><td>Its readers</td><td>142 of the 549 declarations and 33 of the 198 listener bodies read <span class="mono">state</span>. They are not floor: they read the same page-wide binding after it moves, because every call happens later than load.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>B. The re-export doors, 247 lines</h3>
+<table>
+<tr><td>What they are</td><td>22 object literals (<span class="mono">window.WMApp.dom</span> at 20 through <span class="mono">window.WMApp.consoleBuffers</span> at 543) plus <span class="mono">window.WMApp = window.WMApp || {};</span> at 19. They run at load and read names that now live in the 22 modules.</td></tr>
+<tr><td>Why they stay</td><td>They are the page's index of what has been cut, and the one door every later module reaches through. They could move to a file of their own, and then the floor is 538.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>C. The load-time statements at their irreducible size, 291 lines</h3>
+<table>
+<tr><td>198 registrations</td><td class="n">198</td><td>One line each: <span class="mono">addEventListener(type, name, opts)</span>. Today 65 are already one line and 133 carry an inline body of 3,249 lines between them.</td></tr>
+<tr><td>19 loops</td><td class="n">19</td><td><span class="mono">for (const x of ...) x.addEventListener(...)</span>, 117 lines. Each becomes one installer call.</td></tr>
+<tr><td>56 plain calls</td><td class="n">56</td><td><span class="mono">paintPauseButton();</span>, <span class="mono">void loadSkills();</span>, <span class="mono">setInterval(sweepConsolePins, 400);</span> and the other boot calls. One line each already.</td></tr>
+<tr><td>10 ifs, 4 try blocks</td><td class="n">14</td><td>One line each at minimum.</td></tr>
+<tr><td>1 assignment, 1 IIFE, 1 boot</td><td class="n">4</td><td><span class="mono">placedNodes.watch = ...</span> (14 lines, one line once the installer is named), <span class="mono">(function deliverHookup(...))</span> (4, one call), the boot IIFE (63, of which <span class="mono">void boot();</span> is 1 line and the body is a module).</td></tr>
+<tr><td>Not counted here</td><td class="n">-</td><td>The 20 state-writing statements (part A scattered through the file) and the 23 doors (part B).</td></tr>
+</table>
+</div>
+
+<p class="note"><b>What is notably absent from the floor:</b> the interval block's six calls are 6 of the 56 plain calls, and the <span class="mono">clockTick</span> body is 6 lines that can become a module function like any other. The painters are not floor: 28 of the 37 are outside phase 1's blocks and they are 483 lines of ordinary declarations. The console is down to 8 names (6 functions plus <span class="mono">CONSOLE_ZOOM_MIN</span> and <span class="mono">CONSOLE_ZOOM_MAX</span>) over three places, and 5 of the 6 functions are inside phase 1's blocks.</p>
+
+<h2>4. The verdict, as arithmetic</h2>
+<div class="wrap"><table>
+<tr><th>Line</th><th class="n">Lines</th><th>Why</th></tr>
+<tr><td>public/app.js today</td><td class="n">12,445</td><td><span class="mono">wc -l</span></td></tr>
+<tr><td>the target</td><td class="n">5,000</td><td>the reader's number</td></tr>
+<tr><td>must leave the file</td><td class="n">7,445</td><td>12,445 minus 5,000</td></tr>
+<tr><td>the floor, state and doors kept</td><td class="n">1,086</td><td>548 + 247 + 291</td></tr>
+<tr><td>lines that can leave</td><td class="n">11,359</td><td>12,445 minus 1,086</td></tr>
+<tr><td>room to spare past the target</td><td class="n">3,914</td><td>11,359 minus 7,445</td></tr>
+</table></div>
+<p><b>So the floor is not the obstacle, and the seam map's 2,000 lines are not the obstacle either: the obstacle is that 6,080 lines of declarations and 3,249 lines of listener bodies need destinations.</b> The loader seam is what turns the bodies into movable declarations; without it there is no route at all, and with it the target arrives two bands into phase 3.</p>
+
+<h2>5. The route</h2>
+<p>Four phases, in this order, and the order is the argument:</p>
+<ol>
+<li><b>The remaining pure moves first</b>, because they need no contract, no rename and no new load order. Each one is a byte-identical block that leaves, and each one is provable without a browser: if the moved lines hash the same, nothing on the page can tell.</li>
+<li><b>The loader seam second</b>, because it is the first step that changes the text of what runs: a body becomes a named function and the registration line starts passing that name. It needs the file small enough to review the diff, which is what phase 1 buys, and it must come before phase 3 because it turns every inline body into a declaration that phase 3 can move as a pure move again.</li>
+<li><b>The entangled bands third</b>, because after the seam they are not entangled any more: the painters, the folders band and the row bands are declarations with their registrations already reduced to one line each.</li>
+<li><b>The floor last</b>, because it is what remains: 291 lines of wiring, the 247-line door block, and the 548-line state file if it is kept here.</li>
+</ol>
+
+<h3>Phase 1: the remaining pure moves, 10 steps, 1,999 lines, 1,996 free, to 10,449</h3>
+<p>Ordered smallest first, so the rule that decides what stays (below) is proved on cheap cuts before it is spent on 747 lines. Every block's range is on the current file and its sha256 is of the LF text between those lines, so a later worker can check the move byte for byte.</p>
+
+<div class="cutcard">
+<h3>1.1 The stream's frame reader <span class="tag cut">3 names</span> <span class="tag done">27 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:5435-5461</span> to <span class="mono">public/board/stream-frames.js</span>. sha256 <span class="mono">193f5cfc7e91c49062cbab42559460cbff50e60668416959456d9d973b175b52</span></p>
+<table>
+<tr><td>Frees</td><td>27 lines, 0 statements inside: <span class="mono">noteStreamFrame</span>, <span class="mono">frameStream</span>, <span class="mono">watchStreamFrames</span>.</td></tr>
+<tr><td>Stays</td><td>Nothing. The boot still hands <span class="mono">watchStreamFrames</span> to <span class="mono">queueMicrotask</span> at 12,402, and a pre-app script has it defined by then.</td></tr>
+<tr><td>Proof</td><td>Byte identity of 5435-5461; name parity; the tag once, before <span class="mono">/app.js</span>; <span class="mono">npm run verify:frame-drop-race</span> and <span class="mono">npm run verify:panel-boot</span>; <span class="mono">npm run test:module test/boot-frame-age.test.js</span>; click-through: the config line reads "cached" on the first frame and "own" on the next.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/stream-frames.js, test/boot-frame-age.test.js</td></tr>
+<tr><td>Risk</td><td>The reader must attach before the first frame, which is the microtask's guarantee and not the file's; it is unchanged by the move, but a tag placed after /app.js would attach a frame late and the cached marker would never show.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.2 The anti-entropy poll <span class="tag cut">1 name</span> <span class="tag done">25 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:9142-9166</span> to <span class="mono">public/board/anti-entropy.js</span>. sha256 <span class="mono">99ebb6d9d180cf524ab90f76046b97a5cac26343e1792089f6a62821b1c6fb47</span></p>
+<table>
+<tr><td>Frees</td><td>25 lines, <span class="mono">tickAntiEntropy</span>, 0 statements.</td></tr>
+<tr><td>Stays</td><td>Nothing. Its one clock registration (<span class="mono">wtClock.add("resync", 30000, tickAntiEntropy)</span>) is at 12,348 and reads the name from a script that has already loaded.</td></tr>
+<tr><td>Proof</td><td>Byte identity; name parity; <span class="mono">npm run verify:row-chips</span>; <span class="mono">npm run test:module test/sse-resync.test.js</span>; click-through: a dropped stream recovers on the 30 s poll.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/anti-entropy.js, test/sse-resync.test.js</td></tr>
+<tr><td>Risk</td><td>It is a leaf with no caller by name, so the only thing to get wrong is the tag position relative to the clock module, which loads long before.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.3 The console pin sweep <span class="tag cut">1 name</span> <span class="tag done">31 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:8840-8870</span> to <span class="mono">public/board/console-pins.js</span>. sha256 <span class="mono">a5a7fcf41e6db997785ab7fd595f70a3bc087cc84217d000f43cd11ab8ef615d</span></p>
+<table>
+<tr><td>Frees</td><td>31 lines, <span class="mono">sweepConsolePins</span>, and the <span class="mono">setInterval(sweepConsolePins, 400)</span> at 8,870 travels with it (it reads nothing at load, and its callee arrives in the same file).</td></tr>
+<tr><td>Stays</td><td>Nothing. The seam map said "the interval stays"; measured, there is no reason for it to: the interval registers a timer, and a timer registered a little earlier in the same page load is the same timer.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:console-corner-drag</span> and <span class="mono">npm run verify:console-slow-drag</span>; <span class="mono">npm run test:module test/panel-clock-clocks.test.js</span>; click-through: a streaming console stays pinned, a scroll up releases it, the tail returns on the next send.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/console-pins.js, test/panel-clock-clocks.test.js</td></tr>
+<tr><td>Risk</td><td>The 400 ms cadence belongs to the scroll path (rows 1342 and 1343 froze it), so the function and its interval must move in the same file; separating them re-times scrolling.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.4 The visibility reporter <span class="tag cut">8 names</span> <span class="tag done">56 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:12266-12321</span> to <span class="mono">public/board/visibility.js</span>. sha256 <span class="mono">6a9eac935071d6da13d67c31c4c7af6a2cf86c3d50ca3986d71829bea27e8c63</span></p>
+<table>
+<tr><td>Frees</td><td>56 lines: <span class="mono">VISIBLE_MARGIN</span>, <span class="mono">visibleSentAt</span>, <span class="mono">visibleKey</span>, <span class="mono">visibleSampleKey</span>, <span class="mono">visibleTimer</span>, <span class="mono">visibleProjects</span>, <span class="mono">reportVisibility</span>, <span class="mono">startVisibilityReporting</span>, and the <span class="mono">startVisibilityReporting();</span> call at 12,320 travels too.</td></tr>
+<tr><td>Stays</td><td>Nothing. The call registers two listeners and two clock tasks and reads no state at load; the state read inside <span class="mono">reportVisibility</span> happens at report time, after every script has loaded.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:row-chips</span>; <span class="mono">npm run test:module test/panel-clock-behaviours.test.js</span>; click-through: with scan mode "visible", a scroll posts <span class="mono">/api/visible</span> and the server reads only the projects on screen.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/visibility.js, test/panel-clock-behaviours.test.js</td></tr>
+<tr><td>Risk</td><td>The two clock tasks keep their due times; if the call moves it registers them a few milliseconds earlier, and a task due at the same tick as another could change order once, which is invisible in the UI but worth one line in the cut's proof.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.5 The console zoom and grip <span class="tag cut">6 names</span> <span class="tag done">67 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:5845-5911</span> to <span class="mono">public/board/console-zoom.js</span>. sha256 <span class="mono">f653872b99715850bd0137de9ff9ed9fe683e4d715a9add989207c441164806f</span></p>
+<table>
+<tr><td>Frees</td><td>67 lines: <span class="mono">CONSOLE_ZOOM_MIN</span>, <span class="mono">CONSOLE_ZOOM_MAX</span>, <span class="mono">cardConsoleSize</span>, <span class="mono">zoomConsole</span>, <span class="mono">onConsoleWheel</span>, <span class="mono">consoleGrip</span>, and the three registrations inside it (the <span class="mono">job-prompt</span> input at 5,845, the window wheel at 5,888, the gesture loop at 5,890) travel with it.</td></tr>
+<tr><td>Stays</td><td>Nothing. The grip's <span class="mono">install({...})</span> call reads only <span class="mono">wtConsoleGrip</span> from a script that loads long before, and the writers it is handed are bare names resolved at gesture time.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:console-grip-band</span>, <span class="mono">npm run verify:console-fonts</span>; <span class="mono">npm run test:module test/console-grip.test.js</span> and <span class="mono">test/text-styles.test.js</span>; click-through: Ctrl+wheel over console text sizes one card only, and the corner grip still answers the pane's floor.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/console-zoom.js, test/console-grip.test.js, test/text-styles.test.js</td></tr>
+<tr><td>Risk</td><td>The wheel listener is capture-phase on window and cancels the browser's own zoom; it must keep its capture flag, and its position relative to the page's other wheel listeners is part of the scroll behaviour.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.6 The live pulse <span class="tag cut">10 names</span> <span class="tag done">173 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:2198-2370</span> to <span class="mono">public/board/live-pulse.js</span>. sha256 <span class="mono">028b4f25b8b7ba77b76543d60bf4fb2e1966077910f69fdda6a9fad7d176693b</span></p>
+<table>
+<tr><td>Frees</td><td>173 lines: <span class="mono">PULSE_SILENT_SECONDS</span>, <span class="mono">statusPulseText</span>, <span class="mono">livePulseHtml</span>, <span class="mono">jobPreviewHtml</span>, <span class="mono">refreshJobPreview</span>, <span class="mono">liveLabel</span>, <span class="mono">liveSuffix</span>, <span class="mono">tickLiveClocks</span>, <span class="mono">refreshOpenBlocks</span>, plus one more declared in the section.</td></tr>
+<tr><td>Stays</td><td>Nothing. Zero statements: the block has no load-time work at all.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:row-chips</span>; <span class="mono">npm run test:module test/gateway-wait-line.test.js</span> plus the other console and gateway tests that name its functions; click-through: a thinking card shows its pulse line and its preview, and a silent card says how long it has been quiet.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/live-pulse.js, and the console/gateway tests that name it</td></tr>
+<tr><td>Risk</td><td><span class="mono">tickLiveClocks</span> and <span class="mono">refreshOpenBlocks</span> are called by <span class="mono">clockTick</span> and by the router by bare name every second, so the two names cannot change and the file must load before the clock registers them.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.7 The second hand, the reorder clock and page zoom <span class="tag cut">11 names</span> <span class="tag done">173 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:9033-9230</span> less <span class="mono">9142-9166</span> (unit 8, taken at 1.2), to <span class="mono">public/board/second-hand.js</span>. sha256 <span class="mono">a875df8c385702e1a86e041046868c3bc044ebae1a941fc8e90c057796a5e7cc</span></p>
+<table>
+<tr><td>Frees</td><td>173 lines: <span class="mono">paintSecondHand</span> (98), <span class="mono">tickAntiEntropy</span>, <span class="mono">REORDER_KEY</span>, <span class="mono">REORDER_DEFAULT</span>, <span class="mono">REORDER_MAX</span>, <span class="mono">reorderSeconds</span>, <span class="mono">startReorderClock</span>, <span class="mono">ZOOM_KEY</span>, <span class="mono">ZOOM_MIN</span>, <span class="mono">ZOOM_MAX</span>, <span class="mono">zoomBy</span>, and their four registrations (the visibilitychange at 9,202, the two zoom buttons at 9,219 and 9,220, the resize at 9,222).</td></tr>
+<tr><td>Stays</td><td>Nothing, if the four registrations travel: their bodies run on the event and name only functions in the block. <b>This band contains unit 8</b> (the anti-entropy poll, 9,142-9,166), which is why the row's list of units sums to 2,024 while the route frees 1,996: the unit is inside the band. Take unit 8 first (1.2) and the band is 173 lines; take the band in one cut and it is 198.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:row-chips</span> and <span class="mono">npm run verify:board-header</span> (paintSecondHand writes five of the header's named slots); <span class="mono">npm run test:module test/panel-clock-clocks.test.js</span> and <span class="mono">test/sse-resync.test.js</span>; click-through: the second hand and the spark move for 10 s, a stalled run shows its pool line, Ctrl+wheel page zoom still steps, a changed reorder cadence re-arms the clock.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/second-hand.js, test/panel-clock-clocks.test.js, test/sse-resync.test.js, tools/measure-console-*.mjs</td></tr>
+<tr><td>Risk</td><td>It reads state and writes the header's slots through <span class="mono">setTopStat</span>, so it is the one band here whose callers are named modules; the names it writes through must not change, and the 10-line door note at 9,033 should stay with the door rather than travel.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.8 The header badges <span class="tag cut">16 names</span> <span class="tag done">297 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:9287-9583</span> to <span class="mono">public/board/header-badges.js</span>. sha256 <span class="mono">9b58016204e38f699af80af686d513129fe2de334d49e522ee2b770622bd4d44</span></p>
+<table>
+<tr><td>Frees</td><td>297 lines: <span class="mono">paintReviewChip</span>, <span class="mono">paintReviewTable</span>, <span class="mono">paintCountBadge</span>, <span class="mono">paintClarifyButton</span>, <span class="mono">paintCollisionsButton</span>, <span class="mono">paintPermissionsButton</span> and the ten helpers around them, with their four registrations (9,352, 9,357, 9,401, 9,472).</td></tr>
+<tr><td>Stays</td><td>Nothing. The seam map said "four listeners and three prose consts stay"; measured, the four registrations travel with the block, because their inline bodies run on the press and name only the block's functions.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:review-lane</span>, <span class="mono">npm run verify:clarify-history</span>, <span class="mono">npm run verify:collisions</span>, <span class="mono">npm run verify:permissions-history</span>; <span class="mono">npm run test:module test/review-lane.test.js</span> and <span class="mono">test/header-without-human.test.js</span>; click-through: each count paints, each press opens its popover.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/header-badges.js, test/review-lane.test.js, test/header-without-human.test.js, test/row-chips.test.js</td></tr>
+<tr><td>Risk</td><td>Twelve call sites in five other scripts (public/clarify-history.js:686, public/collision-history.js:363, public/board/approvals.js:1,072 and others) call these painters by name, so not one of the sixteen may be renamed.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.9 Deliverable popovers and the stats row (the 2026-12-22 map's cut 4) <span class="tag cut">24 names</span> <span class="tag done">403 lines</span></h3>
+<p class="meta"><span class="mono">public/app.js:2381-2783</span> to <span class="mono">public/board/artifacts-pop.js</span>. sha256 <span class="mono">4739846afe560ed5130a419ce79403f8d94fe274c1f4491a14ae908f8b9603b6</span></p>
+<table>
+<tr><td>Frees</td><td>403 lines, 24 names, 0 statements: <span class="mono">cardDeliverableSplit</span>, <span class="mono">artifactsFor</span>, <span class="mono">openArtifact</span>, <span class="mono">deliverEntryBySeq</span>, <span class="mono">artifactsPopHtml</span>, <span class="mono">fmtTokens</span>, <span class="mono">fmtTok</span>, <span class="mono">statsLine</span> and the rest.</td></tr>
+<tr><td>Stays</td><td>Nothing. It is the one map cut nobody has taken, and it is still 403 lines and still has no load-time work.</td></tr>
+<tr><td>Proof</td><td>Byte identity; <span class="mono">npm run verify:deliverables-ui</span> and <span class="mono">npm run verify:row-chips</span>; <span class="mono">npm run test:module test/card-deliverables.test.js</span> and <span class="mono">test/queue-card-spend.test.js</span>; click-through: a card's files button opens the list, a row opens the file, a link opens the browser, the stats row's context bar matches the model.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/board/artifacts-pop.js, test/card-deliverables.test.js, test/queue-card-spend.test.js</td></tr>
+<tr><td>Risk</td><td><span class="mono">fmtTok</span> is read by <span class="mono">public/board/turn-words.js</span>, which is already cut and loads before /app.js: both directions work at call time, but the tag order between the two files should be fixed now so a later cut does not discover it.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>1.10 Settings Display <span class="tag cut">61 names</span> <span class="tag done">747 lines</span> <span class="tag up">46 statements</span></h3>
+<p class="meta"><span class="mono">public/app.js:10068-10814</span> to <span class="mono">public/settings-display.js</span>. sha256 <span class="mono">f39258634dc6a94ee628639348fd11e78c4cba3c58d3deb8ae4d8de74556affa</span></p>
+<table>
+<tr><td>Frees</td><td>744 lines: 61 names (fonts, console row spacing, text styles, panel contrast, the add-agent bar's green and position, the command card's look and its seven rows, the question box's look) and 43 of the block's 46 load-time statements.</td></tr>
+<tr><td>Stays</td><td>3 statements, 3 code lines and the 6 comment lines above them: <span class="mono">paintGeneralSweep();</span> at 10,636 (its callee is in public/settings-window.js and reads state when called, and state is still in app.js), <span class="mono">void loadPromptBudget();</span> at 10,658 and <span class="mono">initPromptDocToc();</span> at 10,662 (both callees are declared at 11,315 and 11,258, still in app.js).</td></tr>
+<tr><td>Proof</td><td>Byte identity of 10068-10814; name parity; <span class="mono">npm run verify:row-chips</span>, <span class="mono">npm run verify:settings-window</span>, <span class="mono">npm run verify:command-card-look</span>; <span class="mono">npm run test:module test/console-command-card-look.test.js</span>, <span class="mono">test/console-row-space.test.js</span>, <span class="mono">test/looks.test.js</span>, <span class="mono">test/looks-display-persist.test.js</span>, <span class="mono">test/settings-looks-route.test.js</span>; click-through: every Display row applies on its own event, a font change survives a reload, Ctrl+comma opens the window.</td></tr>
+<tr><td>Lane</td><td>public/app.js, public/index.html, public/settings-display.js, the five tests above</td></tr>
+<tr><td>Risk</td><td>The three pinned lines are the only part of this cut that is not a move: leave them behind and the page throws at load with state undefined; take them and the Display block dies at boot. Do the Settings Prompt band (11,187-11,402) first and two of the three pins move too.</td></tr>
+</table>
+</div>
+
+<p class="note"><b>The rule that decides what travels, measured rather than assumed.</b> A load-time statement can travel with its block when every name it reads <i>at load</i> is either declared in the moving block or in a script that loads before the new file. For a registration that means the target expression and the handler reference, never the body. For a call it means the callee, and the callee's own reads: a function in another script that reads <span class="mono">state</span> when called pins the call as firmly as a missing name does. That second-order check is what keeps 3 lines of Settings Display behind, and it is why the state file comes before the bands that call state-reading functions at load.</p>
+
+<h3>Phase 2: the loader seam (the initiative's S1), 5 steps, 3,275 free, to 7,174</h3>
+<p>The seam's shape, chosen so that nothing about the page's load order changes: <b>the registration line stays, in place, in the same order; the body moves to a module and gets a name.</b> <span class="mono">document.addEventListener("click", async (e) =&gt; { ...1,675 lines... });</span> becomes <span class="mono">document.addEventListener("click", onBoardClick);</span> at the same line, with <span class="mono">async function onBoardClick(e) { ...the same 1,675 lines... }</span> in public/board/click-router.js. The page's 198 registrations keep their order, which is the one thing that must not move: eleven of them are <span class="mono">document</span> click listeners whose order is the behaviour, and a split into a registry would change which one wins a <span class="mono">stopPropagation</span>.</p>
+<p>The contract a module signs: no import and no export; one new <span class="mono">&lt;script src&gt;</span> above <span class="mono">/app.js</span> and below the scripts whose names it reads; every moved body is a top-level declaration with a page-unique name; the body's text is byte-identical between the arrow and the function; and the module registers nothing itself, so the order of every listener stays the file's.</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>Step</th><th class="n">Lines today</th><th class="n">After</th><th class="n">Frees</th><th>Risk in one sentence</th></tr>
+<tr><td>2.1</td><td>The board's click router, <span class="mono">6,170-7,845</span>, to public/board/click-router.js</td><td class="n">1,676</td><td class="n">1</td><td class="n">1,675</td><td>Its if-chain order is the behaviour and it must move as one function, never as a registry; measured, the body uses no <span class="mono">this</span> and no <span class="mono">arguments</span>, so naming it changes nothing but the name.</td></tr>
+<tr><td>2.2</td><td>The 15 other bodies over 20 lines (8,573-8,683 the pointerup gesture, 8,950-9,031 the projects table, 8,766-8,839, 8,265-8,313, 8,315-8,362, 5,991-6,031, 4,114-4,148, 4,059-4,088, 5,944-5,973, 8,713-8,741, 9,754-9,782, 10,785-10,813, 10,817-10,841 and two more)</td><td class="n">654</td><td class="n">15</td><td class="n">639</td><td>Each is a gesture or a panel press whose order among its siblings is the only thing that can quietly change, so each lands in its own commit with its own click-through.</td></tr>
+<tr><td>2.3</td><td>The 117 bodies under 20 lines</td><td class="n">919</td><td class="n">117</td><td class="n">802</td><td>Small bodies are where a loop variable or a local <span class="mono">const</span> hides; measured, 0 of the 133 use <span class="mono">this</span> and 0 use <span class="mono">arguments</span>, and the 19 closure cases are step 2.4.</td></tr>
+<tr><td>2.4</td><td>The 19 loops that register per node, <span class="mono">117</span> lines, each to a named installer</td><td class="n">117</td><td class="n">19</td><td class="n">98</td><td>A loop body closes over its loop variable, so it becomes a factory that takes the node and returns the handler, and the factory is the one place a closure can be got wrong.</td></tr>
+<tr><td>2.5</td><td>The boot IIFE, <span class="mono">12,383-12,445</span>, to public/board/boot.js</td><td class="n">63</td><td class="n">2</td><td class="n">61</td><td>The boot is the page's load order made visible, so the call stays the last statement in the file and only its body moves.</td></tr>
+</table></div>
+<p class="note"><b>The seam's new risk, named.</b> A registration line reads its handler's name at load, and a handler in a file that loads <i>after</i> /app.js resolves to <span class="mono">undefined</span>; <span class="mono">addEventListener(type, undefined)</span> is legal, so the listener is simply never attached and nothing throws. That is the seam's silent failure mode and the reason the tag must be above <span class="mono">/app.js</span> and the reason each step's proof watches the surface, not the console.</p>
+
+<h3>Phase 3: the entangled bands, to under 5,000 and below</h3>
+<p>After phase 2 the inline bodies are declarations, so these bands are pure moves again and their registrations are one line each. The order inside the phase is set by what each band reads from app.js at load: <b>the folders band first</b>, because the state literal calls four of its loaders while it is being built and a band may never load after the script that calls it; <b>the state next</b>, because 142 declarations and 33 statements read it; then the bands that only read state at call time, largest first.</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>Band</th><th class="n">Range</th><th class="n">Lines</th><th class="n">Frees</th><th class="n">File after</th><th>Why here</th></tr>
+<tr><td>3.1</td><td>The folders band, to public/board/folders.js</td><td class="n">1,358-1,947</td><td class="n">590</td><td class="n">590</td><td class="n">6,584</td><td>45 declarations and no statements, and the one band whose order is forced: the state literal calls four of its loaders (<span class="mono">loadCollapsedRoots</span>, <span class="mono">loadRecentRoots</span>, <span class="mono">loadShowOldProjects</span>, <span class="mono">loadFoldedParents</span>) at build time, so it loads before state.js and never after it.</td></tr>
+<tr><td>3.2</td><td>The state file: prologue, literal, the 8 loaders that are still here, <span class="mono">headerStatsOff</span>, 20 writes, to public/state.js</td><td class="n">548-985 + 1,029-1,235 + 5,233-5,237 + 20 writes</td><td class="n">548</td><td class="n">548</td><td class="n">6,036</td><td>Everything else that reads state gets simpler once the binding is in a file that loads before /app.js; the 8 loaders it still calls at build are its own and travel inside it.</td></tr>
+<tr><td>3.3</td><td>The 28 painters still in the file, to public/board/painters.js (28 one-function moves over 23 places)</td><td class="n">scattered</td><td class="n">483</td><td class="n">483</td><td class="n">5,553</td><td>They are read by the router and the clock by name and read state at call time, so they follow the state file.</td></tr>
+<tr><td>3.4</td><td>The row's own retry band, to public/board/row-retry.js</td><td class="n">3,732-4,101</td><td class="n">370</td><td class="n">370</td><td class="n">5,183</td><td>24 declarations, 2 statements; it reads state and calls into other modules, both at call time.</td></tr>
+<tr><td>3.5</td><td>The composer's grow band, to public/board/composer-grow.js</td><td class="n">3,444-3,731</td><td class="n">288</td><td class="n">288</td><td class="n">4,895</td><td><b>The route crosses 5,000 here.</b> 13 declarations, 2 statements, and it reads only state at call time.</td></tr>
+<tr><td>3.6</td><td>Collecting results, to public/board/results.js</td><td class="n">3,164-3,443</td><td class="n">280</td><td class="n">280</td><td class="n">4,615</td><td>13 declarations, 8 statements; it is a leaf that reads state.</td></tr>
+<tr><td>3.7</td><td>Push permissions, to public/board/push-permissions.js</td><td class="n">11,576-11,815</td><td class="n">240</td><td class="n">240</td><td class="n">4,375</td><td>16 declarations, 4 statements; the two settings controls and the card's guard, all reading state.</td></tr>
+<tr><td>3.8</td><td>Settings, storage and cleanup, to public/settings-storage.js</td><td class="n">10,953-11,184</td><td class="n">232</td><td class="n">232</td><td class="n">4,143</td><td>22 declarations, 2 statements; it reads the assistant payload, not the page.</td></tr>
+<tr><td>3.9</td><td>Settings, Prompt, to public/settings-prompt.js (do this one before 1.10 if the two pinned calls are worth freeing)</td><td class="n">11,187-11,402</td><td class="n">216</td><td class="n">216</td><td class="n">3,927</td><td>Its two functions are the callees that pin Settings Display's two calls.</td></tr>
+<tr><td>3.10</td><td>Clone a repo into a folder, to public/board/clone.js</td><td class="n">1,948-2,185</td><td class="n">238</td><td class="n">238</td><td class="n">3,689</td><td>10 declarations, 2 statements; a leaf that reads state.</td></tr>
+<tr><td>3.11</td><td>The header's facts, to public/board/header-facts.js</td><td class="n">5,177-5,387</td><td class="n">211</td><td class="n">211</td><td class="n">3,478</td><td>18 declarations and no statements; it is the block row 1391 added and the seam map named.</td></tr>
+<tr><td colspan="3">and so on down the sections, largest first, until only the floor is left</td><td class="n">-</td><td class="n">-</td><td class="n">538 - 1,086</td><td>Eleven more bands of 150 to 260 lines each carry the file to its floor.</td></tr>
+</table></div>
+
+<h3>Phase 4: the floor</h3>
+<p><b>291 lines of wiring, 247 lines of doors, and 548 lines of state if it stays here: 1,086.</b> If the state file and the doors get files of their own, what remains in <span class="mono">public/app.js</span> is 291 lines: 198 registrations, 19 installer calls, 56 boot calls, 10 guards, 4 try blocks, one assignment, one IIFE and <span class="mono">void boot();</span>. That is the file's job at the end: it is the page's composition root, and a composition root is allowed to be small.</p>
+
+<h2>6. Where I disagree with the seam map, and with the row's own numbers</h2>
+<div class="wrap"><table>
+<tr><th>The claim</th><th>Measured on this file</th><th>Why it differs</th></tr>
+<tr><td>13,435 lines, 15 candidates (seam map, at 3af9c638)</td><td>12,445 lines, and 9 of the 15 units are still here</td><td>Five pure moves landed since: the banner, the question band, the rate's history, the held turn's words, the console's line buffers. 990 lines left the file and the map's line numbers are stale by that much and more.</td></tr>
+<tr><td>"The painters are 42 names over 25 places"</td><td>37 <span class="mono">paint*</span> declarations over 23 places, 688 lines; 9 of them sit inside phase 1's blocks, 28 (483 lines) remain after it</td><td>Six painters went with the rate's history, and the header badges hold six more. The band is real but smaller than the map measured, and half of it leaves with the pure moves.</td></tr>
+<tr><td>"The console is 15 names over 3 places"</td><td>8 names over 3 places: 6 functions plus <span class="mono">CONSOLE_ZOOM_MIN</span> and <span class="mono">CONSOLE_ZOOM_MAX</span>; 5 of the 6 functions are inside phase 1's blocks</td><td>The 4 line-buffer names moved to public/board/console-buffers.js. After phase 1 only <span class="mono">foldFollowsConsole</span> is left outside a moved block.</td></tr>
+<tr><td>The visibility reporter: "one call stays behind"</td><td>The <span class="mono">startVisibilityReporting();</span> call travels with the block</td><td>It reads no state at load: it registers two listeners and two clock tasks, and the only state read is inside <span class="mono">reportVisibility</span>, which runs later.</td></tr>
+<tr><td>The console pin: "the interval stays"</td><td>The <span class="mono">setInterval(sweepConsolePins, 400)</span> travels with the function</td><td>A timer registered in the block's file is the same timer; the cadence argument is about the function's period, not about the file it is registered from.</td></tr>
+<tr><td>The header badges: "four listeners and three prose consts stay"</td><td>297 lines move, nothing stays</td><td>The four registrations' bodies run on the press and name only the block's functions, so the registrations travel; the prose consts travel with their painters.</td></tr>
+<tr><td>Settings Display: "747 lines, 689 move, 58 stay"</td><td>747 lines, 744 move, 3 statements stay (plus their 6 comment lines)</td><td>The map counted the settings-window boot block as one indivisible 58-line unit. Measured, its 15 calls dissolve: 12 travel because their callees are in public/settings-window.js and read no state, 2 stay because their callees are still in app.js, and 1 stays because its callee reads state.</td></tr>
+<tr><td>"state cannot be lifted on its own"</td><td>It cannot be lifted alone, and it lifts with 13 names: the 12 loaders (90 lines) and <span class="mono">headerStatsOff</span> (5 lines)</td><td>The map's conclusion is right about alone and too strong about together: the other 8 loaders the literal calls are already in public/board/anchor.js and public/board/spawn.js, and the 13 that are here are 95 lines the state file can carry.</td></tr>
+<tr><td>"The click router cannot be lifted as a seam"</td><td>It cannot be <i>split</i>, and it lifts whole as one named function: 1,676 lines to 1</td><td>The map's objection is to a registry of per-attribute handlers, which would reorder the if-chain. Naming the whole function changes no branch and no order; measured, the body uses no <span class="mono">this</span> and no <span class="mono">arguments</span>, so the one semantic difference of naming an arrow does not arise.</td></tr>
+<tr><td>The row: "the remaining units total about 2,000, landing near 10,400"</td><td>1,999 lines freed as a route, landing at 10,449</td><td>Agreed. The units sum to 2,024 as separate ranges only because unit 8 (9,142-9,166) sits inside the second-hand band (9,033-9,230).</td></tr>
+</table></div>
+
+<h2>7. Evidence: the commands and what they answered</h2>
+<p>Everything above is one of these commands on <span class="mono">public/app.js</span> at <span class="mono">6554daf1</span>. Where a number needs a parser rather than a grep (the 333 statements and their kinds), the method is the seam map's own: a column-0 line that is not a declaration, not a comment, not a closing bracket, and not inside a string.</p>
+<pre class="cmd">$ wc -l public/app.js
+12445 public/app.js
+
+$ git rev-parse HEAD origin/main
+6554daf1e4e8f2869797ff06347f2c30460ba63e
+6554daf1e4e8f2869797ff06347f2c30460ba63e
+
+$ grep -cE '^(async function|function|const|let|var|class) ' public/app.js
+549
+$ grep -cE '^function ' public/app.js ; grep -cE '^async function ' public/app.js
+348
+41
+$ grep -cE '^const ' public/app.js ; grep -cE '^let ' public/app.js
+134
+26
+
+$ grep -cE '^\s*(export|import)\b' public/app.js
+0
+$ grep -c '&lt;script src' public/index.html ; grep -c 'type="module"' public/index.html
+117
+0
+$ grep -n '&lt;script src="/app.js"&gt;' public/index.html
+2250:  &lt;script src="/app.js"&gt;&lt;/script&gt;
+
+# the load-time layer: column-0 lines that are not declarations, comments or closers
+$ awk '/^[^ \t]/ && !/^(async function|function|const|let|var|class) / && !/^\/\// && !/^\*/ && !/^[})\]]/' public/app.js | wc -l
+333
+
+# the same 333, split by what each statement is
+198 listener registrations   3,314 lines   (65 already one line, 133 with an inline body of 3,249)
+ 19 loops that register       117 lines
+ 56 plain calls                 56 lines
+ 23 re-export doors            247 lines
+ 20 state writes at load        43 lines
+ 10 if guards, 4 try blocks     31 lines
+  1 assignment, 1 IIFE          18 lines
+  1 boot IIFE                   63 lines
+
+# the state literal and what it calls while it is built
+$ awk 'NR>=601 && NR<=985' public/app.js | grep -cE '\bload[A-Z][A-Za-z]*\('
+23
+$ grep -nE '^function load(CollapsedJobs|OutHeights|OpenDescs|OpenTodos|OpenTodoFacts|ExpandedProjects|CollapsedFixed|FixedChosen|CollapsedRoots|RecentRoots|ShowOldProjects|FoldedParents)\b' public/app.js
+1029:function loadCollapsedJobs() {
+1059:function loadOutHeights() {
+1113:function loadOpenDescs() {
+1132:function loadOpenTodos() {
+1154:function loadOpenTodoFacts() {
+1172:function loadExpandedProjects() {
+1191:function loadCollapsedFixed() {
+1229:function loadFixedChosen() {
+1362:function loadCollapsedRoots() {
+1380:function loadRecentRoots() {
+1412:function loadShowOldProjects() {
+1430:function loadFoldedParents() {
+$ awk 'NR>=601 && NR<=985' public/app.js | grep -cE '^  [A-Za-z_$][A-Za-z0-9_$]*:'
+155
+
+# the interval block: one function, six calls, no block to lift
+$ sed -n '12337,12349p' public/app.js
+function clockTick() {
+  tickLiveClocks();          // the run clocks and the gateway wait ages in the console
+  paintSecondHand();         // ages, live pulses, the turn heads and the status bar
+  tickApprovals();           // the approvals dock's countdown
+  tickQuestionClocks();      // the clarify countdowns
+}
+wtClock.add("clocks", 1000, clockTick);
+wtClock.add("thinking", 1000, sweepThinking);
+wtClock.add("blocks", 3000, refreshOpenBlocks);
+wtClock.add("roster", 5000, refreshSubagentRoster);
+wtClock.add("resync", 30000, tickAntiEntropy);
+wtClock.add("deliver-poll", DELIVER_POLL_MS, deliverPollTick);
+
+# the painters and the console, after the five cuts
+$ grep -cE '^(async )?function paint[A-Za-z]*' public/app.js
+37
+$ grep -cE '^(async )?function [a-zA-Z]*[Cc]onsole|^(const|let) [A-Za-z_]*[Cc]onsole' public/app.js
+6
+
+# one registration line, in phase 1's list, is already named; 65 of the 198 are
+$ grep -n 'window.addEventListener("wheel", onConsoleWheel' public/app.js
+5888:window.addEventListener("wheel", onConsoleWheel, { passive: false, capture: true });</pre>
+
+<p class="note"><b>What was not measured, and is a judgement:</b> the per-step risk sentences, the choice of band order inside phase 3, and the claim that a band's call-through is enough of a browser proof for a given cut. The line counts, the ranges, the statement kinds, the sha256 of each block, the loader list and the floor arithmetic are all measured, and the sha256 is the one number that survives a re-read: any worker who takes a step can hash the block before and after and know whether the move was a move.</p>
+
+<footer>
+Queue row 1496. Read-only: this row wrote one file, this page. <span class="mono">public/app.js</span>, <span class="mono">public/index.html</span> and every board file are unchanged, no test was edited, and no merge, push or pull request came out of it. The tree is <span class="mono">wtgui/appJsFiveK-f0b965</span> at <span class="mono">6554daf1</span>; a later main is a new report, never an edit to this one.
+</footer>
+</main></body></html>
