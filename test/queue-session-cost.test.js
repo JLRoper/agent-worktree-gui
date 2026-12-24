@@ -308,3 +308,23 @@ test("the two new classes are styled by the queue sheet, and the sheet is the on
   const index = read("../public/index.html");
   assert.match(index, /\/queue\.css/, "public/queue.css is linked by the page the card is drawn in");
 });
+
+test("the standalone verifier hands the card the page's own `state`, or it never draws one (queue row 1502)", () => {
+  // THE GATE BUILDS THE CARD WITHOUT A PAGE, SO THE PAGE'S GLOBALS ARE ITS ARGUMENTS. tools/verify-session-cost.mjs
+  // rebuilds the shipped bodies inside a `new Function`; every name those bodies read from the page has to be passed in,
+  // and queue row 1322 made the tally read `state.settings.taskPriceLimitUsd`. The harness was never given `state`, so
+  // the gate threw `ReferenceError: state is not defined` at its first card, on main, before a single check - and every
+  // worker that touched this lane had to re-prove the red was not its own. This test pins the wiring that was missing:
+  // the harness cannot be imported (it is a script with top-level browser work), so its own parameter list and call are
+  // read here, against the declaration `state` really has in the page.
+  const verifier = read("../tools/verify-session-cost.mjs");
+  const params = (verifier.match(/new Function\(\r?\n([\s\S]*?)\r?\n\s*`/) || [])[1] || "";
+  assert.match(params, /"state"/, "the renderer's parameter list carries the page's state");
+  assert.match(verifier, /`,\r?\n\)\(esc, fmtUsd, [\s\S]*?pageState\);/, "and the call passes a settings object in that slot");
+  const app = read("../public/app.js");
+  assert.match(app, /^const state = \{/m, "state is the page global public/app.js declares, not a name this gate may invent");
+  // A NAME THE CARD GAINS AND THE HARNESS DOES NOT PASS IS A HARNESS GAP, NEVER A PRODUCT FAILURE: the build is guarded
+  // so the next one exits 2 (never a pass) saying which name it was, instead of dying mid-render.
+  assert.match(verifier, /error && error\.name === "ReferenceError"/, "the page build catches a missing page name");
+  assert.match(verifier, /HARNESS-NOT-RUN/, "and says on its own line that the harness could not run");
+});
