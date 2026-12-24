@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.148 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.149 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1403 releases from v0.1.0 (2026-10-20) to v3.43.148 (2026-12-24), 3954 commits listed between the tags. The landing's own version bump
+1404 releases from v0.1.0 (2026-10-20) to v3.43.149 (2026-12-24), 3958 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.149 — 2026-12-24 · 4 commits
+
+[`c76e53e`](https://github.com/JLRoper/agent-worktree-gui/commit/c76e53eec81eb352ed59659ccbf02b8b09c9012a) · [compare v3.43.148...v3.43.149](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.148...v3.43.149)
+
+### Fixed
+
+- fix(stale-pins): a match pin's subject is its first argument, so the real pin is caught (row 1516) ([`4c39e66`](https://github.com/JLRoper/agent-worktree-gui/commit/4c39e66980b74adc61756c21b54f85aa614f6378))
+
+### Docs & tests
+
+- docs: render the changelog - 1403 releases ([`f4712ba`](https://github.com/JLRoper/agent-worktree-gui/commit/f4712ba6f299791ea36876c4be3e29e0398bcb57))
+- docs(agents): the landing gate is five checks and six readings, and names the stale-pin scan (row 1516) ([`cc8c4f8`](https://github.com/JLRoper/agent-worktree-gui/commit/cc8c4f8eacbefbd1d56eb4b4188f5d3e261e024c))
+- docs(reports): the fifth landing check watched failing on the real tree (row 1516) ([`d5cbdb2`](https://github.com/JLRoper/agent-worktree-gui/commit/d5cbdb28bda74b8ddf587f32717b51ee898e68fd))
 
 ## v3.43.148 — 2026-12-24 · 5 commits
 
