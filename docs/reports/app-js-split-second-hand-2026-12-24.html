@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the second hand, the reorder clock and page zoom: public/board/second-hand.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the second hand, the reorder clock and page zoom: public/board/second-hand.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261224_0154_KEY-741984_appJsCut12</code>, its turnover branch of the same
+name. Cut 12 of the split, and the rest of the band the map calls rank 13. This page measures that band on this
+tree's base <code>ed5c1ca9</code>, which is also <code>origin/main</code> at that moment, version 3.43.138, where
+<code>public/app.js</code> is 11,067 lines and <code>public/index.html</code> is 2,442. A later main is a new report,
+never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 170 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/second-hand.js</code>: the second hand's repaint (the ages, the next reads, the subagent clocks,
+the live pulse, the run clock and the turn head, and the header's facts), the 30 s anti-entropy tick, the reorder
+clock, and page zoom. Eleven top-level declarations travel with them, and the band's whole load-time layer stays:
+<b>four listener registrations</b>, named in section 3.</p>
+<p><b>Where the brief's numbers and the file disagree, and by how much.</b> The brief priced rank 13b at about 192
+lines and 7 top-level names. Measured here: 188 lines and 11 names. The 192 is the map's own arithmetic (407 lines
+for the whole band less unit 1's 215), and the 7 is the second-hand and reorder group alone. The band's last
+subject, page zoom, adds four names (<code>ZOOM_KEY</code>, <code>ZOOM_MIN</code>, <code>ZOOM_MAX</code>,
+<code>zoomBy</code>) inside the same span and behind the same end banner, so a cut of the band as the brief names it
+takes them too. Section 2 has the arithmetic line by line.</p>
+</div>
+
+<h2>1. The seam, located by content and re-measured before a byte was cut</h2>
+<p>Eleven cuts have landed since the map was written, so its line numbers are stale by 2,368 lines (13,435 down to
+11,067). The band was found by its own words and then measured. It opens on <code>function paintSecondHand() {</code>
+at <b>8599</b>, directly under the pointer note the rate history left at cut 5, and closes on the <code>);</code> of
+the ctrl-wheel registration at <b>8786</b>; the next banner is <code>the header's landing helpers</code> at 8788, and
+the blank line at 8787 is the separator that stays.</p>
+<table>
+<tr><th>Measured on base ed5c1ca9</th><th>Value</th></tr>
+<tr><td>Span</td><td><span class="mono">public/app.js:8599-8786</span>, 188 lines (the map's second half was 10033-10221, 189 lines including the blank separator, at 3dfa7513)</td></tr>
+<tr><td>Top-level declarations</td><td class="n">11</td></tr>
+<tr><td>Column-0 statements that run at load</td><td class="n">4</td></tr>
+<tr><td>Of those, one that travels</td><td class="n">0</td></tr>
+<tr><td>Callers outside the band, read at load</td><td class="n">3 (app.js 9015, 10742, 10833)</td></tr>
+<tr><td>Callers outside the band, read at call time</td><td>7 across public/settings.js (2) and public/settings-window.js (5)</td></tr>
+<tr><td>Long dashes inside the moved bytes</td><td>3 U+2014 and one U+2212, the source's own</td></tr>
+</table>
+
+<h2>2. 188 = 170 moved + 18 stayed, and the two halves of the brief's count</h2>
+<p>The eleven declarations, with the line each one opened on at the base:</p>
+<pre>8599 function paintSecondHand() {
+8698 function tickAntiEntropy() {
+8728 const REORDER_KEY = "wm.reorderSeconds";
+8729 const REORDER_DEFAULT = 5;
+8730 const REORDER_MAX = 600;
+8732 function reorderSeconds() {
+8741 function startReorderClock() {
+8767 const ZOOM_KEY = "wtgui.zoom";
+8768 const ZOOM_MIN = 50;
+8769 const ZOOM_MAX = 250;
+8771 function zoomBy(delta) {</pre>
+<p>The first seven are the second-hand and reorder group, and they are the seven the brief priced. The last four are
+page zoom, the band's other subject, which the map folds into rank 13 ("Second hand, reorder and zoom") and which
+sits between the visibilitychange registration and the two zoom buttons. A cut of the band takes both, and this one
+does: taking the first seven and leaving four declarations behind would leave app.js owning a page-zoom stub.</p>
+<p>The partition, by line, so the arithmetic can be checked against the file:</p>
+<table>
+<tr><th>Part</th><th>Lines at base</th><th class="n">Count</th><th>Where it is now</th></tr>
+<tr><td>Run 1: the second-hand and reorder declarations</td><td class="mono">8599-8756</td><td class="n">158</td><td>module 56-213</td></tr>
+<tr><td>Run 2: the page-zoom banner, its three comments, three consts and zoomBy</td><td class="mono">8762-8773</td><td class="n">12</td><td>module 214-225</td></tr>
+<tr><td>Stayed: the blank before the first registration</td><td class="mono">8757</td><td class="n">1</td><td>app.js 8633</td></tr>
+<tr><td>Stayed: <code>document.addEventListener("visibilitychange", ...)</code></td><td class="mono">8758-8761</td><td class="n">4</td><td>app.js 8634-8637</td></tr>
+<tr><td>Stayed: the blank before the zoom buttons</td><td class="mono">8774</td><td class="n">1</td><td>app.js 8638</td></tr>
+<tr><td>Stayed: <code>$("btn-zoom-in")</code> and <code>$("btn-zoom-out")</code></td><td class="mono">8775-8776</td><td class="n">2</td><td>app.js 8639-8640</td></tr>
+<tr><td>Stayed: the blank before the wheel</td><td class="mono">8777</td><td class="n">1</td><td>app.js 8641</td></tr>
+<tr><td>Stayed: the <code>document.addEventListener("wheel", ...)</code> ctrl-wheel step</td><td class="mono">8778-8786</td><td class="n">9</td><td>app.js 8642-8650</td></tr>
+<tr><td><b>Moved</b></td><td class="mono">158 + 12</td><td class="n"><b>170</b></td><td>module 56-225</td></tr>
+<tr><td><b>Stayed</b></td><td class="mono">1 + 4 + 1 + 2 + 1 + 9</td><td class="n"><b>18</b></td><td>app.js 8633-8650</td></tr>
+<tr><td><b>Measured block</b></td><td class="mono">8599-8786</td><td class="n"><b>188</b></td><td>170 + 18 = 188</td></tr>
+</table>
+
+<h2>3. The wiring that had to stay, named, with where each one lives now</h2>
+<p>A listener registration runs when its script runs, so each of these is a call into the module rather than part of
+it: the eleven landed cuts all kept them, and this one does too. Four registrations, 15 code lines and three blank
+separators, all byte-identical and in the base's order.</p>
+<table>
+<tr><th>Registration</th><th>Old line</th><th>New line</th><th>What it calls, and when</th></tr>
+<tr><td><code>document.addEventListener("visibilitychange", ...)</code>, the catch-up that re-reads the board when the tab comes back</td><td class="mono">8758-8761</td><td class="mono">8634-8637</td><td><code>resync({ automatic: true })</code>, at press time; reads <code>state.paused</code> then</td></tr>
+<tr><td><code>$("btn-zoom-in")?.addEventListener("click", ...)</code></td><td class="mono">8775</td><td class="mono">8639</td><td><code>zoomBy(10)</code>, now in the module, at press time</td></tr>
+<tr><td><code>$("btn-zoom-out")?.addEventListener("click", ...)</code></td><td class="mono">8776</td><td class="mono">8640</td><td><code>zoomBy(-10)</code>, now in the module, at press time</td></tr>
+<tr><td><code>document.addEventListener("wheel", ...)</code>, the ctrl-wheel step</td><td class="mono">8778-8786</td><td class="mono">8642-8650</td><td><code>zoomBy(plus or minus 10)</code>, now in the module, at press time; a wheel with no ctrl or meta returns before it</td></tr>
+</table>
+<p><b>No constant and no start call had to stay.</b> The six constants (<code>REORDER_KEY</code>,
+<code>REORDER_DEFAULT</code>, <code>REORDER_MAX</code>, <code>ZOOM_KEY</code>, <code>ZOOM_MIN</code>,
+<code>ZOOM_MAX</code>) are read only at call time by the declarations that travel and by public/settings.js and
+public/settings-window.js, so all six moved. The band's own start calls are outside it and stay where they were:</p>
+<table>
+<tr><th>Read at app.js's own load, of a moved name</th><th>Line now</th><th>Why it works from a tag above app.js</th></tr>
+<tr><td><code>applyZoom(Number(localStorage.getItem(ZOOM_KEY) || 100), { save: false })</code> in its top-level try</td><td class="mono">9015</td><td>reads <code>ZOOM_KEY</code>, which the module has initialised by then; it would throw in a const's temporal dead zone from a tag AFTER app.js</td></tr>
+<tr><td><code>startReorderClock();</code> in the settings wiring</td><td class="mono">10742</td><td>calls the moved registration; the module is loaded</td></tr>
+<tr><td><code>wtClock.add("resync", 30000, tickAntiEntropy);</code> in the one-clock block</td><td class="mono">10833</td><td>hands the clock the moved body as a value; the module is loaded</td></tr>
+</table>
+<p>And the callers in other scripts, unchanged and still resolving by bare name:</p>
+<ul>
+<li><code>public/settings.js:754</code> reads <code>ZOOM_MIN</code> and <code>ZOOM_MAX</code>, and <code>:768</code>
+stores the scale under <code>ZOOM_KEY</code>, inside <code>applyZoom</code>.</li>
+<li><code>public/settings-window.js:3236</code> reads <code>reorderSeconds()</code>, <code>:3254</code> and
+<code>:3262</code> read <code>REORDER_MAX</code>, <code>:3256</code> stores <code>REORDER_KEY</code> and
+<code>:3261</code> calls <code>startReorderClock()</code>, in the Settings row for the reorder period.</li>
+<li><code>public/app.js:10824</code> calls <code>paintSecondHand()</code> from <code>clockTick</code>, the page's one
+1 s tick.</li>
+</ul>
+
+<h2>4. Byte identity, proved four ways</h2>
+<table>
+<tr><th>What was hashed</th><th>Lines</th><th>LF sha256</th><th>CRLF sha256 (this checkout)</th></tr>
+<tr><td>The moved span at base: 8599-8756 then 8762-8773</td><td class="n">170</td><td class="hash">546461711d824b6b4932dcc93230d3be4465eba6dc57e729e2780dacd9faedf0</td><td class="hash">58b74364a1dd0039a5e458cd1276b1a6c21a34a5471a20952e9152e1c0099be0</td></tr>
+<tr><td><code>public/board/second-hand.js:56-225</code></td><td class="n">170</td><td class="hash">546461711d824b6b4932dcc93230d3be4465eba6dc57e729e2780dacd9faedf0</td><td class="hash">58b74364a1dd0039a5e458cd1276b1a6c21a34a5471a20952e9152e1c0099be0</td></tr>
+<tr><td>The whole measured block at base: 8599-8786</td><td class="n">188</td><td class="hash">0b01284c37df43b9c379e2e44cf332f3e0cadfed2aff7f2f2a942fad50c50069</td><td class="hash">5737040611800f4c549a0f9e1ccaa6c1845a87ff8ce2836e4633227dc5192c6f</td></tr>
+<tr><td>The block rebuilt from the two files: the module's runs, then the 18 stayed lines taken from the NEW app.js (8633-8650), put back in the base's order</td><td class="n">188</td><td class="hash">0b01284c37df43b9c379e2e44cf332f3e0cadfed2aff7f2f2a942fad50c50069</td><td class="hash">5737040611800f4c549a0f9e1ccaa6c1845a87ff8ce2836e4633227dc5192c6f</td></tr>
+</table>
+<p>The fourth row is the one that closes the arithmetic: the reconstruction uses the <b>new</b> file's own residual
+lines, not a copy of the base, and it answers the base span's hash exactly. Nothing between the two runs was lost,
+and no line of the 188 was invented. The three long dashes in the moved bytes are the source's own, on comment lines
+inside the block; every line written for this cut carries none, and so does this page.</p>
+
+<h2>5. Where it landed</h2>
+<ul>
+<li><b>The tag.</b> <code>public/index.html:2327</code> loads <code>/board/second-hand.js</code> immediately before
+<code>/app.js</code> at <code>:2328</code>, the position every landed cut used, with a comment naming the three reads
+that make that position load-bearing and the four registrations that stayed.</li>
+<li><b>The door.</b> <code>public/app.js:646-661</code> is <code>window.WMApp.secondHand</code>, the twenty-seventh
+door, re-exporting all eleven names under the same names.</li>
+<li><b>The residual block.</b> <code>public/app.js:8616-8650</code>: a banner, a paragraph naming why each
+registration stayed, then the four registrations with their bytes and their order. The blank separator at 8651 and the
+next banner at 8652 are where they were.</li>
+<li><b><code>const state</code> did not move.</b> It keeps its declaration, its place in the const block it is built
+from, and its file: <code>public/app.js:717</code> now, 700 at the base, the 17-line difference being the door block
+this cut added above it, exactly as cuts 10 and 11 shifted it (652 to 673, 673 to 700). The session-cost harness,
+which hands the shipped card a <code>state</code> value by name, held 53 of 53 checks after the cut.</li>
+</ul>
+
+<h2>6. Name parity</h2>
+<table>
+<tr><th>File</th><th class="n">Top-level declarations</th><th class="n">At base ed5c1ca9</th></tr>
+<tr><td><code>public/app.js</code></td><td class="n">430</td><td class="n">441</td></tr>
+<tr><td><code>public/board/second-hand.js</code></td><td class="n">11</td><td class="n">0 (new file)</td></tr>
+<tr><td><b>In all</b></td><td class="n"><b>441</b></td><td class="n"><b>441</b></td></tr>
+</table>
+<p>None added, none renamed, none dropped, none declared twice, and no name declared in both files. The map's 620 was
+the count before the eleven cuts; 441 is what eleven cuts of this file leave. The scan is
+<code>^(async function|function|const|let|var|class) </code> over both files.</p>
+
+<h2>7. The gates, as they answered</h2>
+<table>
+<tr><th>Gate</th><th>Answer</th></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">178 checks, 0 failed</span>, 0 page errors while driving the board</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td><span class="ok">PASS</span>: absolute-paths clean (4,057 files), css-split pin green (3,838 rules in 21 sheets), css-split origin green (0 unexplained, 0 lost), version-tags PASS with no finding this change adds (6 at HEAD, 6 at origin/main, none this change's)</td></tr>
+<tr><td><code>npm run verify:session-cost</code></td><td><span class="ok">53 of 53 checks held</span></td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td><span class="ok">0 new hits</span> (904 files scanned, 56 hits all pre-existing)</td></tr>
+<tr><td><code>node --check</code> on app.js, the module and the repointed test</td><td><span class="ok">clean</span></td></tr>
+<tr><td>Targeted tests, 8 files</td><td><span class="ok">54 tests, 0 failed</span> (44 in six neighbours of the seam plus 10 in the two clock files)</td></tr>
+<tr><td><code>npm run test:module public/board/second-hand.js</code></td><td>selects exactly 1 file, <code>test/sse-resync.test.js</code>, exit 0</td></tr>
+<tr><td><code>test/pipeline-modal.test.js</code></td><td><span class="warn">22 of 23, one failure</span> that is not this cut's: the same assertion (<code>pipeline-select</code> in app.js) fails identically on a <code>git archive</code> export of the base, where the name is already gone</td></tr>
+</table>
+<p><b>One test file was repointed, and no assertion changed.</b> <code>test/sse-resync.test.js</code> cut
+<code>tickAntiEntropy</code>'s body out of <code>public/app.js</code> by name; it now cuts it out of
+<code>public/board/second-hand.js</code>, while the 30 s registration is still read off app.js, where it stayed.
+<code>test/panel-clock-clocks.test.js</code> needed nothing: it stubs <code>paintSecondHand</code> and drives the
+<code>clockTick</code> that stayed.</p>
+
+<h2>8. The page, twice: one fixture, two boots, the same readings, and the band driven</h2>
+<p>One throwaway probe booted the panel from this tree and from a <code>git archive</code> export of
+<code>ed5c1ca9</code> over the <b>same</b> git fixture (<code>tools/kind-fixture.mjs</code>: one repository, five
+trees). It unfolded the project's section, waited for the hygiene chip to settle, read 76 values, and then
+<b>drove</b> the moved behaviour rather than only counting rows. Both sides answered <b>0 page errors and 0 console
+errors</b>, and both drew 5 rows and 3 sections with the same keys.</p>
+<table>
+<tr><th>Drive</th><th>Base ed5c1ca9</th><th>This tree</th></tr>
+<tr><td>Page zoom at rest</td><td><span class="mono">""</span>, label <span class="mono">100%</span>, nothing stored</td><td>same</td></tr>
+<tr><td>Two presses on <code>btn-zoom-in</code></td><td><span class="mono">style.zoom 1.2</span>, label <span class="mono">120%</span>, stored <span class="mono">120</span></td><td>same</td></tr>
+<tr><td>A ctrl-wheel (deltaY -100)</td><td><span class="mono">1.3</span>, <span class="mono">130%</span>, stored <span class="mono">130</span></td><td>same</td></tr>
+<tr><td>One press on <code>btn-zoom-out</code></td><td><span class="mono">1.2</span>, <span class="mono">120%</span>, stored <span class="mono">120</span></td><td>same</td></tr>
+<tr><td>A plain wheel (no ctrl)</td><td><span class="mono">1.2</span>, unchanged</td><td>same</td></tr>
+<tr><td><code>reorderSeconds()</code> at rest, nothing stored</td><td class="n">5, <code>wtClock.has("reorder")</code> true</td><td>same</td></tr>
+<tr><td>The setting stored as 2, then <code>startReorderClock()</code></td><td>reads 2, task registered, <span class="mono">every 2000</span></td><td>same</td></tr>
+<tr><td>After 4.6 s on that clock</td><td>calls 0 to 2, <span class="mono">errors 0</span></td><td>same</td></tr>
+<tr><td>The setting stored as 0, then <code>startReorderClock()</code></td><td>reads 0, <code>has("reorder")</code> false</td><td>same</td></tr>
+<tr><td>The 1 s tick over 2.6 s</td><td><code>clocks</code> calls 3 to 4, <span class="mono">errors 0</span>, <code>skipped 0</code></td><td>same</td></tr>
+<tr><td><code>paintSecondHand()</code> called directly</td><td>no throw; the bar's pool slot reads <span class="mono">pool 0/1</span></td><td>same</td></tr>
+<tr><td>The door</td><td><b>absent</b></td><td><b>11 keys</b>: 5 functions, 2 strings and 4 numbers, as the door lists them in section 5</td></tr>
+</table>
+<p><b>76 readings, compared in code.</b> 63 are identical, 12 are the one thing the cut adds (the door's key list
+and its 11 kinds), and one is a boot-timing counter (<code>clocks</code> calls 2 against 3 at the first read, before
+either side had ticked the same number of times). Nothing else differs. The probe and its two JSON files were
+deleted before this commit.</p>
+
+<h2>9. What this cut takes, and what it leaves</h2>
+<p><b>Rank 8 of the map is inside this band, and this cut takes it.</b> The map ranked the anti-entropy poll on its
+own as rank 8 (<code>10132-10156</code>, 25 lines, 1 name, 1 pin, tier A), and that range is
+<code>tickAntiEntropy</code>, which sits inside rank 13's 407-line band. It is not left behind: a reader counting the
+remaining ranks should cross rank 8 off with rank 13.</p>
+<p>What the map still names, measured against the file at HEAD after this cut:</p>
+<table>
+<tr><th>Rank</th><th>Unit</th><th class="n">Lines</th><th>State after this cut</th></tr>
+<tr><td class="n">7</td><td>The stream's frame reader</td><td class="n">25</td><td>still in app.js, its own later cut</td></tr>
+<tr><td class="n">9</td><td>The visibility reporter</td><td class="n">56</td><td>still in app.js, one call stays</td></tr>
+<tr><td class="n">10</td><td>The console pin sweep</td><td class="n">30</td><td>still in app.js, its 400 ms interval stays</td></tr>
+<tr><td class="n">11</td><td>The console grip and card zoom</td><td class="n">88</td><td>still in app.js, two listeners stay</td></tr>
+<tr><td class="n">14</td><td>The interval block</td><td class="n">30</td><td>not cuttable: its six calls ARE the block</td></tr>
+</table>
+<p>Nothing else in the band moved, no rename was needed, and no second block was cut.</p>
+
+<h2>10. Evidence: the commands and what they answered</h2>
+<pre># the band, on the base, by content and not by the map's number
+$ grep -n "^function paintSecondHand(\|^function tickAntiEntropy(\|^const REORDER_\|^function reorderSeconds(\|^function startReorderClock(\|^const ZOOM_\|^function zoomBy(" public/app.js
+eleven declarations, at the lines section 2 quotes (8599 through 8771)
+
+# the partition's two hashes, taken with python (bytes, not sed: MSYS sed strips the CR)
+$ wc -l public/app.js public/board/second-hand.js public/index.html
+10932 public/app.js
+  225 public/board/second-hand.js
+ 2456 public/index.html
+
+# the moved span, LF and CRLF, from the base blob and from the new file
+546461711d824b6b4932dcc93230d3be4465eba6dc57e729e2780dacd9faedf0  (LF, 170 lines)
+58b74364a1dd0039a5e458cd1276b1a6c21a34a5471a20952e9152e1c0099be0  (CRLF, 170 lines)
+
+# the whole block, and the block rebuilt from the new file's own residual lines
+0b01284c37df43b9c379e2e44cf332f3e0cadfed2aff7f2f2a942fad50c50069  (LF, 188 lines)
+5737040611800f4c549a0f9e1ccaa6c1845a87ff8ce2836e4633227dc5192c6f  (CRLF, 188 lines)
+
+# the declarations, both files
+441 at ed5c1ca9, 430 in app.js now, 11 in the module, 441 in all, 0 added, 0 dropped, 0 declared twice
+
+# the stray declarations the map ranked on their own
+$ npm run test:module public/board/second-hand.js -- --list
+1 test file: test/sse-resync.test.js
+
+# the gates
+npm run verify:row-chips        -- 178 checks, 0 failed, 0 page errors
+npm run verify:landing-gates    -- PASS (absolute-paths clean, css-split pin and origin green, version-tags PASS)
+npm run verify:session-cost     -- 53/53 checks held
+npm run docs:shapes:check       -- 0 new hits
+node --check public/app.js public/board/second-hand.js test/sse-resync.test.js  -- clean</pre>
+
+<footer class="meta">
+<p>Queue row 1361, cut 12. Files touched by this cut: <code>public/app.js</code>, <code>public/index.html</code>,
+<code>public/board/second-hand.js</code> (new), <code>test/sse-resync.test.js</code>, and this page. The tree is
+<code>20261224_0154_KEY-741984_appJsCut12</code> at <code>ed5c1ca9</code>; a later main is a new report.</p>
+</footer>
+</body>
+</html>
