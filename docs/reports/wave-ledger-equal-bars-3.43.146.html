@@ -54,7 +54,9 @@ cards. Nothing else on the card moved.</p>
   <p class="small" style="margin:0">
     <b>Measured versions.</b> Base <code>7e4cb48a</code> (package 3.43.144, <code>origin/main</code>) - this branch's own
     parent, so the before root is this branch with the row's change undone and nothing else.
-    Fix: the landing branch, packaged as <b>3.43.146</b>, the version this report is frozen at.
+    Fix: the landing branch, packaged as <b>3.43.146</b> when this was measured, and landed as
+    <b>3.43.147</b> - main took 3.43.144 and then 3.43.146 while this PR waited, so the landing moved the number
+    twice, and the only file that differs between the measured tree and the merged one is package.json's version line.
     Gate: <code>tools/verify-wave-ledger.mjs</code> on a booted fixture panel, viewport 1440x900, <b>deviceScaleFactor 3</b>.
   </p>
 </div>
@@ -209,7 +211,7 @@ own <code>wtInitiativeFold.LEDGER_WIDTH</code>, never typed into the gate). On t
   <tr><td><code>public/initiatives.css</code></td><td>the rule 1 comment only; no declaration moved</td></tr>
   <tr><td><code>public/assistant.js</code></td><td>the renderer's comment only; no markup or script moved</td></tr>
 </table>
-<p class="small">Committed on <code>20261224_0313_KEY-741984_waveLedgerWidth</code> and landed as 3.43.146 through
+<p class="small">Committed on <code>20261224_0313_KEY-741984_waveLedgerWidth</code> (PR 1594) and landed as 3.43.147 through
 <code>npm run land:pr</code>.</p>
 
 </div>
