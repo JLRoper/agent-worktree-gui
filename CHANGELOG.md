@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.166 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.167 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1421 releases from v0.1.0 (2026-10-20) to v3.43.166 (2026-12-24), 3997 commits listed between the tags. The landing's own version bump
+1422 releases from v0.1.0 (2026-10-20) to v3.43.167 (2026-12-24), 3999 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.167 — 2026-12-24 · 2 commits
+
+[`d92576b`](https://github.com/JLRoper/agent-worktree-gui/commit/d92576b4a1d0b6ed94d087fa9c1ee9dfa4b05075) · [compare v3.43.166...v3.43.167](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.166...v3.43.167)
+
+### Performance
+
+- perf(scan-yield): the tier gate ages on the age of the hold, not the count of refusals (KEY-741984) ([`918a093`](https://github.com/JLRoper/agent-worktree-gui/commit/918a0933703de4dc1194e7418e6088dea83453f3))
+
+### Docs & tests
+
+- docs: render the changelog - 1421 releases ([`89cd3a4`](https://github.com/JLRoper/agent-worktree-gui/commit/89cd3a46bd553e1b66fe11bbb47ced8050ad5015))
 
 ## v3.43.166 — 2026-12-24 · 2 commits
 
