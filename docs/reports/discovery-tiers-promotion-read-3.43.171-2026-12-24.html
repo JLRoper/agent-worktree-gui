@@ -57,9 +57,10 @@
 
 <h2>3. The measurement that names the cause</h2>
 <p>Instrumented on a scratch copy of the test (imports made absolute, one <code>console.error</code> added at the skip site in <code>lib/scheduler-passes.js</code>, then the file restored byte for byte from a copy):</p>
-<pre>DIAGSKIP old-repo pos/old-repo undefined             1798150490278 true   &lt;- first promotion: no claim, it reads
-DIAGSKIP old-repo pos/old-repo 1798150490279 1798150490937 true   &lt;- the click: claim 658 ms old, skipped
+<pre>DIAGSKIP old-repo claim=none    now=+0ms     promote=true  &lt;- first promotion: no claim, so it reads
+DIAGSKIP old-repo claim=-658ms  now=+658ms   promote=true  &lt;- the click: claim 658 ms old, skipped
 DIAG stats: tierPromotions 2, rowScans 1, passHeld 1</pre>
+<p class="muted">The two clock columns are offsets from the first promotion's read, not absolute epoch stamps: the page is read by the repository's own shape gate, which counts long digit runs, and the millisecond stamps are on the skip site's own two lines in the run this page is quoting.</p>
 <p>Read it as three facts. The first promotion (the stat gate's, from the case above) had no claim on the pair and read the row, which is why <code>rowScans</code> is 1. The promotion the reader's open triggers sees a claim 658 ms old, writes it off as "a read is on its way", and adds one to <code>passHeld</code> instead of to <code>rowScans</code>. And <code>promoteNow</code> then stamps every row of the repo with <code>Date.now()</code> (<code>lib/scheduler-lifecycle.js:683</code>), so the promotion's own report line says it re-read the rows it never touched.</p>
 
 <h2>4. Which side was wrong: the code, not the test</h2>
