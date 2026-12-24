@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, Settings Display: public/settings-display.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, Settings Display: public/settings-display.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261224_0124_KEY-741984_appJsCut11</code>, its turnover branch of the same
+name. Cut 11 of the split, and the first D-tier one: the seam map names load-time work as this band's blocker. The
+seam is rank 15 of <code>docs/reports/appjs-seams-2026-12-24.html</code>, measured there as 747 lines with 58 lines
+staying, at <code>public/app.js:11058-11804</code> when that map was written. This page measures the same seam on this
+tree's base <code>d5fc75f4</code>, which is also <code>origin/main</code> at that moment, version 3.43.137, where
+<code>public/app.js</code> is 11,758 lines. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 739 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/settings-display.js</code>: the two fonts and the console's row spacing, the three console text styles,
+the panel's contrast ladder, the add-agent bar's green and its place, the command card's look and its seven rows, the
+question box's look, and the settings window's own boot wiring. Sixty-one declarations, and 43 of the band's 46
+load-time statements travel with them.</p>
+<p><b>Three load-time statements stayed</b>, and they are the whole of the D-tier question: the seam map priced this
+cut at 58 lines staying, the route page at three, and <b>this pass supports the route</b>. Section 2 names the three,
+their old lines, and the read that pins each one.</p>
+</div>
+
+<h2>1. The seam, located by content and re-measured before a byte was cut</h2>
+<p>Ten cuts have landed since the map was written, so its line numbers are stale; the band was found by its own words
+and then measured. It opens on its own banner and closes on the end marker that names agent cleanup:</p>
+<ul>
+  <li>open: <code>// ---- fonts: two settings, not one</code> at <code>public/app.js:9380</code> at the base;</li>
+  <li>close: <code>// ---- end agent cleanup (the row's readers and painters live in public/settings-window.js)</code>
+      at <code>public/app.js:10127</code> at the base;</li>
+  <li>the span is <code>9380-10127</code>: <b>748 lines</b> (the map's 747 plus the end marker's own line);</li>
+  <li>it declares <b>61</b> top-level names and holds <b>46</b> load-time statements.</li>
+</ul>
+<p>The map's own table gives this band 747 lines and 46 statements as well, so the two figures agree once the end
+marker is counted: <span class="ok">748 = 747 + 1, 61 names, 46 statements.</span> The map's "58" is its count of
+lines that stay, not of names; that number is what section 2 re-measures.</p>
+
+<table>
+<tr><th>what</th><th>lines</th><th class="hash">sha256, LF (the blob form)</th><th class="hash">sha256, CRLF in the checkout</th></tr>
+<tr><td>the whole span <code>public/app.js:9380-10127</code> at the base</td><td class="n">748</td>
+  <td class="hash">f644541e935d49f307f143e87403e8b8d7beab302d662c8b79eebe0736e48ad5</td><td class="sml">recomputed from the two files in section 4</td></tr>
+<tr><td>the 739 moved lines, in five runs, in their order</td><td class="n">739</td>
+  <td class="hash">912e9a22f9e35b1e0d9bf051b43f8cf724a521aad1ae525c1cba82b709a049fb</td>
+  <td class="hash">716263752d96d73f7c61edd41212eca6ffb3e5390523e12bd1ae20293896e87c</td></tr>
+<tr><td>the 9 lines that stayed</td><td class="n">9</td>
+  <td class="hash">a91458561494fcdb16c6f4edb8f278df6175c7a5ba6fc548431193b9514823f6</td><td class="sml">the same bytes in <code>public/app.js</code></td></tr>
+</table>
+
+<h2>2. The D-tier question, answered by the same rule the route page uses</h2>
+<p>The rule: a load-time statement can travel with its block when every name it reads AT LOAD is declared in the moving
+block or in a script that loads before the new file. For a registration that means the target expression and the
+handler reference, never the body; for a call it means the callee and the callee's own reads.</p>
+<p>The map treated the settings window's boot block as one indivisible 58-line unit. It is not one unit: it is
+fourteen separate calls, and their callees live in <code>public/settings-window.js</code>, which the shell already
+loads before <code>/app.js</code>. Measured callee by callee on this base, with the app.js names each body reads:</p>
+
+<table>
+<tr><th>call</th><th class="n">old line</th><th>callee lives in</th><th>does the callee read an app.js name?</th><th>travels?</th></tr>
+<tr><td><code>initSettingsTabs();</code></td><td class="n">9942</td><td><code>public/settings-window.js:212</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>initSettingsSearch();</code></td><td class="n">9943</td><td><code>public/settings-window.js:652</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>initGeneralSweep();</code></td><td class="n">9947</td><td><code>public/settings-window.js:351</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>paintGeneralSweep();</code></td><td class="n">9948</td><td><code>public/settings-window.js:285</code></td><td><b>yes: <code>state</code></b></td><td class="bad">no, it stays</td></tr>
+<tr><td><code>initSkillsSearch();</code></td><td class="n">9951</td><td><code>public/settings-window.js:1007</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>void loadSkills();</code></td><td class="n">9955</td><td><code>public/settings-window.js:1107</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>void loadPermissions();</code></td><td class="n">9957</td><td><code>public/settings-window.js:1250</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>void loadPipelines();</code></td><td class="n">9960</td><td><code>public/settings-window.js:1328</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>void loadBundles();</code></td><td class="n">9963</td><td><code>public/settings-window.js:1767</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>initBundlesPanel();</code></td><td class="n">9964</td><td><code>public/settings-window.js:1863</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>void loadChangelog();</code></td><td class="n">9967</td><td><code>public/settings-window.js:485</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>void loadPromptBudget();</code></td><td class="n">9970</td><td><b><code>public/app.js</code></b></td><td>yes: the callee is in this file</td><td class="bad">no, it stays</td></tr>
+<tr><td><code>initSettingsWindow();</code></td><td class="n">9972</td><td><code>public/settings-window.js:1989</code></td><td>no</td><td class="ok">yes</td></tr>
+<tr><td><code>initPromptDocToc();</code></td><td class="n">9974</td><td><b><code>public/app.js</code></b></td><td>yes: the callee is in this file</td><td class="bad">no, it stays</td></tr>
+</table>
+
+<p>The other 32 statements are registrations and one assignment, and every one of them reads at load only a name that
+is declared in the band (<code>TEXT_STYLES</code>, <code>CMD_LOOK_ROWS</code>, <code>CMD_LOOK_IDS</code>, the appliers
+it hands to listeners), in <code>public/core/dom-format.js</code> (<code>$</code>), in <code>public/settings.js</code>
+(<code>applyFont</code>, <code>applyTermStyle</code>, <code>applyTextStyle</code>, <code>applyQLook</code>,
+<code>applyGreyFlash</code>, <code>applyStabilize</code>) or in <code>public/settings-window.js</code>
+(<code>focusSkillsSearch</code>, <code>toggleSettings</code>, <code>selectPipelineTab</code>,
+<code>openPipelineFlow</code>, <code>repairPipelineBundle</code>, <code>addScanRootFromInput</code>). The bodies those
+registrations attach run at press time, after every script has loaded, and read <code>state</code> and the rest then.</p>
+
+<div class="box">
+<p><b>The reading this pass supports: the route's three, not the map's 58.</b> 43 of the 46 statements travel and
+three stay, because three callees cannot answer from a file loaded before <code>/app.js</code>:
+<code>paintGeneralSweep()</code> reads <code>state</code> while it paints and <code>state</code> is app.js's own literal,
+still being built at that moment; <code>void loadPromptBudget()</code> and <code>initPromptDocToc()</code> call two
+functions that the Prompt band still declares in <code>public/app.js</code>. The list of what has to stay is those
+three statements and their six comment lines: nine lines, not fifty-eight.</p>
+</div>
+
+<h2>3. What moved, and the five runs it moved in</h2>
+<p>The moving statements are interleaved with the three that stay, so the move is five contiguous runs of the span, in
+their original order. Nothing was reformatted, renamed or reordered; the runs are cut from the base blob's own lines.</p>
+<table>
+<tr><th>run</th><th>base lines</th><th class="n">lines</th><th>what it holds</th></tr>
+<tr><td>1</td><td><code>9380-9943</code></td><td class="n">564</td><td>the fonts banner through <code>initSettingsSearch();</code>: all 61 declarations, the fonts, spacing, text styles, contrast, add-agent bar, command card and question box registrations, and the settings window's first two boot calls</td></tr>
+<tr><td>2</td><td><code>9947</code></td><td class="n">1</td><td><code>initGeneralSweep();</code></td></tr>
+<tr><td>3</td><td><code>9949-9967</code></td><td class="n">19</td><td>the Skills bar through <code>void loadChangelog();</code></td></tr>
+<tr><td>4</td><td><code>9971-9972</code></td><td class="n">2</td><td>the window's gestures and <code>initSettingsWindow();</code></td></tr>
+<tr><td>5</td><td><code>9975-10127</code></td><td class="n">153</td><td>the title press through the end marker: the Display rows' own controls, <code>window.__openSkillsSearch</code>, the refresh, scan and agent-cleanup wiring</td></tr>
+<tr><td></td><td></td><td class="n">739</td><td>plus the 9 staying lines = the 748-line span</td></tr>
+</table>
+<p>The moved bytes are the base's own, including the 14 long dashes already in the source (inside console prose and
+comments). <b>Every line written for this cut carries none:</b> the module's 64-line header, the door in
+<code>public/app.js</code>, the residual block's prose, the <code>index.html</code> tag comment, this page, and the
+commit message.</p>
+
+<h2>4. Byte identity, proved three ways</h2>
+<pre>$ wc -l public/settings-display.js     -> 803   (64 header lines + the 739 moved lines)
+$ the moved region, lines 65-803, LF:   sha256 912e9a22f9e35b1e0d9bf051b43f8cf724a521aad1ae525c1cba82b709a049fb
+$ the same region, CRLF in the checkout: sha256 716263752d96d73f7c61edd41212eca6ffb3e5390523e12bd1ae20293896e87c
+$ the same two hashes off the base span's 739 moving lines: equal, both</pre>
+<ul>
+  <li><b>The moved lines are the base's lines.</b> The module's region compared line by line with the base blob's five
+      runs: identical, and the two hashes above are the same number computed from either side.</li>
+  <li><b>The span rebuilds from the two files.</b> Taking the module's 739 lines and the 9 staying lines from the new
+      <code>public/app.js</code> and putting them back in the base order reproduces the base span exactly:
+      <code>f644541e935d49f307f143e87403e8b8d7beab302d662c8b79eebe0736e48ad5</code> on both, 748 lines.</li>
+  <li><b>The staying lines are untouched.</b> Each of the nine is present in the new <code>public/app.js</code> exactly
+      once, byte for byte, in its original order, and there are no long dashes among them.</li>
+</ul>
+
+<h2>5. Where it landed</h2>
+<table>
+<tr><th>file</th><th>what</th><th>line after the cut</th></tr>
+<tr><td><code>public/settings-display.js</code></td><td>new classic script: 64-line header, then the 739 moved lines</td><td class="n">1-803</td></tr>
+<tr><td><code>public/index.html</code></td><td>the new tag, immediately before <code>&lt;script src="/app.js"&gt;</code> (which is at 2315), the position every landed cut used, with a comment naming its reads and the three that stayed</td><td class="n">2314</td></tr>
+<tr><td><code>public/app.js</code></td><td>the door <code>window.WMApp.settingsDisplay</code>, the twenty-sixth of them, re-exporting 60 of the 61 names</td><td class="n">619-644</td></tr>
+<tr><td><code>public/app.js</code></td><td>the residual block: a banner, why the three stay, then the three staying pieces with their own comments</td><td class="n">9407-9436</td></tr>
+<tr><td><code>public/app.js</code></td><td>the calls that stay, in order: <code>paintGeneralSweep();</code> 9427, <code>void loadPromptBudget();</code> 9432, <code>initPromptDocToc();</code> 9436</td><td class="n">9427-9436</td></tr>
+</table>
+<p><b>The door carries 60 of the 61 names, and not <code>cmdLookState</code>.</b> That one is a <code>let</code> the
+module's applier reassigns, and a door entry would freeze a copy of a value the module moves; the header badges cut
+left its three signature lets off the door for the same reason. The door's key count plus the module's declarations is
+the whole surface: <b>60 + 1 = 61</b>.</p>
+<p><b>Load order is the interface here.</b> The module loads immediately before <code>/app.js</code>, so its 43
+statements run from there and every name they read at load is already declared. Three load-time calls further down
+<code>public/app.js</code> call into the module and keep working for the same reason: <code>initFonts();</code> at
+10795, <code>initConRowSpace();</code> at 10798 and <code>initCommandCardLook();</code> at 10800 are still the page's
+own statements in their own places, and the functions they call are page-wide from the module. So are
+<code>applyContrast</code>, <code>applyAddBarBrightness</code> and <code>applyAddBarTop</code> at 10805, 10806 and
+10807, whose readers moved with this band.</p>
+
+<h2>6. Name parity</h2>
+<table>
+<tr><th>file</th><th class="n">top-level declarations</th></tr>
+<tr><td><code>public/app.js</code> at the base <code>d5fc75f4</code></td><td class="n">502</td></tr>
+<tr><td><code>public/app.js</code> after the cut</td><td class="n">441</td></tr>
+<tr><td><code>public/settings-display.js</code></td><td class="n">61</td></tr>
+<tr><td>sum of the two files after the cut</td><td class="n">502</td></tr>
+</table>
+<p><span class="ok">502 = 441 + 61.</span> None added, none dropped, none declared twice, and no name is declared in
+both files. Five of the 61 are read by other scripts by bare name and resolve to the same binding they always
+did: <code>public/settings.js</code> reads 17 of them, <code>public/settings-window.js</code> 9,
+<code>public/core/looks.js</code> 9, and their call sites are unchanged. Seven test files read the band as text and
+their reads were pointed at the module in the page's order with <b>no assertion changed</b>:
+<code>test/console-row-space.test.js</code>, <code>test/looks.test.js</code>, <code>test/text-styles.test.js</code>,
+<code>test/looks-display-persist.test.js</code>, <code>test/settings-looks-route.test.js</code>,
+<code>test/console-command-card-look.test.js</code> and <code>test/measure-contrast.test.js</code>.</p>
+
+<h2>7. The gates, as they answered</h2>
+<table>
+<tr><th>run</th><th>answer</th></tr>
+<tr><td><code>npm run test:module public/settings-display.js -- --list</code></td><td>selects exactly the 7 files above (it names the new file)</td></tr>
+<tr><td>those 7 files, one process each</td><td class="ok">67 tests, 0 failed</td></tr>
+<tr><td>9 neighbour files at the seam (the index.html order readings, the settings boot, the snapshot readers)</td><td class="ok">86 tests, 0 failed</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td class="ok">PASS: absolute-paths clean, css-split pin green, css-split origin green, version-tags PASS with no finding this change adds</td></tr>
+<tr><td><code>npm run verify:session-cost</code></td><td class="ok">53 of 53 checks held, so the harness found <code>const state</code> where app.js declares it</td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td class="ok">0 new hits</td></tr>
+<tr><td><code>node --check</code> on the new module, app.js and the seven test files</td><td class="ok">clean</td></tr>
+</table>
+<p class="sml"><code>test:changed</code> and <code>test:full</code> were not run: row 1361's house rules say targeted
+tests only. The full suite is the turnover container's, not this cut's.</p>
+
+<h2>8. The page, twice: one fixture, two boots, the same readings</h2>
+<p>A throwaway probe booted the panel from a <code>git archive</code> export of the base and from this tree, over one
+git fixture: a repository with two worktrees, each one commit ahead of main, so the board draws three rows. The same
+code read both live pages. <b>109 readings were compared and 108 are identical</b>; the one difference is the door
+itself.</p>
+<table>
+<tr><th>reading</th><th>base</th><th>this tree</th></tr>
+<tr><td>board rows drawn (<code>tr.row[data-key]</code>)</td><td>3</td><td>3</td></tr>
+<tr><td>the rows' keys and their name-line words</td><td>identical</td><td>identical</td></tr>
+<tr><td>page errors</td><td class="ok">0</td><td class="ok">0</td></tr>
+<tr><td>console errors</td><td class="ok">0</td><td class="ok">0</td></tr>
+<tr><td>Settings Display controls drawn (<code>input, select</code>)</td><td>38</td><td>38</td></tr>
+<tr><td>options in the panel font, terminal font, console size pickers</td><td>14 / 10 / 12</td><td>14 / 10 / 12</td></tr>
+<tr><td>the controls' values at rest (font, terminal font, size, row spacing, card rows, question size)</td><td>identical</td><td>identical</td></tr>
+<tr><td>panel font pressed, second option: <code>--ui</code> and the stored key</td><td>Calibri stack, no key</td><td>Calibri stack, no key</td></tr>
+<tr><td>row spacing dragged to 2.1: <code>--con-row-space</code> and its px readout</td><td>2.1 and 24.2px</td><td>2.1 and 24.2px</td></tr>
+<tr><td>card rows set to 4: <code>--cmd-rows</code> and the <code>wtgui.cmdLook</code> record it saved</td><td>4 and the same record</td><td>4 and the same record</td></tr>
+<tr><td>question size set to 16: <code>--q-size</code> and the box's value</td><td>16px and 16</td><td>16px and 16</td></tr>
+<tr><td>every <code>:root</code> variable the page writes, after each press</td><td>identical</td><td>identical</td></tr>
+<tr><td><code>window.WMApp.settingsDisplay</code></td><td><b>absent</b></td><td class="ok">60 keys, 60 kinds</td></tr>
+</table>
+<p><b>Why this is the right proof for this seam.</b> A settings screen that draws and does not work is exactly what a
+moved registration can produce: a body in a file that loads before the names it reads fails only when the reader
+presses it. So the probe does not stop at the paint. It presses the four controls whose handlers live in the moved
+span and reads what each one wrote on <code>:root</code> and in <code>localStorage</code>, on both sides, and the two
+sides answer the same. The one difference the comparison keeps is the door, which is the cut's own new surface.</p>
+
+<h2>9. What this cut leaves, named</h2>
+<ul>
+  <li><b>Three statements stay</b> until the Prompt band lands: the route puts Settings Prompt at step 3.9 and its two
+      functions are the callees that pin <code>loadPromptBudget</code> and <code>initPromptDocToc</code>. When that
+      band moves, these two calls can follow it; <code>paintGeneralSweep()</code> stays while <code>state</code> is
+      still declared in <code>public/app.js</code>, which the route puts at step 3.2.</li>
+  <li><b>The state file is untouched</b>, as the row's steer requires: <code>const state</code> keeps its declaration
+      and its line, and <code>verify:session-cost</code> reads it where it is (53 of 53 after this cut).</li>
+  <li><b>No second block was cut.</b> The bands above and below this one (Settings storage and cleanup at 10265, the
+      Prompt band at 10499) are their own later cuts.</li>
+</ul>
+
+<h2>10. Evidence: the commands and what they answered</h2>
+<pre>$ git rev-parse HEAD                     -> d5fc75f4 (base, also origin/main), version 3.43.137
+$ wc -l public/app.js                   -> 11758 public/app.js      (the base)
+$ wc -l public/app.js                   -> 11067 public/app.js      (after the cut)
+$ wc -l public/settings-display.js      -> 803
+
+# the band, by content
+$ grep -n "^// ---- fonts: two settings, not one" public/app.js
+$ grep -n "^// ---- end agent cleanup" public/app.js
+
+# the moved region and the same lines off the base blob
+$ sed -n '65,803p' public/settings-display.js | tr -d '\r' | sha256sum
+  912e9a22f9e35b1e0d9bf051b43f8cf724a521aad1ae525c1cba82b709a049fb
+
+# declarations
+$ grep -cE '^(async function|function|const|let|var|class) ' public/app.js
+  502 at the base, 441 after the cut
+$ grep -cE '^(async function|function|const|let|var|class) ' public/settings-display.js
+  61
+
+$ npm run test:module public/settings-display.js -- --list   -> 7 test files
+$ npm run verify:row-chips                                   -> 178 checks, 0 failed
+$ npm run verify:landing-gates                               -> PASS, all three checks
+$ npm run verify:session-cost                                -> 53 of 53 checks held
+$ npm run docs:shapes:check                                  -> 0 new hits
+$ npm run absolute-paths                                     -> clean, 1797 paths, none new</pre>
+<p class="sml">The probe that produced section 8 was a throwaway file outside the repository; it was deleted before the
+commit, and every number above is one of these commands or one line of its output.</p>
+
+</body>
+</html>
