@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>The version-tags gate reads a landing's own bump as pending, not missing</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#12141a; color:#d8dee9; font:15px/1.6 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1180px; }
+  h1 { font-size:26px; margin:0 0 6px; color:#fff; }
+  h2 { font-size:19px; margin:34px 0 10px; color:#8fc7ff; border-bottom:1px solid #26303d; padding-bottom:5px; }
+  h3 { font-size:15px; margin:20px 0 6px; color:#c8d3e0; }
+  p, li { margin:6px 0; }
+  code { font-family:Consolas,"Cascadia Mono",monospace; font-size:13px; color:#a9d5b8; background:#0d1117; padding:1px 4px; border-radius:3px; }
+  pre { font-family:Consolas,"Cascadia Mono",monospace; font-size:12.5px; line-height:1.5; color:#cfe3d6; background:#0d1117; border:1px solid #26303d; border-radius:6px; padding:12px 14px; overflow-x:auto; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid #26303d; }
+  th { color:#9fb0c4; font-weight:600; background:#171b24; }
+  .ok { color:#86d99a; } .no { color:#ff8f8f; } .warn { color:#ffcc66; } .dim { color:#8b97a6; }
+  .card { background:#171b24; border:1px solid #26303d; border-radius:8px; padding:14px 18px; margin:14px 0; }
+  ul { margin:6px 0 6px 20px; }
+</style>
+</head>
+<body>
+<h1>The version-tags gate reads a landing's own bump as pending, not missing</h1>
+<p class="dim">Frozen at package <code>3.43.159</code>, branch
+<code>20261224_1309_KEY-741984_versionTagsLandingWindow</code>, at <code>f6777382</code> (which <code>main</code> and
+<code>origin/main</code> both read when this was written). Every number, exit code and reading below was run on this host
+on 2026-12-24, in that tree, with <code>node tools/verify-version-tags.mjs</code>. The landing moves the number above
+the base through the repository's own <code>npm run land:pr</code>; the reproduction below used the number that landing
+will write (<code>3.43.160</code>) and then reverted it, so no measurement here is taken after the move. A later main is
+a new report, never an edit to this one.</p>
+
+<h2>1. The defect, in one paragraph</h2>
+<p>A landing writes the number BEFORE it merges and tags it AFTER. <code>tools/land-pr.mjs:553</code>
+(<code>moveBranchBump</code>) reads the branch's version against the base, writes the next free number into
+<code>package.json</code>, commits that one line as <code>chore: &lt;number&gt; - the version this landing carries</code>
+(<code>:577</code>) and pushes it to the PR head. The release tag is written only after the merge, on the commit main
+carries (<code>tools/release-tag.mjs:156</code>, <code>moveReleaseTag</code>). So between that push and the merge the
+branch's tip carries a number that nothing tags, and the strict rule in
+<code>tools/verify-version-tags.mjs</code> - a bump with no tag anywhere is <code>missing</code> - refused the landing
+that was in flight. Row 1526 fixed the OTHER half of the same window (the tag that already exists, on the commit main
+carries, judged against the branch's own older copy) and PR #1606 still reported this half twice, with "merge main back
+in mid-landing" as the worker's only way out.</p>
+<p>The landing path reads the check at HEAD and at the base and refuses a finding HEAD adds
+(<code>tools/landing-gates.mjs:196</code>, the <code>all</code> sets compared at <code>:227</code>), so the false
+<code>missing</code> is exactly the shape that turns a correct landing red: green on main, red on the landing that
+produced main.</p>
+
+<h2>2. The rule that landed, and the one number it now exempts</h2>
+<p>Row 1526's rule is untouched: <code>anchorLandedByMain</code> (<code>tools/verify-version-tags.mjs:127</code>) judges a
+tag by whether its commit is on main, whether package.json AT THAT COMMIT declares the number, and whether the commit
+the ref's walk found first is one main never took. This row adds the same shaped rule for the untagged case,
+<code>bumpPendingLanding</code> (<code>:159</code>), and a bump is PENDING only when every one of these holds:</p>
+<ul>
+<li>no tag names the number in this checkout or on origin (an anchor, even a wrong one, is judged by the anchor rule);</li>
+<li>main was measured, and package.json at main's commit declares a number (<code>:727</code>, one batched read);</li>
+<li>the bump commit is one main never took;</li>
+<li>the number is ABOVE the one main declares;</li>
+<li>and it is the number package.json at this ref's own tip declares - the release the landing will tag.</li>
+</ul>
+<p>The third and fourth lines are what keep it from becoming "any unpushed commit is pending": a commit main never took
+is not enough on its own, and a number main has already reached is a spent number rather than a landing in flight. The
+predicate is called from two places and only two, the finding filter
+(<code>:217</code>, <code>if (bumpPendingLanding(v, main, tip)) continue;</code>) and the printout
+(<code>:738</code>), so the exemption and the line that explains it cannot disagree. It is printed by name with its
+commit, and carried in the JSON as <code>pending</code> (<code>:802</code>), so a pass never reads as "nothing was
+found". The PASS sentence says which bumps were read that way (<code>:971</code>).</p>
+
+<h2>3. Reproduced in this tree: the landing-shaped bump commit</h2>
+<p>The bump was made exactly as <code>moveBranchBump</code> makes it, on this branch, with no tag:</p>
+<pre>git commit -q -m "chore: 3.43.160 - the version this landing carries" -- package.json
+8d8f6443 chore: 3.43.160 - the version this landing carries
+git tag --points-at HEAD | wc -l
+0</pre>
+
+<h3>Before (the committed tool, at that commit)</h3>
+<pre>node tools/verify-version-tags.mjs --main main
+version-tags: 1415 version bumps in package.json's history (v0.1.0 .. v3.43.160), 1414 tagged and annotated
+  at the commit that first declared them as origin publishes them, against main at f677738240
+  missing      v3.43.160 is not tagged - first declared at 8d8f64433f (2026-12-24) chore: 3.43.160 - the version this landing carries
+               fix: git tag -a v3.43.160 8d8f64433f -m "v3.43.160" &amp;&amp; git push origin v3.43.160
+FAIL - 1 failure across 1415 version bumps (1 unfixed, 0 repair instructions, 0 stale pins), 8 allowed by name and not counted here
+exit 1</pre>
+<pre>versionTagsGate({ root: this tree })        the landing path, HEAD at the bump commit
+ok=false
+version-tags: REFUSED - 1 failure this change adds or leaves, against origin/main at f677738240
+  this change adds a finding origin/main never carried, and nobody has named it
+    v3.43.160 is not tagged - first declared at 8d8f64433f (2026-12-24) chore: 3.43.160 - the version this landing carries
+    fix: git tag -a v3.43.160 8d8f64433f -m "v3.43.160" &amp;&amp; git push origin v3.43.160</pre>
+
+<h3>After (the same commit, the same refs, the same pins)</h3>
+<pre>node tools/verify-version-tags.mjs --main main
+version-tags: 1415 version bumps in package.json's history (v0.1.0 .. v3.43.160), 1414 tagged and annotated
+  at the commit that first declared them as origin publishes them, against main at f677738240, and 1 naming
+  the number this ref is landing (no tag yet, pending: named below)
+  1 version bump names the number HEAD is landing - main reads 3.43.159 and has not reached it, and no tag
+  anchors it yet: v3.43.160@8d8f6443 - PENDING, not missing: package.json at this ref's tip declares it, and
+  the landing writes v&lt;number&gt; on the commit main carries after the merge
+PASS
+exit 0</pre>
+<pre>versionTagsGate({ root: this tree })
+ok=true
+version-tags: PASS - 1415 bumps, 8 allowed pins, 0 repair instructions carried, 0 failures at HEAD against
+  0 at origin/main and none of them this change's</pre>
+<p>The offline reading is the landing path's own (<code>--offline</code>, never the network) and reads the same: one
+pending bump, zero findings, exit 0.</p>
+
+<h2>4. The counts, before and after</h2>
+<table>
+<tr><th>Reading</th><th>bumps</th><th>tagged</th><th>pending</th><th>findings</th><th>pins read</th><th>pinned</th><th>held</th><th>offMain</th><th>unread</th><th>all</th><th>verdict</th></tr>
+<tr><td>main (f6777382), pre-fix</td><td>1414</td><td>1414</td><td>-</td><td>0</td><td>8</td><td>8</td><td>125</td><td>136</td><td>0</td><td>8</td><td class="ok">PASS</td></tr>
+<tr><td>the window, pre-fix (origin read)</td><td>1415</td><td>1414</td><td>-</td><td>1 missing</td><td>8</td><td>8</td><td>125</td><td>136</td><td>0</td><td>9</td><td class="no">REFUSED</td></tr>
+<tr><td>the window, pre-fix (offline)</td><td>1415</td><td>1414</td><td>-</td><td>1 missing</td><td>8</td><td>8</td><td>131</td><td>136</td><td>0</td><td>9</td><td class="no">REFUSED</td></tr>
+<tr><td>main, post-fix</td><td>1414</td><td>1414</td><td>0</td><td>0</td><td>8</td><td>8</td><td>125</td><td>136</td><td>0</td><td>8</td><td class="ok">PASS</td></tr>
+<tr><td>the window, post-fix (origin read)</td><td>1415</td><td>1414</td><td>1</td><td>0</td><td>8</td><td>8</td><td>125</td><td>136</td><td>0</td><td>8</td><td class="ok">PASS</td></tr>
+<tr><td>the window, post-fix (offline)</td><td>1415</td><td>1414</td><td>1</td><td>0</td><td>8</td><td>8</td><td>131</td><td>136</td><td>0</td><td>8</td><td class="ok">PASS</td></tr>
+</table>
+<p class="dim">held is 125 in the origin readings and 131 in the offline ones because the checkout carries six tags
+origin does not, and held counts tags rather than commits; each pair is compared only with its own source.</p>
+<p>No passing identity changed, and it was compared in code rather than by eye. At main, the pre-fix and post-fix JSON
+differ in exactly three top-level keys: <code>ref</code>, <code>main</code> (which gains <code>version</code>) and
+<code>pending</code> (new, and empty there). Everything else is byte-identical, including <code>all</code> and
+<code>pins.entries</code>. In the window the only identity that left <code>all</code> is the one this change exempts:
+<code>missing|3.43.160|8d8f64433f99e58cc72b4bc9e67988789eb48b86|</code>. The eight pinned identities are byte-identical
+before and after, <code>pins.entries</code> is byte-identical, and the <code>offMain</code> and <code>held</code> name
+lists are byte-identical. So eight pins were read before, eight after, the same eight, each still printed with its
+reason.</p>
+
+<h2>5. The gate can still fail: a tag on a commit main does not carry</h2>
+<p>With the fixed tool in place, a tag was planted for the pending number itself on a commit main never carried: an empty
+commit on this branch whose tree declares <code>3.43.160</code> (<code>2508f83673</code>), tagged
+<code>v3.43.160</code>. The exemption requires that NO tag names the number, so the anchor rule judged it, by name:</p>
+<pre>node tools/verify-version-tags.mjs --main main --offline
+  wrong-commit v3.43.160 points at 2508f83673 on this checkout, but 3.43.160 first appeared at 8d8f64433f - and
+  2508f83673 is not an ancestor of main (held by 20261224_1309_KEY-741984_versionTagsLandingWindow)
+FAIL - 1 failure across 1415 version bumps (1 unfixed, 0 repair instructions, 0 stale pins), 8 allowed by name and not counted here
+exit 1
+
+versionTagsGate({ root: this tree })
+ok=false
+version-tags: REFUSED - 1 failure this change adds or leaves, against origin/main at f677738240
+  this change adds a finding origin/main never carried, and nobody has named it
+    v3.43.160 points at 2508f83673 on this checkout, but 3.43.160 first appeared at 8d8f64433f - and 2508f83673
+    is not an ancestor of main (held by 20261224_1309_KEY-741984_versionTagsLandingWindow)</pre>
+<p>In that reading <code>pending</code> is empty and <code>all</code> is 9: planting a tag does not buy the pending
+exemption, it hands the number to the anchor rule. A genuinely off-main tag was planted too, for a number no commit
+declares (<code>v9.9.9</code> at <code>8d8f64433f</code>), and the off-main rule is untouched:</p>
+<pre>  off-main     v9.9.9 points at 8d8f64433f, which is not an ancestor of main - the tag is held by
+               20261224_1309_KEY-741984_versionTagsLandingWindow; re-point it at the commit main carries, or delete it and name the branch that held it
+FAIL - 2 failures across 1415 version bumps (2 unfixed, 0 repair instructions, 0 stale pins), 8 allowed by name and not counted here</pre>
+<p>Then both tags were deleted, the branch was reset to <code>f6777382</code> and the tool change was put back by hand:</p>
+<pre>git tag -d v3.43.160 v9.9.9
+Deleted tag 'v3.43.160' (was 0f476d9a)
+Deleted tag 'v9.9.9' (was 31012063)
+git reset --hard f6777382
+HEAD is now at f6777382 docs: render the changelog - 1414 releases
+git status --porcelain
+                                          (empty)
+git tag --points-at HEAD | wc -l
+0</pre>
+
+<h2>6. The other side of the window, and the narrowing, on fixtures</h2>
+<p>Four shapes were built twice (fixture beside fixture, same dates, same subjects) and read by the committed tool and by
+this one. They are the two ends of the window and the two ways this rule could have been too wide:</p>
+<table>
+<tr><th>Shape</th><th>Committed tool</th><th>This change</th><th>What it pins</th></tr>
+<tr><td>A. the landing window: <code>work</code> wrote 0.2.0 as its own commit, no tag, main reads 0.1.0</td><td class="no">exit 1, <code>missing v0.2.0</code></td><td class="ok">exit 0, <code>pending v0.2.0@729cc62a</code></td><td>the defect this row is about</td></tr>
+<tr><td>B. the merge landed and the tag exists at the commit main carries</td><td class="ok">exit 0</td><td class="ok">exit 0, <code>pending []</code></td><td>the anchor is written by the merge; nothing stays pending, and the branch's own copy is the <code>landed</code> exemption, not this one</td></tr>
+<tr><td>C. main moved past the branch's number (0.3.0 landed and tagged)</td><td class="no">exit 1, <code>missing v0.2.0</code></td><td class="no">exit 1, <code>missing v0.2.0</code>, <code>pending []</code></td><td>an unpushed commit alone is not pending</td></tr>
+<tr><td>D. a branch that never bumps, on a main whose own 0.2.0 landed untagged</td><td class="no">exit 1, <code>missing v0.2.0</code></td><td class="no">exit 1, <code>missing v0.2.0</code>, <code>pending []</code></td><td>failing, never pending forever, and no release in flight to name</td></tr>
+</table>
+<p>Only A changes verdict, and B shows the handover: the moment the tag exists, the pending line is gone and the anchor
+rule reads the same landing (at main, <code>pending []</code> and no <code>landed</code> entry because the tag names the
+declaration itself; at the branch, one <code>landed</code> entry and still <code>pending []</code>).</p>
+
+<h2>7. The tests</h2>
+<p>Five cases were added to <code>test/version-tags.test.js</code>, driving the real tool in throwaway repositories:</p>
+<table>
+<tr><th>Case</th><th>Line</th><th>What it asserts</th></tr>
+<tr><td>the number a branch is landing reads PENDING, not missing</td><td><code>:477</code></td><td>shape A: exit 0, no findings, <code>pending</code> names the number and its commit, and <code>main.version</code> says what main reads; the human line is matched by name</td></tr>
+<tr><td>the merge writes the anchor</td><td><code>:496</code></td><td>shape B: at main nothing pends and the tag names the declaring commit; at the branch the anchor rule's <code>landed</code> entry fires and <code>pending</code> is empty</td></tr>
+<tr><td>a number main has already reached is still missing</td><td><code>:520</code></td><td>shape C: exit 1, <code>pending []</code>, the finding still named</td></tr>
+<tr><td>a branch that never bumps is not pending, and its missing anchor still fails</td><td><code>:536</code></td><td>shape D: exit 1, <code>pending []</code></td></tr>
+<tr><td>the pending rule is the ref's own top number, above main, with no tag</td><td><code>:559</code></td><td>the pure rule: each of the four conditions load-bearing, a tag anywhere hands the number to the anchor rule, and a commit main carries is <code>missing</code> rather than pending</td></tr>
+</table>
+<p>The file is <code>28</code> tests, <code>28</code> passing on this change. The four repository-driven cases are the four
+rows of the table in section 6: on the committed tool they read <code>missing</code> (A) or carry no
+<code>pending</code> field at all (B, C, D), which is what the new assertions read. No existing case changed.</p>
+
+<h2>8. What ran, and what was left alone</h2>
+<pre>npm run test:changed                    11 files, 153 tests, 0 failed, exit 0
+npm run verify:row-chips                178 checks, 0 failed
+node --test test/version-tags.test.js   28/28
+node --test test/landing-gates.test.js  17/17, after the fixture note below
+node --test test/merge-prompt.test.js   9/9  (its fixture copies the tool, which is why the tool keeps its one import)</pre>
+<p><code>test/landing-gates.test.js</code> is the one file outside the tool and its own test that this change touches, and
+only its <code>anchorRepo</code> helper. That fixture was built as main at 0.1.0 plus a branch carrying an UNTAGGED
+0.2.0, described in its own words as "the shape of a landing that bumped and forgot its anchor" - which is now exactly
+the landing in flight, so its four anchor cases would have been asserting the defect this row removes. The helper now has
+the branch bump to 0.2.0 and then move the number on to 0.3.0: the tip number is the release being landed (pending,
+named), and 0.2.0 is the number the branch bumped past, which no landing will ever tag. That keeps all four cases and
+every one of their assertions unchanged - the untagged number bumped past is refused with its tag, commit and command,
+the repair pin over it is still refused as a pin that would pass a defect, the same number tagged at its declaring commit
+still passes, and a pin naming nothing is still stale. No assertion was edited.</p>
+<p>The tool still imports <code>tools/release-history.mjs</code> and nothing else: the number comparison is four lines in
+the tool (<code>:171</code>) rather than a second module, because that fixture copies the tool and its one dependency, and
+a gate that cannot load is a gate that judged nothing. Nothing outside this row's lane was touched: no scheduler or scan
+queue, no tier or project discovery, no board script, page, pin scan or job runner. The pin file is unedited, and the
+eight entries in it are the same eight, printed with their reasons.</p>
+</body>
+</html>

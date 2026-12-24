@@ -360,9 +360,12 @@ test("the command line answers both ways, so a reader can run the gate on its ow
 
 const PKG = (version) => `{\n  "name": "fixture",\n  "version": "${version}"\n}\n`;
 
-// A repository that carries the anchor tool itself, main anchored at 0.1.0, and a work branch carrying an
-// UNTAGGED 0.2.0 - the shape of a landing that bumped and forgot its anchor. The tool is copied from this repo so
-// the gate runs the real check, not a stand-in: a fixture that re-implemented it would prove nothing about it.
+// A repository that carries the anchor tool itself, main anchored at 0.1.0, and a work branch that bumped to 0.2.0
+// with nothing tagging it and THEN moved the number on to 0.3.0. The tip number is the release the branch is landing -
+// written before the merge and tagged after it, which this gate now reads as PENDING and names - so the defect this
+// fixture has to build is the number the branch bumped PAST: 0.2.0 exists in this history, nothing anchors it, and no
+// landing will ever write its tag. The tool is copied from this repo so the gate runs the real check, not a stand-in:
+// a fixture that re-implemented it would prove nothing about it.
 async function anchorRepo(t) {
   const repo = await fixture(t);
   await commit(repo, {
@@ -375,8 +378,12 @@ async function anchorRepo(t) {
   git(repo, "checkout", "-q", "-b", "work");
   await writeFile(path.join(repo, "package.json"), PKG("0.2.0"), "utf8");
   git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "chore: 0.2.0 - the version this landing carries");
-  return { repo, bump: git(repo, "rev-parse", "HEAD") };
+  git(repo, "commit", "-q", "-m", "chore: 0.2.0 - a number this branch bumped past");
+  const bump = git(repo, "rev-parse", "HEAD");
+  await writeFile(path.join(repo, "package.json"), PKG("0.3.0"), "utf8");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "chore: 0.3.0 - the version this landing carries");
+  return { repo, bump };
 }
 
 test("a landing that adds an untagged release is refused, naming the tag, the commit and the command", async (t) => {

@@ -28,9 +28,20 @@
 // whose own commit declares a different number, and two commits main both carries are judged exactly as before, and
 // the exempted anchors are printed by name so a pass never reads as "nothing was found".
 //
+// THE NUMBER THIS REF IS LANDING IS PENDING, NOT MISSING. The other half of the same window: a landing writes the
+// number as its own commit BEFORE the merge and puts the tag on the commit main carries AFTER it, so between the push
+// and the merge the branch's tip carries a number no tag anchors yet. `bumpPendingLanding` exempts that one number
+// and nothing else: it is the number package.json at the ref's tip declares, its commit is one main never took, main
+// has not reached it, and no tag names it anywhere. A number main has already reached stays `missing`, a ref that
+// bumped past a number holds that lower one as a finding, and a caller that measured no main exempts nothing. Pending
+// bumps are printed by name and carried in the JSON as `pending`.
+//
 // Six findings, five of them failures and one a warning:
 //   missing       package.json's history first declared <version> at <sha>, and origin carries no v<version> tag.
-//                 A tag that exists only in this checkout is named in the message: it was never pushed.
+//                 A tag that exists only in this checkout is named in the message: it was never pushed. The ONE shape
+//                 that is not this finding: the number this ref is landing, written to package.json before the merge
+//                 (tools/land-pr.mjs:553) and tagged after it, is PENDING and named as such - see THE NUMBER THIS REF
+//                 IS LANDING, below.
 //   wrong-commit  origin's tag resolves to another commit - the anchor points at the wrong history. The one shape
 //                 that is NOT this finding: a landing re-created the bump commit, so the tag names the commit main
 //                 carries while this ref's walk still finds its own pre-landing copy first. That anchor is judged
@@ -120,14 +131,60 @@ export function anchorLandedByMain(v, main) {
   return !main.commits.has(v.sha);
 }
 
+// ---------- the number this ref is landing: PENDING, not missing ----------
+//
+// THE OTHER HALF OF THE SAME WINDOW. A landing writes the number BEFORE it merges: tools/land-pr.mjs:553 reads the
+// branch's version against the base, writes the next free one into package.json, commits that one-line write as its
+// own commit and pushes it to the PR head - and the release tag is written after the merge, on the commit main
+// carries (tools/release-tag.mjs). So between that push and the merge the branch's tip carries a number that no tag
+// anchors yet, and the strict rule - an untagged number is `missing` - refused the landing that was in flight. It
+// bit PR #1606 twice today: the worker's only way out was to merge main back in mid-landing, which is not a fix.
+//
+// The rule is the anchor rule's own shape, and it is narrow on purpose. A bump is PENDING only when every one of
+// these holds, and anything else keeps the strict rule:
+//
+//   no tag names the number in this checkout or on origin   (an anchor, even a wrong one, is judged by the anchor rule)
+//   main was measured, and package.json at main's commit declares a number   (a caller that did not measure main
+//                                                                             exempts nothing)
+//   the bump commit is one main never took                   (its number has not landed; a commit main carries is
+//                                                             judged by the anchor rule, never here)
+//   the number is ABOVE the one main declares                (a branch main has passed holds a spent number, which is
+//                                                             a missing anchor and not a release in flight)
+//   and it is the number this ref's own tree declares        (the release this landing will tag - not a number the
+//                                                             branch bumped past on its way to it)
+//
+// "Any unpushed commit is pending" is refused by the third and fourth lines: a commit main never took is not enough,
+// and the number has to be one main has not reached. Every pending bump is printed by name and carried in the JSON
+// as `pending`, so a pass never reads as "nothing was found".
+export function bumpPendingLanding(v, main, tip) {
+  if (!v || v.tag) return false;
+  if (!main || !main.commits || !main.version) return false;
+  if (main.commits.has(v.sha)) return false;
+  if (String(v.version) !== String(tip == null ? "" : tip)) return false;
+  return versionAbove(v.version, main.version);
+}
+
+// One comparison, the shape this file already reads its own numbers with (the `backwards` check below splits the
+// number the same way, and tools/version-number.mjs holds the canonical comparator for the landing tools). This file
+// keeps the one import it has had - the walk - because a fixture that copies it copies those two files and nothing
+// else, and a gate that cannot load is a gate that judged nothing.
+function versionAbove(a, b) {
+  const [x, y] = [String(a).split(".").map(Number), String(b).split(".").map(Number)];
+  if (x.length !== 3 || y.length !== 3) return false;
+  if (x.some(Number.isNaN) || y.some(Number.isNaN)) return false;
+  return x[0] > y[0] || (x[0] === y[0] && (x[1] > y[1] || (x[1] === y[1] && x[2] > y[2])));
+}
+
 // The gate's logic, separated from git and from the terminal so a test can drive every kind of finding
 // without building a repository. `versions` is the first appearance of each number, oldest first; `transitions`
 // is every change to the version line, which is where a number that went backwards shows up. `tag` is the anchor
 // the gate judged - origin's, when origin was read - and `localTag` is only set in that mode: it is the checkout's
 // ref, used to explain a finding and to raise `stale-local`, never to decide one. `tag.onMain` and `tag.branches`
 // are the ancestry the caller measured (tools/release-history.mjs); when they are absent the gate does not claim
-// to know, and says nothing about main rather than guessing.
-export function checkReleaseTags({ versions, transitions = versions, orphanTags = [], offMain = [], main = null }) {
+// to know, and says nothing about main rather than guessing. `main.version` is what package.json at main's commit
+// declares and `tip` is what this ref's own tree declares: the two numbers bumpPendingLanding needs, and both are
+// absent from a caller that did not measure them, which exempts nothing.
+export function checkReleaseTags({ versions, transitions = versions, orphanTags = [], offMain = [], main = null, tip = null }) {
   const findings = [];
   let previous = null;
   for (const v of transitions) {
@@ -156,6 +213,10 @@ export function checkReleaseTags({ versions, transitions = versions, orphanTags 
   for (const v of versions) {
     const where = v.tag && v.tag.remote ? "origin" : "this checkout";
     if (!v.tag) {
+      // The number this ref is landing, written by the landing before it merges: pending, not missing. The rule is
+      // one function (bumpPendingLanding) and it is the same one the printout names, so the finding and the note
+      // that explains its absence can never disagree.
+      if (bumpPendingLanding(v, main, tip)) continue;
       findings.push({
         kind: "missing",
         version: v.version,
@@ -662,9 +723,21 @@ function main(argv) {
     if (!declaredAtTag.has(v.tag.commit)) return v;
     return { ...v, tag: { ...v.tag, declares: declaredAtTag.get(v.tag.commit) === v.version } };
   });
+  // The two numbers the pending rule needs, in ONE batched read: what main has reached, and what number this ref's
+  // own tree declares (the release the landing will write a tag for). Neither is in the walk, and the tip's number is
+  // the file at the ref's commit, never the working tree's: an uncommitted bump is not in the push.
+  const numbersAt = readVersionsAtCommits(root, [history.main.commit, history.commit]);
+  const mainVersion = numbersAt.get(history.main.commit) || null;
+  const tipVersion = numbersAt.get(history.commit) || null;
+  // One object describes main, for both rules and for the printout, so nothing here can judge a different base than
+  // the line it prints.
+  const base = { ...history.main, version: mainVersion };
   // The anchors a landing carried onto main. Printed by name below: a pass that quietly stopped reading a pin, or an
   // anchor that stopped being judged, would read exactly like a clean history.
-  const landed = anchored.filter((v) => anchorLandedByMain(v, history.main));
+  const landed = anchored.filter((v) => anchorLandedByMain(v, base));
+  // The number this ref is landing: written to package.json by the landing before the merge, tagged by the landing
+  // after it. Named by the same function checkReleaseTags uses to keep it out of `findings`, never by a second rule.
+  const pending = anchored.filter((v) => bumpPendingLanding(v, base, tipVersion));
 
   // The tags the walk cannot join: a live branch's pre-landing anchor, or a number no commit declares. Judged from
   // the same source as the anchors, so a tag this checkout never fetched is not silently held on nothing. Both
@@ -680,7 +753,7 @@ function main(argv) {
     .map((t) => ({ ...t, declares: declaredAt.get(t.commit) === t.version }));
 
   const refusedOffMain = offMain.filter((t) => !t.release && t.branches && t.branches.length && orphanTags.some((o) => o.name === t.name));
-  const findings = checkReleaseTags({ ...history, versions: anchored, orphanTags, offMain });
+  const findings = checkReleaseTags({ ...history, versions: anchored, orphanTags, offMain, main: base, tip: tipVersion });
   const held = orphanTags.filter((t) => t.declares === true && !refusedOffMain.some((o) => o.name === t.name));
   const first = versions[0];
   const last = versions[versions.length - 1];
@@ -715,7 +788,7 @@ function main(argv) {
     console.log(JSON.stringify({
       ref: history.ref,
       commit: history.commit,
-      main: { ref: history.main.ref, commit: history.main.commit },
+      main: { ref: history.main.ref, commit: history.main.commit, version: mainVersion },
       tagSource,
       offline: Boolean(opt.offline),
       versions: versions.length,
@@ -725,6 +798,10 @@ function main(argv) {
       // commit main carries, its own package.json declares the number, and the commit this ref's walk found first is
       // one main never took. Named here so a reader can see what the anchor was judged against, not just that it passed.
       landed: landed.map((v) => ({ name: `v${v.version}`, version: v.version, sha: v.sha, tagCommit: v.tag.commit })),
+      // The number this ref is landing: package.json at its tip declares it, main has not reached it, and no tag
+      // anchors it yet. `findings` does not report it, so it is named here - a pass that stopped reading it would
+      // otherwise read exactly like a clean history, and a reader could not see what the gate had exempted.
+      pending: pending.map((v) => ({ name: `v${v.version}`, version: v.version, sha: v.sha })),
       // `findings` is what FAILS; `all` is every finding computed, pinned or not, by identity. The landing gate
       // reads the two refs' `all` sets to tell a defect this change introduced from one main already carries.
       findings: live,
@@ -747,7 +824,7 @@ function main(argv) {
     return fails ? 1 : 0;
   }
 
-  const tagged = anchored.filter((v) => v.tag && v.tag.annotated && (v.tag.commit === v.sha || anchorLandedByMain(v, history.main))).length;
+  const tagged = anchored.filter((v) => v.tag && v.tag.annotated && (v.tag.commit === v.sha || anchorLandedByMain(v, base))).length;
   const pinsLabel = opt.pinsFrom ? `${opt.pinsFrom}:${opt.pins}` : opt.pins;
   const sourceLine =
     tagSource === "origin"
@@ -761,7 +838,8 @@ function main(argv) {
       `, ${tagged} tagged and annotated at the commit that first declared them ` +
       (landed.length ? `or at the commit ${history.main.ref} carries for them ` : "") +
       sourceLine +
-      `, against ${history.main.ref} at ${String(history.main.commit).slice(0, 10)}`,
+      `, against ${history.main.ref} at ${String(history.main.commit).slice(0, 10)}` +
+      (pending.length ? `, and ${pending.length} naming the number this ref is landing (no tag yet, pending: named below)` : ""),
   );
   if (landed.length) {
     const shown = landed.slice(0, 6).map((v) => `${"v"}${v.version}@${String(v.tag.commit).slice(0, 8)}`).join(", ");
@@ -771,6 +849,19 @@ function main(argv) {
         (landed.length > 6 ? `, and ${landed.length - 6} more` : "") +
         ` - a landing re-created ${landed.length === 1 ? "that bump commit" : "those bump commits"}, so the tag is ` +
         "judged against the commit that carries the number and against main, never against the tip the landing replaced",
+    );
+  }
+  // The other half of the same window, named by number and commit: the branch wrote its number before the merge and
+  // the tag is written after it, so this is the release in flight and not an anchor somebody forgot.
+  if (pending.length) {
+    const shown = pending.slice(0, 6).map((v) => `v${v.version}@${String(v.sha).slice(0, 8)}`).join(", ");
+    console.log(
+      `  ${pending.length} version bump${pending.length === 1 ? "" : "s"} name${pending.length === 1 ? "s" : ""} the number ` +
+        `${opt.ref} is landing - ${history.main.ref} reads ${mainVersion} and has not reached it, and no tag anchors it ` +
+        `yet: ${shown}` +
+        (pending.length > 6 ? `, and ${pending.length - 6} more` : "") +
+        " - PENDING, not missing: package.json at this ref's tip declares it, and the landing writes v<number> on the " +
+        `commit ${history.main.ref} carries after the merge`,
     );
   }
   if (refusedOffMain.length) {
@@ -879,6 +970,7 @@ function main(argv) {
   console.log(
     (tagSource === "origin" ? "  every bump carries an annotated tag at its own commit on origin" : "  every bump carries an annotated tag at its own commit") +
       (landed.length ? ` or at the commit ${history.main.ref} carries for it` : "") +
+      (pending.length ? ", or is the number this ref is landing and names no tag yet (named above)" : "") +
       `, every tag names a commit ${history.main.ref} carries, no v<version> tag points elsewhere, and no pin records an unfixed defect`,
   );
   if (pinned.length) {

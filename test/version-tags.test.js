@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { GIT_TEST_ENV, ROOT, git } from "../tools/panel-testkit.mjs";
-import { checkReleaseTags } from "../tools/verify-version-tags.mjs";
+import { bumpPendingLanding, checkReleaseTags } from "../tools/verify-version-tags.mjs";
 
 const VERSION = path.join(ROOT, "tools", "version.mjs");
 const GATE = path.join(ROOT, "tools", "verify-version-tags.mjs");
@@ -449,6 +449,140 @@ test("the exemption reaches the landing's shape and no wider", () => {
     "the landing's shape: the tag's commit is main's, the one the walk found is not",
   );
   assert.deepEqual(checkReleaseTags({ versions }).map((f) => f.kind), ["wrong-commit"], "no measured main, nothing exempt");
+});
+
+// ---------- the other half of the same window: the number this ref is landing ----------
+//
+// A landing writes the number BEFORE the merge - tools/land-pr.mjs:553 writes package.json, commits that one line as
+// `chore: <number> - the version this landing carries` and pushes it to the PR head - and the release tag is written
+// AFTER it, on the commit main carries (tools/release-tag.mjs). Between those two moments the branch's tip carries a
+// number no tag anchors yet, and the strict rule - an untagged number is `missing` - refused the landing that was in
+// flight. That is what bit PR #1606 twice, with "merge main back in" as the only way out. These cases pin the narrow
+// reading: the one number the ref is landing is PENDING, the merge then writes the anchor the gate already reads, and
+// a number that is not this ref's own top, or one main has already reached, is still refused as missing.
+
+// main reads 0.1.0 and carries its tag; `work` writes 0.2.0 as its own commit and nothing tags it: the window,
+// reproduced exactly as tools/land-pr.mjs leaves a branch mid-landing.
+async function landingWindow(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-version-tags-window-"));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+  git(dir, ["init", "-b", "main"]);
+  const base = await commitVersion(dir, "0.1.0", "chore: 0.1.0", "2026-12-01T10:00:00Z");
+  git(dir, ["tag", "-a", "v0.1.0", base, "-m", "v0.1.0"]);
+  git(dir, ["checkout", "-b", "work"]);
+  const bump = await commitVersion(dir, "0.2.0", "chore: 0.2.0 - the version this landing carries", "2026-12-01T10:05:00Z");
+  return { dir, base, bump };
+}
+
+test("the number a branch is landing reads PENDING, not missing", async (t) => {
+  const { dir, bump } = await landingWindow(t);
+
+  const json = tool(GATE, ["--ref", "work", "--main", "main", "--json"], dir);
+  assert.equal(json.code, 0, `${json.out}${json.err}`);
+  const out = JSON.parse(json.out);
+  assert.deepEqual(out.findings, [], "the bump this branch wrote before the merge is not a missing anchor");
+  assert.deepEqual(out.pending.map((p) => [p.version, p.sha]), [["0.2.0", bump]], "and it is named, with its commit");
+  assert.equal(out.main.version, "0.1.0", "the reading says which number main has reached");
+
+  const human = tool(GATE, ["--ref", "work", "--main", "main"], dir);
+  assert.equal(human.code, 0, human.err);
+  assert.match(human.out, /1 version bump names the number work is landing - main reads 0\.1\.0 and has not reached it, and no tag anchors it yet/);
+  assert.ok(human.out.includes(`v0.2.0@${bump.slice(0, 8)}`), "the pending bump is named with its own commit");
+  assert.match(human.out, /PENDING, not missing/);
+  assert.doesNotMatch(human.out, /missing\s+v0\.2\.0/, "the finding the landing in flight used to produce");
+  assert.match(human.out, /PASS/);
+});
+
+test("the merge writes the anchor: tagged at main, and the branch's own copy is landed rather than pending", async (t) => {
+  const { dir, bump } = await landingWindow(t);
+  // The landing: main gets the commit that declares 0.2.0, and the tag is put on the commit main carries.
+  git(dir, ["checkout", "main"]);
+  const onMain = await commitVersion(dir, "0.2.0", "chore: 0.2.0 - the version this landing carries", "2026-12-01T10:10:00Z");
+  git(dir, ["tag", "-a", "v0.2.0", onMain, "-m", "v0.2.0"]);
+
+  const atMain = tool(GATE, ["--ref", "main", "--main", "main", "--json"], dir);
+  assert.equal(atMain.code, 0, `${atMain.out}${atMain.err}`);
+  const merged = JSON.parse(atMain.out);
+  assert.deepEqual(merged.findings, [], "the landed number carries its tag at its own commit");
+  assert.deepEqual(merged.pending, [], "and nothing is pending once the tag exists");
+  assert.deepEqual(merged.landed, [], "the exemption is not needed at main: the tag names the declaration itself");
+
+  // The branch still holds its own pre-landing copy. That is the anchor rule's exemption, not this one - the two
+  // never both fire, so nothing here reads twice or falls between them.
+  const atBranch = tool(GATE, ["--ref", "work", "--main", "main", "--json"], dir);
+  assert.equal(atBranch.code, 0, `${atBranch.out}${atBranch.err}`);
+  const branch = JSON.parse(atBranch.out);
+  assert.deepEqual(branch.findings, []);
+  assert.deepEqual(branch.landed.map((l) => [l.version, l.sha, l.tagCommit]), [["0.2.0", bump, onMain]]);
+  assert.deepEqual(branch.pending, [], "the number is anchored now, so it is not pending any more");
+});
+
+test("a number main has already reached is still missing, not pending", async (t) => {
+  const { dir } = await landingWindow(t);
+  // main moves past the branch's number: 0.3.0 lands and is tagged while `work` still holds its own untagged 0.2.0.
+  // An unpushed commit alone is not a landing in flight, and this is the shape that says so.
+  git(dir, ["checkout", "main"]);
+  const ahead = await commitVersion(dir, "0.3.0", "feat: another lane landed 0.3.0", "2026-12-01T10:20:00Z");
+  git(dir, ["tag", "-a", "v0.3.0", ahead, "-m", "v0.3.0"]);
+  git(dir, ["checkout", "work"]);
+
+  const r = tool(GATE, ["--ref", "work", "--main", "main", "--json"], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.pending, [], "the number main has passed is a spent number, not a release in flight");
+  assert.deepEqual(out.findings.map((f) => [f.kind, f.version]), [["missing", "0.2.0"]], "still refused by name");
+});
+
+test("a branch that never bumps is not pending, and its missing anchor still fails", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-version-tags-nobump-"));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+  git(dir, ["init", "-b", "main"]);
+  const base = await commitVersion(dir, "0.1.0", "chore: 0.1.0", "2026-12-01T10:00:00Z");
+  git(dir, ["tag", "-a", "v0.1.0", base, "-m", "v0.1.0"]);
+  // main's own 0.2.0 was landed with no tag: the defect this gate was built for. A branch is cut from it and adds
+  // work without a number, which must read as failing rather than as a landing in flight that never settles.
+  await commitVersion(dir, "0.2.0", "feat: landed with no tag", "2026-12-01T10:05:00Z");
+  git(dir, ["checkout", "-b", "work"]);
+  await writeFile(path.join(dir, "NOTES.md"), "work with no bump\n");
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-m", "docs: work that carries no number"]);
+
+  const r = tool(GATE, ["--ref", "work", "--main", "main", "--json"], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.pending, [], "a branch that adds no number has no release in flight");
+  assert.deepEqual(out.findings.map((f) => [f.kind, f.version]), [["missing", "0.2.0"]], "the untagged number still fails");
+});
+
+// The rule's own edges, driven without a repository: pending is the ref's OWN top number, above main's, with no tag
+// anywhere - and every one of those four conditions is load-bearing.
+test("the pending rule is the ref's own top number, above main, with no tag", () => {
+  const bump = "a".repeat(40);
+  const other = "b".repeat(40);
+  const at = (v, mainFacts = { ref: "main", commits: new Set([other]), version: "1.0.0" }, tip = "2.0.0") =>
+    checkReleaseTags({ versions: [v], main: mainFacts, tip }).map((f) => f.kind);
+  const version = (tag = null, sha = bump) => ({ version: "2.0.0", sha, tag });
+
+  assert.deepEqual(at(version()), [], "this ref's top number, above main, untagged: pending, so no finding");
+  assert.deepEqual(at(version(), undefined, "3.0.0"), ["missing"], "a number the branch bumped past is not the release");
+  assert.deepEqual(
+    at(version(), { ref: "main", commits: new Set([other]), version: "2.0.0" }),
+    ["missing"],
+    "main has reached this number: a spent number, not a landing in flight",
+  );
+  assert.deepEqual(
+    at(version(), { ref: "main", commits: new Set([other]) }),
+    ["missing"],
+    "a caller that did not read main's number exempts nothing",
+  );
+  assert.deepEqual(at(version(), undefined, null), ["missing"], "and neither does a ref whose tree cannot be read");
+  assert.deepEqual(at(version({ name: "v2.0.0", commit: other, onMain: false })), ["wrong-commit"], "a tag anywhere is judged by the anchor rule");
+  assert.deepEqual(
+    at(version(null, other)),
+    ["missing"],
+    "a commit main carries is judged by the anchor rule too: landing it without a tag is the defect this gate exists for",
+  );
+  assert.equal(bumpPendingLanding(version(), { commits: new Set([other]), version: "1.0.0" }, "2.0.0"), true, "and the predicate is the one the printout calls");
 });
 
 
