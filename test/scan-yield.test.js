@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ADMIT_QUIET_MS,
+  AGED_CLAIM_ROUNDS,
+  AGED_PRIORITY_MAX_MS,
   HEAVY_SCAN_MS,
   MAX_CONCURRENT_HEAVY,
   MAX_DEFERS,
@@ -11,10 +13,10 @@ import {
 } from "../lib/scan-yield.js";
 import { createInteractiveTraffic } from "../lib/interactive-traffic.js";
 
-function harness({ quiet = true, heavy = true } = {}) {
+function harness({ quiet = true, heavy = true, roundMs = null } = {}) {
   let now = 1_000_000;
   const traffic = createInteractiveTraffic({ now: () => now });
-  const gate = new ScanYieldGate({ traffic, now: () => now });
+  const gate = new ScanYieldGate({ traffic, now: () => now, roundMs });
   const project = "big";
   if (heavy) gate.observe(project, HEAVY_SCAN_MS);
   if (!quiet) {
@@ -188,6 +190,95 @@ test("an aged scan is preferred for the next slot without breaking the cap", () 
   gate.finish(b);
 });
 
+test("the claim's lifetime is two rounds of the floor, never less than the base minute", () => {
+  // A gate that knows no round keeps the base: a probe, or a scheduler wired by a test.
+  assert.equal(new ScanYieldGate({ now: () => 0 }).claimLifetimeMs(), AGED_PRIORITY_MAX_MS);
+  assert.equal(new ScanYieldGate({ now: () => 0 }).roundLengthMs(), 0);
+  // A small fleet's round is seconds, so two rounds is shorter than the minute and the minute stands.
+  assert.equal(new ScanYieldGate({ now: () => 0, roundMs: 5_000 }).claimLifetimeMs(), AGED_PRIORITY_MAX_MS);
+  // A wide fleet's round is longer than the minute: the claim gets two of them, and the second is the retry when the
+  // heavy cap was full at the first offer.
+  assert.equal(new ScanYieldGate({ now: () => 0, roundMs: 66_000 }).claimLifetimeMs(), 66_000 * AGED_CLAIM_ROUNDS);
+  assert.equal(AGED_CLAIM_ROUNDS, 2);
+  // Read at prune time, so a fleet that grows lengthens a claim already written, and the stats carry the arithmetic.
+  let round = 20_000;
+  const live = new ScanYieldGate({ now: () => 0, roundMs: () => round });
+  assert.equal(live.claimLifetimeMs(), AGED_PRIORITY_MAX_MS, "under a 20 s round the minute still wins");
+  round = 45_000;
+  assert.equal(live.claimLifetimeMs(), 90_000, "a 45 s round gives 90 s");
+  assert.equal(live.stats().roundMs, 45_000);
+  assert.equal(live.stats().agedClaimMs, 90_000);
+});
+
+test("a wide fleet's claim is not pruned before the round that would collect it, and its own offer collects it", () => {
+  // The shape this exists for: 133 projects at 2 offers a tick is a 66 s round, so the next offer for a project whose
+  // hold expired is one round away. A minute-long claim is pruned five seconds before that offer, on the offer's own
+  // pruneAged call, and the project starts its hold over - it never ages out.
+  const ROUND = 66_000;
+  const { gate, project, traffic, advance } = harness({ quiet: true, roundMs: ROUND });
+  assert.equal(gate.claimLifetimeMs(), ROUND * AGED_CLAIM_ROUNDS);
+
+  // Two heavy slots held by scans that started before the page went busy: the cap is what leaves the claim waiting.
+  const a = gate.admit("a", { heavy: true, cycle: 1 });
+  const b = gate.admit("b", { heavy: true, cycle: 1 });
+  assert.equal(a.ok && b.ok, true);
+  traffic.markRequestStart();
+
+  // Its first offer: refused by the cap, which starts the hold clock.
+  assert.equal(gate.admit(project, { heavy: true, cycle: 2 }).reason, "cap");
+  // Its NEXT offer, one round later: the hold has expired, so the claim is written - and the cap still refuses it.
+  advance(ROUND);
+  const aged = gate.admit(project, { heavy: true, cycle: 3 });
+  assert.equal(aged.ok, false);
+  assert.equal(aged.reason, "cap");
+  assert.equal(gate.aged.has(project), true, "the claim is written at the offer past its hold");
+
+  // A minute and one second after the claim: past the old fixed minute, and a heavy admit of another project calls
+  // pruneAged. Under the constant this deleted the claim; the claim outlives the round now.
+  advance(61_000);
+  gate.admit("other", { heavy: true, cycle: 4 });
+  assert.equal(gate.aged.has(project), true, "an admit one minute on does not prune a claim sized to the round");
+  assert.equal(gate.stats().agedOut, 0);
+
+  // Its own collecting offer, one round after the claim, with one slot freed: the claim is honoured, the project is
+  // read, and the aged slot is released.
+  gate.finish(a);
+  advance(ROUND - 61_000);
+  const collected = gate.admit(project, { heavy: true, cycle: 5 });
+  assert.equal(collected.ok, true, "the aged claim bypasses the traffic hold on its own offer");
+  assert.equal(gate.stats().agedOut, 1);
+  assert.equal(gate.aged.has(project), false);
+  assert.equal(gate.agedWaiting.size, 0);
+  gate.finish(collected);
+  gate.finish(b);
+});
+
+test("a small fleet pays the base minute, so a forgotten claim still expires promptly", () => {
+  // The other direction: a fleet whose round is five seconds must NOT be charged a wide fleet's two rounds. Its claim
+  // lifetime is the base minute, exactly what the constant was before this relationship existed.
+  const { gate, project, traffic, advance } = harness({ quiet: true, roundMs: 5_000 });
+  assert.equal(gate.claimLifetimeMs(), AGED_PRIORITY_MAX_MS);
+
+  const a = gate.admit("a", { heavy: true, cycle: 1 });
+  const b = gate.admit("b", { heavy: true, cycle: 1 });
+  traffic.markRequestStart();
+  gate.admit(project, { heavy: true, cycle: 2 });
+  advance(10_000);
+  assert.equal(gate.admit(project, { heavy: true, cycle: 3 }).reason, "cap", "the claim waits for a slot");
+  assert.equal(gate.aged.has(project), true);
+
+  // The project never offers again (dropped, renamed, its repo removed). A minute and a second on, any heavy admit
+  // prunes the claim, so it cannot hold the priority lane against the rest of the fleet.
+  advance(61_000);
+  gate.admit("other", { heavy: true, cycle: 4 });
+  assert.equal(gate.aged.has(project), false, "a stale claim dies at the minute on a small fleet");
+  assert.equal(gate.agedWaiting.size, 0);
+  assert.equal(gate.holdSince.has(project), false, "its hold is cleared with the claim");
+  assert.equal(gate.stats().agedOut, 0);
+  gate.finish(a);
+  gate.finish(b);
+});
+
 test("the stats carry the documented names and limits", () => {
   const { gate } = harness();
   const stats = gate.stats();
@@ -198,4 +289,6 @@ test("the stats carry the documented names and limits", () => {
   assert.equal(stats.heavyScanMs, HEAVY_SCAN_MS);
   assert.equal(stats.admitQuietMs, ADMIT_QUIET_MS);
   assert.equal(stats.maxDefers, MAX_DEFERS);
+  assert.equal(stats.roundMs, 0, "a gate with no round reports none");
+  assert.equal(stats.agedClaimMs, AGED_PRIORITY_MAX_MS, "and the base minute is the whole claim lifetime");
 });
