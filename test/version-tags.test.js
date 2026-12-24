@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { GIT_TEST_ENV, ROOT, git } from "../tools/panel-testkit.mjs";
+import { checkReleaseTags } from "../tools/verify-version-tags.mjs";
 
 const VERSION = path.join(ROOT, "tools", "version.mjs");
 const GATE = path.join(ROOT, "tools", "verify-version-tags.mjs");
@@ -343,6 +344,113 @@ test("the branch's own pre-landing anchor is held, not refused", async (t) => {
   assert.equal(r.code, 0, `${r.out}${r.err}`);
   assert.match(r.out, /PASS/);
 });
+
+// ---------- the landing that re-created the bump commit ----------
+//
+// A rebase or squash landing replaces the branch's bump commit with a new one on main and puts the release tag on
+// the commit main carries. A branch that has merged main back then holds BOTH commits, and package.json's history
+// reports the branch's own copy first because it is the older declaration - so judging the anchor against the
+// branch's own tip read wrong-commit on a correct landing, while the same tree read PASS at main. That red line is
+// what these cases pin: judged against the commit that carries the number and against main, and still refused in
+// every shape that is not the landing's.
+//
+// The dates are fixed rather than "now" because the walk is oldest first by commit date: two commits in the same
+// second would leave the case depending on git's tie-break instead of on the rule.
+async function commitVersion(dir, version, message, iso) {
+  await writeFile(path.join(dir, "package.json"), pkg(version));
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-m", message], { env: { GIT_AUTHOR_DATE: iso, GIT_COMMITTER_DATE: iso } });
+  return git(dir, ["rev-parse", "HEAD"]);
+}
+
+// main carries 0.1.0; `work` commits its own 0.2.0 and tags it; the landing re-creates that commit on main and the
+// tag follows it; then `work` merges main back in, which is the tree the next landing's gate runs on.
+async function landingShape(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "wtgui-version-tags-landing-"));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+  git(dir, ["init", "-b", "main"]);
+  const base = await commitVersion(dir, "0.1.0", "chore: 0.1.0", "2026-12-01T10:00:00Z");
+  git(dir, ["tag", "-a", "v0.1.0", base, "-m", "v0.1.0"]);
+  git(dir, ["checkout", "-b", "work"]);
+  const preLanding = await commitVersion(dir, "0.2.0", "chore: 0.2.0 - the version this landing carries", "2026-12-01T10:05:00Z");
+  git(dir, ["tag", "-a", "v0.2.0", "-m", "v0.2.0"]);
+  git(dir, ["checkout", "main"]);
+  const onMain = await commitVersion(dir, "0.2.0", "chore: 0.2.0 - the version this landing carries", "2026-12-01T10:10:00Z");
+  git(dir, ["tag", "-f", "-a", "v0.2.0", onMain, "-m", "v0.2.0"]);
+  git(dir, ["checkout", "work"]);
+  git(dir, ["merge", "--no-ff", "main", "-m", "Merge main into the branch after the landing"]);
+  return { dir, preLanding, onMain, merged: git(dir, ["rev-parse", "HEAD"]) };
+}
+
+test("a landing that re-created the bump commit is judged against the commit that carries it", async (t) => {
+  const { dir, preLanding, onMain } = await landingShape(t);
+
+  const json = tool(GATE, ["--ref", "work", "--main", "main", "--json"], dir);
+  assert.equal(json.code, 0, `${json.out}${json.err}`);
+  const out = JSON.parse(json.out);
+  assert.deepEqual(out.findings, [], "the anchor main carries is not a wrong commit");
+  assert.deepEqual(
+    out.landed.map((l) => [l.version, l.sha, l.tagCommit]),
+    [["0.2.0", preLanding, onMain]],
+    "the anchor is named with the copy this ref still holds and the commit the tag carries",
+  );
+  assert.deepEqual(out.pinned.map((p) => p.kind), [], "and this shape needs no pin: there is no finding to allow");
+
+  const human = tool(GATE, ["--ref", "work", "--main", "main"], dir);
+  assert.equal(human.code, 0, human.err);
+  assert.match(human.out, /1 anchor names the commit main carries, not the copy work still holds: v0\.2\.0@[0-9a-f]{8}/);
+  assert.match(human.out, /every bump carries an annotated tag at its own commit or at the commit main carries for it/);
+  assert.match(human.out, /PASS/);
+  assert.doesNotMatch(human.out, /wrong-commit/, "the finding a correct landing used to produce");
+});
+
+test("a tag moved onto a commit the landing did not carry is still refused", async (t) => {
+  const { dir, preLanding, merged } = await landingShape(t);
+  // The merge commit declares 0.2.0 and this branch holds it, but main never carried it: the exemption is about the
+  // commit that CARRIES the release, not about any commit that happens to read the same number.
+  git(dir, ["tag", "-f", "-a", "v0.2.0", merged, "-m", "v0.2.0"]);
+
+  const r = tool(GATE, ["--ref", "work", "--main", "main"], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assert.match(
+    r.out,
+    new RegExp(`wrong-commit\\s+v0\\.2\\.0 points at ${merged.slice(0, 10)} on this checkout, but 0\\.2\\.0 first appeared at ${preLanding.slice(0, 10)}`),
+    "the finding names the tag, the commit it moved to and the commit that declared the number",
+  );
+  assert.match(r.out, /is not an ancestor of main \(held by work\)/, "and says no reader of main can follow it");
+  assert.match(r.out, /FAIL - 1 failure/);
+});
+
+test("a message-less tag at the landed commit is still refused", async (t) => {
+  const { dir, onMain } = await landingShape(t);
+  git(dir, ["tag", "-f", "v0.2.0", onMain]);
+
+  const r = tool(GATE, ["--ref", "work", "--main", "main"], dir);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assert.match(r.out, /lightweight\s+v0\.2\.0 is a lightweight tag on this checkout at [0-9a-f]{10}, the commit main carries/);
+});
+
+// The rule's own edges, driven without a repository: the exemption is the landing's shape and nothing wider. A tag
+// whose commit main carries and whose tree declares the number is still a wrong commit when the commit the walk found
+// first is ALSO on main - two real commits, one number, and the anchor belongs at the first - and nothing at all is
+// exempt when the caller did not measure main.
+test("the exemption reaches the landing's shape and no wider", () => {
+  const declared = "a".repeat(40);
+  const tagged = "b".repeat(40);
+  const versions = [{ version: "1.0.0", sha: declared, tag: { name: "v1.0.0", commit: tagged, onMain: true, declares: true, annotated: true } }];
+  assert.deepEqual(
+    checkReleaseTags({ versions, main: { ref: "main", commits: new Set([declared, tagged]) } }).map((f) => f.kind),
+    ["wrong-commit"],
+    "both commits are on main, so the tag belongs at the first declaration",
+  );
+  assert.deepEqual(
+    checkReleaseTags({ versions, main: { ref: "main", commits: new Set([tagged]) } }).map((f) => f.kind),
+    [],
+    "the landing's shape: the tag's commit is main's, the one the walk found is not",
+  );
+  assert.deepEqual(checkReleaseTags({ versions }).map((f) => f.kind), ["wrong-commit"], "no measured main, nothing exempt");
+});
+
 
 // A gate that fails every landing with the same historical findings is not a signal. A pin names ONE finding by
 // kind, number and commit, prints it with its reason, and - when its class is allowed - stops only that finding

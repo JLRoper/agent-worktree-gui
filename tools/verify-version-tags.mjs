@@ -15,10 +15,27 @@
 // `stale-local`, a warning under its own label. With no origin remote (a fixture, an offline clone) the gate says
 // so and judges the checkout, which is then the only source there is.
 //
+// THE COMMIT THAT CARRIES THE RELEASE, NOT THIS REF'S OWN TIP. This repository lands by rebase or squash, so the
+// commit that declared a version on the branch is replaced by a new commit on main that declares the same number,
+// and the release tag is put on the commit main carries. A branch that has merged main back then holds BOTH: its own
+// pre-landing copy, which is the older declaration and therefore the one package.json's history reports first, and
+// the landed commit the tag names. Judged against the branch's own history that reads as wrong-commit on a correct
+// landing, and the same tree read PASS at main, so the red line only taught everyone to ignore the gate.
+//
+// The anchor is judged against the commit that CARRIES the number and against main: `anchorLandedByMain` is the
+// whole rule, and it fires only when the tag's commit is on main, package.json at that commit declares this number,
+// and the commit the ref's walk found first is one main never took. A tag on a commit main does not carry, a tag
+// whose own commit declares a different number, and two commits main both carries are judged exactly as before, and
+// the exempted anchors are printed by name so a pass never reads as "nothing was found".
+//
 // Six findings, five of them failures and one a warning:
 //   missing       package.json's history first declared <version> at <sha>, and origin carries no v<version> tag.
 //                 A tag that exists only in this checkout is named in the message: it was never pushed.
-//   wrong-commit  origin's tag resolves to another commit - the anchor points at the wrong history
+//   wrong-commit  origin's tag resolves to another commit - the anchor points at the wrong history. The one shape
+//                 that is NOT this finding: a landing re-created the bump commit, so the tag names the commit main
+//                 carries while this ref's walk still finds its own pre-landing copy first. That anchor is judged
+//                 against the commit that carries the number and against main, never against the tip the landing
+//                 replaced (THE COMMIT THAT CARRIES THE RELEASE, below).
 //   lightweight   origin's tag is at the right commit but carries no message; an annotated tag records the
 //                 version, its date and a line of why, and survives a clone as an object of its own
 //   orphan-tag    a v<major>.<minor>.<patch> tag names a version package.json never held - read at the commit
@@ -83,6 +100,26 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { branchesHolding, commitsPresent, offMainTags, parseVersionTag, readReleaseHistory, readVersionsAtCommits, repoRoot } from "./release-history.mjs";
 
+// ---------- the anchor: the commit that carries the release ----------
+//
+// A LANDING RE-CREATES THE BUMP COMMIT, and the anchor follows it onto main. This is the whole rule, in one place,
+// so the finding and the note that explains it can never disagree:
+//
+//   the tag names a commit main carries;              (judged ancestry, never a guess)
+//   package.json AT THAT COMMIT declares the number;  (a tag moved to a commit that carries something else is not this)
+//   and the commit this ref's walk found first is one main never took - the pre-landing copy the landing replaced.
+//
+// Anything else keeps the strict rule: a tag on a commit main does not carry is still wrong-commit (and, when a
+// branch holds it, an off-main claim), two commits main both carries are still compared against the first
+// declaration, and a tag that is not annotated is still reported. With no measured main (a caller that did not ask)
+// nothing is exempt: the gate says what it cannot see rather than passing it.
+export function anchorLandedByMain(v, main) {
+  if (!main || !main.commits || !v || !v.tag || !v.tag.commit) return false;
+  if (v.tag.commit === v.sha) return false;
+  if (v.tag.onMain !== true || v.tag.declares !== true) return false;
+  return !main.commits.has(v.sha);
+}
+
 // The gate's logic, separated from git and from the terminal so a test can drive every kind of finding
 // without building a repository. `versions` is the first appearance of each number, oldest first; `transitions`
 // is every change to the version line, which is where a number that went backwards shows up. `tag` is the anchor
@@ -90,7 +127,7 @@ import { branchesHolding, commitsPresent, offMainTags, parseVersionTag, readRele
 // ref, used to explain a finding and to raise `stale-local`, never to decide one. `tag.onMain` and `tag.branches`
 // are the ancestry the caller measured (tools/release-history.mjs); when they are absent the gate does not claim
 // to know, and says nothing about main rather than guessing.
-export function checkReleaseTags({ versions, transitions = versions, orphanTags = [], offMain = [] }) {
+export function checkReleaseTags({ versions, transitions = versions, orphanTags = [], offMain = [], main = null }) {
   const findings = [];
   let previous = null;
   for (const v of transitions) {
@@ -132,6 +169,20 @@ export function checkReleaseTags({ versions, transitions = versions, orphanTags 
             : ""),
       });
     } else if (v.tag.commit !== v.sha) {
+      // The tag followed a landing onto the commit main carries, and this ref still holds the copy the landing
+      // replaced. That is the correct anchor for this history, so it is not a finding - but the anchor still has to
+      // be annotated, exactly like a held pre-landing one, or a message-less tag would ride the exemption.
+      if (anchorLandedByMain(v, main)) {
+        if (!v.tag.annotated) {
+          findings.push({
+            kind: "lightweight",
+            version: v.version,
+            sha: v.tag.commit,
+            message: `v${v.version} is a lightweight tag on ${where} at ${String(v.tag.commit).slice(0, 10)}, the commit ${main.ref} carries - recreate it with git tag -a v${v.version} ${String(v.tag.commit).slice(0, 10)} -m "v${v.version}" and push --force`,
+          });
+        }
+        continue;
+      }
       findings.push({
         kind: "wrong-commit",
         version: v.version,
@@ -601,6 +652,20 @@ function main(argv) {
     return { ...v, tag: { ...v.tag, onMain: false, branches: known ? known.branches : branchesHolding(root, v.tag.commit) } };
   });
 
+  // What package.json AT THE TAGGED COMMIT says, for the handful of anchors whose commit is not the one this ref's
+  // walk found first. That read is what tells a landing's re-created bump commit apart from a tag that simply names
+  // the wrong commit, and it is one batched call over (usually) no spec at all.
+  const retagged = judged.filter((v) => v.tag && v.tag.commit && v.tag.commit !== v.sha);
+  const declaredAtTag = readVersionsAtCommits(root, retagged.map((v) => v.tag.commit));
+  const anchored = judged.map((v) => {
+    if (!v.tag || !v.tag.commit || v.tag.commit === v.sha) return v;
+    if (!declaredAtTag.has(v.tag.commit)) return v;
+    return { ...v, tag: { ...v.tag, declares: declaredAtTag.get(v.tag.commit) === v.version } };
+  });
+  // The anchors a landing carried onto main. Printed by name below: a pass that quietly stopped reading a pin, or an
+  // anchor that stopped being judged, would read exactly like a clean history.
+  const landed = anchored.filter((v) => anchorLandedByMain(v, history.main));
+
   // The tags the walk cannot join: a live branch's pre-landing anchor, or a number no commit declares. Judged from
   // the same source as the anchors, so a tag this checkout never fetched is not silently held on nothing. Both
   // questions are asked in ONE call each: this list is about 140 tags on this history, and a spawn apiece cost 80
@@ -615,7 +680,7 @@ function main(argv) {
     .map((t) => ({ ...t, declares: declaredAt.get(t.commit) === t.version }));
 
   const refusedOffMain = offMain.filter((t) => !t.release && t.branches && t.branches.length && orphanTags.some((o) => o.name === t.name));
-  const findings = checkReleaseTags({ ...history, versions: judged, orphanTags, offMain });
+  const findings = checkReleaseTags({ ...history, versions: anchored, orphanTags, offMain });
   const held = orphanTags.filter((t) => t.declares === true && !refusedOffMain.some((o) => o.name === t.name));
   const first = versions[0];
   const last = versions[versions.length - 1];
@@ -656,6 +721,10 @@ function main(argv) {
       versions: versions.length,
       from: first ? first.version : null,
       to: last ? last.version : null,
+      // The anchors a landing carried onto main, and therefore the ones `findings` does not report: the tag names the
+      // commit main carries, its own package.json declares the number, and the commit this ref's walk found first is
+      // one main never took. Named here so a reader can see what the anchor was judged against, not just that it passed.
+      landed: landed.map((v) => ({ name: `v${v.version}`, version: v.version, sha: v.sha, tagCommit: v.tag.commit })),
       // `findings` is what FAILS; `all` is every finding computed, pinned or not, by identity. The landing gate
       // reads the two refs' `all` sets to tell a defect this change introduced from one main already carries.
       findings: live,
@@ -678,7 +747,7 @@ function main(argv) {
     return fails ? 1 : 0;
   }
 
-  const tagged = judged.filter((v) => v.tag && v.tag.commit === v.sha && v.tag.annotated).length;
+  const tagged = anchored.filter((v) => v.tag && v.tag.annotated && (v.tag.commit === v.sha || anchorLandedByMain(v, history.main))).length;
   const pinsLabel = opt.pinsFrom ? `${opt.pinsFrom}:${opt.pins}` : opt.pins;
   const sourceLine =
     tagSource === "origin"
@@ -690,9 +759,20 @@ function main(argv) {
     `version-tags: ${versions.length} version bump${versions.length === 1 ? "" : "s"} in package.json's history` +
       (first ? ` (v${first.version} .. v${last.version})` : "") +
       `, ${tagged} tagged and annotated at the commit that first declared them ` +
+      (landed.length ? `or at the commit ${history.main.ref} carries for them ` : "") +
       sourceLine +
       `, against ${history.main.ref} at ${String(history.main.commit).slice(0, 10)}`,
   );
+  if (landed.length) {
+    const shown = landed.slice(0, 6).map((v) => `${"v"}${v.version}@${String(v.tag.commit).slice(0, 8)}`).join(", ");
+    console.log(
+      `  ${landed.length} anchor${landed.length === 1 ? "" : "s"} name${landed.length === 1 ? "s" : ""} the commit ` +
+        `${history.main.ref} carries, not the copy ${opt.ref} still holds: ${shown}` +
+        (landed.length > 6 ? `, and ${landed.length - 6} more` : "") +
+        ` - a landing re-created ${landed.length === 1 ? "that bump commit" : "those bump commits"}, so the tag is ` +
+        "judged against the commit that carries the number and against main, never against the tip the landing replaced",
+    );
+  }
   if (refusedOffMain.length) {
     console.log(
       `  ${refusedOffMain.length} tag${refusedOffMain.length === 1 ? "" : "s"} name a version ${opt.ref} does not carry ` +
@@ -798,6 +878,7 @@ function main(argv) {
   }
   console.log(
     (tagSource === "origin" ? "  every bump carries an annotated tag at its own commit on origin" : "  every bump carries an annotated tag at its own commit") +
+      (landed.length ? ` or at the commit ${history.main.ref} carries for it` : "") +
       `, every tag names a commit ${history.main.ref} carries, no v<version> tag points elsewhere, and no pin records an unfixed defect`,
   );
   if (pinned.length) {
