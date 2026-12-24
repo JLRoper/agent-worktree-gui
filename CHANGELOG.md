@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.168 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.169 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1423 releases from v0.1.0 (2026-10-20) to v3.43.168 (2026-12-24), 4001 commits listed between the tags. The landing's own version bump
+1424 releases from v0.1.0 (2026-10-20) to v3.43.169 (2026-12-24), 4005 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.169 — 2026-12-24 · 4 commits
+
+[`5edca86`](https://github.com/JLRoper/agent-worktree-gui/commit/5edca86cb19232754e6ace817d1da5069a783d7f) · [compare v3.43.168...v3.43.169](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.168...v3.43.169)
+
+### Fixed
+
+- fix(yield): the aged claim outlives the floor's round, not a fixed minute (KEY-741984) ([`62edf66`](https://github.com/JLRoper/agent-worktree-gui/commit/62edf66e86ed0b6dd3df8806d5228e5962861396))
+
+### Docs & tests
+
+- docs(reports): the click arm's quiet reading and its two unmeasured shapes, with the cost number owed (KEY-741984) ([`b87fcc3`](https://github.com/JLRoper/agent-worktree-gui/commit/b87fcc3f2f0416e9a9496cd6ac58cda7c2969526))
+- docs: render the changelog - 1423 releases ([`8361fa8`](https://github.com/JLRoper/agent-worktree-gui/commit/8361fa835e0e1e3c44c589fdd37f77435af0ac7b))
+- docs(reports): the aged claim's 60 s against the floor's 66 s round, both directions measured (KEY-741984) ([`d8b4692`](https://github.com/JLRoper/agent-worktree-gui/commit/d8b4692572b3df46522772c8088787e468f8256f))
 
 ## v3.43.168 — 2026-12-24 · 2 commits
 
