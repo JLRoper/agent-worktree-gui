@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Aged claim lifetime vs the floor's round - KEY-741984 - 2026-12-24</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>An aged claim lived 60 s and the round that would collect it was 66 s</h1>
+<p class="sub">agent-worktree-gui <code>v3.43.168</code>, measured at commit <code>8361fa8</code> in the turnover tree <code>20261224_1546_KEY-741984_claimTtlVsRound</code> on 2026-12-24, and again on that tree's working copy carrying the fix. The heavy-scan gate's priority claim (lib/scan-yield.js) and the freshness floor that offers its passes (lib/scheduler.js, lib/scheduler-lifecycle.js) are the subject. This page is frozen at <code>v3.43.168</code>: a later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><b>66 s</b><span>measured round of a 133-project fleet</span></div>
+  <div class="card"><b>60 s</b><span>the claim's fixed lifetime at <code>8361fa8</code></span></div>
+  <div class="card"><b>0</b><span>projects aged out on the saturated run before the fix</span></div>
+  <div class="card"><b>127 s</b><span>when the claim was swept off, 5 s before its collecting offer</span></div>
+</div>
+
+<h2>The defect, in one paragraph</h2>
+<p>A project that a busy page has held for <code>MAX_DEFERS</code> seconds is promoted: its hold is lifted and it goes to the front of the heavy slot queue. That promotion is a claim, and a claim is only collected when the project's own next offer arrives, because <code>admit()</code> is the only place that can honour it. The claim also carries a lifetime, and at <code>8361fa8</code> that lifetime was the constant <code>AGED_PRIORITY_MAX_MS = 60_000</code> (lib/scan-yield.js:25). On a fleet big enough that one sweep of the floor's offers takes longer than a minute, the claim is pruned exactly when its collecting offer arrives: <code>pruneAged</code> runs first inside <code>admit</code> (lib/scan-yield.js:141), deletes the claim, and the offer that follows finds nothing aged and is refused again. The project's hold restarts. It did not age late; on this fleet it never aged at all.</p>
+
+<h2>Where the two numbers come from</h2>
+<table>
+  <tr><th>quantity</th><th>value</th><th>source</th></tr>
+  <tr><td>the claim's lifetime</td><td>60 000 ms</td><td><code>AGED_PRIORITY_MAX_MS</code>, lib/scan-yield.js:25, read by <code>pruneAged</code> at lib/scan-yield.js:87</td></tr>
+  <tr><td>offers one tick may start</td><td>2</td><td><code>fullPassConcurrency</code> default, lib/scheduler.js:191; read by <code>floorDue</code> at lib/scheduler.js:394 and by <code>startPass</code> at lib/scheduler-lifecycle.js:400</td></tr>
+  <tr><td>the tick</td><td>1 000 ms</td><td><code>setInterval(() =&gt; void this.tick(), 1000)</code>, lib/scheduler-lifecycle.js:128</td></tr>
+  <tr><td>the fleet</td><td>133 recent projects</td><td>the measured shape; the floor offers the recent tier only, lib/scheduler-lifecycle.js:415</td></tr>
+  <tr><td>the round</td><td>133 / 2 = 66.5 ticks</td><td>derived, then measured at 66 s per project by driving <code>countTiers</code>, <code>projectScanDue</code> and <code>floorDue</code> themselves</td></tr>
+</table>
+<p>The floor offers each project once per sweep: <code>floorDue</code> sorts the due recent projects by <code>passOfferAt</code>, least recently offered first, and takes at most <code>fullPassConcurrency</code> per tick (lib/scheduler.js:392 to 411). A project therefore waits one whole sweep for its next offer, and that sweep is 66 s on this fleet. The claim's 60 s expires six seconds before it.</p>
+
+<h2>The measurement</h2>
+<p>The probe drove the modules themselves: <code>Scheduler.countTiers</code>, <code>Scheduler.projectScanDue</code> and <code>Scheduler.floorDue</code> on a synthetic clock, one call per 1 000 ms tick, over 133 synthetic recent projects. The offer instants it produced were then replayed through the gate the <code>Scheduler</code> constructor builds, with two heavy slots held by scans that started before the page went busy. Stubbed: the store, the pool, the traffic signal and the pass body. Every aging and pruning decision was the module's own.</p>
+
+<h3>Before the fix: the claim is written, pruned, and then its offer arrives</h3>
+<p>Project <code>p0</code>, page busy, both heavy slots held. Times are from the start of the run.</p>
+<table>
+  <tr><th>at</th><th>what</th><th>gate's answer</th></tr>
+  <tr><td>0.0 s</td><td>p0 offer 1: two slots held, so the heavy cap refuses it. The refusal stamps its hold clock.</td><td class="bad">refused (cap)</td></tr>
+  <tr><td>66.0 s</td><td>p0 offer 2, one round later: the 10 s hold has long expired, so p0 is promoted and the CLAIM IS WRITTEN; the cap still refuses it.</td><td class="bad">refused (cap)</td></tr>
+  <tr><td>127.0 s</td><td>a heavy row scan of another project calls <code>admit</code>, which calls <code>pruneAged</code>: the claim is 61 s old, past its 60 s lifetime. THE CLAIM IS PRUNED.</td><td class="bad">claim deleted</td></tr>
+  <tr><td>132.0 s</td><td>p0's own collecting offer arrives, one round after the claim. There is no claim left to collect it.</td><td class="bad">refused (cap)</td></tr>
+  <tr><td>198.0 s</td><td>a second claim is written at the next offer, and the cycle repeats. In the 200 s window <code>agedOut</code> stayed 0.</td><td class="bad">agedOut 0</td></tr>
+</table>
+<p>With one heavy slot freed just before that collecting offer, the reading is sharper still: the offer at 132.0 s is refused with reason <code>traffic</code>, not admitted, because the claim that would have bypassed the traffic hold was pruned five seconds earlier. The slot goes unused for p0 and the project is first read at 198.0 s, after a fresh claim had been written.</p>
+<pre>PRE-CHANGE (8361fa8)
+gate reads: roundMs=null agedClaimMs=60000
+0.0 s    p0 offer #1                        ok=false reason=cap      aged=false
+66.0 s   p0 offer #2                        ok=false reason=cap      aged=true
+66.0 s   p0 claim written                   ok=false reason=cap      aged=true
+127.0 s  heavy row scan of p10              ok=false reason=cap      aged=false
+127.0 s  p0 claim PRUNED by p10's admit     ok=false reason=cap      aged=false
+132.0 s  p0 offer #3                        ok=false reason=cap      aged=false
+198.0 s  p0 offer #4                        ok=false reason=cap      aged=true
+claim written .... 66.0 s
+prune ............ 127.0 s
+collecting offer . never (no claim left to collect)
+agedOut .......... 0   deferred 5   agedWaiting 1
+
+same run, one slot freed at 132.0 s
+132.0 s  one slot freed (p1 finished)      aged=false
+132.0 s  p0 offer #3                       ok=false reason=traffic  aged=false
+198.0 s  p0 offer #4                       ok=true  reason=null     agedOut=1</pre>
+
+<h2>The fix: the lifetime is a relationship</h2>
+<p>The claim now lives <code>AGED_CLAIM_ROUNDS</code> (2) rounds of the floor, and never less than the old minute. The round is read from the scheduler's own sweep, not copied as a number: <code>Scheduler.floorRoundMs()</code> is <code>ceil(floorSweep / fullPassConcurrency) * 1000</code>, where <code>floorSweep</code> is the list <code>countTiers</code> hands the tick (recent, and visible in "visible" mode), clamped below by <code>passRetryMs()</code> because the floor will not re-offer a project inside that interval (lib/scheduler.js, next to <code>passRetryMs</code>; lib/scheduler-lifecycle.js, <code>countTiers</code>). The gate is wired with <code>roundMs: () =&gt; this.floorRoundMs()</code> where the scheduler builds it (lib/scheduler.js:132), and <code>claimLifetimeMs()</code> is <code>max(agedPriorityMaxMs, 2 * round)</code> (lib/scan-yield.js). The lifetime is evaluated in <code>pruneAged</code>, so a fleet that grows lengthens a claim that is already waiting, and a fleet that shrinks shortens it.</p>
+<p>Two rounds, not one, for a stated reason: one round is the wait for the claim's collecting offer, and the second covers the case where the heavy cap was full at that exact instant, so the claim survives to the following offer instead of the project having to start its hold over.</p>
+<table>
+  <tr><th>fleet (recent, cap 2)</th><th>round</th><th>2 rounds</th><th>claim lifetime</th><th>vs the old constant</th></tr>
+  <tr><td>6</td><td>5 s (the 5 s offer interval wins over 3 ticks)</td><td>10 s</td><td>60 s</td><td class="ok">unchanged</td></tr>
+  <tr><td>40</td><td>20 s</td><td>40 s</td><td>60 s</td><td class="ok">unchanged</td></tr>
+  <tr><td>61</td><td>31 s</td><td>62 s</td><td>62 s</td><td>+2 s</td></tr>
+  <tr><td>133</td><td>67 s</td><td>134 s</td><td>134 s</td><td>+74 s</td></tr>
+</table>
+<p>A fixed bigger number would not do this. At 180 s, a 6-project fleet whose claim had been forgotten would hold the priority lane, and defer every other heavy scan, for three times as long as it needs; the relationship keeps that fleet at the minute it always paid, and only widens the claim where the round actually forces it.</p>
+
+<h3>After the fix: the claim survives its round, and a small fleet still expires at the minute</h3>
+<pre>POST-CHANGE (working tree on 8361fa8)
+133 projects, cap saturated
+gate reads: roundMs=67000 agedClaimMs=134000
+66.0 s   p0 claim written                   ok=false reason=cap      aged=true
+127.0 s  heavy row scan of p10              ok=false reason=aged     aged=true
+132.0 s  p0 offer #3                        ok=false reason=cap      aged=true
+claim written .... 66.0 s
+prune ............ never
+agedOut .......... 0   (the cap never freed: nothing could be collected)
+
+same run, one slot freed at 132.0 s
+132.0 s  one slot freed (p1 finished)      aged=true
+132.0 s  p0 offer #3                       ok=true  reason=null     agedOut=1
+collecting offer . 132.0 s ADMITTED
+
+6 projects, cap 2
+p0 offered again after ... 5000 ms
+scheduler.floorRoundMs() . 5000 ms
+gate agedClaimMs ......... 60000 ms (base 60000 ms)
+stale claim written ...... 10.0 s (p0 then never offered again)
+at +59 s (rival admit) ... claim kept: true
+at +61 s (rival admit) ... claim pruned: true
+agedWaiting .............. 0   agedOut 0</pre>
+<p>Both directions hold on the same code: on 133 projects the claim outlives the 66 s round, the collecting offer at 132.0 s is admitted the moment a slot frees, and <code>agedOut</code> moves to 1, which is the project actually being read under its claim; on 6 projects the lifetime is still the minute, and a claim whose project never offers again is pruned at 61 s with nothing left holding the lane.</p>
+
+<h2>What was deliberately not touched</h2>
+<ul>
+  <li><strong>The hold clock is still the aging rule.</strong> <code>holdSince</code>, <code>holdExpired</code> and the promotion in <code>admit</code> are unchanged from the neighbouring fix; the refusal COUNT stays a diagnostic and never ages a project. This change only sizes the window the promoted claim is allowed to live in.</li>
+  <li><strong>No double aging.</strong> A project is promoted once per streak, its claim is one entry in <code>agedWaiting</code>, and <code>agedOut</code> still increments only when that claim is actually admitted. A claim that expires puts the project back to needing a fresh refusal before it can age again, which is the same path it took the first time.</li>
+  <li><strong>No renewal on the offer.</strong> Renewing a claim whenever its project offers would keep a live but cap-starved project at the front of the lane indefinitely, and while any claim waits, every other heavy scan is deferred (lib/scan-yield.js, the <code>aged</code> refusal). The bounded lifetime is what keeps a dead claim from blocking the fleet, and a live project that loses its claim simply ages again on its next offer.</li>
+</ul>
+
+<div class="note warnbox">
+  <p><strong>The price, stated plainly.</strong> A claim that is forgotten now holds the priority lane for two rounds instead of a minute: 134 s on a 133-project fleet, 60 s on a small one. That is the same order as the wait it exists to survive, and it is bounded by a number derived from the fleet rather than chosen. Nothing in this change makes a claim live longer than one round past the offer that should have collected it.</p>
+</div>
+
+<h2>What is measured and what is assumed</h2>
+<p>The round is derived, not observed at run time: it assumes the floor gets its two offers per tick. That is the measured shape on a busy page, because a refused pass returns at once (lib/scheduler-passes.js:250 resets its stamp and returns), and the neighbouring measurement of 1 800 refusals in 900 s is exactly two a second. If admitted passes ever stretch the offer rate, the true round is longer than the derivation, and the two-round multiplier covers a slowdown of up to 2x before a claim can again be pruned one offer early. A gate built without a scheduler (a probe, a test that injects its own) has no round and keeps the base minute, which is the old behaviour exactly.</p>
+
+<h2>Tests and gate</h2>
+<table>
+  <tr><th>reading</th><th>where</th><th>answer</th></tr>
+  <tr><td>the lifetime is two rounds, never less than the base, and is read live</td><td>test/scan-yield.test.js</td><td class="ok">pass</td></tr>
+  <tr><td>a wide fleet's claim is not pruned before its round, and its own offer collects it</td><td>test/scan-yield.test.js</td><td class="ok">pass</td></tr>
+  <tr><td>a small fleet keeps the minute and a forgotten claim expires at 61 s</td><td>test/scan-yield.test.js</td><td class="ok">pass</td></tr>
+  <tr><td>the scheduler hands the constructor's gate the floor's round: 133 projects 134 s, 6 projects 60 s</td><td>test/scheduler-yield.test.js</td><td class="ok">pass</td></tr>
+  <tr><td>the gate's stats publish the round and the lifetime</td><td>test/scan-yield.test.js</td><td class="ok">pass</td></tr>
+  <tr><td><code>node --test test/scan-yield.test.js test/scheduler-yield.test.js</code></td><td>20 tests</td><td class="ok">20 pass, 0 fail</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>28 files, the scheduler's own set</td><td class="warn">178 pass, 1 fail (inherited, see below)</td></tr>
+</table>
+<p>The one failure is <code>test/discovery-tiers.test.js:157</code>, "the reader opening an old project promotes it again": <code>openProject</code> promotes and the row is not read (<code>scanned.length</code> 1 where 2 was expected). It is not this change: the same test file fails the same way with <code>lib/scheduler.js</code> and <code>lib/scan-yield.js</code> restored to the tree's own <code>8361fa8</code> copies, and <code>origin/main</code> is that same commit, so the red is inherited. It is named here rather than repaired because the tier promotion is another lane.</p>
+
+<footer>
+Measured on the host that wrote this page, 2026-12-24, in the turnover tree <code>20261224_1546_KEY-741984_claimTtlVsRound</code>. Numbers are the probe's own output, pasted unedited apart from trimming blank lines. Code citations are file:line at <code>8361fa8</code> unless the line names the fix, which is this branch's working copy.
+</footer>
+
+</main>
+</body>
+</html>
