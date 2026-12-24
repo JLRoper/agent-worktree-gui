@@ -53,9 +53,11 @@ const QUESTION =
 // target, because that is what a link has to carry).
 const REPORT_PATH = path.join(os.tmpdir(), "wag", "clarify-pane-link", "pane-report.html").replace(/\\/g, "/");
 const QUESTION_TEXT = QUESTION.replace("__REPORT_PATH__", REPORT_PATH);
-const CHOICES = ["Ship it as drawn (Recommended)", "Move the card above the console", "Hold it, show me the numbers"];
+// FOUR choices: lib/clarify-shape.js bounces a first ask that offers fewer than four (SHAPE_CHOICE_MIN) back to the
+// asking agent and draws no card, so a three-choice fixture never reached a single assertion below (queue row 1489).
+const CHOICES = ["Ship it as drawn (Recommended)", "Move the card above the console", "Hold it, show me the numbers", "Split the card in two"];
 const QUESTION_2 = "The window is about to run out on this one - should a timed-out card keep what it asked?";
-const CHOICES_2 = ["Keep the question and its choices, dead", "Leave one line saying it timed out"];
+const CHOICES_2 = ["Keep the question and its choices, dead", "Leave one line saying it timed out", "Keep the choices but drop the clock", "Ask me again in a minute"];
 // ---- row #286: the other park a turn can hold ---------------------------------------------------------------
 // A flagged command, in the shape a real approval request carries: the command the agent asked to run and the choices
 // the host allows. The first stays open for the whole run (the window the gateway's own config would give it); the
@@ -270,7 +272,9 @@ const readCard = (page, thread) =>
     if (!job) return { card: false };
     const boxes = [...job.querySelectorAll(".turn-question")].map((el) => {
       const r = el.getBoundingClientRect();
-      const choices = [...el.querySelectorAll("button.tq-choice")].map((b) => ({
+      // `:not(.is-any)`: the card draws ONE extra control, the no-preference answer (turn-question.js `noPrefRow`), which
+      // is not one of the choices the run offered - counting it made "every choice drawn" read one too many.
+      const choices = [...el.querySelectorAll("button.tq-choice:not(.is-any)")].map((b) => ({
         label: b.innerText.replace(/\s+/g, " ").trim(),
         disabled: Boolean(b.disabled),
         clickable: !b.disabled && getComputedStyle(b).pointerEvents !== "none" && getComputedStyle(b).visibility !== "hidden",
@@ -296,7 +300,10 @@ const readCard = (page, thread) =>
       text: (el.innerText || "").replace(/\s+/g, " ").trim(),
       question: (el.querySelector(".tqd-question")?.innerText || "").replace(/\s+/g, " ").trim(),
       choices: [...el.querySelectorAll(".tqd-choice")].map((c) => (c.innerText || "").replace(/\s+/g, " ").trim()),
-      live: el.querySelectorAll("button").length,
+      // LIVE = a control that could still ANSWER this wait. Not every button: the trace keeps the re-ask and the
+      // "show the rest" disclosure, which are live on purpose and answer nothing. Counting all of them read one too
+      // many and made "offering no live control on a wait that is over" fail on a trace that offers none.
+      live: [...el.querySelectorAll("button[data-qanswer], button.tq-send, textarea.tq-other")].filter((c) => !c.disabled).length,
     }));
     // The approval's own reading (#286): every box the card draws, where it sits, whether the reader could see it on
     // arrival, and whether it is the turn's copy, the pinned one or the off-page block.
@@ -690,7 +697,10 @@ const main = async () => {
         const conv = conversations().find((c) => c.thread === t);
         const turn = conv?.turns.find((x) => x.id === id);
         if (!turn) return null;
-        turn.status = "done";
+        // `interrupted` is the case turnLive's own comment names: a status in NEITHER the live set nor the terminal
+        // set. `done` is terminal (public/board-scaffold.js TERMINAL_STATUS), so it outvoted the approval record and
+        // this fixture measured a settled turn instead of the guard it names.
+        turn.status = "interrupted";
         renderConversation(t);
         const job = document.querySelector(`.job[data-thread="${CSS.escape(t)}"]`);
         return { live: turnLive(turn), boxes: job ? job.querySelectorAll(".turn-approval").length : -1 };
@@ -765,18 +775,22 @@ const main = async () => {
       renderApprovals();
     }, `rm -rf ${OUTSIDE}/build-cache`);
     await sleep(200);
+    // The dock lists EVERY pending approval, and the run's own approval is one of them: this phase reads the card it
+    // injected (by its command) rather than the dock's total, which says nothing about the card under test.
     const dock = await page.evaluate(() => {
       const list = document.getElementById("approval-list");
       const cards = [...(list ? list.querySelectorAll(".approval") : [])];
+      const mine = cards.find((c) => /build-cache/.test(c.querySelector(".ap-cmd")?.innerText || "")) || null;
       return {
         cards: cards.length,
-        command: cards[0]?.querySelector(".ap-cmd")?.innerText || "",
-        buttons: cards[0] ? [...cards[0].querySelectorAll("[data-approval-choice]")].map((b) => b.dataset.approvalChoice) : [],
+        found: Boolean(mine),
+        command: mine?.querySelector(".ap-cmd")?.innerText || "",
+        buttons: mine ? [...mine.querySelectorAll("[data-approval-choice]")].map((b) => b.dataset.approvalChoice) : [],
         head: document.getElementById("approval-head")?.textContent || "",
       };
     });
     out.phases.dock = dock;
-    check("the dock still draws an approval of its own", dock.cards === 1, `${dock.cards} card(s)`);
+    check("the dock still draws an approval of its own", dock.found, `${dock.cards} card(s), this one ${dock.found ? "drawn" : "missing"}`);
     check("...with the command and both choices", dock.command.includes("build-cache") && dock.buttons.length === 2, `${dock.command} / ${JSON.stringify(dock.buttons)}`);
     check("...under the head that counts it", /waiting on you/.test(dock.head), dock.head);
     await page.screenshot({ path: path.join(OUT, "8-dock.png") }).catch(() => {});
@@ -855,7 +869,7 @@ const main = async () => {
     const convSrc = sliceBetween(convSrcFile, "function conversationHtml(", "function jobHtml(");
     check(
       "one block per question: the pinned and off-page copies take it only where the turn is not drawn",
-      /const away = turns\.filter\(\(t\) => t\.question && !t\.questionDone && !pageIds\.has\(t\.id\) && !pinnedIds\.has\(t\.id\)\)/.test(convSrc) &&
+      /const away = turns\.filter\(\s*\(t\) => !pageIds\.has\(t\.id\) && !pinnedIds\.has\(t\.id\)/.test(convSrc) &&
         /pageIds\.has\(t\.id\) \? "" : askFor\(t, wtTurnFold\.PIN\)/.test(convSrc),
       `${occurrences(convSrc, "questionPrompt(")} renderer(s): the page copy, the off-page block`,
     );
