@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The scan floor hot loop: an all-recent fleet offered one project its pass on every tick</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The scan floor hot loop: with every project inside tierDays, one project was offered its pass on every tick</h1>
+<p class="sub">Reproduced first, then fixed in <code>lib/scheduler.js</code>: one pass offer per project per interval, least recently offered first, so the sweep reaches the last project whatever the gate says about the first one.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.157</strong>, base commit <code>a41a1fbc</code>, with the fix on branch <code>20261224_1223_KEY-741984_scanSchedulerLoop</code>, measured 2026-12-24 between 17:26 and 17:50 UTC on this Windows host. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><div class="k">six enqueues, one second</div><div class="v">reproduced</div><div class="d">poc-guidelines' six trees, from ONE pass</div></div>
+  <div class="card"><div class="k">offers to one project, 16 s</div><div class="v">11</div><div class="d">base, all-recent window; at most 3 after</div></div>
+  <div class="card"><div class="k">projects reached, real fleet, 20 s</div><div class="v">4 to 17</div><div class="d">of 133, all marked recent</div></div>
+  <div class="card"><div class="k">repeated passes, real fleet</div><div class="v">16 to 0</div><div class="d">Menu 10, oauth2-multi 6, then none</div></div>
+</div>
+
+<div class="verdict">
+<strong>The measurement, taken apart.</strong> The six enqueues in one second are real, and they are one thing, not six: a full pass over poc-guidelines puts its six trees on the scan queue inside one second (<code>lib/scheduler-passes.js:414</code>, four rows at a time). They are the read. What the row caught underneath them is the pass <em>offer</em>: the freshness floor offered that same project a pass on every single tick, eleven times in sixteen seconds, and ten of those offers were refused at the gate and thrown away. On the real 133-project fleet, twenty seconds bought eighteen pass attempts across only four projects, Menu ten times and oauth2-multi six times, and the other 129 projects were never offered at all. That is the duplicate, and that is what starved the sweep.
+</div>
+
+<h2>1. The window, and how it was driven</h2>
+<p>The window is the one the row names: <em>every project sits inside tierDays</em>. Today this install has 18 recent projects and 115 old ones (<code>~/.wag/state/projects.json</code>), so the window was created, not found: every project record was marked <code>tier: "recent"</code>, which is exactly what <code>Scheduler.projectTier</code> reads (<code>lib/scheduler-lifecycle.js:559-562</code>). With no project old, the tier gate parks nothing and the freshness floor covers the whole fleet at once.</p>
+<p>Three drivers, all throwaway scripts under the run's scratch directory, all against the tree's own code with no stub of the code under test:</p>
+<ul>
+  <li><strong>The real fleet.</strong> 133 project records from <code>~/.wag/state/projects.json</code> and 515 rows from <code>~/.wag/state/tree-cache.json</code>, the real <code>Scheduler</code>, the real <code>ScanQueue</code> (<code>lib/scan-queue.js</code>), and a fake pool that runs four workers at a fixed cost because no git may run for a measurement. The config is this install's own (<code>config.json</code>: worktree 30 s, mid 90 s, dormant 180 s, slow 1200 s).</li>
+  <li><strong>The curated fleet.</strong> Eight projects, poc-guidelines first with six trees, the rest with three, the same real scheduler and queue, and a traffic signal that can report a waiting request for the whole window, which is the state a measurement pass runs in.</li>
+  <li><strong>Before and after on the same script.</strong> The base behaviour is restored by pointing <code>Scheduler.prototype.projectScanDue</code> back at <code>SchedulerLifecycle.prototype.projectScanDue</code> and <code>Scheduler.prototype.fullPassProject</code> back at <code>SchedulerPasses.prototype.fullPassProject</code>, so both arms run one harness and differ only in the fix.</li>
+</ul>
+<p>Every row scan's enqueue attempt is recorded with its clock, project, tree and the queue's own answer, which is the only honest place to count what the scheduler put on the queue. The pass column counts a pass that actually started, not a call that found the project already running.</p>
+
+<h2>2. The reproduction, verbatim</h2>
+<h3>2.1 The six trees in one second (the shape the row measured)</h3>
+<p>Eight projects, all recent, a quiet UI, four workers at 150 ms. One line per tick: the projects the floor offered a pass, how many row scans reached the queue, and the worst-off project:</p>
+<pre>mode=before 10 tick(s), 8 projects (all tier=recent), 27 rows, scan 150ms x 4 workers, traffic=quiet
+
+17:49:47.051 + 0s offers=poc-guidelines,agent-worktree-gui rowEnqueues=9 worstProject=poc-guidelines:6
+17:49:48.051 + 1s offers=Menu,oauth2-multi rowEnqueues=6 worstProject=Menu:3
+17:49:49.051 + 2s offers=sefl-ruleset,menu-web rowEnqueues=6 worstProject=sefl-ruleset:3
+17:49:50.051 + 3s offers=optym-transmission-multi,sales-territory-poc rowEnqueues=6 worstProject=optym-transmission-multi:3
+
+--- per project over the whole window ---
+poc-guidelines           offers= 1 rowEnqueues=  6 refused= 0</pre>
+<p><strong>Six enqueues of poc-guidelines inside one second, from ONE pass offer.</strong> That is the row's number, reproduced, and it is the pass reading its six trees, not six duplicate requests for one tree.</p>
+
+<h3>2.2 The hot loop underneath it (the duplicate)</h3>
+<p>The same eight projects with a request waiting for the whole window, which is what refuses every pass at its admission (<code>lib/scheduler-passes.js:216-221</code>):</p>
+<pre>mode=before 16 tick(s), 8 projects (all tier=recent), 27 rows, scan 2000ms x 4 workers, traffic=busy
+
+17:48:07.945 + 0s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:08.945 + 1s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:09.945 + 2s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:10.945 + 3s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:11.945 + 4s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:12.945 + 5s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:13.945 + 6s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:14.945 + 7s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:15.945 + 8s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:16.945 + 9s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:17.945 +10s offers=poc-guidelines,agent-worktree-gui rowEnqueues=7 worstProject=poc-guidelines:4
+17:48:18.945 +11s offers=- rowEnqueues=0 worstProject=-
+17:48:19.945 +12s offers=- rowEnqueues=2 worstProject=poc-guidelines:2
+17:48:20.945 +13s offers=- rowEnqueues=0 worstProject=-
+17:48:21.945 +14s offers=Menu rowEnqueues=0 worstProject=-
+17:48:22.945 +15s offers=Menu rowEnqueues=0 worstProject=-
+
+--- per project over the whole window ---
+poc-guidelines           offers=11 rowEnqueues=  6 refused= 0
+agent-worktree-gui       offers=11 rowEnqueues=  3 refused= 0
+Menu                     offers= 2 rowEnqueues=  0 refused= 0  NEVER READ
+oauth2-multi             offers= 0 rowEnqueues=  0 refused= 0  NEVER READ
+sefl-ruleset             offers= 0 rowEnqueues=  0 refused= 0  NEVER READ
+menu-web                 offers= 0 rowEnqueues=  0 refused= 0  NEVER READ
+optym-transmission-multi offers= 0 rowEnqueues=  0 refused= 0  NEVER READ
+sales-territory-poc      offers= 0 rowEnqueues=  0 refused= 0  NEVER READ
+
+projects offered a pass: 3/8; most offers to one project: 11; total offers: 24</pre>
+<p>Two projects are offered a pass on <strong>every tick</strong>, ten of those offers produce nothing at all, and five of the eight projects are never offered once. Then, at +10s, the gate's own aging lets the first two through and poc-guidelines' six trees reach the queue: the same six enqueues from 2.1, arriving behind ten wasted offers.</p>
+
+<h3>2.3 The same reading on the real fleet</h3>
+<p>133 projects, every one marked recent, 515 rows, four workers at a realistic 2000 ms per scan, twenty seconds:</p>
+<pre>=== real fleet: 133 projects, all tier=recent, 515 rows, scan 2000ms x 4 workers, traffic=quiet, 20 tick(s), config worktree 30s / mid 90s / dormant 180s / slow 1200s ===
+
+17:48:24.327 + 0s heavy=1/2 aged=1 passes=agent-worktree-gui(35r),hermes-skills(8r) enqueues=8 worst=agent-worktree-gui:4
+17:48:26.327 + 2s heavy=1/2 aged=1 passes=- enqueues=4 worst=agent-worktree-gui:4
+17:48:27.327 + 3s heavy=1/2 aged=1 passes=- enqueues=1 worst=oauth2-multi:1
+17:48:28.327 + 4s heavy=1/2 aged=1 passes=- enqueues=6 worst=hermes-skills:4
+17:48:29.327 + 5s heavy=1/2 aged=1 passes=- enqueues=3 worst=oauth2-multi:1
+17:48:30.327 + 6s heavy=1/2 aged=1 passes=- enqueues=4 worst=agent-worktree-gui:4
+17:48:32.327 + 8s heavy=1/2 aged=1 passes=- enqueues=3 worst=Menu:1
+17:48:34.327 +10s heavy=1/2 aged=1 passes=Menu(47r) enqueues=3 worst=oauth2-multi:1
+17:48:35.327 +11s heavy=1/2 aged=1 passes=Menu(47r) enqueues=3 worst=agent-worktree-gui:2
+17:48:36.327 +12s heavy=1/2 aged=1 passes=Menu(47r) enqueues=3 worst=n8n-pipelines:1
+17:48:37.327 +13s heavy=1/2 aged=1 passes=Menu(47r) enqueues=0 worst=-
+17:48:38.327 +14s heavy=1/2 aged=1 passes=Menu(47r),oauth2-multi(71r) enqueues=1 worst=agent-worktree-gui:1
+17:48:39.327 +15s heavy=1/2 aged=1 passes=Menu(47r),oauth2-multi(71r) enqueues=1 worst=sales-territory-poc:1
+17:48:40.327 +16s heavy=1/2 aged=1 passes=Menu(47r),oauth2-multi(71r) enqueues=1 worst=agent-worktree-gui:1
+17:48:41.327 +17s heavy=1/2 aged=1 passes=Menu(47r),oauth2-multi(71r) enqueues=1 worst=poc-guidelines:1
+17:48:42.327 +18s heavy=1/2 aged=1 passes=Menu(47r),oauth2-multi(71r) enqueues=2 worst=ai-pipeline-factory:1
+17:48:43.327 +19s heavy=1/2 aged=1 passes=Menu(47r),oauth2-multi(71r) enqueues=0 worst=-
+
+--- admissions per second (refused only) ---
++10s Menu:cap:h2x1
++11s Menu:cap:h2x1
++12s agent-worktree-gui:cap:h2x1 Menu:cap:h2x2 pictureviewer:cap:h2x1
++13s agent-worktree-gui:cap:h2x1 Menu:cap:h2x2 oauth2-multi:cap:h2x1 pictureviewer:cap:h2x1
++16s agent-worktree-gui:cap:h2x20 Menu:cap:h2x3 oauth2-multi:cap:h2x3 ai-pipeline-gui:cap:h2x1 ai-development-factory:cap:h2x1 pictureviewer:cap:h2x2
++19s agent-worktree-gui:cap:h2x20 Menu:cap:h2x4 oauth2-multi:aged:h2x4 ai-pipeline-gui:aged:h2x1 ai-development-factory:aged:h2x2 pictureviewer:aged:h2x2
+
+passes: 18 over 20s across 4 project(s); repeated: Menu=10, oauth2-multi=6
+passes that ended with a lastScanAt stamp: 2/18
+row enqueues: 44 accepted, 45 refused</pre>
+<p>Eighteen starts, four projects, Menu ten times, oauth2-multi six, and only two of the eighteen passes got as far as reading a row. The admissions log names the reason: <code>cap</code> with <code>h2</code>, both heavy slots held by the row scans already running, and after ten refusals <code>aged</code>, the gate's own override, which was the only thing that let anything through. The remaining 129 projects were never offered.</p>
+
+<h2>3. The mechanism</h2>
+<p>Three rules, each reasonable alone, that compose into the loop:</p>
+<ol>
+  <li>The freshness floor builds its list from <code>getProjects()</code> order and starts at most <code>fullPassConcurrency</code> (2) per tick, breaking at the cap (<code>lib/scheduler-lifecycle.js:400-426</code>, the filter at <code>:415</code>). On an all-recent fleet that list is the whole fleet, and the head of it is offered first every second.</li>
+  <li>A pass that the heavy gate refuses resets its project's stamp to 0 on purpose, so the floor will offer it again on the next tick (<code>lib/scheduler-passes.js:216-221</code>, the reset at <code>:219</code>; the comment above it says so: "A deferred pass is re-queued by resetting its last stamp to 0: the freshness floor starts it again on the next tick").</li>
+  <li>The floor never consulted the slow clock (<code>lastProjectPass</code>); it only asked whether the rows had been read (<code>lib/scheduler-lifecycle.js:568-573</code>). A refused pass read nothing, so it was due again immediately.</li>
+</ol>
+<p>So the two pass slots were spent, every second, on the first project(s) in the list, and the queue was never asked for the rest of the fleet. On a 133-project fleet at two slots a tick the tail is minutes away even in the best case, and with any refusal at all it was unreachable.</p>
+
+<h2>4. The fix</h2>
+<p>All of it is in <code>lib/scheduler.js</code>, in the class body, and none of it rates a scan down:</p>
+<ul>
+  <li><code>floorDue(now)</code> (<code>lib/scheduler.js:392</code>) builds the floor's list for one tick: recent projects whose rows are stale, minus the ones already being read, minus the ones offered inside the interval, <strong>least recently offered first</strong>, capped at <code>fullPassConcurrency</code>. Memoised on <code>now</code>, because the tick asks once per project and nothing can change inside one tick.</li>
+  <li><code>projectScanDue(project, now)</code> (<code>lib/scheduler.js:415</code>) keeps the base answer (rows read recently means the floor is quiet) and adds the floor's fairness rule, so a project the tick has just offered is not due again on the next tick however its pass ended.</li>
+  <li><code>fullPassProject(project, opts)</code> (<code>lib/scheduler.js:424</code>) stamps and counts a background pass as an OFFER, and puts <code>lastProjectPass</code> back at the moment of the offer, because the pass resets it to 0 when the gate refuses it, which was the second place the tick's slow clock could restart the same project.</li>
+  <li><code>PASS_RETRY_SECONDS = 5</code> (<code>lib/scheduler.js:113</code>) is the minimum gap between two offers of one project, overridable with <code>passRetrySeconds</code>. It is short on purpose: the gate's aging counts offers, so a busy UI must still be able to lift its hold, and the rotation is what keeps the offer rate at one per round however small the retry is.</li>
+</ul>
+<p>What is deliberately untouched: <code>maxSize</code> and <code>maxPerProject</code> in <code>lib/scan-queue.js:67-74</code>, the heavy gate's two slots and its aging (<code>lib/scan-yield.js</code>), <code>projectStaleSeconds</code>, <code>slowSeconds</code>, and the per-row cadence. An admitted pass still reads every row at full depth, and its block still goes on the queue in one second: that is the read, not a duplicate.</p>
+
+<h3>4.1 After, on the same two windows</h3>
+<p>Curated fleet, same eight projects, a request waiting for the first six ticks then quiet:</p>
+<pre>mode=after 16 tick(s), 8 projects (all tier=recent), 27 rows, scan 2000ms x 4 workers, traffic=busy for 6 ticks
+
+17:48:50.789 + 0s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:51.789 + 1s offers=Menu,oauth2-multi rowEnqueues=0 worstProject=-
+17:48:52.789 + 2s offers=sefl-ruleset,menu-web rowEnqueues=0 worstProject=-
+17:48:53.789 + 3s offers=optym-transmission-multi,sales-territory-poc rowEnqueues=0 worstProject=-
+17:48:54.789 + 4s offers=- rowEnqueues=0 worstProject=-
+17:48:55.789 + 5s offers=poc-guidelines,agent-worktree-gui rowEnqueues=0 worstProject=-
+17:48:56.789 + 6s offers=Menu,oauth2-multi rowEnqueues=6 worstProject=Menu:3
+17:48:57.789 + 7s offers=- rowEnqueues=0 worstProject=-
+17:48:58.789 + 8s offers=- rowEnqueues=0 worstProject=-
+17:48:59.789 + 9s offers=sefl-ruleset rowEnqueues=3 worstProject=sefl-ruleset:3
+17:49:00.789 +10s offers=- rowEnqueues=0 worstProject=-
+17:49:01.789 +11s offers=menu-web rowEnqueues=3 worstProject=menu-web:3
+17:49:02.789 +12s offers=optym-transmission-multi rowEnqueues=3 worstProject=optym-transmission-multi:3
+17:49:03.789 +13s offers=poc-guidelines rowEnqueues=4 worstProject=poc-guidelines:4
+17:49:04.789 +14s offers=- rowEnqueues=0 worstProject=-
+17:49:05.789 +15s offers=agent-worktree-gui rowEnqueues=4 worstProject=agent-worktree-gui:3
+
+--- per project over the whole window ---
+poc-guidelines           offers= 3 rowEnqueues=  5 refused= 0
+agent-worktree-gui       offers= 3 rowEnqueues=  3 refused= 0
+Menu                     offers= 2 rowEnqueues=  3 refused= 0
+oauth2-multi             offers= 2 rowEnqueues=  3 refused= 0
+sefl-ruleset             offers= 2 rowEnqueues=  3 refused= 0
+menu-web                 offers= 2 rowEnqueues=  3 refused= 0
+optym-transmission-multi offers= 2 rowEnqueues=  3 refused= 0
+sales-territory-poc      offers= 1 rowEnqueues=  0 refused= 0 NEVER READ
+
+projects offered a pass: 8/8; most offers to one project: 3; total offers: 17</pre>
+<p>Real fleet, 133 projects all recent, twenty seconds:</p>
+<pre>17:49:10.241 + 0s heavy=1/2 aged=0 passes=agent-worktree-gui(35r),hermes-skills(8r) enqueues=8 worst=agent-worktree-gui:4
+17:49:11.241 + 1s heavy=1/2 aged=0 passes=- enqueues=3
+17:49:12.241 + 2s heavy=1/2 aged=0 passes=- enqueues=4 worst=agent-worktree-gui:4
+17:49:13.241 + 3s heavy=1/2 aged=0 passes=- enqueues=1 worst=oauth2-multi:1
+17:49:14.241 + 4s heavy=1/2 aged=0 passes=- enqueues=6 worst=hermes-skills:4
+17:49:15.241 + 5s heavy=1/2 aged=0 passes=- enqueues=3 worst=oauth2-multi:1
+17:49:16.241 + 6s heavy=1/2 aged=0 passes=- enqueues=4 worst=agent-worktree-gui:4
+17:49:18.241 + 8s heavy=1/2 aged=0 passes=- enqueues=3 worst=Menu:1
+17:49:20.241 +10s heavy=1/2 aged=0 passes=- enqueues=2 worst=ai-pipeline-gui:1
+17:49:21.241 +11s heavy=1/2 aged=0 passes=Menu(47r) enqueues=4 worst=agent-worktree-gui:2
+17:49:22.241 +12s heavy=1/2 aged=0 passes=oauth2-multi(71r) enqueues=3 worst=n8n-pipelines:1
+17:49:23.241 +13s heavy=1/2 aged=0 passes=n8n-pipelines(15r) enqueues=0 worst=-
+17:49:24.241 +14s heavy=1/2 aged=0 passes=n8n-workflow(1r),python-ruleset(4r) enqueues=1 worst=agent-worktree-gui:1
+17:49:25.241 +15s heavy=1/2 aged=0 passes=sales-territory-poc-python(1r),ai-pipeline-gui(36r) enqueues=1 worst=sales-territory-poc:1
+17:49:26.241 +16s heavy=1/2 aged=0 passes=ai-development-factory(39r),n8n-kubernetes(15r) enqueues=0 worst=-
+17:49:27.241 +17s heavy=1/2 aged=0 passes=ruleset-multi(17r),ai-pipeline-factory(10r) enqueues=1 worst=poc-guidelines:1
+17:49:28.241 +18s heavy=1/2 aged=0 passes=java-ruleset(6r),poc-guidelines(11r) enqueues=3 worst=agent-worktree-gui:1
+17:49:29.241 +19s heavy=1/2 aged=0 passes=kafka-topic-workspace(3r),fleet-kafka(16r) enqueues=0 worst=-
+
+passes: 17 over 20s across 17 project(s); repeated: none
+passes that ended with a lastScanAt stamp: 2/17
+row enqueues: 44 accepted, 45 refused</pre>
+<p>Seventeen projects reached instead of four, no project offered twice, and poc-guidelines among them at +18s where before it had taken the slots eleven times and read once. The queue's own refusals are unchanged (44 accepted, 45 refused), which is the point: the gate still holds, the work is simply spread across the fleet instead of thrown at its head.</p>
+
+<h2>5. The test, red by name before the change</h2>
+<p>Two cases were added to the row's named test file, <code>test/scan-queue.test.js</code>. They drive the real <code>Scheduler</code> against the real <code>ScanQueue</code> over an all-recent fleet: six projects, poc-guidelines first with its six trees, a pool whose admission is the queue's own rule, and a fake clock the test steps one second at a time.</p>
+<pre>// base: lib/scheduler.js reverted, test unchanged
+✖ an all-inside-tierDays window offers each project one pass per interval, and the sweep reaches the last project
+  AssertionError [ERR_ASSERTION]: poc-guidelines was offered twice inside one interval (1s apart):
+  poc-guidelines=11, agent-worktree-gui=11, Menu=11, oauth2-multi=11, sefl-ruleset=11, menu-web=11
+
+ℹ tests 10  ℹ pass 9  ℹ fail 1</pre>
+<pre>// with the fix
+✔ an all-inside-tierDays window offers each project one pass per interval, and the sweep reaches the last project
+✔ a quiet all-recent window still scans every project, first to last, and never mutes the row cadence
+
+ℹ tests 10  ℹ pass 10  ℹ fail 0</pre>
+<p>The second case is the other direction the row asked for: with a quiet UI every project, first to last, has its rows read by its pass, and a row whose dormant interval has come round is still put on the queue by the tick itself as a fast read. The fix is not a global mute.</p>
+<p>One existing case encoded the defect and had to change with it: <code>test/scheduler-yield.test.js</code> asserted that a refused pass leaves <code>lastProjectPass</code> at 0 so it is "due again on the next tick". It now asserts the new contract: the deferred pass is still one heavy unit holding no slot, it is stamped at its offer, it is not due on the next tick, it is due again after the interval, and the quiet re-attempt still runs.</p>
+
+<h2>6. Gates run</h2>
+<table>
+<tr><th>gate</th><th>command</th><th>answer</th></tr>
+<tr><td>the module's own set</td><td class="mono">npm run test:module lib/scheduler.js</td><td class="win">26 files, 159 tests, 0 failed, 34.5 s</td></tr>
+<tr><td>the project's fast gate</td><td class="mono">npm run test:changed</td><td class="win">26 files, 159 tests, 0 failed, 27.0 s</td></tr>
+<tr><td>the project's verify gate</td><td class="mono">npm run verify:row-chips</td><td class="win">178 checks, 0 failed</td></tr>
+</table>
+<p>The full suite was not run: this tree is the feature's turnover container, and the full suite is the container's own landing step.</p>
+
+<h2>7. What this report does not claim, and what it leaves open</h2>
+<ul>
+  <li><strong>The six enqueues in one second are not a defect by themselves.</strong> They are six trees read by one pass. What was wrong was the offer underneath: eleven offers of one project in sixteen seconds, ten of them refused, and the tail of the fleet unreached. The fix changes the offer rate, not the read.</li>
+  <li><strong>The fleet was made all-recent, not found all-recent.</strong> Today 18 of this install's 133 projects are inside tierDays. The window was created by marking every record recent, which is what the row's window means; the project names, row counts and config are otherwise the install's own.</li>
+  <li><strong>No git ran in the harness.</strong> The pool is four fake workers at a fixed cost, chosen (150 ms, 2000 ms) to sit either side of the point where the scan queue and the heavy gate start refusing. Every scheduler decision above it is the tree's own code.</li>
+  <li><strong>Still open, and out of this row's lane:</strong> in BOTH the before and the after reading, one (project, row) pair was enqueued twice inside one interval, <code>agent-worktree-gui|worktreeTriage-3e4dbf</code>, 8.2 s apart, both fast. The mechanism is <code>dueAfter</code> (<code>lib/scheduler-lifecycle.js:711-725</code>), which re-anchors a row's claim from <code>scannedAt - slot</code> after a pass and can therefore move an already-read row's next read earlier than the claim it already held. It is a second, smaller duplicate on the same queue, in a file this row does not own.</li>
+  <li><strong>The gate's own aging is now counted in offers, so a permanently busy UI ages a large fleet more slowly.</strong> Aging lifts the traffic hold after ten deferrals of one project; with one offer per round that is ten rounds rather than ten ticks. On a 133-project fleet at two slots a tick a round is about a minute. The alternative, what the base did, was ten ticks for the head of the list and nothing at all for the rest.</li>
+</ul>
+
+<footer>
+Files touched: <code>lib/scheduler.js</code> (the fix), <code>test/scan-queue.test.js</code> (the two cases), <code>test/scheduler-yield.test.js</code> (the assertion that encoded the defect), and this report. <code>lib/tiers.js</code>, <code>lib/projects.js</code>, the board's main script and page, the pin scan, the version-tags tool and the job runner were not touched.
+</footer>
+</main>
+</body>
+</html>

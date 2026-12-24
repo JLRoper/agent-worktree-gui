@@ -148,7 +148,7 @@ test("runApply applies one item at a time and gives a waiting request the turn b
   assert.deepEqual(order, ["a", ["b", true]], "the second apply ran after a macrotask turn, not beside the first");
 });
 
-test("a background full pass defers as ONE heavy unit and is re-queued for the next tick", async () => {
+test("a background full pass defers as ONE heavy unit, and the floor offers it once per interval, not every tick", async () => {
   const { scheduler, traffic, gate, reads, advance } = harness();
   scheduler.pool.meta = async () => ({ meta: {}, trees: null });
   scheduler.reconcile = async () => ({ ok: true, listed: 0 });
@@ -158,8 +158,16 @@ test("a background full pass defers as ONE heavy unit and is re-queued for the n
   traffic.markRequestStart();
   await scheduler.fullPassProject(PROJECT, { background: true, cycle: 1 });
   assert.equal(reads.length, 0, "the whole pass stood aside, not just its rows");
-  assert.equal(scheduler.lastProjectPass.get(PROJECT.name), 0, "the pass is due again on the next tick");
   assert.equal(gate.stats().heavyRunning, 0, "a deferred pass holds no slot");
+  // ONE OFFER PER INTERVAL (lib/scheduler.js floorDue). The refused pass is stamped at the moment it was offered, not
+  // reset to 0, so the freshness floor does not put the same project back on the next tick: it is offered again once
+  // `passRetrySeconds` has passed. Re-offering it every second is the hot loop that starved the sweep on an
+  // all-recent fleet.
+  const offered = scheduler.passOfferAt.get(PROJECT.name);
+  assert.ok(offered > 0, "the refused pass is stamped at the moment it was offered");
+  assert.equal(scheduler.lastProjectPass.get(PROJECT.name), offered, "the pass clock is the offer, not 0");
+  assert.equal(scheduler.projectScanDue(PROJECT, offered + 1_000), false, "the floor does not re-offer it on the next tick");
+  assert.equal(scheduler.projectScanDue(PROJECT, offered + 6_000), true, "it is offered again once the interval has passed");
 
   traffic.markRequestEnd();
   advance(200);
