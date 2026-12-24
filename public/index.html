@@ -2227,6 +2227,16 @@
        nothing here waits on boot. The four names it reads from app.js (`state`, `headerStatsOn`, `$`,
        `fmtDur`) are read at call time, after every script has loaded. -->
   <script src="/board/rate-history.js"></script>
+  <!-- The held turn's figures and words, out of app.js (cut 2 of the six in
+       docs/reports/app-js-module-map-2026-12-22.html's card for public/app.js, and rank 2 of
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams): the words a turn held on
+       the gateway's 429 cap says, the head's status word and the class it draws in, and the token
+       figures the turn's own record carries. Loaded immediately before app.js, which calls these names
+       by bare name and re-exports them on window.WMApp.turnWords; it declares only, so that order
+       costs nothing and nothing here waits on boot. The names it reads elsewhere (`fmtTok` from app.js,
+       `elapsed` from /core/dom-format.js, `turnLive` from /board-scaffold.js) are read at call time,
+       after every script has loaded. -->
+  <script src="/board/turn-words.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

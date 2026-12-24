@@ -205,12 +205,13 @@ test("a settled run reads done on /api/jobs AND /api/state, and the turn head sa
 // The same two functions, driven on the shapes the settle can leave behind. Read from the shipped sources.
 const SCAFFOLD = page("public/board-scaffold.js");
 const APP = page("public/app.js");
+const TURN_WORDS = page("public/board/turn-words.js");
 
 function headOf(turn) {
   const liveBlock = grab(SCAFFOLD, "const LIVE_STATUS = new Set(", "// An approval is only a question");
   // From the token helpers down: turnStateText draws the input and output figures through turnTokens, so the block
   // under test carries them (row 1099). Its clock, wait words and formatter stay stubbed below.
-  const headBlock = grab(APP, "function tokenFigure(value) {", "// A minimized card is a head and one line");
+  const headBlock = grab(TURN_WORDS, "function tokenFigure(value) {", "// A minimized card is a head and one line");
   const ctx = {
     Set,
     String,

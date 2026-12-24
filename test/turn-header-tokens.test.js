@@ -51,6 +51,7 @@ import { sliceBetween } from "../tools/panel-testkit.mjs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const app = read("../public/app.js");
+const turnWords = read("../public/board/turn-words.js");
 const turns = read("../public/turns.js");
 const css = read("../public/console-turns.css");
 const domFormat = read("../public/core/dom-format.js");
@@ -67,7 +68,7 @@ const headSrc = sliceBetween(
   "function inlinePrompt(turn, inline) {",
 );
 const fmtTokSrc = sliceBetween(app, "function fmtTok(n) {", "// A ten-cell meter");
-const figuresSrc = sliceBetween(app, "function isWaiting(j) {", "// A minimized card is a head and one line");
+const figuresSrc = sliceBetween(turnWords, "function isWaiting(j) {", "// A minimized card is a head and one line");
 const elapsedSrc = sliceBetween(domFormat, "function elapsed(j) {", "// Row order inside a project");
 const liveSrc = sliceBetween(scaffold, "const LIVE_STATUS = new Set(", "// An approval is only a question");
 
