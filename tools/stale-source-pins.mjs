@@ -41,10 +41,26 @@
 // and skipped, and the count is printed on every run.
 //
 // A SCAN THAT CANNOT SEE ITS SUBJECT SAYS SO AND EXITS NON-ZERO. Exit 2 is NOT-RUN, never a pass: a test file that
-// cannot be tokenized (an unterminated string, template or block comment), a test file that cannot be read, and a
-// binding whose source this scan cannot resolve (an expression shape it has no rule for) are each named with the file
-// and the line. That is the difference between a gate and a suggestion: a file the scan could not parse is a pinned
-// test nobody looked at, and reporting it as clean is the same failure this tool is about.
+// cannot be tokenized (an unterminated string, template or block comment), a test file that cannot be read, a
+// binding whose source this scan cannot resolve (an expression shape it has no rule for), and A PIN WHOSE SUBJECT
+// RESOLVES TO NO BINDING are each named with the file and the line. That is the difference between a gate and a
+// suggestion: a file the scan could not parse is a pinned test nobody looked at, and reporting it as clean is the
+// same failure this tool is about.
+//
+// THE SUBJECT THAT NAMES NOTHING (row 1523). Every pin has a subject - the value the literal must be in. A subject the
+// scan cannot bind to a file judged NOTHING, and until this rule it did so SILENTLY: the pin was dropped with no
+// finding, no NOT-RUN line and no trace. That is how main went red this morning behind a gate that printed PASS: the
+// tree carried an older copy of this scan whose match-pin subject was the receiver `assert`, which answers to no
+// binding, and the pin vanished. A subject that resolves to no binding is now NOT-RUN (exit 2) naming the test file,
+// the line and the subject as the test wrote it.
+//
+// A subject that names no source binding BY DESIGN is an ALLOWANCE, named and counted on every run - never a skip:
+// an expression subject (assert.match over a rendered value) that reads no repo file, a function parameter (including
+// an object literal's method shorthand and a destructuring pattern), a loop variable, a name declared twice, assigned
+// again or bound by a for-of, a declaration that reads no repo file, a declaration that reads a run-time path, a
+// destructured local, an imported name, a reader arrow this file never calls, and a binding already reported NOT-RUN.
+// The count line prints on every run, with a count per class, which is what makes a NEW silent drop impossible: a class
+// that drops to zero still shows the total, and a class that grows names itself.
 //
 //   node tools/stale-source-pins.mjs                  # scan this tree, print findings, exit 1 on any
 //   node tools/stale-source-pins.mjs --json           # the same as one JSON document (the landing gate reads this)
@@ -987,6 +1003,18 @@ function runtimeOrOpaque(tokens, ctx, why) {
     if (isIdent(text[i + 1], "meta")) continue;
     return { runtime: `a path through ${rootName}.${text[i + 1].value}` };
   }
+  // A path under a directory the test DERIVES from a value it made: `path.join(path.dirname(file), aside[0])`, where
+  // `file` is a fixture path the test wrote (test/deliverables.test.js's corrupt-file case). The head is not a repo
+  // const, so nothing in this expression is a source pin - it is the same answer `panel.dir` gets above.
+  for (let i = 0; i < text.length; i += 1) {
+    if (!isIdent(text[i], "dirname") || !isPunct(text[i + 1], "(")) continue;
+    const close = matchClose(text, i + 1);
+    if (close < 0) continue;
+    const inner = text.slice(i + 2, close);
+    if (inner.length === 1 && isIdent(inner[0]) && !/^(ROOT|PANEL_ROOT|root)$/.test(inner[0].value)) {
+      return { runtime: `a path under a directory the test derives from ${inner[0].value}` };
+    }
+  }
   const first = text[0];
   if (isIdent(first) && isPunct(text[1], "(") && !/^(join|String|Number)$/.test(first.value)) return { runtime: `a path from ${first.value}()` };
   if (isIdent(first) && isIdent(text[1])) return { runtime: `a path from ${first.value} ${text[1].value}` };
@@ -1098,14 +1126,20 @@ function assertionNeedles(tokens) {
       // receiver for both named every assert.match pin `assert`, which is no binding, so the pin was skipped in
       // silence - and a real member of this class is red on main behind exactly that: test/skills-search-chord
       // asserts a page assignment that a later cut moved to public/settings-display.js (row 1516's steer).
-      const subject = isIdent(t, "assert") && args[0] && args[0].length === 1 && isIdent(args[0][0]) ? args[0][0].value : t.value;
+      const assertReceiver = isIdent(t, "assert");
+      const subject = assertReceiver && args[0] && args[0].length === 1 && isIdent(args[0][0]) ? args[0][0].value : t.value;
+      // AN EXPRESSION SUBJECT IS NOT A NAME (row 1523). `assert.match(SRC.slice(a, b), /x/)` names no binding - its
+      // subject is a value DERIVED from one - so the pin carries the argument and the pin loop resolves it through
+      // readSet, which knows the derived shapes. Without this the subject read as the receiver `assert`, which answers
+      // to nothing, and the pin left the scan with no trace. A receiver that is not `assert` is still its own subject.
+      const expr = assertReceiver && args[0] && args[0].length && !(args[0].length === 1 && isIdent(args[0][0])) ? args[0] : null;
       const lit = asLiteral(args[1] || []);
       if (typeof lit === "string" && lit) {
-        needles.push({ name: subject, literal: lit, line: t.line, how: `match(${JSON.stringify(lit).slice(0, 60)})` });
+        needles.push({ name: subject, literal: lit, line: t.line, expr, how: `match(${JSON.stringify(lit).slice(0, 60)})` });
       } else {
         const re = (args[1] || []).find((x) => x.type === "regex");
         const plain = re ? regexToLiteral(re.value) : null;
-        if (plain) needles.push({ name: subject, literal: plain, line: t.line, how: `match(/${re.value.slice(0, 40)}/) as text` });
+        if (plain) needles.push({ name: subject, literal: plain, line: t.line, expr, how: `match(/${re.value.slice(0, 40)}/) as text` });
         else if (re) skippedRegex.push({ line: t.line, name: subject, pattern: re.value.slice(0, 60) });
       }
       i = close;
@@ -1306,6 +1340,36 @@ export function analyzeTestFile({ relPath, text, ctx }) {
 
   const ctxFinal = { ...fileCtx, bindings, family, relPath };
   const { needles, absences, skippedRegex } = assertionNeedles(list);
+  // THE SUBJECT THAT NAMES NOTHING (row 1523). Every pin has a subject: the value its literal must be in. Until this
+  // rule a subject the scan could not bind to a file was DROPPED in silence - no finding, no NOT-RUN line, no trace -
+  // and that is how a stale pin survived behind a PASS. A subject with no binding is NOT-RUN now, unless one of the
+  // allowances below names why it answers to nothing BY DESIGN. Every class is counted on every run, so a new silent
+  // drop is impossible even when its own class is empty: the total prints always.
+  const allowances = [];
+  const unbound = [];
+  const paramNames = parameterNames(list);
+  const destructured = destructuredNames(list);
+  const imported = importedNames(list);
+  const loopNames = loopVariableNames(list);
+  const subjectAllowance = (name) => {
+    const bound = bindings.get(name);
+    if (bound) {
+      if (bound.reader) return { kind: "a reader arrow this file never calls", why: `${name} is a reader arrow, and no call site of it names a file` };
+      if (bound.ambiguous) return { kind: "a name declared twice or rebound", why: `${name} is declared twice, assigned again, or bound by a for-of in this file` };
+      if (bound.unresolved) return { kind: "a binding already reported NOT-RUN", why: `${name} is already named NOT-RUN by its declaration` };
+      if (bound.runtime) return { kind: "a declaration that reads a run-time path", why: `${name} holds a value the test makes at run time` };
+      if (bound.none) return { kind: "a declaration that reads no repo file", why: `${name} is a declaration whose right-hand side reads no file` };
+    }
+    if (loopNames.has(name)) return { kind: "a loop variable", why: `${name} is bound by a for-of or for-in in this file` };
+    if (paramNames.has(name)) return { kind: "a function parameter", why: `${name} is a parameter of a function or arrow in this file` };
+    if (destructured.has(name)) return { kind: "a name this file destructures", why: `${name} comes out of a destructuring pattern this scan does not track` };
+    if (imported.has(name)) return { kind: "a name this file imports", why: `${name} is imported from another module, so the file behind it is not this tree's scan` };
+    return null;
+  };
+  const allow = (needle, at, verdict) => {
+    allowances.push({ test: relPath, line: at, name: needle.name, literal: needle.literal, kind: verdict.kind, why: verdict.why });
+  };
+
   // A checked-out file is CRLF on Windows, and a pin that slices by a "\n" marker normalizes what it reads
   // (`.replace(/\r\n/g, "\n")`, which every one of these tests does). Both forms are searched, so the gate judges
   // the text the test sees and never a line ending this host happens to use.
@@ -1341,15 +1405,51 @@ export function analyzeTestFile({ relPath, text, ctx }) {
   }
 
   for (const needle of needles) {
-    const files = family.get(needle.name);
-    if (!files || !files.length) continue;
+    // An expression subject is resolved through the same evaluator a binding's right-hand side goes through, so a
+    // value DERIVED from a source (`SRC.slice(a, b)`, `[read(a), read(b)].join()`) is judged against that source
+    // rather than dropped: the subject names no binding, but it still names files.
+    let files = family.get(needle.name);
+    let name = needle.name;
+    if ((!files || !files.length) && needle.expr) {
+      const subjectText = needle.expr.map((t) => t.value).join(" ");
+      const got = readSet(needle.expr, ctxFinal);
+      if (got.files && got.files.length) {
+        files = got.files;
+        name = subjectText;
+      } else if (got.unresolved) {
+        unbound.push({ name, subject: subjectText, line: needle.line, literal: needle.literal, how: needle.how, why: got.unresolved });
+        continue;
+      } else {
+        allow(needle, needle.line, {
+          kind: got.runtime ? "an expression subject that reads a run-time path" : "an expression subject that reads no repo file",
+          why: got.runtime || `${subjectText} names no source binding and reads no file`,
+        });
+        continue;
+      }
+    }
+    if (!files || !files.length) {
+      const verdict = subjectAllowance(name);
+      if (verdict) {
+        allow(needle, needle.line, verdict);
+        continue;
+      }
+      unbound.push({
+        name,
+        subject: name,
+        line: needle.line,
+        literal: needle.literal,
+        how: needle.how,
+        why: `${name} names no binding in this test file: no declaration, reader arrow, family helper or parameter answers to that name`,
+      });
+      continue;
+    }
     if (files.some((f) => gone.has(f))) continue;
     if (present(needle.literal, files)) continue;
     findings.push({
       kind: "literal",
       test: relPath,
       line: needle.line,
-      name: needle.name,
+      name,
       literal: needle.literal,
       how: needle.how,
       files,
@@ -1471,7 +1571,7 @@ export function analyzeTestFile({ relPath, text, ctx }) {
     }
   }
 
-  return { findings, absences: absences.length, skippedRegex, unresolved, runtime, bindings: family.size, constStrings, familyNames: [...family.keys()] };
+  return { findings, absences: absences.length, skippedRegex, unresolved, runtime, unbound, allowances, bindings: family.size, constStrings, familyNames: [...family.keys()] };
 }
 
 // A name is a VALUE here unless it is an object literal's key (`{ order: 2 }`) - row 1507's third false-positive
@@ -1498,6 +1598,132 @@ function familyNamesIn(tokens, family) {
     out.add(tokens[i].value);
   }
   return [...out];
+}
+
+// THE NAMES A TEST FILE DECLARES THAT ARE NOT SOURCE BINDINGS (row 1523). A pin's subject can be a function
+// parameter, a field of something the test made (a destructuring pattern, which this scan does not model), or a name
+// it imports from another module. None of those answers to a file, and each is an explicitly NAMED allowance rather
+// than a silent skip, so the run says how many pins it did not judge and why.
+const DEFAULT_ASSIGN = (part) => part.length === 3 && isPunct(part[1], "=") && isIdent(part[0]);
+
+function parameterNames(tokens) {
+  const names = new Set();
+  const pattern = (part) => {
+    // A destructuring parameter - `({ args }) =>`, `({ remoteBranch = "exists" } = {}) =>` - binds the names inside it.
+    for (let j = 0; j < part.length; j += 1) {
+      if (!isIdent(part[j])) continue;
+      if (isPunct(part[j - 1], ".") || isPunct(part[j + 1], ":")) continue;
+      names.add(part[j].value);
+    }
+  };
+  const add = (slice) => {
+    for (const part of splitTopLevel(slice, ",")) {
+      if (!part.length) continue;
+      if (isPunct(part[0], "{") || isPunct(part[0], "[")) pattern(part);
+      else if (part.length === 1 && isIdent(part[0])) names.add(part[0].value);
+      else if (DEFAULT_ASSIGN(part)) names.add(part[0].value);
+    }
+  };
+  const CONTROL = /^(if|for|while|switch|catch|function|return|do|else|with)$/;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (isIdent(tokens[i], "function")) {
+      const open = isIdent(tokens[i + 1]) ? i + 2 : i + 1;
+      if (!isPunct(tokens[open], "(")) continue;
+      const close = matchClose(tokens, open);
+      if (close > open) add(tokens.slice(open + 1, close));
+      continue;
+    }
+    if (isIdent(tokens[i], "catch") && isPunct(tokens[i + 1], "(")) {
+      const close = matchClose(tokens, i + 1);
+      if (close > i + 1) add(tokens.slice(i + 2, close));
+      continue;
+    }
+    // An object literal's method shorthand: `insertAdjacentHTML(where, html) {`. Its params are params, and without
+    // this rule the `html` those lines pin read as a subject that names no binding (test/chart-nesting).
+    if (isIdent(tokens[i]) && !CONTROL.test(tokens[i].value) && isPunct(tokens[i + 1], "(") && (isPunct(tokens[i - 1], "{") || isPunct(tokens[i - 1], ","))) {
+      const close = matchClose(tokens, i + 1);
+      if (close > i + 1 && isPunct(tokens[close + 1], "{")) add(tokens.slice(i + 2, close));
+      continue;
+    }
+    // A bare-parameter arrow: `button => button.includes("x")`.
+    if (isIdent(tokens[i]) && isPunct(tokens[i + 1], "=>")) {
+      names.add(tokens[i].value);
+      continue;
+    }
+    if (!isPunct(tokens[i], "(")) continue;
+    const close = matchClose(tokens, i);
+    if (close < 0 || !isPunct(tokens[close + 1], "=>")) continue;
+    add(tokens.slice(i + 1, close));
+  }
+  return names;
+}
+
+// `const { stdout, stderr: err } = spawnSync(...)` and `const [first, second] = parts.split(",")`: a field, not a
+// declaration the scan can bind to a file.
+function destructuredNames(tokens) {
+  const names = new Set();
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!isIdent(tokens[i]) || !DECL.has(tokens[i].value)) continue;
+    if (!isPunct(tokens[i + 1], "{") && !isPunct(tokens[i + 1], "[")) continue;
+    const close = matchClose(tokens, i + 1);
+    if (close < 0 || !isPunct(tokens[close + 1], "=")) continue;
+    for (let j = i + 2; j < close; j += 1) {
+      if (!isIdent(tokens[j])) continue;
+      // In `{ a: renamed }` the key `a` is not a name and `renamed` is; in `[a, b]` both are.
+      if (isPunct(tokens[j - 1], ".") || isPunct(tokens[j + 1], ":")) continue;
+      names.add(tokens[j].value);
+    }
+  }
+  return names;
+}
+
+// A LOOP VARIABLE IS A DECLARATION (row 1523 measured this on eleven real files): `for (const line of listing.split("\n"))`
+// binds a name the file never declares, and its `.startsWith` pins a run-time string, not a source. The destructured
+// forms (`for (const [i, board] of boards.entries())`) are the same shape.
+function loopVariableNames(tokens) {
+  const names = new Set();
+  const pattern = (at) => {
+    const close = matchClose(tokens, at);
+    if (close < 0) return;
+    if (!isIdent(tokens[close + 1], "of") && !isIdent(tokens[close + 1], "in")) return;
+    for (let j = at + 1; j < close; j += 1) {
+      if (!isIdent(tokens[j])) continue;
+      if (isPunct(tokens[j - 1], ".") || isPunct(tokens[j + 1], ":")) continue;
+      names.add(tokens[j].value);
+    }
+  };
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!isIdent(tokens[i], "for") || !isPunct(tokens[i + 1], "(")) continue;
+    if (!isIdent(tokens[i + 2]) || !DECL.has(tokens[i + 2].value)) continue;
+    const at = i + 3;
+    if (isIdent(tokens[at]) && (isIdent(tokens[at + 1], "of") || isIdent(tokens[at + 1], "in"))) names.add(tokens[at].value);
+    else if (isPunct(tokens[at], "[") || isPunct(tokens[at], "{")) pattern(at);
+  }
+  return names;
+}
+
+function importedNames(tokens) {
+  const names = new Set();
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!isIdent(tokens[i], "import") || isPunct(tokens[i - 1], ".")) continue;
+    const at = i + 1;
+    if (!tokens[at] || tokens[at].type === "string" || isIdent(tokens[at], "from")) continue;
+    if (isPunct(tokens[at], "*")) {
+      if (isIdent(tokens[at + 2])) names.add(tokens[at + 2].value);
+      continue;
+    }
+    if (isPunct(tokens[at], "{")) {
+      const close = matchClose(tokens, at);
+      if (close < 0) continue;
+      for (const part of splitTopLevel(tokens.slice(at + 1, close), ",")) {
+        const idents = part.filter((t) => t.type === "ident");
+        if (idents.length) names.add(idents[idents.length - 1].value);
+      }
+      continue;
+    }
+    if (isIdent(tokens[at])) names.add(tokens[at].value);
+  }
+  return names;
 }
 
 // THE ABSENCE PIN INSIDE A REGION (row 1508). `const at = css.indexOf(".gone"); if (at >= 0)
@@ -1667,7 +1893,9 @@ export function scan({ root = ROOT, readText = null, only = null, now = () => 0 
   const parseErrors = [];
   const unresolved = [];
   const runtime = [];
-  const stats = { files: 0, parsed: 0, bindings: 0, absences: 0, skippedRegex: 0, runtime: 0, literals: 0 };
+  const unbound = [];
+  const allowances = [];
+  const stats = { files: 0, parsed: 0, bindings: 0, absences: 0, skippedRegex: 0, runtime: 0, literals: 0, subjectsAllowed: 0 };
   for (const relPath of files) {
     stats.files += 1;
     let text;
@@ -1690,10 +1918,20 @@ export function scan({ root = ROOT, readText = null, only = null, now = () => 0 
     findings.push(...got.findings);
     unresolved.push(...got.unresolved.map((u) => ({ test: relPath, ...u })));
     runtime.push(...got.runtime.map((u) => ({ test: relPath, ...u })));
+    unbound.push(...got.unbound.map((u) => ({ test: relPath, ...u })));
+    allowances.push(...got.allowances.map((a) => ({ test: relPath, ...a })));
+    stats.subjectsAllowed += got.allowances.length;
     stats.runtime += got.runtime.length;
   }
   const seconds = (Date.now() - started) / 1000;
-  return { root, files, stats, findings, parseErrors, unresolved, runtime, helpers: [...helpers].map(([name, h]) => ({ name, files: h.files, from: h.from })), helperNotes: notes, seconds };
+  const allowanceCounts = [];
+  for (const a of allowances) {
+    const at = allowanceCounts.find((c) => c.kind === a.kind);
+    if (at) at.count += 1;
+    else allowanceCounts.push({ kind: a.kind, count: 1, why: a.why });
+  }
+  allowanceCounts.sort((a, b) => b.count - a.count);
+  return { root, files, stats, findings, parseErrors, unresolved, runtime, unbound, allowances, allowanceCounts, helpers: [...helpers].map(([name, h]) => ({ name, files: h.files, from: h.from })), helperNotes: notes, seconds };
 }
 
 // ---------- the base ref ----------
@@ -1767,7 +2005,7 @@ function main(argv) {
     console.log("  --base <ref>     judge only what this change ADDS against <ref>");
     console.log("");
     console.log("exit 0 every pin resolves, 1 a stale pin was found, 2 the scan could not run (parse failure,");
-    console.log("unreadable file, a binding it cannot resolve, or a usage error)");
+    console.log("unreadable file, a binding it cannot resolve, a pin whose subject names no binding, or a usage error)");
     return 0;
   }
   let json = false;
@@ -1813,7 +2051,13 @@ function main(argv) {
     const say = (line) => {
       if (!quiet) console.log(line);
     };
-    say(`stale-source-pins - ${out.stats.parsed}/${out.stats.files} test file(s) parsed, ${out.stats.bindings} source binding(s), ${out.stats.absences} absence pin(s) excluded${base ? `, ${carried.length} carried from ${base}` : ""}, ${out.seconds.toFixed(2)}s`);
+    say(`stale-source-pins - ${out.stats.parsed}/${out.stats.files} test file(s) parsed, ${out.stats.bindings} source binding(s), ${out.stats.absences} absence pin(s) excluded, ${out.stats.subjectsAllowed} subject(s) allowed${base ? `, ${carried.length} carried from ${base}` : ""}, ${out.seconds.toFixed(2)}s`);
+    // THE COUNT LINE PRINTS ON EVERY RUN, and it prints even under --quiet. A subject the scan cannot bind is a pin
+    // nobody judged, and a class that speaks only when it is non-empty is how a silent drop stays invisible (row 1523).
+    console.log(
+      `stale-source-pins: ${out.stats.subjectsAllowed} pin subject(s) name no source binding, each by a named allowance` +
+        (out.allowanceCounts.length ? ` (${out.allowanceCounts.map((c) => `${c.count} ${c.kind}`).join(", ")})` : ""),
+    );
     for (const f of out.findings) {
       console.log(`${f.test}:${f.line}  ${f.kind}  ${f.name}`);
       console.log(`    requires ${JSON.stringify(f.literal)} - no file of ${f.files.join(", ")} carries it`);
@@ -1825,11 +2069,16 @@ function main(argv) {
     }
     for (const e of out.parseErrors) console.log(`NOT-RUN  ${e.test}:${e.line || "?"}  ${e.why}`);
     for (const u of out.unresolved) console.log(`NOT-RUN  ${u.test}:${u.line || "?"}  ${u.name}: ${u.why}${u.rhs ? ` (${u.rhs})` : ""}`);
+    for (const u of out.unbound) {
+      console.log(`NOT-RUN  ${u.test}:${u.line || "?"}  the subject ${JSON.stringify(u.subject)} names no binding: ${u.why}`);
+      if (u.literal) console.log(`    the pin requires ${JSON.stringify(u.literal).slice(0, 80)}${u.how ? ` (${u.how})` : ""}`);
+    }
     for (const n of out.helperNotes) console.log(`note  the family helper ${n.name} is not in this tree: ${n.why}`);
     if (!quiet) {
       console.log("");
-      if (out.parseErrors.length || out.unresolved.length) {
-        console.log(`stale-source-pins: NOT-RUN - ${out.parseErrors.length + out.unresolved.length} pin(s) this scan could not judge. That is not a pass: fix the shape or teach this scan the rule.`);
+      const couldNot = out.parseErrors.length + out.unresolved.length + out.unbound.length;
+      if (couldNot) {
+        console.log(`stale-source-pins: NOT-RUN - ${couldNot} pin(s) this scan could not judge. That is not a pass: fix the shape, bind the subject, or teach this scan the rule (a shape that names nothing by design is a named allowance).`);
       } else if (out.findings.length) {
         console.log(`stale-source-pins: REFUSED - ${out.findings.length} pin(s) read a file that no longer carries what they assert`);
       } else {
@@ -1837,7 +2086,7 @@ function main(argv) {
       }
     }
   }
-  if (out.parseErrors.length || out.unresolved.length) return 2;
+  if (out.parseErrors.length || out.unresolved.length || out.unbound.length) return 2;
   return out.findings.length ? 1 : 0;
 }
 

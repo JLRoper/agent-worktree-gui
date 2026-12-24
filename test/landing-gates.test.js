@@ -36,7 +36,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ALLOW_FILE } from "../tools/absolute-paths.mjs";
-import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, sessionCostGate, versionTagsGate } from "../tools/landing-gates.mjs";
+import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, sessionCostGate, staleSourcePinsGate, versionTagsGate } from "../tools/landing-gates.mjs";
 import { measureSheetSet, pinText } from "../tools/verify-css-split.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
@@ -294,6 +294,33 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   assert.match(source, /const result = scan\(\{ root \}\)/, "which reads the tree being landed, not this checkout");
   assert.match(source, /const stalePins = staleSourcePinsGate\(\{ root, base \}\)/, "landingGates() computes it");
   assert.match(source, /carried\(\{ root, base: baseRef, finding \}\)/, "and compares a finding with the base, so only what the change ADDS refuses");
+});
+
+test("the stale-pin gate refuses a pin whose subject names no binding, and never reads it as green", () => {
+  // The scan's exit 2 covers three classes, and the subject class is the one row 1523 opened: a pin whose subject
+  // answers to no binding was dropped with no finding and no NOT-RUN, so the gate printed green over a pin nobody
+  // judged. The gate reads the scan's answer, so the answer is what this fakes - and it must refuse it.
+  const fake = (unbound) => ({
+    root: ROOT,
+    files: ["test/x.test.js"],
+    stats: { files: 1, parsed: 1, bindings: 0, absences: 1, skippedRegex: 0, runtime: 0, literals: 1, subjectsAllowed: 0 },
+    findings: [],
+    parseErrors: [],
+    unresolved: [],
+    runtime: [],
+    unbound,
+    allowances: [],
+    allowanceCounts: [],
+    helperNotes: [],
+    seconds: 0.05,
+  });
+  const refused = staleSourcePinsGate({ root: ROOT, scan: () => fake([{ test: "test/x.test.js", line: 9, name: "nothingHere", subject: "nothingHere" }]) });
+  assert.equal(refused.ok, false, "a subject nobody could bind is not a pass");
+  assert.match(refused.summary, /stale-pins: REFUSED - the scan could not judge 1 pin/);
+  assert.match(refused.lines.join("\n"), /test\/x\.test\.js:9 the subject "nothingHere" names no binding/);
+  const green = staleSourcePinsGate({ root: ROOT, scan: () => fake([]) });
+  assert.equal(green.ok, true, green.summary);
+  assert.match(green.summary, /0 subject\(s\) allowed/, "and a green run says how many subjects it allowed");
 });
 
 test("test:changed runs both gates before it selects a test file, and the pre-push hook runs the same tool", async () => {

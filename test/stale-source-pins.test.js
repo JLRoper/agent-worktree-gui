@@ -15,6 +15,10 @@
 //   * an absence pin is NOT detected: assert.doesNotMatch, includes(...) === false and indexOf(...) === -1 pass
 //     harder as code leaves a file, and a gate that flagged them would refuse the edits that retire dead code;
 //   * a file the scan cannot tokenize is a NOT-RUN that names the file, never a pass;
+//   * a pin whose SUBJECT names no source binding is a NOT-RUN too (exit 2), naming the test file, the line and the
+//     subject as the test wrote it - it is never a finding and never a pass. The shapes that name nothing BY DESIGN
+//     (a loop variable, a function parameter, a destructured or imported name) are named allowances, counted on every
+//     run, so a pin that stops being judged says so;
 //   * a path a test makes at run time (a fixture dir, a state file) is neither a finding nor a NOT-RUN;
 //   * the base comparison answers "carried" for a finding the base already had, so a landing is refused only for what
 //     it ADDS;
@@ -344,6 +348,80 @@ test("a file the scan cannot tokenize is NOT-RUN, naming the file, and the comma
   assert.equal(ok.status, 0, ok.out);
   assert.match(ok.out, /PASS/);
   assert.ok(existsSync(path.join(root, "public", "app.js")));
+});
+
+test("a pin whose subject names no binding is NOT-RUN: exit 2, naming the file, the line and the subject", () => {
+  const body = head("fixture") +
+    [
+      "test(\"a pin nobody can bind\", () => {",
+      "  assert.match(nothingHere, /a tail that no binding carries/);",
+      "});",
+      "",
+    ].join("\n");
+  const root = tree({ testSource: { body } });
+  const result = scan({ root });
+  assert.deepEqual(result.findings, [], "it is not a finding: nothing was judged");
+  assert.equal(result.unbound.length, 1, JSON.stringify(result.unbound));
+  assert.equal(result.unbound[0].test, "test/case.test.js");
+  assert.equal(result.unbound[0].subject, "nothingHere");
+  assert.equal(result.unbound[0].line, 9);
+  assert.match(result.unbound[0].literal, /a tail that no binding carries/, "the pin's own literal is carried, so the NOT-RUN names what was lost");
+  const tool = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "tools", "stale-source-pins.mjs");
+  const run = (args) => {
+    try {
+      return { status: 0, out: execFileSync(process.execPath, [tool, ...args], { encoding: "utf8", cwd: root }) };
+    } catch (err) {
+      return { status: err.status, out: `${err.stdout || ""}${err.stderr || ""}` };
+    }
+  };
+  const got = run(["--root", root]);
+  assert.equal(got.status, 2, `NOT-RUN is not a pass: ${got.out}`);
+  assert.match(got.out, /NOT-RUN\s+test\/case\.test\.js:9\s+the subject "nothingHere" names no binding/);
+  assert.doesNotMatch(got.out, /\bPASS\b/, "and the tree is never reported as a pass");
+  const json = run(["--root", root, "--json"]);
+  assert.equal(json.status, 2);
+  assert.equal(JSON.parse(json.out).unbound[0].subject, "nothingHere");
+});
+
+test("the shapes that name nothing by design are ALLOWED by name and counted, never skipped", () => {
+  const body = head("fixture") +
+    [
+      "const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), \"utf8\");",
+      "test(\"allowed shapes\", () => {",
+      "  const page = read(\"public/app.js\");",
+      "  assert.ok(page.includes(\"function flashHotCard(thread)\"));",
+      "  for (const line of page.split(\"\\n\")) {",
+      "    if (line.startsWith(\"function flashHotCard\")) assert.ok(line.length > 0);",
+      "  }",
+      "  const render = (html) => {",
+      "    assert.match(html, /hot/);",
+      "    return html;",
+      "  };",
+      "  render(\"<b class=\\\"hot\\\">\");",
+      "});",
+      "",
+    ].join("\n");
+  const result = scan({ root: tree({ testSource: { body } }) });
+  assert.deepEqual(result.findings, []);
+  assert.deepEqual(result.unbound, [], "every subject is either bound or named by an allowance");
+  const kinds = result.allowanceCounts.map((c) => c.kind);
+  assert.ok(kinds.includes("a loop variable"), JSON.stringify(result.allowanceCounts));
+  assert.ok(kinds.includes("a function parameter"), JSON.stringify(result.allowanceCounts));
+  assert.equal(result.stats.subjectsAllowed, result.allowances.length, "and the count line's total is the allowances it counted");
+});
+
+test("an expression subject that derives from a source is still judged against it", () => {
+  const body = head("fixture") +
+    [
+      "test(\"derived\", () => {",
+      "  assert.match(app.slice(0, 400), /function revealHotTurn/);",
+      "});",
+      "",
+    ].join("\n");
+  const found = scan({ root: tree({ testSource: { body } }) }).findings;
+  assert.equal(found.length, 1, JSON.stringify(found));
+  assert.deepEqual(found[0].files, ["public/app.js"], "the subject named no binding, but it named a file");
+  assert.equal(found[0].name, "app . slice ( 0 , 400 )");
 });
 
 test("a finding exits 1 from the command line, and --json carries it", () => {
