@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.146 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.147 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1401 releases from v0.1.0 (2026-10-20) to v3.43.146 (2026-12-24), 3946 commits listed between the tags. The landing's own version bump
+1402 releases from v0.1.0 (2026-10-20) to v3.43.147 (2026-12-24), 3949 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.147 — 2026-12-24 · 3 commits
+
+[`325c200`](https://github.com/JLRoper/agent-worktree-gui/commit/325c200077cbd4a61a55ae7ef25b15a210e2989d) · [compare v3.43.146...v3.43.147](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.146...v3.43.147)
+
+### Fixed
+
+- fix(ledger): every wave bar is the full 58px, the states share it inside (row 1509) ([`d6847d5`](https://github.com/JLRoper/agent-worktree-gui/commit/d6847d50a3cd54d966129dc9870646dbfcbf010e))
+
+### Docs & tests
+
+- docs: render the changelog - 1401 releases ([`1879205`](https://github.com/JLRoper/agent-worktree-gui/commit/1879205a48d9152a0d70cdcefb39a9d403045cac))
+- docs(report): the ledger's one bar length, its base/after pixels and the two assertions that moved (row 1509) ([`9f20ec4`](https://github.com/JLRoper/agent-worktree-gui/commit/9f20ec4f8d7e13de129c6c29b047fe62c2670c87))
 
 ## v3.43.146 — 2026-12-24 · 2 commits
 
