@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.131 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.132 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1386 releases from v0.1.0 (2026-10-20) to v3.43.131 (2026-12-24), 3912 commits listed between the tags. The landing's own version bump
+1387 releases from v0.1.0 (2026-10-20) to v3.43.132 (2026-12-24), 3915 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.132 — 2026-12-24 · 3 commits
+
+[`ca9ee39`](https://github.com/JLRoper/agent-worktree-gui/commit/ca9ee39123b8f4bafc9ee93f4f39db4841d81bb8) · [compare v3.43.131...v3.43.132](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.131...v3.43.132)
+
+### Fixed
+
+- fix(update-chip): say "docs only" when a release carried only docs (row 1500) ([`371ec62`](https://github.com/JLRoper/agent-worktree-gui/commit/371ec62cb1aefc57c9541ec25a834392462f55e2))
+
+### Docs & tests
+
+- docs: render the changelog - 1386 releases ([`bb01de7`](https://github.com/JLRoper/agent-worktree-gui/commit/bb01de792beb7cf639de4b813240a3443020b0c5))
+- docs(report): the docs-only chip sentence, the payload flag, and the three-build cast (row 1500) ([`1c8ef2d`](https://github.com/JLRoper/agent-worktree-gui/commit/1c8ef2d2529ea1fb68131ecbdc8fe046d1a2a415))
 
 ## v3.43.131 — 2026-12-24 · 2 commits
 
