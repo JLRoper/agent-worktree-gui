@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The click arm arms the board: a full board gets its click, an empty board still gets a refusal</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The click arm arms the board: a full board gets its click, an empty board still gets a refusal</h1>
+<p class="sub">The repair is in <code>tools/measure-main-loop.mjs</code>, not in the page. A page that draws rows only under an open project is the reader's page, and it stays that way; the harness now opens a section, waits for the rows to be DRAWN, and presses one. <code>tools/verify-click-arm.mjs</code> boots two sandboxes and asserts both halves.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.161</strong>, commit <code>ba2b4563</code>, measured 2026-12-24 between 18:20 and 19:20 UTC. A later main is a new report, never an edit to this one.</p>
+
+<h2>1. The failure this row was filed on</h2>
+<p><code>tools/measure-main-loop.mjs --only clicks</code> ran twice at 625 of 625 rows and both attempts ended on the instrument's own precondition, verbatim <code>no real row on the board: []</code> (<code>docs/reports/sandbox-board-seed-3.43.157-2026-12-24.html</code> section 4.4, queue row 1527, PR #1607). The board was full, the DOM was empty, and the instrument exited 0 because it is a probe and not a gate - so the row published no click-to-paint number at all.</p>
+
+<h2>2. The mechanism, which is in the harness</h2>
+<p>A fresh page draws a <code>tr.row[data-key]</code> only under a project section the reader has opened (<code>public/board/project-order.js:652</code> writes <code>section class="project collapsed"</code> unless the name is in <code>state.expandedProjects</code>, and the sentinel row is drawn per open section). The only phase that ever walked one open is <code>folds</code> (<code>tools/measure-main-loop.mjs:621</code> before this change), and <code>--only clicks</code> skips it by construction (<code>want()</code> at <code>:448</code>). So the click arm arrived at a board it had never given the page a reason to draw, and its precondition fired before any click happened. The page's default is correct for a reader and was not the thing to change.</p>
+
+<h2>3. The repair</h2>
+<table>
+<tr><th>Place</th><th>What it does</th></tr>
+<tr><td><code>tools/measure-main-loop.mjs:447</code> <code>armRows(page)</code></td><td>Reads the board, and if no real row is drawn: opens the folder when it is collapsed (<code>section.root-group[data-root].collapsed</code>), opens the project through its own head (<code>[data-toggle-project]</code>), scrolls the section into view, and polls until a real row is DRAWN (deadline 20 s, 150 ms step, the scroll re-issued each second because the collapse cascade moves the page). The project it opens is the one carrying the most REAL rows, which is the folds phase's "most rows" rule plus the one thing a click needs.</td></tr>
+<tr><td><code>tools/measure-main-loop.mjs:411</code> <code>boardAt(page)</code></td><td>The board a sample was taken on, read at the instant of the sample: <code>rowsInState</code> (<code>state.rows.size</code>), <code>drawn</code> (<code>tr.row[data-key]</code> in the DOM), <code>real</code> (those whose record is not a placeholder), <code>liveRuns</code> (the job store's running/starting turns, the same predicate the card tick uses at <code>public/board/second-hand.js:81</code>), <code>jobs</code>, <code>expandedProjects</code>, and the bar's own words (<code>#top-stat-running</code>).</td></tr>
+<tr><td><code>tools/measure-main-loop.mjs:881</code> (rowExpand)</td><td>Arms before every round, keeps the FIRST arm's whole evidence in <code>phases.rowArm</code> (<code>:888</code>), and records <code>board</code>, <code>armed</code> and the scan counter on each sample. Nothing in the arm is timed into a sample: it is setup, and the measured gesture is the same real mouse click on <code>td.name</code> it always was.</td></tr>
+<tr><td><code>tools/measure-main-loop.mjs:586-600</code> (boot)</td><td>A board with no project at all is now a reading rather than a crash: the run waits for the first section, and without one it waits for its own fetch log to say <code>/api/state</code> answered, then gives the apply two seconds and records <code>boot.sectionSeen: false</code>. Before this, a board with nothing on it killed the run on a Playwright timeout, so the click precondition could never be the thing that spoke.</td></tr>
+<tr><td><code>tools/verify-click-arm.mjs:102</code> <code>armHalf()</code>, <code>:152</code> <code>refuseHalf()</code></td><td>The two halves proved on sandboxes of their own, 17 checks, exit 2 when Playwright is absent.</td></tr>
+</table>
+<p><strong>The precondition is not weakened.</strong> <code>rowClick()</code> still refuses with the same sentence and now appends the arm's attempt: <code>tools/measure-main-loop.mjs:867</code> throws <code>no real row on the board: &lt;seen&gt; (arm: &lt;...&gt;)</code>. A board with nothing to press produces no sample, which is the whole point of section 5.</p>
+
+<h2>4. Proof A: a board with rows and every section closed gets its click</h2>
+<p>Sandbox: two repositories of six rows each, commits frozen 20 days back, <code>tierSeed: "recent"</code>, booted with <code>tools/panel-testkit.mjs</code>. <code>node tools/verify-click-arm.mjs</code> runs <code>measure-main-loop.mjs --only clicks --click-rounds 2 --viewport 1440x900</code> against it.</p>
+<table>
+<tr><th>Reading</th><th>Value</th><th>Why it matters</th></tr>
+<tr><td><code>rowArm.before</code></td><td class="mono">rowsInState 12, drawn 0, real 0, expandedProjects 0</td><td>This is the failing shape: a full board and an empty DOM, before the arm ran</td></tr>
+<tr><td><code>rowArm.how</code></td><td class="mono win">opened</td><td>A <code>--only clicks</code> run has no folds phase to open a section, so the arm did it</td></tr>
+<tr><td><code>rowArm.target</code></td><td class="mono">project arm-02, rows 6, real 6</td><td>The arm picked a section that carries real rows, not the first one</td></tr>
+<tr><td><code>rowArm.opened</code></td><td class="mono">folder false, project true, section true</td><td>The folder was already open (the page's default), the project was not</td></tr>
+<tr><td><code>rowArm.waitedMs</code></td><td class="n">9</td><td>Rows were there in one poll, not after a blind sleep</td></tr>
+<tr><td><code>rowArm.after</code></td><td class="mono">drawn 6, real 6, expandedProjects 1</td><td>The section really drew its rows</td></tr>
+</table>
+<table>
+<tr><th>Round</th><th>Click to paint</th><th>Task</th><th>Layout inside</th><th>Rows in state</th><th>Rows drawn</th><th>Live runs</th><th>Armed</th></tr>
+<tr><td>1</td><td class="n win">9.0 ms</td><td class="n">6.0 ms</td><td class="n">1.3 ms</td><td class="n">12</td><td class="n">6</td><td class="n">0</td><td class="mono">opened</td></tr>
+<tr><td>2</td><td class="n win">15.0 ms</td><td class="n">5.0 ms</td><td class="n">1.6 ms</td><td class="n">12</td><td class="n">6</td><td class="n">0</td><td class="mono">already</td></tr>
+</table>
+<p class="muted">Sample count 2, spread 9.0 to 15.0 ms. Live runs 0 at both samples, and the board's own bar said nothing (<code>headerRunning: null</code>), so this is a quiet board: no run was painting into the loop the click needs. The 15.0 ms round re-armed as <code>already</code>, which is the second round proving the arm is a no-op once a row is there.</p>
+
+<h2>5. Proof B: a board with no rows still refuses, and takes no sample</h2>
+<p>Sandbox: a scan root with no repository in it (no project, no section, no row). The same command.</p>
+<table>
+<tr><th>Reading</th><th>Value</th></tr>
+<tr><td>Samples taken</td><td class="n loss">0</td></tr>
+<tr><td><code>boot.sectionSeen</code></td><td class="mono">false</td></tr>
+<tr><td><code>rowArm</code></td><td class="mono">armed false, how "no target", target.why "no project on the board"</td></tr>
+<tr><td><code>phases.errors.rowExpand</code></td><td class="mono">no real row on the board: [] (arm: {"how":"no target","target":{"why":"no project on the board"},"opened":{"folder":false,"project":false},"waitedMs":0,"rowsInState":0})</td></tr>
+</table>
+<p>The sentence the row was filed on is the first thing in that error, verbatim. The instrument reads no latency, so a reader cannot mistake an empty board for a 0 ms click, and the appended <code>arm</code> record says what the arm tried instead of leaving the next run to guess.</p>
+
+<h2>6. The 625-row arm: the board was seeded, the click number is still owed, and the cost is measured</h2>
+<p>This is the one case this row did not finish, and it is stated here in its own numbers rather than left out of the page.</p>
+<p>The fixture was built and seeded as the brief asks: 25 throwaway repositories under one scan root, each with its checkout and 24 linked worktrees (625 rows), every commit frozen 20 days back so the tier gate would classify all 25 projects old, and one key in the sandbox's own config (<code>"tierSeed": "recent"</code>) applied by the seed landed at 3.43.160 (<code>lib/tiers.js:332</code> <code>seedRecent</code>, <code>lib/projects.js:671</code> <code>seedBoard</code>). The seed call was the config write at <strong>18:43:36 UTC</strong>.</p>
+<table>
+<tr><th>Moment (UTC)</th><th>Rows on the board</th><th>Rows with a reading</th><th>What was happening</th></tr>
+<tr><td>18:43:36</td><td class="n">0</td><td class="n">0</td><td>sandbox booted, discovery has not mapped the roster</td></tr>
+<tr><td>18:43:56</td><td class="n">175</td><td class="n">0</td><td>mapping: one placeholder row per tree</td></tr>
+<tr><td>18:44:16</td><td class="n">425</td><td class="n">0</td><td>mapping</td></tr>
+<tr><td>18:46:17</td><td class="n win">625</td><td class="n">41</td><td>the whole roster mapped, the seeded reads under way</td></tr>
+<tr><td>19:20:01</td><td class="n win">625</td><td class="n">623</td><td>the read still climbing, 1 to 2 rows per 40 s</td></tr>
+</table>
+<p><strong>So the board was 625 of 625 rows, and 623 of 625 rows READ, when this report was frozen.</strong> The click arm was never pointed at it: the harness call was queued behind the read in the same probe process, and its own deadline (45 minutes from the seed call) fell after this cut. <span class="loss">No click-to-paint sample exists for the 625-row board, and the row's full-board number is still owed.</span> Nothing in this page is a substitute for it: sections 4 and 5 prove the MECHANISM (an unarmed board gets armed, an empty board refuses), not the number.</p>
+<h3>The cost of this arm, which the brief asked me to report rather than hide</h3>
+<p><strong>37 minutes and still going, for 623 of 625 rows.</strong> The seed itself is one call; the reads are the panel's own scan pace on this host (<code>maxConcurrentHeavy 2</code>, the scan queue coalescing repeats), and this tree's own fixture is 25 projects of 25 trees, which is heavier than the 21 minutes the 3.43.157 report measured on its fixture. <strong>21 minutes is not the cost of a repeatable arm here: it is 40 or more</strong>, and that is a real finding about the instrument's repeatability rather than a detail about this run. A repeatable full-board arm needs one of: a warm sandbox whose board is already read (keep the panel's state directory between runs), a lower <code>tierDays</code> so fewer rows are parked, or an accepted 40-minute warm-up per arm. None of those is in this row's lane.</p>
+<p class="muted">The one command a later run needs, once a seeded board reads 625 of 625: <code>node tools/measure-main-loop.mjs --base http://127.0.0.1:7393 --only clicks --click-rounds 5 --viewport 1440x900 --out clicks.json</code>. Section 8 has the rest.</p>
+
+
+
+<h2>7. What this does not claim</h2>
+<ul>
+<li><strong>It does not claim the page changed.</strong> No default section state, no fold storage, no row window was touched. The only files in this change are the instrument, its verify tool and this report.</li>
+<li><strong>It does not claim the folder branch is exercised.</strong> The arm opens a collapsed folder when it finds one, but the page boots with every folder open, so both proofs ran with <code>opened.folder: false</code>. The branch is defensive for a browser that remembers a collapsed folder; it is not proved here.</li>
+<li><strong>It does not claim a number for a board with every section open.</strong> The click is measured with ONE project open, which is the shape the 3.41.2 baseline used ("one project open, 92 rows", <code>docs/reports/measure-main-loop-3.41.2.html</code> section 5) and the shape a reader clicks in. What the row window draws is reported per sample as <code>board.drawn</code> so the drawing state is never implied.</li>
+<li><strong>It does not claim a clean host.</strong> The samples were taken on this developer machine while other panels and one long seed run were alive. The live-run count and the scan counter are recorded beside each sample for exactly that reason.</li>
+<li>No full suite was run (the row's own instruction: targeted runs only). The gates run were <code>npm run test:changed</code> and <code>npm run verify:row-chips</code>.</li>
+</ul>
+
+<h2>8. Reproduce</h2>
+<pre># the two halves, on sandboxes the tool builds itself (exit 2 when Playwright is absent)
+node tools/verify-click-arm.mjs
+
+# the click arm against a panel that is already serving
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7393 --only clicks --click-rounds 5 --viewport 1440x900 --out clicks.json
+
+# the same on a board with nothing on it: no section, no row, no sample, the refusal in phases.errors</pre>
+<p class="muted">The 625-row sandbox of section 6 is not committed: it is 25 throwaway repositories with 24 linked worktrees each, built under the run's scratch folder and booted with <code>tools/panel-testkit.mjs</code> plus one config key (<code>"tierSeed": "recent"</code>, <code>docs/reports/sandbox-board-seed-3.43.157-2026-12-24.html</code>).</p>
+
+<footer>Measured on agent-worktree-gui 3.43.161 at commit <code>ba2b4563</code>, 2026-12-24. Files changed: <code>tools/measure-main-loop.mjs</code>, <code>tools/verify-click-arm.mjs</code>, this report. Gates: <code>npm run test:changed</code> (1 file, 8 tests, 8 pass, exit 0), <code>npm run verify:row-chips</code> (178 checks, 0 failed), <code>node tools/verify-click-arm.mjs</code> (17 checks, 0 failed).</footer>
+</main>
+</body>
+</html>
