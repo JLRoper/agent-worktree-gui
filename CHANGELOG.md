@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.159 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.160 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1414 releases from v0.1.0 (2026-10-20) to v3.43.159 (2026-12-24), 3980 commits listed between the tags. The landing's own version bump
+1415 releases from v0.1.0 (2026-10-20) to v3.43.160 (2026-12-24), 3984 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.160 — 2026-12-24 · 4 commits
+
+[`e7f6142`](https://github.com/JLRoper/agent-worktree-gui/commit/e7f61429348883ef5928a985874275579f455626) · [compare v3.43.159...v3.43.160](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.159...v3.43.160)
+
+### Added
+
+- feat(tiers): a sandbox can seed its own board full (KEY-741984) ([`142c0ee`](https://github.com/JLRoper/agent-worktree-gui/commit/142c0eea29caf162da0fc1a50b7726352435ec0c))
+
+### Docs & tests
+
+- docs: render the changelog - 1414 releases ([`f677738`](https://github.com/JLRoper/agent-worktree-gui/commit/f6777382409f1c2f9cb48fef986585e5b5ed6415))
+- docs(report): the sandbox board seed, measured at 3.43.157 (KEY-741984) ([`7f20e28`](https://github.com/JLRoper/agent-worktree-gui/commit/7f20e28fd6c35411fdfb5cf1264fb6e2cd86507e))
+- docs(report): the seed read 625 of 625 in 21 minutes; the click arm ran and produced no click (KEY-741984) ([`73d3d81`](https://github.com/JLRoper/agent-worktree-gui/commit/73d3d811b7485b285d2923ffa238e4d17321c911))
 
 ## v3.43.159 — 2026-12-24 · 2 commits
 
