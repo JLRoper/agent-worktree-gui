@@ -27,8 +27,16 @@
 // THE PAGE is synthetic on purpose (no panel, no port, no queue file): the card markup comes from the shipped
 // renderer, the stylesheets are the ones public/index.html links in its own order, and the boxes are Chromium's.
 //
-// EXIT CODES: 0 every check held; 1 a check failed; 2 the browser half did not run (no Playwright), which is never
-// a pass.
+// EXIT CODES: 0 every check held; 1 a check failed; 2 the harness could not run (no Playwright, or the synthetic page
+// could not be drawn), which is never a pass.
+//
+// THE PAGE'S OWN GLOBALS ARE ARGUMENTS HERE (queue row 1502). The card is rebuilt from the shipped bodies inside a
+// `new Function`, so every name those bodies read from the page has to be handed in: `esc`, `fmtUsd`, `state` and the
+// four helpers below. `state` was missing, and queue row 1322 (the price limit became the panel setting
+// `state.settings.taskPriceLimitUsd`) made the shipped card read it, so this gate threw `ReferenceError: state is not
+// defined` at the first card and never ran a check. A page global added to public/board/queue-row.js is a page global
+// this harness must pass, and the build is guarded below so the next one exits 2 naming the name instead of dying
+// mid-render.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +93,13 @@ const esc = (s) =>
     .replace(/"/g, "&quot;");
 const fmtUsd = new Function(`${sliceBetween(read("public/board/stats-row.js"), "function fmtUsd(usd) {", "// What this session has spent", "public/board/stats-row.js")}; return fmtUsd;`)();
 
+// THE SETTINGS PAYLOAD THIS SYNTHETIC PAGE HAS NOT RECEIVED (queue row 1502). `state` is the page global public/app.js
+// declares at `const state = {` and publishes GET /api/state into; a card drawn here has no app.js and no port, so the
+// object is handed in empty and the shipped `taskPriceLimitUsd()` takes its own documented fallback (the panel's
+// default limit). No number is restated here on purpose: the band the chip draws is test/queue-session-cost.test.js's
+// subject, where four limits are pinned, and this gate reads text, hover and geometry rather than colour.
+const pageState = { settings: {} };
+
 const renderer = new Function(
   "esc",
   "fmtUsd",
@@ -92,6 +107,7 @@ const renderer = new Function(
   "sessionById",
   "assistantThreadName",
   "relTime",
+  "state",
   `${sliceRegions(cardSource, "the queue sub-tab")}
 // A build BEFORE this row has neither helper, and that is the point of --root: the old card renders, and every
 // check below that names a figure fails against it instead of throwing before the screenshot is taken.
@@ -100,7 +116,7 @@ return {
   queueSessionCostHtml: typeof queueSessionCostHtml === "function" ? queueSessionCostHtml : null,
   queueTaskTally: typeof queueTaskTally === "function" ? queueTaskTally : null,
 };`,
-)(esc, fmtUsd, () => ["assistant-3"], (id) => ({ id, name: `Assistant ${id}` }), (thread) => thread, () => "2m");
+)(esc, fmtUsd, () => ["assistant-3"], (id) => ({ id, name: `Assistant ${id}` }), (thread) => thread, () => "2m", pageState);
 
 // ---- the records ------------------------------------------------------------------------------------------
 // Three records measured off the live store on 2026-12-19T06:17Z, verbatim in every field the renderer reads:
@@ -404,8 +420,27 @@ ledger.expected = expected;
 note(`records: ${SOURCE} (${source.jobs.length} job records, ${JOBS.size} threads)`);
 note(`the sum's sessions: ${expected.sum.rows.map((r) => `${r.job} ${r.money} ${r.text}`).join(" | ")}`);
 note(`the sum reads ${expected.sum.money} over ${expected.sum.priced} priced session(s)`);
+note("the card's page carries no settings payload (state.settings is empty), so its price-limit band takes the panel's own default: this gate reads text, hover and geometry, and the band is test/queue-session-cost.test.js's subject");
 
-const html = pageHtml(cases);
+// THE BUILD IS GUARDED SO A MISSING PAGE NAME IS A NAMED HARNESS EXIT, NOT A CRASH (queue row 1502). A ReferenceError
+// out of these shipped bodies means this harness is short of a name the page supplies, which says nothing about the
+// product: nothing was measured, so the run exits 2 (never a pass) with the name it needs on its own line. Any other
+// error keeps its stack, because that one is a defect in the check and should be read as one.
+let html = "";
+try {
+  html = pageHtml(cases);
+} catch (error) {
+  if (error && error.name === "ReferenceError") {
+    console.log(`HARNESS-NOT-RUN  the session-cost cards could not be drawn - ${error.message}`);
+    console.log(
+      "      this gate rebuilds the shipped card in a `new Function` and hands the page's own globals in as arguments " +
+        "(esc, fmtUsd, state, assistantIds, sessionById, assistantThreadName, relTime). A name the shipped card reads from " +
+        "public/app.js and this harness does not pass is a HARNESS gap, not a product failure: no check ran and nothing passed.",
+    );
+    process.exit(2);
+  }
+  throw error;
+}
 await withBrowser(async ({ page }) => {
   await page.setContent(html, { waitUntil: "load" });
   const measured = await page.evaluate(measureInPage);
