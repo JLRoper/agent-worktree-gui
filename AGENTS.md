@@ -45,10 +45,17 @@ names a batch. `npm test` refuses by design and the full suite is `npm run test:
 the row asks for it or a turnover branch is landing. A suite run past twenty minutes is cancelled
 and answers nothing, so say what you ran and what it answered.
 
-`test:changed` also runs the two tree-wide landing gates BEFORE it selects a test file, because
-neither subject belongs to one test: `tools/absolute-paths.mjs` refuses a drive-letter path that is
-not in `tools/absolute-paths.allow` (the same tool `.githooks/pre-push` runs on the commit), and the
-css split's origin half refuses a rule edit with no `ACCEPTED_EDITS` receipt in
-`tools/verify-css-split.mjs`. Both failures name the file, the line and the record to add, and the
-fix belongs in the commit that makes the change, not the next one. `npm run verify:landing-gates`
-runs the same two on demand.
+`test:changed` also runs the three tree-wide landing checks BEFORE it selects a test file, because
+none of their subjects belongs to one test: `tools/absolute-paths.mjs` refuses a drive-letter path
+that is not in `tools/absolute-paths.allow` (the same tool `.githooks/pre-push` runs on the commit);
+the css split, read as both its halves, has its pin refuse sheets that no longer match
+`tools/css-split-pin.txt` and its origin half refuse a rule edit with no `ACCEPTED_EDITS` receipt in
+`tools/verify-css-split.mjs`; and the anchor gate reads `tools/verify-version-tags.mjs` at HEAD and
+again at the base (`origin/main` unless `--base` names another), refusing a finding this change adds,
+a pin over a finding the base never carried, a repair instruction relabelled as allowed, a pin that
+names nothing, and any net increase in the check's failures. Three checks, four readings: the split
+is counted once because its pin reads the origin half's own measurement of the sheets, and the one
+claim a landing does not make is the split's HALF B, the rule stream the browser applied, which
+still runs only under `npm run verify:css-split`. Every refusal names the file, the line and the
+record to add, and the fix belongs in the commit that makes the change, not the next one. `npm run
+verify:landing-gates` runs the same readings on demand.
