@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stale-pin scan: a pin on a slice of a source (shape SIX)</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f141a;
+    --panel: #161d26;
+    --panel-2: #1d2631;
+    --ink: #d7dee8;
+    --dim: #93a1b3;
+    --faint: #6b7a8d;
+    --line: #2b3746;
+    --accent: #7fb4ff;
+    --good: #7fd6a2;
+    --bad: #ff8f8a;
+    --warn: #f0c46b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 28px 80px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.01em; }
+  h2 { font-size: 21px; margin: 44px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 26px 0 8px; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 10px 0 10px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .lede { color: var(--dim); font-size: 17px; max-width: 78ch; }
+  .meta { margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px 10px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 11px; font: 12.5px/1.5 var(--mono); color: var(--dim); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 16px 0; }
+  .card.good { border-left: 3px solid var(--good); }
+  .card.bad { border-left: 3px solid var(--bad); }
+  .card.warn { border-left: 3px solid var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  code { font-family: var(--mono); font-size: 0.92em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #0b1016; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 12.5px/1.55 var(--mono); color: #c6d2e0; margin: 12px 0; }
+  pre .ok { color: var(--good); }
+  pre .no { color: var(--bad); }
+  pre .dim { color: var(--faint); }
+  a { color: var(--accent); }
+  .src { font: 12.5px/1.5 var(--mono); color: var(--faint); }
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0; }
+  .kpi .box { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; }
+  .kpi .n { font: 26px/1.2 var(--mono); color: var(--ink); }
+  .kpi .l { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .good-ink { color: var(--good); }
+  .bad-ink { color: var(--bad); }
+  .warn-ink { color: var(--warn); }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A pin on a slice of a source: the stale-pin scan's blind spot</h1>
+<p class="lede">The scan collected an assertion only when its receiver was a plain identifier, so a pin written as
+<code>someSource.slice(a, b).includes("text")</code> was never collected: it could not go red, and it could not be
+reported unbound. Shape SIX collects the sliced expression, resolves the file it was read from through the scan's own
+reader resolution, and makes a base name that answers to no binding a NOT-RUN.</p>
+
+<div class="meta">
+  <span class="chip">measured tree 7287d8b3</span>
+  <span class="chip">package version 3.43.155</span>
+  <span class="chip">acceptance base a8536c1b</span>
+  <span class="chip">tools/stale-source-pins.mjs</span>
+  <span class="chip">test/stale-source-pins.test.js</span>
+</div>
+
+<h2>1. The blind spot, as measured</h2>
+<p>The scan walks a test file's tokens for a method call on an identifier: it reads <code>app.includes("x")</code>,
+and it reads a test-local reader through the call site that fills the reader's parameter. It did not read a receiver
+that is itself a call. Four pins in the primary checkout at <code>a8536c1b</code> have exactly that shape, and all
+four were collected by neither the finding loop nor the NOT-RUN sentence:</p>
+
+<table>
+  <thead><tr><th>file:line</th><th>the pin as the test writes it</th><th>what the scan did before</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="src">test/console-command-card-look.test.js:67</td>
+      <td><code>assert.ok(!consoleJs.slice(consoleJs.indexOf("const CMD_FOLD_DOTS"), consoleJs.indexOf("const copyObserver")).includes("\u2026"));</code></td>
+      <td>nothing: the receiver is a call, not an identifier</td>
+    </tr>
+    <tr>
+      <td class="src">test/jobs-part-commit.test.js:98</td>
+      <td><code>assert.ok(beforeRaw.slice(0, beforeSpan.start).includes('"generatedAt":'), ...);</code></td>
+      <td>nothing: the receiver is a call, not an identifier</td>
+    </tr>
+    <tr>
+      <td class="src">test/jobs-part-commit.test.js:99</td>
+      <td><code>assert.ok(beforeRaw.slice(beforeSpan.end).includes('"treeList":'), ...);</code></td>
+      <td>nothing: the receiver is a call, not an identifier</td>
+    </tr>
+    <tr>
+      <td class="src">test/turn-question-module.test.js:53</td>
+      <td><code>assert.ok(ownComment &gt;= 0 &amp;&amp; html.slice(ownComment, module).includes("questionPrompt"), ...);</code></td>
+      <td>nothing: the receiver is a call, not an identifier</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>This is worse than a miss. A pin the scan cannot see cannot fail the gate, and the count line could not name it
+either: the scan said PASS over four assertions it had never judged.</p>
+
+<h2>2. What was built</h2>
+<ul>
+  <li><strong>Collect the shape.</strong> <code>receiverOf()</code> resolves the receiver of a method call. A receiver
+  that ends in <code>.slice()</code>, <code>.substring()</code> or <code>.substr()</code> on a plain name is the
+  sliced expression, and the name is the base that must resolve to a file. The entry carries the whole receiver as
+  <code>expr</code> and is marked <code>slice</code>.</li>
+  <li><strong>Judge the literal against the sliced file.</strong> The pin loop resolves <code>expr</code> through
+  <code>readSet</code>, the same evaluator a binding's right-hand side and an <code>assert.match</code> argument go
+  through. A reader variable's call site decides the file; a family helper's own list decides it; a declaration's
+  right-hand side decides it. No path is guessed from the test file's name. Present is PASS, absent is a finding.</li>
+  <li><strong>A subject that names nothing is NOT-RUN.</strong> If the base name answers to no binding and to no
+  named allowance, the pin is <code>unbound</code> with the test file, the line and the subject as the test wrote it
+  (for example <code>"nothingHere . slice ( 0 , 40 )"</code>), and the command exits 2. It is never a silent skip.</li>
+  <li><strong>Allowances still name the by-design shapes.</strong> The four acceptance pins land on classes that
+  already existed: the console pin is an absence pin because the assertion is negated (counted, never a finding); the
+  two jobs pins read a value the test makes at run time, so <code>beforeRaw</code> is "a declaration that reads no
+  repo file"; the turn-question pin is judged because <code>html</code> is a reader variable. No new allowance class
+  was added.</li>
+</ul>
+<p class="src">Implementation: tools/stale-source-pins.mjs:1091 (the slice methods), :1096 (receiverOf), :1306
+(await on a reader declaration), :1319 (duplicate declarations that agree on one file), :1492 (the slice subject's
+NOT-RUN rule), :1661 (the subject counter). Tests: test/stale-source-pins.test.js:427 to :544.</p>
+
+<h2>3. The flood, before and after</h2>
+<p>Both numbers are the scan's own <code>stats.subjects</code>: every pin it collected, including the ones it judged
+and passed, on the same tree with the same test files. The before reading runs the reader at <code>a8536c1b</code>
+(the code this change replaces) with only a counter added; the after reading runs this tree's tool.</p>
+
+<div class="kpi">
+  <div class="box"><div class="n">8,795</div><div class="l">subjects collected before</div></div>
+  <div class="box"><div class="n">8,799</div><div class="l">subjects collected after</div></div>
+  <div class="box"><div class="n good-ink">+4</div><div class="l">the four acceptance pins, and nothing else</div></div>
+  <div class="box"><div class="n">0 to 0</div><div class="l">findings: the tree stays PASS</div></div>
+</div>
+
+<table>
+  <thead><tr><th>test file</th><th class="num">before</th><th class="num">after</th><th class="num">delta</th><th>the new pin's verdict</th></tr></thead>
+  <tbody>
+    <tr><td class="src">test/console-command-card-look.test.js</td><td class="num">167</td><td class="num">168</td><td class="num">+1</td><td>absent pin, counted (absences 18 to 19)</td></tr>
+    <tr><td class="src">test/jobs-part-commit.test.js</td><td class="num">0</td><td class="num">2</td><td class="num">+2</td><td>two named allowances, "a declaration that reads no repo file"</td></tr>
+    <tr><td class="src">test/turn-question-module.test.js</td><td class="num">5</td><td class="num">6</td><td class="num">+1</td><td>judged against public/index.html, present, passes</td></tr>
+    <tr><td><strong>total</strong></td><td class="num">8,795</td><td class="num">8,799</td><td class="num">+4</td><td>no other test file changed its count</td></tr>
+  </tbody>
+</table>
+
+<h3>What else moved, and why it is not a flood</h3>
+<p>Resolving the slice base needed two reader-resolution gaps closed, and both had been hiding pins behind allowances
+rather than judging them:</p>
+<ul>
+  <li><strong>A declaration that awaits a reader.</strong> <code>const html = await read("index.html")</code> read as
+  "a declaration that reads no repo file" because the leading <code>await</code> stopped the reader call from being
+  evaluated. The declaration is evaluated now (27 more source bindings have files).</li>
+  <li><strong>A duplicated declaration that agrees.</strong> A name declared twice was dropped as ambiguous even when
+  every declaration read the same file, which is the real spelling of <code>html</code> in
+  test/turn-question-module.test.js (two tests, both <code>await read("index.html")</code>). The name now resolves
+  when every declaration names the same non-empty file set; a name reused for rendered output, or declared against
+  two different files, still gets the "a name declared twice or rebound" allowance.</li>
+</ul>
+<p>The result: the allowance list falls from 6,422 records to 6,213 (222 records left, 13 entered). Every pin that no
+longer has an allowance record is judged, and every one of them passes on this tree: findings stay 0 and unbound
+stays 0. The count line still prints every class, and every class is still populated, so a pin that stops being
+judged still says so.</p>
+
+<pre>stale-source-pins - 782/782 test file(s) parsed, 1372 source binding(s), 8799 pin subject(s) collected,
+1195 absence pin(s) excluded, 6213 subject(s) allowed, 2.27s
+stale-source-pins: 6213 pin subject(s) name no source binding, each by a named allowance
+(3063 an expression subject that reads no repo file, 1695 a name declared twice or rebound,
+1141 a declaration that reads no repo file, 183 a function parameter, 42 a name this file destructures,
+32 a name this file imports, 25 a loop variable, 21 a declaration that reads a run-time path,
+11 an expression subject that reads a run-time path)
+
+stale-source-pins: PASS - every pin's literal is in a file its binding reads
+exit 0</pre>
+
+<h2>4. Real red, both directions</h2>
+
+<h3>4.1 Change one of the four literals</h3>
+<p>In test/turn-question-module.test.js:53, <code>"questionPrompt"</code> becomes <code>"questionPromptMovedOut"</code>.
+The scan names the pin as a finding against the file the slice was read from, then exits 1:</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 6 pin subject(s) collected, ...
+<span class="no">test/turn-question-module.test.js:53  literal  html</span>
+    requires "questionPromptMovedOut" - no file of public/index.html carries it
+    shape: html.slice(...).includes("questionPromptMovedOut")
+
+<span class="no">stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert</span>
+exit 1</pre>
+<p>Reverted with <code>git checkout -- test/turn-question-module.test.js</code>; <code>git status --porcelain</code>
+for that file is empty.</p>
+
+<h3>4.2 Make one of the four name a variable that does not exist</h3>
+<p><code>html.slice(...)</code> becomes <code>missingHtml.slice(...)</code> at the same line. The scan names the file,
+the line and the subject, and exits 2:</p>
+<pre><span class="no">NOT-RUN  test/turn-question-module.test.js:53  the subject "missingHtml . slice ( ownComment , module )"
+names no binding: missingHtml names no binding in this test file: the slice was taken from a name no
+declaration, reader arrow, family helper or parameter answers to</span>
+    the pin requires "questionPrompt" (missingHtml.slice(...).includes("questionPrompt"))
+
+<span class="no">stale-source-pins: NOT-RUN - 1 pin(s) this scan could not judge. That is not a pass.</span>
+exit 2</pre>
+<p>With that edit still planted, the landing gate's own stale-pin check refuses instead of going green:</p>
+<pre><span class="no">stale-pins: REFUSED - the scan could not judge 1 pin(s) in 782/782 test file(s), 1372 source binding(s),
+1195 absence pin(s) excluded, 6213 subject(s) allowed</span>
+  test/turn-question-module.test.js:53 the subject "missingHtml . slice ( ownComment , module )" names no
+  binding, so the pin was never judged
+  a pin this scan cannot read is a test nobody looked at: ...
+  NOT-RUN is never a pass.
+gate ok=false, exit 1</pre>
+<p>Reverted; <code>git status --porcelain</code> for that file is empty. On the untouched tree the scan prints
+<code>PASS</code> and exits 0 (section 3).</p>
+
+<h2>5. Gates and tests run</h2>
+<table>
+  <thead><tr><th>command</th><th>answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --test test/stale-source-pins.test.js</code></td><td class="good-ink">20 tests, 20 pass, 0 fail</td></tr>
+    <tr><td><code>npm run test:changed</code></td><td class="good-ink">3 files, 41 tests, 41 pass, 0 fail, exit 0</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td><td class="good-ink">178 checks, 0 failed</td></tr>
+    <tr><td><code>node tools/stale-source-pins.mjs</code></td><td class="good-ink">PASS, exit 0, 8,799 subjects collected</td></tr>
+    <tr><td>landing gate, stale-pin check on the clean tree</td><td class="good-ink">green, 782/782 files, 2.58s</td></tr>
+  </tbody>
+</table>
+<p>The targeted set was used throughout; the full suite was not run. The tests added for the new shape cover the
+present literal, the absent literal, the negated spelling, the awaited reader, two declarations that agree and two
+that disagree, the no-binding NOT-RUN through the command line, the by-design allowance, and the subject count.</p>
+
+<h2>6. Reproduce</h2>
+<pre># from this worktree's root
+node tools/stale-source-pins.mjs
+node tools/stale-source-pins.mjs --only test/turn-question-module.test.js
+node --test test/stale-source-pins.test.js
+npm run test:changed</pre>
+<p>The before reading is the same command run with the scan module taken from the base commit
+(<code>git show a8536c1b:tools/stale-source-pins.mjs</code>) plus the same <code>subjects</code> counter.</p>
+
+<footer>
+  Measured on tree 7287d8b3 (package 3.43.155), acceptance base a8536c1b, 2026-12-24. The scan is
+  tools/stale-source-pins.mjs; its tests are test/stale-source-pins.test.js. A later main is a new report, never an
+  edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
