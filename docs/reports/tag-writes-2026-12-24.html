@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Five release tags written: v1.82.2, v1.173.2, v1.191.0, v3.43.14, v3.43.58 - the anchor gate reads PASS</title>
+<style>
+  :root { --bg:#0d1117; --panel:#121821; --line:#232b36; --text:#c9d1d9; --dim:#8b949e; --green:#3fb950; --red:#e5534b; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:34px 22px 70px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 6px; }
+  h2 { font-size:16px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--blue); }
+  p, li { margin:8px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 18px; }
+  code, pre { font-family:Consolas,"Cascadia Mono",Menlo,monospace; font-size:12.5px; }
+  code { color:#a5d6ff; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#c9d1d9; }
+  dl.facts { display:grid; grid-template-columns:210px 1fr; gap:6px 14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:18px 0 6px; }
+  dl.facts dt { color:var(--dim); font-size:12.5px; }
+  dl.facts dd { margin:0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.n { font-family:Consolas,monospace; overflow-wrap:anywhere; }
+  td.cmd { font-family:Consolas,monospace; font-size:12px; overflow-wrap:anywhere; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--amber); }
+  .verdict { border-left:3px solid var(--blue); padding:8px 0 8px 12px; margin:14px 0; background:linear-gradient(90deg,rgba(88,166,255,.07),transparent); }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  .small { font-size:12.5px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+<h1>Five release tags written: v1.82.2, v1.173.2, v1.191.0, v3.43.14, v3.43.58 - the anchor gate reads PASS</h1>
+<p class="sub">agent-worktree-gui <b>3.43.140</b> at <code>6beb99f4</code>, read on branch <code>20261224_0250_KEY-741984_fiveReleaseTags</code>. Row 1481, assistant-3, turnover tree of the five-release-tag feature. The reader authorised all five tag writes by name; nothing else on the remote was written, moved or deleted. <code>origin/main</code> moved twice while this run was in flight, from <code>6beb99f4</code> to <code>7c053ef8</code> (3.43.141) and then to <code>6c455a2a</code> (3.43.142), and every ancestry claim below was re-read against the newer tip each time. Frozen at the version it measured: a later main is a new report.</p>
+
+<dl class="facts">
+  <dt>before, verbatim</dt><dd><code class="bad">FAIL - 5 failures across 1395 version bumps (0 unfixed, 5 repair instructions, 0 stale pins), 8 allowed by name and not counted here</code></dd>
+  <dt>after, verbatim</dt><dd><code class="ok">PASS</code>, over 1395 bumps, 1395 tagged and annotated on origin, 8 allowed findings unchanged (<code>node tools/verify-version-tags.mjs</code>, exit 0)</dd>
+  <dt>landing gate at main</dt><dd><code class="ok">landing gates: PASS</code> from <code>node tools/landing-gates.mjs --base origin/main</code>, whose anchor half reads <code>0 failures at HEAD against 5 at origin/main and none of them this change's</code> - no stale pin is left to refuse another lane</dd>
+  <dt>5 tags written</dt><dd><code>v1.82.2</code>, <code>v1.173.2</code>, <code>v1.191.0</code>, <code>v3.43.14</code>, <code>v3.43.58</code>, each annotated, each pushed with <code>git push origin &lt;tag&gt;</code>, each peeling to a commit this report proves is an ancestor of <code>origin/main</code></dd>
+  <dt>5 repair pins removed</dt><dd><code>tools/version-tags-pins.json</code>, 1 insertion and 41 deletions; the eight <code>allowed</code> entries are byte-identical to what the before run printed</dd>
+  <dt>0 version bumps in the work commit</dt><dd>this change's own commit writes no <code>package.json</code> line: a tag is a ref, and the pre-push hook skips every <code>refs/tags/*</code> line (<code>.githooks/pre-push:62</code>), so no bump was owed and <code>--no-verify</code> was never used. The 3.43.143 bump in this branch is the landing's own (<code>tools/land-pr.mjs</code>), made after these measurements because main reached 3.43.142 first</dd>
+  <dt>0 new findings</dt><dd>no <code>missing</code>, no <code>wrong-commit</code>, no <code>lightweight</code>, no stale pin; the fossil note stood at 125 before and reads 127 at the final run, because the two landings that moved main during this run pushed <code>v3.43.141</code> and <code>v3.43.142</code> - versions newer than this branch, so they are newer than the tree doing the counting, not findings of this work</dd>
+  <dt>9 deletions untouched</dt><dd>the four branch-held tags and five stale pins the research also recommended stay exactly as they were: a separate decision the reader has not made</dd>
+</dl>
+
+<h2>1. How each of the five commits was found</h2>
+<p>The pins file named a commit per version, and that is a claim to check rather than a fact to copy. So the candidate set was measured from the file itself: every commit on <code>origin/main</code> that touches <code>package.json</code> (<code>1559</code> commits, read with <code>git rev-list origin/main -- package.json</code> and <code>git cat-file --batch</code> over <code>&lt;sha&gt;:package.json</code>), the version each of them declares, and whether that commit is the one that CHANGES the line to the number. The changelog was not used to pick a commit, and no branch commit was considered: every sha below is an ancestor of <code>origin/main</code>.</p>
+
+<table>
+  <tr><th>version</th><th>declaring commit on main</th><th>committed</th><th>package.json at that commit</th><th>subject</th></tr>
+  <tr><td class="n">1.82.2</td><td class="n">87291111c8681382818b066fd2c8cc99693e519e</td><td>2026-11-11 17:37:41 -0500</td><td class="n">"version": "1.82.2"</td><td>Resolve a clarify card's relative file link against the asking turn's tree</td></tr>
+  <tr><td class="n">1.173.2</td><td class="n">7a8227c53e016407e892c64fdbf95553af9704a9</td><td>2026-11-24 22:24:56 -0500</td><td class="n">"version": "1.173.2"</td><td>chore: 1.173.2 - the version this landing carries</td></tr>
+  <tr><td class="n">1.191.0</td><td class="n">db287788d601342a2ac46f0c364281cd2ba85deb</td><td>2026-11-27 20:43:28 -0500</td><td class="n">"version": "1.191.0"</td><td>public/style.css splits into 19 per-surface sheets, every rule verbatim (#940)</td></tr>
+  <tr><td class="n">3.43.14</td><td class="n">ae377e60caaf477001dac688449fe0448f50ecba</td><td>2026-12-21 18:09:12 -0500</td><td class="n">"version": "3.43.14"</td><td>chore: 3.43.14 - the version this landing carries</td></tr>
+  <tr><td class="n">3.43.58</td><td class="n">c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2</td><td>2026-12-22 06:02:44 -0500</td><td class="n">"version": "3.43.58"</td><td>chore: 3.43.58 - the version this landing carries</td></tr>
+</table>
+
+<p>Each row carries four measurements taken before any tag existed: <code>git cat-file -t</code> says <code>commit</code>; <code>git merge-base --is-ancestor &lt;sha&gt; origin/main</code> exits 0; <code>git show &lt;sha&gt;:package.json</code> declares exactly the version in column one; <code>git log -1</code> names the subject in column five. <code>git ls-remote --tags origin</code> returned nothing for any of the five names, locally and on the remote, so none of the five was a move or a re-point.</p>
+
+<h2>2. The one version that had a second reader, and why it is not a second candidate</h2>
+<p>The scan found a second commit on main whose <code>package.json</code> reads <code>1.173.2</code>: <code>44b82c62e7</code> (2026-11-25 00:20:29, "feat(initiatives): the note log above the Assistants fold, and the two boxes the right way round"). It is not a candidate for the tag, and the evidence is its own diff:</p>
+<ul>
+  <li>its parent is <code>7a8227c53e</code>, which already reads <code>1.173.2</code>, so the number did not begin there;</li>
+  <li><code>git diff 44b82c62e7^ 44b82c62e7 -- package.json</code> shows one added scripts line (<code>verify:initiative-notes</code>) and no change to the <code>version</code> line;</li>
+  <li>its own subject is a feature, not a bump, and the next number main read after it is <code>1.173.3</code>.</li>
+</ul>
+<p>It CARRIES 1.173.2; it does not declare it. Under that reading each of the five versions has exactly one candidate commit, and the four other versions have none but their own. The rule applied here is the gate's own wording, "package.json's history first declared &lt;version&gt; at &lt;sha&gt;" (<code>tools/verify-version-tags.mjs:19-20</code>), and the identical identity the pin file is keyed on (<code>kind + version + sha</code>, <code>tools/verify-version-tags.mjs:328-331</code>). A tag parked on a commit that merely reads the number would have been reported as <code>wrong-commit</code> against the very walk that asked for it.</p>
+
+<h2>3. The write</h2>
+<p>The five tags were created with the shape this repository already uses for every release: annotated, the number as the message subject, and a second paragraph naming the commit that first carried it (<code>tools/version.mjs:271-278</code>). No bump, no tool that writes <code>package.json</code>, no force, no <code>--no-verify</code>.</p>
+<pre>git tag -a v1.82.2  87291111c8681382818b066fd2c8cc99693e519e -m "v1.82.2"  -m "package.json first carried 1.82.2 at 87291111c8 (...)"
+git tag -a v1.173.2 7a8227c53e016407e892c64fdbf95553af9704a9 -m "v1.173.2" -m "package.json first carried 1.173.2 at 7a8227c53e (...)"
+git tag -a v1.191.0 db287788d601342a2ac46f0c364281cd2ba85deb -m "v1.191.0" -m "package.json first carried 1.191.0 at db287788d6 (...)"
+git tag -a v3.43.14 ae377e60caaf477001dac688449fe0448f50ecba -m "v3.43.14" -m "package.json first carried 3.43.14 at ae377e60ca (...)"
+git tag -a v3.43.58 c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2 -m "v3.43.58" -m "package.json first carried 3.43.58 at c09c8fb23d (...)"
+git push origin v1.82.2      git push origin v1.173.2     git push origin v1.191.0
+git push origin v3.43.14     git push origin v3.43.58</pre>
+<p>Every push answered <code>* [new tag]</code> and exited 0:</p>
+<pre>To github.com:JLRoper/agent-worktree-gui.git
+ * [new tag]           v1.82.2 -> v1.82.2
+ * [new tag]           v1.173.2 -> v1.173.2
+ * [new tag]           v1.191.0 -> v1.191.0
+ * [new tag]           v3.43.14 -> v3.43.14
+ * [new tag]           v3.43.58 -> v3.43.58</pre>
+<div class="note">Two hooks stand in front of this remote and neither was bypassed. The panel's push guard (<code>.git/wtgui-hooks/pre-push</code>) reads the ref list and found no <code>refs/heads/*</code> line in a tag push; this clone's policy file says <code>allow</code>, so it reported the write and went on. The worktree's own gate (<code>.githooks/pre-push</code>), chained from the guard, skips tags on purpose, with the comment "a tag moves no branch" (<code>.githooks/pre-push:62</code>), so <code>new_commits</code> stayed 0 and it exited 0 without demanding a version bump. The footer in that same hook names <code>git push --no-verify</code> as a deliberate bypass; it was not used, and no bump commit was written to make a tag push look like a branch push.</div>
+
+<h2>4. The wire proof, as origin publishes it</h2>
+<p>Read with <code>git ls-remote --tags origin</code> after the pushes, so each row is the remote's own answer, not this checkout's - and each was checked as an ancestor of the tip origin reported in the same pass (<code>7c053ef8a5b17a3764117d9bec72fbfc89a45615</code>).</p>
+<table>
+  <tr><th>tag</th><th>tag object on origin</th><th>peeled commit</th><th>ancestor of origin/main</th><th>package.json at peeled commit</th></tr>
+  <tr><td class="n">v1.82.2</td><td class="n">a745d3c0a2b33c54a0b18de460bcd26ab5ab53da</td><td class="n">87291111c8681382818b066fd2c8cc99693e519e</td><td class="ok">yes</td><td class="n">1.82.2</td></tr>
+  <tr><td class="n">v1.173.2</td><td class="n">05106c835b4054c71fe758df20a5204fd6cb5a74</td><td class="n">7a8227c53e016407e892c64fdbf95553af9704a9</td><td class="ok">yes</td><td class="n">1.173.2</td></tr>
+  <tr><td class="n">v1.191.0</td><td class="n">5ad7c5deb3ece2dbfc23b960eedbb35ab451cd61</td><td class="n">db287788d601342a2ac46f0c364281cd2ba85deb</td><td class="ok">yes</td><td class="n">1.191.0</td></tr>
+  <tr><td class="n">v3.43.14</td><td class="n">ba82285d0391ca6ec88e1cd7be6cbd258720a356</td><td class="n">ae377e60caaf477001dac688449fe0448f50ecba</td><td class="ok">yes</td><td class="n">3.43.14</td></tr>
+  <tr><td class="n">v3.43.58</td><td class="n">8a8558b6576b5d44c20dc1cac08e65783af3b773</td><td class="n">c09c8fb23d1a766e9be8e1c6981e2f0344eae4f2</td><td class="ok">yes</td><td class="n">3.43.58</td></tr>
+</table>
+<p>Two lines per tag is what an annotated tag looks like on the wire (<code>refs/tags/vX</code> and <code>refs/tags/vX^{}</code>), and the gate reads exactly that shape to decide <code>annotated</code> (<code>tools/verify-version-tags.mjs:209-232</code>). A lightweight tag would have printed one line and failed as <code>lightweight</code>.</p>
+
+<h2>5. The commit that removes the repair pins</h2>
+<p>A pin whose tag now resolves on main is a stale pin, and a stale pin fails the gate (<code>tools/verify-version-tags.mjs:632-647</code>, <code>:757-766</code>). So the five <code>class: repair</code> entries have to leave in the commit that runs their commands - leaving them would have turned a green anchor into five refusals of a different kind. The pins file lost exactly those five entries and gained one rewritten <code>read</code> line that says what the 2026-12-24 repair did; the eight <code>allowed</code> entries were not edited.</p>
+<pre> tools/version-tags-pins.json | 42 +-----------------------------------------
+ 1 file changed, 1 insertion(+), 41 deletions(-)</pre>
+<p>Removed: the five <code>missing</code> pins for 1.82.2, 1.173.2, 1.191.0, 3.43.14, 3.43.58, each of which carried its own <code>git tag -a ... &amp;&amp; git push origin ...</code> command. Kept, byte-identical: three <code>backwards</code> pins (<code>tools/version-tags-pins.json:7-27</code>) and five <code>off-main</code> pins (<code>tools/version-tags-pins.json:28-63</code>). The file still parses as <code>version: 2</code> with 8 pins, all <code>class: allowed</code>, and the gate's structural checks (a class on every entry, a reason of at least 24 characters, a repair command that names its own tag) are unchanged in behaviour - there is simply no repair entry left to check.</p>
+
+<h2>6. The gate, before and after</h2>
+<p>Same command both times, <code>node tools/verify-version-tags.mjs</code>, reading origin's published tags (not this checkout's, <code>tools/verify-version-tags.mjs:234-256</code>). Before, on the tree at <code>6beb99f4</code> with the five repair pins still present:</p>
+<div class="verdict"><code class="bad">FAIL - 5 failures across 1395 version bumps (0 unfixed, 5 repair instructions, 0 stale pins), 8 allowed by name and not counted here</code></div>
+<p>...led by the five instructions it counted, each naming its tag, its commit and its command, for example:</p>
+<pre>  repair-pin   v1.82.2 is not tagged - first declared at 87291111c8 (2026-11-11) Resolve a clarify card's relative file link against the asking turn's tree
+               fix: git tag -a v1.82.2 87291111c8681382818b066fd2c8cc99693e519e -m "v1.82.2" &amp;&amp; git push origin v1.82.2</pre>
+<p>After, on the same branch with the pins file changed and the five tags on origin:</p>
+<pre>version-tags: 1395 version bumps in package.json's history (v0.1.0 .. v3.43.140), 1395 tagged and annotated at the commit that first declared them as origin publishes them, against main at 6c455a2a1f
+
+  every bump carries an annotated tag at its own commit on origin, every tag names a commit main carries, no v&lt;version&gt; tag points elsewhere, and no pin records an unfixed defect
+  8 historical findings are allowed by name in tools/version-tags-pins.json and printed above - nothing unpinned remains, and a pin that stops naming a finding (or whose tag lands on main) will fail this gate
+<b class="ok">PASS</b></pre>
+<p>Exit code 0. The count fell by exactly what was created: 5 failures to 0, while the 8 allowed findings are the same eight identities the before run printed:</p>
+<table>
+  <tr><th>kind</th><th>version</th><th>commit the finding is about</th></tr>
+  <tr><td class="n">backwards</td><td class="n">1.78.0</td><td class="n">bf4b57b0d7401677f13c35027a903459355ee96e</td></tr>
+  <tr><td class="n">backwards</td><td class="n">1.169.9</td><td class="n">ff9f02f850bf5d01144b0d158d64205c56e140e7</td></tr>
+  <tr><td class="n">backwards</td><td class="n">1.170.5</td><td class="n">9641ef62ddfa8a5965b810546fe29889a2d72b23</td></tr>
+  <tr><td class="n">off-main</td><td class="n">1.201.7</td><td class="n">0358d41ece60e28444b536083bfaf1b45f131143</td></tr>
+  <tr><td class="n">off-main</td><td class="n">2.22.3</td><td class="n">15da4c4fa990b96b9f089649062c5f344457d09e</td></tr>
+  <tr><td class="n">off-main</td><td class="n">3.2.1</td><td class="n">9e8cf5ecea4210afc7413c8ba2a505b2f954e803</td></tr>
+  <tr><td class="n">off-main</td><td class="n">3.35.1</td><td class="n">c9925b0bfe4faf3ea6ce63967945756134d046ee</td></tr>
+  <tr><td class="n">off-main</td><td class="n">3.41.4</td><td class="n">2cb04fdb7cbbbdc1359143fc7c5c3ecd54722999</td></tr>
+</table>
+<p>The <code>--json</code> reading of the after run, for a machine check: <code>ok: true</code>, <code>findings: 0</code>, <code>refused: 0</code>, <code>stalePins: 0</code>, <code>pinned: 8</code>, <code>versions: 1395</code>, <code>tagSource: "origin"</code>, <code>staleLocal: 0</code>, <code>main: "6c455a2a1f70e3e69fb2f685977fe4f4893803bc"</code>. It was read at the commit that carries this report, while the branch still declared 3.43.140; the landing's own bump then moved the branch to 3.43.143, because main had reached 3.43.142 while these tags were written. That number is main's name for this landing and is anchored at the merged tip by the landing step (<code>tools/land-pr.mjs</code>), not by this report's measurements.</p>
+
+<h3>The landing path, judged at main</h3>
+<p>The stale pin is what blocks other lanes, not the plain check, so the second proof is the gate that sits in the landing path (<code>tools/landing-gates.mjs:194-303</code>): it reads HEAD and <code>origin/main</code> offline and refuses a change that leaves a pin naming nothing. Run as <code>node tools/landing-gates.mjs --base origin/main</code>:</p>
+<pre>version-tags: PASS - 1395 bumps, 8 allowed pins, 0 repair instructions carried, 0 failures at HEAD against 5 at origin/main and none of them this change's
+session-cost: green - 53/53 checks held - records: the three measured records built into this gate
+
+landing gates: PASS - all four checks ran on this tree, the css split as both its pin and its origin and the queue card's cost row drawn at 480 and 1160 px; a landing that changes a rule, adds a path, moves a version anchor or teaches a card a new page global must record it</pre>
+<p>Exit code 0. The five repair instructions that remain at <code>origin/main</code> are the pins this commit deletes: main still carries them because it has not merged this commit yet, and the gate's own rule is that a carried instruction is printed and never counted against a change that removes it. Once this lands, main reads 0 at both refs.</p>
+
+<h2>7. What this run did not touch, and the numbers that moved for someone else</h2>
+<ul>
+  <li><b>The nine deletions.</b> The same research recommended deleting four branch-held tags and five stale pins. Row 1481 says in as many words not to touch them, and nothing in this run did: the four <code>off-main</code> pins and their tags are still here, still printed as allowed, and the fifth (whichever a reader picks to delete) is still a separate decision.</li>
+  <li><b>The five off-main claims.</b> <code>v1.201.7</code>, <code>v2.22.3</code>, <code>v3.2.1</code>, <code>v3.35.1</code> and <code>v3.41.4</code> still point where they pointed, still held by the branches named in their reasons.</li>
+  <li><b>The fossil note, 125 to 127.</b> The gate prints a tag that names a version <code>HEAD</code> does not carry, at a commit no branch holds, as a note that never fails (<code>tools/verify-version-tags.mjs:57-62</code>). It stood at 125 before and reads 127 because two other landings wrote and pushed <code>v3.43.141</code> and <code>v3.43.142</code> while this run was in flight, and this branch reads 3.43.140, so both are newer than the tree doing the counting. Neither is one of the five, and the count falls back the moment a tree carrying those versions runs the gate.</li>
+  <li><b>The stale-local warning for v3.43.109.</b> The before run named this checkout's <code>v3.43.109</code> at <code>a563b20c11</code> against origin's at <code>1280590317</code>. It is a warning about this clone, not an anchor defect (<code>tools/verify-version-tags.mjs:35-37</code>), and it is not one of the five. It was cleared with <code>git fetch --tags --force origin</code> before the landing gates ran, which is the remedy the gate itself prints; the local ref now peels to <code>1280590317</code>. Offline reads judge a stale tag as <code>wrong-commit</code> instead of warning about it, so before that refresh the landing gate counted 1 failure at HEAD against 6 at main - the same single failure on both sides, and not this change's. After the refresh the same gate reads 0 at HEAD.</li>
+</ul>
+
+<h2>8. Where the evidence is</h2>
+<table>
+  <tr><th>claim</th><th>source</th></tr>
+  <tr><td>the five versions and their declaring commits</td><td><code>tools/version-tags-pins.json</code> before this commit (five <code>class: repair</code> entries), re-measured against 1559 commits touching <code>package.json</code> on <code>origin/main</code></td></tr>
+  <tr><td>each declaring commit is an ancestor of <code>origin/main</code></td><td><code>git merge-base --is-ancestor &lt;sha&gt; origin/main</code>, exit 0, five times, re-run after main moved</td></tr>
+  <tr><td>each tag is annotated and peels to that commit</td><td><code>git ls-remote --tags origin</code>, two lines per tag, peeled sha equal to the declaring commit</td></tr>
+  <tr><td>no bump was needed and no bypass was used</td><td><code>.githooks/pre-push:62</code> (<code>refs/tags/*</code> skipped), <code>.git/wtgui-hooks/policy</code> = <code>allow</code>, five <code>[new tag]</code> lines with no version commit in this branch's diff</td></tr>
+  <tr><td>the gate's rules and its two verdict shapes</td><td><code>tools/verify-version-tags.mjs:119-156</code> (missing, wrong-commit, lightweight), <code>:790-798</code> (the FAIL line), <code>:799-810</code> (the PASS line)</td></tr>
+  <tr><td>the annotation this repository's tags carry</td><td><code>tools/version.mjs:271-278</code></td></tr>
+</table>
+<p class="small">Run by assistant-3 in this row's turnover tree, branch <code>20261224_0250_KEY-741984_fiveReleaseTags</code>, for queue row 1481. No container was started, no full suite was run, and no file outside this report and <code>tools/version-tags-pins.json</code> was written.</p>
+</main>
+</body>
+</html>
