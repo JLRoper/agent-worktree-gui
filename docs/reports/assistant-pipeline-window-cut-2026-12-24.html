@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>assistant.js cut 1: the task pipeline window leaves behind a factory (row 1515)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #a4243b; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>assistant.js cut 1: the task pipeline window leaves behind a factory</h1>
+<p class="meta">Queue row 1515, tree <code>20261224_0441_KEY-741984_assistantPipelineCut1</code>, branch of the same name.
+Base <code>f4712ba6</code> (<code>docs: render the changelog - 1403 releases</code>), <code>package.json</code> 3.43.148;
+<code>public/assistant.js</code> blob <code>c9dd0a51</code> at that base. Row 1511's map
+(<code>docs/reports/assistant-js-seams-2026-12-24.html</code>) measured the same band at <code>6c455a2a</code> and this
+page reads its numbers as the map's own, never as this cut's.</p>
+
+<div class="box">
+<h2 style="margin-top:0">The answer on one screen</h2>
+<ul>
+  <li><b>The band left as a factory, and the bytes did not change.</b> 656 lines (the region's two markers and the 654
+  lines between them) moved to <code>public/assistant/task-pipeline-window.js</code> inside
+  <code>window.WMApp.taskPipelineWindow = function (deps)</code>. The moved text hashes the same in both line-ending
+  regimes as the base's own span: LF <span class="mono">7f99a3f8</span>, CRLF <span class="mono">e43179ea</span> for the
+  marker-inclusive span, LF <span class="mono">611362e1</span>, CRLF <span class="mono">0758ee43</span> for the region the
+  test slices.</li>
+  <li><b>26 declarations moved, 0 added, 0 dropped, 0 doubled.</b> <code>public/assistant.js</code> carried 626 named
+  top-level declarations before the cut and 600 after; the module carries exactly the 26 the band owned (18
+  <code>function</code>, 4 <code>async function</code>, 4 <code>const</code>). None of the 26 is still declared in the
+  file it left, and none appears twice in the file it entered.</li>
+  <li><b>The file's two load-time statements did not move.</b>
+  <code>window.__openTaskPipelineWindow = openTaskPipelineWindow;</code> now stands at
+  <code>public/assistant.js:11323</code> and <code>pipeWindowWire();</code> at <code>public/assistant.js:11326</code>,
+  in the door block and the boot they were written in, naming bindings the factory call at
+  <code>public/assistant.js:9516</code> created.</li>
+  <li><b>The page carries exactly one new tag.</b> <code>public/index.html:2409</code>,
+  <code>&lt;script src="/assistant/task-pipeline-window.js"&gt;&lt;/script&gt;</code>, after
+  <code>/assistant/watches.js</code> and before <code>/assistant.js</code>, which is the file whose factory call reads it.</li>
+  <li><b>Gates:</b> <code>test:changed</code> 2 files, 32 tests, 0 fail; <code>verify:row-chips</code> 178 checks, 0
+  failed; <code>verify:landing-gates</code> PASS, all five; <code>verify:session-cost</code> 53 of 53. The booted-page
+  probe answers <b>66 of 66</b> on this tree and <b>66 of 66</b> on a <code>git archive</code> of the base, the same 66
+  check names in the same order, with 0 page errors and 0 console errors on both.</li>
+</ul>
+</div>
+
+<h2>1. The band, measured on this base rather than on the map's</h2>
+<p>The map is hours old and every app.js cut before this one found its line numbers stale, so the band was measured
+again here before a byte moved. The file is 11,958 lines at <code>f4712ba6</code>; the map read 11,957 at
+<code>6c455a2a</code>, and the one-line difference is a change above this band, not inside it.</p>
+<div class="wrap"><table>
+<tr><th>Reading</th><th>This cut, at <code>f4712ba6</code></th><th>The map, at <code>6c455a2a</code></th></tr>
+<tr><td>the region's begin marker</td><td class="mono">public/assistant.js:9498</td><td class="mono">9513</td></tr>
+<tr><td>the region's end marker</td><td class="mono">public/assistant.js:10153</td><td class="mono">10150</td></tr>
+<tr><td>first to last declaration</td><td class="mono">9514-10151, 638 lines</td><td class="mono">9513-10150, 638 lines</td></tr>
+<tr><td>the region a test slices</td><td class="mono">9498-10153, 656 lines with the markers, 654 between them</td><td class="mono">-</td></tr>
+<tr><td>declarations</td><td class="n">26</td><td class="n">26</td></tr>
+<tr><td>dependencies in</td><td class="n">5</td><td class="n">5</td></tr>
+<tr><td>names back</td><td class="n">2</td><td class="n">2</td></tr>
+<tr><td>other bands reading it</td><td class="n">0</td><td class="n">0</td></tr>
+</table></div>
+<p>The two readings are the same band one line apart, and the arithmetic between them is exact: the region's 654 lines
+are the section's own 15-line comment block (<code>9499-9513</code>), the 638 lines the map counts, and one blank line
+(<code>10152</code>). The map's <code>9513-10150</code> is its own base's declaration range; on this base the same 26
+declarations occupy <code>9514-10151</code>, because one line was added above them between the two commits.</p>
+
+<h2>2. The shape, and why it is a factory and not a move</h2>
+<p><code>public/assistant.js</code> is one IIFE from line 10 to its closer, and it is strict
+(<code>"use strict";</code> at line 11). Nothing it declares is a page name, so no band of it can leave for a script tag
+and keep resolving by bare name. What the file does have is a proven mechanism, used twice before this cut:
+<code>window.WMApp.assistantWatches({...})</code> at line 2944 and <code>window.WMApp.queueCards({...})</code> at line
+9307. This cut is the third of those, and it copies the shape of <code>public/assistant/watches.js</code> rather than
+inventing one.</p>
+
+<h3>The contract, in both directions</h3>
+<table>
+<tr><th>Direction</th><th>Names</th><th>How it resolves</th></tr>
+<tr><td>in, from the IIFE</td><td class="mono">as$, queueAct, openInitiativeCard, openInitiativesTab, openQueueWaveSuggest</td>
+    <td>handed in as the factory's one argument. <code>as$</code> is a <code>const</code> at line 280 and
+    <code>queueAct</code> is bound by the queue factory's destructuring <code>const</code> at 9307, both declared above
+    the call at 9516; the two initiative openers are hoisted function declarations (6379, 6425). No temporal dead zone.</td></tr>
+<tr><td>in, page-wide already</td><td class="mono">esc, fmtDur (core/dom-format.js), apiFetch (core/transport.js)</td>
+    <td>read by the dialog itself, exactly as before the move. They are column-0 declarations in files the shell loads
+    earlier, so the module needs no argument for them.</td></tr>
+<tr><td>in, page-wide at call time</td><td class="mono">PipelineModal, PipelineFlow</td>
+    <td>read through a <code>typeof</code> guard inside <code>openTaskPipelineFlow</code>, unchanged: a page without them
+    opens no preview instead of throwing.</td></tr>
+<tr><td>out</td><td class="mono">openTaskPipelineWindow, pipeWindowWire</td>
+    <td>returned in one object and destructured at the cut point, so the door line and the boot line below keep their
+    exact spellings.</td></tr>
+</table>
+
+<h3>What the module is, at its own lines</h3>
+<pre>public/assistant/task-pipeline-window.js, 710 lines, 44,627 bytes
+
+  46  window.WMApp.taskPipelineWindow = function taskPipelineWindow(deps) {
+  47    "use strict";
+  48    const { as$, queueAct, openInitiativeCard, openInitiativesTab, openQueueWaveSuggest } = deps;
+  49
+  50    // ---- the task pipeline window ---------------------------------------------------------------
+ ...     the 656 lines that left public/assistant.js, byte for byte, at the same indent
+ 705    // ---- end the task pipeline window -----------------------------------------------------------
+706
+707    // The two names the panel keeps reading after the move ...
+708    return { openTaskPipelineWindow, pipeWindowWire };
+709  };</pre>
+<p>No <code>import</code>, no <code>export</code>, one factory and no page names besides the namespace it hangs
+<code>WMApp</code> on. The one word in the moved text that reads like a module keyword is the phrase "the re-export" in a
+button title, which is a string.</p>
+
+<h2>3. What changed, and why none of it is a behaviour change</h2>
+<p>The moved text is the base's own bytes, so the comparison that matters is the one over the lines that did NOT move.
+There are four places, and each is a declaration of the same thing written where the page can still reach it.</p>
+<div class="wrap"><table>
+<tr><th>Where</th><th>What is new</th><th>Why it is not a behaviour change</th></tr>
+<tr><td class="mono">public/assistant/task-pipeline-window.js:1-45</td>
+    <td>a 45-line header naming the cut, the seam and the dependencies</td>
+    <td>comment only. Every claim in it is checkable from the two files and from this page's tables.</td></tr>
+<tr><td class="mono">public/assistant/task-pipeline-window.js:46-48</td>
+    <td>the factory line, <code>"use strict";</code>, and the deps destructuring</td>
+    <td>the IIFE it left was already strict, so strictness is unchanged, and the destructuring binds the same five
+    identifiers the moved bodies already read by name from the enclosing scope.</td></tr>
+<tr><td class="mono">public/assistant/task-pipeline-window.js:707-709</td>
+    <td>the return object and the factory's closer</td>
+    <td>returns the two names the file still reads. Nothing in the band is exported that was not read before.</td></tr>
+<tr><td class="mono">public/assistant.js:9498-9522</td>
+    <td>the cut-point comment and
+    <code>const { openTaskPipelineWindow, pipeWindowWire } = window.WMApp.taskPipelineWindow({...});</code></td>
+    <td>the same two identifiers, bound at the same point in the file's load, to the same functions. The five
+    dependencies are read at the same moment they would have been read by the declarations that stood there.</td></tr>
+</table></div>
+<p>Nothing else in <code>public/assistant.js</code> changed: <code>git diff --numstat</code> reads
+<code>22 653 public/assistant.js</code>. The 653 removed lines against the region's 656, and the 22 added lines against the
+25 the replacement block occupies, are the three blank lines the two blocks share at the same position: git matches those
+rather than deleting and re-adding them. The net is the 631 lines the file is shorter (11,958 to 11,327).</p>
+
+<h3>The declarations, before and after</h3>
+<div class="wrap"><table>
+<tr><th>File</th><th class="n">function</th><th class="n">async function</th><th class="n">const</th><th class="n">let</th><th class="n">named declarations</th></tr>
+<tr><td class="mono">public/assistant.js at f4712ba6</td><td class="n">310</td><td class="n">49</td><td class="n">160</td><td class="n">107</td><td class="n">626</td></tr>
+<tr><td class="mono">public/assistant.js after the cut</td><td class="n">292</td><td class="n">45</td><td class="n">156</td><td class="n">107</td><td class="n">600</td></tr>
+<tr><td class="mono">public/assistant/task-pipeline-window.js</td><td class="n">18</td><td class="n">4</td><td class="n">4</td><td class="n">0</td><td class="n">26</td></tr>
+</table></div>
+<p>626 less 26 is 600, exactly. The cut also adds one destructuring <code>const</code> at the cut point and one inside the
+factory, neither of which binds a new name: the first binds the two names the return object carries, the second the five
+the argument object carries. Checked by name as well as by count: 0 of the 26 band names is still declared in
+<code>public/assistant.js</code>, 0 is missing from the module, and 0 appears twice in it.</p>
+
+<h3>The two statements that stayed, and why they had to</h3>
+<p>Both were named by the map before this cut started, and both are still in <code>public/assistant.js</code>:</p>
+<pre>11323    window.__openTaskPipelineWindow = openTaskPipelineWindow;
+         // the door Settings > Bundles presses (public/settings-window.js:1897)
+11326    pipeWindowWire();</pre>
+<p>The first is one of the file's 12 <code>window.__*</code> door names, and the surface outside the rail that reads it is
+Settings &gt; Bundles. The second is a registration, and the order this page adds its listeners in is part of what it
+does: the delegated capture handlers on <code>#assistant</code> come before the dialog host's own handlers in the same
+statement, and moving that call to the module's load would have put it before the panel exists. Both now name the
+bindings the factory call created, which is why the factory has to return <code>pipeWindowWire</code> and not only the
+opener.</p>
+
+<h2>4. The one page tag, and the line it took</h2>
+<p><code>public/index.html:2409</code> now reads</p>
+<pre>  &lt;script src="/assistant/task-pipeline-window.js"&gt;&lt;/script&gt;</pre>
+<p>and it is the only tag this cut adds. It sits directly after the <code>/assistant/watches.js</code> tag (line 2400)
+and directly before <code>/assistant.js</code>'s own comment block and its tag (lines 2401 to 2403), which is the same
+slot the map's section 3 named for any new module: after 2371 and before 2374 on the map's base, and after the watches
+tag and before <code>/assistant.js</code> here. It is immediately before the file whose factory call reads it, and it is
+NOT between <code>/assistant.js</code>'s comment and its tag, because a comment belongs to the tag under it and a second
+file's comment over this tag would mislabel one of the two.</p>
+<p>The module declares and runs nothing at load, so its position costs nothing: it hangs one factory on
+<code>window.WMApp</code> and returns. <code>public/assistant.js</code> is the only file that loads it, and
+<code>public/assistant/</code> now carries two scripts: <code>watches.js</code> (143 lines, cut in November) and this one.</p>
+
+<h2>5. The two tests that pinned the band, and how each was repointed</h2>
+<p>The map warned that tests which slice a region are real work a cut spends its life discovering. Two were found by
+scanning every file for a slicer whose argument text lives inside the band, and both were repointed deliberately.</p>
+<div class="wrap"><table>
+<tr><th>Test</th><th>What it pinned</th><th>The repoint</th><th>What it still asserts</th></tr>
+<tr><td class="mono">test/task-pipeline-window-ui.test.js</td>
+    <td>the band's text, by its banner: <code>sliceRegion(assistant, "the task pipeline window")</code> at what was line 60</td>
+    <td>the binding now reads <code>public/assistant/task-pipeline-window.js</code>, and the slice names it. The banner
+    pair travelled with the band, so the slice returns the same 654 lines it always did.</td>
+    <td>all 19 of its tests, unchanged: the markup against the route's own model, the elapsed arithmetic against a
+    fixed clock, the three modes, the modal's focus and Tab behaviour, the assignment control.</td></tr>
+<tr><td class="mono">test/queue-initiative-chip.test.js</td>
+    <td>the chip's capture listener, sliced out of <code>public/assistant.js</code> between two of the band's own lines,
+    and counted once over that file</td>
+    <td>the press is sliced from the module, and the count runs over <code>pipeWindow + "\n" + assistant</code>: the two
+    files in page order, so the claim is about the page and not about one file.</td>
+    <td>that the qinit press is a capture listener with <code>preventDefault</code> and <code>stopPropagation</code>,
+    registered exactly once, opening a named card or the unfiltered tab.</td></tr>
+</table></div>
+<p>Neither repoint weakens an assertion, and neither could have passed by accident: <code>sliceRegion</code> throws by
+name when a marker is absent, and <code>sliceBetween</code> throws when either of its two strings is absent.</p>
+
+<h2>6. The gates, with what each answered</h2>
+<div class="wrap"><table>
+<tr><th>Command</th><th class="n">Cost</th><th>Answer</th></tr>
+<tr><td class="mono">npm run test:changed -- --only self,import</td><td class="n">0.5 s</td>
+    <td><span class="ok">pass</span> 2 files, 32 tests, 0 fail, exit 0.</td></tr>
+<tr><td class="mono">node --test test/task-pipeline-window-ui.test.js test/queue-initiative-chip.test.js</td><td class="n">0.5 s</td>
+    <td><span class="ok">pass</span> 32 tests, 0 fail.</td></tr>
+<tr><td class="mono">npm run verify:row-chips</td><td class="n">2 m 40 s</td>
+    <td><span class="ok">178 checks, 0 failed</span>, and "no page error was raised while driving the board: 0".</td></tr>
+<tr><td class="mono">npm run verify:landing-gates</td><td class="n">27 s</td>
+    <td><span class="ok">PASS</span>, all five checks ran on this tree: absolute-paths clean (4,076 tracked files, 1,797
+    paths, none new), css-split pin green (3,838 rules in 21 sheets), css-split origin green (0 unexplained, 0 lost),
+    version-tags PASS (0 failures at HEAD against 0 at origin/main), session-cost green (53 of 53), and stale-pins green,
+    which is the one that matters here: 781 of 781 test files, 1,716 source bindings (the base's 1,714 plus the two this
+    cut repointed), 1,192 absence pins excluded.</td></tr>
+<tr><td class="mono">npm run verify:session-cost</td><td class="n">part of the above</td>
+    <td><span class="ok">53/53 checks held</span>; the gate exits 2 naming a page name it cannot find, and it found none.</td></tr>
+<tr><td class="mono">node tools/verify-task-pipeline-window.mjs</td><td class="n">one run</td>
+    <td><span class="ok">66/66 checks passed</span> on this tree.</td></tr>
+<tr><td class="mono">node tools/verify-task-pipeline-window.mjs --root &lt;git archive of f4712ba6&gt;</td><td class="n">one run</td>
+    <td><span class="ok">66/66 checks passed</span> on the base.</td></tr>
+</table></div>
+<p class="sml">Why the first command is narrowed: the full <code>test:changed</code> set is 270 files and 31 to 52
+minutes on this host, because 250-odd tests mention <code>public/assistant.js</code> or <code>public/index.html</code> in
+prose. The narrowing is printed by the tool: <code>--only self,import</code> keeps the two test files this diff edits and
+any test whose import chain reaches a changed module (there are none). The risk that narrowing leaves behind, a test
+grepping text that left the file, is exactly the class <code>verify:stale-pins</code> scans statically across all 781 test
+files, and it ran green inside the landing gates above. A separate scan for the band's own names across the test tree and tools found
+only the two test files repointed here, plus four browser tools that drive the real page (two of them are the probe runs in section 7).</p>
+
+<h2>7. The probe: the same 66 checks, on the base and on the cut</h2>
+<p>The tool boots its own throwaway panel from a checkout on a spare port, with its own store and a dead apiServer, serves
+one studio bundle and a queue of one row per answer the window can give, and drives headless Chromium. It was run twice:
+once against this tree, and once against a <code>git archive</code> of <code>f4712ba6</code> served by the tool's own
+<code>--root</code> flag, with no worktree cut for the comparison.</p>
+<div class="wrap"><table>
+<tr><th>Reading</th><th>Base archive <code>f4712ba6</code></th><th>This tree</th></tr>
+<tr><td>checks passed</td><td class="n ok">66 of 66</td><td class="n ok">66 of 66</td></tr>
+<tr><td>check names, in order</td><td colspan="2">identical: the same 66 names in the same order in both ledgers</td></tr>
+<tr><td>page errors</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+<tr><td>console errors</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+</table></div>
+<p>What the drive actually did, quoted from the run's own lines: it opened the window from a queue row's pipeline chip and
+drew the sequence with the current stage marked and its "position of count"; it moved task #12 to another stage through the
+window's own control and read the stage back out of the queue file on disk, with a real UTC stamp
+(<code>enteredAt</code> written at the moment of the press); it closed and reopened the window and the assigned stage was
+still there, because the record is the record and not the dialog; it cleared the assignment and the row behind said "the
+assistant decides" again with <code>pipelineRun: null</code> stored rather than a deleted field; it let the tick run
+(the one 1.2 s wait, which is only that the visible span moves); it took focus on open, kept Tab inside the dialog, closed
+on Escape and on the backdrop, and handed focus back to the row that opened it. Four refusal shapes were driven too: a
+pipeline the bundle left, a stage its pipeline left, a record that is not readable at all, and a bundle file that is
+gone.</p>
+
+<h2>8. What this cut does not do</h2>
+<ul>
+  <li>It does not rename anything, reformat anything, or touch a call site other than the two tests named in section 5.</li>
+  <li>It does not touch the board's main script (<code>public/app.js</code>), the queue's pane, or the settings window: none
+  of them is in the diff.</li>
+  <li>It does not test the whole suite. <code>npm run test:full</code> was not run; the narrowed fast gate, the landing
+  gates, the row's own surface gate and the booted-page probe are the evidence, and the report says which of them covers
+  which risk.</li>
+  <li>The map's next two cuts (the header's turn search at 671-1339 and the bridge at 8541-8841) are untouched.</li>
+</ul>
+
+<h2>9. The commands this page's numbers came from</h2>
+<pre>$ git rev-parse --short HEAD ; git rev-parse --short f4712ba6:public/assistant.js
+f4712ba6
+c9dd0a51
+
+$ grep -n '^  // ---- the task pipeline window\|^  // ---- end the task pipeline window' public/assistant.js
+9498:  // ---- the task pipeline window ---------------------------------------------------------------
+10153:  // ---- end the task pipeline window -----------------------------------------------------------
+
+$ wc -l public/assistant.js public/assistant/task-pipeline-window.js
+ 11327 public/assistant.js
+   710 public/assistant/task-pipeline-window.js
+
+$ git show f4712ba6:public/assistant.js | sed -n '9498,10153p' > base-span.txt   # then hashed, both regimes
+$ node tools/verify-task-pipeline-window.mjs --json tree.json          # 66/66, no page errors, no console errors
+$ node tools/verify-task-pipeline-window.mjs --root &lt;archive&gt; --json base.json   # 66/66, the same 66 names
+$ npm run verify:landing-gates                                          # PASS, all five
+$ npm run verify:row-chips                                             # 178 checks, 0 failed
+$ npm run test:changed -- --only self,import                            # 2 files, 32 tests, 0 fail</pre>
+
+</body>
+</html>
