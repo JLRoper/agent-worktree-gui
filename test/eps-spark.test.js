@@ -1,7 +1,8 @@
 // The header's rate line and the sparkline beside it, pinned without a browser (queue row 1227, extended by row 1286).
 //
 // The page used to compute `events/s` from the SSE events this TAB had seen over its own lifetime, so the number had
-// no window to name and vanished with the tab. The panel now serves the series (lib/eps-ring.js) and public/app.js
+// no window to name and vanished with the tab. The panel now serves the series (lib/eps-ring.js) and the block
+// public/app.js used to hold
 // draws it. This file evaluates the page's own region - `// ---- the rate's history` - against a fake SVG node, so
 // the three things a later edit could undo silently are checked here:
 //
@@ -23,7 +24,10 @@ import { poolTurnLatency } from "../lib/turn-latency.js";
 import { sliceBetween, sliceRegion } from "../tools/panel-testkit.mjs";
 
 const lf = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const region = sliceRegion(lf("../public/app.js"), "the rate's history");
+// THE BLOCK MOVED OUT OF public/app.js (row 1361, the cut recorded in docs/reports/), so this reads the
+// classic script that carries it now. The region text is unchanged: the banner and the end marker travelled
+// with the block, so what follows `// ---- the rate's history` is the same source the page ships.
+const region = sliceRegion(lf("../public/board/rate-history.js"), "the rate's history");
 const domFormat = lf("../public/core/dom-format.js");
 
 /** The smallest SVG node the painter touches: attributes, children, a title, and remove(). */

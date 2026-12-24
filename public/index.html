@@ -2219,6 +2219,14 @@
        only, so that order costs nothing and nothing here waits on boot. The card's renderers are /turn-question.js,
        an earlier cut, and the Settings row that writes the look stays in the Settings window. -->
   <script src="/board/question.js"></script>
+  <!-- The rate's history, out of app.js (the next cut after cut 3 of row 1361, ranked first in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams): the panel's served
+       events-per-second series, the sparkline drawn from it in two places, and the tooltips that say what
+       each figure counts. Loaded immediately before app.js, which calls these names by bare name and
+       re-exports them on window.WMApp.rateHistory; it declares only, so that order costs nothing and
+       nothing here waits on boot. The four names it reads from app.js (`state`, `headerStatsOn`, `$`,
+       `fmtDur`) are read at call time, after every script has loaded. -->
+  <script src="/board/rate-history.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
