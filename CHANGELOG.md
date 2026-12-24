@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.170 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.171 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1425 releases from v0.1.0 (2026-10-20) to v3.43.170 (2026-12-24), 4008 commits listed between the tags. The landing's own version bump
+1426 releases from v0.1.0 (2026-10-20) to v3.43.171 (2026-12-24), 4011 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.171 — 2026-12-24 · 3 commits
+
+[`83887c2`](https://github.com/JLRoper/agent-worktree-gui/commit/83887c28ce66e2841ad4bc70de7d443946782bb1) · [compare v3.43.170...v3.43.171](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.170...v3.43.171)
+
+### Fixed
+
+- fix(tiers): a promotion reads its rows, even when the previous read landed inside the claim second ([`d062473`](https://github.com/JLRoper/agent-worktree-gui/commit/d062473d007f251c05d54b11de1f8227cba71280))
+
+### Docs & tests
+
+- docs: render the changelog - 1425 releases ([`778050c`](https://github.com/JLRoper/agent-worktree-gui/commit/778050cff7ccf7db82a4a4ac9d32b0c1736adb63))
+- docs(reports): the promotion that read no row, the flake measurement, and the side that was wrong ([`8b0e75a`](https://github.com/JLRoper/agent-worktree-gui/commit/8b0e75a66487466608ae47075038731daccf3686))
 
 ## v3.43.170 — 2026-12-24 · 3 commits
 
