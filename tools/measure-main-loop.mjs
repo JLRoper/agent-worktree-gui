@@ -25,6 +25,14 @@
 //              the arm opens a folder and a project through the page's own controls and waits until real rows are
 //              DRAWN before it presses one. Every sample carries the board it was taken on - rows in state, rows
 //              drawn, and the live runs - so a latency cannot be quoted without the board it belongs to.
+//              THE QUIET READING IS ITS OWN READING (`waitQuiet`): before each sample the arm waits for the scan queue
+//              to drain (inFlight 0, size 0), and a sample counts as quiet only when the queue was idle before it, no
+//              scan COMPLETED during it, and no run was painting. `clickSummary` splits the samples into those two
+//              sets and names the one a reader should compare against the 3.41.2 baseline. `--quiet-wait 0` takes the
+//              busy board deliberately.
+//              THREE BOARD SHAPES, NAMED. one project open (the baseline's shape), every section open
+//              (`rowExpandAllOpen`, the app's own Expand all), and a browser that boots with a folder COLLAPSED
+//              (`--force-collapsed-folder`), which is the only way the arm's folder half ever runs.
 //   viewport   the size the context is ASKED for (--viewport, default 1440x1000, passed to withBrowser) and the size
 //              the page reports it has,
 //              read back with page.viewportSize() and window.innerWidth/innerHeight. The JSON's `viewport` is that
@@ -57,6 +65,15 @@ const IDLE_MS = Number(opt("--idle-ms", 8000));
 const ROUNDS = Number(opt("--rounds", 2));
 const CLICK_ROUNDS = Number(opt("--click-rounds", 3));
 const ONLY = opt("--only", "");
+// HOW LONG THE ARM WILL WAIT FOR A QUIET BOARD BEFORE A SAMPLE (queue row KEY-741984). A sample taken while the scan
+// scheduler is applying a project pass is a number measured against somebody else's work: the same build read 6.8 ms
+// quiet and 14.5 ms with one scan applying and five queued. So each round now waits for the queue to drain first, and
+// `--quiet-wait 0` is the explicit opt-out for a run that wants the busy board on purpose.
+const QUIET_WAIT_MS = Number(opt("--quiet-wait", 90_000));
+// FORCE THE COLLAPSED-FOLDER BRANCH. The page boots with every folder open, so the arm's folder half never ran on
+// either proof (`opened.folder` was false both times). This flag puts `wm.collapsedRoots` in the page's own storage
+// and reloads, which is exactly the browser the branch is defensive for, then lets the arm open the folder itself.
+const FORCE_FOLDER = argv.includes("--force-collapsed-folder");
 
 const r1 = (n) => (Number.isFinite(n) ? Math.round(n * 10) / 10 : null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -516,6 +533,92 @@ async function armRows(page, { deadlineMs = 20_000 } = {}) {
   return { armed: after.real > 0, how: "opened", before, target, opened, waitedMs: Date.now() - startedAt, after };
 }
 
+// ---- THE QUIET BOARD, AS A GATE THE ARM KNOWS HOW TO WAIT FOR -------------------------------------------------
+// The spread this row was filed on was not a board-size effect and not a page effect: rounds 2 to 5 of the 625-row arm
+// ran while one project pass was applying and 5 to 13 more were queued, and a scan's apply is synchronous on the
+// page's one loop. So an arm that wants a number comparable to the quiet 3.41.2 baseline has to WAIT for the board to
+// have nothing in flight, and then prove it did: `quiet` is a fact read on the same beat as the sample, never an
+// assumption about the run. `--quiet-wait 0` returns at once and the samples are then recorded as busy, which is the
+// honest way to take a busy reading on purpose.
+async function waitQuiet(deadlineMs = QUIET_WAIT_MS, stepMs = 250) {
+  const startedAt = Date.now();
+  const idle = (c) => Boolean(c) && !c.error && c.inFlight === 0 && c.size === 0;
+  let at = await scanCounter();
+  let polls = 1;
+  if (deadlineMs <= 0) return { quiet: idle(at), waitedMs: 0, polls, at, why: idle(at) ? "queue idle at once" : "quiet wait disabled" };
+  while (!idle(at) && Date.now() - startedAt < deadlineMs) {
+    await sleep(stepMs);
+    at = await scanCounter();
+    polls += 1;
+  }
+  return {
+    quiet: idle(at),
+    waitedMs: Date.now() - startedAt,
+    polls,
+    at,
+    why: idle(at) ? "the scan queue drained" : `the scan queue was still busy after ${deadlineMs}ms`,
+  };
+}
+
+// WHAT MADE A SAMPLE NOT QUIET, in the page's own terms. A sample is quiet when the queue was idle when the board was
+// read AND no scan COMPLETED between the read and the frame AND nothing was running. The completed counter is the one
+// that catches a scan that landed INSIDE the click: `before` and `after` can both read 0/0 while a pass applied in
+// between, and that sample is exactly the one a reader must not compare with a quiet baseline.
+function quietVerdict({ board, scanBefore, scanAfter }) {
+  const reasons = [];
+  const idle = (c) => Boolean(c) && !c.error && c.inFlight === 0 && c.size === 0;
+  if (!scanBefore) reasons.push("no scan counter before the sample");
+  else if (scanBefore.error) reasons.push(`scan counter error: ${scanBefore.error}`);
+  else if (!idle(scanBefore)) reasons.push(`${scanBefore.inFlight} scan(s) in flight, ${scanBefore.size} queued when the board was read`);
+  if (scanBefore && scanAfter && Number.isFinite(scanBefore.completed) && Number.isFinite(scanAfter.completed) && scanAfter.completed !== scanBefore.completed) {
+    reasons.push(`${scanAfter.completed - scanBefore.completed} scan(s) completed during the sample`);
+  }
+  if (board && board.liveRuns) reasons.push(`${board.liveRuns} live run(s) painting`);
+  return { quiet: reasons.length === 0, why: reasons.length ? reasons.join("; ") : "queue idle before, nothing applied during, no live run" };
+}
+
+// ONE PLACE THAT SAYS WHICH NUMBER TO COMPARE. The brief's second question is not answered by a table with a scan
+// column beside it: a reader needs the quiet reading NAMED, the busy ones kept as the other set, and the comparison
+// rule in the same object. First quiet sample wins, because it is the one taken on the least-disturbed board.
+function summarizeClicks(rounds) {
+  const samples = (rounds || []).filter((r) => typeof r.ms === "number");
+  const quiet = samples.filter((r) => r.quiet);
+  const busy = samples.filter((r) => !r.quiet);
+  const median = (list) => {
+    if (!list.length) return null;
+    const s = [...list].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : Math.round(((s[mid - 1] + s[mid]) / 2) * 10) / 10;
+  };
+  const pack = (list) => ({
+    count: list.length,
+    rounds: list.map((r) => r.round),
+    ms: list.map((r) => r.ms),
+    min: list.length ? Math.min(...list.map((r) => r.ms)) : null,
+    max: list.length ? Math.max(...list.map((r) => r.ms)) : null,
+    median: median(list.length ? list.map((r) => r.ms) : []),
+    notQuietBecause: list.filter((r) => r.quietWhy && !r.quiet).map((r) => ({ round: r.round, why: r.quietWhy })),
+  });
+  return {
+    rule:
+      "quiet = the scan queue read inFlight 0 and size 0 when the board was read, no scan completed between the read and the click's first paint, and liveRuns 0",
+    quiet: pack(quiet),
+    busy: pack(busy),
+    comparable: quiet.length
+      ? {
+          round: quiet[0].round,
+          ms: quiet[0].ms,
+          why: `quiet reading from round ${quiet[0].round}: the first sample with an idle scan queue, nothing applying during it and no live run`,
+        }
+      : {
+          round: null,
+          ms: null,
+          why: `no quiet sample in this run: ${samples.length} sample(s), every one with work in flight or a scan applying - re-run with a longer --quiet-wait, or quote the busy set as a busy reading and not against the quiet baseline`,
+        },
+    samples: samples.map((r) => ({ round: r.round, ms: r.ms, quiet: r.quiet, quietWhy: r.quietWhy || null, scanBefore: r.scanBefore, scanAfter: r.scanAfter, liveRuns: r.board ? r.board.liveRuns : null })),
+  };
+}
+
 async function snapshotState(page) {
   return page.evaluate(() => {
     const r = (n) => Math.round(n * 10) / 10;
@@ -881,6 +984,40 @@ await withBrowser(async ({ browser, page }) => {
   await phase("rowExpand", async () => {
     if (!want("clicks")) return;
     result.phases.rowExpand = [];
+    // THE FOLDER BRANCH, FORCED (--force-collapsed-folder). A page that boots with every folder open can never reach
+    // the arm's `opened.folder` half, so this puts the page in the state the branch exists for: the root's key in the
+    // page's own `wm.collapsedRoots` storage, then a reload. The arm finds a collapsed root, opens it with the root's
+    // own head, and only then can it reach a row.
+    if (FORCE_FOLDER) {
+      const roots = await page.evaluate(() => {
+        const fromDom = [...document.querySelectorAll("section.root-group[data-root]")].map((s) => s.dataset.root);
+        const fromState = typeof boardRoots === "function" ? boardRoots() : [];
+        return [...new Set([...fromDom, ...fromState])];
+      });
+      await page.evaluate((list) => {
+        const now = new Set([...((() => { try { return JSON.parse(localStorage.getItem("wm.collapsedRoots") || "[]"); } catch { return []; } })()), ...list]);
+        localStorage.setItem("wm.collapsedRoots", JSON.stringify([...now]));
+      }, roots);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await sleep(2500);
+      await page.evaluate(wrapAppliersScript);
+      for (let i = 0; i < 20; i++) {
+        if (await page.evaluate(attachStreamScript)) break;
+        await sleep(500);
+      }
+      await settleOnRows(page, 3000);
+      const held = await page.evaluate((list) => {
+        const sections = [...document.querySelectorAll("section.root-group[data-root]")];
+        return {
+          stored: (() => { try { return JSON.parse(localStorage.getItem("wm.collapsedRoots") || "[]"); } catch { return null; } })(),
+          roots: sections.map((s) => ({ root: s.dataset.root, collapsed: s.classList.contains("collapsed") })),
+          rowsInState: typeof state !== "undefined" && state.rows ? state.rows.size : null,
+          drawn: document.querySelectorAll("tr.row[data-key]").length,
+          requested: list,
+        };
+      }, roots);
+      result.phases.forcedFolder = { ...held, everyRootCollapsed: held.roots.length > 0 && held.roots.every((r) => r.collapsed) };
+    }
     for (let i = 0; i < CLICK_ROUNDS; i++) {
       // ARM FIRST, and keep the FIRST arm's whole evidence: that is the record of how a board with no open section
       // came to have a row to press. Later rounds re-arm (a frame can rebuild the board) and only say so.
@@ -892,6 +1029,10 @@ await withBrowser(async ({ browser, page }) => {
         await sleep(700);
         result.phases.rowExpand.push({ round: i + 1, setup: "closed", key: k, stillOpen: await page.evaluate(() => state.expanded.size) });
       }
+      // WAIT FOR A QUIET BOARD, and record the wait beside the sample: a scan applying inside the click is the one
+      // thing the trace cannot attribute, so the arm does not take the sample until the queue is drained (or says how
+      // long it waited and why it gave up).
+      const quietWait = await waitQuiet();
       // The board at the instant of the sample: rows in state, rows drawn, live runs. The scan counter is read on
       // the same beat as the tab switch's, because a scan apply inside the click is the one thing the trace misses.
       const board = await boardAt(page);
@@ -902,18 +1043,24 @@ await withBrowser(async ({ browser, page }) => {
         result.phases.lastRowKey = k;
       });
       const c = clickToPaint(ev);
+      const scanAfter = await scanCounter();
+      const verdict = quietVerdict({ board, scanBefore, scanAfter });
       result.phases.rowExpand.push({
         round: i + 1,
         ...c,
         board,
         scanBefore,
-        scanAfter: await scanCounter(),
-        armed: { how: rowArm.how, waitedMs: rowArm.waitedMs, target: rowArm.target ? rowArm.target.project : null },
+        scanAfter,
+        quietWait,
+        quiet: verdict.quiet,
+        quietWhy: verdict.why,
+        armed: { how: rowArm.how, waitedMs: rowArm.waitedMs, target: rowArm.target ? rowArm.target.project : null, opened: rowArm.opened },
         opened: await page.evaluate((k) => state.expanded.has(k), result.phases.lastRowKey),
         detailRows: await page.evaluate(() => document.querySelectorAll("tbody.detail").length),
       });
       await sleep(300);
     }
+    result.phases.clickSummary = summarizeClicks(result.phases.rowExpand);
   });
 
   // ---- click to paint: a tab switch (the assistant's Queue sub-tab, then Initiatives) ---------------------
@@ -1036,6 +1183,71 @@ await withBrowser(async ({ browser, page }) => {
       await sleep(300);
     }
   });
+  // ---- click to paint: EVERY SECTION OPEN (the shape the row was missing a number for) --------------------
+  // The row's third question: every click number this instrument has published was taken with ONE project open, which
+  // is the baseline's shape and a reader's shape, but not the board with every section open. This phase opens them all
+  // through the app's own global Expand all (setEverythingOpen, the same function Ctrl+] calls - a blind press on a
+  // folder button measures the wrong direction), waits until the page says every project is expanded AND a real row is
+  // drawn, then measures the same real mouse click. It runs LAST so the shapes before it are unaffected, and it keeps
+  // the expanded count and drawn count beside the number so "every section open" is a measurement and not a label.
+  await phase("rowExpandAllOpen", async () => {
+    if (!want("clicks")) return;
+    // THE BOARD, BACK IN FRONT. This phase runs after the tab switch and the queue edit, which leave the assistant
+    // float open (`state.assistantOpen`, an overlay over the board): a click at a row's coordinates would land on the
+    // float, not the row. Closing it through the page's own button is the same gesture a reader makes.
+    const assistantClosed = await page.evaluate(() => {
+      const open = typeof state !== "undefined" && state.assistantOpen;
+      if (open) document.getElementById("btn-assistant")?.click();
+      return Boolean(open);
+    });
+    if (assistantClosed) await sleep(1000);
+    const before = await census(page);
+    const projectsInState = before.projectsInState;
+    if (!(projectsInState > 1)) {
+      result.phases.rowExpandAllOpen = { skipped: `one project on the board (${projectsInState}): every section open is the shape it already has`, before };
+      return;
+    }
+    const t0 = Date.now();
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      setEverythingOpen(true);
+    });
+    let board = await boardAt(page);
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline && !(board.expandedProjects >= projectsInState && board.real > 0)) {
+      await sleep(500);
+      board = await boardAt(page);
+    }
+    const expandMs = Date.now() - t0;
+    const arm = await armRows(page);
+    const quietWait = await waitQuiet();
+    const atSample = await boardAt(page);
+    const scanBefore = await scanCounter();
+    const ev = await withTrace(cdp, async () => {
+      await rowClick();
+      await sleep(1000);
+    });
+    const c = clickToPaint(ev);
+    const scanAfter = await scanCounter();
+    const verdict = quietVerdict({ board: atSample, scanBefore, scanAfter });
+    const sample = {
+      shape: "every section open",
+      ...c,
+      board: atSample,
+      scanBefore,
+      scanAfter,
+      quietWait,
+      quiet: verdict.quiet,
+      quietWhy: verdict.why,
+      projectsInState,
+      expandedProjects: atSample.expandedProjects,
+      expandMs,
+      allSectionsOpen: atSample.expandedProjects >= projectsInState,
+      armed: { how: arm.how, waitedMs: arm.waitedMs, opened: arm.opened, target: arm.target ? arm.target.project : null },
+      detailRows: await page.evaluate(() => document.querySelectorAll("tbody.detail").length),
+    };
+    result.phases.rowExpandAllOpen = { ...sample, summary: summarizeClicks([{ round: 1, ...sample }]) };
+  });
 }, { viewport: VIEWPORT });
 
 mkdirSync(path.dirname(OUT || path.join(process.cwd(), "x.json")), { recursive: true });
@@ -1068,9 +1280,28 @@ const brief = {
   folds: result.phases.folds,
   bigProject: result.phases.bigProject,
   rowArm: result.phases.rowArm,
+  forcedFolder: result.phases.forcedFolder,
+  clickSummary: result.phases.clickSummary,
   applyFrame: (result.phases.applyFrame || []).map((r) => ({ round: r.round, roundMs: r.roundMs, applies: r.applies, longTasks: r.longTasks.map((l) => l.dur), frames: r.frames, churn: r.churn, dom: r.dom })),
   idleTrace: result.phases.idleTrace,
-  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, phases: r.phases, detailRows: r.detailRows, board: r.board, armed: r.armed, scanBefore: r.scanBefore, scanAfter: r.scanAfter })),
+  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, phases: r.phases, detailRows: r.detailRows, board: r.board, armed: r.armed, quiet: r.quiet, quietWhy: r.quietWhy, quietWaitMs: r.quietWait ? r.quietWait.waitedMs : null, scanBefore: r.scanBefore, scanAfter: r.scanAfter })),
+  rowExpandAllOpen: result.phases.rowExpandAllOpen
+    ? {
+        skipped: result.phases.rowExpandAllOpen.skipped || null,
+        ms: result.phases.rowExpandAllOpen.ms,
+        taskMs: result.phases.rowExpandAllOpen.taskMs,
+        projectsInState: result.phases.rowExpandAllOpen.projectsInState,
+        expandedProjects: result.phases.rowExpandAllOpen.expandedProjects,
+        allSectionsOpen: result.phases.rowExpandAllOpen.allSectionsOpen,
+        expandMs: result.phases.rowExpandAllOpen.expandMs,
+        quiet: result.phases.rowExpandAllOpen.quiet,
+        quietWhy: result.phases.rowExpandAllOpen.quietWhy,
+        board: result.phases.rowExpandAllOpen.board,
+        armed: result.phases.rowExpandAllOpen.armed,
+        scanBefore: result.phases.rowExpandAllOpen.scanBefore,
+        scanAfter: result.phases.rowExpandAllOpen.scanAfter,
+      }
+    : null,
   tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside, phases: r.phases, scanBefore: r.scanBefore, scanAfter: r.scanAfter })),
   queueEdit: result.phases.queueEdit,
   scroll: (result.phases.scroll || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, windowMs: r.windowMs, scrollY: r.scrollY, longTasks: r.longTasks, gaps: r.gaps })),
