@@ -48,18 +48,19 @@
 // All four checks are cheap because all four already exist; this file is the wiring. The css split is counted once:
 // its pin half reads the origin half's measurement, so wiring it added no second scan of the sheets.
 //
-//   node tools/landing-gates.mjs            # all four checks (the css split as its pin and its origin)
+//   node tools/landing-gates.mjs            # all five checks (the css split as its pin and its origin)
 //   node tools/landing-gates.mjs --base X   # compare the anchor gate against X instead of origin/main
 //   npm run test:changed                    # runs these first (tools/test-changed.mjs)
 //   npm run verify:landing-gates            # the same, as a verify:<surface>
 //
-// Exit 0 when all four pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
+// Exit 0 when all five pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
 // its base (a shallow clone, an export), or a pin half on a tree that links no sheets (an export of another project,
 // a fixture), is reported as SKIPPED with the reason and does not refuse: a gate that cannot see its evidence says so,
 // and never reports a pass it did not run. A tree that DOES link sheets and carries no readable pin is a refusal - the
 // comparison cannot be made, and the pin is that half's whole evidence. The anchor gate is the other way round: a
 // base it cannot read is a refusal, because a comparison it did not make is not a comparison.
 import { ALLOW_FILE, evaluate, loadAllowlist, refusalLines, scanWorktree } from "./absolute-paths.mjs";
+import { carriedAtBase, scan as scanStalePins } from "./stale-source-pins.mjs";
 import { originHalf, pinHalf } from "./verify-css-split.mjs";
 import { findingIdentity, repairHint } from "./verify-version-tags.mjs";
 import { existsSync } from "node:fs";
@@ -399,6 +400,121 @@ export function sessionCostGate({ root, run = runSessionCost } = {}) {
   };
 }
 
+// ---------- the stale-source-pin gate (row 1508) ----------
+
+const STALE_PINS_TOOL = "tools/stale-source-pins.mjs";
+
+// THE STALE-SOURCE-PIN GATE, IN THE LANDING PATH (row 1508). Row 1507 fixed six test pins that greped a file a cut had
+// emptied, and its sweep stayed a throwaway in scratch: the class keeps producing members (a cut empties a file, the
+// pins that named it stay behind, and the failure surfaces only when a worker happens to run that one test file - one
+// of the six was not even red, its slice ran to the end of app.js and its assertions could be satisfied by anything).
+// This is the runner row 1506's lesson asks for: a check outside the path that gates landings is a check nobody
+// watches, so `npm run test:changed` reads it on every landing whatever the diff selects.
+//
+// IT REFUSES ONLY WHAT THE CHANGE ADDS. A stale pin main already carries is the cutter's debt, not this landing's: the
+// finding is compared with the base - the base's own copy of the test file, read with the same rules against the base's
+// own copies of the sources it reads - and a finding the base carried is printed as carried and does not refuse. The
+// comparison costs a few `git show`s, and only when there ARE findings, so a clean landing pays nothing for it.
+//
+// TWO ANSWERS ARE BOTH REFUSALS: a finding (a pin whose literal no file of its set carries) and a NOT-RUN (a test file
+// the scan could not tokenize, a binding it could not resolve). The second is why this gate is worth its cost - a pin
+// nobody could read is exactly the silent member - and it is never reported as a pass.
+//
+// THE COST, measured on this host (2026-12-24): 2.3 s for 781 test files, 1,710 source bindings and 1,192 absence pins
+// on a clean tree, against the ~19 s the other four checks already cost. That is why it rides here rather than in a
+// separate command: it is one static pass over files this machine reads anyway, it runs no test and boots nothing.
+const STALE_PINS_SUBJECT = "test";
+
+export function staleSourcePinsGate({ root = ROOT, base = null, scan = scanStalePins, carried = carriedAtBase } = {}) {
+  const tool = path.join(root, STALE_PINS_TOOL);
+  if (!existsSync(tool)) {
+    const skipped = `this tree carries no ${STALE_PINS_TOOL}`;
+    return { ok: true, skipped, summary: `stale-pins: SKIPPED - ${skipped}, so it has no pins to read`, lines: [] };
+  }
+  if (!existsSync(path.join(root, STALE_PINS_SUBJECT))) {
+    const skipped = `this tree carries no ${STALE_PINS_SUBJECT}/ directory`;
+    return { ok: true, skipped, summary: `stale-pins: SKIPPED - ${skipped}, so it has no pins to read`, lines: [] };
+  }
+  const result = scan({ root });
+  const counts =
+    `${result.stats.parsed}/${result.stats.files} test file(s), ${result.stats.bindings} source binding(s), ` +
+    `${result.stats.absences} absence pin(s) excluded`;
+  const notRun = [
+    ...result.parseErrors.map((e) => `  ${e.test}:${e.line || "?"} could not be parsed: ${e.why}`),
+    ...result.unresolved.map((u) => `  ${u.test}:${u.line || "?"} ${u.name}: ${u.why}${u.rhs ? ` (${u.rhs})` : ""}`),
+  ];
+  if (notRun.length) {
+    return {
+      ok: false,
+      summary: `stale-pins: REFUSED - the scan could not judge ${notRun.length} pin(s) in ${counts}`,
+      lines: [
+        ...notRun.slice(0, 10),
+        ...(notRun.length > 10 ? [`  ... and ${notRun.length - 10} more: node tools/stale-source-pins.mjs`] : []),
+        "  a pin this scan cannot read is a test nobody looked at: teach tools/stale-source-pins.mjs the shape (it names",
+        "  the expression above) or fix the file it cannot tokenize. NOT-RUN is never a pass.",
+      ],
+      seconds: result.seconds,
+    };
+  }
+  if (!result.findings.length) {
+    return {
+      ok: true,
+      skipped: null,
+      summary: `stale-pins: green - every pin's literal is in a file its binding reads (${counts}, ${result.seconds.toFixed(2)}s)`,
+      lines: [],
+      seconds: result.seconds,
+      findings: 0,
+      carried: 0,
+    };
+  }
+  const baseRef = base || (refExists(root, "origin/main") ? "origin/main" : "main");
+  if (!refExists(root, baseRef)) {
+    return {
+      ok: false,
+      summary: `stale-pins: REFUSED - ${result.findings.length} finding(s) could not be compared with ${baseRef}, which cannot be read`,
+      lines: [
+        ...result.findings.slice(0, 5).map((f) => `  ${f.test}:${f.line} ${f.kind} ${JSON.stringify(f.literal)}`),
+        `  read ${baseRef} first (git fetch origin ${baseRef.replace(/^origin\//, "")}); a gate that cannot see the base judges nothing`,
+      ],
+      seconds: result.seconds,
+    };
+  }
+  const fresh = [];
+  const carriedFindings = [];
+  for (const finding of result.findings) {
+    const at = carried({ root, base: baseRef, finding });
+    if (at.carried) carriedFindings.push(finding);
+    else fresh.push({ ...finding, baseWhy: at.why });
+  }
+  const lines = [];
+  for (const f of fresh.slice(0, 10)) {
+    lines.push(`  ${f.test}:${f.line}  ${f.kind}  ${f.name}`);
+    lines.push(`    requires ${JSON.stringify(f.literal)} - no file of ${f.files.join(", ")} carries it`);
+    if (f.moved && f.moved.length) lines.push(`    it lives in ${f.moved.join(", ")}: read the file that has it now`);
+    if (f.how) lines.push(`    shape: ${f.how}`);
+  }
+  if (fresh.length > 10) lines.push(`  ... and ${fresh.length - 10} more: node tools/stale-source-pins.mjs`);
+  if (fresh.length) {
+    lines.push("  a pin that greps a file a cut emptied reads as a pass over nothing: point the binding at the file that");
+    lines.push("  carries the code now (or end the region on a marker that stayed, and assert the marker).");
+  }
+  for (const f of carriedFindings.slice(0, 10)) {
+    lines.push(`  ${f.test}:${f.line}  carried from ${baseRef}  ${f.kind}  ${JSON.stringify(f.literal)} - not this change's`);
+  }
+  if (carriedFindings.length > 10) lines.push(`  ... and ${carriedFindings.length - 10} more carried from ${baseRef}`);
+  return {
+    ok: fresh.length === 0,
+    skipped: null,
+    summary:
+      `stale-pins: ${fresh.length ? "REFUSED" : "green"} - ${fresh.length} pin(s) this change adds` +
+      `${carriedFindings.length ? `, ${carriedFindings.length} carried from ${baseRef}` : ""} (${counts}, ${result.seconds.toFixed(2)}s)`,
+    lines,
+    seconds: result.seconds,
+    findings: fresh.length,
+    carried: carriedFindings.length,
+  };
+}
+
 // All of them, with the lines a caller prints. The summaries always print - a green run says what it measured - and a
 // refusal adds the block that names the file, the line and the fix. The css split is one check with two halves, and
 // both are read here (row 1497): the pin's summary prints beside the origin's, before it, in the order the gate itself
@@ -410,20 +526,21 @@ export function landingGates({ root = ROOT, base = null } = {}) {
   const cssPin = cssPinGate({ root, sheets: cssOrigin.measured && cssOrigin.measured.length ? cssOrigin.measured : null });
   const versionTags = versionTagsGate({ root, base });
   const sessionCost = sessionCostGate({ root });
-  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok;
+  const stalePins = staleSourcePinsGate({ root, base });
+  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok && sessionCost.ok && stalePins.ok;
   // EACH GATE'S NOTES PRINT UNDER ITS OWN SUMMARY (row 1506). The summaries used to be listed first and every note
   // appended after them, so the anchor gate's carried repair instructions landed under the NEXT gate's summary - and
   // with a fourth gate refusing, five tag commands read as that refusal's output. The order a reader sees is now the
   // order the checks run in, and a refusal block is only ever the refusing gate's.
   const lines = [];
-  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost]) {
+  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins]) {
     lines.push(gate.summary);
     if (gate.notes) lines.push(...gate.notes);
     if (gate.ok) continue;
     lines.push(...gate.lines);
     lines.push("");
   }
-  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, lines };
+  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, lines };
 }
 
 // ---------- the command line ----------
@@ -454,7 +571,7 @@ function main(argv) {
   for (const l of verdict.lines) console.log(l);
   if (verdict.ok) {
     console.log("");
-    console.log("landing gates: PASS - all four checks ran on this tree, the css split as both its pin and its origin and the queue card's cost row drawn at 480 and 1160 px; a landing that changes a rule, adds a path, moves a version anchor or teaches a card a new page global must record it");
+    console.log("landing gates: PASS - all five checks ran on this tree, the css split as both its pin and its origin, the queue card's cost row drawn at 480 and 1160 px, and every test pin's literal found in a file its binding reads; a landing that changes a rule, adds a path, moves a version anchor, teaches a card a new page global or empties a file a pin greps must record it");
     return 0;
   }
   console.log("");

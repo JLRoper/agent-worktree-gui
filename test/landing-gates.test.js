@@ -65,7 +65,7 @@ async function commit(repo, files) {
   git(repo, "commit", "-q", "-m", "fixture");
 }
 
-test("this repository's tree passes all four gates - the wiring is not a red on the tree that carries it", () => {
+test("this repository's tree passes all five gates - the wiring is not a red on the tree that carries it", () => {
   const gates = landingGates({ root: ROOT });
   assert.equal(gates.absolutePaths.ok, true, gates.absolutePaths.lines.join("\n"));
   assert.match(gates.absolutePaths.summary, /^absolute-paths: clean - \d+ tracked files, \d+ paths in \d+ allowlisted files, none new$/, gates.absolutePaths.summary);
@@ -252,7 +252,7 @@ test("a tree that links sheets but carries no pin is refused, not skipped", asyn
   assert.match(gate.lines.join("\n"), /fix: node tools\/verify-css-split\.mjs --pin/, gate.lines.join("\n"));
 });
 
-test("landing-gates.mjs imports both halves of verify:css-split by name, and composes the session-cost gate", async () => {
+test("landing-gates.mjs imports both halves of verify:css-split by name, and composes the session-cost and stale-pin gates", async () => {
   // Being read is the part a later edit deletes silently: the defect row 1497 found was one import line short, and
   // nothing in the suite noticed because the pin's own test read the module directly.
   const source = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
@@ -263,9 +263,13 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   );
   assert.match(source, /export function cssPinGate\(\{ root, sheets = null \}\)/, "and composes the pin half into a gate of its own");
   const compose = source.indexOf("const cssPin = cssPinGate({ root");
-  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost]");
+  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins]");
   assert.ok(compose > 0 && list > compose, "the pin gate is computed and printed by landingGates()");
-  assert.match(source, /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok/, "and it refuses the landing");
+  assert.match(
+    source,
+    /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok && stalePins\.ok/,
+    "and it refuses the landing",
+  );
 
   // THE FOURTH CHECK (row 1506). The session-cost gate is a tool this module runs by name, so the wiring a later edit
   // could delete is the path, the exported gate and its place in the composed verdict - the same three places the pin
@@ -274,7 +278,22 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   assert.match(source, /export function sessionCostGate\(\{ root, run = runSessionCost \} = \{\}\)/, "and composed into a gate of its own");
   assert.match(source, /spawnSync\(process\.execPath, \[tool\], \{ cwd: root/, "which runs the tool in the tree being landed, not this checkout");
   assert.match(source, /const sessionCost = sessionCostGate\(\{ root \}\)/, "landingGates() computes it");
-  assert.match(source, /for \(const gate of \[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost\]\)/, "and prints every gate's summary, notes and refusal in the order the checks run");
+  assert.match(
+    source,
+    /for \(const gate of \[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins\]\)/,
+    "and prints every gate's summary, notes and refusal in the order the checks run",
+  );
+
+  // THE FIFTH CHECK (row 1508). The stale-source-pin scan is a module this file imports, so the wiring a later edit
+  // could delete is the same three places the pin and the session-cost gate are held in: the module it takes the scan
+  // from, the exported gate, and its place in the composed verdict and the printed order. It also has to judge the
+  // TREE being landed (`scan({ root })`) rather than this checkout, which is what a captured root would get wrong.
+  assert.match(source, /import \{ carriedAtBase, scan as scanStalePins \} from "\.\/stale-source-pins\.mjs"/, "the scan is imported by name");
+  assert.match(source, /const STALE_PINS_TOOL = "tools\/stale-source-pins\.mjs"/, "the tool is named once");
+  assert.match(source, /export function staleSourcePinsGate\(\{ root = ROOT, base = null/, "and composed into a gate of its own");
+  assert.match(source, /const result = scan\(\{ root \}\)/, "which reads the tree being landed, not this checkout");
+  assert.match(source, /const stalePins = staleSourcePinsGate\(\{ root, base \}\)/, "landingGates() computes it");
+  assert.match(source, /carried\(\{ root, base: baseRef, finding \}\)/, "and compares a finding with the base, so only what the change ADDS refuses");
 });
 
 test("test:changed runs both gates before it selects a test file, and the pre-push hook runs the same tool", async () => {
