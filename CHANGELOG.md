@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.135 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.136 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1390 releases from v0.1.0 (2026-10-20) to v3.43.135 (2026-12-24), 3921 commits listed between the tags. The landing's own version bump
+1391 releases from v0.1.0 (2026-10-20) to v3.43.136 (2026-12-24), 3924 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.136 — 2026-12-24 · 3 commits
+
+[`f6da37f`](https://github.com/JLRoper/agent-worktree-gui/commit/f6da37f6af22068d75909ebbef841cf558ec19d1) · [compare v3.43.135...v3.43.136](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.135...v3.43.136)
+
+### Fixed
+
+- fix(session-cost): the gate is handed the page's state, and a missing page name exits 2 (row 1502) ([`9415d9a`](https://github.com/JLRoper/agent-worktree-gui/commit/9415d9a0b4d6d2a2bfdcc12a8a463779104f1dec))
+
+### Docs & tests
+
+- docs: render the changelog - 1390 releases ([`f15d3ef`](https://github.com/JLRoper/agent-worktree-gui/commit/f15d3ef19d7358863d493202466b1a592b7e2d09))
+- docs(reports): the session-cost gate could not draw its page (row 1502) ([`119b270`](https://github.com/JLRoper/agent-worktree-gui/commit/119b2708f65861be22ed52e1ccc01fc55f601801))
 
 ## v3.43.135 — 2026-12-24 · 2 commits
 
