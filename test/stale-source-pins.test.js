@@ -4,9 +4,14 @@
 // passes one that is not. Both directions are pinned on built trees under a temp directory, so a test never depends on
 // a real file's contents (which is the class the tool exists for):
 //
-//   * each of the four shapes row 1507's manual sweep was fooled by - a source binding (with a concatenation and a
-//     testkit family helper), a test-local reader arrow, a region marker that left the file, and an end of -1 - is
-//     DETECTED on a tree where it is planted, and the same tree without it is clean;
+//   * each of the five shapes row 1507's manual sweep was fooled by, and the one the sweep's own tool then missed - a
+//     source binding (with a concatenation and a testkit family helper), a test-local reader arrow, a region marker
+//     that left the file, an end of -1, and assert.match, whose subject is its FIRST argument and was read as the
+//     receiver `assert` (no binding), so every match pin was skipped in silence - is DETECTED on a tree where it is
+//     planted, and the same tree without it is clean;
+//   * a value COMPUTED by a source binding (`chip.render()`) is not the file's text, and a loop variable of the same
+//     name shadows it: judging either would refuse a landing over a rendered row (the false findings the assert.match
+//     fix exposed on three real test files);
 //   * an absence pin is NOT detected: assert.doesNotMatch, includes(...) === false and indexOf(...) === -1 pass
 //     harder as code leaves a file, and a gate that flagged them would refuse the edits that retire dead code;
 //   * a file the scan cannot tokenize is a NOT-RUN that names the file, never a pass;
@@ -189,6 +194,77 @@ test("shape FOUR: an end of -1 is a finding even when every literal the band ass
   assert.deepEqual(findings[0].files, ["public/app.js"]);
   // a slice that ends at a marker is the shape the fix takes, and it is not a finding
   assert.deepEqual(findingsOf(tree({ testSource: { body: minusOne("app.indexOf(\"// ---- after the fixture region\")") } })), []);
+});
+
+// ---- shape FIVE: the assertion form that was not parsed at all --------------------------------------------------
+
+test("shape FIVE: assert.match names its subject as its FIRST argument, and a string's own match names its receiver", () => {
+  const body = (line) =>
+    head("fixture") +
+    [
+      "test(\"shape five\", () => {",
+      `  ${line}`,
+      "});",
+      "",
+    ].join("\n");
+  // node:assert's match: the binding under test is the FIRST argument. Read as the receiver (`assert`, no binding) it
+  // was skipped in silence, which is how a real pin stayed red beside a PASS on the real tree (row 1516).
+  const missing = findingsOf(tree({ testSource: { body: body("assert.match(app, /function revealHotTurn\\(thread\\)/);") } }));
+  assert.equal(missing.length, 1, JSON.stringify(missing));
+  assert.equal(missing[0].kind, "literal");
+  assert.equal(missing[0].name, "app");
+  assert.equal(missing[0].literal, "function revealHotTurn(thread)");
+  assert.deepEqual(missing[0].files, ["public/app.js"]);
+  // the same literal present in a file the binding reads is not a finding
+  assert.deepEqual(findingsOf(tree({ testSource: { body: body("assert.match(app, /function flashHotCard\\(thread\\)/);") } })), []);
+  // a subject that is not one binding is not guessed at: a rendered cell is neither a finding nor a NOT-RUN
+  assert.deepEqual(findingsOf(tree({ testSource: { body: body("assert.match(said[0].text, /function revealHotTurn\\(/);") } })), []);
+});
+
+test("a value COMPUTED by a source binding is not its text, and a loop variable of the name shadows it", () => {
+  // `chip` is built over the page source, and `row` is what chip RENDERS - a string from fixture data, not a substring
+  // of public/app.js. Judging it against the page was the false finding the assert.match fix exposed on
+  // test/turnover-retire.test.js (three of them) and test/pipeline-truth.test.js.
+  const computed =
+    head("fixture") +
+    [
+      "const chip = wrap(app);",
+      "const row = chip.render();",
+      "test(\"a rendered row\", () => {",
+      "  assert.match(row, /13 branches, 192 gone/);",
+      "  assert.ok(row.includes(\"13 branches, 192 gone\"));",
+      "});",
+      "",
+    ].join("\n");
+  assert.deepEqual(findingsOf(tree({ testSource: { body: computed } })), []);
+  // A LOOP VARIABLE IS A DECLARATION TOO: the `button` a loop binds is rendered markup, and the sheet's `button`
+  // matched rule is a different value. The name is dropped, not judged against the sheet
+  // (test/initiatives-card-controls.test.js carried exactly this shape).
+  const shadowed =
+    head("fixture") +
+    [
+      "const button = app.match(/function flashHotCard\\(thread\\)/)?.[0] || \"\";",
+      "for (const button of [\"<button>\", \"<button>\"]) {",
+      "  assert.match(button, /aria-label=\"/);",
+      "  assert.ok(button.includes(\"title=\\\"\"));",
+      "}",
+      "",
+    ].join("\n");
+  assert.deepEqual(findingsOf(tree({ testSource: { body: shadowed } })), []);
+  // ...and the sheet-derived button itself is still judged when nothing shadows it
+  const alone =
+    head("fixture") +
+    [
+      "const button = app.match(/function flashHotCard\\(thread\\)/)?.[0] || \"\";",
+      "test(\"a matched rule\", () => {",
+      "  assert.match(button, /aria-label=\"/);",
+      "});",
+      "",
+    ].join("\n");
+  const found = findingsOf(tree({ testSource: { body: alone } }));
+  assert.equal(found.length, 1, JSON.stringify(found));
+  assert.equal(found[0].name, "button");
+  assert.deepEqual(found[0].files, ["public/app.js"]);
 });
 
 // ---- what must NOT be reported ---------------------------------------------------------------------------------
