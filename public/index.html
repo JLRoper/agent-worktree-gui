@@ -2312,6 +2312,19 @@
        the names they read at press time (`state` and the appliers' helpers from app.js, `apiFetch` from
        /core/transport.js, `showBanner` from /board/banner.js) are read after every script has loaded. -->
   <script src="/settings-display.js"></script>
+  <!-- The second hand, the reorder clock and page zoom, out of app.js (rank 13 of the seams left in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, "Second hand, reorder and zoom",
+       the band the map ordered split: its unit 1, the rate's history, left at cut 5, and this is the rest): the
+       ages, the next reads, the subagent clocks, the live pulse, the run clock and the turn head on the 1 s tick,
+       the 30 s anti-entropy tick, the reader's reorder period on the page's own clock, and the page's zoom.
+       Loaded immediately before app.js, which re-exports these names on window.WMApp.secondHand and reads three
+       of them AT ITS OWN LOAD - ZOOM_KEY in the stored-zoom apply, startReorderClock() to register the reorder
+       task, and tickAntiEntropy handed to wtClock.add("resync", 30000, ...) - so the tag may not move after
+       app.js: a later tag would leave those three in the temporal dead zone of a const declared below. FOUR
+       LISTENER REGISTRATIONS STAYED IN app.js (the visibilitychange catch-up, the two zoom buttons and the
+       ctrl-wheel step), which is why this is a C-tier cut: they run at app.js's own load and call into this file
+       by bare name at press time. Nothing here runs at load: the 11 declarations only declare. -->
+  <script src="/board/second-hand.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
@@ -2440,3 +2453,4 @@
   </script>
 </body>
 </html>
+

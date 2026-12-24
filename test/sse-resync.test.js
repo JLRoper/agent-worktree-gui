@@ -10,6 +10,8 @@
 //   - 2ba0ae1e (row 1344, "one clock for the page") folded this page's periodic work onto public/core/panel-clock.js.
 //     The 30 s safety net stopped being an interval of its own, so its body is now the named top-level
 //     tickAntiEntropy() and its cadence is the 30 000 on `wtClock.add("resync", 30000, tickAntiEntropy)`.
+//   - the body itself is public/board/second-hand.js now (cut 12 of row 1361): a pure move, so the fixture
+//     reads tickAntiEntropy from the module and the 30 s registration from app.js, where it stayed.
 //   - e58e9963 (row 1353, "connect before GET /api/config") moved the boot's await on connect() out of its `if` and
 //     named the answer `framed`, so the config answer could land between the two statements. The fallback read is
 //     still issued only when the stream never sent its first snapshot.
@@ -23,6 +25,10 @@ import test from "node:test";
 
 const source = (file) => readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8");
 const appSource = () => source("app.js").replace(/\r\n/g, "\n");
+// The anti-entropy tick moved to public/board/second-hand.js (cut 12, row 1361, rank 13 of
+// docs/reports/appjs-seams-2026-12-24.html), which the shell loads before app.js. The cadence stays in
+// app.js, so the registration is still read off that file and the body off the module.
+const secondHandSource = () => source("board/second-hand.js").replace(/\r\n/g, "\n");
 
 // The shipped body of one top-level function, cut out of the file it is defined in.
 function grab(source, name) {
@@ -88,7 +94,7 @@ function fixture() {
   assert.ok(registration, "the safety net is registered on the page clock");
   assert.equal(Number(registration[1]), 30000, "the safety net keeps its 30 s cadence");
   context.matrixSettingsShowing = () => false;
-  vm.runInContext(grab(app, "tickAntiEntropy"), context);
+  vm.runInContext(grab(secondHandSource(), "tickAntiEntropy"), context);
   context.tick = context.tickAntiEntropy;
   return { context, state, requests, snapshots, banners, advance: (ms) => { now += ms; }, now: () => now,
     respond: (index, snapshot, ok = true) => requests[index].resolve({ ok, status: ok ? 200 : 503, json: async () => snapshot }) };
