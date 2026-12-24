@@ -2237,6 +2237,16 @@
        `elapsed` from /core/dom-format.js, `turnLive` from /board-scaffold.js) are read at call time,
        after every script has loaded. -->
   <script src="/board/turn-words.js"></script>
+  <!-- A turn's console lines, out of app.js (rank 3 of the seams left in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams): the tab's own buffer of the
+       frames it watched arrive with the turn's record's 60-line tail behind it, the by-lid merge that
+       repairs that buffer after a dropped stream, a reconnect or a reload, and the ceiling on how many turn
+       buffers the tab holds. Loaded immediately before app.js, which calls these names by bare name and
+       re-exports them on window.WMApp.consoleBuffers; it declares only, so that order costs nothing and
+       nothing here waits on boot. The four names it reads elsewhere (`state` from app.js, `turnLive` from
+       /board-scaffold.js, `consoleMdIsProse` and `consoleMdPhysicalLines` from /core/console-markdown.js)
+       are read at call time, after every script has loaded. -->
+  <script src="/board/console-buffers.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

@@ -16,7 +16,8 @@
 //      record, and `recordJobLine()` seeds only a running turn's first buffer. The per-turn cap is the server's
 //      number, not a longer one.
 //
-// Everything here runs the shipped functions, read out of public/app.js and public/board/console.js between their
+// Everything here runs the shipped functions, read out of public/board/console-buffers.js (cut out of app.js,
+// rank 3 of docs/reports/appjs-seams-2026-12-24.html's map) and public/board/console.js between their
 // markers, against a state of plain Maps. The numbers in the fixtures are the document's measured ones.
 
 import assert from "node:assert/strict";
@@ -25,15 +26,17 @@ import vm from "node:vm";
 
 import { consoleSource, readSource, sliceBetween } from "../tools/panel-testkit.mjs";
 
-const app = readSource("public/app.js");
+const buffers = readSource("public/board/console-buffers.js");
 const scaffold = readSource("public/board-scaffold.js");
 const settings = readSource("public/settings.js");
 const consoleJs = consoleSource(); // public/board/console.js and its four cuts, in page order
 
 // turnLive() and its status set are app.js's answers, so a fixture cannot invent a liveness rule of its own.
 const liveCode = sliceBetween(scaffold, 'const LIVE_STATUS = new Set([', "// An approval is only a question while the gateway");
-// jobLines(), the ceiling and its trim sit together under the agents heading.
-const buffersCode = sliceBetween(app, "// ---------------- agents ----------------", "// ---- minimize / expand a card");
+// jobLines(), the ceiling and its trim were cut out of app.js into public/board/console-buffers.js (rank 3 of
+// docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams), where they sit together from the
+// top of the file.
+const buffersCode = sliceBetween(buffers, "// A turn's console buffer.");
 // The snapshot's job half, extracted so the sweep can be driven without a DOM. Both functions were
 // cut out of app.js into settings.js (step 6 of the module map), and they still sit together there.
 const snapshotCode = sliceBetween(settings, "function applyJobSnapshot(", "function applySnapshot(");
