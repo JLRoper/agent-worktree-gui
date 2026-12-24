@@ -11,7 +11,8 @@
 // THE METHOD BEHIND EACH NUMBER:
 //
 //   http       every route the page polls, plain and gzip, bytes on the wire and the server's own ms.
-//   boot       navigation -> first project section painted, and every request the load made.
+//   boot       navigation -> first project section painted (or the page's own answer that it has no project at all,
+//              `boot.sectionSeen: false`), and every request the load made.
 //   timers     `setInterval` wrapped BEFORE any page script (addInitScript), so each timer's callback name, call
 //              count and self time are facts; plus the /api reads the page makes during a quiet window.
 //   dom        nodes on the page, rows in the DOM, rows inside the viewport, projects, job cards, console lines.
@@ -20,6 +21,10 @@
 //              applySnapshotDelta took, with the DOM nodes that apply added and removed.
 //   clicks     click-to-paint per interaction from a CDP trace: the renderer's EventDispatch for the input, then the
 //              first Paint after it. The RunTask the input started, with its largest child calls, is kept beside it.
+//              The row arm ARMS THE BOARD FIRST (`armRows`): a fresh page draws rows only under an OPEN project, so
+//              the arm opens a folder and a project through the page's own controls and waits until real rows are
+//              DRAWN before it presses one. Every sample carries the board it was taken on - rows in state, rows
+//              drawn, and the live runs - so a latency cannot be quoted without the board it belongs to.
 //   viewport   the size the context is ASKED for (--viewport, default 1440x1000, passed to withBrowser) and the size
 //              the page reports it has,
 //              read back with page.viewportSize() and window.innerWidth/innerHeight. The JSON's `viewport` is that
@@ -396,6 +401,121 @@ async function census(page) {
   });
 }
 
+// ---- THE BOARD A SAMPLE WAS TAKEN ON -------------------------------------------------------------------------
+// A click-to-paint number is only comparable beside the board it happened on, and the two facts that move it are
+// how many rows the page is holding and whether anything is RUNNING (a live run paints into the same loop the click
+// needs). Both are read from the page's own state at the instant the sample is taken, never inferred from a scan
+// afterwards: `rows` is `state.rows.size`, `drawn` is the `tr.row[data-key]` the DOM actually holds, `real` is how
+// many of those are a worktree rather than a placeholder, and `liveRuns` is the job store's running/starting turns -
+// the same predicate the card tick uses (public/board/second-hand.js:81).
+async function boardAt(page) {
+  return page.evaluate(() => {
+    const has = typeof state !== "undefined" && state;
+    const rows = [...document.querySelectorAll("tr.row[data-key]")];
+    const real = rows.filter((el) => {
+      const r = has && state.rows ? state.rows.get(el.dataset.key) : null;
+      return r && !r.placeholder;
+    }).length;
+    const jobs = has && state.jobs && state.jobs.size ? [...state.jobs.values()] : [];
+    const liveRuns = has && state.jobs ? jobs.filter((j) => j.status === "running" || j.status === "starting").length : null;
+    return {
+      rowsInState: has && state.rows ? state.rows.size : null,
+      drawn: rows.length,
+      real,
+      liveRuns,
+      jobs: has && state.jobs ? state.jobs.size : null,
+      expandedProjects: has && state.expandedProjects ? state.expandedProjects.size : null,
+      // The bar's own words for the same fact, so a reader can see the instrument and the panel agree.
+      headerRunning: (document.querySelector("#top-stat-running")?.textContent || "").trim() || null,
+    };
+  });
+}
+
+// ---- ARMING THE BOARD: what a row click needs before it can happen --------------------------------------------
+// WHY THIS EXISTS. Queue row 1527's instrument ran twice at 625 of 625 rows and both attempts died on its own
+// precondition, verbatim `no real row on the board: []`. The board was full and the DOM was empty, because a fresh
+// page draws rows only under an OPEN project section, and the phase that walked one open (`folds`) is SKIPPED by
+// `--only clicks`: the arm was asking for a row it had never given the page a reason to draw. Changing the page's
+// default section state to suit a measurement tool would have been the wrong repair, so the harness does what a
+// reader does instead - open the folder, open the project, then wait until the rows are really there.
+//
+// It is SETUP, not the measured gesture: nothing here is timed into a sample. The project it opens is the one
+// carrying the most REAL rows (the folds phase's "most rows" rule, plus the one thing a click needs: a row that is
+// a worktree and not a placeholder), and every step it took is returned so the JSON can say how the number was
+// reached. If the board has no project at all, or nothing under it has a real row, this returns with `armed: false`
+// and the caller refuses - the precondition is NOT weakened into reading 0 ms on an empty board.
+async function armRows(page, { deadlineMs = 20_000 } = {}) {
+  const read = () => boardAt(page);
+  const before = await read();
+  if (before.real > 0) return { armed: true, how: "already", before, target: null, opened: { folder: false, project: false }, waitedMs: 0, after: before };
+
+  // Which section to open: the most real rows, then the most rows. `root` is the folder key the DOM carries in
+  // `data-root`, read through the page's own `rootOf` so the arm cannot invent a key the accordion does not use.
+  const target = await page.evaluate(() => {
+    if (typeof state === "undefined" || !state.projects || !state.projects.size) return { why: "no project on the board" };
+    const counts = new Map();
+    for (const [, r] of state.rows || []) {
+      const cur = counts.get(r.project) || { project: r.project, rows: 0, real: 0 };
+      cur.rows += 1;
+      if (!r.placeholder) cur.real += 1;
+      counts.set(r.project, cur);
+    }
+    let best = null;
+    for (const name of state.projects.keys()) {
+      const c = counts.get(name) || { project: name, rows: 0, real: 0 };
+      if (!best || c.real > best.real || (c.real === best.real && c.rows > best.rows)) best = c;
+    }
+    const rec = state.projects.get(best.project);
+    return { ...best, root: typeof rootOf === "function" ? rootOf(rec) : null };
+  });
+  if (!target || target.why) {
+    return { armed: false, how: "no target", before, target: target || null, opened: { folder: false, project: false }, waitedMs: 0, after: before };
+  }
+
+  const opened = await page.evaluate(({ name, root }) => {
+    const out = { folder: false, project: false };
+    const rootKey = root && [...document.querySelectorAll("section.root-group[data-root]")].find((s) => s.dataset.root === root);
+    if (rootKey && rootKey.classList.contains("collapsed")) {
+      const head = rootKey.querySelector("[data-toggle-root]");
+      if (head) {
+        head.click();
+        out.folder = true;
+      }
+    }
+    const section = [...document.querySelectorAll("section.project[data-project]")].find((s) => s.dataset.project === name);
+    if (!section) return { ...out, section: false };
+    if (section.classList.contains("collapsed")) {
+      const head = section.querySelector("[data-toggle-project]");
+      if (head) {
+        head.click();
+        out.project = true;
+      }
+    }
+    section.scrollIntoView({ block: "start" });
+    return { ...out, section: true };
+  }, { name: target.project, root: target.root });
+
+  // WAIT FOR THE ROWS, do not sleep and hope. The window draws the rows it can see, so a section opened off-screen
+  // draws nothing until it is scrolled in; the scroll is re-issued on the way through, because the page's own
+  // collapse cascade corrects the scroll after an accordion opens.
+  const startedAt = Date.now();
+  let lastScroll = 0;
+  let after = before;
+  while (Date.now() - startedAt < deadlineMs) {
+    after = await read();
+    if (after.real > 0) break;
+    if (Date.now() - lastScroll > 1000) {
+      lastScroll = Date.now();
+      await page.evaluate((name) => {
+        const section = [...document.querySelectorAll("section.project[data-project]")].find((s) => s.dataset.project === name);
+        section?.scrollIntoView({ block: "start" });
+      }, target.project);
+    }
+    await sleep(150);
+  }
+  return { armed: after.real > 0, how: "opened", before, target, opened, waitedMs: Date.now() - startedAt, after };
+}
+
 async function snapshotState(page) {
   return page.evaluate(() => {
     const r = (n) => Math.round(n * 10) / 10;
@@ -456,7 +576,28 @@ await withBrowser(async ({ browser, page }) => {
   page.on("request", (np) => requests.push({ url: np.url(), method: np.method(), at: Date.now() }));
 
   const navStart = Date.now();
-  await openPage(page, BASE, { pathname: "/?perf=1", selector: "section.project[data-project]" });
+  // THE BOARD, NOT ONLY ITS FIRST SECTION. A board with no project on it is a legal subject for this probe: it is
+  // the board the click arm must REFUSE, and waiting on a section that will never be drawn killed the run with a
+  // Playwright timeout before any phase could say so (a sandbox whose scan root holds nothing has zero projects and
+  // zero rows on purpose). The section stays the fast path; without one, the probe waits for its own fetch log to say
+  // /api/state ANSWERED and then gives the apply two seconds, so "no section" is the board's own fact rather than a
+  // page that had not rendered yet.
+  await openPage(page, BASE, { pathname: "/?perf=1" });
+  const sectionSeen = await page
+    .waitForSelector("section.project[data-project]", { timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+  let snapshotHeard = null;
+  if (!sectionSeen) {
+    for (let i = 0; i < 120; i++) {
+      snapshotHeard = await page.evaluate(() =>
+        window.__probe ? window.__probe.fetches.some((f) => /\/api\/(state|board)/.test(f.url)) : false,
+      );
+      if (snapshotHeard) break;
+      await sleep(250);
+    }
+    await sleep(2000);
+  }
 
   // THE VIEWPORT IS MEASURED, NOT DECLARED. The context was opened at VIEWPORT; the page that produced every other
   // number here is the one asked what size it got. `viewport` is written from that answer, so the JSON and the page
@@ -486,6 +627,9 @@ await withBrowser(async ({ browser, page }) => {
 
   result.phases.boot = {
     navMs: Date.now() - navStart,
+    // Which boot path this run took: the first project section (a board with something on it), or the page's own
+    // answer that it has no project at all (sectionSeen false, snapshotHeard true).
+    sectionSeen,
     ...(await page.evaluate(() => ({
       firstSectionAt: window.__probe ? Math.round(window.__probe.firstSectionAt) : null,
       firstRowAt: window.__probe ? Math.round(window.__probe.firstRowAt) : null,
@@ -499,6 +643,7 @@ await withBrowser(async ({ browser, page }) => {
       rowsInState: typeof state !== "undefined" && state.rows ? state.rows.size : null,
     }))),
     requests: requests.slice(),
+    snapshotHeard,
     probeErr: await page.evaluate(() => window.__probeErr || []),
   };
   result.phases.boot.requestCount = requests.length;
@@ -687,6 +832,12 @@ await withBrowser(async ({ browser, page }) => {
   // probe picks a row whose state record is a real worktree, scrolls it into view, and clicks the centre of its
   // name cell with a real mouse event. The box is read AFTER the scroll, or a row scrolled into place that frame
   // reports the coordinates it had before the page moved.
+  //
+  // THE ARM COMES FIRST, on every round. A page that has just booted draws no rows at all until a project section is
+  // open (armRows above), and this phase can be the FIRST phase a run executes (`--only clicks`), so it cannot rely
+  // on the folds phase having walked one open. `rowArm` carries the evidence into the refusal below, so a board with
+  // nothing to press says why in the same sentence it always did.
+  let rowArm = null;
   const rowClick = async () => {
     const found = await page.evaluate(() => {
       const el = [...document.querySelectorAll("tr.row[data-key]")].find((e) => {
@@ -706,7 +857,14 @@ await withBrowser(async ({ browser, page }) => {
           return { key: e.dataset.key, inState: Boolean(r), placeholder: r ? Boolean(r.placeholder) : null };
         }),
       );
-      throw new Error(`no real row on the board: ${JSON.stringify(seen).slice(0, 500)}`);
+      const arm = rowArm && {
+        how: rowArm.how,
+        target: rowArm.target,
+        opened: rowArm.opened,
+        waitedMs: rowArm.waitedMs,
+        rowsInState: rowArm.after ? rowArm.after.rowsInState : null,
+      };
+      throw new Error(`no real row on the board: ${JSON.stringify(seen).slice(0, 500)} (arm: ${JSON.stringify(arm)})`);
     }
     await sleep(250);
     const box = await page.evaluate((key) => {
@@ -724,12 +882,20 @@ await withBrowser(async ({ browser, page }) => {
     if (!want("clicks")) return;
     result.phases.rowExpand = [];
     for (let i = 0; i < CLICK_ROUNDS; i++) {
+      // ARM FIRST, and keep the FIRST arm's whole evidence: that is the record of how a board with no open section
+      // came to have a row to press. Later rounds re-arm (a frame can rebuild the board) and only say so.
+      rowArm = await armRows(page);
+      if (!result.phases.rowArm) result.phases.rowArm = rowArm;
       const open = await page.evaluate(() => state.expanded.size);
       if (open) {
         const k = await rowClick();
         await sleep(700);
         result.phases.rowExpand.push({ round: i + 1, setup: "closed", key: k, stillOpen: await page.evaluate(() => state.expanded.size) });
       }
+      // The board at the instant of the sample: rows in state, rows drawn, live runs. The scan counter is read on
+      // the same beat as the tab switch's, because a scan apply inside the click is the one thing the trace misses.
+      const board = await boardAt(page);
+      const scanBefore = await scanCounter();
       const ev = await withTrace(cdp, async () => {
         const k = await rowClick();
         await sleep(1000);
@@ -739,6 +905,10 @@ await withBrowser(async ({ browser, page }) => {
       result.phases.rowExpand.push({
         round: i + 1,
         ...c,
+        board,
+        scanBefore,
+        scanAfter: await scanCounter(),
+        armed: { how: rowArm.how, waitedMs: rowArm.waitedMs, target: rowArm.target ? rowArm.target.project : null },
         opened: await page.evaluate((k) => state.expanded.has(k), result.phases.lastRowKey),
         detailRows: await page.evaluate(() => document.querySelectorAll("tbody.detail").length),
       });
@@ -897,9 +1067,10 @@ const brief = {
   })),
   folds: result.phases.folds,
   bigProject: result.phases.bigProject,
+  rowArm: result.phases.rowArm,
   applyFrame: (result.phases.applyFrame || []).map((r) => ({ round: r.round, roundMs: r.roundMs, applies: r.applies, longTasks: r.longTasks.map((l) => l.dur), frames: r.frames, churn: r.churn, dom: r.dom })),
   idleTrace: result.phases.idleTrace,
-  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, phases: r.phases, detailRows: r.detailRows })),
+  rowExpand: (result.phases.rowExpand || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, kind: r.kind, inside: r.inside, phases: r.phases, detailRows: r.detailRows, board: r.board, armed: r.armed, scanBefore: r.scanBefore, scanAfter: r.scanAfter })),
   tabSwitch: (result.phases.tabSwitch || []).map((r) => ({ round: r.round, to: r.to, ms: r.ms, taskMs: r.taskMs, layoutMs: r.layoutMs, cards: r.cards, inside: r.inside, phases: r.phases, scanBefore: r.scanBefore, scanAfter: r.scanAfter })),
   queueEdit: result.phases.queueEdit,
   scroll: (result.phases.scroll || []).map((r) => ({ round: r.round, ms: r.ms, taskMs: r.taskMs, windowMs: r.windowMs, scrollY: r.scrollY, longTasks: r.longTasks, gaps: r.gaps })),
