@@ -12,9 +12,11 @@ import vm from "node:vm";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const app = page("public/app.js");
-// The question half of the tick is public/board/question.js now (cut 3, row 1361), loaded before app.js; the live
-// clocks and the page's one clock stay in app.js, so both files are read here.
+// The question half of the tick is public/board/question.js now (cut 3, row 1361), and the live clocks are
+// public/board/live-pulse.js (rank 5, row 1361); both load before app.js. The page's one clock and clockTick stay
+// in app.js, so the test reads all three files.
 const question = page("public/board/question.js");
+const pulse = page("public/board/live-pulse.js");
 const stream = page("public/board/console-stream.js");
 
 // The shipped body of one top-level function, cut out of the file it is defined in.
@@ -96,10 +98,10 @@ test("tickLiveClocks moves the run clock and the gateway wait age on the node th
       "const PULSE_SILENT_SECONDS = 20;",
       `const GW_WAIT_STARTED = ${JSON.stringify("run started - the gateway has sent nothing yet · ")};`,
       `const GW_WAIT_SILENT = ${JSON.stringify("the run is still live - the gateway has sent nothing for ")};`,
-      grab(app, "liveLabel"),
+      grab(pulse, "liveLabel"),
       grab(app, "fmtSeconds"),
       grab(stream, "waitLineWords"),
-      grab(app, "tickLiveClocks"),
+      grab(pulse, "tickLiveClocks"),
     ].join("\n"),
     { document, Date: { now: () => NOW } },
   );

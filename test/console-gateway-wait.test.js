@@ -4,7 +4,7 @@
 // functions, read out of the source rather than copied here:
 //
 //   public/board/console.js  the region "gateway wait line" (waitLineHtml/waitLineWords) and lineHtml
-//   public/app.js            tickLiveClocks, over rows built the way the console builds them
+//   public/board/live-pulse.js  tickLiveClocks, over rows built the way the console builds them
 //
 // The claim is the GATEWAY's in every state: nothing here may say the agent is thinking.
 import assert from "node:assert/strict";
@@ -27,7 +27,7 @@ const lineHtmlSrc = sliceBetween(consoleSource(), "function lineHtml(l, live = \
 // The slice runs from the function to the next top-level declaration after it, so it is the function body whatever
 // sits between them: the clocks are tasks on the page's one clock now (public/core/panel-clock.js, row 1344), and an
 // end marker naming the interval that used to follow tickLiveClocks was a test failing on a line that no longer exists.
-const clockSrc = sliceBetween(readSource("public/app.js"), "function tickLiveClocks() {", "\nfunction refreshOpenBlocks() {");
+const clockSrc = sliceBetween(readSource("public/board/live-pulse.js"), "function tickLiveClocks() {", "\nfunction refreshOpenBlocks() {");
 
 // The page's own functions, with the clock held still: `now` is the only thing a test moves.
 function page(now, silent = 20) {
