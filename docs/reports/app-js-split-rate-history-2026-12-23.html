@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the rate's history: public/board/rate-history.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the rate's history: public/board/rate-history.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261223_2100_KEY-741984_appJsRateHistory</code>, turnover branch of the same
+name. Seam chosen by row 1488's map, <code>docs/reports/appjs-seams-2026-12-24.html</code>, rank 1 of its 15 units.
+Measured on this tree's base <code>871e77ce</code>, where <code>public/app.js</code> is 12,958 lines and
+<code>origin/main</code> sits at the same commit. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 215 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/rate-history.js</code>: the panel's served events-per-second series, the sparkline drawn from it in
+the header and in the popover, and the tooltips that say what each figure counts. Not one body was rewritten, not one
+name renamed, not one call site touched. One cut, and no second block was taken.</p>
+<p><b>The numbers.</b> <code>public/app.js</code> 12,958 lines before, <b>12,767</b> after
+(<code>git diff --numstat</code>: <code>+26 -217</code>; the 26 are the re-export door and the note that records the
+cut). The new file is <b>248 lines</b>: a 30-line header, one separator blank, and the 217 moved (the block's 215
+declaration lines plus the blank line and the section's own end marker). <code>public/index.html</code> 2,349 lines
+before, 2,357 after: one comment and one script tag.</p>
+</div>
+
+<h2>1. The seam, name by name</h2>
+<p>The map's table measured this block at <code>public/app.js:9815-10029</code> on <code>6f958778</code> (215 lines,
+13 top-level names). Cut 3 later removed 507 lines above it, so the block sits 477 lines earlier on this base. It was
+located by its banner and its end marker, never by subtracting a line delta by hand, and re-measured before a byte was
+cut: <b>9338-9552</b>, <b>215 lines</b>, <b>13 names</b>. That is the map's figure to the line.</p>
+<table>
+<thead><tr><th>What</th><th>The names</th></tr></thead>
+<tbody>
+<tr><td>the served series</td><td><code>streamRateBits</code> (reads <code>stats.eps</code> off <code>/api/state</code>
+and pushes the number onto the header's bits), <code>streamSparkSvgs</code>, <code>paintStreamSpark</code>,
+<code>paintSparkInto</code> (the line itself, one stroke per unbroken stretch), <code>showSpark</code> (the
+<code>hidden</code> ATTRIBUTE, because an SVG element has no such IDL property).</td></tr>
+<tr><td>the words beside it</td><td><code>epsRateTitle</code>, <code>epsSparkTitle</code> (the row-write rate and its
+window), <code>turnPoolText</code>, <code>turnPoolTitle</code>, <code>paceWords</code>, <code>servedMs</code> (the
+provider's turn cadence from <code>lib/turn-latency.js</code>, printed and never recomputed), <code>clockOf</code>,
+<code>minutesText</code>.</td></tr>
+</tbody>
+</table>
+<p class="sml">The two <code>const</code>s (<code>clockOf</code>, <code>minutesText</code>) are script-scope bindings,
+not window properties, before and after the cut. They are exercised through the two title functions that call them, and
+they are reachable by name through the door.</p>
+
+<h2>2. Why this is the safest block in the file, re-measured</h2>
+<table>
+<thead><tr><th>Test</th><th>What was measured on 871e77ce</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr><td>callers from other scripts</td><td><code>grep -rn -w</code> for all 13 names across <code>public/</code>,
+<code>test/</code> and <code>tools/</code> finds no code reference outside <code>public/app.js</code>. Inside app.js
+the only two call sites are <code>applyHeaderStats</code> and <code>paintSecondHand</code>, which call a page
+global.</td><td class="ok">zero</td></tr>
+<tr><td>load-time work</td><td>every top-level line in 9338-9552 is a declaration, a comment, or a closing brace;
+a line-by-line scan for a column-0 statement found <b>0</b>.</td><td class="ok">none</td></tr>
+<tr><td>outbound names</td><td><code>state</code> (11 lines), <code>headerStatsOn</code>, <code>$</code>,
+<code>fmtDur</code>, plus the DOM global <code>document</code>. All read at CALL time, after every script has
+loaded.</td><td class="ok">4, at call time</td></tr>
+<tr><td>rename needed</td><td>no name changes; the page is one global scope, so a top-level declaration in an
+earlier classic script IS the re-export.</td><td class="ok">no</td></tr>
+<tr><td>outside readers</td><td><code>test/eps-spark.test.js:26</code> slices the region instead of calling into it,
+and <code>test/header-stats.test.js:111</code> stubs <code>paintStreamSpark</code> by name as a parameter.
+<code>tools/capture-turn-pool.mjs</code> reads <code>turnPoolText</code> off a live page with a
+<code>typeof</code> guard, which is satisfied by a page global either way.</td><td class="ok">1 repoint</td></tr>
+</tbody>
+</table>
+
+<h2>3. The move</h2>
+<p>No import, no export, no rename, no body rewritten, no reformatting. The block is byte-identical to the base span in
+both byte forms, and the same two hashes come off the new file at <code>public/board/rate-history.js:32-246</code>:</p>
+<pre>base   LF    git show 871e77ce:public/app.js | sed -n '9338,9552p' | sha256sum
+             d9ced3c69dcafa627e694daaddd0a9df921df5108a5e6c4c373154b10f936afc
+base   CRLF  git show 871e77ce:public/app.js | sed -n '9338,9552p' | sed 's/$/\r/' | sha256sum
+             25ad3d01e40613d7653f0ebbc0605d0f613aaf667a57961124a2c97ed3da3a94
+moved  CRLF  node -e "const fs=require('fs'),c=require('crypto');const t=fs.readFileSync('public/board/rate-history.js','utf8').split('\n').slice(31,246).join('\n')+'\n';console.log(c.createHash('sha256').update(t).digest('hex'))"
+             25ad3d01e40613d7653f0ebbc0605d0f613aaf667a57961124a2c97ed3da3a94</pre>
+<p class="sml">The CRLF form is quoted because this host checks out CRLF (<code>core.autocrlf=true</code>), and an
+MSYS <code>sed</code> strips the CR when it pipes: the two forms are named so a reader with either command gets a
+matching number.</p>
+<p><b>The section's end marker travelled with the block.</b> The map's 215 lines end at the closing brace of
+<code>paintSparkInto</code>; the block's own <code>// ---- end the rate's history</code> sat two lines below it. It
+moved too, so the new file carries the whole <code>// ---- </code> pair and the region text
+<code>test/eps-spark.test.js</code> slices is the <b>same 12,047 bytes</b> it read from app.js. That is why no
+assertion in that file changed, only the path it reads.</p>
+
+<h3>Load order</h3>
+<table>
+<thead><tr><th>public/index.html</th><th>Line</th><th>Why there</th></tr></thead>
+<tbody>
+<tr><td><code>/board/question.js</code></td><td class="n">2221</td><td>cut 3's module, unchanged</td></tr>
+<tr><td><b><code>/board/rate-history.js</code></b></td><td class="n"><b>2229</b></td><td>immediately before
+<code>/app.js</code>, which calls these names by bare name and re-exports them</td></tr>
+<tr><td><code>/app.js</code></td><td class="n">2230</td><td>was 2222; the new tag and its comment moved it down</td></tr>
+</tbody>
+</table>
+<p>Nothing in the block runs at load, so the position costs nothing and nothing waits on boot. Its two top-level
+<code>const</code>s are initialised by this file before <code>app.js</code> is evaluated, and the four names it reads
+from app.js are read at call time. <code>app.js:497-513</code> is the one door,
+<code>window.WMApp.rateHistory</code>, the 19th beside the 18 already there, listing the same 13 names.
+<code>app.js:9355-9363</code> is the record where the block was.</p>
+
+<h2>4. Name parity</h2>
+<table>
+<thead><tr><th>Where</th><th>Top-level names</th></tr></thead>
+<tbody>
+<tr><td><code>public/app.js</code> at 6f958778 (the map's base)</td><td class="n">620</td></tr>
+<tr><td>minus cut 3's 40 (landed)</td><td class="n">580</td></tr>
+<tr><td><code>public/app.js</code> after this cut</td><td class="n">567</td></tr>
+<tr><td><code>public/board/rate-history.js</code></td><td class="n">13</td></tr>
+<tr><td><b>total, against the 580 before the cut</b></td><td class="n"><b>580</b></td></tr>
+</tbody>
+</table>
+<p>None added, none dropped, none declared twice: the 13 names in the new file are exactly the 13 that left app.js, and
+no name appears in both files.</p>
+
+<h2>5. Tests and gates</h2>
+<table>
+<thead><tr><th>Run</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td><code>node --test test/eps-spark.test.js</code></td><td class="ok">3 tests, 0 failed</td></tr>
+<tr><td><code>node --test test/eps-spark.test.js test/header-stats.test.js</code></td><td class="ok">7 tests, 0 failed</td></tr>
+<tr><td><code>npm run test:module public/board/rate-history.js -- --list</code></td><td class="ok">1 file: test/eps-spark.test.js</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td class="ok">PASS: absolute-paths clean, css-split origin green,
+version-tags 6 failures at HEAD against 6 at origin/main and none of them this change's</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+</tbody>
+</table>
+<p class="sml">Targeted runs only. <code>test:full</code> was not run: the row does not ask for it and this is one cut,
+not the turnover landing.</p>
+
+<h2>6. The page proof</h2>
+<p><code>verify:row-chips</code> is the committed gate: a real browser on a real panel, drawing real board rows, and
+its last line is <code>no page error was raised while driving the board: 0</code>. A throwaway probe added the
+before/after comparison the cut itself needs, booting the panel from this tree and from an export of
+<code>871e77ce</code> and reading both live pages with the same code:</p>
+<pre>cut  page errors: 0     base page errors: 0
+cut  rows drawn: 1      base rows drawn: 1
+cut  doorWidth: 13      base doorWidth: -1
+cut  doorKinds: all 13 functions, clockOf and minutesText included
+cut  undefined typeof: clockOf, minutesText      base: the same two (consts are script bindings on both sides)
+identical shapes on base and cut: true</pre>
+<p>The projection compared <code>epsRateTitle</code>, <code>epsSparkTitle</code>, <code>turnPoolText</code> (both the
+enough case and the thin one), <code>turnPoolTitle</code>, <code>paceWords(420)</code>, <code>paceWords(12000)</code>,
+<code>servedMs(null / 5 / -1)</code> and the <code>typeof</code> map of all 13 names. The only difference between the
+two sides before normalising was the live boot counter inside one tooltip sentence (the served panel's own
+<code>stats.rowEvents</code> and boot clock), which is panel data, not a code difference; the sentence itself, its
+grammar and its window arithmetic were identical.</p>
+
+<h2>7. What did not move, and what is next</h2>
+<p>Nothing was left behind as a call: this block has no load-time line, no listener and no registration, which is why
+the map ranked it first. The cuts the map still lists, in its order, are the held turn's figures and words (rank 2,
+213 lines), the console's line buffers (rank 3, 167 lines), the deliverable popovers and the stats row (rank 4, 403
+lines), the live pulse (rank 5, 173 lines) and the agent's question (rank 6, already landed as cut 3 and now 477 lines
+shorter than when the map measured it). The header badges (rank 12) and Settings > Display (the largest, with 46
+load-time statements) remain last on purpose.</p>
+
+<div class="box warnbox">
+<p><b>Two things a later cut will meet here.</b> <code>paintSecondHand</code> starts at
+<code>public/app.js:9365</code>, immediately below the note this cut left, and it is where plan cut 5's second half
+begins. And the two callers of this block, <code>applyHeaderStats</code> and <code>paintSecondHand</code>, both stay in
+app.js, so any later cut of those two names the module this one created.</p>
+</div>
+
+<h2>8. How to check this page</h2>
+<pre>git show fd155c3e --stat
+git show fd155c3e:public/board/rate-history.js | sed -n '32,246p' | sha256sum     # d9ced3c6...
+grep -cE '^(async function|function|const|let|var|class) ' public/app.js                    # 567
+grep -cE '^(async function|function|const|let|var|class) ' public/board/rate-history.js      # 13
+npm run verify:row-chips                                                            # 178 / 0 / 0
+npm run test:module public/board/rate-history.js</pre>
+
+</body>
+</html>
