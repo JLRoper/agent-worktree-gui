@@ -676,6 +676,23 @@ window.WMApp.consoleGripZoom = {
   outDragging, outGripHoldsCard, outGripLive, outGripDefer,
 };
 
+// ---- the visibility reporter lives in public/board/visibility.js, and is re-exported here --------------------
+//
+// The block was cut out of this file into public/board/visibility.js: the half-screen margin, the four bindings that
+// decide when a sample is sent, the list of projects in view, the poster, and the start that wires its listeners and
+// its two clock tasks. That is rank 9 in docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams,
+// "The visibility reporter", measured there as a 56-line band at 13256-13311. It was a move, not a rewrite: nothing
+// was renamed and no call site changed. public/board/visibility.js is a classic script the shell loads before this
+// one, so its top-level declarations are page-wide and every bare name here is the same binding it was before the
+// move. The one load-time call, startVisibilityReporting();, stayed in app.js, where it registers the module's two
+// clock tasks among the page's own rather than ahead of them.
+//
+// This object is the re-export, under the same names: one door for the later steps of the split.
+window.WMApp.visibility = {
+  VISIBLE_MARGIN, visibleSentAt, visibleKey, visibleSampleKey, visibleTimer, visibleProjects,
+  reportVisibility, startVisibilityReporting,
+};
+
 // Declared BEFORE `state`: it is read while the state literal below is built, and a `const` further
 // down the file would still be in its temporal dead zone at that moment (the read would throw and get
 // swallowed, leaving an empty history).
@@ -10706,59 +10723,19 @@ paintReorderSetting();
 defaultFixedCollapse();
 for (const id of FIXED_CARDS) applyFixedCollapse(id);
 
-// ---- what the page can see ---------------------------------------------------------------------------------
-// In "on screen" mode the scheduler re-reads only the projects in view. Half a screen above and below counts too,
-// so scrolling to the next project finds it already read instead of blank for a second. The report is a heartbeat:
-// the server believes it for 45s, so a closed tab stops pinning the fleet to nothing.
-const VISIBLE_MARGIN = 0.5;
-let visibleSentAt = 0;
-// The last list actually sent, and the last one merely sampled. A sample taken while the board is being rebuilt is
-// not the truth: collapsed sections are ~60px tall, so a mid-repaint reading says half the fleet is on screen. Only
-// a list that comes up the same twice in a row is sent.
-let visibleKey = "";
-let visibleSampleKey = "";
-let visibleTimer = 0;
-
-function visibleProjects() {
-  const margin = window.innerHeight * VISIBLE_MARGIN;
-  const names = [];
-  for (const sec of document.querySelectorAll("#projects section.project[data-project]")) {
-    const r = sec.getBoundingClientRect();
-    if (r.height < 1) continue;
-    if (r.bottom >= -margin && r.top <= window.innerHeight + margin) names.push(sec.dataset.project);
-  }
-  return names;
-}
-
-function reportVisibility({ force = false } = {}) {
-  if (state.settings?.scanMode !== "visible") return;
-  const names = visibleProjects();
-  const key = names.join("|");
-  const stable = key === visibleSampleKey;
-  visibleSampleKey = key;
-  if (!stable && !force) return; // still settling: the next sample decides
-  const now = Date.now();
-  if (!force && key === visibleKey && now - visibleSentAt < 15000) return;
-  visibleKey = key;
-  visibleSentAt = now;
-  apiFetch("/api/visible", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projects: names }) }, { timeoutMs: 5000 }).catch(() => {
-    /* a missed heartbeat only means the server falls back to reading everything for a while */
-  });
-}
-
-function startVisibilityReporting() {
-  const nudge = () => {
-    clearTimeout(visibleTimer);
-    // Two samples a beat apart: the first may catch a repaint, the second decides.
-    visibleTimer = setTimeout(() => reportVisibility(), 260);
-  };
-  window.addEventListener("scroll", () => { visibleKey = ""; nudge(); }, { passive: true });
-  window.addEventListener("resize", () => { visibleKey = ""; nudge(); });
-  // Sampled often, sent rarely: a stable list is posted when it changes and as a 15s heartbeat (the server believes
-  // a report for 45s, so a closed tab stops pinning the fleet after a few missed beats).
-  wtClock.add("visible-sample", 3000, () => reportVisibility());
-  wtClock.add("visible-heartbeat", 5000, () => reportVisibility({ force: Date.now() - visibleSentAt > 15000 }));
-}
+// ---- the visibility reporter lives in public/board/visibility.js, and this call starts it --------------------
+//
+// The block was cut out of this file into public/board/visibility.js (cut 14, row 1361): the visible margin, the
+// four bindings that decide when a sample is sent, visibleProjects, reportVisibility and startVisibilityReporting.
+// That is rank 9 in docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, "The visibility
+// reporter", measured there as a 56-line band at 13256-13311 and re-measured on this base at 10709-10764. It was a
+// move, not a rewrite: nothing was renamed and no call site changed, and the module is re-exported on
+// window.WMApp.visibility, at the top of this file.
+//
+// WHAT STAYED, AND WHY. This call runs when this script runs, so it is the call into the module rather than part of
+// it: it registers the module's two window listeners and its two clock tasks at the same point in the page's load
+// as before, so the tasks keep their order among the page's own on public/core/panel-clock.js. The listeners
+// themselves are inside startVisibilityReporting() and travelled with it.
 
 startVisibilityReporting();
 

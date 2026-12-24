@@ -2338,6 +2338,16 @@
        file by bare name at press time. Nothing here reads a name at load: the install() only stores the hooks it is
        handed, and `state` and renderAll are read at call time. -->
   <script src="/board/console-grip-zoom.js"></script>
+  <!-- The visibility reporter, out of app.js (rank 9 of the seams left in docs/reports/appjs-seams-2026-12-24.html's
+       map of the remaining seams, "The visibility reporter", measured there as a 56-line band at 13256-13311): the
+       half-screen margin, the four bindings that decide when a sample is sent, the list of projects in view, the
+       poster that tells the server which projects are on screen, and the start that registers its two window
+       listeners and its two tasks on the page's one clock. Loaded immediately before app.js, which re-exports these
+       names on window.WMApp.visibility. ONE LOAD-TIME CALL STAYED IN app.js (startVisibilityReporting();, at the
+       point in that file's load it always ran, so the two clock tasks keep their order among the page's own),
+       which is why this is a C-tier cut. Nothing here reads a name at load: `state` and apiFetch are read inside
+       the bodies, at call time, and wtClock comes from /core/panel-clock.js at line 1624, long before this tag. -->
+  <script src="/board/visibility.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
