@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the stats row: public/board/stats-row.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .bad { color: #9b1c1c; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warnbox { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the stats row: public/board/stats-row.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261223_2357_KEY-741984_appJsCut9</code>, its turnover branch of the same name.
+The seam is the one cut 7 left behind on purpose, when it split row 1488's map,
+<code>docs/reports/appjs-seams-2026-12-24.html</code>, rank 4 ("artifacts and the stats row", 403 lines and 24 names)
+into two blocks and moved the larger half. Measured on this tree's base <code>db294421</code>, which is also
+<code>origin/main</code>, where <code>public/app.js</code> is 12,091 lines. A later main is a new report, never an edit
+to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 164 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/stats-row.js</code>: the token, context and cost figures a card's reply box carries, the model chip
+that opens the picker, the context segment and its ceiling, the ten-cell meter behind them, and the two rows that join
+and hold them. Nine top-level names, not one body rewritten, not one name renamed, not one call site touched. One cut,
+and no second block was taken.</p>
+<p><b>Why the stats row, and why now.</b> Cut 7's brief told its worker to cut the larger self-contained half of rank 4
+and say what stayed, and its commit records the other half by name: the stats row, 164 lines and 9 names, at
+<code>public/app.js:2409-2572</code> on its base. This is that half. Several cuts have landed since, so the block was
+located by its own banner (<code>--- the stats row above an agent's reply box</code>) and by the nine names it declares,
+never by a line number; on this base the same bytes sit at <b>2264-2427</b>, and they were re-measured before a byte was
+cut: 164 lines, 9 names, 0 load-time statements.</p>
+<p><b>The numbers.</b> <code>public/app.js</code> 12,091 lines before, <b>11,954</b> after
+(<code>git diff --numstat</code>: <code>+27 -164</code>; the 27 are the 16-line re-export door, the blank line under it,
+and the 10-line note that records the cut). The new file is <b>210 lines</b>: a 45-line header, one separator blank, and
+the 164 moved, at lines 47-210. <code>public/index.html</code> 2,401 lines before, <b>2,411</b> after: one comment
+block and one script tag.</p>
+</div>
+
+<h2>1. The seam, name by name</h2>
+<p>Nine declarations, all <code>function</code>, all at column 0, all in the order they appear in the moved bytes.
+"Call sites" counts references outside this module, from <code>public/</code> only.</p>
+<table>
+<tr><th>Name</th><th>What it does</th><th class="n">Call sites</th></tr>
+<tr><td class="mono">fmtTokens</td><td>A token count the way the CLI prints it: <code>12.3M</code>, <code>999</code>; negative counts keep the sign.</td><td class="n">7</td></tr>
+<tr><td class="mono">fmtTok</td><td>A turn's count in three significant digits, truncated rather than rounded, so <code>636816</code> reads <code>636k</code> and can never appear to fall back.</td><td class="n">4</td></tr>
+<tr><td class="mono">contextBar</td><td>The ten-cell context gauge, its tail cell a partial block (eighth blocks) and its empty cells middots, so a nearly-empty context still reads as a gauge.</td><td class="n">1, inside</td></tr>
+<tr><td class="mono">modelSegHtml</td><td>The model chip; a double-click opens the picker. Static when the card has no thread to store a pick against.</td><td class="n">1, inside</td></tr>
+<tr><td class="mono">statsRowHtml</td><td>The row wrapper a card carries; empty string when the record has neither stats nor a model.</td><td class="n">2</td></tr>
+<tr><td class="mono">contextSegHtml</td><td>The ceiling segment beside the model chip; a click cycles the sizes, the title says what it measures against.</td><td class="n">1, inside</td></tr>
+<tr><td class="mono">fmtUsd</td><td>Dollars at the size they come in: <code>$0.00</code>, <code>&lt;$0.01</code>, <code>$9.18</code>, and thousands separated above a thousand.</td><td class="n">11</td></tr>
+<tr><td class="mono">usageSegHtml</td><td>This session's cumulative tokens and cost, with the tooltip that separates them from context occupancy.</td><td class="n">1, inside</td></tr>
+<tr><td class="mono">statsLine</td><td>Joins the segments into the footer readout, and returns an empty string when there is nothing true to say.</td><td class="n">1, inside</td></tr>
+</table>
+<p class="sml">The 24 outside call sites, by file: <code>public/app.js</code> 5 (2394, 2441, 2445, 2449, 2488, all in the
+model picker and context ceiling that stayed), <code>public/core/model-menu.js</code> 2 (242),
+<code>public/board/conversation.js</code> 3 (522, 748, 1282), <code>public/board/turn-words.js</code> 3 (92, 93, 154),
+<code>public/board/queue-row.js</code> 8 (623, 767, 772, 784, 786, 787, 860, 885), <code>public/settings.js</code> 3
+(1062 twice, 1126). Every one is a bare name, resolved at call time from the page's one global scope.</p>
+
+<h2>2. Why this block was safe, re-measured before a byte was cut</h2>
+<ul>
+<li><b>No load-time work.</b> Every column-0 line inside the span is a comment, one of the nine declarations, a closing
+brace, or blank. There is no listener, no timer and no call, so where the tag sits changes nothing at load.</li>
+<li><b>Two outside reads, both at call time.</b> <code>esc</code> from <code>public/core/dom-format.js</code>, and
+<code>modelsState</code>, which is a <code>let</code> in <code>public/board/spawn.js:476</code>, not a binding of
+<code>app.js</code>. The popovers that left at cut 7 read one name from app.js and nine from other scripts; this block
+reads none from app.js at all, so the question the brief asks ("more outside reads than the popovers had") answers no.</li>
+<li><b>No name has to change.</b> None of the nine is declared by any other script in <code>public/</code>, checked
+across every <code>.js</code> under <code>public/</code>: the only declarations of these names on the page are the nine
+that moved.</li>
+<li><b>Load order is unchanged where it can matter.</b> The files that call these names (<code>model-menu.js</code>,
+<code>conversation.js</code>, <code>turn-words.js</code>, <code>queue-row.js</code>, <code>settings.js</code>) all call
+them from inside functions, after every script has loaded; no script loaded before this module reads one of the nine at
+evaluation time. The boot proof in section 7 is the same fact observed rather than scanned: 0 page errors.</li>
+<li><b>Self-contained.</b> The nine names call each other only within the block (<code>statsRowHtml</code> to
+<code>statsLine</code>, which calls <code>modelSegHtml</code>, <code>contextSegHtml</code>,
+<code>usageSegHtml</code>, <code>contextBar</code>, <code>fmtTokens</code>, <code>fmtTok</code>,
+<code>fmtUsd</code>). Nothing above the block depends on it at load, and the next section in app.js
+(<code>picking a session's model</code>, at 2292) reads the same bare names at call time.</li>
+</ul>
+
+<h2>3. The move</h2>
+<table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>The span, on base <code>db294421</code></td><td class="mono">public/app.js:2264-2427</td></tr>
+<tr><td>Lines moved</td><td class="n">164</td></tr>
+<tr><td>sha256, LF</td><td class="mono">9881b6d409c73438e983aad5a512d1b5f22edc7cfa5bf7100e9b13c77052b3fd</td></tr>
+<tr><td>sha256, CRLF (the checkout's own bytes)</td><td class="mono">4f624bf6a1ab5f9ad43dfcac17c14fe47555ef5d6f79fecfc7bee86e3e4438e7</td></tr>
+<tr><td>The same bytes in the new file</td><td class="mono">public/board/stats-row.js:47-210</td></tr>
+<tr><td>Its hash, read back from the new file</td><td class="mono">the same two, both reproduced here</td></tr>
+<tr><td>Long dashes in the moved bytes</td><td>11 (U+2014, the source's own; 0 U+2013)</td></tr>
+<tr><td>Long dashes on any line written for this cut</td><td class="n">0</td></tr>
+</table>
+<p>No import, no export, no rename, no body rewritten, no reformatting: the span is the base's bytes, section banner and
+all. The header above it is new text and names where the block came from and how its hash can be re-checked.</p>
+
+<h2>4. Load order</h2>
+<p>One script tag, <code>public/index.html:2283</code>, immediately before <code>/app.js</code> at <code>2284</code>,
+which is the position every landed cut used: the newest module is the last one before app.js. It declares only, so the
+position costs nothing at load, and its nine names are page-wide bindings before app.js is evaluated, which is what lets
+the door name them.</p>
+<p><code>app.js</code> keeps one door for the split's later steps, <code>window.WMApp.statsRow</code> at
+<code>app.js:593-596</code>, re-exporting the same nine names under the same names. On the booted page the object carries
+<b>9</b> keys; the base has no such door (<code>-1</code>). The page's whole <code>window.WMApp</code> reads <b>31</b>
+keys here against <b>30</b> at base: one door, nothing else added.</p>
+
+<h2>5. Name parity</h2>
+<p>Counted the way the landed cuts counted: every column-0 line matching
+<code>async function | function | const | let | var | class</code> and the identifier after it.</p>
+<table>
+<tr><th></th><th class="n">base db294421</th><th class="n">this tree</th></tr>
+<tr><td>top-level names in <code>public/app.js</code></td><td class="n">524</td><td class="n">515</td></tr>
+<tr><td>top-level names in <code>public/board/stats-row.js</code></td><td class="n">-</td><td class="n">9</td></tr>
+<tr><td>total</td><td class="n">524</td><td class="n">524</td></tr>
+<tr><td>added</td><td class="n">-</td><td class="n">0</td></tr>
+<tr><td>dropped</td><td class="n">-</td><td class="n">0</td></tr>
+<tr><td>declared twice</td><td class="n">-</td><td class="n">0</td></tr>
+</table>
+<p>All nine are in the moved set the base declares, and no other script under <code>public/</code> declares any of them,
+so "declared twice" is 0 across the whole page and not only inside the two files.</p>
+
+<h2>6. Tests and gates</h2>
+<table>
+<tr><th>Run</th><th>What it answered</th></tr>
+<tr><td><code>node --test</code> on the five repointed files</td><td class="ok">39 tests, 0 failed</td></tr>
+<tr><td><code>npm run test:module public/board/stats-row.js</code></td><td class="ok">selects 5 files, 39 tests, 0 failed</td></tr>
+<tr><td>five neighbouring files (card-deliverables, clarify-question-links, clarify-card-in-turn, clarify-double-draw, queue-card-spent-rows)</td><td class="ok">45 tests, 0 failed</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td><code>node --check</code> on app.js, stats-row.js, the five tests, verify-session-cost.mjs</td><td class="ok">clean</td></tr>
+<tr><td><code>npm run verify:session-cost</code></td><td class="warn">red before and after this cut: <code>state is not defined</code> in the card region it builds. Proven pre-existing by restoring <code>public/app.js</code> and the tool from <code>db294421</code> and re-running it there, where it fails at the same line.</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="warn">not run: the set is 186 files and the tool itself prints 21 to 36 minutes, past the 20-minute ceiling; row 1361's house rules say targeted tests only, never test:changed and never the full suite for one cut.</td></tr>
+</table>
+<p><b>Five files were repointed, no assertion changed.</b> The move took three markers those files sliced out of app.js
+with them, so the slices now read the module where the markers still sit:</p>
+<ul>
+<li><code>test/turn-header-tokens.test.js:70</code> slices <code>fmtTok</code> from the module now.</li>
+<li><code>test/queue-card-spend.test.js:39</code>, <code>test/queue-card-spent-rows.test.js:31</code> and
+<code>test/queue-session-cost.test.js:39</code> read <code>fmtUsd</code> from the module.</li>
+<li><code>tools/verify-session-cost.mjs:86</code> reads the same <code>fmtUsd</code> from the module.</li>
+<li><code>test/clarify-accept-path.test.js:144</code> ended its question-band slice on <code>fmtTokens</code>, the next
+declaration that stayed after cut 7; that declaration has moved now, so the slice ends on
+<code>let modelPop = null;</code>, the next declaration that stayed. Its seven cases still pass.</li>
+</ul>
+
+<h2>7. The page proof</h2>
+<p>A throwaway probe (deleted before the commit) booted two panels over one git fixture: this tree, and a
+<code>git archive</code> export of <code>db294421</code>. Both were driven in headless Chromium with the same code:
+press the root group's fold if it was shut, press each project's own header to unfold its rows, wait for the rows to be
+drawn, then read the live page.</p>
+<table>
+<tr><th>Reading</th><th class="n">this tree</th><th class="n">base export</th></tr>
+<tr><td>board rows drawn</td><td class="n">3</td><td class="n">3</td></tr>
+<tr><td>project sections</td><td class="n">3</td><td class="n">3</td></tr>
+<tr><td>page errors</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+<tr><td>console errors</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+<tr><td><code>window.WMApp</code> keys</td><td class="n">31</td><td class="n">30</td></tr>
+<tr><td><code>window.WMApp.statsRow</code> keys</td><td class="n">9</td><td class="n">-1 (no door)</td></tr>
+<tr><td>the other 15 readings (the nine functions' outputs, their types, the title)</td><td class="n ok">15 of 15 identical</td><td class="n ok">15 of 15 identical</td></tr>
+</table>
+<p>The readings compare the shipped functions on both pages: <code>fmtTokens(12345678)</code> <code>12.3M</code>,
+<code>fmtTok(636816)</code> <code>636k</code>, <code>fmtUsd(0.004)</code> <code>&lt;$0.01</code>,
+<code>contextBar(34)</code> <code>███▍······</code>, and two full <code>statsLine</code> / <code>statsRowHtml</code>
+markups that match character for character, tooltips and separators included. The two differences are the door: an
+object of 9 keys that the base does not have.</p>
+
+<h2>8. What did not move, and what is next</h2>
+<ul>
+<li>The model picker and the context ceiling (the openers, the sizing ladder, the ceiling popover) stay in
+<code>app.js</code> from <code>2292</code>: they are a separate seam, and this cut did not touch them.</li>
+<li>No second block was cut. The 164 lines are the whole of what moved, and the note at
+<code>app.js:2281-2290</code> is the only text added where the block used to be.</li>
+<li>The map's remaining ranks are still there for later rows: the settings display band (rank 6 in the plan, 747 lines
+and 58 names, 46 load-time statements), second hand / reorder / zoom, and the small grip and pin seams. Rank 4 is now
+fully out of app.js, in two files, both loaded before it.</li>
+</ul>
+
+<h2>9. How to check this page</h2>
+<pre># from this tree's root (the turnover tree named at the top of this page)
+git show db294421:public/app.js &gt; base-app.js
+python -c "import hashlib;ls=open('base-app.js','rb').read().decode().replace(chr(13)+chr(10),chr(10)).split(chr(10))[2263:2427];print(len(ls),hashlib.sha256((chr(10).join(ls)+chr(10)).encode()).hexdigest())"
+python -c "import hashlib;ls=open('public/board/stats-row.js','rb').read().decode().replace(chr(13)+chr(10),chr(10)).split(chr(10))[46:210];print(len(ls),hashlib.sha256((chr(10).join(ls)+chr(10)).encode()).hexdigest())"
+npm run test:module public/board/stats-row.js
+npm run verify:row-chips</pre>
+<p class="sml">Both lines print <code>164</code> and
+<code>9881b6d409c73438e983aad5a512d1b5f22edc7cfa5bf7100e9b13c77052b3fd</code>: the same 164 lines, read from the base
+and from the new file, hashed with LF. The CRLF hash of section 3 is the same 164 lines joined with
+<code>\r\n</code>, which is what the checkout holds. Do not pipe the CRLF file through <code>sed</code> for this: this
+host's sed drops the CR and would quietly hash the LF bytes. The file, its tag and the door are the whole of this cut; a
+later main is a new report.</p>
+
+</body>
+</html>
