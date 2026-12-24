@@ -48,7 +48,9 @@ const markdown = read("../public/core/console-markdown.js");
 const board = consoleSource(); // public/board/console.js and its four cuts, in page order
 const html = read("../public/index.html");
 const css = readStyleSheets();
-const app = read("../public/app.js");
+// The click router lives in public/board/click-router.js since step 2.1, loaded immediately before app.js: the code
+// fold's press is that module's now, so the page's two scripts are read in page order.
+const app = [read("../public/board/click-router.js"), read("../public/app.js")].join("\n");
 
 const QUEUE = "QUEUE assistant-3 | [Playwright test] corner resize";
 const PLAIN_QUEUE = "QUEUE assistant-3 | corner resize";

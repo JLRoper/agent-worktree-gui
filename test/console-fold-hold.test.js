@@ -23,8 +23,9 @@ import { consoleSource } from "../tools/panel-testkit.mjs";
 // Two classic scripts since the console cut (public/index.html): board/console.js, then app.js. A classic
 // script's names are page-wide, so a region is read from the script that now carries it.
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
-// public/board/console.js and its four cuts, in page order (public/index.html).
-const source = `${consoleSource()}\n${page("public/app.js")}`;
+// public/board/console.js and its four cuts, then the click router, in page order (public/index.html): the fold's press
+// is public/board/click-router.js's since step 2.1, loaded immediately before app.js.
+const source = `${consoleSource()}\n${page("public/board/click-router.js")}\n${page("public/app.js")}`;
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const part = (a, b) => {

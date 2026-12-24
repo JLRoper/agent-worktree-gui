@@ -31,7 +31,11 @@ const { rowsHtml } = globalThis.wtDeliverScopes;
 
 const { Deliverables } = await import("../lib/deliverables.js");
 
-const APP = readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+// app.js no longer carries the click router: the press that forgets a delivery row moved to
+// public/board/click-router.js (step 2.1), which the page loads immediately before app.js.
+const APP = [readFileSync(new URL("../public/board/click-router.js", import.meta.url), "utf8"), readFileSync(new URL("../public/app.js", import.meta.url), "utf8")]
+  .join("\n")
+  .replace(/\r\n/g, "\n");
 // The popup's own half of the card lives in public/board/deliver-popovers.js since the app.js split's rank 4
 // (row 1361): cardDeliverableSplit, artifactsFor, the openers and the forget. The page wiring that presses them
 // stays in app.js, so both files are read here.

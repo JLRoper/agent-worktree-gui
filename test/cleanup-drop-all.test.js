@@ -28,7 +28,9 @@ const dropAll = globalThis.wtCleanupDropAll;
 
 const here = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 const scaffold = here("public/board-scaffold.js");
-const app = here("public/app.js");
+// The click router is public/board/click-router.js since step 2.1 (row 1518), loaded immediately before app.js, so the
+// page's scripts are read in page order: the drop-all press is the router's now.
+const app = `${here("public/board/click-router.js")}\n${here("public/app.js")}`;
 const core = here("public/core/cleanup-drop-all.js");
 const html = here("public/index.html");
 const css = readStyleSheets();

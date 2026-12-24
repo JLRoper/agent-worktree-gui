@@ -17,8 +17,9 @@ import vm from "node:vm";
 import { consoleSource } from "../tools/panel-testkit.mjs";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-// public/board/console.js and its four cuts, in page order (public/index.html).
-const src = `${consoleSource()}\n${page("public/app.js")}\n${page("public/assistant.js")}`;
+// public/board/console.js and its four cuts, then the click router, in page order (public/index.html): the router was cut
+// out of app.js into public/board/click-router.js by step 2.1, and the shell loads it immediately before app.js.
+const src = `${consoleSource()}\n${page("public/board/click-router.js")}\n${page("public/app.js")}\n${page("public/assistant.js")}`;
 
 function grab(name) {
   const start = src.indexOf(`function ${name}(`);

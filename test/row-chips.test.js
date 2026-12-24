@@ -33,6 +33,10 @@ import { readStyleSheets } from "./style-sheets.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (p) => readFileSync(path.join(ROOT, p), "utf8");
+// The page's board scripts in load order: the click router came out of public/app.js into
+// public/board/click-router.js (step 2.1, row 1518) and the shell loads it immediately before app.js, so a press is
+// read from both files wherever it now lives.
+const boardScripts = () => `${read("public/board/click-router.js")}\n${read("public/app.js")}`;
 function sliceBetween(source, from, to) {
   const a = source.indexOf(from);
   assert.ok(a >= 0, `${from} is in the file`);
@@ -293,7 +297,7 @@ test("the popup is clamped to the window, so neither card is clipped at 768", ()
 });
 
 test("the row chips open their card popups, and no title promises a card under the row", () => {
-  const app = read("public/app.js");
+  const app = boardScripts();
   const scaffold = read("public/board-scaffold.js");
   // The press is the chip's own: one opener, two kinds of card behind it. The Human rotation used to call the same two
   // functions; it is gone, and nothing in app.js drives a chip any more.
@@ -522,7 +526,7 @@ test("ONE attention chip, only when a human is needed, and it says which surface
 
 test("the header draws the bar and the one attention button, and keeps worktrees, panels and the other chips", () => {
   const scaffold = read("public/board-scaffold.js");
-  const app = read("public/app.js");
+  const app = boardScripts();
   const html = read("public/index.html");
   const css = readStyleSheets();
   const chips = sliceBetween(scaffold, "function chipsHtml(name) {", "// The mix as ONE capsule");

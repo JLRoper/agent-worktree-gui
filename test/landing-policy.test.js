@@ -343,7 +343,9 @@ test("landingOut is the read's one shape, and landingBase is the one vocabulary"
 // ---- 4: the chip and its bar, run out of the page's own section -------------------------------------------------
 const scaffold = readFileSync(new URL("../public/board-scaffold.js", import.meta.url), "utf8");
 const projectsSource = readFileSync(new URL("../public/board/project-order.js", import.meta.url), "utf8");
-const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+// The landing chip's press moved out of app.js into public/board/click-router.js (step 2.1), which the page loads
+// immediately before app.js.
+const appSource = [readFileSync(new URL("../public/board/click-router.js", import.meta.url), "utf8"), readFileSync(new URL("../public/app.js", import.meta.url), "utf8")].join("\n");
 const css = readStyleSheets();
 const landingCode = sliceRegion(scaffold, "the landing chip");
 
