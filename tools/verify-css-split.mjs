@@ -54,10 +54,12 @@
 //   node tools/verify-css-split.mjs --old <rev>          # half A against another pre-split revision
 //
 // WHERE HALF A RUNS WITHOUT THIS SCRIPT. The pin is test/css-split-pin.test.js and the origin half is
-// test/css-split-origin.test.js, so `npm run test:full` reads both. `npm run test:changed` runs the origin half
-// through tools/landing-gates.mjs BEFORE it selects a test file, because a sheet no test names would otherwise never
-// reach it - which is how row 1218's three .deliver-pop edits stayed red from 88d26985 until row 1276 recorded them.
-// This run stays the full report (every sheet's count, every accepted edit) and is the only writer of --pin.
+// test/css-split-origin.test.js, so `npm run test:full` reads both. `npm run test:changed` runs BOTH through
+// tools/landing-gates.mjs BEFORE it selects a test file, because a sheet no test names would otherwise never reach
+// them - which is how row 1218's three .deliver-pop edits stayed red from 88d26985 until row 1276 recorded them.
+// The pin reached the landing path last (row 1497): until then the landing gate imported originHalf alone, so a tree
+// whose sheets had moved past the pin passed the landing and the stale pin was found by a later row. This run stays
+// the full report (every sheet's count, every accepted edit) and is the only writer of --pin.
 //
 // Exit: 0 pass; 1 a check failed; 2 Playwright is not installed and the browser half could not run.
 import { execFileSync } from "node:child_process";
@@ -404,11 +406,98 @@ export function comparePin(pin, measured) {
   return { missing, extra, orderChanged, perSheet, lost, added, ok };
 }
 
-function readPin(file = PIN_FILE) {
+function readPin(file = PIN_FILE, root = ROOT) {
   if (!existsSync(file)) {
-    throw new Error(`${path.relative(ROOT, file).replace(/\\/g, "/")} does not exist - write it with \`node tools/verify-css-split.mjs --pin\` in the row that pins the sheets`);
+    throw new Error(`${path.relative(root, file).replace(/\\/g, "/")} does not exist - write it with \`node tools/verify-css-split.mjs --pin\` in the row that pins the sheets`);
   }
   return parsePin(readFileSync(file, "utf8"));
+}
+
+// THE PIN HALF, as a reading of its own (row 1497). This is the arithmetic this gate prints under "THE PIN", lifted
+// out of the printer the way originVerdict was: the sheets public/index.html links today, parsed into rule keys,
+// against the multiset tools/css-split-pin.txt holds. It reads two things - the sheets on disk and that one committed
+// file - and nothing else: no git history, no browser.
+//
+// That is what makes it usable on a landing. tools/landing-gates.mjs imported originHalf alone, so the pin was never
+// read on the landing path: a tree whose sheets had moved past the pin passed `npm run test:changed`, and the stale
+// pin was found by whichever later row happened to run `npm run verify:css-split` - the same defect the origin half
+// was wired to stop (row 1280). The pin is also the only claim that NOTHING moved since it was written: the origin
+// half passes any rule a later row added, and prints it as added since.
+//
+// It costs about 25 to 30 ms cold on this tree (21 sheets, 3,838 rules, measured 2026-12-24), and a caller that
+// passes the origin half's own `measured` pays only the pin parse and the compare (about 5 ms): one read of the
+// sheets serves both halves.
+//
+// A tree that links no sheets answers `skipped` with the reason - an export of another project, a fixture - and does
+// not refuse a landing it has no evidence about. A tree that links sheets but carries no readable pin is a refusal:
+// a comparison it cannot make is not a pass, and the pin is the whole of that half's evidence.
+export function pinHalf({ root = ROOT, sheets = null } = {}) {
+  const index = path.join(root, "public", "index.html");
+  if (!existsSync(index)) {
+    const skipped = "this tree carries no public/index.html, so it links no sheets to pin";
+    return { skipped, ok: true, pin: null, delta: null, measured: [], countsAgree: null, unreadable: null, lines: [] };
+  }
+  let measured;
+  try {
+    measured = sheets && sheets.length ? sheets : measureSheetSet(root);
+  } catch (err) {
+    const unreadable = `the sheets could not be measured: ${String((err && err.message) || err)}`;
+    return { skipped: null, ok: false, pin: null, delta: null, measured: [], countsAgree: null, unreadable, lines: [`  ${unreadable}`] };
+  }
+  let pin;
+  try {
+    pin = readPin(path.join(root, "tools", "css-split-pin.txt"), root);
+  } catch (err) {
+    const unreadable = String((err && err.message) || err);
+    return {
+      skipped: null,
+      ok: false,
+      pin: null,
+      delta: null,
+      measured,
+      countsAgree: null,
+      unreadable,
+      lines: [
+        `  pin: the committed pin cannot be read, so no sheet is vouched for - ${unreadable}`,
+        "  fix: node tools/verify-css-split.mjs --pin   # re-measure it, then commit tools/css-split-pin.txt with the sheets",
+      ],
+    };
+  }
+  const delta = comparePin(pin, measured);
+  const rules = measured.reduce((a, m) => a + m.keys.length, 0);
+  const split = measured.filter((m) => isSplitSheet(m.sheet));
+  const splitRules = split.reduce((a, m) => a + m.keys.length, 0);
+  // The pin's header and the page's own measurement must be the same claim: the same predicate counts the split
+  // sheets on both sides. It failed before this check existed - one tree printed 19 split sheets on one line and 20
+  // on the next - so a header that disagrees with the sheets refuses in every reader of this half.
+  const countsAgree = pin.meta.splitSheets === split.length && pin.meta.splitRules === splitRules;
+  const ok = delta.ok && countsAgree;
+  const lines = [];
+  if (!delta.ok) {
+    lines.push("  pin: every sheet the page links holds exactly the rules the pin measured, once each and unedited");
+    lines.push(
+      `    ${delta.lost.length} lost, ${delta.added.length} added, ${delta.missing.length} sheet(s) gone, ` +
+        `${delta.extra.length} sheet(s) unpinned${delta.orderChanged ? ", load order changed" : ""}`,
+    );
+    for (const n of delta.missing) lines.push(`    sheet gone from the page     ${n}`);
+    for (const n of delta.extra) lines.push(`    sheet the pin does not hold  ${n}`);
+    if (delta.orderChanged) lines.push("    load order changed");
+    for (const l of delta.lost.slice(0, 8)) lines.push(`    lost   ${l.sheet}  ${String(l.key).slice(0, 140)}`);
+    for (const a of delta.added.slice(0, 8)) lines.push(`    added  ${a.sheet}  ${String(a.key).slice(0, 140)}`);
+    if (delta.lost.length > 8 || delta.added.length > 8) {
+      lines.push(`    ... ${delta.lost.length + delta.added.length - 8} more not shown: node tools/verify-css-split.mjs --stream`);
+    }
+  }
+  if (!countsAgree) {
+    lines.push("  counts: the pin header and the page line name the same split sheets and the same rule total");
+    lines.push(
+      `    the pin says ${pin.meta.splitSheets} sheets / ${pin.meta.splitRules} rules, the page says ${split.length} / ${splitRules}`,
+    );
+  }
+  if (!ok) {
+    lines.push("  fix: node tools/verify-css-split.mjs --pin   # re-measure it in the row that changed a sheet, and commit the pin with it");
+  }
+  return { skipped: null, ok, pin, delta, measured, countsAgree, rules, splitSheets: split.length, splitRules, unreadable: null, lines };
 }
 
 // Write the pin from the tree. A pin written over an uncommitted change is a pin of the working tree, so the run
@@ -1425,9 +1514,12 @@ function halfStream() {
   // ---- THE PIN ------------------------------------------------------------------------------
   // The claim a reader's tree can be measured against: the sheets the page links today, against the multiset
   // tools/css-split-pin.txt holds. This runs first because it is the one that fails when a rule is lost today.
+  // The arithmetic is pinHalf's, which tools/landing-gates.mjs and the landing path read too (row 1497): this half
+  // prints it, and printing is the only thing that lives here now.
   const measured = measureSheetSet(ROOT);
-  const pin = readPin();
-  const pinDelta = comparePin(pin, measured);
+  const half = pinHalf({ root: ROOT, sheets: measured });
+  if (!half.pin) throw new Error(half.unreadable || half.skipped || "tools/css-split-pin.txt could not be read");
+  const { pin, delta: pinDelta } = half;
   const measuredRules = measured.reduce((a, m) => a + m.keys.length, 0);
   const measuredSplit = measured.filter((m) => isSplitSheet(m.sheet));
   const measuredSplitRules = measuredSplit.reduce((a, m) => a + m.keys.length, 0);
@@ -1439,7 +1531,7 @@ function halfStream() {
   // sides, and the pin's header is held to the page's own measurement here, in the run that prints both. It failed
   // before this check existed - the pin counted chart.css and blocks.css out of the split subtotal and the page line
   // counted only chart.css - so the same tree printed 19 sheets on one line and 20 on the next.
-  const countsAgree = pin.meta.splitSheets === measuredSplit.length && pin.meta.splitRules === measuredSplitRules;
+  const countsAgree = half.countsAgree;
   ok(
     "counts: the pin header and the page line name the same split sheets and the same rule total",
     countsAgree,

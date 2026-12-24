@@ -23,23 +23,35 @@
 //        carries is printed with its command and does not block - that is what the pins file is for - but nothing
 //        it prints is a pass, and the check itself exits 1 until each repair instruction is run.
 //
-// WHAT IT IS NOT. It is not the full suite and it replaces nothing: it is the fixed cost (about fourteen seconds on
-// this tree: the whole-tree scan 2 s, the origin half 3 s, and the anchor gate's two refs the rest - 7 s a ref, where
-// the same check cost 112 s before its 140 per-tag tree reads became one call) a landing pays before it selects a
-// test file, so a gate whose subject is the whole tree is not reachable only by remembering to run it. All three
-// checks are cheap because all three already exist; this file is the wiring.
+//   FOUR   verify:css-split's PIN half was still unread here (row 1497). ONE wired the origin half by name and left
+//        the pin inside `npm run verify:css-split` and two test files, so a tree whose sheets had moved past
+//        tools/css-split-pin.txt passed the landing: the origin half passes any rule a later row added, and the pin
+//        is the only claim that NOTHING moved since it was written. That is what made every row after a sheet change
+//        pay the "prove the stale pin is not mine" step. The pin is read here now, from the same measurement of the
+//        sheets the origin half makes, in about 5 ms and with no browser: HALF B (the rule stream the browser
+//        applied) still runs only under `npm run verify:css-split`, and that is the one claim the landing does not
+//        make.
 //
-//   node tools/landing-gates.mjs            # all three checks on this working tree
+// WHAT IT IS NOT. It is not the full suite and it replaces nothing: it is the fixed cost (measured 20.4 s on this
+// tree at 7ce839eb: the whole-tree scan 2 s, the two css-split halves 3 s, and the anchor gate's two refs the rest -
+// 7 s a ref, where the same check cost 112 s before its 140 per-tag tree reads became one call) a landing pays before
+// it selects a test file, so a gate whose subject is the whole tree is not reachable only by remembering to run it.
+// All three checks are cheap because all three already exist; this file is the wiring. The css split is counted once:
+// its pin half reads the origin half's measurement, so wiring it added no second scan of the sheets.
+//
+//   node tools/landing-gates.mjs            # all three checks (the css split as its pin and its origin)
 //   node tools/landing-gates.mjs --base X   # compare the anchor gate against X instead of origin/main
 //   npm run test:changed                    # runs these first (tools/test-changed.mjs)
 //   npm run verify:landing-gates            # the same, as a verify:<surface>
 //
 // Exit 0 when all three pass, 1 when any refuses, 2 on a usage error. A css-split origin half that cannot resolve
-// its base (a shallow clone, an export) is reported as SKIPPED with the reason and does not refuse: a gate that
-// cannot see its evidence says so, and never reports a pass it did not run. The anchor gate is the other way
-// round: a base it cannot read is a refusal, because a comparison it did not make is not a comparison.
+// its base (a shallow clone, an export), or a pin half on a tree that links no sheets (an export of another project,
+// a fixture), is reported as SKIPPED with the reason and does not refuse: a gate that cannot see its evidence says so,
+// and never reports a pass it did not run. A tree that DOES link sheets and carries no readable pin is a refusal - the
+// comparison cannot be made, and the pin is that half's whole evidence. The anchor gate is the other way round: a
+// base it cannot read is a refusal, because a comparison it did not make is not a comparison.
 import { ALLOW_FILE, evaluate, loadAllowlist, refusalLines, scanWorktree } from "./absolute-paths.mjs";
-import { originHalf } from "./verify-css-split.mjs";
+import { originHalf, pinHalf } from "./verify-css-split.mjs";
 import { findingIdentity, repairHint } from "./verify-version-tags.mjs";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -74,20 +86,51 @@ export function absolutePathsGate({ root }) {
   return { ok, summary, lines, files, hits: hits.length, allowlisted: allow.entries.size };
 }
 
-// The origin half of verify:css-split, read against the working tree. A rule edit whose (selector, was, now) is not in
-// ACCEPTED_EDITS refuses, and the lines name the sheet, the line, both values and the receipt to add; a rule that left
-// both the sheets and chart.css refuses with the line it used to sit on. Nothing here loosens the gate: a receipt is
-// still a named decision in tools/verify-css-split.mjs, and the pin is still what proves nothing moved since.
+// The origin and pin halves of verify:css-split, read against the working tree (row 1280, row 1497). The origin half
+// refuses a rule edit whose (selector, was, now) is not in ACCEPTED_EDITS, and the lines name the sheet, the line, both
+// values and the receipt to add; a rule that left both the sheets and chart.css refuses with the line it used to sit
+// on. The pin half refuses a tree whose sheets no longer match tools/css-split-pin.txt - the claim the origin half
+// cannot make, because a rule a later row added passes the origin as "added since". Both are read here because a
+// landing that read one of them by name read half the check: the pin was the half that was missing until row 1497.
+// Nothing here loosens either gate: a receipt is still a named decision in tools/verify-css-split.mjs, and the pin is
+// still what proves nothing moved since it was written.
 export function cssOriginGate({ root }) {
   const half = originHalf({ root });
   if (half.skipped) {
-    return { ok: true, skipped: half.skipped, summary: `css-split origin: SKIPPED - ${half.skipped}`, lines: [] };
+    return { ok: true, skipped: half.skipped, summary: `css-split origin: SKIPPED - ${half.skipped}`, lines: [], measured: [] };
   }
   const v = half.verdict;
   const summary =
     `css-split origin: ${v.ok ? "green" : "REFUSED"} - ${half.measured.length} sheets, ${v.accepted.length} accepted ` +
     `edit(s), ${v.removed.length} accepted removal(s), ${v.unexplained.length} unexplained, ${v.gone.length} lost`;
-  return { ok: v.ok, skipped: null, summary, lines: half.lines, verdict: v, sheets: half.measured.length };
+  return { ok: v.ok, skipped: null, summary, lines: half.lines, verdict: v, sheets: half.measured.length, measured: half.measured };
+}
+
+// The PIN half (row 1497). It reads the sheets and tools/css-split-pin.txt on disk: no git history, no browser. The
+// measurement is shared with the origin half when that half has already made it, so the landing's two readings of the
+// sheets are one read of the same files and the added cost is the pin's parse and compare (about 5 ms on this tree;
+// shortly under 30 ms when it has to measure the sheets itself).
+//
+// HALF B - the rule stream the BROWSER applied - is deliberately NOT read here. It boots the real panel under
+// Playwright and reads document.styleSheets, which is not a cost a gate that runs on every landing may pay; `npm run
+// verify:css-split` is where that half runs, and test/css-split-pin.test.js holds the file parser the pin was written
+// with. So what stays unread on the landing path is exactly the parse-divergence claim: whether the browser parsed
+// these sheets into the rules this parser read.
+export function cssPinGate({ root, sheets = null }) {
+  const half = pinHalf({ root, sheets });
+  if (half.skipped) {
+    return { ok: true, skipped: half.skipped, summary: `css-split pin: SKIPPED - ${half.skipped}`, lines: [] };
+  }
+  if (half.unreadable) {
+    return { ok: false, summary: `css-split pin: REFUSED - ${half.unreadable}`, lines: half.lines };
+  }
+  const d = half.delta;
+  const summary = half.ok
+    ? `css-split pin: green - ${half.rules} rules in ${half.measured.length} sheets match tools/css-split-pin.txt`
+    : `css-split pin: REFUSED - ${d.lost.length} lost, ${d.added.length} added, ${d.missing.length} sheet(s) gone, ` +
+      `${d.extra.length} sheet(s) unpinned${d.orderChanged ? ", load order changed" : ""}` +
+      `${half.countsAgree ? "" : ", header counts disagree with the sheets"}`;
+  return { ok: half.ok, skipped: null, summary, lines: half.lines, verdict: d, sheets: half.measured.length, rules: half.rules };
 }
 
 // ---------- the anchor gate's two readings ----------
@@ -250,21 +293,25 @@ export function versionTagsGate({ root = ROOT, base = null } = {}) {
   };
 }
 
-// Both, with the lines a caller prints. The summaries always print - a green run says what it measured - and a
-// refusal adds the block that names the file, the line and the fix.
+// All of them, with the lines a caller prints. The summaries always print - a green run says what it measured - and a
+// refusal adds the block that names the file, the line and the fix. The css split is one check with two halves, and
+// both are read here (row 1497): the pin's summary prints beside the origin's, before it, in the order the gate itself
+// prints them. The pin takes the origin's own measurement of the sheets, so the two halves judge one read of the
+// files rather than two.
 export function landingGates({ root = ROOT, base = null } = {}) {
   const absolutePaths = absolutePathsGate({ root });
   const cssOrigin = cssOriginGate({ root });
+  const cssPin = cssPinGate({ root, sheets: cssOrigin.measured && cssOrigin.measured.length ? cssOrigin.measured : null });
   const versionTags = versionTagsGate({ root, base });
-  const ok = absolutePaths.ok && cssOrigin.ok && versionTags.ok;
-  const lines = [absolutePaths.summary, cssOrigin.summary, versionTags.summary];
-  for (const gate of [absolutePaths, cssOrigin, versionTags]) {
+  const ok = absolutePaths.ok && cssPin.ok && cssOrigin.ok && versionTags.ok;
+  const lines = [absolutePaths.summary, cssPin.summary, cssOrigin.summary, versionTags.summary];
+  for (const gate of [absolutePaths, cssPin, cssOrigin, versionTags]) {
     if (gate.notes) lines.push(...gate.notes);
     if (gate.ok) continue;
     lines.push(...gate.lines);
     lines.push("");
   }
-  return { ok, absolutePaths, cssOrigin, versionTags, lines };
+  return { ok, absolutePaths, cssPin, cssOrigin, versionTags, lines };
 }
 
 // ---------- the command line ----------
@@ -295,7 +342,7 @@ function main(argv) {
   for (const l of verdict.lines) console.log(l);
   if (verdict.ok) {
     console.log("");
-    console.log("landing gates: PASS - all three checks ran on this tree; a landing that changes a rule, adds a path or moves a version anchor must record it");
+    console.log("landing gates: PASS - all three checks ran on this tree, the css split as both its pin and its origin; a landing that changes a rule, adds a path or moves a version anchor must record it");
     return 0;
   }
   console.log("");
