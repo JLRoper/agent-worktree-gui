@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A refused full read bought the pair a re-offer on every tick, not its second of quiet</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The refused full read that never sat out its second: the due clock read its own park as due-now</h1>
+<p class="sub">Queue row 1529's finding, measured, read again, and fixed in the due clock. Key KEY-741984.</p>
+<p class="frozen">Frozen at version <strong>3.43.161</strong>, commit <code>4e15a312</code>, plus this change. The base arm is that commit's own <code>lib/scheduler-lifecycle.js</code>, restored with <code>git show HEAD:lib/scheduler-lifecycle.js</code> and re-run, never a paraphrase of it. A later main is a new report.</p>
+
+<h2>1. What was found, in one paragraph</h2>
+<p>A fast read lands, finds its verdict stale, and escalates to a full read. When a page is waiting, the scan gate refuses that escalation with <code>retryMs = 1000</code> and <code>yielded = true</code> (<code>lib/scheduler-lifecycle.js:986-992</code>), and <code>fullScan</code>'s catch parks the pair for one second (<code>lib/scheduler-passes.js:112-118</code>). The park was meant to buy the pair a second of quiet. It bought nothing: the next tick's <code>enqueueDue</code> read the expired park as "released by an expired backoff, due NOW", skipped the cadence entirely (<code>lib/scheduler-lifecycle.js:757-784</code> at the base), and dispatched the pair again, which read the row fast, went stale again, was refused again, and was parked again. One real fast read per pair per second, for as long as the gate held the escalation. That is read amplification on the fleet, and it is what this row removes, by making the due clock read the park it was already being handed.</p>
+
+<h2>2. The reproduction, by name, before the change</h2>
+<h3>2.1 The window and the driver</h3>
+<ul>
+  <li><strong>Curated all-recent window.</strong> Two projects (<code>alpha</code> with 3 rows, <code>beta</code> with 2), every project <code>tier: "recent"</code>, every row live so its cadence is <code>worktreeSeconds</code> 30 s, every pair claimed an interval and a half before the window opened so each is genuinely due on the first tick.</li>
+  <li><strong>One project whose full read is refused.</strong> The fake pool answers a fast read with a row whose commit count moved (0 to 3), so <code>putRow</code> keeps the verdict and marks it stale, and <code>scanRow</code> escalates (<code>lib/scheduler-lifecycle.js:823</code>). The traffic signal is permanently busy, so the gate refuses every heavy read at admission. No slow-clock pass runs (<code>projectScanDue</code> is off for the window), so the tick is the only offer source.</li>
+  <li><strong>The clock.</strong> One simulated second per tick, <code>Date.now</code> frozen inside the tick, which is how the panel's own harnesses drive a window (<code>test/scan-queue.test.js</code>, <code>drive</code>). Real <code>Scheduler</code>, real <code>Store</code>, real <code>ScanQueue</code>, real gate; the pool is the fake.</li>
+</ul>
+<h3>2.2 The log, verbatim, at the base</h3>
+<p>One line per tick, for the pair <code>alpha/.worktrees/t0</code>. <em>park at entry</em> is the deadline the park was written for, in seconds relative to this tick's clock: <code>0.0s</code> means the park asked for one second and the tick it was measured against is exactly that second later.</p>
+<pre>tick +1s  park at entry: none  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +2s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +3s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +4s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +5s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +6s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +7s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +8s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+
+pair alpha/.worktrees/t0: 16 offers in 8 ticks
+  offsets: +1s +1s +2s +2s +3s +3s +4s +4s +5s +5s +6s +6s +7s +7s +8s +8s
+  gaps between offers: 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0
+  pool dispatches for alpha: 24 (24 fast, 0 full)</pre>
+<p>The offer arrives every second, against a park that was written one second earlier for the same pair, and each offer pays a real fast read: 24 pool dispatches for the project's 3 rows in 8 ticks, 8 per row. A hundred ticks of the same window at the base read 62 offers for this one pair, 60 of them one second apart, and 69 pool dispatches for the project (66 fast, 3 full).</p>
+<div class="verdict">
+<strong>The defect, in the due clock's own words.</strong> <code>lastFast</code> is claimed when the pair is put on the queue, before the read. The park is the refusal's request for a retry. <code>enqueueDue</code> tested the park for existence, not for what it was for: <code>const retryDue = deferredUntil &gt; 0;</code>. Any pair that had ever been parked skipped the cadence from then on, and because every refusal wrote a new one second park, the pair that had just been read was offered again on every tick. The park's own deadline was honoured only while it was ahead, which a one second park against a one second tick never is for more than one tick.
+</div>
+
+<h2>3. The reading, and why no new field was needed</h2>
+<p>The park already says what it is for. What the due clock was missing is the other half of the pair's own record: <code>row.scannedAt</code>, the stamp a read leaves in the store, which <code>dueAfter</code> already uses as the base of a row's window (<code>lib/scheduler-lifecycle.js:728-745</code>). Read together, the two existing stamps answer the only question that matters:</p>
+<ul>
+  <li><strong>The read stamp is older than the claim</strong> (<code>readAt &lt; claim</code>): nothing has been read since this pair was claimed. The claim is UNPAID, the park is the pair's whole clock, and its expiry makes the pair due whatever the cadence says. That is the boot refusal this rule has always existed for: the claim was stamped, the pool refused, and without the release the 5 s retry its own <code>deferRow</code> asked for was never reached.</li>
+  <li><strong>The read stamp is at or after the claim</strong> (<code>readAt &gt;= claim</code>): a read landed on this claim and PAID it. The park written afterwards is about a retry the pair's own cadence already owns, so the cadence runs. The escalation that was refused is retried when the row is next due, which is the retry a stale row's cadence is for.</li>
+  <li><strong>The park is held while it is ahead</strong> exactly as before (<code>deferredUntil &gt; now</code>), so nothing is offered inside it.</li>
+  <li><strong>A pair a park holds is not slot-staggered.</strong> The stagger seed (<code>lastFast = now - slot</code>) is written for a pair this process has never claimed, and a seed can land before a row's own read stamp by as much as the row's slot; read as a claim, it would look paid and would suppress the very retry a boot refusal asked for. The seed is a stagger convenience, not a claim anything was read under, so a parked pair gets its clock from the park instead.</li>
+</ul>
+<p>One condition, two readings of stamps that already existed, and <code>lastFast</code> stays the only claim. No field was added to the scheduler, the store, or <code>deferUntil</code>.</p>
+<pre>lib/scheduler-lifecycle.js, enqueueDue (the changed lines, 757-784):
+  const deferredUntil = this.deferUntil.get(key) || 0;
+  if (deferredUntil &gt; now) continue;
+  const parkHolds = deferredUntil &gt; 0;
+  const hadClaim = this.lastFast.has(key);
+  if (!hadClaim &amp;&amp; !parkHolds) this.lastFast.set(key, now - (slot.get(row.path) || 0));
+  const claim = this.lastFast.get(key);
+  const readAt = Date.parse(row.scannedAt || "");
+  const landed = hadClaim &amp;&amp; Number.isFinite(readAt) &amp;&amp; readAt &gt;= claim;
+  const retryDue = parkHolds &amp;&amp; !landed;
+  if (!retryDue &amp;&amp; now - claim &lt; this.intervalFor(row) * 1000) continue;</pre>
+
+<h2>4. The after state</h2>
+<h3>4.1 The same window, after</h3>
+<pre>tick +1s  park at entry: none  offers this tick: 2 [fast] [full REFUSED gate, retryMs=1000]
+tick +2s  park at entry: 0.0s,0.0s,0.0s  offers this tick: 0
+tick +3s  park at entry: -1.0s,-1.0s,-1.0s  offers this tick: 0
+tick +4s  park at entry: -2.0s,-2.0s,-2.0s  offers this tick: 0
+tick +5s  park at entry: -3.0s,-3.0s,-3.0s  offers this tick: 0
+tick +6s  park at entry: -4.0s,-4.0s,-4.0s  offers this tick: 0
+tick +7s  park at entry: -5.0s,-5.0s,-5.0s  offers this tick: 0
+tick +8s  park at entry: -6.0s,-6.0s,-6.0s  offers this tick: 0
+
+pair alpha/.worktrees/t0: 2 offers in 8 ticks, offsets +1s +1s
+  pool dispatches for alpha: 3 (3 fast, 0 full)</pre>
+<p>The refusal's park is sat out, and the pair then waits its own window. Over a hundred ticks the same pair is offered at <span class="mono">+1s +31s +61s +91s</span>, one cadence apart, and the project pays 12 pool dispatches where the base paid 69. The escalation is not muted: it is retried on the row's cadence, which is the retry the refusal really asked for, and every read in the window is a read some reason wanted.</p>
+<table>
+  <tr><th>the curated window, 100 ticks</th><th>base <code>4e15a312</code></th><th>with the reading</th></tr>
+  <tr><td>offers for <code>alpha/.worktrees/t0</code></td><td class="loss">62 (60 of them one second apart)</td><td class="win">8, one per cadence</td></tr>
+  <tr><td>pool dispatches for <code>alpha</code>'s 3 rows</td><td class="loss">69 (66 fast, 3 full)</td><td class="win">12 (12 fast, 0 full)</td></tr>
+  <tr><td>the park's second</td><td class="loss">spent as the tick's own boundary</td><td class="win">sat out, then the cadence holds the pair</td></tr>
+</table>
+<h3>4.2 Both directions, as tests</h3>
+<p>Both cases live in the due clock's own test file, and drive the real <code>Scheduler</code>, the real <code>Store</code>, the real gate refusal (<code>fullScan</code> and <code>scanOne</code>, not a stub of them) and the real <code>enqueueDue</code>, one simulated second per tick.</p>
+<table>
+  <tr><th>case</th><th>at base <code>4e15a312</code></th><th>with the reading</th></tr>
+  <tr>
+    <td><code>a refused full read parks the pair for its backoff, not a re-offer on every tick</code> (<code>test/scan-defer-backoff.test.js:143</code>)</td>
+    <td><span class="loss">fails, by name</span>: <span class="mono">alpha/.worktrees/t0 was offered 29 more time(s) inside its 30s cadence, at +1.0s +2.0s ... +29.0s: the 1s park the refused full read wrote was read as due-now, so the second of quiet it bought was never sat out</span></td>
+    <td><span class="win">passes</span>: no offer for 29 ticks, then one offer at exactly +30 s, its own cadence</td>
+  </tr>
+  <tr>
+    <td><code>a genuinely due row is still offered, and a parked claim nothing paid is retried on its backoff</code> (<code>test/scan-defer-backoff.test.js:170</code>)</td>
+    <td>passes</td>
+    <td><span class="win">passes</span>: a row whose cadence elapsed is offered on its first tick, and a row the boot refused (claimed, nothing read, parked 5 s) is retried at its park's deadline and not before</td>
+  </tr>
+</table>
+<p>The red run is the base file itself, put back with <code>git show HEAD:lib/scheduler-lifecycle.js</code> and the same test file re-run: 4 passed, 1 failed, the failed one named above. The second case is green in both arms on purpose: it is the guard that the fix did not turn the backoff into a mute.</p>
+
+<h2>5. What was kept working, named</h2>
+<ul>
+  <li><strong>A boot refusal still recovers in seconds.</strong> <code>test/scan-defer-retry.test.js</code> (the live board's 17 branchless trees) still retries on its 5 s backoff and clears every row inside 15 ticks. This case is why the park's deadline is not simply floored by the cadence: an unpaid claim has no read to measure a cadence from.</li>
+  <li><strong>A genuinely due row is still pulled forward and enqueued.</strong> <code>test/scan-queue.test.js:392</code>, unchanged and green, and the same file's curated-window cases (<code>:355</code>, 27 pairs one enqueue each per interval, then all read again a cadence later) are green.</li>
+  <li><strong>A row that was never refused is untouched.</strong> With no park the new lines are three comparisons and the cadence test is the one that ran before: the seed still staggers an unread row by its own slot (<code>lib/scheduler-lifecycle.js:759-765</code>), and the row's own cadence still decides when it is offered.</li>
+  <li><strong>The gate is not changed.</strong> It still refuses, still ages, still keeps its two heavy slots; <code>test/scan-yield.test.js</code> and <code>test/scheduler-yield.test.js</code> are green, including the case that a yielded row is parked for the next tick and not stamped as read.</li>
+</ul>
+
+<h2>6. Gates run</h2>
+<table>
+  <tr><th>gate</th><th>command</th><th>answer</th></tr>
+  <tr><td>the project's fast gate</td><td><code>npm run test:changed</code></td><td class="win">4 files, 25 tests, 0 failed</td></tr>
+  <tr><td>the row's verify surface</td><td><code>npm run verify:row-chips</code></td><td class="win">178 checks, 0 failed</td></tr>
+  <tr><td>the due clock's file</td><td><code>node --test test/scan-defer-backoff.test.js</code></td><td class="win">5 tests, 0 failed (red run at the base: 4 passed, 1 failed by name)</td></tr>
+  <tr><td>the neighbours in this lane</td><td><code>node --test</code> over the defer, queue, yield, boot-cap and discovery files</td><td class="win">26 + 28 tests, 0 failed</td></tr>
+</table>
+
+<h2>7. What this does not claim</h2>
+<ul>
+  <li><strong>The pass-versus-claim overlap one layer up is not this row's.</strong> A project pass that starts just after a due-clock read still re-reads that row at full depth: the pass's row block does not consult the row's claim, and that is another queued row's subject.</li>
+  <li><strong>The base's own cost is stated, not fixed.</strong> An escalation refused after a read now waits the row's cadence (30 s for a live row, 90 s for a mid or stale one), where before it was retried every second. That is the trade the report above describes, and it is the cadence the panel advertises for the row.</li>
+  <li><strong>A parked pair is no longer slot-staggered.</strong> A boot refusal's rows are released together at their park's deadline rather than spread by their slots. They were already released together by the base's unconditional retry release, so this is not a new burst; the queue's per-project cap is what spreads them, as before.</li>
+  <li><strong>Nothing here was measured on the live fleet.</strong> The window is a curated harness with a fake pool at a fixed cost, chosen to sit on the side where the gate refuses. Every scheduler decision above the pool is the tree's own code, and the pool's refusals are the gate's own (<code>lib/scan-yield.js</code>), not a simulated error.</li>
+</ul>
+<footer>
+Queue row 1529, key KEY-741984. Measured and written at 3.43.161 / 4e15a312 plus this change. Files touched: <code>lib/scheduler-lifecycle.js</code> (the due clock's reading), <code>test/scan-defer-backoff.test.js</code> (both directions), this report.
+</footer>
+</main>
+</body>
+</html>
