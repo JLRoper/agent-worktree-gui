@@ -25,6 +25,10 @@ import { consoleSource } from "../tools/panel-testkit.mjs";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const appSrc = page("public/app.js");
+// The grip's wiring, the four predicates and the card's zoom were cut out of app.js into
+// public/board/console-grip-zoom.js (cut 13, row 1361), which the page loads before app.js: the declarations this
+// file slices by name are read from the module now, and the wheel registration it drives from app.js stayed there.
+const zoomSrc = page("public/board/console-grip-zoom.js");
 const gripSrc = page("public/core/console-grip.js");
 // Cut 1 of render-jobs.js: turnBody draws the grip in public/board/stream-body.js, loaded before the card.
 const jobsSrc = `${page("public/board/stream-body.js")}
@@ -139,9 +143,9 @@ test("the limit is ONE function, applied by every move and again by the release"
   assert.equal(gripSrc.split("function step(").length - 1, 1, "a step is written in one place too");
   assert.equal(gripSrc.split("step(d.top, d.grab, e.clientY / d.z)").length - 1, 1, "and called once, from the move");
   // app.js keeps only the wiring: one install() and the four predicates the rest of the page asks by name.
-  assert.equal(appSrc.split("wtConsoleGrip.install(").length - 1, 1, "the page installs the module once");
+  assert.equal((zoomSrc + appSrc).split("wtConsoleGrip.install(").length - 1, 1, "the page installs the module once");
   for (const name of ["outDragging", "outGripHoldsCard", "outGripLive", "outGripDefer"]) {
-    assert.ok(grab(appSrc, name).includes("consoleGrip."), `${name} delegates to the module`);
+    assert.ok(grab(zoomSrc, name).includes("consoleGrip."), `${name} delegates to the module`);
   }
 });
 
@@ -194,8 +198,8 @@ test("the height is written through the one owner, and a move is the pointer fro
   assert.ok(MOVE.includes("step(d.top, d.grab, e.clientY / d.z)"), "the press's top edge, not the drawn box, with the pointer in layout px");
   assert.equal(MOVE.includes("getBoundingClientRect().height"), false, "no second measurement of the height per move");
   assert.ok(MOVE.includes("hooks.setHeight(d.out, h)"), "written through the one writer of --out-h, handed in by app.js");
-  assert.ok(appSrc.includes("setHeight: (out, px) => setOutHeight(out, px)"), "and that writer is setOutHeight");
-  assert.equal(/\.out\.style\.height\s*=/.test(appSrc) || /\.out\.style\.height\s*=/.test(gripSrc), false, "never through style.height on the console");
+  assert.ok(zoomSrc.includes("setHeight: (out, px) => setOutHeight(out, px)"), "and that writer is setOutHeight");
+  assert.equal(/\.out\.style\.height\s*=/.test(appSrc + zoomSrc) || /\.out\.style\.height\s*=/.test(gripSrc), false, "never through style.height on the console");
   assert.ok(MOVE.includes('style.maxHeight = "none"'), "with the sheet's cap lifted off it");
 });
 
@@ -255,7 +259,7 @@ test("one writer: no path sets a console's height except setOutHeight", () => {
   assert.ok(grab(consoleSrc, "setOutHeight").includes('setProperty("--out-h"'), "the writer, in one place");
   assert.ok(grab(consoleSrc, "applyStoredHeight").includes("setOutHeight(o, h)"), "a rebuilt console restores through it");
   assert.ok(PRESS.includes("hooks.setHeight(out, r.height / z)") && END.includes("hooks.setHeight(d.out, h)"), "the press (in layout px) and the release");
-  assert.ok(appSrc.includes("setHeight: (out, px) => setOutHeight(out, px)"), "and the hook is the same writer");
+  assert.ok(zoomSrc.includes("setHeight: (out, px) => setOutHeight(out, px)"), "and the hook is the same writer");
   assert.equal(/cons\.style\.height\s*=/.test(page("public/assistant.js")), false, "the float's console drag goes through it too");
 });
 
@@ -405,7 +409,7 @@ test("every length the gesture keeps is a layout length, and the pointer is divi
   assert.ok(PRESS.includes("edge: bounds.edge"), "the edge that stopped it is named on the record");
   assert.ok(END.includes("one(d.h, d.min, d.room)"), "which the release clamps to, not a fresh read");
   assert.equal(
-    /setOutHeight\(out, r\.height\)/.test(appSrc) || /setOutHeight\(out, r\.height\)/.test(gripSrc),
+    /setOutHeight\(out, r\.height\)/.test(appSrc + zoomSrc) || /setOutHeight\(out, r\.height\)/.test(gripSrc),
     false,
     "nothing writes the visual rect back as a layout height",
   );

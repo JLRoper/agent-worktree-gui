@@ -4,18 +4,40 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.140 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.142 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1395 releases from v0.1.0 (2026-10-20) to v3.43.140 (2026-12-24), 3933 commits listed between the tags. The landing's own version bump
+1397 releases from v0.1.0 (2026-10-20) to v3.43.142 (2026-12-24), 3938 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.142 — 2026-12-24 · 3 commits
+
+[`b270a95`](https://github.com/JLRoper/agent-worktree-gui/commit/b270a95b49d9e3a54a8b37cd1e86d2145ad18a9e) · [compare v3.43.141...v3.43.142](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.141...v3.43.142)
+
+### Docs & tests
+
+- docs: render the changelog - 1396 releases ([`7c053ef`](https://github.com/JLRoper/agent-worktree-gui/commit/7c053ef8a5b17a3764117d9bec72fbfc89a45615))
+- test(pins): six source pins read the file that carries their subject now (row 1507) ([`9b70532`](https://github.com/JLRoper/agent-worktree-gui/commit/9b70532ffa1c44fb08248cb972a9b0a5bae3b365))
+- docs(report): the stale source pins, the sweep's six members and both proofs (row 1507) ([`1bb6e92`](https://github.com/JLRoper/agent-worktree-gui/commit/1bb6e92f38a6388333d351b987745d16636a40b0))
+
+## v3.43.141 — 2026-12-24 · 2 commits
+
+[`32b6f0d`](https://github.com/JLRoper/agent-worktree-gui/commit/32b6f0d4659e7c602540477ffc77c2b504a326e8) · [compare v3.43.140...v3.43.141](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.140...v3.43.141)
+
+### Changed
+
+- refactor(board): the console grip and card zoom move to public/board/console-grip-zoom.js (cut 13, row 1361) ([`6be75c3`](https://github.com/JLRoper/agent-worktree-gui/commit/6be75c379a4589bf17d749d1ee93625a4eb32592))
+
+### Docs & tests
+
+- docs: render the changelog - 1395 releases ([`6beb99f`](https://github.com/JLRoper/agent-worktree-gui/commit/6beb99f4433583a6eb6704b42ab69350f7a1b404))
 
 ## v3.43.140 — 2026-12-24 · 2 commits
 

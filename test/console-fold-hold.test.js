@@ -163,8 +163,14 @@ test("the run's own openers hold the console: \"all N\", a tool row, and the bat
 });
 
 test("the fold note that reads the store holds the console while the answer arrives", () => {
-  const fn = part("async function expandToolFold(", "// A block the reader has open keeps its stored output current");
-  assert.match(fn, /holdConsoleFor\(btn\);/, "one press, one result, and the console stays put");
+  // expandToolFold was cut out of app.js into public/board/console-stream.js, and the comment that used to end this
+  // band ("A block the reader has open keeps its stored output current") went to public/board/live-pulse.js with the
+  // block it belongs to, so a slice that ended on it ran off the end of the joined page. The window is bounded
+  // inside the function itself instead: the press is the reader's hold, and no neighbour's call can satisfy it (the
+  // next holdConsoleFor(btn) in this file is 4,329 characters in, and this window is 2,500).
+  const fn = source.slice(source.indexOf("async function expandToolFold("));
+  assert.ok(fn.length > 900, "expandToolFold is in the console page");
+  assert.match(fn.slice(0, 2500), /holdConsoleFor\(btn\);/, "one press, one result, and the console stays put");
 });
 
 // ---- 5. the row is primed and saved --------------------------------------------------------------------------------

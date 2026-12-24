@@ -52,8 +52,14 @@ test("a repaint re-aims the landing instead of waiting for the next sample", () 
 test("the flash is state first, so a repaint keeps it", () => {
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   const at = app.indexOf("function flashHotCard(thread)");
-  const body = at >= 0 ? app.slice(at, app.indexOf("// ---- HUMAN", at)) : "";
-  assert.ok(body, "flashHotCard is in public/app.js");
+  assert.ok(at >= 0, "flashHotCard is in public/app.js");
+  // The band ends at the next section marker. It used to end on `// ---- HUMAN`, which the header work cut, so the
+  // slice ran to -1 - the rest of app.js - and the two assertions below could be satisfied by anything after the
+  // function. The marker is asserted, so a renamed section fails here instead of quietly widening the window.
+  const end = app.indexOf("\n// ---- ", at);
+  assert.ok(end > at, "the section after flashHotCard is still marked");
+  const body = app.slice(at, end);
+  assert.ok(body.length > 200, "flashHotCard's band is not an empty husk");
   const stateAt = body.indexOf("state.hotFlash = { thread, until }");
   const nodeAt = body.indexOf(".job[data-thread=");
   assert.ok(stateAt >= 0, "it sets the state the renderer stamps from");

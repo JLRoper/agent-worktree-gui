@@ -26,13 +26,14 @@ import { sliceBetween, sliceRegion } from "../tools/panel-testkit.mjs";
 
 // The Settings window was cut out of app.js into public/settings-window.js (cut 8 of the eight in
 // docs/reports/module-separation-2026-11-28.html), so the pipeline tab's region is read from the file that carries it.
-// The three listeners that drive the tab are load-time wiring and stay in app.js, so they are sliced from there and
-// run after the region: the press under test is still the shipped listener, not a direct call.
+// The three listeners that drive the tab are load-time wiring, and cut 11 moved the whole "wired once, at load" band
+// out of app.js into public/settings-display.js - so the band is sliced from its current home and run after the
+// region: the press under test is still the shipped listener, not a direct call.
 const app = readFileSync(new URL("../public/settings-window.js", import.meta.url), "utf8");
 const region = sliceRegion(app, "settings > pipeline");
-const appWiring = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const wiringSrc = readFileSync(new URL("../public/settings-display.js", import.meta.url), "utf8");
 const wiring = sliceBetween(
-  appWiring,
+  wiringSrc,
   "// Wired once, at load: the two controls are static markup",
   '$("btn-settings")?.addEventListener',
 );

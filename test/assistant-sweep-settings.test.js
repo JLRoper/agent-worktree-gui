@@ -146,8 +146,15 @@ test("one owner: the General row draws the three fields, and the float draws the
   // The page draws no sweep inputs in static markup either - the rows are painted from the payload.
   assert.doesNotMatch(html, /as-sweep-min|as-sweep-max|as-sweep-back/, "the page draws no sweep inputs outside the pane");
   assert.doesNotMatch(html, /gsweep-min|gsweep-max|gsweep-backoff/, "and none in the static General row");
-  // The app wires the writer's listener at boot and keeps painting the block from the payload.
-  assert.match(appSrc, /initGeneralSweep\(\);/, "the app boots the writer's press listener");
+  // The app wires the writer's listener at boot and keeps painting the block from the payload. The boot statement
+  // moved with the Settings Display band (cut 11) into public/settings-display.js, which index.html loads after
+  // settings-window.js and before app.js; paintGeneralSweep(); stays in app.js because its callee paints from that
+  // file's own `state` literal. Read the page's two files for the boot, and app.js for the paint.
+  const displaySrc = readFileSync(new URL("../public/settings-display.js", import.meta.url), "utf8").replace(/\r/g, "");
+  const bootPages = `${appSrc}\n${displaySrc}`;
+  // Anchored to its own line: the boot is a STATEMENT, and a comment that mentions the call must not satisfy the pin
+  // (settings-display.js's own banner names it in prose three hundred lines above the call).
+  assert.match(bootPages, /^\s*initGeneralSweep\(\);\s*$/m, "the app boots the writer's press listener");
   assert.match(appSrc, /paintGeneralSweep\(\);/, "and paints the block");
 });
 

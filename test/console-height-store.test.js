@@ -25,7 +25,9 @@ import { consoleSource } from "../tools/panel-testkit.mjs";
 // docs/reports/module-map-2026-11-07.html.
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // public/board/console.js and its four cuts, in page order; then the card's three scripts.
-const src = `${consoleSource()}\n${page("public/board/stream-body.js")}\n${page("public/board/conversation.js")}\n${page("public/render-jobs.js")}\n${page("public/app.js")}`;
+// The grip's wiring, and the install() hook this file reads for the page's own store, live in
+// public/board/console-grip-zoom.js now (cut 13, row 1361), which the page loads before app.js.
+const src = `${consoleSource()}\n${page("public/board/stream-body.js")}\n${page("public/board/conversation.js")}\n${page("public/render-jobs.js")}\n${page("public/board/console-grip-zoom.js")}${page("public/app.js")}`;
 
 
 function grab(name) {
