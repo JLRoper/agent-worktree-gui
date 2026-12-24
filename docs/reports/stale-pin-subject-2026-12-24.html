@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stale pins: a subject that names nothing is NOT-RUN (row 1523)</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px 64px; background: #f6f7f9; color: #1b2430;
+         font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #dde2e8; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p, li { margin: 8px 0; }
+  .sub { color: #5b6b7c; margin: 0 0 18px; }
+  .card { background: #fff; border: 1px solid #dde2e8; border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; background: #fff; }
+  th, td { text-align: left; padding: 8px 10px; border: 1px solid #dde2e8; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code, pre { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 13px; }
+  pre { background: #10161d; color: #dbe6f0; padding: 12px 14px; border-radius: 6px; overflow-x: auto; line-height: 1.5; }
+  code { background: #eceff3; padding: 1px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; }
+  .ok { color: #146c3c; font-weight: 600; }
+  .bad { color: #a3241d; font-weight: 600; }
+  .muted { color: #5b6b7c; }
+  .cite { color: #3b5b7a; font-family: Consolas, monospace; font-size: 13px; }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+<h1>A pin whose subject names nothing is NOT-RUN, never a silent pass</h1>
+<p class="sub">Row 1523. Measured on <code>agent-worktree-gui</code> at package version 3.43.152, tree branch
+<code>20261224_0544_KEY-741984_stalePinsSilentSkip</code> at commit <code>22a67570</code>, base
+<code>origin/main</code> at <code>734f7d4b</code>. This page is frozen at that version: a later main is a new report.</p>
+
+<h2>1. The defect</h2>
+<div class="card">
+<p>Every pin has a <strong>subject</strong>: the value whose text the literal must appear in. The scan resolves a
+subject to a set of repo files, then asks whether any of them carries the literal. When the subject was a name the
+scan could not bind to any file, the pin was dropped with no finding, no NOT-RUN line and no trace
+(<code class="cite">tools/stale-source-pins.mjs</code>, the pin loop before this cut: <code>if (!files || !files.length) continue;</code>).</p>
+<p>That is how a stale pin survived behind a gate that printed PASS. The class is the same one row 1507 opened: a pin
+that stops testing is the one a suite cannot report, and a pin that stops being <em>judged</em> is worse, because the
+gate itself vouches for it.</p>
+</div>
+
+<h2>2. What changed</h2>
+<table>
+<tr><th>Where</th><th>Change</th></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:1343</td><td>The pin loop classifies a subject with no binding: a named allowance, or a NOT-RUN entry naming the test file, the line and the subject text.</td></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:1354</td><td><code>subjectAllowance(name)</code>: the allowance table, one class per shape that answers to nothing by design.</td></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:1135</td><td>An <code>assert.match</code> over an expression carries the expression, and it is resolved through <code>readSet</code>: <code>assert.match(SRC.slice(a, b), /x/)</code> names no binding but still names files, so it is judged rather than dropped.</td></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:1015</td><td><code>path.join(path.dirname(&lt;local&gt;), ...)</code> is the run-time path it is, not a rule the scan lacks.</td></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:1609, 1663, 1683, 1705</td><td>Parameter names (including an object literal's method shorthand and destructuring patterns), destructured locals, loop variables, imported names: the shapes the first cut found unbound, now modelled where the scan can model them.</td></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:2058</td><td>The count line prints on every run (even <code>--quiet</code>), with a count per class. A class that drops to zero still shows the total; a class that grows names itself.</td></tr>
+<tr><td class="cite">tools/stale-source-pins.mjs:2089</td><td>Exit 2 now includes the unbound class, so the command line and the gate cannot disagree.</td></tr>
+<tr><td class="cite">tools/landing-gates.mjs:448</td><td>The landing gate reads the new class into its NOT-RUN list, so a scan that could not judge a pin is REFUSED, never green. Its green summary carries the allowance count (<code class="cite">tools/landing-gates.mjs:444</code>).</td></tr>
+</table>
+
+<h2>3. Proof</h2>
+
+<h3>3.1 The plant: PASS becomes NOT-RUN exit 2, naming it</h3>
+<pre><code># before: the clean tree
+$ node tools/stale-source-pins.mjs --quiet
+stale-source-pins: 6404 pin subject(s) name no source binding, each by a named allowance (...)
+$ echo $?
+0
+
+# the plant, appended to a real test file
+test("planted: a pin whose subject names nothing", () =&gt; {
+  assert.match(plantedSubjectName, /a tail no binding carries/);
+});
+
+$ node tools/stale-source-pins.mjs
+NOT-RUN  test/board-lookups.test.js:668  the subject "plantedSubjectName" names no binding: plantedSubjectName names no binding in this test file: no declaration, reader arrow, family helper or parameter answers to that name
+    the pin requires "a tail no binding carries" (match(/a tail no binding carries/) as text)
+
+stale-source-pins: NOT-RUN - 1 pin(s) this scan could not judge. That is not a pass: ...
+$ echo $?
+2
+
+# reverted in the same shell
+$ git checkout -- test/board-lookups.test.js; git status --short
+(no output)
+$ node tools/stale-source-pins.mjs --quiet; echo $?
+0</code></pre>
+<p class="muted">Line 668 is the appended line in the file at that moment; the line number moves with the plant, and the
+test in <code class="cite">test/stale-source-pins.test.js:353</code> pins the file, the line, the subject and both exit
+codes on a fixture instead.</p>
+
+<h3>3.2 The gate cannot read it as green</h3>
+<pre><code># with the same plant in place
+$ node tools/landing-gates.mjs
+stale-pins: REFUSED - the scan could not judge 1 pin(s) in 781/781 test file(s), 1345 source binding(s), 1193 absence pin(s) excluded, 6404 subject(s) allowed
+  test/board-lookups.test.js:668 the subject "plantedSubjectName" names no binding, so the pin was never judged
+  ... NOT-RUN is never a pass.
+landing gates: REFUSED - record the change above in the commit that makes it, then run this again
+$ echo $?
+1
+
+# reverted
+$ node tools/landing-gates.mjs | grep stale-pins
+stale-pins: green - every pin's literal is in a file its binding reads (781/781 test file(s), 1345 source binding(s), 1193 absence pin(s) excluded, 6404 subject(s) allowed, 2.87s)</code></pre>
+<p class="muted">Pinned as a unit in <code class="cite">test/landing-gates.test.js:299</code>: the gate REFUSES a scan
+result carrying an unbound subject, and a green run states how many subjects it allowed.</p>
+
+<h3>3.3 origin/main's tree is unchanged</h3>
+<pre><code>$ git archive origin/main | tar -x -C &lt;scratch&gt;
+$ node tools/stale-source-pins.mjs --root &lt;scratch&gt;
+stale-source-pins: 6398 pin subject(s) name no source binding, each by a named allowance (...)
+stale-source-pins: PASS - every pin's literal is in a file its binding reads
+$ echo $?
+0</code></pre>
+<table>
+<tr><th>Tree</th><th class="n">test files</th><th class="n">bindings</th><th class="n">absence pins</th><th class="n">subjects allowed</th><th class="n">unbound</th><th class="n">findings</th><th>exit</th></tr>
+<tr><td>origin/main (734f7d4b)</td><td class="n">781</td><td class="n">1,345</td><td class="n">1,192</td><td class="n">6,398</td><td class="n">0</td><td class="n">0</td><td class="ok">0 PASS</td></tr>
+<tr><td>this tree (22a67570)</td><td class="n">781</td><td class="n">1,345</td><td class="n">1,193</td><td class="n">6,404</td><td class="n">0</td><td class="n">0</td><td class="ok">0 PASS</td></tr>
+</table>
+<p class="muted">The two lines differ by six subjects and one absence pin because this cut adds the new test file, which
+carries both. The scan is identical on the base's own files.</p>
+
+<h2>4. The allowances, measured</h2>
+<p>The first cut, before a single allowance existed, reported <strong>23</strong> unbound subjects across 16 files.
+Every site was read. None was a stale pin:</p>
+<table>
+<tr><th class="n">pins</th><th>shape</th><th>example</th></tr>
+<tr><td class="n">16</td><td>a <code>for-of</code> loop variable, five of them destructured</td><td class="cite">test/steward.test.js:67 <code>for (const line of listing.split("\n"))</code></td></tr>
+<tr><td class="n">3</td><td>an object literal's method-shorthand parameter</td><td class="cite">test/chart-nesting.test.js:312 <code>insertAdjacentHTML(where, html) {</code></td></tr>
+<tr><td class="n">3</td><td>a destructured arrow parameter</td><td class="cite">test/maintenance.test.js:404 <code>({ args }) =&gt; ...</code></td></tr>
+<tr><td class="n">1</td><td>a path under a run-time directory</td><td class="cite">test/deliverables.test.js:317 <code>path.join(path.dirname(file), aside[0])</code></td></tr>
+</table>
+<p>After the cut, the counts print on every run. On this tree:</p>
+<table>
+<tr><th>allowance class</th><th class="n">pins</th></tr>
+<tr><td>an expression subject that reads no repo file</td><td class="n">3,051</td></tr>
+<tr><td>a name declared twice or rebound</td><td class="n">1,817</td></tr>
+<tr><td>a declaration that reads no repo file</td><td class="n">1,220</td></tr>
+<tr><td>a function parameter</td><td class="n">183</td></tr>
+<tr><td>a name this file destructures</td><td class="n">42</td></tr>
+<tr><td>a name this file imports</td><td class="n">32</td></tr>
+<tr><td>a loop variable</td><td class="n">25</td></tr>
+<tr><td>a declaration that reads a run-time path</td><td class="n">23</td></tr>
+<tr><td>an expression subject that reads a run-time path</td><td class="n">11</td></tr>
+<tr><th>total</th><th class="n">6,404</th></tr>
+</table>
+<p class="muted">Two classes are declared and print at zero when they are zero: a reader arrow this file never calls,
+and a binding already reported NOT-RUN. The total is what makes a new silent drop impossible; the per-class counts are
+what make it nameable.</p>
+
+<h2>5. Measurement: running this gate once against the merged tree</h2>
+<p>Not a change. This is what the reader's policy decision needs.</p>
+
+<h3>5.1 What the scan costs</h3>
+<table>
+<tr><th>Measure</th><th class="n">value</th></tr>
+<tr><td>files one scan reads</td><td class="n">891 (781 test files plus 110 sources)</td></tr>
+<tr><td>scan, this tree, 5 runs</td><td class="n">2.16, 2.37, 2.53, 2.57, 2.73 s</td></tr>
+<tr><td>scan, origin/main extracted tree, 5 runs</td><td class="n">2.16, 2.17, 2.72, 2.77, 2.96 s</td></tr>
+<tr><td>inside the landing gate (its own summary)</td><td class="n">2.87 s</td></tr>
+<tr><td>inside the test:changed gate run, all five checks</td><td class="n"><code>stale-pins: green ... 3.56s</code></td></tr>
+</table>
+
+<h3>5.2 Three routes to the merged tree</h3>
+<table>
+<tr><th>Route</th><th>What it takes</th><th class="n">measured</th></tr>
+<tr>
+  <td><strong>A. In the primary checkout after the merge</strong></td>
+  <td><code>npm run land:pr</code> already fast-forwards the primary checkout to the merged tip (<code class="cite">tools/land-pr.mjs:1383</code>) and then runs the render and the changelog check there (<code class="cite">tools/land-pr.mjs:1405</code>). One step after that fast-forward is the gate, run as <code>node tools/stale-source-pins.mjs</code> in <code>primary</code>: the tree is the merged tree at that moment.</td>
+  <td class="n">2.2 to 2.8 s<br><span class="muted">no export, no second checkout</span></td>
+</tr>
+<tr>
+  <td><strong>B. Export the merge commit</strong></td>
+  <td><code>git archive &lt;merge-sha&gt; | tar -x -C &lt;scratch&gt;</code> then <code>--root &lt;scratch&gt;</code>. 4,081 files extracted, of which the scan reads 891.</td>
+  <td class="n">15.0 to 19.0 s export<br>plus 2.2 to 3.0 s scan<br><span class="muted">about 17 to 22 s total</span></td>
+</tr>
+<tr>
+  <td><strong>C. A git-ref reader, no export</strong></td>
+  <td><code>scan()</code> already takes a <code>readText</code> (that is how <code>carriedAtBase</code> reads a base), so a ref-backed reader is a small addition, but one <code>git show</code> per file is one process per file.</td>
+  <td class="n bad">about 9 minutes<br><span class="muted">891 files x 0.6 s</span></td>
+</tr>
+</table>
+<p>The per-call cost is the reason route C is not viable, and it is process startup, not object size. Measured on this
+host: 20 x <code>git rev-parse HEAD</code> = 13.10 s (0.65 s per call), 20 x <code>git cat-file -p
+origin/main:package.json</code> = 11.87 s (0.59 s per call), one <code>git ls-tree -r --name-only origin/main</code> =
+1.47 s. A single <code>git archive</code> pays that startup once, which is why route B beats route C by an order of
+magnitude.</p>
+
+<h3>5.3 Does the pre-push hook already cover it?</h3>
+<p><span class="bad">No.</span> <code class="cite">.githooks/pre-push</code> runs three things and none of them is this
+scan:</p>
+<ul>
+<li>the version gate, <code>node tools/version.mjs check</code> on a base push and <code>check --advise</code> on any other (<code class="cite">.githooks/pre-push:84</code>);</li>
+<li>the absolute-path gate, <code>node tools/absolute-paths.mjs --rev &lt;sha&gt;</code>, per pushed commit (<code class="cite">.githooks/pre-push:124</code>);</li>
+<li><code>node tools/land.mjs --check --no-fetch</code> on a base push, for a stale CHANGELOG.md (<code class="cite">.githooks/pre-push:149</code>).</li>
+</ul>
+<p>What does run it is <code>npm run test:changed</code>: it calls <code>landingGates({ root })</code> before it selects
+a single test file (<code class="cite">tools/test-changed.mjs:210</code>), on the working tree, whatever the diff
+selects. <code>npm run land:pr</code> does not call it at all: it merges, fast-forwards, renders, tags and checks the
+changelog.</p>
+
+<h3>5.4 The decision this leaves</h3>
+<table>
+<tr><th>Option</th><th>Cost</th><th>What it proves</th></tr>
+<tr><td>1. Add the scan to <code>land:pr</code> after the fast-forward (route A)</td><td class="n">about 2.5 s per landing</td><td>the merged tree, once, by the tool that lands it; the scan's three answers map to land-pr's own report (0 pass, 1 stale, 2 not run)</td></tr>
+<tr><td>2. Add it to the pre-push hook as well</td><td class="n">about 9 min with a ref reader</td><td>the commit being pushed, before it leaves the machine. Only worth it if route C is solved by an export, which the hook does not have</td></tr>
+<tr><td>3. Leave it where it is</td><td class="n">0</td><td>whatever the worker's own <code>npm run test:changed</code> judged, and nothing about the merge result</td></tr>
+</table>
+<p class="muted">Option 2 is listed because it is the obvious question; the measurement is why it is not the
+recommendation. None of the three was implemented here: this row measured, and the choice is the reader's.</p>
+
+<h2>6. What was not changed</h2>
+<ul>
+<li><strong>A pin whose receiver is a derived expression is still invisible.</strong> In
+<code>assert.ok(SRC.slice(a, b).includes("gone"))</code> the assertion reader sees the identifier <code>SRC</code> with
+the method <code>slice</code>, handles no such method, and never reads the <code>includes</code> call, so no pin exists
+at all. Probed on a fixture: the plain <code>SRC.includes(...)</code> is a finding, the derived receiver is not. Three
+real occurrences in <code>test/*.test.js</code> (<code class="cite">test/jobs-part-commit.test.js:98, 99</code>,
+<code class="cite">test/turn-question-module.test.js:53</code>). This is a different hole (the subject names a binding,
+the pin is never collected) and belongs to its own cut.</li>
+<li>The board's main script and page: another lane holds them.</li>
+<li>Any land-time wiring: section 5 measures, it does not wire.</li>
+</ul>
+
+<h2>7. Commands run</h2>
+<pre><code>node tools/stale-source-pins.mjs                  # PASS, exit 0
+node tools/stale-source-pins.mjs --json           # the same as one document
+npm run test:changed                              # 4 files, 54 tests, exit 0
+npm run verify:row-chips                          # 178 checks, 0 failed
+node tools/landing-gates.mjs                      # all five checks, PASS
+node --test test/stale-source-pins.test.js        # 16 tests, pass
+node --test test/landing-gates.test.js            # 17 tests, pass</code></pre>
+<p class="muted">The full suite was not run: this is not a turnover landing.</p>
+</main>
+</body>
+</html>
