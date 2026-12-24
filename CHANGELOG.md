@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.169 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.170 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1424 releases from v0.1.0 (2026-10-20) to v3.43.169 (2026-12-24), 4005 commits listed between the tags. The landing's own version bump
+1425 releases from v0.1.0 (2026-10-20) to v3.43.170 (2026-12-24), 4008 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.170 — 2026-12-24 · 3 commits
+
+[`7604535`](https://github.com/JLRoper/agent-worktree-gui/commit/760453571d234bc3279d92b60110cd7c3a7b3f7e) · [compare v3.43.169...v3.43.170](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.169...v3.43.170)
+
+### Fixed
+
+- fix(measure): the click arm bounds its read, names the host's live runs, and arms a warm panel it did not boot (KEY-741984) ([`c7ebe60`](https://github.com/JLRoper/agent-worktree-gui/commit/c7ebe601f5f5b6f8cff10882734988592f7bd9b8))
+
+### Docs & tests
+
+- docs: render the changelog - 1424 releases ([`9cfec42`](https://github.com/JLRoper/agent-worktree-gui/commit/9cfec42a03f88cfa1cba6a82272d52209c58ecb6))
+- docs(reports): the 625-row board's read rate and the reason a warm re-boot is not a warm board (KEY-741984) ([`e9eaac1`](https://github.com/JLRoper/agent-worktree-gui/commit/e9eaac1e556e74f9b394d0e57d3ccd4ce6886b99))
 
 ## v3.43.169 — 2026-12-24 · 4 commits
 
