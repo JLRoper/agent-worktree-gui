@@ -136,7 +136,7 @@ cut has none.</p>
 <tr><th>Where</th><th>What</th></tr>
 <tr><td class="mono">public/index.html:2273</td><td><code>&lt;script src="/board/live-pulse.js"&gt;&lt;/script&gt;</code>, immediately before <code>/app.js</code> at <code>:2274</code>, with a comment naming the reads</td></tr>
 <tr><td class="mono">public/app.js:576</td><td><code>window.WMApp.livePulse = { … }</code>, the re-export of the same ten names, in the house style of the doors above it</td></tr>
-<tr><td class="mono">public/app.js:2233-2243</td><td>the pointer note where the block was, naming the two hashes and the door</td></tr>
+<tr><td class="mono">public/app.js:2232-2241</td><td>the pointer note where the block was, naming the two hashes and the door</td></tr>
 </table>
 <p>Nothing loads between the new tag and <code>/app.js</code>, so no existing script's position changed. The block declares
 only, so nothing waits on boot. <code>index.html</code> has the file exactly once.</p>
@@ -207,7 +207,7 @@ file was deleted before the commit; its fixture lived under the run's scratch fo
 <code>statsLine</code>), with its own banner and no name shared with the popovers. It is the obvious next cut of that rank's
 band; after this cut it sits exactly where the map measured it, 164 lines and 9 names.</p>
 <p>Nothing was left behind as a call, and no listener or timer moved. Two things a later cut will meet here: the note this
-cut leaves begins at <code>app.js:2233</code>, so the stats row's banner follows it after the question band's own note, and
+cut leaves begins at <code>app.js:2232</code>, so the stats row's banner follows it after the question band's own note, and
 <code>app.js</code>'s script order still keeps every module above it, so a later module is added the same way, one tag
 under the last, with no load-order change to any existing file.</p>
 <p>The remaining ranks of the map, at their measured sizes: the stats row (rank 4's remainder, 164 lines), the stream's
