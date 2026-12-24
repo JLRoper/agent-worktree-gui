@@ -32,6 +32,10 @@ const { rowsHtml } = globalThis.wtDeliverScopes;
 const { Deliverables } = await import("../lib/deliverables.js");
 
 const APP = readFileSync(new URL("../public/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+// The popup's own half of the card lives in public/board/deliver-popovers.js since the app.js split's rank 4
+// (row 1361): cardDeliverableSplit, artifactsFor, the openers and the forget. The page wiring that presses them
+// stays in app.js, so both files are read here.
+const POPOVERS = readFileSync(new URL("../public/board/deliver-popovers.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const CARD = readFileSync(new URL("../public/board/conversation.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const SERVER = readFileSync(new URL("../server.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -299,11 +303,11 @@ test("the popup's file row opens and forgets through the store, and no delivered
 test("the card draws its two buttons from cardDeliverableSplit, and the x posts to the forget route", () => {
   assert.match(CARD, /const artSplit = cardDeliverableSplit\(conv\);/, "the card's split is the merge, not artifactsFor alone");
   assert.match(CARD, /cardDeliverableSplit\(conv\)/, "the signature reads the same list");
-  assert.match(APP, /function cardDeliverableSplit\(conv\)\s*\{[\s\S]{0,220}?deliver\.entries/, "the one store read is deliver.entries");
-  assert.match(APP, /window\.wtCardDeliverables\.merge\(conv\.thread, artifactsFor\(conv\), entries\)/, "the merge is the core module's");
-  assert.match(APP, /async function forgetDeliverable\(thread, seq\)[\s\S]{0,600}?\/api\/deliverables\/forget/, "the x posts to the forget route");
+  assert.match(POPOVERS, /function cardDeliverableSplit\(conv\)\s*\{[\s\S]{0,220}?deliver\.entries/, "the one store read is deliver.entries");
+  assert.match(POPOVERS, /window\.wtCardDeliverables\.merge\(conv\.thread, artifactsFor\(conv\), entries\)/, "the merge is the core module's");
+  assert.match(POPOVERS, /async function forgetDeliverable\(thread, seq\)[\s\S]{0,600}?\/api\/deliverables\/forget/, "the x posts to the forget route");
   assert.doesNotMatch(
-    APP.slice(APP.indexOf("async function forgetDeliverable("), APP.indexOf("// The glyph a row carries")),
+    POPOVERS.slice(POPOVERS.indexOf("async function forgetDeliverable("), POPOVERS.indexOf("// One row per deliverable")),
     /artifact\/delete/,
     "a delivered row's x never reaches the file-delete route",
   );
