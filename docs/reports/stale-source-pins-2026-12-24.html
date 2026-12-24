@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stale source pins: six tests that greped a file the cut had emptied</title>
+<style>
+  :root { --ink:#1c2126; --dim:#5c6771; --line:#d8dee4; --bg:#fbfcfd; --code:#f2f4f6; --ok:#1f7a4d; --no:#a12d2d; --warn:#8a5a10; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:17px; margin:34px 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font-size:14px; margin:20px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:0.06em; }
+  p { margin:8px 0; }
+  .sub { color:var(--dim); margin:0 0 18px; }
+  .facts { display:grid; grid-template-columns: 190px 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  .facts dt { color:var(--dim); }
+  .facts dd { margin:0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:13px; background:var(--code); padding:1px 5px; border-radius:3px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:12px 14px; overflow:auto;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; line-height:1.5; margin:10px 0; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13.5px; }
+  th, td { text-align:left; padding:6px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.tool { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:12.5px; overflow-wrap:anywhere; }
+  .ok { color:var(--ok); font-weight:600; }
+  .no { color:var(--no); font-weight:600; }
+  .warn { color:var(--warn); font-weight:600; }
+  .note { border-left:3px solid var(--line); padding:2px 0 2px 12px; color:var(--dim); margin:12px 0; }
+  ul { margin:8px 0 8px 20px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Stale source pins: six tests that greped a file the cut had emptied</h1>
+<p class="sub">Queue row 1507. The pipeline-modal red, the pin that caused it, and a sweep for the same defect class across the suite.</p>
+
+<dl class="facts">
+  <dt>measured at</dt><dd>origin/main 6beb99f4 (v3.43.140), tree 20261224_0233_KEY-741984_staleTestReads</dd>
+  <dt>date</dt><dd>2026-12-24</dd>
+  <dt>the row's subject</dt><dd>test/pipeline-modal.test.js:171, red on main since cut 11</dd>
+  <dt>class members found</dt><dd>6 across 6 test files: 5 red, 1 silently vacuous</dd>
+  <dt>assertions relaxed</dt><dd>none. Two were tightened (see "the six").</dd>
+  <dt>gates</dt><dd>test:changed 7 files / 68 tests exit 0; verify:row-chips 178 checks, 0 failed</dd>
+</dl>
+
+<h2>1. The row, and what the test was reading</h2>
+<p>test/pipeline-modal.test.js reads four shipped files and pins what the page does with them. Its Pipeline-tab case ended on this line:</p>
+<pre>const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+assert.match(app, /pipeline-select"\)\?\.addEventListener\("change"/, "the dropdown is what changes the selection");</pre>
+<p>The listener is not in app.js any more. Cut 11 of the app.js separation (commit <code>d122cfd7</code>, "the Settings Display band moves to public/settings-display.js") moved the whole load-time wiring band out of app.js, and the registration now sits at <code>public/settings-display.js:607</code>:</p>
+<pre>document.getElementById("pipeline-select")?.addEventListener("change", (e) =&gt; selectPipelineTab(e.target.value));</pre>
+<p>The handler it calls, <code>selectPipelineTab</code>, stayed where the tab's other code lives, at <code>public/settings-window.js:1517</code>. So the subject MOVED; it did not go. The test could no longer pass, and it could not catch the regression it was written for either: it was reading a file the code had left.</p>
+<p>Nothing in this tree caused it. The working tree was clean on origin/main 6beb99f4 when the failure was first run, and the failure reproduces there unchanged.</p>
+
+<h2>2. The fix: read the page, not the file</h2>
+<p>The pin now reads the Settings window's two scripts in the order public/index.html loads them (settings-window.js at index.html:2206, settings-display.js at :2314), and the assertion itself is byte for byte the same:</p>
+<pre>const settingsSrc = dropCR(readFileSync(new URL("../public/settings-window.js", import.meta.url), "utf8"));
+const settingsPages = `${settingsSrc}\n${dropCR(readFileSync(new URL("../public/settings-display.js", import.meta.url), "utf8"))}`;
+assert.match(settingsPages, /pipeline-select"\)\?\.addEventListener\("change"/, "the dropdown is what changes the selection");</pre>
+<p>Widening the file set is not a weakening here: the assertion's subject is "the dropdown changes the selection", and the page's own script set is where that is either true or false. What it still catches is the thing it was written for - if the registration leaves the page, the pattern is absent and the test fails.</p>
+
+<h2>3. Both directions proved</h2>
+<table>
+  <tr><th>direction</th><th>how</th><th>result</th></tr>
+  <tr><td>green on main</td><td><code>node --test test/pipeline-modal.test.js</code> after the edit</td><td class="ok">23 tests, 23 pass, 0 fail</td></tr>
+  <tr><td>RED, the listener removed from its new home</td><td><code>settings-display.js:607</code> replaced by a comment, test re-run</td><td class="no">1 fail: "the dropdown is what changes the selection"</td></tr>
+</table>
+<p>The same two-direction proof was run for the other two pins whose subject moved (section 4, rows 2 and 3):</p>
+<table>
+  <tr><th>pin</th><th>what was removed</th><th>result</th></tr>
+  <tr><td>test/assistant-sweep-settings.test.js:150</td><td>the boot line <code>initGeneralSweep();</code> at settings-display.js:629</td><td class="no">1 fail: "the app boots the writer's press listener" (the banner at :58 that mentions the call does NOT satisfy it - the pin is line-anchored)</td></tr>
+  <tr><td>test/console-fold-hold.test.js:166</td><td><code>holdConsoleFor(btn);</code> inside expandToolFold, console-stream.js:911</td><td class="no">1 fail: "one press, one result, and the console stays put"</td></tr>
+</table>
+<p class="small">Each removal was reverted immediately; <code>git status</code> on public/ was empty afterwards. The shipped files are untouched by this change.</p>
+
+<h2>4. The sweep</h2>
+<p>This repo is twelve cuts into moving code out of app.js, so the class was swept in two passes. Both are static-first, then run, so no assertion is judged by a guess.</p>
+<h3>Pass 1 - static, every test file</h3>
+<p>A parser read all 780 <code>test/*.test.js</code> files, resolved each local binding to the set of files its right-hand side reads (a readFileSync/readSource call, a concatenation into one, a testkit helper that joins a cut family, an alias), then collected every literal each assertion requires to BE in that set (<code>assert.match</code>, <code>x.includes</code>, <code>x.indexOf("literal")</code>). A literal absent from every file of the set is a candidate. 780 files scanned, 58 absence pins (<code>assert.doesNotMatch</code>, <code>includes(...) === false</code>) counted and excluded - they pass harder as code leaves and are not this class. 24 candidates in 12 files, every one of those 12 files run.</p>
+<h3>Pass 2 - the population that can carry the defect, run</h3>
+<p>170 of the 780 test files read a shipped source file. That population was run as one batch (1,737 tests, concurrency 4, 281 s) to catch the members a static scan cannot see: a test-local reader arrow (<code>const read = (f) =&gt; readFileSync(...)</code>), an imported join helper (<code>deliverRows</code> from test/deliver-source.js), and a region sliced by markers that moved. It found two more members.</p>
+
+<h3>The six</h3>
+<table>
+  <tr><th>test</th><th>what it read</th><th>what it looked for</th><th>where the code lives now</th><th>how it failed</th></tr>
+  <tr>
+    <td class="tool">test/pipeline-modal.test.js:171</td>
+    <td class="tool">public/app.js</td>
+    <td class="tool">pipeline-select")?.addEventListener("change"</td>
+    <td class="tool">public/settings-display.js:607 (cut 11, d122cfd7)</td>
+    <td class="no">red: "the dropdown is what changes the selection"</td>
+  </tr>
+  <tr>
+    <td class="tool">test/settings-pipeline-tab-pdl.test.js:34</td>
+    <td class="tool">public/app.js, sliceBetween("// Wired once, at load: the two controls are static markup", '$("btn-settings")?.addEventListener')</td>
+    <td class="tool">the whole load-time wiring band</td>
+    <td class="tool">public/settings-display.js:605-618 (cut 11)</td>
+    <td class="no">red: sliceBetween threw "missing markers" - the file could not load at all</td>
+  </tr>
+  <tr>
+    <td class="tool">test/assistant-sweep-settings.test.js:150</td>
+    <td class="tool">public/app.js</td>
+    <td class="tool">initGeneralSweep();</td>
+    <td class="tool">public/settings-display.js:629 (cut 11)</td>
+    <td class="no">red: "the app boots the writer's press listener"</td>
+  </tr>
+  <tr>
+    <td class="tool">test/console-fold-hold.test.js:166</td>
+    <td class="tool">public/board/console-stream.js, region ending on "// A block the reader has open keeps its stored output current"</td>
+    <td class="tool">the end marker of expandToolFold's band</td>
+    <td class="tool">expandToolFold is in console-stream.js:900; the end-marker comment went to public/board/live-pulse.js:209 with the block it describes</td>
+    <td class="no">red: the slice ran off the end of the joined page, so "app.js still carries async function expandToolFold(" failed</td>
+  </tr>
+  <tr>
+    <td class="tool">test/march-row.test.js:294</td>
+    <td class="tool">public/app.js</td>
+    <td class="tool">querySelectorAll(".live-pulse:not([data-march])")</td>
+    <td class="tool">public/board/second-hand.js:89 (cut 12, 923db041)</td>
+    <td class="no">red: the card's one-second clock no longer lives in app.js</td>
+  </tr>
+  <tr>
+    <td class="tool">test/hot-agent-landing.test.js:55</td>
+    <td class="tool">public/app.js, slice(at, indexOf("// ---- HUMAN"))</td>
+    <td class="tool">the end marker of flashHotCard's band</td>
+    <td class="tool">the marker was cut; flashHotCard is app.js:8688 and the next section marker is app.js:8707</td>
+    <td class="warn">NOT red, and worse for it: indexOf returned -1, <code>slice(at, -1)</code> is "the rest of app.js", so "BEFORE it looks for the card" could be satisfied by any code below the function</td>
+  </tr>
+</table>
+
+<h3>What each fix does</h3>
+<ul>
+  <li><b>pipeline-modal</b> - reads settings-window.js + settings-display.js; the regex is unchanged.</li>
+  <li><b>settings-pipeline-tab-pdl</b> - slices the wiring band from settings-display.js, its current home; the three driven tests still press the shipped listener, not a direct call.</li>
+  <li><b>assistant-sweep-settings</b> - joins app.js and settings-display.js for the boot statement and TIGHTENS the match to <code>/^\s*initGeneralSweep\(\);\s*$/m</code>, because the file's own banner mentions the call in prose and an unanchored pattern was satisfied by a comment.</li>
+  <li><b>console-fold-hold</b> - stops depending on a neighbour's comment: the window is the function's own first 2,500 characters, anchored on <code>async function expandToolFold(</code>, and the next <code>holdConsoleFor(btn)</code> in that file is 4,329 characters in, so no other call can satisfy it. Guarded with <code>assert.ok(fn.length &gt; 900)</code> so a missing function cannot pass as a one-character slice.</li>
+  <li><b>march-row</b> - reads public/board/second-hand.js, where the clock is; same selector, same message.</li>
+  <li><b>hot-agent-landing</b> - the band ends at the next <code>// ---- </code> section marker, and that marker is ASSERTED, so a renamed section fails loudly instead of quietly widening the window to the end of app.js.</li>
+</ul>
+
+<h2>5. Candidates that are not defects</h2>
+<p>21 static candidates remain in 9 files after the six fixes, and every one of those files runs green. Three shapes account for all of them, and each is a pattern that already follows the move:</p>
+<ul>
+  <li>a test-local reader arrow - <code>const page = (rel) =&gt; readFileSync(new URL(`../${rel}`))</code> (console-fold-hold.test.js:25, march-row.test.js:20) - invisible to a scanner that looks for a literal path in the binding;</li>
+  <li>an imported join helper - <code>deliverRows</code> from test/deliver-source.js, joined as <code>readFileSync(app.js) + "\n" + deliverRows</code> (deliverables.test.js:537, :614);</li>
+  <li>a variable whose name is reused for rendered output inside a test body - <code>const html = doc.getElementById("maintenance-targets").innerHTML</code> (settings-maintenance.test.js:247) shadows the module-level page source, so the needles it asserts are produced at runtime, not greped from a file.</li>
+</ul>
+<p>They are listed here rather than fixed because changing a green test to satisfy a scanner would be churn, and none of them reads a file for code that has left it.</p>
+
+<h2>6. What this sweep does not cover</h2>
+<ul>
+  <li><b>tools/verify-*.mjs</b> - the ~300 verify gates grep app.js and friends the same way, and rows 1497, 1499 and 1502 are already open on that surface. They are a separate lane and were not touched here.</li>
+  <li><b>test/e2e/*.spec.mjs</b> - browser specs, which assert pixels and behaviour rather than source text; the class does not apply, and they are not part of the node suite.</li>
+  <li><b>prose that names a file</b> - README, AGENTS.md and the docs name app.js in places where the code has moved. Not a test, so not this row; the docs-shape gate covers structure, not accuracy.</li>
+</ul>
+
+<h2>7. Recommendation: turn the scan into a gate</h2>
+<p>The class will keep producing members: every cut that empties a file leaves the pins that named it behind, and the failure surfaces only when a worker happens to run that file. The static pass above is about 250 lines and runs over all 780 test files in under 10 seconds. A follow-up row should ship it as <code>tools/stale-source-pins.mjs</code> plus an npm script, with these four shapes handled, because they are the ones that fooled this sweep:</p>
+<ul>
+  <li>a source binding, including a concatenation into one and a testkit family helper;</li>
+  <li>a test-local reader arrow (<code>const read = (f) =&gt; readFileSync(...)</code>) - resolve the call sites, not just the literal path;</li>
+  <li>region markers - <code>sliceBetween(a, b)</code> and <code>slice(at, indexOf(marker))</code> - where either marker has left the file;</li>
+  <li>an end of -1, which turns <code>slice(start, -1)</code> into "the rest of the file" and is the only shape here that fails silently.</li>
+</ul>
+<p>Absence pins must stay excluded, or the gate will refuse the very edits that retire dead code.</p>
+
+<h2>8. Gates run</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td class="tool">npm run test:changed</td><td class="ok">7 files, 68 tests, 0 failed, exit 0</td></tr>
+  <tr><td class="tool">npm run verify:row-chips</td><td class="ok">178 checks, 0 failed</td></tr>
+  <tr><td class="tool">node --test (the 170 files that read a shipped source)</td><td class="ok">1,737 tests, 1,736 pass; the one failure (bugs-fold-chip.test.js:252) passes 5/5 alone and is a load flake, not a source pin</td></tr>
+  <tr><td class="tool">npm run test:full</td><td>not run: the brief forbids it and the turnover container owns it</td></tr>
+</table>
+
+<h2>9. Files changed</h2>
+<pre>test/pipeline-modal.test.js             the row's fix
+test/settings-pipeline-tab-pdl.test.js  sweep member 2
+test/assistant-sweep-settings.test.js   sweep member 3
+test/console-fold-hold.test.js          sweep member 4
+test/march-row.test.js                  sweep member 5
+test/hot-agent-landing.test.js          sweep member 6</pre>
+<p class="small">No shipped file, no page, no stylesheet and no gate script was touched. The board's main script and page belong to a live lane.</p>
+
+</main>
+</body>
+</html>
