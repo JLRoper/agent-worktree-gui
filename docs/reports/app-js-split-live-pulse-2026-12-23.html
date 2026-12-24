@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The live pulse, out of app.js (row 1361, rank 5)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 32px 40px 64px; background: #0f1319; color: #d7dee8;
+         font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f3f7fc; }
+  h2 { font-size: 19px; margin: 34px 0 10px; color: #f3f7fc; border-bottom: 1px solid #263140; padding-bottom: 6px; }
+  p, li { margin: 8px 0; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { background: #1a222c; border: 1px solid #263140; border-radius: 4px; padding: 1px 5px; color: #e8eef6; }
+  pre { background: #141b23; border: 1px solid #263140; border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 4px; font-size: 14px; }
+  th, td { border: 1px solid #263140; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #17202a; color: #cfd9e6; font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .lede { color: #9fb0c4; margin: 0 0 18px; }
+  .ok { color: #7fd18a; }
+  .warn { color: #e8c26a; }
+  .dim { color: #8b9bb0; }
+  .box { background: #141b23; border: 1px solid #263140; border-left: 3px solid #4a7dbd;
+         border-radius: 6px; padding: 12px 16px; margin: 16px 0; }
+  .dash { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; color: #8b9bb0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The live pulse, out of app.js: rank 5 of the seams left in it</h1>
+<p class="lede">Queue row 1361, one cut. Measured on this tree's base <code>6506741d</code> (v3.43.126), where
+<code>public/app.js</code> is 12,235 lines and 534 top-level declarations. This page is frozen at that measurement;
+a later main is a new report.</p>
+
+<div class="box">
+  <b>What changed.</b> The 172-line block from the <code>// ---- the live pulse</code> banner through
+  <code>refreshOpenBlocks</code>' closing brace moved to <code>public/board/live-pulse.js</code>, byte for byte, with its
+  10 top-level names unchanged. <code>public/index.html</code> loads it immediately before <code>/app.js</code>
+  (<code>index.html:2273</code>, with the file's tag at <code>:2274</code>). <code>public/app.js</code> keeps a pointer
+  note where the block was and gains one door, <code>window.WMApp.livePulse</code> at <code>app.js:576</code>. No body was
+  rewritten, no call site changed, no name changed, and the load order of every existing script is what it was.
+</div>
+
+<h2>1. The seam, located by its content</h2>
+<p>The map <code>docs/reports/appjs-seams-2026-12-24.html</code> measured rank 5 at <code>2482-2654</code> when
+<code>public/app.js</code> was 13,435 lines. Five cuts have landed since (the question band, the rate's history, the held
+turn's words, the console buffers, the deliverable popovers), so the number is stale by construction. The block was
+found by its banner and by the names it declares, and only then checked against the map's figures:</p>
+<table>
+<tr><th>Reading</th><th>Map (13,435-line file, 2e09b086)</th><th>This base (6506741d)</th></tr>
+<tr><td>the banner <code>// ---- the live pulse</code></td><td class="mono">2482</td><td class="mono">2215</td></tr>
+<tr><td>the last line of <code>refreshOpenBlocks</code></td><td class="mono">2653</td><td class="mono">2386</td></tr>
+<tr><td>the blank separator after it</td><td class="mono">2654</td><td class="mono">2387</td></tr>
+<tr><td>lines, banner through the closing brace</td><td class="n">172</td><td class="n">172</td></tr>
+<tr><td>top-level declarations in it</td><td class="n">10</td><td class="n">10</td></tr>
+</table>
+<p>Byte check, not a line-number check: lines 2482-2654 of <code>2e09b086:public/app.js</code> and lines 2215-2387 of
+<code>6506741d:public/app.js</code> are the same 173 lines, character for character, so the block the map measured is the
+block that moved.</p>
+
+<p><b>The map is one line and one name short.</b> Its 173rd line is the blank separator after the block, and it stays in
+<code>app.js</code>; the map's note lists nine names and omits <code>livePulse</code>, which is the block's own entry
+point (the one <code>livePulseHtml</code> calls). The ten declarations, in file order:</p>
+<table>
+<tr><th>Name</th><th>What it is</th></tr>
+<tr><td class="mono">PULSE_SILENT_SECONDS</td><td>the 20 s threshold past which "thinking" is a lie and the pulse says silence</td></tr>
+<tr><td class="mono">livePulse</td><td>the pulse's five states, read from the run's own record (<code>j.live</code>, built by <code>lib/jobs.js</code>): stream, tool, silent, no signal, polled</td></tr>
+<tr><td class="mono">statusPulseText</td><td>the gateway status frame's first clause, never re-worded</td></tr>
+<tr><td class="mono">livePulseHtml</td><td>the pulse's markup</td></tr>
+<tr><td class="mono">jobPreviewHtml</td><td>the status word, the duration and the newest prose a minimized card carries</td></tr>
+<tr><td class="mono">refreshJobPreview</td><td>rewrites that one line in place</td></tr>
+<tr><td class="mono">liveLabel</td><td>the run clock's words</td></tr>
+<tr><td class="mono">liveSuffix</td><td>the same words from a timestamp</td></tr>
+<tr><td class="mono">tickLiveClocks</td><td>moves the run clocks and the gateway wait line's age on the nodes that are already there</td></tr>
+<tr><td class="mono">refreshOpenBlocks</td><td>the 3 s task that keeps an open block's stored output current</td></tr>
+</table>
+
+<h2>2. Is it self-contained? Yes, and this is the reading</h2>
+<p><b>No load-time work.</b> Inside the span, every line at column 0 is either a comment or one of the ten declarations; the
+other column-0 lines are statements indented inside a body. There is no listener registration, no timer and no call, so
+the tag position cannot change what the page does at load.</p>
+<p><b>No name needs to change.</b> The block keeps every top-level name as a global of a classic script, the same shape
+every landed cut used. Nothing elsewhere in <code>public/</code> declares any of the ten names, so moving them cannot
+create a second declaration.</p>
+<p><b>What it reads, and when.</b> Every read is at call time, after every script has loaded:</p>
+<table>
+<tr><th>Name</th><th>Read from</th></tr>
+<tr><td class="mono">state, fmtSeconds, jobPreview</td><td><code>public/app.js</code> (the file this block left)</td></tr>
+<tr><td class="mono">turnLive</td><td><code>public/board-scaffold.js</code></td></tr>
+<tr><td class="mono">isWaiting, waitNote, jobStatusWord, jobStatusClass</td><td><code>public/board/turn-words.js</code> (cut 2)</td></tr>
+<tr><td class="mono">waitLineWords, burstStoreTools, ensureToolStore, groupLines</td><td><code>public/board/console-stream.js</code></td></tr>
+<tr><td class="mono">placedNodes</td><td><code>public/board/console-rows.js</code></td></tr>
+<tr><td class="mono">elapsed</td><td><code>public/core/dom-format.js</code></td></tr>
+</table>
+<p>The reads from app.js are the ones that matter, and they are the same shape cut 5 and cut 7 named: read at call time,
+never at load. <code>state</code> is a top-level <code>const</code> in <code>app.js</code>; a function in an earlier-loaded
+classic script resolves it at call time, exactly as <code>public/board/console-stream.js</code> already does with
+<code>PULSE_SILENT_SECONDS</code> today.</p>
+<p><b>Nothing stays behind as a call.</b> The block had no load-time line, no listener and no timer, so the only lines in
+<code>app.js</code> that touch its names are calls, and they still are:</p>
+<table>
+<tr><th>app.js</th><th>Line</th></tr>
+<tr><td class="mono">const pulse = card ? livePulse(j) : null;</td><td class="mono">8718</td></tr>
+<tr><td class="mono">tickLiveClocks();</td><td class="mono">11983</td></tr>
+<tr><td class="mono">wtClock.add("blocks", 3000, refreshOpenBlocks);</td><td class="mono">11991</td></tr>
+</table>
+
+<h2>3. The move is byte-identical: the two hashes</h2>
+<p>The 172 lines that moved, from the base and reproduced from the new file. The checkout is CRLF
+(<code>core.autocrlf=true</code>); the committed blob is LF.</p>
+<table>
+<tr><th>Reading</th><th>Command</th><th>sha256</th></tr>
+<tr><td>base, LF</td><td class="mono">git show 6506741d:public/app.js | sed -n '2215,2386p' | sha256sum</td>
+    <td class="mono">8d40aeadb2fdaaa5f232a11389d0948acf4607e64206d9fd6d9f31e273da2ee6</td></tr>
+<tr><td>base, CRLF</td><td class="mono">… | sed 's/$/\r/' | sha256sum</td>
+    <td class="mono">ca6e4a60061f949c80b2ddb98cdf4d6dcc54db972fa753e1b0e38828607e7cd5</td></tr>
+<tr><td>new file, LF</td><td class="mono">sed -n '51,222p' public/board/live-pulse.js | sha256sum</td>
+    <td class="mono">8d40aeadb2fdaaa5f232a11389d0948acf4607e64206d9fd6d9f31e273da2ee6</td></tr>
+<tr><td>new file, CRLF</td><td class="mono">sed -n '51,222p' public/board/live-pulse.js | sed 's/$/\r/' | sha256sum</td>
+    <td class="mono">ca6e4a60061f949c80b2ddb98cdf4d6dcc54db972fa753e1b0e38828607e7cd5</td></tr>
+</table>
+<p>The new file's lines 1-49 are its own header, line 50 is blank, and line 51 is the banner: the span is
+<code>51-222</code>, 172 lines, and the banner sits where the moved block's banner sat. On this host's MSYS,
+<code>sed</code> drops the checkout's CR, so the bare reading prints the LF form on both sides; the CRLF form is the same
+bytes with <code>\r</code> at each line end, shown above.</p>
+<p class="dim">The three long dashes in the moved bytes are the source's own, on two comment lines inside the block
+(<code>A held turn has said nothing yet</code> and <code>Redraws the clocks in place</code>). Every line written for this
+cut has none.</p>
+
+<h2>4. The tag, the door, and no load-order change</h2>
+<table>
+<tr><th>Where</th><th>What</th></tr>
+<tr><td class="mono">public/index.html:2273</td><td><code>&lt;script src="/board/live-pulse.js"&gt;&lt;/script&gt;</code>, immediately before <code>/app.js</code> at <code>:2274</code>, with a comment naming the reads</td></tr>
+<tr><td class="mono">public/app.js:576</td><td><code>window.WMApp.livePulse = { … }</code>, the re-export of the same ten names, in the house style of the doors above it</td></tr>
+<tr><td class="mono">public/app.js:2233-2243</td><td>the pointer note where the block was, naming the two hashes and the door</td></tr>
+</table>
+<p>Nothing loads between the new tag and <code>/app.js</code>, so no existing script's position changed. The block declares
+only, so nothing waits on boot. <code>index.html</code> has the file exactly once.</p>
+
+<h2>5. Name parity: none added, none dropped, none declared twice</h2>
+<table>
+<tr><th>Reading</th><th class="n">Count</th></tr>
+<tr><td><code>public/app.js</code> at the base <code>6506741d</code></td><td class="n">534</td></tr>
+<tr><td>minus the ten that moved</td><td class="n">524</td></tr>
+<tr><td><code>public/app.js</code> after this cut</td><td class="n">524</td></tr>
+<tr><td><code>public/board/live-pulse.js</code></td><td class="n">10</td></tr>
+<tr><td>total, against the 534 before the cut</td><td class="n">534</td></tr>
+</table>
+<p>The count is <code>grep -cE '^(async function|function|const|let|var|class) ' &lt;file&gt;</code>. The ten names appear as
+a declaration exactly once in all of <code>public/</code>: the new file. The door object adds no declaration (it lists the
+same ten names as keys), and the note adds none.</p>
+
+<h2>6. Tests and gates</h2>
+<table>
+<tr><th>Run</th><th>Answer</th></tr>
+<tr><td class="mono">node --test test/panel-clock-clocks.test.js test/console-gateway-wait.test.js</td><td>9 tests, 0 failed</td></tr>
+<tr><td class="mono">node --test test/compaction-status.test.js test/gateway-wait-line.test.js test/gateway-wait-reasoning.test.js test/stuck-turn-chip.test.js test/console-stream-idempotent.test.js</td><td>32 tests, 0 failed</td></tr>
+<tr><td class="mono">node --test test/job-line-tool-key.test.js test/reasoning-delta-pane.test.js test/console-multi-block-line.test.js test/console-memory-bounds.test.js test/console-output-box.test.js test/console-ordered-stream.test.js</td><td>67 tests, 0 failed</td></tr>
+<tr><td class="mono">npm run test:module public/board/live-pulse.js -- --list</td><td>2 files: <code>test/console-gateway-wait.test.js</code>, <code>test/panel-clock-clocks.test.js</code></td></tr>
+<tr><td class="mono">npm run verify:row-chips</td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td class="mono">node --check public/app.js &amp;&amp; node --check public/board/live-pulse.js</td><td>both clean</td></tr>
+<tr><td class="mono">npm run test:changed, npm run test:full</td><td class="dim">not run: row 1361's house rules say targeted tests only, never the full suite and never test:changed, and this is one cut, not the turnover landing</td></tr>
+</table>
+<p>Two test files were repointed, and no assertion changed: the markers moved with the code.</p>
+<ul>
+<li><code>test/console-gateway-wait.test.js</code> sliced <code>tickLiveClocks</code> out of
+  <code>public/app.js</code> between <code>"function tickLiveClocks() {"</code> and
+  <code>"\nfunction refreshOpenBlocks() {"</code>. It slices the same two markers out of
+  <code>public/board/live-pulse.js</code>, where they still sit next to each other.</li>
+<li><code>test/panel-clock-clocks.test.js</code> grabbed <code>liveLabel</code> and <code>tickLiveClocks</code> out of
+  <code>public/app.js</code>. It reads them from <code>public/board/live-pulse.js</code> now; <code>clockTick</code>,
+  <code>fmtSeconds</code> and the page's one interval assertion stay on <code>app.js</code>, where those live.</li>
+</ul>
+
+<h2>7. The page proof: a booted board, this tree against the base export</h2>
+<p><code>verify:row-chips</code> is the committed gate, and its last line is <span class="ok">no page error was raised
+while driving the board: 0</span>. A throwaway probe added the before/after the cut itself needs: a panel booted from this
+tree and a panel booted from a <code>git archive</code> export of <code>6506741d</code>, over the same kind of git fixture
+(one project, one worktree one commit ahead), both pages opened in headless Chromium, the project's header pressed to
+unfold its rows, and both read with the same code in the page:</p>
+<table>
+<tr><th>Reading</th><th>This tree</th><th>Base 6506741d</th></tr>
+<tr><td>page errors</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+<tr><td>console errors</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+<tr><td>board rows drawn (<code>tr.row[data-key]</code>)</td><td class="n">2</td><td class="n">2</td></tr>
+<tr><td><code>Object.keys(window.WMApp).length</code></td><td class="n">30</td><td class="n">29</td></tr>
+<tr><td><code>Object.keys(window.WMApp.livePulse).length</code></td><td class="n">10</td><td class="n">-1 (no door)</td></tr>
+<tr><td><code>liveLabel(9) / (65) / (605)</code></td><td class="mono">running 9s / 1m05s / 10m05s</td><td class="mono">identical</td></tr>
+<tr><td><code>liveSuffix(now - 65s)</code></td><td class="mono">running 1m05s</td><td class="mono">identical</td></tr>
+<tr><td><code>statusPulseText(...)</code></td><td class="mono">Preflight compression</td><td class="mono">identical</td></tr>
+<tr><td><code>livePulse</code> polled / no signal / tool / streaming / silent / status</td><td class="mono">six records identical</td><td class="mono">identical</td></tr>
+<tr><td><code>livePulseHtml</code>, <code>jobPreviewHtml</code></td><td class="mono">identical markup</td><td class="mono">identical</td></tr>
+<tr><td><code>refreshOpenBlocks()</code></td><td class="mono">ok</td><td class="mono">ok</td></tr>
+</table>
+<p>16 of the 18 readings are identical on the two sides. The only differences are the door this cut adds (30 doors against
+29, and a 10-key object that does not exist on the base): that is the cut's one addition, and it is additive. The probe
+file was deleted before the commit; its fixture lived under the run's scratch folder.</p>
+
+<h2>8. What did not move, and what is next</h2>
+<p>The stats row of rank 4 stays, on purpose: <code>public/app.js:2264-2427</code>, 164 lines and 9 names
+(<code>fmtTokens</code>, <code>fmtTok</code>, <code>contextBar</code>, <code>modelSegHtml</code>,
+<code>statsRowHtml</code>, <code>contextSegHtml</code>, <code>fmtUsd</code>, <code>usageSegHtml</code>,
+<code>statsLine</code>), with its own banner and no name shared with the popovers. It is the obvious next cut of that rank's
+band; after this cut it sits exactly where the map measured it, 164 lines and 9 names.</p>
+<p>Nothing was left behind as a call, and no listener or timer moved. Two things a later cut will meet here: the note this
+cut leaves begins at <code>app.js:2233</code>, so the stats row's banner follows it after the question band's own note, and
+<code>app.js</code>'s script order still keeps every module above it, so a later module is added the same way, one tag
+under the last, with no load-order change to any existing file.</p>
+<p>The remaining ranks of the map, at their measured sizes: the stats row (rank 4's remainder, 164 lines), the stream's
+frame reader (rank 7, 25 lines), the anti-entropy poll (rank 8, 25 lines), the visibility reporter (rank 9, 56 lines, one
+call stays), the console pin sweep (rank 10, 30 lines, the interval stays), the console grip and card zoom (rank 11, 88
+lines, two listeners stay), the header badges (rank 12, 297 lines, four listeners and three prose consts stay), the second
+hand, reorder and zoom (rank 13, 407 lines), and Settings Display last (rank 15, 747 lines, 46 load-time statements).</p>
+
+<h2>9. How to check this page</h2>
+<pre><code>git log --oneline -3                                  # this cut, its report, the version line above them
+git show 6506741d:public/app.js | sed -n '2215,2386p' | sha256sum
+                                                      # 8d40aeadb2fdaaa5f232a11389d0948acf4607e64206d9fd6d9f31e273da2ee6
+sed -n '51,222p' public/board/live-pulse.js | sha256sum
+                                                      # the same 8d40ae... (MSYS sed drops the checkout's CR)
+grep -cE '^(async function|function|const|let|var|class) ' public/app.js        # 524
+grep -cE '^(async function|function|const|let|var|class) ' public/board/live-pulse.js   # 10
+grep -n 'board/live-pulse.js' public/index.html       # 2273, above /app.js at 2274
+npm run verify:row-chips                              # 178 checks, 0 failed, 0 page errors
+npm run test:module public/board/live-pulse.js</code></pre>
+
+</main>
+</body>
+</html>
