@@ -119,7 +119,14 @@ test("the initiative group rides the meta line after the budget, before the pipe
 });
 
 // ---- the press, as public/assistant.js wires it ------------------------------------------------
-const pressCode = sliceBetween(assistant, 'const btn = e.target?.closest?.("[data-as-qinit]");', "const host = document.getElementById(PIPE_WINDOW_ID);");
+// THE PRESS AND ITS ONE REGISTRATION, read from the files the page loads: the task pipeline window left
+// public/assistant.js for public/assistant/task-pipeline-window.js (queue row 1515), and the chip's capture listener
+// travelled with it, so the slice and the count below name that file. `wired` is both files in page order, because
+// the claim the count makes is that the PAGE registers this press exactly once, not that one file does.
+const pipeWindow = readFileSync(new URL("../public/assistant/task-pipeline-window.js", import.meta.url), "utf8");
+const wired = pipeWindow + "\n" + assistant;
+
+const pressCode = sliceBetween(pipeWindow, 'const btn = e.target?.closest?.("[data-as-qinit]");', "const host = document.getElementById(PIPE_WINDOW_ID);");
 
 test("the press is the pipeline chip's own shape: capture, one press, one window", () => {
   assert.match(pressCode, /e\.preventDefault\(\);/);
@@ -130,7 +137,7 @@ test("the press is the pipeline chip's own shape: capture, one press, one window
   // block, so counting every `true, );` in the slice counted a neighbour's registration as a duplicate of this one.
   const capture =
     /as\$\("assistant"\)\?\.addEventListener\(\s*"click",\s*\(e\) => \{\s*const btn = e\.target\?\.closest\?\.\("\[data-as-qinit\]"\);[\s\S]*?\},\s*true,\s*\);/g;
-  assert.equal((assistant.match(capture) || []).length, 1, "the listener is registered exactly once, in the capture phase");
+  assert.equal((wired.match(capture) || []).length, 1, "the listener is registered exactly once, in the capture phase");
 });
 
 test("a named id opens that card, the empty id opens the tab unfiltered", () => {
