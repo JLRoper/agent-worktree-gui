@@ -14,6 +14,8 @@ import path from "node:path";
 import {
   RECENT_DAYS,
   SIGNAL_KEYS,
+  TIER_BUCKETS,
+  TIER_CHECK_SECONDS,
   TierBook,
   bucketFor,
   gitDirs,
@@ -23,7 +25,7 @@ import {
   statSignal,
   tierOf,
 } from "../lib/tiers.js";
-import { ProjectRegistry } from "../lib/projects.js";
+import { ProjectRegistry, TIER_SEED, tierSeedOf } from "../lib/projects.js";
 import { Store } from "../lib/store.js";
 import { git } from "../tools/panel-testkit.mjs";
 
@@ -241,6 +243,118 @@ test("TierBook: a baseline from the older signal set re-seeds instead of promoti
   assert.equal(book.stat("/tiers/old", sigOf({ head: 10, index: 20, refs: 30, logs: 40 }), now).moved, false,
     "the old shape is re-seeded, not read as movement");
   assert.equal(book.baselineFor("/tiers/old").worktree, 100, "and the new shape is what the next hour compares");
+});
+
+// ---- the sandbox seed --------------------------------------------------------------------------------------
+// A sandbox that needs the WHOLE board now (a measurement, a bench fixture) says so in its own config: one key,
+// `tierSeed`, and the book records every repo of that board as recent. The gate's rule is not edited and a board
+// without the key is paced exactly as before - that second half is the assertion that matters, because the row
+// that asked for this exists so a TEST arm can have a full board, not because the pacing was wrong.
+
+test("the sandbox seed: a seeded repo stays recent whatever its commit date says, and only the key can ask", () => {
+  const file = p("seed-state", "tiers.json");
+  const now = Date.now();
+  const book = new TierBook({ file, buckets: 4, checkSeconds: 2, days: 7 });
+  const projects = [
+    { name: "old", path: "/seed/old", activityAt: iso(30) },
+    { name: "new", path: "/seed/new", activityAt: iso(1) },
+  ];
+  assert.equal(book.sync(projects, now).get("old"), "old", "before the seed the commit date decides");
+  assert.equal(tierOf(projects[0], now), "old", "and the rule itself is what says old");
+
+  // The key is the only way to ask, and exactly one spelling means yes.
+  assert.equal(tierSeedOf({}), null);
+  assert.equal(tierSeedOf({ tierSeed: "old" }), null, "a typo seeds nothing");
+  assert.equal(tierSeedOf({ tierSeed: true }), TIER_SEED);
+  assert.equal(tierSeedOf({ tierSeed: " RECENT " }), TIER_SEED, "the spelling is forgiving, the meaning is not");
+
+  assert.equal(book.seedRecent(projects, now), 2);
+  assert.equal(book.tierFor("/seed/old"), "recent");
+  assert.equal(book.isSeeded("/seed/old"), true);
+  assert.deepEqual(book.counts(), { recent: 2, old: 0, baselines: 0, seeded: 2 });
+  // A later pass must not re-derive the tier from the commit date: the seed IS the answer until the key goes away.
+  assert.equal(book.sync(projects, now + 1000).get("old"), "recent", "a second pass keeps the seed");
+  assert.equal(book.stamp(projects[0], now + 2000), "recent", "and so does a single-project re-probe");
+  assert.equal(tierOf(projects[0], now), "old", "the gate's own rule is untouched: 30 days is still old");
+
+  // A sandbox re-reading its own file (a reload) keeps the seed; one call clears it, and then the date decides again.
+  const reloaded = new TierBook({ file, buckets: 4, days: 7 });
+  assert.equal(reloaded.tierFor("/seed/old"), "recent", "the seed survives the sandbox's restart");
+  assert.equal(reloaded.isSeeded("/seed/old"), true);
+  assert.equal(reloaded.clearSeed(), 2);
+  assert.equal(reloaded.isSeeded("/seed/old"), false);
+  assert.equal(reloaded.stamp(projects[0], now + 3000), "old", "with the seed gone, the commit date decides again");
+  assert.equal(reloaded.counts().seeded, 0);
+});
+
+test("the sandbox seed: discovery seeds the whole roster and re-rings its rows to now", async () => {
+  const roots = [p("seed-roots")];
+  mkdirSync(roots[0], { recursive: true });
+  const records = [];
+  for (const [name, days] of [["seed-old", 30], ["seed-fresh", 1]]) {
+    const repo = path.join(roots[0], name);
+    for (const rel of [".git", ".git/refs/heads", ".git/logs"]) mkdirSync(path.join(repo, rel), { recursive: true });
+    for (const rel of [".git/HEAD", ".git/index", ".git/logs/HEAD"]) writeFileSync(path.join(repo, rel), "x\n");
+    records.push({ name, path: repo.replace(/\\/g, "/"), root: roots[0], head: "main", empty: false, remote: null, mainBranch: "main", activityAt: iso(days) });
+  }
+  const cacheFile = p("seed-cache", "projects.json");
+  mkdirSync(path.dirname(cacheFile), { recursive: true });
+  writeFileSync(cacheFile, JSON.stringify({ projects: records }));
+  const store = new Store();
+  const cfg = { scanRoots: roots, projects: [], tierDays: 7, worktreeSeconds: 7, tierSeed: "recent" };
+  const registry = new ProjectRegistry({ getConfig: () => cfg, store, onLog: () => {}, cacheFile, tierFile: p("seed-cache", "tiers.json") });
+  // The copied-store shape: rows that exist and are parked at the gate's hour by the pass that wrote them.
+  const span = TIER_BUCKETS * TIER_CHECK_SECONDS;
+  for (const record of records) {
+    store.putRow(
+      record.name,
+      { path: record.path, name: record.name, branch: "main", verdict: "…", pollSeconds: span, nextReadAt: new Date(Date.now() + span * 1000).toISOString() },
+      "fast",
+      { force: true },
+    );
+  }
+
+  const list = await registry.discover();
+  assert.deepEqual(list.map((project) => project.tier), ["recent", "recent"], "the sandbox's key seeded the whole roster");
+  assert.equal(registry.tiers.isSeeded(records[0].path), true);
+  assert.equal(store.projects.get("seed-old").tier, "recent", "the board draws the tier the seed decided, not the date");
+  const row = store.rowsFor("seed-old")[0];
+  assert.equal(row.pollSeconds, 7, "the parked row was re-rung to the recent cadence, not the gate's hour");
+  assert.equal(row.nextReadAt, registry.lastSeed.at, "and its ring is due now, not in an hour");
+  assert.deepEqual({ projects: registry.lastSeed.projects, rows: registry.lastSeed.rows }, { projects: 2, rows: 2 });
+
+  // The config, not the file, is what decides: the same sandbox with the key removed is paced by the gate again.
+  delete cfg.tierSeed;
+  const after = await registry.discover();
+  assert.deepEqual(after.map((project) => project.tier).sort(), ["old", "recent"], "without the key the date classifies again");
+  assert.equal(registry.tiers.isSeeded(records[0].path), false, "and the seed the file carried is cleared");
+  registry.parkOldRows();
+  assert.equal(Number(store.rowsFor("seed-old")[0].pollSeconds), span, "the old repo's rows go back to the gate's hour");
+});
+
+test("the sandbox seed refuses a board whose config never asked for it", () => {
+  const registry = new ProjectRegistry({
+    getConfig: () => ({ scanRoots: [], projects: [], tierDays: 7 }),
+    store: new Store(),
+    onLog: () => {},
+    cacheFile: null,
+    tierFile: null,
+  });
+  const refused = registry.seedBoard();
+  assert.equal(refused.ok, false, "a real board cannot be seeded");
+  assert.match(refused.why, /no tierSeed/);
+  assert.equal(registry.tiers.counts().seeded, 0, "and nothing was written");
+
+  const asked = new ProjectRegistry({
+    getConfig: () => ({ scanRoots: [], projects: [], tierDays: 7, tierSeed: "recent" }),
+    store: new Store(),
+    onLog: () => {},
+    cacheFile: null,
+    tierFile: null,
+  });
+  const empty = asked.seedBoard();
+  assert.equal(empty.ok, false, "an empty roster is not a board");
+  assert.match(empty.why, /no projects yet/);
 });
 
 test("discovery: a steady-state pass reuses every record and starts no git process", async () => {

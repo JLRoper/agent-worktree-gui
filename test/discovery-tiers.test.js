@@ -311,6 +311,41 @@ test("a cached record with a remote but no URL is asked once, and then the cache
   assert.equal(backfill.lastPass.backfilled, 0, "nothing left to fill");
 });
 
+// ---- the sandbox seed's half of the pace ---------------------------------------------------------------------
+// The tier gate is what decides whether a row is read at all (`enqueueDue` refuses an old repo's rows outright),
+// which is why a sandbox whose whole fleet is old reads a fraction of its board. The seed is the sandbox's own
+// statement that its board is the whole fleet: the same scheduler, the same rows, and the key in the config is
+// the whole difference. This test is the second half of the row's brief - a TEST arm can have a full board, and
+// the pacing a real run gets is untouched.
+
+test("a seeded sandbox queues an old repo's rows; the same board without the key does not", () => {
+  const old = registry.projects.find((project) => project.name === "old-repo");
+  assert.equal(old.tier, "old", "the unseeded board still classifies it old");
+  const queued = [];
+  const realScan = scheduler.scanRow;
+  scheduler.scanRow = (project) => queued.push(project.name);
+  try {
+    const t = Date.now();
+    scheduler.enqueueDue(old, t);
+    scheduler.enqueueDue(old, t + 31_000);
+    assert.deepEqual(queued, [], "unseeded: an old repo's rows are never polled, however often the tick runs");
+
+    // What discovery does for a sandbox whose config carries `tierSeed`
+    registry.tiers.seedRecent([old], Date.now());
+    old.tier = "recent";
+    scheduler.enqueueDue(old, t + 60_000);
+    scheduler.enqueueDue(old, t + 91_000);
+    assert.ok(queued.length >= 1 && queued.every((name) => name === "old-repo"), `seeded: its rows are on the read cadence (${queued.length} queue(s))`);
+    assert.equal(scheduler.projectTier(old), "recent");
+  } finally {
+    scheduler.scanRow = realScan;
+    // Put the board back the way the tests above and below leave it: the seed is this test's, not theirs.
+    registry.tiers.clearSeed();
+    old.tier = "old";
+  }
+  assert.equal(scheduler.projectTier(old), "old", "with the seed cleared the gate decides again");
+});
+
 test("the pass carries its own timing breakdown, so a slow discovery says where it went", async () => {
   // The row that asked for this: "discovery runs 5.8 s across 177 projects". A total alone cannot say whether the
   // walk, the per-project row scan or the store write paid for it; the phases can, and they are what the panel's log
