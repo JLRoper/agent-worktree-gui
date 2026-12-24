@@ -1,0 +1,343 @@
+// test/stale-source-pins.test.js - the scan that reads every test pin, and the four shapes that fool it.
+//
+// WHY THIS FILE EXISTS. tools/stale-source-pins.mjs is a GATE: a wrong answer here refuses a landing that is fine, or
+// passes one that is not. Both directions are pinned on built trees under a temp directory, so a test never depends on
+// a real file's contents (which is the class the tool exists for):
+//
+//   * each of the four shapes row 1507's manual sweep was fooled by - a source binding (with a concatenation and a
+//     testkit family helper), a test-local reader arrow, a region marker that left the file, and an end of -1 - is
+//     DETECTED on a tree where it is planted, and the same tree without it is clean;
+//   * an absence pin is NOT detected: assert.doesNotMatch, includes(...) === false and indexOf(...) === -1 pass
+//     harder as code leaves a file, and a gate that flagged them would refuse the edits that retire dead code;
+//   * a file the scan cannot tokenize is a NOT-RUN that names the file, never a pass;
+//   * a path a test makes at run time (a fixture dir, a state file) is neither a finding nor a NOT-RUN;
+//   * the base comparison answers "carried" for a finding the base already had, so a landing is refused only for what
+//     it ADDS;
+//   * the family helper file lists are READ from the modules that own them, and this test fails when one of those
+//     modules changes shape - the drift that would otherwise make the gate quietly stop judging a whole family.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { carriedAtBase, findingIdentity, resolveFamilyHelpers, scan } from "../tools/stale-source-pins.mjs";
+
+const TEMP = mkdtempSync(path.join(os.tmpdir(), "stale-pins-"));
+test.after(() => rmSync(TEMP, { recursive: true, force: true }));
+
+// ---- the fixture tree ------------------------------------------------------------------------------------------
+//
+// A source file with ONE function in it, a second file the same binding reads, and a test file written by each case.
+// The panel testkit is not in the fixture: the family helpers are exercised on the REAL modules below instead.
+const SOURCE = [
+  "// ---- the fixture region -----------------------------------------------------------------------------------------",
+  "function flashHotCard(thread) {",
+  "  state.hotFlash = { thread, until: Date.now() + 400 };",
+  "  const node = document.querySelector(`.job[data-thread=\"${thread}\"]`);",
+  "  node?.classList.add(\"hot\");",
+  "}",
+  "",
+  "// ---- after the fixture region ----------------------------------------------------------------------------------",
+  "function afterCard() { return 1; }",
+  "",
+].join("\n");
+const SECOND = "function secondFile() {\n  return \"second\";\n}\n";
+
+let counter = 0;
+function tree({ testSource, sources = {} }) {
+  counter += 1;
+  const root = path.join(TEMP, `case-${counter}`);
+  mkdirSync(path.join(root, "test"), { recursive: true });
+  mkdirSync(path.join(root, "public"), { recursive: true });
+  mkdirSync(path.join(root, "tools"), { recursive: true });
+  writeFileSync(path.join(root, "public", "app.js"), sources.app ?? SOURCE, "utf8");
+  writeFileSync(path.join(root, "public", "second.js"), sources.second ?? SECOND, "utf8");
+  const name = testSource.name || "case.test.js";
+  writeFileSync(path.join(root, "test", name), testSource.body, "utf8");
+  return root;
+}
+
+const head = (name) => [
+  "import assert from \"node:assert/strict\";",
+  "import test from \"node:test\";",
+  "import { readFileSync } from \"node:fs\";",
+  `const name = ${JSON.stringify(name)};`,
+  "const app = readFileSync(new URL(\"../public/app.js\", import.meta.url), \"utf8\");",
+  "const second = readFileSync(new URL(\"../public/second.js\", import.meta.url), \"utf8\");",
+  "const both = app + \"\\n\" + second;",
+  "",
+].join("\n");
+
+function clean() {
+  return head("fixture") +
+    [
+      "test(\"a pin that holds\", () => {",
+      "  assert.ok(app.includes(\"function flashHotCard(thread)\"));",
+      "  assert.ok(second.includes(\"function secondFile()\"));",
+      "  assert.ok(both.includes(\"state.hotFlash = { thread, until: Date.now() + 400 }\"));",
+      "  assert.match(both, /afterCard/);",
+      "});",
+      "",
+    ].join("\n");
+}
+
+function findingsOf(root) {
+  return scan({ root }).findings;
+}
+
+// ---- the four shapes -------------------------------------------------------------------------------------------
+
+test("shape ONE: a literal the source binding cannot carry is a finding, and the clean tree is not", () => {
+  assert.deepEqual(findingsOf(tree({ testSource: { body: clean() } })), []);
+  const root = tree({
+    testSource: {
+      body: head("fixture").replace("const both = app + \"\\n\" + second;", "const both = app + \"\\n\" + second; // a concatenation into one") +
+        [
+          "test(\"shape one\", () => {",
+          // the code left public/app.js, so this assertion is over a file that no longer carries it
+          "  assert.ok(both.includes(\"function revealHotTurn(thread)\"));",
+          "});",
+          "",
+        ].join("\n"),
+    },
+  });
+  const findings = findingsOf(root);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].kind, "literal");
+  assert.equal(findings[0].literal, "function revealHotTurn(thread)");
+  assert.deepEqual(findings[0].files, ["public/app.js", "public/second.js"]);
+  assert.equal(findings[0].line, 9);
+});
+
+test("shape TWO: a reader arrow is judged at its CALL SITES, and a call site naming another file changes the answer", () => {
+  const readerCase = (file) =>
+    head("fixture") +
+    [
+      "const readPage = (f) => readFileSync(new URL(`../${f}`, import.meta.url), \"utf8\");",
+      `const page = readPage(${JSON.stringify(file)});`,
+      "test(\"shape two\", () => {",
+      "  assert.ok(page.includes(\"function secondFile()\"));",
+      "});",
+      "",
+    ].join("\n");
+  // the call site reads public/second.js, where the literal is
+  assert.deepEqual(findingsOf(tree({ testSource: { body: readerCase("public/second.js") } })), []);
+  // ...and the same assertion against public/app.js, which does not carry it
+  const root = tree({ testSource: { body: readerCase("public/app.js") } });
+  const findings = findingsOf(root);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].kind, "literal");
+  assert.equal(findings[0].literal, "function secondFile()");
+  assert.deepEqual(findings[0].files, ["public/app.js"]);
+});
+
+test("shape THREE: a region marker that left the file is a finding, in both spellings", () => {
+  const indexOfCase = (marker, endMarker) =>
+    head("fixture") +
+    [
+      `const at = app.indexOf(${JSON.stringify(marker)});`,
+      `const end = app.indexOf(${JSON.stringify(endMarker)});`,
+      "const band = app.slice(at, end);",
+      "test(\"shape three\", () => {",
+      "  assert.ok(band.includes(\"state.hotFlash\"));",
+      "});",
+      "",
+    ].join("\n");
+  // both markers are where the test believes they are
+  assert.deepEqual(findingsOf(tree({ testSource: { body: indexOfCase("function flashHotCard(thread)", "// ---- after the fixture region") } })), []);
+  // the end marker was cut, so indexOf answers -1
+  const cut = tree({ testSource: { body: indexOfCase("function flashHotCard(thread)", "// ---- HUMAN") } });
+  const findings = findingsOf(cut);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].kind, "marker");
+  assert.equal(findings[0].literal, "// ---- HUMAN");
+  assert.deepEqual(findings[0].files, ["public/app.js"]);
+
+  // sliceBetween is the other spelling, and its marker check reads the same way
+  const betweenCase = (endMarker) =>
+    head("fixture").replace("import { readFileSync } from \"node:fs\";", "import { readFileSync } from \"node:fs\";\nimport { sliceBetween } from \"../tools/panel-testkit.mjs\";") +
+    [
+      `const band = sliceBetween(app, "function flashHotCard(thread)", ${JSON.stringify(endMarker)});`,
+      "test(\"shape three\", () => {",
+      "  assert.ok(band.includes(\"state.hotFlash\"));",
+      "});",
+      "",
+    ].join("\n");
+  const between = findingsOf(tree({ testSource: { body: betweenCase("// ---- GONE") } }));
+  assert.equal(between.length, 1);
+  assert.equal(between[0].kind, "marker");
+  assert.equal(between[0].literal, "// ---- GONE");
+  assert.deepEqual(findingsOf(tree({ testSource: { body: betweenCase("// ---- after the fixture region") } })), []);
+});
+
+test("shape FOUR: an end of -1 is a finding even when every literal the band asserts is present", () => {
+  const minusOne = (end) =>
+    head("fixture") +
+    [
+      "const at = app.indexOf(\"function flashHotCard(thread)\");",
+      `const band = app.slice(at, ${end});`,
+      "test(\"shape four\", () => {",
+      "  assert.ok(band.includes(\"state.hotFlash\"));",
+      "});",
+      "",
+    ].join("\n");
+  // the assertion is true of the whole tail, which is the defect: it can be satisfied by anything below the function
+  const findings = findingsOf(tree({ testSource: { body: minusOne("-1") } }));
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].kind, "end-minus-one");
+  assert.deepEqual(findings[0].files, ["public/app.js"]);
+  // a slice that ends at a marker is the shape the fix takes, and it is not a finding
+  assert.deepEqual(findingsOf(tree({ testSource: { body: minusOne("app.indexOf(\"// ---- after the fixture region\")") } })), []);
+});
+
+// ---- what must NOT be reported ---------------------------------------------------------------------------------
+
+test("an absence pin is not this class, in all of its spellings", () => {
+  const body = head("fixture") +
+    [
+      "test(\"absence\", () => {",
+      "  assert.doesNotMatch(app, /function revealHotTurn/);",
+      "  assert.ok(!app.includes(\"function revealHotTurn\"));",
+      "  assert.equal(app.includes(\"function revealHotTurn\"), false);",
+      "  assert.equal(app.indexOf(\"function revealHotTurn\"), -1);",
+      "  assert.ok(app.indexOf(\"function revealHotTurn\") < 0);",
+      "});",
+      "",
+    ].join("\n");
+  const result = scan({ root: tree({ testSource: { body } }) });
+  assert.deepEqual(result.findings, []);
+  assert.ok(result.stats.absences >= 5, `the absence pins are counted, not ignored (${result.stats.absences})`);
+});
+
+test("a marker its region only asserts ABSENT is an absence pin too", () => {
+  const body = head("fixture") +
+    [
+      "const ruleAt = app.indexOf(\".gone .rule\");",
+      "const ruleEnd = app.indexOf(\"}\", ruleAt);",
+      "test(\"a removed rule draws nothing\", () => {",
+      "  if (ruleAt >= 0) assert.doesNotMatch(app.slice(ruleAt, ruleEnd), /border/);",
+      "});",
+      "",
+    ].join("\n");
+  assert.deepEqual(scan({ root: tree({ testSource: { body } }) }).findings, []);
+});
+
+test("a path the test makes at run time is neither a finding nor a NOT-RUN", () => {
+  const body = head("fixture") +
+    [
+      "const readFixture = (file) => readFileSync(file, \"utf8\");",
+      "test(\"a fixture read\", () => {",
+      "  const tmp = os.tmpdir() + \"/made-up.json\";",
+      "  const made = readFixture(tmp);",
+      "  assert.ok(made.includes(\"anything at all\"));",
+      "});",
+      "",
+    ].join("\n");
+  const result = scan({ root: tree({ testSource: { body } }) });
+  assert.deepEqual(result.findings, []);
+  assert.deepEqual(result.unresolved, []);
+  assert.equal(result.parseErrors.length, 0);
+  assert.ok(result.stats.runtime >= 2, `the runtime reads are counted (${result.stats.runtime})`);
+});
+
+// ---- the tool's own not-run case -------------------------------------------------------------------------------
+
+test("a file the scan cannot tokenize is NOT-RUN, naming the file, and the command exits 2", () => {
+  const root = tree({ testSource: { body: clean() } });
+  writeFileSync(path.join(root, "test", "broken.test.js"), "const broken = \"never closed\n", "utf8");
+  const result = scan({ root });
+  assert.equal(result.parseErrors.length, 1);
+  assert.equal(result.parseErrors[0].test, "test/broken.test.js");
+  assert.match(result.parseErrors[0].why, /not closed on its line/);
+  // the same answer from the command line: exit 2, and the file is named on stderr/stdout
+  const tool = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "tools", "stale-source-pins.mjs");
+  const run = (args) => {
+    try {
+      return { status: 0, out: execFileSync(process.execPath, [tool, ...args], { encoding: "utf8", cwd: root }) };
+    } catch (err) {
+      return { status: err.status, out: `${err.stdout || ""}${err.stderr || ""}` };
+    }
+  };
+  const broken = run(["--root", root]);
+  assert.equal(broken.status, 2, "an unreadable pin is not a pass");
+  assert.match(broken.out, /NOT-RUN\s+test\/broken\.test\.js/);
+  // and the clean tree on the same command exits 0
+  rmSync(path.join(root, "test", "broken.test.js"));
+  const ok = run(["--root", root]);
+  assert.equal(ok.status, 0, ok.out);
+  assert.match(ok.out, /PASS/);
+  assert.ok(existsSync(path.join(root, "public", "app.js")));
+});
+
+test("a finding exits 1 from the command line, and --json carries it", () => {
+  const root = tree({
+    testSource: {
+      body: head("fixture") + "test(\"stale\", () => { assert.ok(app.includes(\"function revealHotTurn(thread)\")); });\n",
+    },
+  });
+  const tool = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "tools", "stale-source-pins.mjs");
+  let out = "";
+  let status = 0;
+  try {
+    out = execFileSync(process.execPath, [tool, "--root", root, "--json"], { encoding: "utf8", cwd: root });
+  } catch (err) {
+    status = err.status;
+    out = err.stdout || "";
+  }
+  assert.equal(status, 1);
+  const doc = JSON.parse(out);
+  assert.equal(doc.findings.length, 1);
+  assert.equal(doc.findings[0].kind, "literal");
+  assert.equal(doc.stats.parsed, 1);
+});
+
+// ---- the family helpers are read from the modules that own them -------------------------------------------------
+
+test("the family helper file lists are the ones the modules declare, and a module that changes shape is caught", () => {
+  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+  const { helpers, notes } = resolveFamilyHelpers(root);
+  assert.deepEqual(notes, [], "the real tree derives every family helper it knows");
+  // tools/panel-testkit.mjs's own arrays, read by this test as the source of truth
+  const kit = readFileSync(path.join(root, "tools", "panel-testkit.mjs"), "utf8");
+  const array = (name) => [...new RegExp(`const ${name} = \\[([\\s\\S]*?)\\]`, "m").exec(kit)[1].matchAll(/"([^"]+)"/g)].map((m) => `public/${m[1]}`);
+  assert.deepEqual(helpers.get("consoleSource").files, array("CONSOLE_FILES"));
+  assert.deepEqual(helpers.get("queueCardsSource").files, array("QUEUE_CARD_FILES"));
+  // test/deliver-source.js's two exports, both of which must be in the tree it names
+  assert.deepEqual(helpers.get("deliverEntry").files, ["public/deliverables.js"]);
+  assert.deepEqual(helpers.get("deliverRows").files, ["public/board/deliver-rows.js"]);
+  assert.deepEqual(helpers.get("deliverSource").files, ["public/deliverables.js", "public/board/deliver-rows.js"]);
+  // the sheets are the page's own link order, minus the two the panel testkit's tests filter out
+  const index = readFileSync(path.join(root, "public", "index.html"), "utf8");
+  const linked = [...index.matchAll(/<link\s+rel="stylesheet"\s+href="\/([^"]+\.css)"/g)].map((m) => m[1]);
+  assert.deepEqual(
+    helpers.get("readStyleSheets").files,
+    linked.filter((href) => href !== "chart.css" && !href.startsWith("core/")).map((href) => `public/${href}`),
+  );
+  for (const [, helper] of helpers) for (const file of helper.files) assert.ok(existsSync(path.join(root, file)), `${helper.from} names ${file}, which is not on disk`);
+});
+
+// ---- the base comparison: a landing is refused only for what it ADDS --------------------------------------------
+
+test("a finding the base already carried does not fail the landing, and a new one does", () => {
+  // ONE commit, and it IS the base: the tree that already carries the defect. A landing whose diff adds nothing to
+  // it must not be refused for it (row 1506's rule, and the reason this gate compares instead of refusing every red).
+  const root = tree({
+    testSource: {
+      body: head("fixture") + "test(\"stale\", () => { assert.ok(app.includes(\"function revealHotTurn(thread)\")); });\n",
+    },
+  });
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  git("init", "-b", "main");
+  git("-c", "user.name=Test", "-c", "user.email=t@example.invalid", "add", "-A");
+  git("-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-m", "the stale pin, on the base");
+  const finding = scan({ root }).findings[0];
+  assert.equal(finding.kind, "literal");
+  // the same tree is the base now, so the finding is carried
+  const carried = carriedAtBase({ root, base: "HEAD", finding });
+  assert.equal(carried.carried, true, JSON.stringify(carried));
+  // a landing that moves the pin to a different file is a NEW finding: same identity, different source set
+  const moved = { ...finding, literal: "function openHotAt(" };
+  assert.equal(carriedAtBase({ root, base: "HEAD", finding: moved }).carried, false);
+  assert.equal(findingIdentity(finding), ["test/case.test.js", "literal", "function revealHotTurn(thread)"].join("\u0000"));
+});

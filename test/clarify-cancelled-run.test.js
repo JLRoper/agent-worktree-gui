@@ -144,8 +144,15 @@ test("a live run's answer still lands, and the card still reads 'answered'", asy
 // The page half: a delivered answer still reads `✓ answered: …`, and a refusal is printed where the reader is
 // looking (the box's warn slot), with the question still on the card because nothing was delivered.
 test("the page keeps '✓ answered' for a delivered answer and prints the refusal for an undelivered one", async () => {
-  const page = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
-  const answered = sliceBetween(page, "function questionAnswered(", "// Answer a question a run is parked on.");
+  // BOTH HALVES LEFT public/app.js IN CUT 3 (docs/reports/module-map-2026-11-07.html): the answer path is
+  // public/board/question.js:440 and the answered line is public/turn-question.js:362. Reading app.js was a pin over a
+  // file the cut had emptied - sliceBetween threw "missing markers async function answerRunQuestion( ..
+  // function artifactsFor(" on origin/main, which is how tools/stale-source-pins.mjs found it (row 1508). Each region
+  // now ends on the next function that stayed in the same file, and sliceBetween throws when a marker leaves, so a
+  // rename fails here instead of quietly widening the window.
+  const questionModule = await readFile(new URL("../public/board/question.js", import.meta.url), "utf8");
+  const questionRenderers = await readFile(new URL("../public/turn-question.js", import.meta.url), "utf8");
+  const answered = sliceBetween(questionRenderers, "function questionAnswered(", "function fmtClock(");
   const questionAnswered = new Function("esc", `${answered}; return questionAnswered;`)((s) => String(s));
 
   assert.equal(questionAnswered({ question: { question: "Ship it?" }, questionDone: null }), "", "a parked question never reads answered");
@@ -154,10 +161,10 @@ test("the page keeps '✓ answered' for a delivered answer and prints the refusa
 
   // The undelivered path is the shipped refusal path: `out.error` goes into every copy's warn slot and the
   // controls come back through the one painter, so the reader can answer the same question again when a live
-  // run offers it.
-  // turnBlock moved to public/render-jobs.js in step 7 of docs/reports/module-map-2026-11-07.html, so the
-  // slice ends on the next declaration that stayed, artifactsFor.
-  const submit = sliceBetween(page, "async function answerRunQuestion(", "function artifactsFor(");
+  // run offers it. turnBlock moved to public/render-jobs.js in step 7 of docs/reports/module-map-2026-11-07.html,
+  // and artifactsFor moved to public/board/deliver-popovers.js:61, so the region ends on the function that follows
+  // answerRunQuestion in its own module: askOwnerQuestion.
+  const submit = sliceBetween(questionModule, "async function answerRunQuestion(", "async function askOwnerQuestion(");
   assert.match(submit, /paintQuestionFlight\(turnId, requestId, "error", text\)/, "the refusal is written on every copy of the box");
   assert.match(submit, /paintQuestionFlight\(turnId, requestId, "sending"\)/, "and the press greys them before the POST");
   assert.doesNotMatch(submit, /\bb\.disabled = false\b/, "controls come back through the painter, not one list of buttons");

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Stale source pins, shipped as a gate (row 1508)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#12141a; color:#d8dee9; font:15px/1.6 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1180px; }
+  h1 { font-size:26px; margin:0 0 6px; color:#fff; }
+  h2 { font-size:19px; margin:34px 0 10px; color:#8fc7ff; border-bottom:1px solid #26303d; padding-bottom:5px; }
+  h3 { font-size:15px; margin:20px 0 6px; color:#c8d3e0; }
+  p, li { margin:6px 0; }
+  code, .tool { font-family:Consolas,"Cascadia Mono",monospace; font-size:13px; color:#a9d5b8; background:#0d1117; padding:1px 4px; border-radius:3px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid #26303d; }
+  th { color:#9fb0c4; font-weight:600; background:#171b24; }
+  .ok { color:#86d99a; } .no { color:#ff8f8f; } .warn { color:#ffcc66; } .dim { color:#8b97a6; }
+  .card { background:#171b24; border:1px solid #26303d; border-radius:8px; padding:14px 18px; margin:14px 0; }
+  ul { margin:6px 0 6px 20px; }
+</style>
+</head>
+<body>
+<h1>Stale source pins, shipped as a gate</h1>
+<p class="dim">Row 1508. This page is frozen at the tree it measured: <code>origin/main c0196d87</code> (v3.43.143) plus this
+row's commit. A later main is a new report, never an edit to this one. Every command and number below was run on this host on 2026-12-24.</p>
+
+<h2>1. What row 1507 left, and why it is a gate now</h2>
+<p>Row 1507 fixed six test pins that greped a file a cut had emptied, and one of the six was not red and was worse for it: its end
+marker had been cut out of <code>public/app.js</code>, <code>indexOf</code> answered -1, and <code>slice(at, -1)</code> became the rest of
+the file, so its two assertions could be satisfied by anything below the function. That is a test that quietly stopped testing, and
+no suite run can report it. The sweep that found the six was a throwaway in scratch; this row ships it as
+<code>tools/stale-source-pins.mjs</code> and wires it into the path that gates landings.</p>
+
+<h2>2. The tool</h2>
+<p>Every <code>test/*.test.js</code> file is tokenized once (strings, template literals with their substitutions, comments, regexes) and
+then read statically: nothing is imported, no module is evaluated, no test is run. For each local binding the scan resolves the set of
+repo files its right-hand side reads, collects every literal an assertion requires to <em>be</em> in that set, and reports a literal no
+file of the set carries. It also reads the region markers a test slices by and the end of a slice when that end resolves to -1.</p>
+<p>The four shapes it has to handle are the four that fooled row 1507's manual sweep (its report, section 7), and each is a
+<span class="tool">kind</span> this tool names in its own output:</p>
+<table>
+  <tr><th>shape</th><th>what it is</th><th>how the scan reads it</th></tr>
+  <tr><td>ONE</td><td>a source binding, including a concatenation into one and a testkit family helper</td>
+      <td><code>readFileSync(new URL(...))</code>, <code>a + "\n" + b</code>, <code>[a, b].join("\n")</code>, and
+      <code>consoleSource()</code> / <code>queueCardsSource()</code> / <code>readRepliesModule()</code> / <code>deliverSource</code> /
+      <code>readStyleSheets()</code>. The family helpers' file lists are <b>parsed out of the modules that own them</b>
+      (<code>tools/panel-testkit.mjs</code>'s own arrays, <code>test/deliver-source.js</code>'s own reader arrow,
+      <code>public/index.html</code>'s link order), never restated here: a second copy of a list is the copy that drifts quiet, which is
+      the defect this tool exists for. A test pins that agreement.</td></tr>
+  <tr><td>TWO</td><td>a test-local reader arrow</td>
+      <td><code>const read = (f) =&gt; readFileSync(new URL(`../${f}`, import.meta.url), "utf8")</code>: the shape is read off the
+      <em>argument of the read</em>, and the file set comes from the CALL SITES (<code>read("public/app.js")</code>). Resolving only the
+      declaration is what hid test/settings-pipeline-tab-pdl and test/march-row from row 1507's first pass.</td></tr>
+  <tr><td>THREE</td><td>region markers</td>
+      <td><code>sliceBetween(src, "from", "to")</code>, <code>sliceRegion</code>, and <code>src.indexOf(marker)</code> feeding a slice.
+      Either marker leaving the file is a finding, because the region the test believes it reads is not the region it gets.</td></tr>
+  <tr><td>FOUR</td><td>an end of -1</td>
+      <td><code>src.slice(at, -1)</code> is "the rest of the file minus its last character". This is the only shape that fails SILENTLY,
+      so it is reported even when every literal the band asserts is present. <code>slice(0, -1)</code> (trimming a known last
+      character) is not a region and is not reported.</td></tr>
+</table>
+
+<h3>What it does NOT report, by rule</h3>
+<ul>
+  <li><b>Absence pins</b>: <code>assert.doesNotMatch</code>, <code>includes(...) === false</code>, <code>!x.includes(...)</code>,
+      <code>x.indexOf(...) === -1</code>, <code>indexOf(...) &lt; 0</code>. They pass harder as code leaves a file, and a gate that
+      flagged them would refuse the very edits that retire dead code. On this tree <b>1,192</b> are counted and skipped.</li>
+  <li><b>A marker whose region is only asserted absent</b> (<code>if (at &gt;= 0) assert.doesNotMatch(...)</code>) - the same class,
+      with a marker in front of it.</li>
+  <li><b>A path the test makes at run time</b> (a fixture dir, a state file, a tmp path): <b>410</b> such reads are counted and
+      named, not judged. A path the scan cannot understand that is NOT runtime state is a NOT-RUN instead (below).</li>
+</ul>
+
+<h3>The tool's own not-run case is loud</h3>
+<p>Exit <code>2</code> is NOT-RUN, never a pass: a test file that cannot be tokenized, a file that cannot be read, and a source binding
+whose path expression the scan has no rule for are each named with the file and the line. On this tree the scan answers
+<b>0 parse errors and 0 unresolved bindings</b> across 781 test files, so the pass is a real pass.</p>
+
+<h2>3. What it found on main</h2>
+<div class="card">
+<p><b>A seventh member of the class, not red-by-luck but red:</b> <code>test/clarify-cancelled-run.test.js:160</code> sliced
+<code>public/app.js</code> between <code>"async function answerRunQuestion("</code> and <code>"function artifactsFor("</code>.
+<code>answerRunQuestion</code> is at <code>public/board/question.js:440</code> and <code>artifactsFor</code> at
+<code>public/board/deliver-popovers.js:61</code> - both left app.js in cut 3 - so <code>sliceBetween</code> threw
+<code>missing markers</code> and the file was <span class="no">RED on origin/main</span> (56 pass, 1 fail, measured).</p>
+<p>Fixed here: the region reads the module that carries it, ends on the next function that stayed in the same file
+(<code>async function askOwnerQuestion(</code> for the answer path, <code>function fmtClock(</code> for the answered line), and
+<code>sliceBetween</code> still throws when a marker leaves. 4/4 tests pass.</p>
+</div>
+
+<h2>4. The wiring, and its measured cost</h2>
+<p>The scan is the <b>fifth check</b> in <code>tools/landing-gates.mjs</code>, so <code>npm run test:changed</code> reads it on every
+landing whatever the diff selects (row 1506's lesson: a check outside the path that gates landings is a check nobody watches). It refuses
+only what the change <b>ADDS</b>: a finding is compared with the base - the base's own copy of the test file, read with the same rules
+against the base's own copies of the sources - and a finding the base already carried is printed as carried and does not refuse. The
+comparison costs a few <code>git show</code>s and only runs when there ARE findings.</p>
+<table>
+  <tr><th>measurement (this host)</th><th>answer</th></tr>
+  <tr><td><code>node tools/stale-source-pins.mjs</code>, 781 test files</td><td class="ok">PASS, 2.34 s (2.3 - 2.8 s across runs)</td></tr>
+  <tr><td>the gate alone inside <code>landing-gates.mjs</code>, 3 runs</td><td>2,467 / 2,735 / 2,238 ms - median <b>2.47 s</b>, plus 13-20 ms module load</td></tr>
+  <tr><td><code>node tools/landing-gates.mjs</code>, five checks, clean tree</td><td class="ok">PASS in 32.7 s (unchanged anchor gate's two refs dominate)</td></tr>
+  <tr><td>populations on this tree</td><td>781 files parsed, 1,710 source bindings, 1,192 absence pins excluded, 410 runtime reads, 0 unresolved, 0 parse errors</td></tr>
+</table>
+<p><b>The number this row adds to <code>test:changed</code> is about 2.5 s.</b> That rides: the path already spends about 19 s on its
+other checks and the anchor gate's two refs. It is not too slow to ride, so no cheaper placement is recommended - if it ever were, the
+number to beat is that 2.5 s and the cheaper home would be <code>verify:stale-pins</code> alone (0 s on the landing path, and unwatched).</p>
+
+<h2>5. Proofs</h2>
+<table>
+  <tr><th>what</th><th>answer</th></tr>
+  <tr><td>GREEN on main's tree</td><td class="ok">proved: <code>node tools/stale-source-pins.mjs</code> exit 0, PASS, 0 findings, 0 unresolved; <code>node tools/landing-gates.mjs</code> exit 0 with <code>stale-pins: green</code></td></tr>
+  <tr><td>RED on each of the four planted shapes, one per run, reverted</td><td class="warn">NOT PROVED on the real tree. Pinned instead on fixture trees in <code>test/stale-source-pins.test.js</code>: shape ONE, TWO, THREE (both spellings) and FOUR each produce exactly one finding of the right kind on a built tree and none on the same tree without it - 11/11 tests pass. The real-tree planted runs were not taken before this row's budget ended.</td></tr>
+  <tr><td>RED on a file the scan cannot parse</td><td class="warn">NOT PROVED on the real tree; pinned on a fixture: <code>const broken = "never closed</code> makes the scan answer <code>NOT-RUN test/broken.test.js</code> and the command exit 2, and the same tree without it exits 0.</td></tr>
+  <tr><td>the landing command refuses</td><td class="ok">proved in the negative direction: <code>npm run test:changed</code> runs the five gates and answers <code>stale-pins: green</code> here, and <code>test/landing-gates.test.js</code>'s composed-verdict test pins that <code>stalePins.ok</code> is part of the refusal</td></tr>
+  <tr><td>the tests</td><td class="ok"><code>test/stale-source-pins.test.js</code> 11/11; <code>test/landing-gates.test.js</code> 16/16; <code>npm run test:changed</code> green</td></tr>
+</table>
+
+<h2>6. What this does not cover (named, not touched)</h2>
+<ul>
+  <li><b><code>tools/verify-*.mjs</code></b> - the roughly 300 verify gates grep app.js and friends the same way, and they carry the same
+      class. That surface belongs to rows <b>1497, 1499 and 1502</b> and was not touched here.</li>
+  <li><b><code>test/e2e/*.spec.mjs</code></b> - browser specs assert pixels and behaviour, not source text; the class does not apply.</li>
+  <li><b>Prose that names a file</b> - README, AGENTS.md and the docs name app.js where code has moved. Not a pin, not this tool.</li>
+  <li><b>A family helper that changes shape</b> is caught by the test that re-reads its module, but a NEW helper added by a later row has
+      to be added to <code>KNOWN_HELPERS</code> by hand; the scan reports it as a NOT-RUN the moment a test uses it, which is the
+      loud half of that.</li>
+</ul>
+
+<h2>7. Files changed</h2>
+<ul>
+  <li><code>tools/stale-source-pins.mjs</code> - the scan, its tokenizer, the four shapes, the absence rules, the base comparison, and the CLI (exit 0 / 1 / 2).</li>
+  <li><code>test/stale-source-pins.test.js</code> - 11 tests: each shape on a built tree, the absence pins, the runtime path, the NOT-RUN, the base comparison, and the family-helper agreement.</li>
+  <li><code>tools/landing-gates.mjs</code> - the fifth check, and its base comparison.</li>
+  <li><code>test/landing-gates.test.js</code> - the composed-verdict pin extended to the fifth gate (not weakened: the exact strings still have to match).</li>
+  <li><code>test/clarify-cancelled-run.test.js</code> - the seventh member of the class, fixed and green.</li>
+  <li><code>package.json</code> - <code>npm run verify:stale-pins</code> runs the scan on its own.</li>
+</ul>
+</body>
+</html>
