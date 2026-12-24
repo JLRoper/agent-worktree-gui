@@ -35,6 +35,13 @@
 //         shape: the end marker was cut, indexOf returned -1, and the band silently grew to the whole tail. This is
 //         the only shape here that fails SILENTLY, so it is the one this gate exists for.
 //
+//   SIX   a pin on a SLICE of a source: `SRC.slice(a, b).includes("text")`. The receiver is not a plain identifier, so
+//         the scan collected nothing at all: the pin could not go red and could not be reported unbound. Its subject
+//         is the sliced expression, resolved through the same readSet a binding's right-hand side goes through, and
+//         the file it is judged against is the file that expression was read from (a reader variable's call site, a
+//         family helper, a declaration), never a path guessed from the test file's name. A base name that answers to
+//         no binding is NOT-RUN, named with the test file, the line and the subject as the test wrote it.
+//
 // ABSENCE PINS ARE NOT THIS CLASS, and are excluded by rule rather than by allow-list: `assert.doesNotMatch(...)`,
 // `assert.equal(x.includes(...), false)`, `assert.ok(!x.includes(...))` and `indexOf(...) === -1` all pass HARDER as
 // code leaves a file. A gate that flagged them would refuse the very edits that retire dead code, so they are counted
@@ -52,7 +59,7 @@
 // finding, no NOT-RUN line and no trace. That is how main went red this morning behind a gate that printed PASS: the
 // tree carried an older copy of this scan whose match-pin subject was the receiver `assert`, which answers to no
 // binding, and the pin vanished. A subject that resolves to no binding is now NOT-RUN (exit 2) naming the test file,
-// the line and the subject as the test wrote it.
+// the line and the subject as the test wrote it. A SLICE pin's base (shape six) answers to the same rule.
 //
 // A subject that names no source binding BY DESIGN is an ALLOWANCE, named and counted on every run - never a skip:
 // an expression subject (assert.match over a rendered value) that reads no repo file, a function parameter (including
@@ -393,6 +400,23 @@ function matchClose(tokens, open) {
     const t = tokens[i];
     if (t.type !== "punct") continue;
     if (t.value === tokens[open].value) depth += 1;
+    else if (t.value === want) {
+      depth -= 1;
+      if (!depth) return i;
+    }
+  }
+  return -1;
+}
+
+// The token before `close` that opens the same bracket. -1 when it never opens.
+function matchOpen(tokens, close) {
+  const pairs = { ")": "(", "]": "[", "}": "{" };
+  const want = pairs[tokens[close].value];
+  let depth = 0;
+  for (let i = close; i >= 0; i -= 1) {
+    const t = tokens[i];
+    if (t.type !== "punct") continue;
+    if (t.value === tokens[close].value) depth += 1;
     else if (t.value === want) {
       depth -= 1;
       if (!depth) return i;
@@ -1056,6 +1080,35 @@ function toRel(root, moduleDir, rel) {
 // ---------- one test file ----------
 
 const DECL = new Set(["const", "let", "var"]);
+const sameFileSet = (a, b) => a.length === b.length && a.every((f) => b.includes(f));
+
+// THE METHODS WHOSE RESULT IS STILL THE FILE'S OWN TEXT (shape six). `src.slice(a, b).includes("text")` is a pin on
+// a REGION of a source: the literal must be inside the region the test cut out. Until this rule the scan collected a
+// pin only when its receiver was a plain identifier, so every one of these was collected by neither the finding loop
+// nor the sentence that names a subject it could not bind: it could not go red, and it could not be reported NOT-RUN.
+// The receiver is resolved as the expression the slice was taken from, through the same readSet a binding's
+// right-hand side and an assert.match expression go through, never from the test file's own name.
+const SLICE_METHODS = new Set(["slice", "substring", "substr"]);
+
+// The receiver of `tokens[methodAt](...)`: `name` is the binding the expression is rooted in, `at` is where the
+// receiver begins, and `expr` is the whole sliced expression when the method is called on a slice of that name. A
+// property chain (`foo.bar.includes`) is not a binding this scan tracks, so it is still not collected.
+function receiverOf(tokens, methodAt) {
+  const end = methodAt - 2;
+  if (end < 0) return null;
+  if (isIdent(tokens[end])) {
+    if (isPunct(tokens[end - 1], ".") || isPunct(tokens[end - 1], "?.")) return null;
+    return { name: tokens[end].value, at: end, expr: null };
+  }
+  if (!isPunct(tokens[end], ")")) return null;
+  const open = matchOpen(tokens, end);
+  if (open < 2) return null;
+  const callee = tokens[open - 1];
+  if (!isIdent(callee) || !SLICE_METHODS.has(callee.value) || !isPunct(tokens[open - 2], ".")) return null;
+  const base = tokens[open - 3];
+  if (!isIdent(base) || isPunct(tokens[open - 4], ".") || isPunct(tokens[open - 4], "?.")) return null;
+  return { name: base.value, at: open - 3, expr: tokens.slice(open - 3, methodAt - 1), slice: callee.value };
+}
 
 // The literals an assertion requires, with the pin's polarity. Absence is not this class.
 function assertionNeedles(tokens) {
@@ -1063,31 +1116,39 @@ function assertionNeedles(tokens) {
   const absences = [];
   const skippedRegex = [];
   for (let i = 0; i < tokens.length; i += 1) {
-    const t = tokens[i];
-    if (!isIdent(t)) continue;
-    if (isPunct(tokens[i - 1], ".") || isPunct(tokens[i - 1], "?.")) continue;
-    const dot = tokens[i + 1];
-    if (!isPunct(dot, ".") && !isPunct(dot, "?.")) continue;
-    const method = tokens[i + 2];
+    const method = tokens[i];
     if (!isIdent(method)) continue;
-    const open = i + 3;
+    if (!isPunct(tokens[i - 1], ".") && !isPunct(tokens[i - 1], "?.")) continue;
+    const open = i + 1;
     if (!isPunct(tokens[open], "(")) continue;
+    const recv = receiverOf(tokens, i);
+    if (!recv) continue;
     const close = matchClose(tokens, open);
     if (close < 0) continue;
     const args = splitTopLevel(tokens.slice(open + 1, close), ",");
-    const call = tokens.slice(i, close + 1);
     const after = tokens.slice(close + 1, close + 4);
-    const before = tokens[i - 1];
+    const before = tokens[recv.at - 1];
+    const line = tokens[recv.at].line;
+    const sliced = Boolean(recv.expr);
 
     if (method.value === "includes" || method.value === "startsWith" || method.value === "endsWith") {
       const lit = asLiteral(args[0] || []);
       if (typeof lit !== "string" || !lit) continue;
       const negated =
         isPunct(before, "!") ||
-        /^(===|==|!==|!=)$/.test((after[0] && after[0].value) || "") && /^(false|0)$/.test((after[1] && after[1].value) || "") ||
+        (/^(===|==|!==|!=)$/.test((after[0] && after[0].value) || "") && /^(false|0)$/.test((after[1] && after[1].value) || "")) ||
         (isPunct(after[0], ",") && /^(false)$/.test((after[1] && after[1].value) || ""));
-      const entry = { name: t.value, literal: lit, line: t.line, how: `${method.value}(${JSON.stringify(lit).slice(0, 60)})` };
+      const how = sliced
+        ? `${recv.name}.${recv.slice}(...).${method.value}(${JSON.stringify(lit).slice(0, 50)})`
+        : `${method.value}(${JSON.stringify(lit).slice(0, 60)})`;
+      const entry = { name: recv.name, literal: lit, line, how, expr: recv.expr, slice: sliced };
       (negated ? absences : needles).push(entry);
+      i = close;
+      continue;
+    }
+    // A position or a count measured against a slice is a different claim from a presence pin, and this scan does
+    // not guess at it: it is left uncollected rather than judged against the whole file.
+    if (sliced) {
       i = close;
       continue;
     }
@@ -1107,7 +1168,7 @@ function assertionNeedles(tokens) {
       const cmpOp = operator ? cmp[0].value : "==";
       const rest = operator ? tokens.slice(close + 2, close + 4) : tokens.slice(close + 2, close + 5);
       const cmpVal = rest[0] && rest[0].type === "punct" && rest[0].value === "-" ? `-${rest[1] ? rest[1].value : ""}` : (rest[0] ? rest[0].value : "");
-      const entry = { name: t.value, literal: lit, line: t.line, how: `${method.value}(${JSON.stringify(lit).slice(0, 60)}) ${cmpOp} ${cmpVal}`.trim() };
+      const entry = { name: recv.name, literal: lit, line, how: `${method.value}(${JSON.stringify(lit).slice(0, 60)}) ${cmpOp} ${cmpVal}`.trim() };
       // A position compared to a bound is a REQUIREMENT when it says "is at or after 0"; compared to -1 or below 0 it
       // is the absence pin. An indexOf with no comparison is a marker for a slice, handled by the region rules.
       if (/^(>==|>=)$/.test(cmpOp) && cmpVal === "0") needles.push(entry);
@@ -1126,8 +1187,8 @@ function assertionNeedles(tokens) {
       // receiver for both named every assert.match pin `assert`, which is no binding, so the pin was skipped in
       // silence - and a real member of this class is red on main behind exactly that: test/skills-search-chord
       // asserts a page assignment that a later cut moved to public/settings-display.js (row 1516's steer).
-      const assertReceiver = isIdent(t, "assert");
-      const subject = assertReceiver && args[0] && args[0].length === 1 && isIdent(args[0][0]) ? args[0][0].value : t.value;
+      const assertReceiver = recv.name === "assert";
+      const subject = assertReceiver && args[0] && args[0].length === 1 && isIdent(args[0][0]) ? args[0][0].value : recv.name;
       // AN EXPRESSION SUBJECT IS NOT A NAME (row 1523). `assert.match(SRC.slice(a, b), /x/)` names no binding - its
       // subject is a value DERIVED from one - so the pin carries the argument and the pin loop resolves it through
       // readSet, which knows the derived shapes. Without this the subject read as the receiver `assert`, which answers
@@ -1135,18 +1196,18 @@ function assertionNeedles(tokens) {
       const expr = assertReceiver && args[0] && args[0].length && !(args[0].length === 1 && isIdent(args[0][0])) ? args[0] : null;
       const lit = asLiteral(args[1] || []);
       if (typeof lit === "string" && lit) {
-        needles.push({ name: subject, literal: lit, line: t.line, expr, how: `match(${JSON.stringify(lit).slice(0, 60)})` });
+        needles.push({ name: subject, literal: lit, line, expr, how: `match(${JSON.stringify(lit).slice(0, 60)})` });
       } else {
         const re = (args[1] || []).find((x) => x.type === "regex");
         const plain = re ? regexToLiteral(re.value) : null;
-        if (plain) needles.push({ name: subject, literal: plain, line: t.line, expr, how: `match(/${re.value.slice(0, 40)}/) as text` });
-        else if (re) skippedRegex.push({ line: t.line, name: subject, pattern: re.value.slice(0, 60) });
+        if (plain) needles.push({ name: subject, literal: plain, line, expr, how: `match(/${re.value.slice(0, 40)}/) as text` });
+        else if (re) skippedRegex.push({ line, name: subject, pattern: re.value.slice(0, 60) });
       }
       i = close;
       continue;
     }
     if (method.value === "doesNotMatch") {
-      absences.push({ name: t.value, literal: "", line: t.line, how: "doesNotMatch" });
+      absences.push({ name: recv.name, literal: "", line, how: "doesNotMatch" });
       i = close;
       continue;
     }
@@ -1157,7 +1218,7 @@ function assertionNeedles(tokens) {
       if (typeof lit !== "string" || !lit) continue;
       const tail = tokens.slice(close + 1, close + 10).map((x) => x.value).join(" ");
       if (/length\s*-\s*1\s*(>=|>)\s*[1-9]/.test(tail) || /length\s*-\s*1\s*,\s*[1-9]/.test(tail)) {
-        needles.push({ name: t.value, literal: lit, line: t.line, how: `split(${JSON.stringify(lit).slice(0, 40)}).length` });
+        needles.push({ name: recv.name, literal: lit, line, how: `split(${JSON.stringify(lit).slice(0, 40)}).length` });
       }
       continue;
     }
@@ -1242,28 +1303,36 @@ export function analyzeTestFile({ relPath, text, ctx }) {
     if (!isIdent(list[at + 1]) || !isPunct(list[at + 2], "=")) continue;
     const name = list[at + 1].value;
     const rhs = statementSlice(list, at + 3);
+    // A declaration that AWAITS a reader reads the file all the same: `const html = await read("index.html")` is the
+    // spelling four real tests use, and without this the name was a declaration that reads no repo file, so a pin on
+    // a slice of it was never judged (row 1531's acceptance set: test/turn-question-module.test.js).
+    const readRhs = isIdent(rhs[0], "await") ? rhs.slice(1) : rhs;
     decls.push({ name, rhs, line: list[at + 1].line, at });
-    // A later declaration of the same name shadows the earlier one: the name is not one source, so it is dropped
-    // (row 1507's third false-positive shape: a variable reused for rendered output inside a test body).
-    if (bindings.has(name)) bindings.set(name, { ambiguous: true });
-    else {
-      const arrow = arrowOf(rhs);
-      let shape = null;
-      if (arrow) {
-        const read = firstReadCall(arrow.body);
-        if (read && read.args.length) shape = readerShapeFrom(read.args[0], arrow.params, fileCtx);
-      }
-      const reads = shape || !rhs.length ? { none: true } : readSet(rhs, { ...fileCtx, bindings });
-      if (shape) bindings.set(name, { reader: shape, files: null, line: list[at + 1].line });
-      else if (reads.files) bindings.set(name, { files: reads.files, line: list[at + 1].line });
-      else if (reads.unresolved) {
-        bindings.set(name, { unresolved: reads.unresolved, line: list[at + 1].line });
-        unresolved.push({ name, line: list[at + 1].line, why: reads.unresolved, rhs: rhs.map((t) => t.value).join(" ").slice(0, 120) });
-      } else if (reads.runtime) {
-        bindings.set(name, { runtime: reads.runtime, line: list[at + 1].line });
-        runtime.push({ name, line: list[at + 1].line, why: reads.runtime });
-      } else bindings.set(name, { none: true, line: list[at + 1].line });
+    const arrow = arrowOf(readRhs);
+    let shape = null;
+    if (arrow) {
+      const read = firstReadCall(arrow.body);
+      if (read && read.args.length) shape = readerShapeFrom(read.args[0], arrow.params, fileCtx);
     }
+    const reads = shape || !readRhs.length ? { none: true } : readSet(readRhs, { ...fileCtx, bindings });
+    const prev = bindings.get(name);
+    // A name declared twice is not one source, so it is dropped - unless EVERY declaration resolves to the same
+    // non-empty file set. Two `await read("index.html")` in two tests name the same file, and judging either is
+    // right; a name reused for rendered output resolves to no file or a different one and stays an allowance.
+    if (shape) {
+      if (prev) bindings.set(name, { ambiguous: true });
+      else bindings.set(name, { reader: shape, files: null, line: list[at + 1].line });
+    } else if (prev) {
+      const agrees = !prev.ambiguous && prev.files && prev.files.length && reads.files && reads.files.length && sameFileSet(prev.files, reads.files);
+      if (!agrees) bindings.set(name, { ambiguous: true });
+    } else if (reads.files) bindings.set(name, { files: reads.files, line: list[at + 1].line });
+    else if (reads.unresolved) {
+      bindings.set(name, { unresolved: reads.unresolved, line: list[at + 1].line });
+      unresolved.push({ name, line: list[at + 1].line, why: reads.unresolved, rhs: rhs.map((t) => t.value).join(" ").slice(0, 120) });
+    } else if (reads.runtime) {
+      bindings.set(name, { runtime: reads.runtime, line: list[at + 1].line });
+      runtime.push({ name, line: list[at + 1].line, why: reads.runtime });
+    } else bindings.set(name, { none: true, line: list[at + 1].line });
   }
 
   // A second pass: reader arrows' CALL SITES decide the files, and a derived declaration inherits its family's.
@@ -1419,6 +1488,24 @@ export function analyzeTestFile({ relPath, text, ctx }) {
       } else if (got.unresolved) {
         unbound.push({ name, subject: subjectText, line: needle.line, literal: needle.literal, how: needle.how, why: got.unresolved });
         continue;
+      } else if (needle.slice && !got.runtime) {
+        // A SLICE PIN'S SUBJECT NAMES NOTHING (shape six). A name that answers to no binding is NOT-RUN, never a
+        // silent skip; a name that answers to one of the allowance classes is that named allowance, so the count
+        // line keeps saying how many pins this scan did not judge and why.
+        const verdict = subjectAllowance(needle.name);
+        if (verdict) {
+          allow(needle, needle.line, verdict);
+          continue;
+        }
+        unbound.push({
+          name: needle.name,
+          subject: subjectText,
+          line: needle.line,
+          literal: needle.literal,
+          how: needle.how,
+          why: `${needle.name} names no binding in this test file: the slice was taken from a name no declaration, reader arrow, family helper or parameter answers to`,
+        });
+        continue;
       } else {
         allow(needle, needle.line, {
           kind: got.runtime ? "an expression subject that reads a run-time path" : "an expression subject that reads no repo file",
@@ -1571,7 +1658,7 @@ export function analyzeTestFile({ relPath, text, ctx }) {
     }
   }
 
-  return { findings, absences: absences.length, skippedRegex, unresolved, runtime, unbound, allowances, bindings: family.size, constStrings, familyNames: [...family.keys()] };
+  return { findings, absences: absences.length, subjects: needles.length + absences.length, skippedRegex, unresolved, runtime, unbound, allowances, bindings: family.size, constStrings, familyNames: [...family.keys()] };
 }
 
 // A name is a VALUE here unless it is an object literal's key (`{ order: 2 }`) - row 1507's third false-positive
@@ -1895,7 +1982,7 @@ export function scan({ root = ROOT, readText = null, only = null, now = () => 0 
   const runtime = [];
   const unbound = [];
   const allowances = [];
-  const stats = { files: 0, parsed: 0, bindings: 0, absences: 0, skippedRegex: 0, runtime: 0, literals: 0, subjectsAllowed: 0 };
+  const stats = { files: 0, parsed: 0, bindings: 0, absences: 0, subjects: 0, skippedRegex: 0, runtime: 0, literals: 0, subjectsAllowed: 0 };
   for (const relPath of files) {
     stats.files += 1;
     let text;
@@ -1913,6 +2000,7 @@ export function scan({ root = ROOT, readText = null, only = null, now = () => 0 
     stats.parsed += 1;
     stats.bindings += got.bindings;
     stats.absences += got.absences;
+    stats.subjects += got.subjects;
     stats.skippedRegex += got.skippedRegex.length;
     stats.literals += got.findings.length + got.absences;
     findings.push(...got.findings);
@@ -2051,7 +2139,7 @@ function main(argv) {
     const say = (line) => {
       if (!quiet) console.log(line);
     };
-    say(`stale-source-pins - ${out.stats.parsed}/${out.stats.files} test file(s) parsed, ${out.stats.bindings} source binding(s), ${out.stats.absences} absence pin(s) excluded, ${out.stats.subjectsAllowed} subject(s) allowed${base ? `, ${carried.length} carried from ${base}` : ""}, ${out.seconds.toFixed(2)}s`);
+    say(`stale-source-pins - ${out.stats.parsed}/${out.stats.files} test file(s) parsed, ${out.stats.bindings} source binding(s), ${out.stats.subjects} pin subject(s) collected, ${out.stats.absences} absence pin(s) excluded, ${out.stats.subjectsAllowed} subject(s) allowed${base ? `, ${carried.length} carried from ${base}` : ""}, ${out.seconds.toFixed(2)}s`);
     // THE COUNT LINE PRINTS ON EVERY RUN, and it prints even under --quiet. A subject the scan cannot bind is a pin
     // nobody judged, and a class that speaks only when it is non-empty is how a silent drop stays invisible (row 1523).
     console.log(
