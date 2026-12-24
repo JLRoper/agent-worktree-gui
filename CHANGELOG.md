@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.147 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.148 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1402 releases from v0.1.0 (2026-10-20) to v3.43.147 (2026-12-24), 3949 commits listed between the tags. The landing's own version bump
+1403 releases from v0.1.0 (2026-10-20) to v3.43.148 (2026-12-24), 3954 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.148 — 2026-12-24 · 5 commits
+
+[`dd378d7`](https://github.com/JLRoper/agent-worktree-gui/commit/dd378d7b7cc0a837e1005172bd3d1f2b0c9f4018) · [compare v3.43.147...v3.43.148](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.147...v3.43.148)
+
+### Changed
+
+- refactor(board): the stream's frame reader moves to public/board/stream-frames.js (cut 15, row 1361) ([`02ab098`](https://github.com/JLRoper/agent-worktree-gui/commit/02ab098a4622fba61d34df32e02650fe70e3787d))
+- refactor(board): the console pin sweep moves to public/board/console-pins.js (cut 16, row 1361) ([`2a3a5fe`](https://github.com/JLRoper/agent-worktree-gui/commit/2a3a5fe2422b98f27b11a6be8c464ef4298f22ed))
+
+### Docs & tests
+
+- docs(report): name the release the landing carries, after main took two numbers while this PR waited (row 1509) ([`9a664fe`](https://github.com/JLRoper/agent-worktree-gui/commit/9a664fe0061fb6dbd2f52139bedd42e76c9e0c68))
+- docs: render the changelog - 1402 releases ([`fd90ca5`](https://github.com/JLRoper/agent-worktree-gui/commit/fd90ca52093457d26629bbfb1250e0cead2421af))
+- docs(report): the two last pure moves, their four hashes and the phase 1 closing number (row 1361) ([`cc13d84`](https://github.com/JLRoper/agent-worktree-gui/commit/cc13d849c92f279dc3eeafc2efb484801834d285))
 
 ## v3.43.147 — 2026-12-24 · 3 commits
 
