@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A project pass read a row the due clock had just claimed, inside the same second</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>One row, two readers, one second: a project pass read rows the due clock had already claimed</h1>
+<p class="sub">KEY-741984. The overlap measured by pair and second on the live fleet's own rows, and the one guard that removes it.</p>
+<p class="frozen">Frozen at version <strong>3.43.163</strong>, commit <code>130485db</code>, plus this change. The base arm is that commit's own <code>lib/scheduler-passes.js</code>, extracted with <code>git archive HEAD</code> and re-run, never a paraphrase of it. The row set replayed is the live panel's own <code>/api/state</code> read at <code>2026-12-24T18:53:27Z</code> from a panel running 3.43.157. A later main is a new report.</p>
+
+<h2>1. What was found, in one paragraph</h2>
+<p>Two readers read rows. The due clock (<code>enqueueDue</code>, <code>lib/scheduler-lifecycle.js:749</code>) walks the tick's due rows, claims each one by writing <code>lastFast</code> (<code>lib/scheduler-lifecycle.js:794</code>) and dispatches a fast read. A project pass (<code>fullPassProject</code>, <code>lib/scheduler-passes.js:445</code>) walks its whole row block at full depth. Only the due clock read the claim: a pass that reached a row the tick had claimed in that same second read it a second time, at another depth, for the same answer. That is a duplicate git read, and on this host a read's cost <em>is</em> the processes it starts, so the duplicate is the whole unit of waste. The fix is one consultation of the claim the pair already had: the pass asks <code>claimedThisSecond</code> before each row it is about to read, and leaves a row claimed inside the last second to the read already on its way.</p>
+
+<h2>2. The reproduction, by pair and second, before the change</h2>
+<h3>2.1 The window and the driver</h3>
+<ul>
+  <li><strong>The rows are the live fleet's own.</strong> <code>/api/state</code> at <code>2026-12-24T18:53:27Z</code>: 134 projects, 657 rows, of which 367 sit in the 18 recent-tier projects the tick reads. Their cadences, from <code>intervalFor</code> over the row's own live / dirty / stale flags: <span class="mono">30s = 3 rows, 90s = 177, 180s = 187</span>.</li>
+  <li><strong>The claims are the live panel's own.</strong> <code>readRow</code> writes <code>nextReadAt = claim + pollSeconds*1000</code> (<code>lib/scheduler-lifecycle.js:1120-1121</code>), so each pair's claim is that row's own <code>nextReadAt</code> minus its cadence. No claim was invented and no phase was chosen by hand.</li>
+  <li><strong>The scheduler is the real one.</strong> Real <code>Scheduler</code>, real <code>Store</code>, real <code>ScanQueue</code>, real scan gate, ticks one per second in real time. The pool is the fake: it admits through the real queue, records every dispatch with its depth (<code>fast</code> for the due clock, <code>full</code> for a pass) and its instant, and answers each read after 320 ms, which is roughly what a row's <code>status</code> plus <code>log -1</code> cost on this host. Git is not run; <code>reconcile</code>, the turnover prune and check, and the manual cleanup are stubbed, and none of them reads a row.</li>
+  <li><strong>Two windows, both real shapes.</strong> <em>steady</em>: the freshness floor has come due for the recent projects (900 s) while the rows keep the panel's own read phases, which is the ordinary state every fifteen minutes. <em>all-due</em>: every row is overdue at the window's first second, which is what a resume or a long pause leaves behind.</li>
+  <li><strong>One overlap event</strong> = one (project,row) pair with a pass read and a due-clock read inside the same second.</li>
+</ul>
+
+<h3>2.2 What was measured, and the number that was not reproduced</h3>
+<div class="cards">
+  <div class="card"><div class="k">steady, 20 s, base</div><div class="v loss">2</div><div class="d">overlap events, 367 full reads</div></div>
+  <div class="card"><div class="k">all-due, 20 s, base</div><div class="v loss">12</div><div class="d">overlap events, 367 full reads</div></div>
+  <div class="card"><div class="k">steady, 20 s, with the guard</div><div class="v win">0</div><div class="d">363 full reads, 4 held</div></div>
+  <div class="card"><div class="k">all-due, 20 s, with the guard</div><div class="v win">0</div><div class="d">342 full reads, 25 held</div></div>
+</div>
+<p><strong>27 in 20 s was not reproduced, and these are the numbers instead.</strong> Three runs per arm gave identical counts (2, 2, 2 and 12, 12, 12), so this is not a noisy reading. The reason the count is what it is: in the steady window the due clock offered 31 reads in 20 s, and in the all-due window 196, so a coincidence can never exceed the clock's own offers, and each one needs the pass to be at that exact row in that exact second. The defect is not proportional to the fleet's size; it is a coincidence rate, and it is the pass failing to consult a claim it can see.</p>
+
+<h3>2.3 The overlapping pairs, pasted from the base runs</h3>
+<p>steady window, both events, verbatim:</p>
+<pre>second +5s  ai-pipeline-gui   .worktrees/buildDataPdl-cf0c90                          clock=1 pass=1
+second +7s  Menu              .worktrees/menuIgnoreKiloWorkingPlansSoTheyStop-808cf2    clock=1 pass=1</pre>
+<p>all-due window, all twelve, verbatim:</p>
+<pre>second +0s  agent-worktree-gui  agent-worktree-gui                                   clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261201_0429_integrationAgent             clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261201_0526_fanoutDrive                  clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261209_0952_ASSISTANT-1_spawnBriefLandingGuard  clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261210_2105_KEY-741984_clarifyQueue       clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261216_0424_ASSISTANT-3_testChangedSOwnParallelismFlakeSource  clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261217_2110_KEY-741984_reattachLiveness   clock=1 pass=1
+second +0s  agent-worktree-gui  .worktrees/20261220_0629_KEY-741984_forcedExitClass3    clock=1 pass=1
+second +0s  python-ruleset      python-ruleset                                        clock=1 pass=1
+second +0s  python-ruleset      .worktrees/branchCleanupPython-ec2a93                  clock=1 pass=1
+second +0s  python-ruleset      .worktrees/pythonRulesetRefs-2f9dad                    clock=1 pass=1
+second +0s  python-ruleset      .worktrees/turnoverLedgerA-50be91                      clock=1 pass=1</pre>
+<p>Every one of them is the same shape: one row, one second, one read from each reader. In the all-due window they all land in the first second because that is when both readers are busiest, and the pass's whole block is dispatched inside it.</p>
+
+<h2>3. The claim, read from the current code rather than from the report</h2>
+<p>Row 1533 changed how the claim is <em>read</em>, so the current <code>enqueueDue</code> was read first (<code>lib/scheduler-lifecycle.js:757-796</code>). What it says, and what this change leans on:</p>
+<ul>
+  <li><strong><code>lastFast</code> is the only claim.</strong> The dispatch writes it in the same breath as the queue request (<code>:794</code>), after every reason to skip has been checked. There is no second book, and this change adds none.</li>
+  <li><strong>A park is a hold on that claim, not a second clock</strong> (<code>:767-784</code>): while it is ahead it holds the pair, and when it lapses it releases only a claim nothing paid, which is the same reading this guard needs. A pair the due clock <em>refused</em> at the gate is parked and claimed; a pair the queue had no room for is not claimed at all, so the pass still owns it.</li>
+  <li><strong>Claims are also written forward</strong> by <code>dueAfter</code> (<code>lib/scheduler-lifecycle.js:728-745</code>) and <code>spreadDeferredRows</code> (<code>lib/scheduler-passes.js:588</code>). Those are stagger positions, not dispatches, which is why the guard ignores a claim that is in the future.</li>
+</ul>
+<p>What the pass did was simpler: it never asked. Its row block (<code>lib/scheduler-passes.js:445-470</code>) called <code>scanOne</code> for every row in turn and stamped <code>lastFast</code> afterwards, so a pass and a tick could read one row in one second and neither knew.</p>
+
+<h2>4. The guard</h2>
+<pre>lib/scheduler-passes.js, claimedThisSecond (123-127):
+  claimedThisSecond(projectName, rowPath, now = Date.now()) {
+    const claim = this.lastFast.get(`${projectName}::${rowPath}`);
+    if (!Number.isFinite(claim) || claim &gt; now) return false;
+    return now - claim &lt; PASS_CLAIM_SECOND_MS;
+  }
+
+lib/scheduler-passes.js, the pass's row block (448-458):
+  await this.passBudget().take();
+  if (this.claimedThisSecond(project.name, r.path)) {
+    this.stats.passHeld = (this.stats.passHeld || 0) + 1;
+    return;
+  }
+  try {</pre>
+<ul>
+  <li><strong>One second, because that is the unit the two readers collide in.</strong> The tick claims a pair and dispatches it at the same instant, and a row read takes hundreds of milliseconds: a pass that reaches the row inside that second has nothing of its own to add.</li>
+  <li><strong>It is not a skip for a row that is merely recent.</strong> A claim five seconds old is a settled read, and the pass reads the row as it always did; a claim a minute old (claimed and then refused at the gate, the boot's branchless trees) is exactly the row a pass owes a read.</li>
+  <li><strong>A claim in the future holds nothing.</strong> <code>dueAfter</code> and <code>spreadDeferredRows</code> both stagger claims forward, and a stagger is not a dispatch.</li>
+  <li><strong>What is lost, stated.</strong> A held row does not get this pass's full-depth read; it was read at fast depth in that second, and a fast read whose commit count moved escalates to a full read on its own (<code>lib/scheduler-lifecycle.js:823</code>). The next pass reads it in full.</li>
+  <li><strong>It is one guard, not one per reader.</strong> The reader's own <code>Refresh now</code> pass keeps its behaviour: it is the page asking, and it already skips a tree the pool is busy with.</li>
+</ul>
+
+<h2>5. The after state</h2>
+<table>
+  <tr><th>20 s window, live fleet state at 18:53:27Z, 367 recent rows</th><th>base <code>130485db</code></th><th>with the guard</th></tr>
+  <tr><td>steady: overlap events</td><td class="loss">2</td><td class="win">0</td></tr>
+  <tr><td>steady: reads (fast / full)</td><td>398 (31 / 367)</td><td>394 (31 / 363)</td></tr>
+  <tr><td>steady: rows the pass held</td><td>0</td><td>4, every one of them read by the due clock</td></tr>
+  <tr><td>all-due: overlap events</td><td class="loss">12</td><td class="win">0</td></tr>
+  <tr><td>all-due: reads (fast / full)</td><td>563 (196 / 367)</td><td>538 (196 / 342)</td></tr>
+  <tr><td>all-due: rows the pass held</td><td>0</td><td>25, every one of them read by the due clock</td></tr>
+  <tr><td>rows left unread by both readers, either window</td><td>0 of 367</td><td class="win">0 of 367</td></tr>
+</table>
+<p>The third line of each pair is the one that matters for the guard's other direction: every row the pass held is a row that appears in the due clock's own reads, so the guard moved a duplicate, it did not create a hole. The last line is the same fact measured the other way: no row of the fleet goes unread in either arm.</p>
+
+<h2>6. Both directions, as tests</h2>
+<p><code>test/scan-pass-overlap.test.js</code> drives the real <code>Scheduler</code>, <code>Store</code>, <code>ScanQueue</code> and scan gate over one project whose three live rows are all genuinely due and whose pass is due on the same tick, one simulated second per tick with <code>Date.now</code> frozen inside the tick. The pool records each dispatch with its depth, so a pass read and a due-clock read are told apart by the reader, not by a guess.</p>
+<table>
+  <tr><th>case</th><th>at base <code>130485db</code></th><th>with the guard</th></tr>
+  <tr>
+    <td><code>a project pass reads no row the due clock read inside the same second</code></td>
+    <td><span class="loss">fails, by name</span>: <span class="mono">a (project,row) pair was read by a pass and by the due clock inside the same second: t0 at +1s (due clock 1, pass 1); t1 at +1s (due clock 1, pass 1); t2 at +1s (due clock 1, pass 1)</span></td>
+    <td><span class="win">passes</span>: 3 due-clock reads, 0 pass reads, 0 pairs read twice in one second</td>
+  </tr>
+  <tr>
+    <td><code>a quiet window: the pass still reads every row it should, so the guard did not starve it</code></td>
+    <td>passes</td>
+    <td><span class="win">passes</span>: claims five seconds old put nothing on the due clock and the pass reads all three rows; and when the queue has no room for the project so the due clock claims nothing at all, the pass reads all three again</td>
+  </tr>
+</table>
+<p>The red run is the base tree extracted with <code>git archive HEAD</code> and the same test file re-run in it: 1 passed, 1 failed, the failed one named above. The second case is green in both arms on purpose: it is the guard that the skip did not become a mute.</p>
+
+<h2>7. What was kept working, named</h2>
+<ul>
+  <li><strong><code>test/scan-queue.test.js</code>'s quiet all-recent window</strong> counted full-depth reads per project and expected the pass to read every row. With the guard, a row the tick read in that same second is read <em>by the tick</em>, so the case now counts a row read by either reader and still fails if a row is read by neither. That is a narrower claim than the one it replaced, and it is the true one: the board's rule is that every row is read, not that the pass personally reads it.</li>
+  <li><strong>The curated 27-row window</strong> (<code>a project pass reads its row block once per interval</code>) is unchanged and green: those passes run with no claims at all, so nothing is held.</li>
+  <li><strong>The due clock, the park and the queue are untouched.</strong> <code>lib/scheduler-lifecycle.js</code> and <code>lib/scan-queue.js</code> carry no edit; the neighbours' cases (defer backoff, boot retry, yield gate, scheduler yield, the queue's own rules) are green.</li>
+</ul>
+
+<h2>8. Gates run</h2>
+<table>
+  <tr><th>gate</th><th>command</th><th>answer</th></tr>
+  <tr><td>the project's fast gate</td><td><code>npm run test:changed</code></td><td class="win">5 files, 28 tests, 0 failed, exit 0</td></tr>
+  <tr><td>the row's verify surface</td><td><code>npm run verify:row-chips</code></td><td class="win">178 checks, 0 failed</td></tr>
+  <tr><td>this row's own file</td><td><code>node --test test/scan-pass-overlap.test.js</code></td><td class="win">2 tests, 0 failed (red arm at the base tree: 1 passed, 1 failed by name)</td></tr>
+  <tr><td>the lane's neighbours</td><td><code>node --test</code> over scan-queue, scan-defer-backoff, scan-defer-retry, scheduler-yield, scan-yield, scan-pass-overlap</td><td class="win">35 tests, 0 failed</td></tr>
+  <tr><td>the docs shape scan</td><td><code>npm run docs:shapes:check</code></td><td class="win">0 new hits</td></tr>
+</table>
+<footer>
+Measured and written on the turnover tree of KEY-741984, 2026-12-24. The replay harness is a scratch script (it writes no file into this tree): the numbers above are its own output, frozen here, and the two tests are the committed copy of the same window.
+</footer>
+</main>
+</body>
+</html>
