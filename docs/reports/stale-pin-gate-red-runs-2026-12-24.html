@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Watching the fifth landing check fail on the real tree (row 1516)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#12141a; color:#d8dee9; font:15px/1.6 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1180px; }
+  h1 { font-size:26px; margin:0 0 6px; color:#fff; }
+  h2 { font-size:19px; margin:34px 0 10px; color:#8fc7ff; border-bottom:1px solid #26303d; padding-bottom:5px; }
+  h3 { font-size:15px; margin:20px 0 6px; color:#c8d3e0; }
+  p, li { margin:6px 0; }
+  code { font-family:Consolas,"Cascadia Mono",monospace; font-size:13px; color:#a9d5b8; background:#0d1117; padding:1px 4px; border-radius:3px; }
+  pre { font-family:Consolas,"Cascadia Mono",monospace; font-size:12.5px; line-height:1.5; color:#cfe3d6; background:#0d1117; border:1px solid #26303d; border-radius:6px; padding:12px 14px; overflow-x:auto; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid #26303d; }
+  th { color:#9fb0c4; font-weight:600; background:#171b24; }
+  .ok { color:#86d99a; } .no { color:#ff8f8f; } .warn { color:#ffcc66; } .dim { color:#8b97a6; }
+  .card { background:#171b24; border:1px solid #26303d; border-radius:8px; padding:14px 18px; margin:14px 0; }
+  ul { margin:6px 0 6px 20px; }
+</style>
+</head>
+<body>
+<h1>Watching the fifth landing check fail on the real tree</h1>
+<p class="dim">Row 1516. This page is frozen at the tree this row fixed: branch
+<code>20261224_0412_KEY-741984_stalePinRedRuns</code> at package v3.43.146 (base <code>1879205a</code>), before the landing&#39;s
+bump to v3.43.149. Main moved to <code>f4712ba6</code> (v3.43.148) while the page was written; no code of the scan changed
+after these measurements. A later main is a new report, never an edit to this one. Every command, number and exit code
+below was run on this host on 2026-12-24, on that tree, with <code>node tools/stale-source-pins.mjs</code>.</p>
+
+<h2>1. What row 1508 declared it had not done</h2>
+<p>Row 1508 shipped the stale-source-pin scan as the fifth landing check and said in its own PR body that its five failure
+modes were proved on <b>fixture trees inside its test</b> and never on a real tree. This board had already met four gates
+that looked like they worked and did not, so the scan was watched failing here: six plants on this tree, one per run, each
+reverted in the same run and proved reverted (<code>git status --porcelain</code> empty) before the next.</p>
+<p>The five the row named are below, plus a sixth: the steer that arrived mid-run reported a <b>real member</b> of the class
+that the scan was passing, and its shape - <code>assert.match</code> - turned out not to be parsed at all. Sections 3 and 4
+are that story.</p>
+
+<h2>2. The clean tree, before and after the fix</h2>
+<p>The scan at the base commit, with no plant in the tree (the first run of this row, before any edit):</p>
+<pre>stale-source-pins - 781/781 test file(s) parsed, 1712 source binding(s), 1192 absence pin(s) excluded, 2.06s
+
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads
+EXIT=0</pre>
+<p>That PASS was false. A real pin of the scan&#39;s own class was red on the same tree -
+<code>test/skills-search-chord.test.js:80</code> - and the scan never mentioned it. After the fix in section 4, the same
+command on the same clean tree:</p>
+<pre>stale-source-pins - 781/781 test file(s) parsed, 1340 source binding(s), 1192 absence pin(s) excluded, 1.87s
+test/skills-search-chord.test.js:80  literal  app
+    requires &quot;window.__openSkillsSearch = focusSkillsSearch;&quot; - no file of public/app.js, public/settings-window.js carries it
+    it lives in public/settings-display.js
+    shape: match(/window\.__openSkillsSearch = focusSkills/) as text
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+EXIT=1</pre>
+<p>The landing gate reads that finding as main&#39;s debt, not this change&#39;s, and stays green:</p>
+<pre>stale-pins: green - 0 pin(s) this change adds, 1 carried from origin/main (781/781 test file(s), 1340 source binding(s), 1192 absence pin(s) excluded, 2.11s)
+landing gates: PASS - all five checks ran on this tree ...
+EXIT=0</pre>
+
+<h2>3. The five plants, one per run, each reverted</h2>
+<p>Every plant was appended to the real test file <code>test/active-button-toggle.test.js</code> (or, for 5b, written as a new
+<code>test/*.test.js</code>), then the scan was run, then <code>git checkout --</code> (and <code>rm</code> for 5b), then
+<code>git status --porcelain</code> was read, then the same command was run again. The scoped form
+<code>--only test/active-button-toggle.test.js</code> is used for 1 to 4 and 6 so the plant&#39;s line is the only variable;
+plant 5&#39;s parse error is a whole-tree answer and is quoted whole.</p>
+
+<h3>Plant 1 - a pin naming code the main script no longer carries (row 1507&#39;s shape)</h3>
+<p>Planted: <code>const plantOneApp = read(&quot;public/app.js&quot;);</code> and
+<code>assert.ok(plantOneApp.includes(&quot;function renderStalePinPlant(&quot;))</code>, a name in no file.</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 9 source binding(s), 1 absence pin(s) excluded, 0.08s
+test/active-button-toggle.test.js:172  literal  plantOneApp
+    requires &quot;function renderStalePinPlant(&quot; - no file of public/app.js carries it
+    shape: includes(&quot;function renderStalePinPlant(&quot;)
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+EXIT=1</pre>
+<p>The test is red as well, which is the ordinary half of the class: <code>node --test test/active-button-toggle.test.js</code>
+answered <code>tests 9, pass 8, fail 1</code>, exit 1.</p>
+<p>Plant removed - <code>git status --porcelain</code> printed <code>[]</code>, and the same command:</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 1 absence pin(s) excluded, 0.02s
+
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads
+EXIT=0</pre>
+
+<h3>Plant 2 - a region whose end marker is gone, so the slice becomes the rest of the file (the silent one)</h3>
+<p>Planted: <code>const plantTwoAt = plantTwoApp.indexOf(&quot;function paintHotButton()&quot;);</code>,
+<code>const plantTwoEnd = plantTwoApp.indexOf(&quot;// ---- a marker this cut removed ----&quot;);</code>,
+<code>const plantTwoBand = plantTwoApp.slice(plantTwoAt, plantTwoEnd);</code> and an assertion on a literal the tail does carry.</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 10 source binding(s), 1 absence pin(s) excluded, 0.08s
+test/active-button-toggle.test.js:171  marker  plantTwoEnd
+    requires &quot;// ---- a marker this cut removed ----&quot; - no file of public/app.js carries it
+    shape: plantTwoApp.indexOf(...) feeds a slice
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+EXIT=1</pre>
+<p><b>And the suite is green.</b> <code>node --test test/active-button-toggle.test.js</code> answered
+<code>tests 9, pass 9, fail 0</code>, exit 0: the band became the rest of the file and the assertion was satisfied by the tail.
+This is the shape that was not red and was the worst, and the scan is the only reader that sees it.</p>
+<p>Plant removed - <code>git status --porcelain</code> printed <code>[]</code>:</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 1 absence pin(s) excluded, 0.05s
+
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads
+EXIT=0</pre>
+
+<h3>Plant 3 - a source binding whose concatenation the resolver has to follow</h3>
+<p>Planted: <code>const plantThreeBoth = plantThreeApp + &quot;\n&quot; + plantThreeQuestion;</code> over
+<code>public/app.js</code> and <code>public/board/question.js</code>, with a literal neither half carries. The receipt is the
+file set: both files are named, so the union was resolved rather than one half.</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 11 source binding(s), 1 absence pin(s) excluded, 0.07s
+test/active-button-toggle.test.js:174  literal  plantThreeBoth
+    requires &quot;function openStalePinPlant(&quot; - no file of public/app.js, public/board/question.js carries it
+    shape: includes(&quot;function openStalePinPlant(&quot;)
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+EXIT=1</pre>
+<p>Plant removed - <code>git status --porcelain</code> printed <code>[]</code>:</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 1 absence pin(s) excluded, 0.02s
+
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads
+EXIT=0</pre>
+
+<h3>Plant 4 - a call site whose reader arrow resolves to a file without the literal</h3>
+<p>Planted: <code>const plantFourRead = (f) =&gt; readFileSync(path.join(ROOT, f), &quot;utf8&quot;);</code>,
+<code>const plantFourPage = plantFourRead(&quot;public/app.js&quot;);</code>, asserting a literal that lives in
+<code>public/board/question.js</code>. The scan names the one file the call site chose, and says where the literal went.</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 10 source binding(s), 1 absence pin(s) excluded, 0.08s
+test/active-button-toggle.test.js:173  literal  plantFourPage
+    requires &quot;function questionFlightKey(turnId, requestId)&quot; - no file of public/app.js carries it
+    it lives in public/board/question.js
+    shape: includes(&quot;function questionFlightKey(turnId, requestId)&quot;)
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+EXIT=1</pre>
+<p>Plant removed - <code>git status --porcelain</code> printed <code>[]</code>:</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 1 absence pin(s) excluded, 0.02s
+
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads
+EXIT=0</pre>
+
+<h3>Plant 5 - a file the scan cannot judge: unparseable, and unresolvable</h3>
+<p>Planted 5a: <code>const plantFiveSrc = readFileSync(plantFivePick ? &quot;public/app.js&quot; : &quot;public/board/question.js&quot;, &quot;utf8&quot;);</code>
+(a path expression the scan has no rule for). Planted 5b: <code>test/zz-plant-five-unparseable.test.js</code> holding
+<code>const broken = &quot;never closed</code>. The whole-tree run:</p>
+<pre>stale-source-pins - 781/782 test file(s) parsed, 1340 source binding(s), 1192 absence pin(s) excluded, 2.09s
+test/skills-search-chord.test.js:80  literal  app
+    requires &quot;window.__openSkillsSearch = focusSkillsSearch;&quot; - no file of public/app.js, public/settings-window.js carries it
+    it lives in public/settings-display.js
+    shape: match(/window\.__openSkillsSearch = focusSkills/) as text
+NOT-RUN  test/zz-plant-five-unparseable.test.js:?  a string opened with &quot; at line 2 is not closed on its line
+NOT-RUN  test/active-button-toggle.test.js:170  plantFiveSrc: a path expression this scan has no rule for (readFileSync ( plantFivePick ? public/app.js : public/board/question.js , utf8 ))
+
+stale-source-pins: NOT-RUN - 2 pin(s) this scan could not judge. That is not a pass: fix the shape or teach this scan the rule.
+EXIT=2</pre>
+<p>Exit 2, both files named, and the tool says in words that it is not a pass. The unresolvable half alone answers the same:</p>
+<pre>stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 1 absence pin(s) excluded, 0.02s
+NOT-RUN  test/active-button-toggle.test.js:170  plantFiveSrc: a path expression this scan has no rule for (readFileSync ( plantFivePick ? public/app.js : public/board/question.js , utf8 ))
+
+stale-source-pins: NOT-RUN - 1 pin(s) this scan could not judge. That is not a pass: fix the shape or teach this scan the rule.
+EXIT=2</pre>
+<p>Plants removed (the file reverted, the new file deleted) - <code>git status --porcelain</code> printed <code>[]</code>, and the
+whole-tree run is back to the base answer with only the real finding, exit 1 (quoted in section 2).</p>
+
+<h2>4. The real member: assert.match was not parsed at all</h2>
+<p>A steer arrived mid-run: <code>test/skills-search-chord.test.js:80</code> asserts
+<code>assert.match(app, /window\.__openSkillsSearch = focusSkillsSearch;/)</code> and is RED on main, because that
+assignment now lives in <code>public/settings-display.js:603</code> (and a copy of the opener in
+<code>public/assistant.js:11813</code>), while the test&#39;s <code>app</code> binding reads only
+<code>public/app.js</code> plus <code>public/settings-window.js</code>. The scan said PASS beside it.</p>
+<p><b>The reason is the third of the three the steer named: that assertion form is not parsed at all.</b> In the
+<code>match</code> branch of <code>assertionNeedles</code> (<code>tools/stale-source-pins.mjs</code>) the needle was named
+after the CALL&#39;S RECEIVER, <code>t.value</code>. For <code>app.includes(&quot;x&quot;)</code> the receiver is the binding and
+that is right; for node:assert&#39;s <code>assert.match(SRC, /re/)</code> the receiver is <code>assert</code>, which is no source
+binding, so <code>family.get(&quot;assert&quot;)</code> was empty and the needle was skipped in silence. The subject of
+<code>assert.match</code> is its FIRST argument; a string&#39;s own <code>src.match(/re/)</code> keeps its receiver. The branch
+now reads both.</p>
+<p>The proof, on this tree, with a plant of that exact shape in <code>test/active-button-toggle.test.js</code> and the same
+planted file read by two tools:</p>
+<pre>--- the tool at the base commit (1879205a), --root this tree ---
+stale-source-pins - 1/1 test file(s) parsed, 10 source binding(s), 1 absence pin(s) excluded, 0.02s
+
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads
+OLD_EXIT=0</pre>
+<pre>--- the fixed tool, same planted file ---
+stale-source-pins - 1/1 test file(s) parsed, 9 source binding(s), 1 absence pin(s) excluded, 0.08s
+test/active-button-toggle.test.js:172  literal  plantSixApp
+    requires &quot;function renderMatchStalePlant(&quot; - no file of public/app.js carries it
+    shape: match(/function renderMatchStalePlant\(/) as text
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+NEW_EXIT=1</pre>
+<p>The plant was then removed: <code>git status --porcelain</code> printed <code>[]</code>, and the same command answered
+<code>PASS</code>, exit 0. On the real pin, with no plant anywhere, the fixed tool names it (section 2) and the base tool
+did not (the PASS at the top of section 2).</p>
+
+<h3>The two guards the fix needed, and the seven false findings it exposed</h3>
+<p>Judging <code>assert.match</code> for the first time also judged names that had inherited a source binding&#39;s files
+without being its text. Three real test files produced seven findings that were never stale, so the fix ships with two
+guards, both in the safe direction (they drop a name; neither invents one):</p>
+<ul>
+  <li><b>A value COMPUTED by a binding is not its text</b> (<code>derivedFiles</code> and <code>familyNamesIn</code>). A
+  family mention counts only as a bare name, an index, or a call to a method whose result is still the file&#39;s text
+  (<code>slice</code>, <code>trim</code>, <code>match</code>, <code>split</code>, <code>replace</code>). The three real
+  waves were <code>chip.turnoverChipHtml(&quot;demo&quot;)</code> in <code>test/turnover-retire.test.js</code> (three
+  findings), <code>stateOf(markup(fromBundle(SEED_PIPELINE), ...))</code> in <code>test/pipeline-truth.test.js</code>
+  (one), and <code>SEED.bundle.pipelines[0]</code>, a field of a parsed file.</li>
+  <li><b>A loop variable is a declaration too.</b> <code>for (const button of buttons)</code> in
+  <code>test/initiatives-card-controls.test.js</code> rebinds a name the file also binds to a CSS match, and the loop&#39;s
+  <code>assert.match(button, /aria-label=&quot;/)</code> is about rendered markup (two findings). The name is dropped, the
+  answer a duplicate declaration already gets.</li>
+</ul>
+<p>Measured effect: 372 names stopped inheriting a file set. Of those, 272 were <code>indexOf</code> positions (a number is
+not text), and the rest were render calls, parsed-data fields, <code>find</code>/<code>filter</code>/<code>map</code>
+results and loop variables. The count is reported here because a drop in the binding count is the one change that could
+hide a pin: on this tree the sweep went from 0 to 1 finding, and the one it found is the real member.</p>
+<p>Both guards and the <code>assert.match</code> subject are pinned in <code>test/stale-source-pins.test.js</code>
+(13 cases: the 11 that were there, plus shape FIVE and the computed/loop case). The fixture shape FIVE uses is the same one
+the base tool read as PASS in the receipt above (<code>OLD_EXIT=0</code>).</p>
+
+<h2>5. The gate paragraph</h2>
+<p><code>docs/agents/driving-the-board.md</code> is the agent doc <code>AGENTS.md</code> points at. It said four checks and
+five readings and did not name the fifth. The corrected sentence now reads five checks and six readings and lists the scan:</p>
+<pre>... the session-cost gate, `tools/verify-session-cost.mjs`, which draws the queue card&#39;s session row and task tally
+from the shipped renderer at 480 and 1160 px; and the stale-source-pin scan, `tools/stale-source-pins.mjs`, which
+tokenizes every `test/*.test.js`, resolves each source binding to the files it reads, and refuses every literal an
+assertion requires that no file of that set carries. An absence pin is excluded by rule, and a test file the scan
+cannot tokenize or a binding it cannot resolve exits 2 as NOT-RUN and names the file - the landing gate refuses that,
+and it is never a pass. All five are about the whole tree ... That is six readings of five checks ...</pre>
+
+<h3>The one-line paste AGENTS.md still needs</h3>
+<p><code>AGENTS.md</code> is protected, so this row reports the line instead of writing it. Its closing sentence still says
+&quot;Three checks, four readings&quot;; the paste that replaces it, naming both checks it is missing:</p>
+<pre>Five checks, six readings: the split is counted once because its pin reads the origin half&#39;s own measurement of the sheets; the session-cost gate, `tools/verify-session-cost.mjs`, draws the queue card&#39;s session row and task tally from the shipped renderer; the stale-source-pin scan, `tools/stale-source-pins.mjs`, refuses every literal a test asserts that no file its binding reads carries, and exits 2 as NOT-RUN naming the file when it cannot judge one; and the one claim a landing does not make is still the split&#39;s HALF B, the rule stream the browser applied, which runs only under `npm run verify:css-split`.</pre>
+<p>The sentence above it opens &quot;the three tree-wide landing checks&quot; and lists three: the same paste needs that list
+widened to five (the session-cost gate and the stale-source-pin scan in the order above) and the word &quot;three&quot; read as
+&quot;five&quot;. The corrected list is in <code>docs/agents/driving-the-board.md</code> at the commit this page measures.</p>
+
+<h2>6. What was run, what it answered, and what is not done</h2>
+<table>
+  <tr><th>command</th><th>answer on this tree</th></tr>
+  <tr><td><code>node tools/stale-source-pins.mjs</code>, base tool, clean tree</td><td class="no">PASS, exit 0 - false: the real pin was invisible</td></tr>
+  <tr><td><code>node tools/stale-source-pins.mjs</code>, fixed, clean tree</td><td class="warn">1 finding, the real pin, exit 1</td></tr>
+  <tr><td><code>node tools/stale-source-pins.mjs</code>, six plants</td><td class="ok">four REFUSED exit 1, one pair NOT-RUN exit 2, one pre-fix PASS / post-fix REFUSED</td></tr>
+  <tr><td><code>node --test test/stale-source-pins.test.js</code></td><td class="ok">13 tests, 13 pass, 0 fail</td></tr>
+  <tr><td><code>node tools/landing-gates.mjs --base origin/main</code></td><td class="ok">PASS - five checks, 0 pins added, 1 carried from origin/main</td></tr>
+  <tr><td><code>node tools/docs-shape-scan.mjs docs AGENTS.md --check</code></td><td class="ok">0 new hits</td></tr>
+</table>
+<ul>
+  <li><b>Not done, by lane:</b> the real pin&#39;s repair. <code>test/skills-search-chord.test.js:80</code> is red on main;
+  its <code>app</code> binding must read <code>public/settings-display.js</code> (or the assertion must move to the file that
+  carries the assignment). That file belongs to the row that cut the settings module, not to this one, and the gate&#39;s
+  &quot;only what the change adds&quot; rule is what keeps this landing green while it is red.</li>
+  <li><b>Still stale, outside this lane:</b> <code>tools/landing-gates.mjs</code>&#39;s two usage strings say
+  &quot;all four checks&quot; and &quot;all three checks&quot;, and <code>tools/test-changed.mjs:193</code> still says
+  &quot;Four checks, five readings&quot;. None of them is the agent doc and none changes an answer; they are named here so the
+  next row that owns those files can finish the count.</li>
+  <li><b>No behaviour change</b> was made to the scan beyond the <code>assert.match</code> subject and the two guards that
+  keep a computed value out of the class; the five plants in section 3 are unchanged by them and were re-run after the fix.</li>
+</ul>
+</body>
+</html>
