@@ -19,16 +19,16 @@ Every release is anchored by an annotated tag at the commit that first declared 
 
 ## v3.43.171 — 2026-12-24 · 3 commits
 
-[`83887c2`](https://github.com/JLRoper/agent-worktree-gui/commit/83887c28ce66e2841ad4bc70de7d443946782bb1) · [compare v3.43.170...v3.43.171](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.170...v3.43.171)
+[`8bcd403`](https://github.com/JLRoper/agent-worktree-gui/commit/8bcd4034c24397dbbad11d12f2f6818d57e1b0f9) · [compare v3.43.170...v3.43.171](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.170...v3.43.171)
 
 ### Fixed
 
-- fix(tiers): a promotion reads its rows, even when the previous read landed inside the claim second ([`d062473`](https://github.com/JLRoper/agent-worktree-gui/commit/d062473d007f251c05d54b11de1f8227cba71280))
+- fix(tiers): a promotion reads its rows, even when the previous read landed inside the claim second ([`4b15f06`](https://github.com/JLRoper/agent-worktree-gui/commit/4b15f06b903168cedb61ce30e7301d976774c6d1))
 
 ### Docs & tests
 
 - docs: render the changelog - 1425 releases ([`778050c`](https://github.com/JLRoper/agent-worktree-gui/commit/778050cff7ccf7db82a4a4ac9d32b0c1736adb63))
-- docs(reports): the promotion that read no row, the flake measurement, and the side that was wrong ([`8b0e75a`](https://github.com/JLRoper/agent-worktree-gui/commit/8b0e75a66487466608ae47075038731daccf3686))
+- docs(reports): the promotion that read no row, the flake measurement, and the side that was wrong ([`7f96031`](https://github.com/JLRoper/agent-worktree-gui/commit/7f96031446556c2441f0a43c5a5782f257ff5ff6))
 
 ## v3.43.170 — 2026-12-24 · 3 commits
 
