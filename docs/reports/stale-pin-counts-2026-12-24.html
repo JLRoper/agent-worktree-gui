@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>The one stale pin, and three sentences that counted four checks (row 1520)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { background:#12141a; color:#d8dee9; font:15px/1.6 "Segoe UI",system-ui,sans-serif; margin:0; padding:32px 40px 64px; max-width:1180px; }
+  h1 { font-size:26px; margin:0 0 6px; color:#fff; }
+  h2 { font-size:19px; margin:34px 0 10px; color:#8fc7ff; border-bottom:1px solid #26303d; padding-bottom:5px; }
+  h3 { font-size:15px; margin:20px 0 6px; color:#c8d3e0; }
+  p, li { margin:6px 0; }
+  code { font-family:Consolas,"Cascadia Mono",monospace; font-size:13px; color:#a9d5b8; background:#0d1117; padding:1px 4px; border-radius:3px; }
+  pre { font-family:Consolas,"Cascadia Mono",monospace; font-size:12.5px; line-height:1.5; color:#cfe3d6; background:#0d1117; border:1px solid #26303d; border-radius:6px; padding:12px 14px; overflow-x:auto; white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 6px; font-size:13.5px; }
+  th, td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid #26303d; }
+  th { color:#9fb0c4; font-weight:600; background:#171b24; }
+  .ok { color:#86d99a; } .no { color:#ff8f8f; } .warn { color:#ffcc66; } .dim { color:#8b97a6; }
+  .card { background:#171b24; border:1px solid #26303d; border-radius:8px; padding:14px 18px; margin:14px 0; }
+  ul { margin:6px 0 6px 20px; }
+</style>
+</head>
+<body>
+<h1>The one stale pin, and three sentences that counted four checks</h1>
+<p class="dim">Row 1520. This page is frozen at the tree this row fixed: branch
+<code>20261224_0450_KEY-741984_stalePinCounts</code> at package v3.43.149, cut from <code>origin/main</code> at
+<code>384bc5c2</code>. The landing moves the number above the base through the repo&#39;s own
+<code>npm run land:pr</code>; no code changed after these measurements. A later main is a new report, never an edit to
+this one. Every command, number and exit code below was run on this host on 2026-12-24, in that tree.</p>
+
+<h2>1. What row 1516 left behind</h2>
+<p>Row 1516 fixed the stale-source-pin scan so it could see an <code>assert.match</code> pin, and the repaired scan
+immediately named a real member of the class that it had been passing: <code>test/skills-search-chord.test.js:80</code>
+asserted that the board&#39;s main script publishes <code>window.__openSkillsSearch = focusSkillsSearch;</code>, and that
+assignment had moved into <code>public/settings-display.js:603</code> when the Settings window was cut. Row 1516 could not
+repair it (the file belonged to another lane) and repaired the scan instead, so the gate stayed green by its own
+"only what the change adds" rule while the test stayed red on main at <code>384bc5c2</code>.</p>
+<p>The same row reported a second leftover, outside its lane: three sentences still counted the landing gates as they
+were two checks ago. There are five checks now and six readings of them, because the css split is one check read as its
+pin half and its origin half (<code>docs/agents/driving-the-board.md:107-123</code>).</p>
+
+<h2>2. (A) The pin, repointed at the file that carries the assignment</h2>
+<p>Before this row, on the tree as cut:</p>
+<pre>node tools/stale-source-pins.mjs --only test/skills-search-chord.test.js
+stale-source-pins - 1/1 test file(s) parsed, 8 source binding(s), 0 absence pin(s) excluded, 0.07s
+test/skills-search-chord.test.js:80  literal  app
+    requires &quot;window.__openSkillsSearch = focusSkillsSearch;&quot; - no file of public/app.js, public/settings-window.js carries it
+    it lives in public/settings-display.js
+    shape: match(/window\.__openSkillsSearch = focusSkills/) as text
+
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert
+
+node --test --test-timeout=120000 test/skills-search-chord.test.js
+✖ the chord lives in the one window keydown listener, and the app answers it by name (1.368ms)
+  AssertionError [ERR_ASSERTION]: app.js publishes the opener the chord calls</pre>
+
+<h3>The repair</h3>
+<p>The test read the page&#39;s scripts as one glued string, <code>app</code> = <code>public/app.js</code> +
+<code>public/settings-window.js</code>, and asserted against that string. The publication now sits in a third file, so the
+pin gets a binding of its own: <code>const display = read("public/settings-display.js");</code> at
+<code>test/skills-search-chord.test.js:36</code>, and the assertion at
+<code>test/skills-search-chord.test.js:85</code> reads it.</p>
+<pre>assert.match(display, /window\.__openSkillsSearch = focusSkillsSearch;/,
+             &quot;settings-display.js publishes the opener the chord calls&quot;);</pre>
+<p>What did NOT change is the assertion: the same <code>assert.match</code>, the same regular expression, the same
+requirement that the assignment be published. Only the subject moved, from a two-file concatenation to the one file that
+carries the line. <code>app</code> is left as it was, because the rest of the file still reads it for
+<code>focusSkillsSearch</code>&#39;s body, <code>initSkillsSearch</code> and <code>paintSettingsSearch</code>, which still
+live in <code>public/settings-window.js</code>. <code>public/settings-display.js</code> was read, never written.</p>
+
+<h3>Green, after the repair</h3>
+<pre>node --test --test-timeout=120000 test/skills-search-chord.test.js
+✔ exactly one place in the page binds Ctrl+Shift+S
+✔ the chord is a full chord: no repeat, ctrl+shift, no alt/meta, key and code
+✔ the chord does nothing while the caret is in a field, and the guard runs before the call
+✔ the chord lives in the one window keydown listener, and the app answers it by name
+✔ the opener lands on Settings, selects Skills and puts the caret in the bar
+✔ the bar is the Skills panel&#39;s own chrome, not a row the filter can hide
+✔ one filter, one query: the bar writes the window search&#39;s box and runs the same painter
+✔ the styles the bar and the no-hit line need are in style.css
+tests 8 / pass 8 / fail 0 / duration_ms 175.9
+
+node tools/stale-source-pins.mjs --only test/skills-search-chord.test.js
+stale-source-pins - 1/1 test file(s) parsed, 9 source binding(s), 0 absence pin(s) excluded, 0.03s
+stale-source-pins: PASS - every pin&#39;s literal is in a file its binding reads</pre>
+<p>The binding count reads 9 where it read 8: the new <code>display</code> binding is the one the scan resolves, and it
+resolves it to <code>public/settings-display.js</code>. The repair is visible to the gate, not only to the test.</p>
+
+<h3>Red, with the assignment removed from its new home</h3>
+<p>The other way is the one that proves the assertion still bites. The line was deleted from
+<code>public/settings-display.js</code> by a script that first asserted the file holds the line exactly once, the test was
+run against that tree, and the file was restored with <code>git checkout -- public/settings-display.js</code> in the same
+command, with the revert in an <code>EXIT</code> trap so no failure path could leave the tree dirty:</p>
+<pre>removed the assignment line
+grep -c &quot;__openSkillsSearch&quot; public/settings-display.js
+0
+node --test --test-timeout=120000 test/skills-search-chord.test.js
+✔ exactly one place in the page binds Ctrl+Shift+S
+✔ the chord is a full chord: no repeat, ctrl+shift, no alt/meta, key and code
+✔ the chord does nothing while the caret is in a field, and the guard runs before the call
+✖ the chord lives in the one window keydown listener, and the app answers it by name
+  AssertionError [ERR_ASSERTION]: settings-display.js publishes the opener the chord calls
+✔ the opener lands on Settings, selects Skills and puts the caret in the bar
+✔ the bar is the Skills panel&#39;s own chrome, not a row the filter can hide
+✔ one filter, one query: the bar writes the window search&#39;s box and runs the same painter
+✔ the styles the bar and the no-hit line need are in style.css
+tests 8 / pass 7 / fail 1
+
+git checkout -- public/settings-display.js
+git status --porcelain
+ M test/skills-search-chord.test.js
+
+grep -n &quot;__openSkillsSearch&quot; public/settings-display.js
+603:window.__openSkillsSearch = focusSkillsSearch;</pre>
+<p>One test red, the other seven green, and the message names the file the pin now judges. The tree carries only this
+row&#39;s own edit afterwards, and the assignment is back on line 603. A pin that cannot fail is not a pin, so this is the
+half that matters.</p>
+
+<h2>3. (B) The three sentences, and the rest of the sweep</h2>
+<p>Each sentence now says what the code does. Line numbers are on this tree, after the edit.</p>
+<table>
+<tr><th>where</th><th>said</th><th>now says</th></tr>
+<tr><td><code>tools/landing-gates.mjs:551</code> (the <code>--help</code> usage line)</td><td>&quot;all four checks on this working tree&quot;</td><td>&quot;all five checks, six readings, on this working tree&quot;</td></tr>
+<tr><td><code>tools/landing-gates.mjs:562</code> (the unknown-argument usage line)</td><td>&quot;all three checks on this working tree&quot;</td><td>&quot;all five checks, six readings, on this working tree&quot;</td></tr>
+<tr><td><code>tools/test-changed.mjs:193</code></td><td>&quot;Four checks, five readings&quot;</td><td>&quot;Five checks, six readings&quot;</td></tr>
+</table>
+<p>Two of the three were user-facing strings; the third was the comment that introduces the gate block, and it was wrong
+in more than its number: it listed rows 1280, 1474, 1497 and 1506 but not 1508, it enumerated the subjects the selection
+rule cannot reach without the stale pin, and it listed the gates without the stale-source-pin scan. All four of those are
+corrected at <code>tools/test-changed.mjs:193-209</code>.</p>
+
+<h3>Changed, beyond the three sentences</h3>
+<table>
+<tr><th>where</th><th>why it was stale</th><th>now</th></tr>
+<tr><td><code>tools/landing-gates.mjs:2</code></td><td>the file&#39;s own header called itself &quot;the three repo-wide checks&quot;</td><td>&quot;the five repo-wide checks ... and their six readings: the css split is one check read as two halves&quot;</td></tr>
+<tr><td><code>tools/landing-gates.mjs:49</code></td><td>&quot;All four checks are cheap because all four already exist&quot;</td><td>&quot;All five checks are cheap because all five already exist&quot;</td></tr>
+<tr><td><code>tools/landing-gates.mjs:329</code></td><td>the session-cost gate &quot;reads it ... the same way it reads the other three&quot;</td><td>&quot;the other four&quot;</td></tr>
+<tr><td><code>tools/test-changed.mjs:214-223</code> (the refusal block a worker reads)</td><td>named a remedy for five of the six readings and none for a stale pin, so a scan refusal arrived with no instruction</td><td>adds: a test pin whose literal no file its binding reads carries needs the binding pointed at the file that carries the code now, and <code>node tools/stale-source-pins.mjs</code> names the test, the line and the file that has it</td></tr>
+</table>
+<p>The PASS sentence at <code>tools/landing-gates.mjs:575</code> already said five checks and named all five subjects, and
+the <code>node tools/landing-gates.mjs</code> usage at line 52 already said five; both are left as they were.</p>
+
+<h3>Left, and why</h3>
+<table>
+<tr><th>where</th><th>says</th><th>why it stays</th></tr>
+<tr><td><code>AGENTS.md:48</code> and <code>AGENTS.md:56</code></td><td>&quot;the three tree-wide landing checks&quot; and &quot;Three checks, four readings&quot;</td><td>protected file; a worker write fails on a timed-out approval, and row 1516&#39;s report carries the verbatim paste that replaces both sentences</td></tr>
+<tr><td><code>tools/test-changed.mjs:65</code></td><td>&quot;the landing gate&#39;s four batches&quot;</td><td>the <code>test:batch1</code> to <code>test:batch4</code> batches, a different subject from the landing checks</td></tr>
+<tr><td><code>tools/landing-gates.mjs:534</code></td><td>&quot;with a fourth gate refusing, five tag commands read as that refusal&#39;s output&quot;</td><td>narration of the row 1506 defect, in a paragraph that opens &quot;The summaries used to be listed first&quot;</td></tr>
+<tr><td><code>tools/landing-gates.mjs:44</code> and <code>:425</code></td><td>&quot;measured 20.4 s on this tree at 7ce839eb&quot; and &quot;the ~19 s the other four checks already cost&quot;</td><td>dated cost measurements, quoted with the commit and the date they were taken; rewriting a measurement to match a later count would be a false number, not a repair</td></tr>
+<tr><td><code>tools/test-changed.mjs:29</code></td><td>&quot;It is not a gate and it does not replace the full suite before a landing&quot;</td><td>it speaks about the selected set, not about the gates that run before the selection; no count and no gate name is stale there</td></tr>
+<tr><td><code>lib/assistant/config.js</code>, <code>README.md</code> and the queue-sweep tests</td><td>&quot;the four checks&quot;</td><td>the queue SWEEP&#39;s four checks (running rows, queued rows, parked rows, the wave rule), a different subject in a different lane</td></tr>
+<tr><td><code>docs/reports/landing-gate-pin-2026-12-24.html:141</code> and siblings</td><td>&quot;all three checks ran on this tree&quot;</td><td>frozen report pages, each naming the version it measured; a later main is a new report, not an edit to an old one</td></tr>
+</table>
+<p>A sweep of <code>tools/</code>, <code>test/</code>, <code>lib/</code>, <code>routes/</code> and <code>public/</code> for
+the three old phrases now returns nothing: <code>all four checks</code>, <code>all three checks</code> and
+<code>Four checks, five readings</code>. The only copies left in the repo are AGENTS.md&#39;s two sentences and the frozen
+report pages above.</p>
+
+<h2>4. What was run, and what it answered</h2>
+<table>
+<tr><th>command</th><th>answer on this tree</th></tr>
+<tr><td><code>node tools/stale-source-pins.mjs --only test/skills-search-chord.test.js</code></td><td class="ok">PASS, 9 source bindings, exit 0 (REFUSED, 1 finding, before the repair)</td></tr>
+<tr><td><code>node --test test/skills-search-chord.test.js</code></td><td class="ok">8 tests, 8 pass, 0 fail (7 pass and 1 fail with the assignment removed, then reverted)</td></tr>
+<tr><td><code>node --test test/test-changed.test.js</code></td><td class="ok">17 tests, 17 pass, 0 fail</td></tr>
+<tr><td><code>node --test test/landing-gates.test.js</code></td><td class="ok">16 tests, 16 pass, 0 fail, 83.7 s</td></tr>
+<tr><td><code>node tools/landing-gates.mjs --base origin/main</code></td><td class="ok">PASS, six summaries, five checks, 0 pins this change adds</td></tr>
+<tr><td><code>npm run test:changed</code></td><td class="ok">10 test files, 136 tests, 136 pass, 0 fail, exit 0, 304.5 s</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed</td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td class="ok">0 new hits with this page in the tree</td></tr>
+</table>
+<p>The six summaries the gate printed, in the order the checks run, which is the order a reader sees:</p>
+<pre>absolute-paths: clean - 4077 tracked files, 1797 paths in 303 allowlisted files, none new
+css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt
+css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+version-tags: PASS - 1404 bumps, 8 allowed pins, 0 repair instructions carried, 0 failures at HEAD against 0 at origin/main
+session-cost: green - 53/53 checks held - records: the three measured records built into this gate
+stale-pins: green - every pin&#39;s literal is in a file its binding reads (781/781 test file(s), 1343 source binding(s), 1192 absence pin(s) excluded, 2.13s)
+
+landing gates: PASS - all five checks ran on this tree ...</pre>
+<p>No assertion was relaxed and no gate&#39;s allow or refuse list changed: the diff is one test binding, its assertion
+line, one comment relaid in <code>tools/test-changed.mjs</code>, one refusal sentence added to that file, and five
+sentences in <code>tools/landing-gates.mjs</code> whose only change is the count and the file list they name.</p>
+
+<h2>5. What is not done, by lane</h2>
+<ul>
+  <li><b>AGENTS.md</b> still reads &quot;the three tree-wide landing checks&quot; and &quot;Three checks, four readings&quot;
+  at lines 48 and 56. It is protected, its fix is the paste row 1516 recorded, and this row did not write it.</li>
+  <li><b>The frozen reports</b> that quote the pre-fix counts stay as they are, by the rule that a report is frozen at the
+  version it measured.</li>
+  <li><b>The board&#39;s main script, its page and <code>public/settings-display.js</code></b> were read and not edited:
+  another lane may hold them, and a test binding repairs itself by reading the file that carries the line.</li>
+</ul>
+</body>
+</html>
