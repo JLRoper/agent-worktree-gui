@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.149 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.150 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1404 releases from v0.1.0 (2026-10-20) to v3.43.149 (2026-12-24), 3958 commits listed between the tags. The landing's own version bump
+1405 releases from v0.1.0 (2026-10-20) to v3.43.150 (2026-12-24), 3961 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.150 — 2026-12-24 · 3 commits
+
+[`632a5da`](https://github.com/JLRoper/agent-worktree-gui/commit/632a5da5feafd7fd149e6427ab2ca9da50a2dc94) · [compare v3.43.149...v3.43.150](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.149...v3.43.150)
+
+### Changed
+
+- refactor(assistant): the task pipeline window leaves public/assistant.js behind a factory (cut 1, row 1515) ([`ae61dc1`](https://github.com/JLRoper/agent-worktree-gui/commit/ae61dc1346be033f1623023d56b79a65675d5582))
+
+### Docs & tests
+
+- docs: render the changelog - 1404 releases ([`384bc5c`](https://github.com/JLRoper/agent-worktree-gui/commit/384bc5c2dd9966be57c9d55e05316d09ee239234))
+- docs(report): the task pipeline window cut, its four hashes and the 66 of 66 on both sides (row 1515) ([`163b5f8`](https://github.com/JLRoper/agent-worktree-gui/commit/163b5f82e03ae0e8aafbe9b8873a0565bd5d5399))
 
 ## v3.43.149 — 2026-12-24 · 4 commits
 
