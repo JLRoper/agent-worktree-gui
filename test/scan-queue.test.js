@@ -129,8 +129,10 @@ test("stats report the configuration and refusal counters for diagnostics", () =
 const normPath = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
 // A pool over the REAL ScanQueue: admission is the queue's own rule, a scan settles on the next turn, and every
-// enqueue attempt is recorded with the queue's answer.
-function queuePool() {
+// enqueue attempt is recorded with the queue's answer. `live: true` makes each read row carry a file edit from five
+// seconds ago, which is the signal the scheduler reads as LIVE and the 30 s cadence the row-level duplicate was
+// measured in (lib/scheduler-lifecycle.js intervalFor).
+function queuePool({ live = false } = {}) {
   return {
     scanQueue: new ScanQueue({ maxSize: 64, maxPerProject: 4 }),
     active: new Map(),
@@ -151,7 +153,7 @@ function queuePool() {
       if (this.active.has(key)) return this.active.get(key);
       const project = typeof task.project === "string" ? task.project : task.project?.name || "";
       const admission = this.scanQueue.enqueue({ key, project, priority: 1, reserved: Boolean(task.reserved), task });
-      this.attempts.push({ project, key, depth: task.depth || "fast", ok: admission.ok, reason: admission.reason || "" });
+      this.attempts.push({ project, path: task.wtPath, key, depth: task.depth || "fast", at: Date.now(), ok: admission.ok, reason: admission.reason || "" });
       if (!admission.ok) {
         const err = new Error(`scan deferred (${admission.reason})`);
         err.code = "SCAN_QUEUE_DEFERRED";
@@ -159,7 +161,9 @@ function queuePool() {
       }
       this.scanQueue.take();
       const name = String(task.wtPath).split("/").pop();
-      const p = Promise.resolve({ path: task.wtPath, name, branch: `b-${name}`, head: "abc1234", ahead: 0, behind: 0, dirty: 0, untracked: 0, verdict: "MERGED" });
+      const row = { path: task.wtPath, name, branch: `b-${name}`, head: "abc1234", ahead: 0, behind: 0, dirty: 0, untracked: 0, verdict: "MERGED" };
+      if (live) row.lastEdit = new Date(Date.now() - 5000).toISOString();
+      const p = Promise.resolve(row);
       this.active.set(key, p);
       const done = () => this.active.delete(key);
       p.then(done, done);
@@ -181,24 +185,25 @@ function queuePool() {
 }
 
 // The fleet: every project recent (that is the window), poc-guidelines first with six trees, the rest with two.
-function allRecentFleet({ busy, dormantSeconds = 180 } = {}) {
+// `liveRows` seeds every row LIVE and has each read report a file edit from five seconds ago, so the row sits on the
+// 30 s cadence; `names` and `rowsFor` select the curated eight-project window the row-level duplicate was measured in.
+function allRecentFleet({ busy, dormantSeconds = 180, liveRows = false, names = ["poc-guidelines", "agent-worktree-gui", "Menu", "oauth2-multi", "sefl-ruleset", "menu-web"], rowsFor = null } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "wag-scan-floor-")).replace(/\\/g, "/");
-  const names = ["poc-guidelines", "agent-worktree-gui", "Menu", "oauth2-multi", "sefl-ruleset", "menu-web"];
   const projects = names.map((name) => ({ name, path: `${root}/${name}`, remote: "origin", mainBranch: "main", tier: "recent" }));
   const store = new Store();
   for (const p of projects) {
     store.ensureProject(p);
-    const rows = p.name === "poc-guidelines" ? 6 : 2;
+    const rows = rowsFor ? rowsFor(p.name) : p.name === "poc-guidelines" ? 6 : 2;
     for (let i = 0; i < rows; i += 1) {
       store.putRow(
         p.name,
-        { path: `${p.path}/.worktrees/t${i}`, name: `t${i}`, branch: `b${i}`, head: "abc1234", ahead: 0, behind: 0, dirty: 0, untracked: 0, verdict: "MERGED" },
+        { path: `${p.path}/.worktrees/t${i}`, name: `t${i}`, branch: `b${i}`, head: "abc1234", ahead: 0, behind: 0, dirty: 0, untracked: 0, verdict: "MERGED", ...(liveRows ? { live: true } : {}) },
         "full",
         { force: true },
       );
     }
   }
-  const pool = queuePool();
+  const pool = queuePool({ live: liveRows });
   const traffic = { hasPending: () => busy, quietFor: () => !busy };
   const scheduler = new Scheduler({
     config: {
@@ -305,4 +310,112 @@ test("a quiet all-recent window still scans every project, first to last, and ne
   // itself (a fast read), not only by a pass.
   const fast = pool.attempts.filter((a) => a.ok && a.depth === "fast");
   assert.ok(fast.length >= 1, "a due row is still read on its own cadence");
+});
+
+// ---- the ROW-level duplicate: a (project,row) pair put on the queue twice inside its own interval -----------------
+//
+// The floor fix above took the hot loop to zero at the PROJECT level. The row level kept one: a project pass reads its
+// whole row block inside a second, and `dueAfter` re-anchored every row's claim BACKWARDS by the row's stagger slot
+// (`base - slot`), so the due clock put most of those rows on the queue again inside the interval the pass had just
+// read them in. Measured on the curated eight-project window with every row live (the 30 s cadence): poc-guidelines'
+// sixth tree was read by its pass at +0s and put back on the queue at +5s, five seconds into a thirty-second cadence,
+// and five of its six trees followed. The invariant is one enqueue per pair per interval, for a pair the pass read as
+// much as for one the tick read; the second case below proves the fix did not turn `dueAfter` into a no-op.
+const CURATED = ["poc-guidelines", "agent-worktree-gui", "Menu", "oauth2-multi", "sefl-ruleset", "menu-web", "optym-transmission-multi", "sales-territory-poc"];
+const LIVE_MS = 30_000;
+
+function curatedWindow() {
+  return allRecentFleet({ busy: false, liveRows: true, names: CURATED, rowsFor: (name) => (name === "poc-guidelines" ? 6 : 3) });
+}
+
+// One background pass per project, awaited under the virtual clock, so every row's claim is the one its pass left
+// before the first tick - the shape a boot's per-project pass leaves behind.
+async function passEveryProject(scheduler, projects, from) {
+  const realNow = Date.now;
+  Date.now = () => from;
+  try {
+    for (const project of projects) await scheduler.fullPassProject(project, { background: true, cycle: 1 });
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+// Every admitted enqueue of one (project,row) pair, in clock order.
+function enqueuesByPair(pool) {
+  const byPair = new Map();
+  for (const a of pool.attempts.filter((x) => x.ok)) {
+    const key = `${a.project}::${a.path}`;
+    if (!byPair.has(key)) byPair.set(key, []);
+    byPair.get(key).push(a);
+  }
+  for (const list of byPair.values()) list.sort((x, y) => x.at - y.at);
+  return byPair;
+}
+
+test("a project pass reads its row block once per interval, not twice: the due clock cannot re-read a pair inside its own interval", async () => {
+  const from = Date.UTC(2026, 11, 24, 16, 0, 0);
+  const { scheduler, pool, projects, store } = curatedWindow();
+  await passEveryProject(scheduler, projects, from);
+  const passReads = pool.attempts.filter((a) => a.ok);
+  assert.equal(passReads.length, 27, "the eight passes read all 27 rows of the window");
+  for (const row of passReads) assert.equal(row.depth, "full", "the pass is the only reader so far");
+
+  // TWENTY SECONDS OF TICKS: not one pair may be put on the queue a second time inside its interval.
+  await drive(scheduler, { ticks: 20, clockFrom: from });
+  const byPair = enqueuesByPair(pool);
+  const twice = [];
+  for (const [key, list] of byPair) {
+    for (let i = 1; i < list.length; i += 1) {
+      const gap = list[i].at - list[i - 1].at;
+      if (gap < LIVE_MS) twice.push(key.split("/").slice(-2).join("/") + " (" + (gap / 1000).toFixed(1) + "s apart, " + list[i - 1].depth + " then " + list[i].depth + ")");
+    }
+  }
+  assert.deepEqual(twice, [], `a (project,row) pair was enqueued twice inside one ${LIVE_MS / 1000}s interval: ${twice.join("; ")}`);
+  assert.equal(byPair.size, 27, "every row of every project reached the queue");
+  for (const [key, list] of byPair) assert.equal(list.length, 1, `${key} was enqueued ${list.length} times inside its interval`);
+
+  // AND THE ROW STILL COMES DUE AGAIN: one interval later the due clock reads every pair, on its own slot, so the fix
+  // has not muted the cadence it re-anchored.
+  await drive(scheduler, { ticks: 60, clockFrom: from + 20_000 });
+  for (const [key, list] of enqueuesByPair(pool)) {
+    assert.ok(list.length >= 2, `${key} was never read again after the pass: dueAfter must not become a no-op`);
+    for (let i = 1; i < list.length; i += 1) {
+      const gap = list[i].at - list[i - 1].at;
+      assert.ok(gap >= LIVE_MS, `${key} was read ${(gap / 1000).toFixed(1)}s after its previous read, inside its ${LIVE_MS / 1000}s interval`);
+    }
+  }
+  // The rows are genuinely live, so this is the 30 s cadence and not the dormant one.
+  assert.equal(store.rowsFor("poc-guidelines").length, 6, "the window holds six trees in its first project");
+  assert.equal(scheduler.intervalFor(store.rowsFor("poc-guidelines")[0]) * 1000, LIVE_MS, "the window sits on the 30 s cadence");
+});
+
+test("a row whose cadence has elapsed is still pulled forward and enqueued, so dueAfter keeps its meaning", async () => {
+  const from = Date.UTC(2026, 11, 24, 17, 0, 0);
+  const { scheduler, pool, store } = allRecentFleet({ busy: false, liveRows: true, names: ["poc-guidelines"], rowsFor: () => 2 });
+  const project = scheduler.getProjects()[0];
+  // TWO ROWS, BOTH LAST READ FOUR INTERVALS AGO: genuinely due, whatever the stagger says. `touch` ignores a write
+  // whose only change is `scannedAt` (it is not a read), so the row's commit date moves with it.
+  const old = new Date(from - 4 * LIVE_MS).toISOString();
+  for (const row of store.rowsFor(project.name)) store.touch(project.name, row.path, { scannedAt: old, lastCommit: old });
+
+  const realNow = Date.now;
+  Date.now = () => from;
+  try {
+    scheduler.dueAfter(project.name, store.rowsFor(project.name), from);
+    // The backward move is KEPT for a genuinely due row: the claim goes back by the row's slot, so its due time is in
+    // the past and the next tick reads it.
+    const claims = store.rowsFor(project.name).map((row) => scheduler.lastFast.get(project.name + "::" + row.path));
+    const claimsText = claims.map((at) => Math.round((at - from) / 1000)).join(", ");
+    assert.ok(claims.every((at) => at <= from - LIVE_MS), "the claim of a due row is pulled back, got these offsets from now: " + claimsText);
+    for (const row of store.rowsFor(project.name)) {
+      assert.ok(Date.parse(row.nextReadAt) <= from, row.name + " is due now, not one interval from now: " + row.nextReadAt);
+    }
+    scheduler.enqueueDue(project, from);
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    Date.now = realNow;
+  }
+  const reads = pool.attempts.filter((a) => a.ok);
+  assert.equal(reads.length, 2, "both due rows are put on the queue on the next tick, got " + reads.length);
+  assert.deepEqual(reads.map((a) => a.path).sort(), store.rowsFor(project.name).map((r) => r.path).sort());
 });

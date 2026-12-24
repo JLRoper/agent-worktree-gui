@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The row-level duplicate: a pass's row block was put on the scan queue twice inside one interval</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The row-level duplicate: a pass's row block was put on the scan queue twice inside one interval</h1>
+<p class="sub">Reproduced first, then fixed in <code>dueAfter</code> (<code>lib/scheduler-lifecycle.js</code>): the stagger now points forward for a row whose own read opened the interval it is being spread into, so one (project,row) pair is enqueued once per interval and a genuinely due row is still pulled through.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.159</strong>, base commit <code>f6777382</code>, fix on branch <code>20261224_1303_KEY-741984_dueAfterDuplicate</code>, measured 2026-12-24 between 17:40 and 18:20 UTC on this Windows host. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><div class="k">pairs read twice inside an interval</div><div class="v">10 to 0</div><div class="d">curated window, 20 ticks</div></div>
+  <div class="card"><div class="k">enqueues, 27 rows, 20 ticks</div><div class="v">37 to 27</div><div class="d">every pair exactly once after</div></div>
+  <div class="card"><div class="k">first duplicate, named</div><div class="v">5.0 s</div><div class="d">into a 30 s interval, poc-guidelines t5</div></div>
+  <div class="card"><div class="k">gate aging, 133 projects</div><div class="v">0 of 133</div><div class="d">passes admitted in 120 s of a busy UI</div></div>
+</div>
+
+<div class="verdict">
+<strong>The duplicate, in one sentence.</strong> A project pass reads its whole row block inside a second, and then <code>dueAfter</code> re-anchored every one of those rows' claims <em>backwards</em> by the row's stagger slot (<code>claim = scannedAt - slot</code>), so the due clock on the next ticks saw rows that the pass had just read as due again and put them back on the queue inside the interval they had just been read in. On the curated window below, poc-guidelines' sixth tree was read by its pass at +1.0 s and enqueued again at +6.0 s: 5.0 s into a 30 s cadence. Ten of the window's 27 pairs were read twice inside their interval. After the fix: 27 enqueues for 27 pairs, one each, and the second read of every pair arrives at least one full interval later.
+</div>
+
+<h2>1. The windows, and how they were driven</h2>
+<p>Three drivers, all throwaway scripts under this run's scratch directory, all against the tree's own code with nothing stubbed that the row is about. The scheduler, the scan queue (<code>lib/scan-queue.js</code>), the gate (<code>lib/scan-yield.js</code>) and the store are the real ones; only <code>pool.run</code> is fake, because no git may run for a measurement.</p>
+<ul>
+  <li><strong>The curated window.</strong> Eight projects, poc-guidelines first with six trees, the other seven with three each (27 rows), every project marked <code>tier: "recent"</code>, every row <em>live</em> (a file edit five seconds old, which is what <code>signalsFor</code> reads as <code>files.on</code> and what puts the row on <code>worktreeSeconds</code>: 30 s in this config). Twenty ticks of one simulated second. This is the window the row calls cheap, and it is the one the duplicate shows in.</li>
+  <li><strong>The real fleet.</strong> 133 project records from <code>~/.wag/state/projects.json</code>, every one marked <code>tier: "recent"</code>, and 400 rows from <code>~/.wag/state/tree-cache.json</code> in the tree cache's own shape (a cached row, verdict <code>"…"</code>), twenty ticks. This fleet is where the shape is mostly <em>not</em> visible in 20 s (see section 6), and the report says so rather than averaging it in.</li>
+  <li><strong>Before and after on one harness.</strong> The base arm restores the pre-fix arithmetic of <code>dueAfter</code> on the prototype (a verbatim copy of <code>due = base - slot + interval</code>, <code>claim = base - slot</code>), so both arms differ only in the fix. The test suite's red run uses <code>git show HEAD:lib/scheduler-lifecycle.js</code> to put the base file back, not a copy of it.</li>
+</ul>
+<p>An <em>enqueue</em> here is one admitted job reaching the pool for a (project,row) pair, recorded with its clock, project, tree, depth and origin. That is the only honest place to count what the scheduler put on the queue: it is the scan queue's own answer, and a pair that a pass reads and the due clock reads again is two enqueues of one pair.</p>
+
+<h2>2. The reproduction, by name, before the change</h2>
+<p>Curated window, quiet UI, one background pass per project awaited at t0 so every claim is the one its pass left, then 20 ticks. This is the scratch probe's output, verbatim:</p>
+<pre>=== busy=false rows=27 enqueues=37 duplicate pairs (gap &lt; interval) = 10
+  DUP poc-guidelines::.../poc-guidelines/.worktrees/t3  gap=15.0s interval=30s  #1 at +1.0s depth=full ok=true / +16.0s depth=fast ok=true
+  DUP poc-guidelines::.../poc-guidelines/.worktrees/t4  gap=10.0s interval=30s  #1 at +1.0s depth=full ok=true / +11.0s depth=fast ok=true
+  DUP poc-guidelines::.../poc-guidelines/.worktrees/t5  gap=5.0s  interval=30s  #1 at +1.0s depth=full ok=true / +6.0s  depth=fast ok=true
+  DUP agent-worktree-gui::.../agent-worktree-gui/.worktrees/t2  gap=10.0s interval=30s  +1.0s full / +11.0s fast
+  DUP Menu::.../Menu/.worktrees/t2  gap=11.0s interval=30s  +2.0s full / +13.0s fast
+  DUP oauth2-multi::.../oauth2-multi/.worktrees/t2  gap=10.0s interval=30s  +3.0s full / +13.0s fast
+  DUP sefl-ruleset::.../sefl-ruleset/.worktrees/t2  gap=10.0s interval=30s  +5.0s full / +15.0s fast
+  DUP menu-web::.../menu-web/.worktrees/t2  gap=10.0s interval=30s  +5.0s full / +15.0s fast
+  DUP optym-transmission-multi::.../optym-transmission-multi/.worktrees/t2  gap=10.0s interval=30s  +7.0s full / +17.0s fast
+  DUP sales-territory-poc::.../sales-territory-poc/.worktrees/t2  gap=10.0s interval=30s  +7.0s full / +17.0s fast
+  ... and the claims the pass left, per row (offsets from the pass's own clock):
+  dueAfter poc-guidelines +1.0s claims=t0:0.0s,t1:-5.0s,t2:-10.0s,t3:-15.0s,t4:-20.0s,t5:-25.0s
+  dueAfter agent-worktree-gui +1.0s claims=t0:0.0s,t1:-10.0s,t2:-20.0s</pre>
+<p>The named pair is <code>poc-guidelines / .worktrees/t5</code>: the pass read it at +1.0 s, and the due clock put it back on the queue at +6.0 s, five seconds into its thirty-second interval. The claims line is the cause made visible: five of poc-guidelines' six trees were left with a claim <em>before</em> the moment they were read, so their due times fell inside the interval the read had just opened. poc-guidelines' remaining two trees fall outside this window (their turns are +26 s and +31 s) and are the same shape.</p>
+
+<h3>Why it happens, in the code</h3>
+<ol>
+  <li>A background pass reads every row of the project at full depth (<code>lib/scheduler-passes.js:414-439</code>) and then calls <code>dueAfter</code> once for the block (<code>lib/scheduler-passes.js:489</code>).</li>
+  <li><code>dueAfter</code> spread the tier by moving each claim <em>back</em> by the row's stagger slot: <code>claim = scannedAt - slot</code>, <code>due = claim + interval</code> (<code>lib/scheduler-lifecycle.js:711-725</code> before this change; <code>tierSlots</code> at <code>:26-50</code> gives the i-th of N rows <code>i/N</code> of the interval).</li>
+  <li><code>enqueueDue</code> reads that claim and nothing else: <code>now - lastFast &lt; interval</code> means not due (<code>lib/scheduler-lifecycle.js:749-771</code>).</li>
+</ol>
+<p>So a row read by a pass at <code>base</code> became due at <code>base + interval - slot</code>, which is inside its own interval for every row whose slot is not zero, and the due clock read it again there. Nothing about this is about the gate, the queue caps or the traffic signal: it is the sign of the stagger.</p>
+
+<h2>3. The meaning, and the change</h2>
+<p><code>dueAfter</code> exists because a row genuinely becomes due again, and it must keep doing that. The change is to ask, before the claim moves, <em>which window this pair was last enqueued in</em>, and the answer needs no new book: it is the window the row's own read opened, <code>[scannedAt, scannedAt + interval)</code>.</p>
+<ul>
+  <li><strong>Its cadence has already elapsed</strong> (<code>base + interval &lt;= from</code>): the row is genuinely due. The claim still moves <em>back</em> (<code>base - slot</code>), so the row is pulled into this tick instead of waiting another cadence. This is the behaviour the row's brief requires be kept, and it is kept unchanged.</li>
+  <li><strong>Its own read is inside the window it is being spread into</strong> (<code>base + interval &gt; from</code>): the pair has already been enqueued in that window, because that read <em>was</em> its enqueue. The claim moves <em>forward</em> (<code>base + slot</code>) instead, so the next read lands in the window after its cadence and the tier keeps the spread the slots exist for.</li>
+</ul>
+<p>Two lines of arithmetic in one method, and no second bookkeeping store: <code>lastFast</code> stays the only claim, <code>scannedAt</code> stays the only per-pair stamp, and <code>lib/scan-queue.js</code> is untouched. The queue's own rules (bounded, coalesced per project, priority) are the ones that bound the work either way (<code>lib/scan-queue.js:10-21, 66-86</code>).</p>
+<p><strong>The cost, stated.</strong> A row read by a bulk pass now advertises a window of its cadence plus its slot (up to twice the cadence) instead of always less than one cadence. The client's ring is sized from <code>nextReadAt - scannedAt</code> (<code>public/board/row-order.js:63-88</code>), so it still drains over the real wait rather than filling early. The alternative, every row due exactly one cadence after a bulk read, is the lockstep that floods the queue and is what <code>test/scan-defer-retry.test.js</code> was written about.</p>
+
+<h2>4. The after state</h2>
+<h3>4.1 The same window, after</h3>
+<pre>=== busy=false rows=27 enqueues=27 duplicate pairs (gap &lt; interval) = 0
+  per project enqueues: poc-guidelines=6(full 6/fast 0), agent-worktree-gui=3(full 3/fast 0), Menu=3(full 3/fast 0),
+    oauth2-multi=3(full 3/fast 0), sefl-ruleset=3(full 3/fast 0), menu-web=3(full 3/fast 0),
+    optym-transmission-multi=3(full 3/fast 0), sales-territory-poc=3(full 3/fast 0)
+  dueAfter poc-guidelines +1.0s claims=t0:0.0s,t1:5.0s,t2:10.0s,t3:15.0s,t4:20.0s,t5:25.0s</pre>
+<p>27 enqueues for 27 pairs: exactly one each, and the claims are now <em>after</em> the read, so each row's next read is at <code>base + 30 s + slot</code> (30 to 55 s), outside the window. The busy-UI arm of the same window reads nothing at all in either arm (every pass is refused at the gate), which is the floor doing its job.</p>
+
+<h3>4.2 The two directions, proved by tests</h3>
+<p>Both cases are in <code>test/scan-queue.test.js</code> (<code>:315-420</code>), on the same harness the row's floor tests use: the real <code>Scheduler</code>, the real <code>ScanQueue</code>, the curated eight-project window.</p>
+<table>
+  <tr><th>case</th><th>at base <code>f6777382</code></th><th>with the fix</th></tr>
+  <tr>
+    <td><code>a project pass reads its row block once per interval, not twice</code> (<code>:355</code>)</td>
+    <td><span class="loss">fails, by name</span>: <span class="mono">a (project,row) pair was enqueued twice inside one 30s interval: poc-guidelines/.worktrees/t2 (20.0s apart, full then fast); t3 (15.0s); t4 (10.0s); t5 (5.0s); agent-worktree-gui/.worktrees/t1 (20.0s); ... 18 pairs named</span></td>
+    <td><span class="win">passes</span>: 27 pairs, one enqueue each in 20 ticks; over the next 60 ticks every pair is read again, and the smallest gap between two reads of one pair is 30 s, exactly one interval</td>
+  </tr>
+  <tr>
+    <td><code>a row whose cadence has elapsed is still pulled forward and enqueued</code> (<code>:392</code>)</td>
+    <td>passes</td>
+    <td><span class="win">passes</span>: both rows, last read four intervals ago, are put on the queue on the next tick</td>
+  </tr>
+</table>
+<p>The red run is the base file itself, restored with <code>git show HEAD:lib/scheduler-lifecycle.js</code> and re-run, so the failure is the tree at <code>f6777382</code> and not a paraphrase of it. The second case is the guard the row asks for: if the fix had floored the claim instead of turning the stagger around, a row that is genuinely due would have been delayed by its slot and it would fail here.</p>
+
+<h2>5. The second note: the gate's aging now counts offers, and a busy UI ages a fleet over rounds</h2>
+<p><strong>It is a side effect, not intended semantics.</strong> The gate ages a project after <code>MAX_DEFERS</code> distinct admission cycles in which it was refused (<code>lib/scan-yield.js:19, 91-105</code>), and a cycle is a tick. Before today's floor fix the same project was offered on every tick, so ten refusals were ten ticks and the documented reading was literally true: "Ten consecutive deferred ticks is ~10 s at the scheduler's 1 s tick" (<code>lib/scan-yield.js:17-18</code>). After the fix a project is offered once per <code>passRetrySeconds</code> (5 s, <code>lib/scheduler.js:113</code>) and, because the floor serves the least recently offered first, at most once per <em>round</em> across the fleet (<code>lib/scheduler.js:392-411</code>). Ten refusals are then ten offers, not ten seconds.</p>
+<p>Measured, all-recent window, permanently busy UI, one simulated second per tick:</p>
+<pre>busy UI, 8 projects, 160 ticks:
+  poc-guidelines: offers=11 firstRead=52s      agent-worktree-gui: offers=11 firstRead=53s
+  Menu: offers=11 firstRead=55s                oauth2-multi: offers=11 firstRead=56s
+  sefl-ruleset: offers=11 firstRead=59s        menu-web: offers=11 firstRead=60s
+  optym-transmission-multi: offers=11 firstRead=62s  sales-territory-poc: offers=11 firstRead=63s
+  gate: {"deferred":80,"agedOut":8,...,"maxDefers":10}
+
+busy UI, 133 projects, 120 ticks:
+  projects offered at least once: 133/133, max offers to one project 2
+  projects whose pass was admitted: 0, earliest first read Infinitys
+  gate: {"deferred":240,"agedOut":0,...,"maxDefers":10}</pre>
+<p>On eight projects a held project first reads at 52 to 63 s where the base floor read it at 10 s (the previous report's measurement, <code>docs/reports/scan-scheduler-hot-loop-2026-12-24.html</code> section 2.2: eleven offers in sixteen seconds, admitted at +10 s). On 133 projects nothing is admitted inside two minutes at all: the round is <code>ceil(133 / 2)</code> ticks, about 67 s, so ten offers is about eleven minutes. The comment beside <code>PASS_RETRY_SECONDS</code> claims the short interval keeps a busy UI able to lift its hold "in tens of seconds" (<code>lib/scheduler.js:108-113</code>); the measurement says it does not, on any fleet where a round is longer than the interval. The intent is right and the mechanism no longer delivers it.</p>
+<div class="verdict ok">
+<strong>The smallest change that restores per-tick aging without bringing back the duplicate offer.</strong> Age on the <em>age of the hold</em>, not on the count of refusals: in <code>lib/scan-yield.js</code>, stamp a project's first refusal of its current streak (<code>holdSince</code>, one Map beside <code>defers</code> at <code>:43-47</code>), clear it when an admission succeeds (<code>:123-124</code>), and add the project to <code>aged</code> when <code>now - holdSince &gt;= maxDefers * 1000</code> instead of when the refusal count reaches <code>maxDefers</code>. Ten seconds then means ten seconds whatever the offer rate is, which is the documented contract, and it cannot bring the duplicate offer back because it changes nothing in <code>floorDue</code>: the one offer per project per interval, and the least-recently-offered rotation, stay exactly as they are (<code>lib/scheduler.js:392-411</code>). The heavy cap still bounds an aged project's pass (<code>lib/scan-yield.js:110-121</code>). This is named, not made: the row's brief asks for the report's answer here, and the gate is outside the files this row may change.
+</div>
+
+<h2>6. What this change did not fix, found by the same measurement</h2>
+<p>The row's brief says to remove only the shape the backward move creates, so two other shapes the (project,row) count found are named here, with their counts, and left alone.</p>
+<h3>6.1 The same pair read by the due clock on consecutive ticks</h3>
+<p>On the real fleet this dominates: 328 of the 355 overlapping events in 20 s after the fix (316 in the base arm), and 2,931 of 2,998 in 90 s, are <code>tick -&gt; tick</code> one second apart. The mechanism is not <code>dueAfter</code>: a fast read whose verdict is stale escalates to a full read (<code>lib/scheduler-lifecycle.js:806-807</code>), the gate refuses the escalation with <code>retryMs = 1000</code> and <code>yielded = true</code> (<code>lib/scheduler-lifecycle.js:966-975</code>), and <code>fullScan</code>'s catch parks the <em>pair</em> for one second (<code>lib/scheduler-passes.js:113-117</code>). The next tick's <code>enqueueDue</code> reads the expired park as "released by an expired backoff, due NOW" and skips the cadence entirely (<code>lib/scheduler-lifecycle.js:766-771</code>), so the already-read row is dispatched again, goes stale again, is refused again, and is parked again. One git scan per second per stale row until the gate admits its escalation. The smallest change is one condition: in that catch, do not park the pair when the refusal was a gate yield (<code>e.yielded</code>), because the fast read that asked for the escalation has already claimed the row and the row's own cadence is the right retry.</p>
+<h3>6.2 The pass reading a row the due clock read in the same second</h3>
+<p>27 overlap events in 20 s after the fix (44 at base): the pass's row block does not consult the row's claim, so a project pass that starts just after a due-clock read re-reads that row at full depth (<code>lib/scheduler-passes.js:414-439</code>). Removing it means either the pass skipping rows that are fresh (which changes what a pass is for) or the pool merging a fast and a full request for one path into the deeper job (which changes what a caller is promised). Both are decisions of their own, not this row's.</p>
+
+<h2>7. How to re-run it</h2>
+<pre>node --test --test-reporter=spec test/scan-queue.test.js    # 12 cases, the two above included
+npm run test:changed                                        # the project's fast gate: 3 files, 20 cases, exit 0
+npm run verify:row-chips                                    # the row's verify surface: 178 checks, 0 failed</pre>
+<p>The red run of the first case is <code>git show HEAD:lib/scheduler-lifecycle.js &gt; lib/scheduler-lifecycle.js</code>, run the test file, then restore the fix. The scratch probes are not kept; the windows they build are the ones section 1 describes and the numbers above are their output.</p>
+
+<footer>
+Frozen at agent-worktree-gui 3.43.159 (<code>f6777382</code> plus this branch's commits), measured 2026-12-24 on this Windows host. Files touched by the change: <code>lib/scheduler-lifecycle.js</code> (<code>dueAfter</code>) and <code>test/scan-queue.test.js</code> (the two cases). No long dashes were used in this page.
+</footer>
+</main>
+</body>
+</html>
