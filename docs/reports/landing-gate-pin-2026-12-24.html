@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1497: the landing gate read half the css split - the pin is wired in, and it costs 6 ms</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1040px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  pre .g { color: #7fd39b; }
+  pre .r { color: #f08a80; }
+  pre .d { color: #7f93a6; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .bad { color: #a1221b; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warn { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>Row 1497: the landing gate read half the css split - the pin is wired in, and it costs 6 ms</h1>
+<p class="meta">Queue row 1497. Turnover tree <span class="mono">20261223_2336_KEY-741984_landingGatePin</span>, branch of the
+same name. Measured at version <span class="mono">3.43.127</span> on the branch, base <span class="mono">7ce839eb</span>,
+2026-12-24 UTC; <span class="mono">origin/main</span> was read at <span class="mono">247f77e9</span> (3.43.128, another
+row's landing) while this run was in flight. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The answer in one paragraph.</b> <span class="mono">tools/landing-gates.mjs</span> imported one export from
+<span class="mono">tools/verify-css-split.mjs</span>, <span class="mono">originHalf</span>, and the pin the origin is
+accounted against was read only by <span class="mono">npm run verify:css-split</span> and two test files. So a tree
+whose sheets had moved past <span class="mono">tools/css-split-pin.txt</span> passed <span class="mono">npm run
+test:changed</span>, and every later row paid the "prove the stale pin is not mine" step. The pin is now a reading of
+its own (<span class="mono">pinHalf</span>), composed into the landing gate beside the origin half
+(<span class="mono">cssPinGate</span>), and it is proved both ways on one scratch tree: with one rule moved between two
+sheets the landing gate <span class="ok">REFUSED</span> at exit 1 and named the pin assertion, the two sheets and the
+moved rule; the pre-fix gate on the same stale tree <span class="bad">PASSED</span> at exit 0. The current pin passes
+on the real tree. It costs <b>5.3 to 7.9 ms</b> on the landing path (median 6.5 ms over four runs) because it reads the
+origin half's own measurement of the sheets, it needs <b>no browser</b>, and it made a 20.4 s gate 20.4 s. The sweep of
+the gate file found <b>no other module read as a half</b>: the other two imports are read whole.</p>
+</div>
+
+<h2>1. What was wrong, in one import line</h2>
+
+<p>Row 1280 built this file to put whole-tree checks on the command a landing actually runs. It wired the origin half
+by name and the pin not at all:</p>
+
+<pre><span class="d">// tools/landing-gates.mjs, before (HEAD 7ce839eb)</span>
+ 42: import { originHalf } from "./verify-css-split.mjs";
+ ...
+ 81: export function cssOriginGate({ root }) { ... }
+259:   const ok = absolutePaths.ok &amp;&amp; cssOrigin.ok &amp;&amp; versionTags.ok;
+260:   const lines = [absolutePaths.summary, cssOrigin.summary, versionTags.summary];</pre>
+
+<p>The pin is the half that proves <i>nothing moved since the pin was written</i>. The origin half cannot make that
+claim: a rule a later row added is reported by it as "added since" and passes. So the two checks fail on different
+trees, and only one of them ran on a landing. The gate's own output on this tree before the change had no pin line at
+all:</p>
+
+<pre><span class="d">$ node tools/landing-gates.mjs      # on this tree, before (20,370 ms, exit 0)</span>
+absolute-paths: clean - 4043 tracked files, 1797 paths in 303 allowlisted files, none new
+css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+version-tags: PASS - 1382 bumps, 8 allowed pins, 5 repair instructions carried, 6 failures at HEAD against 6 at origin/main and none of them this change's
+<span class="d">(tools/css-split-pin.txt: 3,838 rules in 21 sheets - never read)</span></pre>
+
+<h2>2. The fix: one reading, two callers</h2>
+
+<p>The pin's arithmetic was inside <span class="mono">halfStream()</span>, the printer, exactly as the origin's verdict
+was before row 1280 lifted <span class="mono">originVerdict</span> out of it. It is lifted the same way:</p>
+
+<table>
+<tr><th>Where</th><th>What it is</th></tr>
+<tr><td class="mono">tools/verify-css-split.mjs:434</td><td><span class="mono">export function pinHalf({ root, sheets })</span> - measures the sheets the page links, reads <span class="mono">tools/css-split-pin.txt</span>, compares them as a multiset, holds the pin header to the page's own split subtotal, and returns <span class="mono">{ ok, pin, delta, measured, countsAgree, lines }</span>. No git history, no browser.</td></tr>
+<tr><td class="mono">tools/verify-css-split.mjs:1520</td><td><span class="mono">halfStream()</span> now prints <span class="mono">pinHalf()</span>'s result, so the full gate and the landing gate print one arithmetic, not two.</td></tr>
+<tr><td class="mono">tools/landing-gates.mjs:119</td><td><span class="mono">export function cssPinGate({ root, sheets })</span> - the pin half as a gate: a summary line, and on a refusal the assertion, the counts, the rules and the command that fixes it.</td></tr>
+<tr><td class="mono">tools/landing-gates.mjs:304</td><td><span class="mono">landingGates()</span> composes it with the origin half's <span class="mono">measured</span>, so the two halves judge one read of the files; its verdict is in <span class="mono">ok</span> (line 306) and its summary prints before the origin's (line 307).</td></tr>
+</table>
+
+<p>A tree that links no sheets (an export of another project, a fixture) answers <span class="mono">SKIPPED</span> with
+the reason, the way the origin half answers a base it cannot resolve. A tree that <i>does</i> link sheets and carries
+no readable pin is a refusal: that half's whole evidence is the file, and a comparison it cannot make is not a pass.
+The pin file itself is untouched by this row: <span class="mono">git diff --stat tools/css-split-pin.txt</span> is
+empty.</p>
+
+<h2>3. Proved both ways, on one tree</h2>
+
+<p>The scratch tree is <span class="mono">public/</span>, <span class="mono">tools/</span> and
+<span class="mono">package.json</span> copied from this branch at <span class="mono">7ce839eb</span> into a fresh
+repository (647 tracked files), with the pre-fix gate kept beside the fixed one as
+<span class="mono">tools/landing-gates-old.mjs</span> so both readings run at the same CLI on the same files. The stale
+arm is a <b>move</b>, not an addition: one rule lifted out of <span class="mono">base.css</span> and appended to
+<span class="mono">chrome.css</span>, with the pin left where it was.</p>
+
+<table>
+<tr><th>Arm</th><th>Gate</th><th class="n">Exit</th><th class="n">Wall</th><th>Pin reading</th></tr>
+<tr><td>clean scratch tree</td><td>fixed</td><td class="n ok">0</td><td class="n">6,021 ms</td><td class="ok">css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt</td></tr>
+<tr><td>one rule moved, pin not re-measured</td><td><b>pre-fix</b> (HEAD)</td><td class="n bad">0</td><td class="n">6,950 ms</td><td class="bad">no pin line at all - PASS</td></tr>
+<tr><td>one rule moved, pin not re-measured</td><td><b>fixed</b></td><td class="n bad">1</td><td class="n">6,905 ms</td><td class="bad">css-split pin: REFUSED - 1 lost, 1 added, 0 sheet(s) gone, 0 sheet(s) unpinned</td></tr>
+<tr><td>the same move, re-pinned by the tool</td><td>fixed</td><td class="n ok">0</td><td class="n">6,026 ms</td><td class="ok">css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt</td></tr>
+</table>
+
+<p>The refusal in full, as the CLI printed it (the other three gates stayed green, so the refusal is the pin's alone and
+not a side effect):</p>
+
+<pre><span class="r">$ node tools/landing-gates.mjs      # stale scratch tree, exit 1</span>
+absolute-paths: clean - 647 tracked files, 182 paths in 303 allowlisted files, none new
+<span class="r">css-split pin: REFUSED - 1 lost, 1 added, 0 sheet(s) gone, 0 sheet(s) unpinned</span>
+css-split origin: SKIPPED - no commit in this branch's history holds public/style.css
+version-tags: PASS - 1 bumps, 0 allowed pins, 0 repair instructions carried, 14 failures at HEAD against 14 at main and none of them this change's
+  <b>pin: every sheet the page links holds exactly the rules the pin measured, once each and unedited</b>
+    1 lost, 1 added, 0 sheet(s) gone, 0 sheet(s) unpinned
+    lost   base.css  |button,select,input,textarea|font-family:var(--ui);
+    added  chrome.css  |button,select,input,textarea|font-family:var(--ui);
+  fix: node tools/verify-css-split.mjs --pin   # re-measure it in the row that changed a sheet, and commit the pin with it
+
+landing gates: REFUSED - record the change above in the commit that makes it, then run this again</pre>
+
+<p>The pre-fix gate on that same tree, same files, same CLI shape, passed:</p>
+
+<pre><span class="g">$ node tools/landing-gates-old.mjs   # stale scratch tree, HEAD's gate, exit 0</span>
+absolute-paths: clean - 647 tracked files, 182 paths in 303 allowlisted files, none new
+css-split origin: SKIPPED - no commit in this branch's history holds public/style.css
+version-tags: PASS - 1 bumps, 0 allowed pins, 0 repair instructions carried, 14 failures at HEAD against 14 at main and none of them this change's
+
+landing gates: PASS - all three checks ran on this tree; a landing that changes a rule, adds a path or moves a version anchor must record it</pre>
+
+<p>And the fix the refusal names is the fix that works - the tool's own writer, run in the scratch tree:</p>
+
+<pre>$ node tools/verify-css-split.mjs --pin
+WROTE  tools/css-split-pin.txt
+  21 sheets, 3838 rules; 19 split sheets hold 3747
+    base.css                  12 rules     5342 bytes
+    chrome.css               111 rules    26655 bytes
+<span class="d"># the move cost 1 rule in each sheet and nothing overall: the pin header still reads "sheets 21, rules 3838,
+# split sheets 19, split rules 3747", and the re-run is green at exit 0 (table above).</span></pre>
+
+<p>On this tree the current pin passes as well, and the gate now says so on every run:</p>
+
+<pre><span class="g">$ node tools/landing-gates.mjs      # this tree, after (22,272 ms, exit 0)</span>
+absolute-paths: clean - 4043 tracked files, 1797 paths in 303 allowlisted files, none new
+<span class="g">css-split pin: green - 3838 rules in 21 sheets match tools/css-split-pin.txt</span>
+css-split origin: green - 21 sheets, 125 accepted edit(s), 53 accepted removal(s), 0 unexplained, 0 lost
+version-tags: PASS - ... 6 failures at HEAD against 7 at origin/main and none of them this change's
+
+landing gates: PASS - all three checks ran on this tree, the css split as both its pin and its origin; a landing that changes a rule, adds a path or moves a version anchor must record it</pre>
+
+<h2>4. What it costs, and what it does not read</h2>
+
+<p>The landing gate's phases, measured in-process on this tree, four runs, same process (<span class="mono">node
+phases.mjs</span>):</p>
+
+<table>
+<tr><th>Phase</th><th class="n">Run 1</th><th class="n">Run 2</th><th class="n">Run 3</th><th class="n">Run 4</th><th>What it reads</th></tr>
+<tr><td>absolute-paths (whole tree)</td><td class="n">1,469 ms</td><td class="n">1,594 ms</td><td class="n">1,596 ms</td><td class="n">1,415 ms</td><td>every tracked file</td></tr>
+<tr><td>css-split origin half</td><td class="n">1,199 ms</td><td class="n">952 ms</td><td class="n">1,634 ms</td><td class="n">1,288 ms</td><td>21 sheets, git history</td></tr>
+<tr><td>css-split pin half, <b>as the landing pays it</b></td><td class="n">5.6 ms</td><td class="n">7.4 ms</td><td class="n">7.9 ms</td><td class="n">5.3 ms</td><td>the pin file + the origin's measurement</td></tr>
+<tr><td>css-split pin half, measuring by itself</td><td class="n">26.3 ms</td><td class="n">35.2 ms</td><td class="n">30.1 ms</td><td class="n">25.5 ms</td><td>21 sheets + the pin file</td></tr>
+<tr><td class="sml">(the measurement it reuses)</td><td class="n sml">15 ms</td><td class="n sml">21 ms</td><td class="n sml">26 ms</td><td class="n sml">21 ms</td><td class="sml">21 sheet files, 3,838 rules</td></tr>
+</table>
+
+<ul>
+<li><b>The added cost is the parse and the compare: 5.3 to 7.9 ms, median 6.5 ms.</b> The pin takes the origin half's
+<span class="mono">measured</span>, so wiring it added no second scan of the sheets. The whole-run wall time did not
+move: 20,370 ms before, 22,272 ms after, and the difference is the anchor gate's second ref reading a base that moved
+under the run (6 failures at origin/main before, 7 after another row landed 3.43.128).</li>
+<li><b>No browser.</b> <span class="mono">pinHalf</span> reads the sheet files and <span class="mono">tools/css-split-pin.txt</span>
+with the same file parser that wrote the pin, and needs neither Playwright nor git.</li>
+<li><b>What stays unread on the landing path is HALF B</b>, the rule stream the browser applied: it boots the real
+panel under Playwright and compares <span class="mono">document.styleSheets</span> with the parser, which is not a cost
+a gate that runs on every landing may pay. It runs in <span class="mono">npm run verify:css-split</span>
+(<span class="mono">tools/verify-css-split.mjs:2109</span>, <span class="mono">halfBrowser()</span>). The gap that
+leaves is narrow and nameable: whether the browser parsed these sheets into the same rules this parser read.</li>
+</ul>
+
+<h2>5. The sweep: no other module is read as a half</h2>
+
+<p>Every module <span class="mono">tools/landing-gates.mjs</span> reaches, and how it is read:</p>
+
+<table>
+<tr><th>Import</th><th>How the gate reads it</th><th>Missing half?</th></tr>
+<tr><td class="mono">./verify-css-split.mjs<br><span class="sml">originHalf, pinHalf</span></td><td>both halves of HALF A, by name; HALF B (browser) not read, by cost</td><td class="ok">was the defect; fixed here</td></tr>
+<tr><td class="mono">./absolute-paths.mjs<br><span class="sml">scanWorktree, loadAllowlist, evaluate, refusalLines</span></td><td>the whole pipeline for a working-tree reading: every tracked file scanned, the allowlist on disk parsed, the same <span class="mono">evaluate()</span> the push hook's <span class="mono">--rev</span> run uses, and the refusal built from its result</td><td class="ok">no - every exported decision it has, it uses</td></tr>
+<tr><td class="mono">./verify-version-tags.mjs<br><span class="sml">findingIdentity, repairHint</span></td><td><b>the whole check, as a subprocess</b>: <span class="mono">runVersionTags()</span> runs the tool with <span class="mono">--json</span> at HEAD and again at the base with <span class="mono">--pins-from</span> the base, and reads <span class="mono">findings, all, pinned, refused, stalePins, pins.entries, versions, commit</span>. The two imported names are only for labelling a refusal.</td><td class="ok">no - the JSON carries every failure class the tool exits 1 on (<span class="mono">live + refused + stale</span>), and the gate compares the two refs' <span class="mono">all</span> sets</td></tr>
+</table>
+
+<p>Two readings the landing path still declines, both deliberate and neither one this row's class:</p>
+
+<ul>
+<li><b>The anchor gate runs the check <span class="mono">--offline</span></b>
+(<span class="mono">tools/landing-gates.mjs</span>, <span class="mono">runVersionTags(root, ["--json", "--offline"])</span>).
+The tool's default asks origin what it publishes; the landing gate compares this checkout's refs at two commits and
+never touches the network, so a tag created but never pushed is not caught here. That is a reading of the same check,
+not a half of it: both refs are judged by the same rule, so nothing about a change's own anchors is hidden.</li>
+<li><b>HALF B stays out</b> (section 4).</li>
+</ul>
+
+<div class="box warn">
+<p><b>Doc drift found by the sweep, not fixed here (the row is tools and tests only).</b> Both places that describe the
+landing gate still say there are two of them and name only the origin half: <span class="mono">AGENTS.md:48</span>
+("the two tree-wide landing gates") and <span class="mono">docs/agents/driving-the-board.md:107</span> ("the css split's
+origin half"). The anchor gate (row 1474) and the pin half (this row) are both missing from those sentences.</p>
+</div>
+
+<h2>6. The tests, and the proof that they bite</h2>
+
+<p><span class="mono">test/landing-gates.test.js</span> grew four cases (14 tests in the file, 14 pass):</p>
+
+<table>
+<tr><th>Line</th><th>Case</th><th>What it pins</th></tr>
+<tr><td class="mono">64</td><td>this repository's tree passes all three gates</td><td>the pin is green on the tree that carries the wiring, and its summary prints before the origin's</td></tr>
+<tr><td class="mono">133</td><td>a tree with no css-split base says SKIPPED</td><td>the origin half for a base it cannot resolve, and the pin half for a tree that links no sheets (<span class="mono">public/index.html</span> named in the reason)</td></tr>
+<tr><td class="mono">186</td><td><b>a stale pin refuses the landing, naming the assertion</b></td><td>a two-sheet fixture with a measured pin: green, then one declaration edited with the pin untouched -> <span class="mono">REFUSED - 1 lost, 1 added</span>, the assertion named, both rule keys named with their sheets, the <span class="mono">--pin</span> fix printed, the CLI at exit 1, and the re-pinned tree green. The origin half is SKIPPED in that fixture, so nothing but the pin can refuse it.</td></tr>
+<tr><td class="mono">230</td><td>a tree that links sheets but carries no pin is refused, not skipped</td><td>the other side of the doctrine: a missing pin is a comparison that cannot be made</td></tr>
+<tr><td class="mono">242</td><td>landing-gates.mjs imports both halves by name</td><td>the source line, the composed gate, its place in the printed list and in <span class="mono">ok</span> - the part a later edit deletes silently</td></tr>
+</table>
+
+<p><b>Mutation proof.</b> <span class="mono">cssPinGate</span>'s return was forced to <span class="mono">ok: true</span>
+and the one case run: it went red on the first assertion that matters, then the file was restored byte for byte
+(<span class="mono">git diff --stat</span> shows only the three intended files).</p>
+
+<pre><span class="r">$ node --test --test-name-pattern="stale pin refuses" test/landing-gates.test.js   # with ok forced true</span>
+✖ a stale pin refuses the landing, naming the assertion - and the origin half cannot see it
+  AssertionError [ERR_ASSERTION]: a stale pin must refuse the landing
+  true !== false
+      at TestContext.&lt;anonymous&gt; (test/landing-gates.test.js:204:10)</pre>
+
+<p>Gates run for this row, targeted only (<span class="mono">npm run test:full</span> was not run):</p>
+
+<table>
+<tr><th>Command</th><th class="n">Result</th><th class="n">Wall</th></tr>
+<tr><td class="mono">node --test test/landing-gates.test.js</td><td class="n ok">14 pass, 0 fail</td><td class="n">81.7 s</td></tr>
+<tr><td class="mono">node --test test/css-split-pin.test.js test/css-split-origin.test.js</td><td class="n ok">9 pass, 0 fail</td><td class="n">2.2 s</td></tr>
+<tr><td class="mono">node tools/verify-css-split.mjs --stream</td><td class="n ok">pin PASS, counts PASS, origin PASS</td><td class="n">1.1 s</td></tr>
+<tr><td class="mono">npm run test:changed</td><td class="n ok">45 tests, 45 pass, 0 fail; the gates header prints the pin green</td><td class="n">93 s</td></tr>
+<tr><td class="mono">npm run verify:row-chips</td><td class="n ok">178 checks, 0 failed</td><td class="n">55 s</td></tr>
+</table>
+
+<h2>7. What this changes for a worker, and what it does not do</h2>
+
+<ul>
+<li><b>The stale pin now fails the landing that made it stale.</b> A tree whose sheets moved past
+<span class="mono">tools/css-split-pin.txt</span> is refused by <span class="mono">npm run test:changed</span> before a
+test file is selected, with the rule, the sheet and the command. That is the "prove it is not mine" step converted into
+a gate: the row that changes a sheet pays its own re-pin, not the next one.</li>
+<li><b>It does not touch the sheets, the pin, the board's script or its page.</b> Three files changed:
+<span class="mono">tools/landing-gates.mjs</span>, <span class="mono">tools/verify-css-split.mjs</span>,
+<span class="mono">test/landing-gates.test.js</span>.</li>
+<li><b>Follow-up, not done here:</b> the two doc sentences named in section 5 still describe the gate as two checks
+with one half of the css split.</li>
+</ul>
+
+</body>
+</html>

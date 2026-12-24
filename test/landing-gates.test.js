@@ -7,16 +7,24 @@
 // wiring: `npm run test:changed` runs all three, whatever the diff selects.
 //
 // WHAT IT PINS:
-//   - this repository's own tree passes all three, so the wiring is not a red on the tree that carries it;
+//   - this repository's own tree passes all three, so the wiring is not a red on the tree that carries it - and the
+//     css split passes as BOTH halves, the pin beside the origin (row 1497);
 //   - an absolute path with no ALLOW entry is REFUSED, and the refusal names the file, the line and the exact entry to
 //     add - on a fixture, so the count in the entry is the fixture's and not this repo's;
 //   - a file that grew past its recorded count is refused with its NEW total, which is the count the allowlist means;
-//   - a tree that cannot resolve the css-split base says SKIPPED with the reason instead of passing silently;
+//   - a tree that cannot resolve the css-split base says SKIPPED with the reason instead of passing silently, and so
+//     does the pin half on a tree that links no sheets;
+//   - a pin nobody re-measured REFUSES the landing, naming the assertion, the sheet and the rule that moved - on a
+//     fixture whose origin half is SKIPPED, so the pin half is the only thing that can refuse it. That is the defect
+//     row 1497 was opened for: the landing gate imported originHalf alone and never read the pin;
+//   - re-pinning the fixture turns the same tree green, which is the fix the refusal names;
 //   - a landing that adds an untagged release is REFUSED by the anchor gate, with the tag, the commit and the command;
 //   - a repair-instruction pin over that release does NOT make it pass - the row that adds a pin to record a defect
 //     it cannot fix is the defect this gate was built for;
 //   - the same bump, tagged at the commit that declares it, passes;
-//   - tools/test-changed.mjs runs landingGates BEFORE it selects a test, and the hook still runs the same tool.
+//   - tools/test-changed.mjs runs landingGates BEFORE it selects a test, and the hook still runs the same tool;
+//   - landing-gates.mjs imports BOTH halves of verify:css-split by name, so a later edit cannot delete one of them
+//     and leave the file reading half a check.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -24,7 +32,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ALLOW_FILE } from "../tools/absolute-paths.mjs";
-import { absolutePathsGate, cssOriginGate, landingGates, versionTagsGate } from "../tools/landing-gates.mjs";
+import { absolutePathsGate, cssOriginGate, cssPinGate, landingGates, versionTagsGate } from "../tools/landing-gates.mjs";
+import { measureSheetSet, pinText } from "../tools/verify-css-split.mjs";
 import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
 
 // The fixture's path, declared once. The gate under test refuses a drive-letter path, so a fixture has to hold one;
@@ -56,11 +65,18 @@ test("this repository's tree passes all three gates - the wiring is not a red on
   const gates = landingGates({ root: ROOT });
   assert.equal(gates.absolutePaths.ok, true, gates.absolutePaths.lines.join("\n"));
   assert.match(gates.absolutePaths.summary, /^absolute-paths: clean - \d+ tracked files, \d+ paths in \d+ allowlisted files, none new$/, gates.absolutePaths.summary);
+  assert.equal(gates.cssPin.ok, true, gates.cssPin.lines.join("\n"));
+  assert.match(gates.cssPin.summary, /^css-split pin: green - \d+ rules in \d+ sheets match tools\/css-split-pin\.txt$/, gates.cssPin.summary);
   assert.equal(gates.cssOrigin.ok, true, gates.cssOrigin.lines.join("\n"));
   assert.match(gates.cssOrigin.summary, /^css-split origin: (green - \d+ sheets|SKIPPED - )/, gates.cssOrigin.summary);
   assert.equal(gates.versionTags.ok, true, gates.versionTags.lines.join("\n"));
   assert.match(gates.versionTags.summary, /^version-tags: (PASS - |SKIPPED - )/, gates.versionTags.summary);
   assert.equal(gates.ok, true, gates.lines.join("\n"));
+  // The pin's summary prints before the origin's, in the order verify:css-split itself prints its two halves.
+  assert.ok(
+    gates.lines.indexOf(gates.cssPin.summary) < gates.lines.indexOf(gates.cssOrigin.summary),
+    `the pin is read first, like the gate it comes from\n${gates.lines.join("\n")}`,
+  );
 });
 
 test("an absolute path with no ALLOW entry is refused, naming the file, the line and the exact entry to add", async (t) => {
@@ -122,6 +138,121 @@ test("a tree with no css-split base says SKIPPED, with the reason, rather than p
   assert.ok(gate.skipped, "and it must say why, rather than report a pass it did not run");
   assert.match(gate.summary, /^css-split origin: SKIPPED - /, gate.summary);
   assert.match(gate.skipped, /public\/style\.css/, `the reason names the file it could not find\n${gate.skipped}`);
+
+  // The pin half has its own evidence to miss - the page that links the sheets - and says so the same way, so a
+  // fixture or an export of another project is not refused for a pin it never had.
+  const pin = cssPinGate({ root: repo });
+  assert.equal(pin.ok, true, "a tree that links no sheets does not refuse the landing");
+  assert.ok(pin.skipped, "and it must say why");
+  assert.match(pin.summary, /^css-split pin: SKIPPED - /, pin.summary);
+  assert.match(pin.skipped, /public\/index\.html/, `the reason names the page it could not find\n${pin.skipped}`);
+});
+
+// ---------- the pin half: a landing must read the pin, not only the origin ----------
+
+// A sheet set small enough to read, with the pin written the way the row that changes a sheet writes it: measured,
+// never typed. The origin half has no history here, so this fixture is exactly the shape where reading it alone
+// passes a tree whose pin nobody re-measured.
+async function sheetRepo(t) {
+  const repo = await fixture(t);
+  const files = {
+    "public/index.html": [
+      "<!doctype html>",
+      "<html><head>",
+      '<link rel="stylesheet" href="/base.css" />',
+      '<link rel="stylesheet" href="/chrome.css" />',
+      "</head><body></body></html>",
+      "",
+    ].join("\n"),
+    "public/base.css": ".card { color: #111; }\n.card-title { font-weight: 600; }\n",
+    "public/chrome.css": ".bar { height: 32px; }\n",
+    "README.md": "sheet fixture\n",
+  };
+  for (const [name, body] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(repo, name)), { recursive: true });
+    await writeFile(path.join(repo, name), body, "utf8");
+  }
+  await writePin(repo);
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "fixture: two sheets and the pin that measures them");
+  return repo;
+}
+
+async function writePin(repo) {
+  await mkdir(path.join(repo, "tools"), { recursive: true });
+  await writeFile(path.join(repo, "tools", "css-split-pin.txt"), pinText(measureSheetSet(repo)), "utf8");
+}
+
+test("a stale pin refuses the landing, naming the assertion - and the origin half cannot see it", async (t) => {
+  const repo = await sheetRepo(t);
+  const green = landingGates({ root: repo });
+  assert.equal(green.cssPin.ok, true, green.cssPin.lines.join("\n"));
+  assert.match(green.cssPin.summary, /^css-split pin: green - 3 rules in 2 sheets match tools\/css-split-pin\.txt$/, green.cssPin.summary);
+  // The reason the pin half has to be wired at all: on this tree the origin half is SKIPPED, so a landing that read
+  // only the origin half would pass a pin nobody has re-measured.
+  assert.ok(green.cssOrigin.skipped, "the fixture carries no pre-split history, so the origin half cannot judge it");
+  assert.match(green.cssOrigin.summary, /^css-split origin: SKIPPED - /);
+
+  // One rule moved - a declaration edited - and the pin left where it was: the state a row that changed a sheet and
+  // forgot the re-pin lands with.
+  const sheet = path.join(repo, "public", "chrome.css");
+  const was = await readFile(sheet, "utf8");
+  await writeFile(sheet, was.replace("height: 32px", "height: 48px"), "utf8");
+  assert.notEqual(await readFile(sheet, "utf8"), was, "the fixture sheet really changed");
+
+  const stale = landingGates({ root: repo });
+  assert.equal(stale.ok, false, "a stale pin must refuse the landing");
+  assert.equal(stale.cssPin.ok, false, stale.cssPin.lines.join("\n"));
+  assert.match(
+    stale.cssPin.summary,
+    /^css-split pin: REFUSED - 1 lost, 1 added, 0 sheet\(s\) gone, 0 sheet\(s\) unpinned$/,
+    stale.cssPin.summary,
+  );
+  const text = stale.cssPin.lines.join("\n");
+  assert.match(text, /pin: every sheet the page links holds exactly the rules the pin measured, once each and unedited/, `the refusal names the assertion\n${text}`);
+  assert.match(text, /lost {3}chrome\.css {2}\|\.bar\|height:32px;/, `the lost rule is named with its sheet\n${text}`);
+  assert.match(text, /added {2}chrome\.css {2}\|\.bar\|height:48px;/, `the added rule is named with its sheet\n${text}`);
+  assert.match(text, /fix: node tools\/verify-css-split\.mjs --pin/, `the refusal carries the fix\n${text}`);
+
+  // The command line says the same thing: exit 1, the pin named, the landing refused.
+  const cli = spawnSync(process.execPath, [path.join(ROOT, "tools", "landing-gates.mjs")], { cwd: repo, encoding: "utf8", windowsHide: true });
+  assert.equal(cli.status, 1, `${cli.stdout}${cli.stderr}`);
+  assert.match(`${cli.stdout}${cli.stderr}`, /css-split pin: REFUSED - 1 lost, 1 added/, "the CLI names the pin half");
+  assert.match(`${cli.stdout}${cli.stderr}`, /landing gates: REFUSED/);
+
+  // And the fix the refusal names is the fix that works: re-measure the pin, and the same tree passes.
+  await writePin(repo);
+  const repaired = landingGates({ root: repo });
+  assert.equal(repaired.cssPin.ok, true, repaired.cssPin.lines.join("\n"));
+  assert.match(repaired.cssPin.summary, /^css-split pin: green - 3 rules in 2 sheets match tools\/css-split-pin\.txt$/);
+});
+
+test("a tree that links sheets but carries no pin is refused, not skipped", async (t) => {
+  // The other side of the same doctrine: the origin half may SKIP a base it cannot read, but the pin's evidence is a
+  // file this tree is supposed to carry. A tree with sheets and no pin has no comparison to make, and a silent pass
+  // there is the defect the wiring exists to stop.
+  const repo = await sheetRepo(t);
+  await rm(path.join(repo, "tools", "css-split-pin.txt"), { force: true });
+  const gate = cssPinGate({ root: repo });
+  assert.equal(gate.ok, false, "a missing pin must refuse the landing");
+  assert.match(gate.summary, /^css-split pin: REFUSED - tools\/css-split-pin\.txt does not exist/, gate.summary);
+  assert.match(gate.lines.join("\n"), /fix: node tools\/verify-css-split\.mjs --pin/, gate.lines.join("\n"));
+});
+
+test("landing-gates.mjs imports both halves of verify:css-split by name", async () => {
+  // Being read is the part a later edit deletes silently: the defect row 1497 found was one import line short, and
+  // nothing in the suite noticed because the pin's own test read the module directly.
+  const source = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
+  assert.match(
+    source,
+    /import \{ originHalf, pinHalf \} from "\.\/verify-css-split\.mjs"/,
+    "the landing gate takes both halves of the css split, by name",
+  );
+  assert.match(source, /export function cssPinGate\(\{ root, sheets = null \}\)/, "and composes the pin half into a gate of its own");
+  const compose = source.indexOf("const cssPin = cssPinGate({ root");
+  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags]");
+  assert.ok(compose > 0 && list > compose, "the pin gate is computed and printed by landingGates()");
+  assert.match(source, /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok/, "and it refuses the landing");
 });
 
 test("test:changed runs both gates before it selects a test file, and the pre-push hook runs the same tool", async () => {
