@@ -2247,6 +2247,18 @@
        /board-scaffold.js, `consoleMdIsProse` and `consoleMdPhysicalLines` from /core/console-markdown.js)
        are read at call time, after every script has loaded. -->
   <script src="/board/console-buffers.js"></script>
+  <!-- The card's two deliverable lists, out of app.js (rank 4 of the seams left in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, and the larger of that rank's two
+       blocks): the files popup and the links popup behind a card's two buttons, the openers behind each row, and
+       the forget that removes a row and never the file. The stats row beside it, the rank's second block, stays
+       in app.js for its own cut. Loaded immediately before app.js, which calls these names by bare name and
+       re-exports them on window.WMApp.deliverPopovers; it declares only, so that order costs nothing and nothing
+       here waits on boot. The names it reads elsewhere (`state` from app.js, `esc` from /core/dom-format.js,
+       `apiFetch` from /core/transport.js, `showBanner` from /board/banner.js, `deliver` from /deliverables.js,
+       `deliverFetch` from /board/deliver-rows.js, `conversations` from /turns.js, `renderConversation` from
+       /board/conversation.js, and the globals wtCardDeliverables and wtDeliverScopes) are read at call time,
+       after every script has loaded. -->
+  <script src="/board/deliver-popovers.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
