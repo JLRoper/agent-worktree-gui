@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.123 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.124 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1378 releases from v0.1.0 (2026-10-20) to v3.43.123 (2026-12-23), 3891 commits listed between the tags. The landing's own version bump
+1379 releases from v0.1.0 (2026-10-20) to v3.43.124 (2026-12-23), 3894 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.124 — 2026-12-23 · 3 commits
+
+[`56b202f`](https://github.com/JLRoper/agent-worktree-gui/commit/56b202f45157d0f0214043e2c7d02795dcf37b7e) · [compare v3.43.123...v3.43.124](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.123...v3.43.124)
+
+### Changed
+
+- refactor(board): a turn's console lines move to public/board/console-buffers.js (cut 6, row 1361) ([`0c89a1e`](https://github.com/JLRoper/agent-worktree-gui/commit/0c89a1ea7548089986d9a91f6d2dae01b93110f3))
+
+### Docs & tests
+
+- docs: render the changelog - 1378 releases ([`5564589`](https://github.com/JLRoper/agent-worktree-gui/commit/556458900d3bb41560442c67994cdded7eedbf52))
+- docs(report): the console buffers cut, its two hashes, the 4 names and the page proof (row 1361) ([`082abe8`](https://github.com/JLRoper/agent-worktree-gui/commit/082abe88beb5dd72172e26f95881637d65dbc3ba))
 
 ## v3.43.123 — 2026-12-23 · 3 commits
 
