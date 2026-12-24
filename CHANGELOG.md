@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.124 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.125 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1379 releases from v0.1.0 (2026-10-20) to v3.43.124 (2026-12-23), 3894 commits listed between the tags. The landing's own version bump
+1380 releases from v0.1.0 (2026-10-20) to v3.43.125 (2026-12-23), 3897 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.125 — 2026-12-23 · 3 commits
+
+[`5ce8a8b`](https://github.com/JLRoper/agent-worktree-gui/commit/5ce8a8b53d014d2d815e2320472dc012948a56c0) · [compare v3.43.124...v3.43.125](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.124...v3.43.125)
+
+### Fixed
+
+- fix(kit): the band's splice anchors on its own record, so 11 slices stop reading a 106 KB hole (row 1493) ([`78594d3`](https://github.com/JLRoper/agent-worktree-gui/commit/78594d3ad98a0623e44ad366c1b745d47bb8ea6e))
+
+### Docs & tests
+
+- docs: render the changelog - 1379 releases ([`cd87491`](https://github.com/JLRoper/agent-worktree-gui/commit/cd87491d996dc283c748912c8b3a975f01bd9c20))
+- docs(report): the two marker slices, the two banners, and the 106 KB between them (row 1493) ([`465f34a`](https://github.com/JLRoper/agent-worktree-gui/commit/465f34a2d0d0c0c310cf73bcdf14aabd67707169))
 
 ## v3.43.124 — 2026-12-23 · 3 commits
 
