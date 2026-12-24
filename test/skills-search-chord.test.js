@@ -26,9 +26,14 @@ import { readStyleSheets } from "./style-sheets.js";
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").split(String.fromCharCode(13)).join("");
 const assistant = read("public/assistant.js");
 // The Settings window was cut out of app.js into public/settings-window.js (cut 8 of the eight in
-// docs/reports/module-separation-2026-11-28.html), so the page's own scripts are read as one string: the opener the
-// chord calls, the bar's wiring and the painter it uses now live in the new file.
+// docs/reports/module-separation-2026-11-28.html), so the page's own scripts are read as one string for the opener's
+// body, the bar's wiring and the painter it uses.
 const app = `${read("public/app.js")}\n${read("public/settings-window.js")}`;
+// The `window.__openSkillsSearch` assignment was lifted out of that file again, into public/settings-display.js (the
+// display half of the same window), so the file that PUBLISHES the opener is read as its own binding. The pin below
+// judges that file: glued into `app`, it passed only while some other page script happened to carry the line, which is
+// the stale pin row 1520 repaired. The regex is unchanged, so an opener that stops being published still fails here.
+const display = read("public/settings-display.js");
 const html = read("public/index.html");
 const css = readStyleSheets();
 
@@ -77,7 +82,7 @@ test("the chord lives in the one window keydown listener, and the app answers it
   const listener = assistant.indexOf('window.addEventListener("keydown"');
   const { at } = chordBranch();
   assert.ok(listener > 0 && at > listener, "the chord is inside the page's one key listener");
-  assert.match(app, /window\.__openSkillsSearch = focusSkillsSearch;/, "app.js publishes the opener the chord calls");
+  assert.match(display, /window\.__openSkillsSearch = focusSkillsSearch;/, "settings-display.js publishes the opener the chord calls");
   assert.match(assistant, /typeof open === "function"/, "the chord refuses to throw when the opener is absent");
 });
 

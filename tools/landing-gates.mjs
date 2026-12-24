@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// tools/landing-gates.mjs - the three repo-wide checks a landing meets BEFORE any test file is selected.
+// tools/landing-gates.mjs - the five repo-wide checks a landing meets BEFORE any test file is selected, and their six
+// readings: the css split is one check read as two halves.
 //
 // WHY THIS FILE EXISTS (row 1280). Two gates were right and neither one ran on the landing that broke it:
 //
@@ -45,7 +46,7 @@
 // 7 s a ref, where the same check cost 112 s before its 140 per-tag tree reads became one call) a landing pays before
 // it selects a test file, so a gate whose subject is the whole tree is not reachable only by remembering to run it.
 // The session-cost gate added about 2 s to that figure on 2026-12-24 (17.1 s -> 19.1 s measured on this host).
-// All four checks are cheap because all four already exist; this file is the wiring. The css split is counted once:
+// All five checks are cheap because all five already exist; this file is the wiring. The css split is counted once:
 // its pin half reads the origin half's measurement, so wiring it added no second scan of the sheets.
 //
 //   node tools/landing-gates.mjs            # all five checks (the css split as its pin and its origin)
@@ -325,7 +326,7 @@ function runSessionCost({ root, tool }) {
 // `state.settings.taskPriceLimitUsd`, the harness never handed `state` in, and the gate threw at the first card and ran
 // no check for weeks. Row 1502 fixed that and made the crash a named HARNESS-NOT-RUN exit 2 - a guard, which stops the
 // next FALSE RED and not the next ROT, because rot needs a runner. This is the runner: `npm run test:changed` reads it
-// on every landing, whatever the diff selects, the same way it reads the other three.
+// on every landing, whatever the diff selects, the same way it reads the other four.
 //
 // THE COST IS WHY IT CAN BE HERE (measured on this host, 2026-12-24): 1.59 / 1.95 / 2.39 s standalone, and 1.72 / 1.77 /
 // 2.11 / 2.13 s with four of them running at once - against the 17.1 s the checks below already cost. A browser gate is
@@ -547,7 +548,7 @@ export function landingGates({ root = ROOT, base = null } = {}) {
 
 function main(argv) {
   if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all four checks on this working tree)");
+    console.log("usage: node tools/landing-gates.mjs [--base <ref>]   (all five checks, six readings, on this working tree)");
     return 0;
   }
   let base = null;
@@ -558,7 +559,7 @@ function main(argv) {
   }
   if (rest.length) {
     console.error(`landing-gates: unknown argument "${rest[0]}"`);
-    console.error("usage: node tools/landing-gates.mjs [--base <ref>]   (all three checks on this working tree)");
+    console.error("usage: node tools/landing-gates.mjs [--base <ref>]   (all five checks, six readings, on this working tree)");
     return 2;
   }
   let root = process.cwd();

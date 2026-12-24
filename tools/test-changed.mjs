@@ -190,21 +190,23 @@ if (!process.env.WTGUI_TEST_SKIP_REAP) {
   }
 }
 
-// THE LANDING GATES, BEFORE ANY TEST IS SELECTED (row 1280, row 1474, row 1497, row 1506). Four checks, five readings,
-// and none of them reads the diff: the selection rule cannot reach a subject that is the tree rather than one changed
-// file - a changed sheet is named by no test unless that test happens to spell its file name, a doc that adds a path
-// is named by none, a version anchor is named by none either, and the queue card's cost row is drawn by a harness that
-// nothing selected. Left to the selection, a receipt-less rule edit or an unrecorded absolute path was found by
-// whichever later landing ran the gate by hand - which is how row 1218's .deliver-pop edits stayed red on main, row
-// 1273's two records stopped the next push, and row 1506's session-cost gate ran no check at all for weeks. They run
+// THE LANDING GATES, BEFORE ANY TEST IS SELECTED (row 1280, row 1474, row 1497, row 1506, row 1508). Five checks, six
+// readings, and none of them reads the diff: the selection rule cannot reach a subject that is the tree rather than one
+// changed file - a changed sheet is named by no test unless that test happens to spell its file name, a doc that adds a
+// path is named by none, a version anchor is named by none either, the queue card's cost row is drawn by a harness that
+// nothing selected, and a test pin left grepping a file a cut emptied is read by no test but its own. Left to the
+// selection, a receipt-less rule edit or an unrecorded absolute path was found by whichever later landing ran the gate by
+// hand - which is how row 1218's .deliver-pop edits stayed red on main, row 1273's two records stopped the next push, row
+// 1506's session-cost gate ran no check at all for weeks, and row 1507's six stale pins sat behind a cut. They run
 // here instead, whatever the diff selects, and they are the SAME checks a push meets: tools/absolute-paths.mjs is what
 // .githooks/pre-push runs on the commit; the css split is read as BOTH its halves, its PIN (the sheets on disk against
 // tools/css-split-pin.txt, the claim that nothing moved since it was written) and its ORIGIN (what
 // `verify:css-split --stream` reads, a rule edit with no ACCEPTED_EDITS receipt); the anchor gate is
-// tools/verify-version-tags.mjs read on both refs; and the session-cost gate is tools/verify-session-cost.mjs, the
-// queue card's session row and tally drawn from the shipped renderer. The pin half takes the origin half's own
-// measurement of the sheets, so the split is one scan of the files and two readings of it. A red stops the run before a
-// test file starts, because the fix belongs in the commit being made, not after it.
+// tools/verify-version-tags.mjs read on both refs; the session-cost gate is tools/verify-session-cost.mjs, the queue
+// card's session row and tally drawn from the shipped renderer; and the stale-source-pin scan is
+// tools/stale-source-pins.mjs, every test/*.test.js tokenized and each source binding resolved to the files it reads. The
+// pin half takes the origin half's own measurement of the sheets, so the split is one scan of the files and two readings
+// of it. A red stops the run before a test file starts, because the fix belongs in the commit being made, not after it.
 const gates = landingGates({ root });
 console.log("test:changed - the landing gates, on this working tree:");
 for (const l of gates.lines) console.log(`  ${l}`);
@@ -215,8 +217,10 @@ if (!gates.ok) {
       "`node tools/verify-css-split.mjs --pin` and committed beside the sheets; a path a reader cannot open needs an " +
       "entry in tools/absolute-paths.allow; a version anchor needs its tag, or a class: allowed pin with a " +
       "written reason in tools/version-tags-pins.json, in the commit that makes the change - a pin of class: repair " +
-      "is a failure, not a pass; and a check the queue card's harness fails needs the page global named on it " +
-      "(node tools/verify-session-cost.mjs prints the failing check and the name to hand in). No test file was run.",
+      "is a failure, not a pass; a check the queue card's harness fails needs the page global named on it " +
+      "(node tools/verify-session-cost.mjs prints the failing check and the name to hand in); and a test pin whose " +
+      "literal no file its binding reads carries needs the binding pointed at the file that carries the code now " +
+      "(node tools/stale-source-pins.mjs names the test, the line and the file that has it). No test file was run.",
   );
   process.exit(1);
 }
