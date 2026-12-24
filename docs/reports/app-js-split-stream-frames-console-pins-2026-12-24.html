@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, cuts 15 and 16: the stream's frame reader and the console pin sweep (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, cuts 15 and 16: the stream's frame reader and the console pin sweep</h1>
+<p class="meta">Queue row 1361, tree <code>20261224_0308_KEY-741984_appJsVisRep14</code>, its turnover branch of the same
+name. This page measures both bands on this tree's base <code>4320eea0</code>, version 3.43.145, where
+<code>public/app.js</code> is 10,867 lines and <code>public/index.html</code> is 2,479. A later main is a new report,
+never an edit to this one.</p>
+
+<div class="box">
+<p><b>This landing is two cuts, and the last pure moves of phase 1.</b> Rank 7, the stream's frame reader, moves 30
+lines into <code>public/board/stream-frames.js</code> and leaves nothing behind. Rank 10, the console pin sweep,
+moves 25 lines into <code>public/board/console-pins.js</code> and leaves one start call, the 400 ms interval, at its
+place in app.js. Both are byte-identical moves with no rename and no load-order change, and they are two commits in
+one landing because the spans are 3,348 lines apart and on different subjects: the stream and the console.</p>
+<p><b>The sizes the brief gave, and what the file says.</b> The brief priced rank 7 at about 25 lines and rank 10 at
+about 30. Measured on this base by content, rank 7 is <b>30 lines</b> and rank 10 is <b>30 lines</b>, of which 25
+move and 5 stay. Rank 10's 30 is exactly the seam map's figure; rank 7's 30 is five more than the map's 25, and the
+five are the two comment blocks the run carries with it. The names agree with the map in both cases: three for rank
+7 (<code>noteStreamFrame</code>, <code>frameStream</code>, <code>watchStreamFrames</code>) and one for rank 10
+(<code>sweepConsolePins</code>).</p>
+</div>
+
+<h2>1. The two seams, located by content, and what the map says now</h2>
+<p>Both were located by their own text and their own closing braces, never by the line numbers the map printed on
+2026-12-24 when app.js was 13,435 lines. Fourteen module-creating cuts have deleted 3,000 lines from the file since
+that measurement, so every number on the map below the first cut is stale.</p>
+
+<table>
+<tr><th>Seam</th><th>Map's reading</th><th>This base, by content</th><th>Names</th><th>Load-time lines</th></tr>
+<tr><td>Rank 7, "The stream's frame reader"<br><span class="sml">stream and poll</span></td>
+    <td>25 lines, <code>app.js:6222-6246</code>, "CUTTABLE, small"</td>
+    <td><b>30 lines</b>, <code>app.js:5041-5070</code>. Opens on the marker comment ("THE MARKER ARRIVES INSIDE THE
+    FRAME") and closes on <code>watchStreamFrames</code>' brace; the next section's comment is one blank line
+    below.</td>
+    <td class="n">3</td><td class="n">0</td></tr>
+<tr><td>Rank 10, "The console pin sweep"<br><span class="sml">console</span></td>
+    <td>30 lines, <code>app.js:9623-9652</code>, "CUTTABLE, the interval stays"</td>
+    <td><b>30 lines</b>, <code>app.js:8389-8418</code>. Opens on the sweep's comment ("Whatever moved a pinned console
+    off its newest line") and closes on <code>setInterval(sweepConsolePins, 400);</code>. 25 lines move, 5 stay.</td>
+    <td class="n">1</td><td class="n">1</td></tr>
+</table>
+
+<p><b>The neighbours, checked before a byte was cut.</b> Rank 9 (the visibility reporter) is no longer in app.js: cut
+14 took it and it is declared at <code>public/board/visibility.js:38</code>. Rank 8 (the anti-entropy poll) was taken
+inside cut 12's band and is declared at <code>public/board/second-hand.js:155</code>. Rank 14 (the interval block) is
+still in app.js and is the only unit the seam map marks NOT CUTTABLE, for load order rather than names. Nothing else
+in the map's table is still in app.js after this landing.</p>
+
+<p><b>Why two commits and not one cut.</b> The two spans are neither contiguous (rank 10 begins 3,348 lines below rank
+7) nor one subject (the page's EventSource against the console's 400 ms pass), and the doors they add are separate
+names. The brief's rule takes them as two commits in one landing in that case, and that is what this is: commit
+<code>3230a25a</code> is rank 7 and commit <code>5d6ca340</code> is rank 10.</p>
+
+<h2>2. What has to stay, every one of them, and where it lives after the cut</h2>
+<p>One thing stays in total, and it is rank 10's start call. Rank 7 leaves nothing: it has no column-0 statement at
+all, so there is nothing to keep and its listener travels inside the function that registers it.</p>
+
+<table>
+<tr><th>What stays</th><th>Where it lives now</th><th>Why it may not move</th></tr>
+<tr><td><code>setInterval(sweepConsolePins, 400);</code> and its four-line comment, 5 lines, byte-identical</td>
+    <td><code>public/app.js:8410-8414</code> (base 8414-8418), the same point in that file's load it always
+    ran</td>
+    <td>The one timer the page keeps off <code>public/core/panel-clock.js</code>, at the cadence rows 1342 and 1343
+    froze. Carried into a script that loads immediately before app.js it would register a few milliseconds earlier;
+    left here it registers when it always did and reads the moved name by bare name.</td></tr>
+<tr><td>Nothing else: no listener, no constant</td><td>-</td>
+    <td>Rank 7's one listener is <code>es.addEventListener("snapshot", ...)</code> inside
+    <code>watchStreamFrames</code>, so it is registered by that function's call, not at load. Rank 10's sweep
+    registers nothing and holds no constant. <code>frameStream</code> is a module-private binding written only by the
+    watch that moved with it.</td></tr>
+</table>
+
+<p><b>The call sites that stay, unchanged.</b> All of them are calls by bare name, which a move to a script loaded
+before app.js keeps identical: <code>watchStreamFrames()</code> from <code>connect()</code> at
+<code>public/app.js:5608</code> and from the boot's <code>queueMicrotask(watchStreamFrames)</code> at
+<code>:10822</code>; <code>setInterval(sweepConsolePins, 400)</code> at <code>:8414</code>. The sweep's own reads are
+all inside the function, at call time: <code>placedNodes</code> and <code>stickSubConsole</code>
+(<code>public/board/console-rows.js:89</code>, <code>:769</code>), <code>outDragging</code>
+(<code>public/board/console-grip-zoom.js:103</code>), <code>stickConsole</code>
+(<code>public/board/job-line.js:34</code>), <code>paintAtEnd</code> and <code>paintToBottom</code>
+(<code>public/board/console-tools.js:537</code>, <code>:543</code>). The frame reader reads <code>state</code> and
+<code>paintConfigLine</code> from app.js and <code>frameMarkerOf</code> from <code>public/board-scaffold.js:4432</code>,
+again only at call time.</p>
+
+<h2>3. A move, not a conversion: the bytes, the names, the tags, the doors</h2>
+<table>
+<tr><th>Cut</th><th>Moved span</th><th>LF sha256</th><th>CRLF sha256</th></tr>
+<tr><td>15, rank 7</td><td>30 lines, <code>app.js:5041-5070</code><br>= <code>stream-frames.js:31-60</code></td>
+    <td class="hash">0fb0b2ac2d9483709430d14454a24fb0fab44e2d737382cc0f624a7b00d3ae27</td>
+    <td class="hash">898c738a11f739a7c9fe30d3731fd56532903dd18c2ac55e086c1e1cf21cc177</td></tr>
+<tr><td>16, rank 10, moved</td><td>25 lines, <code>app.js:8389-8413</code><br>= <code>console-pins.js:31-55</code></td>
+    <td class="hash">1b5888533e4ba0d624412b8d5277674e5987880f24839d7c46198b698f9a2f3b</td>
+    <td class="hash">08d04b4d86d5ca1ba6a3121794c62a3d803b588f4f8b396942641ce1d75f703d</td></tr>
+<tr><td>16, rank 10, stays</td><td>5 lines, <code>app.js:8414-8418</code><br>now <code>app.js:8410-8414</code></td>
+    <td class="hash">e8e4919d7519763a05cb4dce26435f4270511d03f87029027adc8b0da336661d</td>
+    <td class="hash">46818e56676860537aa71f30dfbb730deee18cde6d80c54613a6d020ad4c5229</td></tr>
+<tr><td>16, the whole span rebuilt</td><td>30 lines = module run + residual, both read from the NEW app.js</td>
+    <td class="hash">ef7b9ce06b2f58d006a3cd04dcc9ad3026b43399bfcf65f3bea08a92de74cbcb</td>
+    <td class="hash">3e82b4c0c64743d1f88ef7154ca5daf40f1ef8969fd1c1c73c4354c28a5f1755</td></tr>
+</table>
+<p>The rebuild is the proof that nothing was lost: the moved 25 lines come out of the new module, the staying 5 out
+of the new app.js, and putting them back in base order reproduces the base span's own hashes, not a copy of the base
+file. Rank 7 stays behind in no line at all, so the module's run alone is the base span and hashes to it directly.</p>
+
+<p><b>Names, before and after.</b> Top-level declarations: 412 at the base, 408 in app.js after the two cuts, 3 in
+<code>stream-frames.js</code> and 1 in <code>console-pins.js</code>, 412 in all. None added, none renamed, none
+dropped, none declared twice, and no name in two files. The check is the count of
+<code>function|async function|const|let|var|class</code> at column 0 in each file.</p>
+
+<p><b>Where the tags went.</b> <code>public/index.html:2359</code> loads <code>/board/stream-frames.js</code> and
+<code>:2369</code> loads <code>/board/console-pins.js</code>, both immediately before <code>/app.js</code> at
+<code>:2370</code>. That is the position all fourteen landed cuts used, and each tag carries a comment naming the
+rank, the subject and what stays. Neither file runs a statement at load, so neither tag moves a pixel or a timer.</p>
+
+<p><b>Where the doors went.</b> app.js gains two re-export objects at the top of the file, in the order the commits
+landed: <code>window.WMApp.streamFrames</code> at <code>706-708</code> (the thirtieth door) and
+<code>window.WMApp.consolePins</code> at <code>720-722</code> (the thirty-first). Each carries the same paragraph
+the fourteen landed doors carry. <code>const state</code> did not move: it keeps its declaration, its place and its
+file, now <code>public/app.js:778</code> (750 at the base, the 28 lines being the two doors above it). The cut 15
+tombstone is at <code>5055-5065</code>; the cut 16 tombstone is at <code>8398-8408</code> with the staying block at
+<code>8410-8414</code>.</p>
+
+<p><b>The bytes carry no long dash.</b> Neither moved span contains U+2013 or U+2014, and every line written for this
+landing (two module headers, two tags, two doors, two tombstones, two test comments and this page) carries none
+either.</p>
+
+<h2>4. The tests and the gates</h2>
+<table>
+<tr><th>Gate</th><th>What it answered</th></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td>
+    <td class="ok">PASS on all four: absolute-paths clean (4,069 tracked files, none new), css-split pin green (3,838
+    rules in 21 sheets), css-split origin green (0 unexplained), version-tags PASS (1 failure at HEAD, 2 at
+    origin/main, none of them this change's)</td></tr>
+<tr><td><code>npm run verify:session-cost</code></td><td class="ok">53/53 checks held, also green inside the landing
+    gates</td></tr>
+<tr><td><code>npm run verify:frame-drop-race</code></td><td class="ok">3 of 3 cases pass the invariant</td></tr>
+<tr><td><code>npm run verify:panel-boot</code></td><td class="ok">PASS, no panel-booting file exposed (48 of 98 on
+    boot(), 0 with a gap off it)</td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td class="ok">911 files, 56 justified hits, 0 new, 0 stale</td></tr>
+<tr><td>targeted tests</td><td class="ok">48 tests in console-grip, job-line-tool-key, march-row and
+    session-follow-latch; 15 in console-tail-pin, panel-clock-clocks, placed-nodes and boot-frame-age; 3 in
+    boot-frame-age through <code>test:module public/board/stream-frames.js</code>. 0 failed in all three
+    runs.</td></tr>
+<tr><td><code>test:module public/board/console-pins.js</code></td><td class="warn">0 files name or import it. The tool
+    says so in its own words: that is a finding, not a pass. The band's guard is
+    <code>test/console-grip.test.js:276</code> (repointed to the module) and its interval is held by
+    <code>test/panel-clock-clocks.test.js:69</code> (unchanged, because the interval stayed).</td></tr>
+</table>
+
+<p><b>Two test files were repointed, with no assertion changed.</b> <code>test/boot-frame-age.test.js:34</code> reads
+<code>public/board/stream-frames.js</code> and <code>:104</code> grabs <code>noteStreamFrame</code> from it.
+<code>test/console-grip.test.js:34</code> reads <code>public/board/console-pins.js</code> and <code>:276</code> holds
+its pointer guard there. Both are the row 1507 shape: a source pin reads the file that carries its subject now.</p>
+
+<h2>5. The page twice: the same readings, and both bands driven</h2>
+<p>A throwaway probe booted the panel from this tree and from a <code>git archive</code> export of
+<code>4320eea0</code>, each over its own copy of one fixture built by the same code at fixed commit dates (two
+projects, two worktrees each, one commit per tree), and read the same values off both live pages with the same code
+before and after driving both bands. Result: <b>40 readings identical, 10 differ, 0 page errors and 0 console errors
+on both</b>. Every one of the 10 differences is something this landing adds: the two doors, the two tags, the door
+count (36 to 38), the script count (126 to 128) and the index of <code>/app.js</code> (118 to 120). The page's timer
+census is identical in both, in order: <code>reorder@5000, visible-sample@3000, visible-heartbeat@5000, clocks@1000,
+thinking@1000, blocks@3000, roster@5000, resync@30000, deliver-poll@60000</code>. That is the load-order proof: the
+two files register nothing at load, so not one task moved.</p>
+
+<table>
+<tr><th>Driven</th><th>Reading, head</th><th>Reading, base</th></tr>
+<tr><td>The watch attaches to the page's own EventSource</td><td>event <code>snapshot</code>, listener attached</td>
+    <td>the same</td></tr>
+<tr><td>A marked frame fed through that listener</td>
+    <td><code>state.frame = { cached: true, at: 2026-12-20T20:29:18.000Z, ageMs: 42000 }</code>, config line reads
+    "board frame cached, built NdNh ago"</td><td>the same</td></tr>
+<tr><td>A delta frame fed next</td><td><code>cached: false, at: null, ageMs: null</code>, "board frame assembled
+    here"</td><td>the same</td></tr>
+<tr><td>A plain unmarked frame after that</td><td>still "assembled here"</td><td>the same</td></tr>
+<tr><td>A console pinned, scrolled to the top, and grown by the writer's own <code>grew()</code></td>
+    <td>400 ms sweep ran, <code>scrollTop</code> 0 to 300 of 300, <code>_sweepGrow === _grow</code>, wrap class
+    <code>is-at-end</code> true</td><td>the same</td></tr>
+<tr><td>The same console UNpinned and grown</td><td><code>scrollTop</code> stayed 0, <code>_sweepGrow</code> still
+    recorded the pass</td><td>the same</td></tr>
+<tr><td>A console the reader took over, chip dirty</td><td><code>_chipDirty</code> true to false on the next
+    pass</td><td>the same</td></tr>
+</table>
+<p class="sml">The console the sweep drives is placed by the probe, because the fixture's board holds no job of its
+own; the interval, the sweep, the pin record (<code>state.outPinned</code>), the writer's <code>grew()</code> and both
+paint paths are the page's own, and every number above comes off the live node after the real 400 ms pass ran. The
+probe and its files were deleted before this commit.</p>
+
+<h2>6. The phase 1 closing number</h2>
+<p>Measured from git, over every commit of row 1361 that moved app.js lines into a module it created: <b>14 cuts,
+14 modules, 3,000 lines moved</b>. Twelve of those commits were already on main when this landing started; the last
+two are this landing. The subjects carry the cut numbers and skip 5 and 7, so the label count and the commit count
+are not the same number; the count below is commits.</p>
+<table>
+<tr><th>Commit</th><th>app.js lines deleted</th><th>Module added</th></tr>
+<tr><td>679b18a2</td><td class="n">507</td><td>public/board/question.js</td></tr>
+<tr><td>88ca75fe</td><td class="n">217</td><td>public/board/rate-history.js</td></tr>
+<tr><td>ad915cd1</td><td class="n">213</td><td>public/board/turn-words.js</td></tr>
+<tr><td>0c89a1ea</td><td class="n">165</td><td>public/board/console-buffers.js</td></tr>
+<tr><td>7b4c51fc</td><td class="n">237</td><td>public/board/deliver-popovers.js</td></tr>
+<tr><td>81d0afa8</td><td class="n">172</td><td>public/board/live-pulse.js</td></tr>
+<tr><td>7d84750d</td><td class="n">164</td><td>public/board/stats-row.js</td></tr>
+<tr><td>875ad65f</td><td class="n">236</td><td>public/board/header-badges.js</td></tr>
+<tr><td>d122cfd7</td><td class="n">737</td><td>public/settings-display.js</td></tr>
+<tr><td>923db041</td><td class="n">170</td><td>public/board/second-hand.js</td></tr>
+<tr><td>6be75c37</td><td class="n">74</td><td>public/board/console-grip-zoom.js</td></tr>
+<tr><td>d8eecdea</td><td class="n">53</td><td>public/board/visibility.js</td></tr>
+<tr><td>3230a25a</td><td class="n">30</td><td>public/board/stream-frames.js</td></tr>
+<tr><td>5d6ca340</td><td class="n">25</td><td>public/board/console-pins.js</td></tr>
+<tr><td><b>total</b></td><td class="n"><b>3,000</b></td><td>14 modules</td></tr>
+</table>
+
+<table>
+<tr><th>Phase 1, closed</th><th>Lines</th><th>Where it comes from</th></tr>
+<tr><td>public/app.js now</td><td class="n">10,863</td><td>measured on this branch after cut 16</td></tr>
+<tr><td>lines the fourteen cuts moved</td><td class="n">3,000</td><td>the table above</td></tr>
+<tr><td>modules they created</td><td class="n">14</td><td>thirteen under public/board, one under public/</td></tr>
+<tr><td>the route's phase 1 target</td><td class="n">10,449</td><td><code>docs/reports/appjs-5k-route-2026-12-24.html</code>:
+    12,445 minus its ten blocks' 1,996 free lines</td></tr>
+<tr><td><b>distance to the target</b></td><td class="n"><b>414 above</b></td><td>10,863 - 10,449</td></tr>
+<tr><td>the floor</td><td class="n">1,086</td><td>the same report: state and doors kept (548 + 247 + 291)</td></tr>
+<tr><td><b>distance to the floor</b></td><td class="n"><b>9,777 above</b></td><td>10,863 - 1,086</td></tr>
+</table>
+
+<p><b>The target was not met by pure moves, and by this much: 414 lines.</b> Two things are true at once and both
+matter for the next seam. First, the route's arithmetic was measured on a 12,445-line file and the file grew after
+that measurement (the seam map was taken at 13,435), so 10,449 and today's 10,863 are not on one base; the 414 is the
+honest reading of the figure the route names against the file that exists. Second, and the part that does not depend
+on which base is used: the seam map's cuttable units are now all taken except rank 14, which it marks NOT CUTTABLE
+for load order. There is no pure move left to close the gap with.</p>
+
+<p><b>What that means for the loader seam.</b> The next step is the one the route calls S1: 133 listener bodies whose
+registrations stay in app.js while the bodies become named functions in modules. The route sized it at 3,249 lines in
+133 bodies, 3,275 lines across five steps, taking the file to 7,174. Starting it from 10,863 rather than from a hoped
+figure leaves 3,689 lines to the 7,174 mark, and 9,777 to the floor. Every one of those numbers is measured. The
+app.js line count moved 10,867 to 10,862 on cut 15 (30 out, 11 tombstone lines and a 14-line door in) and 10,862 to
+10,863 on cut 16 (25 out, 12 tombstone lines, a 14-line door in), so the net of this landing's two cuts is 4 lines
+off a file that gave up 55.</p>
+
+<h2>7. What this landing does not do</h2>
+<ul>
+<li>It does not touch rank 14, the interval block, which the seam map marks NOT CUTTABLE as a block because its
+    load-time order is the block.</li>
+<li>It does not move the 400 ms interval. The start call stays at <code>public/app.js:8410-8414</code>, byte-identical,
+    which is what the map's verdict asks for.</li>
+<li>It does not rename anything, reformat a moved line, or change the order the page loads its scripts in. The two new
+    tags sit immediately before <code>/app.js</code> and neither file runs a statement at load.</li>
+<li>It does not add a test for <code>public/board/console-pins.js</code>: nothing in test/ names or imports that file,
+    and the two pins that guard the band read it (one repointed, one unchanged). Adding a test would have been a change
+    of shape in a landing whose subject is a pure move; it is recorded here as the finding it is.</li>
+<li>It does not run <code>test:changed</code> or <code>test:full</code>: row 1361's house rules say targeted tests
+    only, and <code>test:changed</code> selects 185 files and estimates 21 to 36 minutes on this host.</li>
+</ul>
+
+<p class="sml">Every number on this page was produced by a command run in this tree on this base or by the probe
+described in section 5. The probe, its sandboxes and its fixture were deleted when the landing finished; the panel it
+booted was stopped by the probe's own teardown and no container was started.</p>
+
+</body>
+</html>
