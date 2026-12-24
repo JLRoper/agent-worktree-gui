@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.167 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.168 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1422 releases from v0.1.0 (2026-10-20) to v3.43.167 (2026-12-24), 3999 commits listed between the tags. The landing's own version bump
+1423 releases from v0.1.0 (2026-10-20) to v3.43.168 (2026-12-24), 4001 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.168 — 2026-12-24 · 2 commits
+
+[`45185ff`](https://github.com/JLRoper/agent-worktree-gui/commit/45185ff75861dda394739db7a5c3b1f518b2faf7) · [compare v3.43.167...v3.43.168](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.167...v3.43.168)
+
+### Fixed
+
+- fix(measure): the click arm waits for a quiet board, forces the collapsed folder, and measures every section open (KEY-741984) ([`de7b209`](https://github.com/JLRoper/agent-worktree-gui/commit/de7b2099253813829aa762ae4b340def19cbdf15))
+
+### Docs & tests
+
+- docs: render the changelog - 1422 releases ([`37bb8af`](https://github.com/JLRoper/agent-worktree-gui/commit/37bb8af68ae470e1f83fbe207e551940c367897e))
 
 ## v3.43.167 — 2026-12-24 · 2 commits
 
