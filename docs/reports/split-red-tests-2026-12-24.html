@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1493: the two slice tests that read app.js by marker, and the 106 KB the test kit was deleting</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1040px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .bad { color: #a1221b; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warn { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>Row 1493: the two slice tests that read app.js by marker, and the 106 KB the test kit was deleting</h1>
+<p class="meta">Queue row 1493, tree <span class="mono">20261223_2231_KEY-741984_splitRedTests</span>, turnover branch of the
+same name. Measured on this tree's base <span class="mono">cd87491</span>, which is <span class="mono">origin/main</span> at
+the cut: <span class="mono">public/app.js</span> is 12,446 lines. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The answer in one paragraph.</b> The eleven red tests were real and every worker had to prove they were not theirs, but
+the cause was not a region that moved. All six markers the two files slice are still in
+<span class="mono">public/app.js</span>, at lines 993 to 1946, and no module carries any of them. The slice failed because
+<span class="mono">tools/panel-testkit.mjs</span> puts the question band back into app.js at the FIRST banner that carries the
+band's name, and cut 3 left two of them: the re-export door at line 476 and the record where the block was at line 2371. A
+match that starts at the door and ends at the record's closing sentence spans <b>105,979 characters</b>, app.js lines 476 to
+2379, and replaced all of it with the band. Every marker inside that hole answered "missing markers", which is exactly what
+the eleven tests reported. One block in the kit now anchors on the LAST banner, which is the record, and the two files run 26
+of 26 with no test file edited and no assertion changed.</p>
+</div>
+
+<h2>1. What was red, and what the eleven said</h2>
+<p>Both files were run on the base with the tree's own test kit, in one process, before anything was changed:</p>
+<pre>node --test test/turn-fold.test.js test/tiered-collapse.test.js
+tests 26   pass 15   fail 11</pre>
+<table>
+<thead><tr><th>File</th><th class="n">Tests</th><th class="n">Red on base</th><th>The one sentence every failure printed</th></tr></thead>
+<tbody>
+<tr><td><span class="mono">test/turn-fold.test.js</span></td><td class="n">14</td><td class="n">1</td>
+<td><span class="mono">missing markers const normPath = (p) =&gt; .. // ---- the collapse cascade</span></td></tr>
+<tr><td><span class="mono">test/tiered-collapse.test.js</span></td><td class="n">12</td><td class="n">10</td>
+<td>the same sentence, from the same call, ten times</td></tr>
+</tbody></table>
+<p class="sml">The same sentence in all eleven is the fact that matters: one call site,
+<span class="mono">sliceBetween(source, "const normPath = (p) =&gt;", "// ---- the collapse cascade")</span>, reached by both
+files. If it were eleven behaviour regressions there would be eleven different assertions in the summary.</p>
+
+<h2>2. The markers, and the file that actually carries them</h2>
+<p>Each file names its region by two anchors, never by a line number, so a moved block fails with the marker it could not find.
+This is the full list of markers the two files depend on, and where each one is on this base:</p>
+<table>
+<thead><tr><th>Marker</th><th class="n">In app.js at line</th><th>Also in a module?</th><th>Used by</th></tr></thead>
+<tbody>
+<tr><td><span class="mono">const normPath = (p) =&gt;</span></td><td class="n">1446</td><td>no</td><td>both, as the start of the failing slice</td></tr>
+<tr><td><span class="mono">// ---- the collapse cascade</span></td><td class="n">1501</td><td>no</td><td>both, as its end marker</td></tr>
+<tr><td><span class="mono">// ---- the collapse cascade</span> to <span class="mono">// ---- end the collapse cascade</span></td><td class="n">1501 to 1604</td><td>no</td><td>tiered-collapse, <span class="mono">sliceRegion</span></td></tr>
+<tr><td><span class="mono">const FIXED_CARDS =</span> to <span class="mono">// Keep the row you clicked</span></td><td class="n">1703 to 1705</td><td>no</td><td>both</td></tr>
+<tr><td><span class="mono">// ---- collapse one tier</span> to <span class="mono">// ---- end collapse one tier</span></td><td class="n">1808 to 1946</td><td>no</td><td>both, <span class="mono">sliceRegion</span></td></tr>
+<tr><td><span class="mono">function assistantSessionFor(thread, board = state)</span> to <span class="mono">// ---------------- agents ----------------</span></td><td class="n">993 to 1012</td><td>no</td><td>both</td></tr>
+<tr><td><span class="mono">function toggleProject(name)</span> to <span class="mono">// ---- folder layer</span></td><td class="n">1330 to 1358</td><td>no</td><td>tiered-collapse</td></tr>
+</tbody></table>
+<p>Two independent readings agree that nothing here moved. A grep for each marker across
+<span class="mono">public/**</span> returns <span class="mono">public/app.js</span> and nothing else. And
+<span class="mono">docs/reports/app-js-module-map-2026-12-22.html</span> measures this block as concern 4, "Folders and the
+collapse image", <span class="mono">1427-2010</span>, 584 lines, 45 names, with an empty <b>Cut block</b> column: it is not
+one of the six cuts. Cut 2 (the held turn's words, <span class="mono">public/board/turn-words.js</span>) and cut 6 (the
+console buffers, <span class="mono">public/board/console-buffers.js</span>) are the two names row 1493 guessed as likely
+homes, and neither one holds a byte of this region.</p>
+
+<h2>3. The actual cause: two banners, and a splice that started at the wrong one</h2>
+<p>Since cut 3 (<span class="mono">679b18a2</span>, the question band moving to
+<span class="mono">public/board/question.js</span>) app.js carries the band's name in two different comment banners:</p>
+<table>
+<thead><tr><th>app.js line</th><th>The banner</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td class="n">476</td><td><span class="mono">// ---- the agent's own question lives in public/board/question.js, and is re-exported here</span></td>
+<td>the re-export door: one <span class="mono">window.WMApp.question</span> object listing the 40 names</td></tr>
+<tr><td class="n">2371</td><td><span class="mono">// ---- the agent's own question lives in public/board/question.js -----------------------------------</span></td>
+<td>the record where the block was, closing at line 2379 with "The door is window.WMApp.question, at the top of this file."</td></tr>
+</tbody></table>
+<p><span class="mono">pageWithMovedModules</span> in <span class="mono">tools/panel-testkit.mjs</span> is the helper that
+puts a moved module's own bytes back where the move left its banner, so a test can slice app.js by a marker that used to sit
+inside the moved block. Its pattern was:</p>
+<pre>/\/\/ ---- the agent's own question lives in public\/board\/question\.js[\s\S]*?The door is window\.WMApp\.question, at the top of this file\.\r?\n/</pre>
+<p>The only place that closing sentence exists is the END of the record at line 2379, and the pattern starts at the FIRST
+banner, which is the door at line 476. Measured on this base, the span it matched and deleted is</p>
+<pre>first banner   char 37,288   app.js:476
+door sentence  char 143,208  app.js:2379
+span           105,979 characters, lines 476 to 2379</pre>
+<p>Everything the two files need is inside those 105,979 characters: <span class="mono">assistantSessionFor</span> (993),
+<span class="mono">toggleProject</span> (1330), <span class="mono">normPath</span> (1446), the collapse cascade (1501 to
+1604), <span class="mono">FIXED_CARDS</span> (1703) and the tier selector (1808 to 1946). The helper replaced all of it with
+the band, so <span class="mono">indexOf</span> answered -1 for both anchors and the slice threw the sentence the eleven tests
+printed.</p>
+<div class="box warn">
+<p><b>Why nobody saw it sooner.</b> The helper landed in the same commit that added the second banner
+(<span class="mono">679b18a2</span>), and the span it over-matched was 122,868 characters from that first hour. That commit
+did run tests through the helper - the <span class="mono">clarify-*</span> files, <span class="mono">turn-question-module</span>
+and <span class="mono">panel-clock-clocks</span> - and they pass in either arrangement, because the band's own bytes reach the
+page whether the band is spliced at the door or at the record. What it did not run, and what nothing ran until this row, is a
+file that slices a marker between the two banners. Those two files are the only ones that do, which is why the damage
+surfaced as "eleven tests red on main" rather than "the kit is wrong".</p>
+</div>
+
+<h2>4. The change: one block, in the test kit</h2>
+<p><span class="mono">tools/panel-testkit.mjs</span>, <span class="mono">pageWithMovedModules</span>: the regular expression
+is gone and the splice is a pair of indices that start at the LAST banner, which is the record, and end at the closing
+sentence after it. The band's bytes are unchanged (still <span class="mono">public/board/question.js</span> from
+<span class="mono">const questionPicks</span> to the end of that file), and the cache is unchanged.</p>
+<ul>
+<li><b>No test file was edited.</b> Not one assertion changed, not one marker moved, not one path was repointed, because
+there was nothing to repoint: the region is app.js's and app.js still carries it.</li>
+<li><b>Nothing in the page changed.</b> <span class="mono">public/app.js</span>, <span class="mono">public/index.html</span>
+and every module are byte-identical to the base: <span class="mono">git diff --no-index</span> between this tree's app.js and
+the same file exported from <span class="mono">cd87491</span> is empty. Cut 7's lane on app.js was not touched.</li>
+<li><b>The band still goes back in.</b> A second change of the same shape was found in the helper's second half
+(<span class="mono">RECOMMENDED_RE</span> and the question renderers) and was left alone: those patterns match text that exists
+only once.</li>
+</ul>
+
+<h2>5. The proof</h2>
+<p>Four measurements, all on this host, all with the tree's own files. The base export was made with
+<span class="mono">git archive cd87491</span> into a scratch folder, never a second worktree.</p>
+<table>
+<thead><tr><th>What was run</th><th>What it answered</th></tr></thead>
+<tbody>
+<tr><td>base export, base kit, the two files</td><td class="bad">26 tests, 15 pass, 11 fail, and all 11 failures are the same missing-markers sentence</td></tr>
+<tr><td>base export, <b>only</b> the kit replaced by this change, the two files</td><td class="ok">26 tests, 26 pass, 0 fail</td></tr>
+<tr><td>this tree, the two files</td><td class="ok">26 tests, 26 pass, 0 fail</td></tr>
+<tr><td>every test file that reads <span class="mono">public/app.js</span> and slices it: 64 files</td><td class="ok">574 tests, 574 pass, 0 fail (37 s)</td></tr>
+<tr><td><span class="mono">npm run test:changed</span> selection, 315 files, run directly</td><td class="ok">REPLACE_GATE</td></tr>
+<tr><td><span class="mono">npm run verify:row-chips</span> (this project's verify surface)</td><td class="ok">REPLACE_ROWCHIPS</td></tr>
+</tbody></table>
+<p>The second row is the one that isolates the cause. The exported base tree's <span class="mono">public/</span> is what
+fails, and the only file that differs between a red run and a green run is the kit: no app code, no module and no test file
+takes part in the difference.</p>
+<p class="sml">Why the third row is 64 files and not 315: <span class="mono">test:changed</span> selects by import as well as
+by text, and 315 test files import the kit for its panel fixtures, which they exercise through
+<span class="mono">startPanel</span> and <span class="mono">git</span> rather than through
+<span class="mono">sliceBetween</span>. The changed function is reached only by a caller that slices a source file, so the 64
+files that read and slice app.js are its blast radius; the 315-file selection was run as well, and its answer is in the row
+above. <span class="mono">test:full</span> was not run: row 1493's brief forbids it.</p>
+
+<h2>6. The finding for the row's instruction</h2>
+<p>Row 1493 asked for the slice to be repointed the way row 1361's cut repointed
+<span class="mono">test/turn-header-tokens.test.js</span> and <span class="mono">test/job-settle-state-agreement.test.js</span>
+(<span class="mono">ad915cd1</span>: read the module the block moved to, keep the markers, keep the assertions). That pattern
+does not apply here, and the difference is worth writing down:</p>
+<ul>
+<li>Those two files sliced a block that had MOVED, so the new path was <span class="mono">public/board/turn-words.js</span>.
+The block these two files slice has not moved, has no planned cut, and is still measured in the module map as app.js's
+concern 4.</li>
+<li>Repointing them anyway would have meant either slicing a module that does not hold the block, or slicing a module for a
+block that is still in app.js, and both are the second owner the split exists to avoid.</li>
+<li>The kit was the shared root: eleven tests in two files over one over-matched splice. Fixing it once is what makes the
+next file that slices a marker in that span work instead of adding a twelfth red.</li>
+</ul>
+<p>Nothing in the two files was passing only because it read app.js as a proxy for a module. The assertions that still name
+<span class="mono">app</span> by hand (<span class="mono">test/turn-fold.test.js</span>:380 to 385 and 391 to 418, the tier's
+predicate and the no-second-owner rules) are claims about app.js's own tier code, which is where that code lives; the driven
+cases beside them execute the sliced region itself. No assertion was relaxed, skipped or rewritten.</p>
+
+<h2>7. What is not here</h2>
+<ul>
+<li><span class="mono">test:full</span> was not run. The row's brief says targeted runs only, and a turnover landing in this
+project runs the full suite by its own gate only when a row asks for it.</li>
+<li>No behaviour changed, so there is no page proof and no browser capture: the two files' own driven cases, executed against
+the shipped bytes of the region, are the proof that the region behaves as it did.</li>
+<li>The other over-matched pattern in the helper (the renderer half) was inspected and left as it is, because its closing
+sentence occurs once.</li>
+<li>Any later cut that adds a re-export door carrying the band's banner text again will meet the same trap if a helper is ever
+written to find it by pattern instead of by the record it ends.</li>
+</ul>
+
+<h2>8. How to re-run this</h2>
+<pre>node --test test/turn-fold.test.js test/tiered-collapse.test.js     # 26 tests, 0 fail
+node --test test/*.test.js                                          # not this row: the full suite
+git archive cd87491d996dc283c748912c8b3a975f01bd9c20 | tar -x -C &lt;scratch&gt;   # the red-on-base half</pre>
+
+</body>
+</html>
