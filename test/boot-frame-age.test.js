@@ -29,6 +29,9 @@ const ROOT = new URL("../", import.meta.url);
 const page = (rel) => readFileSync(new URL(rel, ROOT), "utf8").replace(/\r\n/g, "\n");
 const scaffold = page("public/board-scaffold.js");
 const app = page("public/app.js");
+// Cut 15, row 1361: the frame reader's three declarations live in public/board/stream-frames.js now, so the pin
+// reads that file. Nothing about the assertions changes.
+const frames = page("public/board/stream-frames.js");
 
 // One top-level function, cut from the page it lives in. A column-0 `}` is what ends one (the body's own braces are
 // indented), so the slice is the whole function and nothing after it.
@@ -98,7 +101,7 @@ function boardPage() {
     grab(app, "setTopStat", "public/app.js"),
     grab(app, "paintFrameStamp", "public/app.js"),
     grab(app, "paintConfigLine", "public/app.js"),
-    grab(app, "noteStreamFrame", "public/app.js"),
+    grab(frames, "noteStreamFrame", "public/board/stream-frames.js"),
   ].join("\n");
   vm.runInContext(source, ctx);
   return { el, state, ctx };
