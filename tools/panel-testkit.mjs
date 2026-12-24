@@ -666,22 +666,38 @@ export function readSource(relPath) {
   return sourceCache.get(abs);
 }
 
-// THE PAGE IS app.js PLUS THE MODULE THE MOVE CUT OUT OF IT. public/turn-question.js holds the question renderers
-// now and public/index.html loads it BEFORE app.js into the page's one global scope, so a test that slices app.js
-// by a marker which used to sit inside the moved block is reading a page that no longer exists in one file. This
-// puts the module's declarations back where the move left its banner (and RECOMMENDED_RE back in the block it was
-// cut from) so those markers still name the SHIPPED bodies - not a rewrite, the module's own bytes - and the page
-// the test runs is the page the browser runs. A source with no move banner is returned untouched.
-let turnQuestionPage = null;
-function pageWithTurnQuestion(src) {
-  if (!String(src).includes("THE QUESTION RENDERERS MOVED OUT OF THIS FILE.")) return src;
-  if (turnQuestionPage && turnQuestionPage.src === src) return turnQuestionPage.out;
+// THE PAGE IS app.js PLUS THE MODULES THE MOVES CUT OUT OF IT. public/board/question.js holds the question band now
+// (cut 3, row 1361) and public/turn-question.js holds its renderers (an earlier cut), and public/index.html loads
+// both BEFORE app.js into the page's one global scope, so a test that slices app.js by a marker which used to sit
+// inside a moved block is reading a page that no longer exists in one file. This puts each module's declarations back
+// where the move left its banner (RECOMMENDED_RE back in the block it was cut from, in turn-question.js) so those
+// markers still name the SHIPPED bodies - not a rewrite, the module's own bytes - and the page the test runs is the
+// page the browser runs. A source with no move banner is returned untouched.
+const QUESTION_BAND_BANNER = "// ---- the agent's own question lives in public/board/question.js";
+let movedPage = null;
+function pageWithMovedModules(src) {
+  const text = String(src);
+  const hasBand = text.includes(QUESTION_BAND_BANNER);
+  const hasRenderers = text.includes("THE QUESTION RENDERERS MOVED OUT OF THIS FILE.");
+  if (!hasBand && !hasRenderers) return text;
+  if (movedPage && movedPage.src === text) return movedPage.out;
+  let out = text;
+  if (hasBand) {
+    const bandSrc = readFileSync(path.join(ROOT, "public", "board", "question.js"), "utf8");
+    const bandAt = bandSrc.indexOf("const questionPicks");
+    if (bandAt >= 0) {
+      out = out.replace(
+        /\/\/ ---- the agent's own question lives in public\/board\/question\.js[\s\S]*?The door is window\.WMApp\.question, at the top of this file\.\r?\n/,
+        bandSrc.slice(bandAt),
+      );
+    }
+  }
   const moduleSrc = readFileSync(path.join(ROOT, "public", "turn-question.js"), "utf8");
   const constAt = moduleSrc.indexOf("const RECOMMENDED_RE");
   const constEnd = moduleSrc.indexOf("\n", constAt);
   const bodyAt = moduleSrc.indexOf("const QUESTION_LONG_CHARS");
-  if (constAt < 0 || constEnd < 0 || bodyAt < 0) return src;
-  let out = src.replace(
+  if (constAt < 0 || constEnd < 0 || bodyAt < 0) return out;
+  out = out.replace(
     /\/\/ RECOMMENDED_RE moved to public\/turn-question\.js[\s\S]*?by bare name from the page's one global scope\.\r?\n/,
     moduleSrc.slice(constAt, constEnd + 1),
   );
@@ -689,12 +705,12 @@ function pageWithTurnQuestion(src) {
     /\/\/ THE QUESTION RENDERERS MOVED OUT OF THIS FILE\.[\s\S]*?byte for byte\.\r?\n/,
     moduleSrc.slice(bodyAt),
   );
-  turnQuestionPage = { src, out };
+  movedPage = { src: text, out };
   return out;
 }
 
 export function sliceBetween(src, startMarker, endMarker, where = "") {
-  const page = pageWithTurnQuestion(src);
+  const page = pageWithMovedModules(src);
   const a = page.indexOf(startMarker);
   const b = endMarker ? page.indexOf(endMarker, a + 1) : page.length;
   if (a < 0 || b < 0) throw new Error(`missing markers ${startMarker} .. ${endMarker || "EOF"}${where ? ` in ${where}` : ""}`);

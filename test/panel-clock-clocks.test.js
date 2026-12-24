@@ -12,6 +12,9 @@ import vm from "node:vm";
 
 const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const app = page("public/app.js");
+// The question half of the tick is public/board/question.js now (cut 3, row 1361), loaded before app.js; the live
+// clocks and the page's one clock stay in app.js, so both files are read here.
+const question = page("public/board/question.js");
 const stream = page("public/board/console-stream.js");
 
 // The shipped body of one top-level function, cut out of the file it is defined in.
@@ -55,6 +58,7 @@ test("every clock is registered on the one clock, and no interval carries it any
   holds(app, /wtClock\.add\("clocks", 1000, clockTick/, "the clocks ride the page clock at 1 s");
   lacks(app, /setInterval\(\s*tickLiveClocks/, "the live clocks own no interval");
   lacks(app, /setInterval\(\s*tickQuestionClocks/, "the question clocks own no interval");
+  lacks(question, /setInterval\(/, "the question module owns no interval either");
   lacks(app, /setInterval\(\s*\(\)\s*=>\s*\{[\s\S]{0,200}?queue-ago/, "the second hand owns no interval");
   // One literal setInterval is left in the page: the 400 ms console pin sweep, whose cadence belongs to the scroll
   // path rows 1342 and 1343 froze. Anything else is a second clock.
@@ -129,9 +133,9 @@ test("tickQuestionClocks moves the countdown, and at zero it takes the answer aw
     [
       "const WINDOW_OVER_NOTE = 'the window is over';",
       "const placedNodes = (sel) => document.querySelectorAll(sel);",
-      grab(app, "clockLabel"),
-      grab(app, "fmtLeft"),
-      grab(app, "tickQuestionClocks"),
+      grab(question, "clockLabel"),
+      grab(question, "fmtLeft"),
+      grab(question, "tickQuestionClocks"),
     ].join("\n"),
     { document: { querySelectorAll: () => [el] }, Date: { now: () => NOW } },
   );
