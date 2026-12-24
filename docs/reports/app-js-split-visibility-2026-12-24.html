@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the visibility reporter: public/board/visibility.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the visibility reporter: public/board/visibility.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261224_0308_KEY-741984_appJsVisRep14</code>, its turnover branch of the same
+name. Cut 14 of the split, and rank 9 of the seam map. This page measures the band on this tree's base
+<code>7c053ef8</code>, version 3.43.141, where <code>public/app.js</code> is 10,890 lines and
+<code>public/index.html</code> is 2,469. A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 53 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/visibility.js</code>: the half-screen margin, the four bindings that decide when a sample is
+sent, the list of projects in view, the poster that tells the server which projects are on screen, and the start
+that registers the reporter's two window listeners and its two tasks on the page's one clock. Eight top-level
+declarations travel. <b>One load-time call stays</b> in app.js, byte-identical and at the same point in that file's
+load, and it is named in section 2.</p>
+<p><b>The size the brief gave, and what the file says.</b> The brief priced rank 9 at about 56 lines, "the largest
+pure move left". Measured on this base, by content: the banner it opens with through the blank line after its start
+call is <b>56 lines</b>, exactly the map's figure, and 8 top-level names, also the map's figure. Thirteen cuts have
+landed since the map was written, so its 13256-13311 is stale by 2,547 lines; the band was located by its own
+banner and its own call, never by that number.</p>
+</div>
+
+<h2>1. The seam, located by content, and what the map's neighbours say now</h2>
+<p>The map (<code>docs/reports/appjs-seams-2026-12-24.html</code>, section 6) ranks the block 9th of fifteen:
+"The visibility reporter", <code>public/app.js:13256-13311</code>, 56 lines, 8 names, "1 + 1" load-time lines,
+0 callers, safety tier C, "CUTTABLE, one call stays". Its own card, section 4.2, is explicit: "Everything moves
+except one line: <code>startVisibilityReporting();</code> at 13310, which runs at load and reads
+<code>state</code>. It stays in app.js as the call."</p>
+<p><b>The two neighbours the brief asked about.</b> Rank 8, the anti-entropy poll (<code>tickAntiEntropy</code>,
+25 lines at 10132-10156 on the map), is <b>no longer in app.js</b>: cut 12 took it inside the second-hand band and
+it is declared at <code>public/board/second-hand.js:155</code>, with its single clock registration left behind at
+<code>public/app.js:10768</code>. So rank 8 cannot share a span with this one; there is nothing left of it to share.
+Rank 10, the console pin sweep, is <b>2,305 lines away</b> and 30 section banners away: <code>sweepConsolePins</code>
+at <code>public/app.js:8394</code> with <code>setInterval(sweepConsolePins, 400)</code> at <code>:8418</code>, against
+this band at 10726-10741. The two do not share a span, so this is <b>one cut, rank 9 only</b>. A second block was not
+taken.</p>
+<p>On this base the band begins on line 10709 and ends on 10764, and its boundaries are these:</p>
+<pre>$ sed -n '10709,10713p' public/app.js
+// ---- what the page can see ---------------------------------------------------------------------------------
+// In "on screen" mode the scheduler re-reads only the projects in view. Half a screen above and below counts too,
+// so scrolling to the next project finds it already read instead of blank for a second. The report is a heartbeat:
+// the server believes it for 45s, so a closed tab stops pinning the fleet to nothing.
+const VISIBLE_MARGIN = 0.5;
+$ sed -n '10761,10765p' public/app.js
+}
+
+startVisibilityReporting();
+
+// ---- THE PAGE'S ONE CLOCK ---------------------------------------------------------------------------------------</pre>
+<p>56 lines from that banner through the blank line after the call. The eight declarations, in the order the band
+has them:</p>
+<table>
+<tr><th>Name</th><th>Base line</th><th>Kind</th><th>Where it lives after the cut</th></tr>
+<tr><td><code>VISIBLE_MARGIN</code></td><td class="n">10713</td><td>const 0.5</td><td>module:42</td></tr>
+<tr><td><code>visibleSentAt</code></td><td class="n">10714</td><td>let 0</td><td>module:43</td></tr>
+<tr><td><code>visibleKey</code></td><td class="n">10718</td><td>let ""</td><td>module:47</td></tr>
+<tr><td><code>visibleSampleKey</code></td><td class="n">10719</td><td>let ""</td><td>module:48</td></tr>
+<tr><td><code>visibleTimer</code></td><td class="n">10720</td><td>let 0</td><td>module:49</td></tr>
+<tr><td><code>visibleProjects</code></td><td class="n">10722</td><td>function</td><td>module:51</td></tr>
+<tr><td><code>reportVisibility</code></td><td class="n">10733</td><td>function</td><td>module:62</td></tr>
+<tr><td><code>startVisibilityReporting</code></td><td class="n">10749</td><td>function</td><td>module:78</td></tr>
+</table>
+<p class="sml">Measured before a byte was cut: <code>420</code> top-level declarations in app.js, 8 of them in this
+band, and one column-0 statement that runs at load, the call at 10763.</p>
+
+<h2>2. What has to stay, every one of them, and where it lives after the cut</h2>
+<p>The band has <b>one</b> statement that runs when the script runs, and it is a start call, not a listener: the
+module registers its listeners from inside <code>startVisibilityReporting()</code> when that function is called.
+So the residue is one call, and it stays byte-identical in one block at <code>public/app.js:10739-10741</code>:</p>
+<table>
+<tr><th>What stays</th><th>Base line</th><th>After the cut</th><th>Why it cannot travel</th></tr>
+<tr><td><code>startVisibilityReporting();</code> (with its blank line either side)</td><td class="n">10763</td>
+<td>app.js:10740</td><td>it runs at app.js's own load and reads no state: it registers two listeners and two
+<code>wtClock</code> tasks. Left where it was, the tasks keep their place among the page's own registrations; carried
+into a script that loads immediately before app.js, they would be registered a few milliseconds earlier and could
+re-order one tick against the clock band below.</td></tr>
+<tr><td><code>window.addEventListener("scroll", ...)</code>, <code>window.addEventListener("resize", ...)</code></td>
+<td class="n">10755, 10756</td><td>inside the moved function, module:82-83</td><td>they are registered by the call,
+at the call's own moment, and they read only the module's own <code>nudge</code> and <code>visibleKey</code>, so they
+travel with the function that registers them. Nothing registers a listener at module load.</td></tr>
+<tr><td><code>wtClock.add("visible-sample", 3000, ...)</code>, <code>wtClock.add("visible-heartbeat", 5000, ...)</code></td>
+<td class="n">10759, 10760</td><td>inside the moved function, module:86-87</td><td>same: registered by the call, and
+<code>wtClock</code> comes from <code>public/core/panel-clock.js</code> at <code>index.html:1624</code>, long before
+either script.</td></tr>
+</table>
+<p><b>No constant stays.</b> <code>VISIBLE_MARGIN</code> is read only inside <code>visibleProjects</code>, at call
+time, and travels with it. The four <code>let</code> bindings are module-private state written only by the bodies
+that moved.</p>
+<p><b>What the module reads from outside, all at call time.</b> <code>state</code> (its
+<code>settings.scanMode</code> decides whether the page is in on-screen mode), <code>apiFetch</code>
+(<code>public/core/transport.js:64</code>), and <code>wtClock</code>. app.js calls in twice, both at call time:
+<code>visibleProjects()</code> in the refresh handler at <code>app.js:5330</code>, and
+<code>reportVisibility({ force: true })</code> in the boot's own settings apply at <code>app.js:10859</code>.
+<code>public/settings-display.js:753</code> calls <code>reportVisibility({ force: true })</code> from its scan-mode
+change listener. No file reads a moved name at load, and the module loads before app.js, so every one of those bare
+names resolves to the same binding it did before.</p>
+<p>So the residue is one block, and nothing else in app.js changed shape: <code>const state</code> <b>did not
+move</b>. It keeps its declaration, its place and its file, <code>public/app.js:750</code> (733 at the base, the 17
+lines being the door block above it), and <code>verify:session-cost</code> held 53 of 53.</p>
+
+<h2>3. A move, not a conversion: the bytes, the names, the tag, the door</h2>
+<p>No import, no export, no rename, no body rewritten, no line reordered. The moved span is one contiguous run,
+10709-10761 (53 lines), byte-identical, and the hashes come off both files:</p>
+<table>
+<tr><th>Span</th><th>Lines</th><th>LF sha256</th><th>CRLF sha256</th></tr>
+<tr><td>the base span, 10709-10764</td><td class="n">56</td>
+<td class="hash">02000ea54c3572b8b4ef702d546be660f134646d062dbd9f8c026d84a3b57042</td>
+<td class="hash">d72ee5c9feaaee3b2900eb292ef90fe9339160357c9d8f964f5f8baca5d17728</td></tr>
+<tr><td>moved, 10709-10761</td><td class="n">53</td>
+<td class="hash">55aa58f5ea7538d08b92a399601bf4ba6d0f5482bf3d39d75ee9e5dbc5eede85</td>
+<td class="hash">2d0a9e05d42d3c444d3c13e82c2175c6e2af556a4d503ee3e5ba1bd129ffdc88</td></tr>
+<tr><td>stayed, 10762-10764</td><td class="n">3</td>
+<td class="hash">1ff24d2b5b06cf8104f75f8dc952d0bc619694c8ed3365543a2600a78645e43c</td>
+<td class="hash">d715d512b3ba3831d5e5487042e60259f777bf603d0a0ff1e03ac32f0be58953</td></tr>
+</table>
+<p>Moved plus stayed accounts for the whole span. Taken from the two files that are on disk now, never from the
+base: the 53 moved lines out of <code>public/board/visibility.js:38-90</code> and the 3 stayed lines out of
+<code>public/app.js:10739-10741</code>, put back in base order, are the base span line for line (56 of 56) and hash
+to the base span's own two values above. The stayed run appears as one contiguous block, exactly once, in app.js.
+The moved bytes carry <b>no long dash at all</b>; every line written for this cut carries none.</p>
+<p><b>Name parity.</b> 420 top-level declarations at the base; 412 in app.js now, 8 in the module, 420 in all. None
+added, none renamed, none dropped, none declared twice, and no name in both files. The eight that left app.js are
+exactly the eight listed in section 1.</p>
+<p><b>The tag</b> is <code>public/index.html:2350</code>, immediately before <code>&lt;script src="/app.js"&gt;</code>
+at <code>:2351</code>, which is the position every landed cut used: after <code>/board/second-hand.js</code> at
+:2327, after <code>/board/console-grip-zoom.js</code> at :2340, and after <code>/core/panel-clock.js</code> at :1624,
+whose <code>wtClock</code> the moved function registers on. Nothing on the page reads a moved name at load, so the
+tag is the only placement that could not change when anything runs.</p>
+<p><b>The door</b> is <code>window.WMApp.visibility</code>, at <code>public/app.js:691-694</code>, the twenty-ninth
+of the split's doors, re-exporting all eight names:</p>
+<pre>window.WMApp.visibility = {
+  VISIBLE_MARGIN, visibleSentAt, visibleKey, visibleSampleKey, visibleTimer, visibleProjects,
+  reportVisibility, startVisibilityReporting,
+};</pre>
+<p>The module is 90 lines, app.js is 10,867 and index.html is 2,479.</p>
+
+<h2>4. The tests and the gates</h2>
+<table>
+<tr><th>Run</th><th>Answer</th></tr>
+<tr><td><code>npm run test:module public/board/visibility.js -- --list</code></td>
+<td>selects exactly <code>test/panel-clock-behaviours.test.js</code>, the one file that names it</td></tr>
+<tr><td><code>node --test test/panel-clock-behaviours.test.js</code></td><td>8 tests, 8 pass, 0 fail</td></tr>
+<tr><td>the seam's neighbouring seven: panel-clock-behaviours, fixed-card-default, tiered-collapse,
+settings-persist-boot, scan-roots, panel-clock-clocks, boot-config-deferred</td>
+<td>42 tests, 42 pass, 0 fail</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed, 0 page errors</td></tr>
+<tr><td><code>npm run verify:session-cost</code> (inside the landing gate)</td><td>53 of 53 checks held</td></tr>
+<tr><td><code>node --check</code> on app.js, the module and the repointed test file</td><td>clean</td></tr>
+</table>
+<p>One test file was repointed, and no assertion changed: <code>test/panel-clock-behaviours.test.js</code> slices
+<code>reportVisibility</code> out of the module now, and its three source pins read the module and app.js joined in
+load order, because the reporter's bodies and its two clock registrations moved there. The two identical-regex
+assertions it makes are unchanged.</p>
+
+<h2>5. The landing gate: one line that is another lane's, and how it was proved so</h2>
+<p><code>npm run verify:landing-gates</code> reads three checks. Two were green on this tree at once:
+absolute-paths clean (4,066 tracked files, none new) and the css-split pin and origin both green (3,838 rules in 21
+sheets). The third, <code>version-tags</code>, refused with five failures, each of the shape "a pin says a tag is
+unanchored and that tag now resolves on main - delete the pin in the commit that repaired the anchor":
+<code>v1.82.2</code>, <code>v1.173.2</code>, <code>v1.191.0</code>, <code>v3.43.14</code>, <code>v3.43.58</code>.</p>
+<p>That is not this cut. The five entries live in <code>tools/version-tags-pins.json</code>, a file this cut does
+not touch, and they are the repair pins the tag-writing lane's own work ends: each says "the pin must be deleted in
+the commit that runs that command, or the gate reports it as a stale pin". Measured:
+<code>git show 7c053ef8:tools/version-tags-pins.json</code> carries 5 entries of class <code>repair</code>, and
+<code>git show origin/main:tools/version-tags-pins.json</code> carries 0, because main has moved to
+<code>6c455a2a</code> since this branch was cut. The branch was therefore rebased onto <code>origin/main</code>
+before landing, which brings main's pins file with it, and the gate was run again there:
+<b class="ok">landing gates: PASS</b>, "all four checks ran on this tree, the css split as both its pin and its
+origin and the queue card's cost row drawn at 480 and 1160 px", with version-tags PASS at 1,398 bumps, 8 allowed
+pins, 0 repair instructions carried and 0 failures at HEAD against 0 at <code>origin/main</code>.</p>
+
+<h2>6. The page twice: the same readings, and the reporter driven on both</h2>
+<p>A throwaway probe booted the panel from this tree and from a <code>git archive</code> of base
+<code>7c053ef8</code>, each over its own copy of ONE seeded fixture (two projects, one git repo each, two worktrees
+each), set the panel's own scan mode to "on screen" through <code>POST /api/settings/scan</code>, and read the same
+18 values off both live pages with the same code. <b>0 page errors and 0 console errors on both.</b></p>
+<table>
+<tr><th>Reading</th><th>Base</th><th>This tree</th></tr>
+<tr><td>sections drawn, their head text, the list <code>visibleProjects()</code> returns</td><td>identical</td><td>identical</td></tr>
+<tr><td>the page's clock tasks, in census order</td>
+<td colspan="2"><span class="mono">reorder@5000, visible-sample@3000, visible-heartbeat@5000, clocks@1000,
+thinking@1000, blocks@3000, roster@5000, resync@30000, deliver-poll@60000</span>, base 1000 ms, on both</td></tr>
+<tr><td>config line, scan-mode control and <code>state.settings.scanMode</code>, body background, section font size, document title, viewport, scroll height</td><td>identical</td><td>identical</td></tr>
+<tr><td><code>typeof</code> for <code>visibleProjects</code>, <code>reportVisibility</code>, <code>startVisibilityReporting</code></td><td><span class="mono">function,function,function</span></td><td>the same</td></tr>
+<tr><td>doors on <code>window.WMApp</code></td><td class="n">35</td><td class="n">36</td></tr>
+<tr><td><code>typeof window.WMApp.visibility</code></td><td class="mono">undefined</td><td class="mono">object</td></tr>
+<tr><td>scripts on the page</td><td class="n">127</td><td class="n">128</td></tr>
+</table>
+<p><b>15 of 18 readings are identical</b>, before and after the drive, and the 3 that differ are this cut's own
+additions and nothing else: the one door and the one script tag. The clock census being identical, in that order, is
+the load-order proof: the two visibility tasks are registered by the call that stayed, so they sit between
+<code>reorder</code> and <code>clocks</code> on both builds, as they always have.</p>
+<p><b>The drive, not a row count.</b> With the panel in on-screen mode the page posted
+<code>{"projects":["probe-able","probe-baker"]}</code>. Then the probe <b>hid one project's section</b> - a
+stylesheet rule, not a style on the node, because the board rebuilds its sections - dispatched the page's own
+scroll event, and waited for what actually went on the wire: <code>{"projects":["probe-able"]}</code>. Then it
+<b>restored</b> the section and dispatched scroll again: <code>{"projects":["probe-able","probe-baker"]}</code>.
+That is the whole body of the cut - the rect read, the two-sample settle, the change test and the post - and it ran
+the same way on both builds:</p>
+<pre>base  every /api/visible body, in order: {"projects":["probe-able","probe-baker"]}  {"projects":["probe-able"]}  {"projects":["probe-able","probe-baker"]}
+tree  every /api/visible body, in order: {"projects":["probe-baker","probe-able"]}  {"projects":["probe-baker"]}  {"projects":["probe-able","probe-baker"]}</pre>
+<p class="sml">The order inside the first body differs only because each sandbox's own directory name sorts the two
+fixture projects differently; the reduced and restored lists are the same list, and <code>visibleProjects()</code>
+returned the same values on both builds at every step. The probe and its files were deleted before this commit.</p>
+
+<h2>7. What this cut does not do</h2>
+<p>It does not convert anything to a module, rename anything, reorder a line, or touch a call site. It does not move
+<code>const state</code>, and <code>verify:session-cost</code> still binds its seven arguments and held 53 of 53. It
+does not cut a second block: rank 8 is already gone and rank 10 is 2,305 lines away, so nothing shared a span with
+this one. It does not close row 1361: ranks 7, 10 and 14 are still in app.js, and rank 14 cannot be cut as a block
+at all.</p>
+
+<p class="meta">Written for queue row 1361. The tree is <code>20261224_0308_KEY-741984_appJsVisRep14</code>, base
+<code>7c053ef8</code>, version 3.43.141. Read against that base only; a later main is a new report.</p>
+
+</body>
+</html>

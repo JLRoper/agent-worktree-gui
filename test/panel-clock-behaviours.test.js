@@ -14,6 +14,10 @@ const page = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8"
 const app = page("public/app.js");
 const settings = page("public/settings.js");
 const conversation = page("public/board/conversation.js");
+const visibility = page("public/board/visibility.js");
+// The reporter's bodies and its two clock registrations live in the module now (cut 14, row 1361), which
+// public/index.html loads immediately before app.js, so the page text these pins read is the two in load order.
+const visibilityPage = `${visibility}\n${app}`;
 
 function grab(source, name) {
   const start = source.indexOf(`function ${name}(`);
@@ -193,7 +197,7 @@ test("the heartbeat posts the visible projects once 15 s have gone by, and a qui
       'let visibleSampleKey = "";',
       "let visibleTimer = 0;",
       "const state = globalThis.__state;",
-      grab(app, "reportVisibility"),
+      grab(visibility, "reportVisibility"),
     ].join("\n"),
     {
       __state: { settings: { scanMode: "visible" } },
@@ -217,12 +221,12 @@ test("the heartbeat posts the visible projects once 15 s have gone by, and a qui
   assert.equal(posts.length, 2, "the heartbeat forces a post");
   // The shipped 5 s task only forces once the window has passed.
   holds(
-    app,
+    visibilityPage,
     /wtClock\.add\("visible-heartbeat", 5000, \(\) => reportVisibility\(\{ force: Date\.now\(\) - visibleSentAt > 15000 \}\)\)/,
     "the heartbeat is a 5 s task on the one clock",
   );
-  holds(app, /wtClock\.add\("visible-sample", 3000,/, "the sample is a 3 s task on the one clock");
-  lacks(app, /setInterval\(\(\) => reportVisibility/, "neither visibility interval is left");
+  holds(visibilityPage, /wtClock\.add\("visible-sample", 3000,/, "the sample is a 3 s task on the one clock");
+  lacks(visibilityPage, /setInterval\(\(\) => reportVisibility/, "neither visibility interval is left");
 });
 
 test("a visibility report is not sent when the page is not in visible scan mode", () => {
@@ -234,7 +238,7 @@ test("a visibility report is not sent when the page is not in visible scan mode"
       'let visibleSampleKey = "";',
       "let visibleTimer = 0;",
       "const state = globalThis.__state;",
-      grab(app, "reportVisibility"),
+      grab(visibility, "reportVisibility"),
     ].join("\n"),
     {
       __state: { settings: { scanMode: "all" } },
