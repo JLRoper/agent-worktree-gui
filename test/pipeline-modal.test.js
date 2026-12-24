@@ -174,12 +174,14 @@ test("the Pipeline tab has the PDL dropdown and the control that opens the modal
   const settingsPages = `${settingsSrc}\n${dropCR(readFileSync(new URL("../public/settings-display.js", import.meta.url), "utf8"))}`;
   assert.match(settingsSrc, /PipelineModal\.open\(\{\s*\n?\s*mode: "edit"/, "the tab opens the modal in edit mode");
   assert.match(settingsPages, /pipeline-select"\)\?\.addEventListener\("change"/, "the dropdown is what changes the selection");
-  // The queue row's press moved to public/queue-cards.js when the queue cards were cut out of assistant.js;
-  // the handler that opens the modal in position mode stayed in assistant.js.
+  // The queue row's press moved to public/queue-cards.js when the queue cards were cut out of assistant.js, and the
+  // handler that opens the modal in position mode moved with the task pipeline window band into
+  // public/assistant/task-pipeline-window.js (assistant.js cut 1, queue row 1515). The pin follows the band to the file
+  // that emits the mode now; the assertion is unchanged, so it still fails if the band stops opening it in position mode.
   const queue = queueCardsSource(); // public/queue-cards.js and its cuts, in page order
   assert.match(queue, /data-as-qflow=/, "a queue row carries the position-mode press");
-  const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
-  assert.match(assistant, /mode: "position"/, "and it opens the modal in position mode");
+  const pipeWindow = readFileSync(new URL("../public/assistant/task-pipeline-window.js", import.meta.url), "utf8");
+  assert.match(pipeWindow, /mode: "position"/, "and it opens the modal in position mode");
 });
 
 test("the card is a window: its bar drags it and its corner grip resizes it", () => {
