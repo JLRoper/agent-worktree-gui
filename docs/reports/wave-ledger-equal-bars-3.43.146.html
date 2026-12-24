@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave ledger 3.43.146: every bar one length, the states inside it (row 1509)</title>
+<style>
+  :root {
+    --bg:#0b0e13; --card:#121722; --line:#1e2735; --ink:#cfd8e3; --ink2:#93a1b3; --dim:#6b7889;
+    --accent:#b07cff; --done:#3fb950; --run:#56d364; --queue:#8b95a5; --park:#e3b341; --red:#e5534b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1000px; margin:0 auto; padding:40px 28px 90px; }
+  h1 { font-size:26px; line-height:1.25; margin:0 0 6px; }
+  h2 { font-size:18px; margin:38px 0 6px; }
+  h3 { font-size:13px; margin:18px 0 6px; color:var(--ink2); text-transform:uppercase; letter-spacing:.08em; }
+  p { margin:8px 0; }
+  p.lede { color:var(--ink2); font-size:15px; }
+  .kicker { font:11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+  code, pre { font-family:var(--mono); font-size:12.5px; }
+  code { background:#182031; padding:1px 5px; border-radius:4px; color:#d7e2f0; }
+  pre { background:#10151c; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow:auto; color:#c7d3e2; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:13px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--ink2); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  td.num { font-family:var(--mono); white-space:nowrap; }
+  .good { color:#6fd39a; }
+  .bad { color:#ff9b93; }
+  figure { margin:18px 0; }
+  figure img { display:block; max-width:100%; border:1px solid var(--line); border-radius:8px; background:#0b0e13; }
+  figcaption { color:var(--ink2); font-size:12.5px; margin-top:6px; }
+  .swatches { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--ink2); margin:8px 0; }
+  .swatches span { display:inline-flex; align-items:center; gap:6px; }
+  .swatches b { width:22px; height:10px; border-radius:2px; display:inline-block; }
+  ul { margin:8px 0 8px 18px; padding:0; }
+  li { margin:4px 0; }
+  .small { font-size:12.5px; color:var(--ink2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<p class="kicker">queue row 1509 &middot; the initiative card's wave ledger</p>
+<h1>Every bar one length, the states still inside it</h1>
+<p class="lede">The ledger beside an initiative's title drew each bar as long as that wave's card count, so a ten-card
+wave drew a long bar and a one-card wave a stub and the left column read as a ragged staircase. Every bar is now the
+ledger's full 58px, and the green / running / queued / parked split lives inside the bar, relative to that wave's own
+cards. Nothing else on the card moved.</p>
+
+<div class="panel">
+  <p class="small" style="margin:0">
+    <b>Measured versions.</b> Base <code>7e4cb48a</code> (package 3.43.144, <code>origin/main</code>) - this branch's own
+    parent, so the before root is this branch with the row's change undone and nothing else.
+    Fix: the landing branch, packaged as <b>3.43.146</b>, the version this report is frozen at.
+    Gate: <code>tools/verify-wave-ledger.mjs</code> on a booted fixture panel, viewport 1440x900, <b>deviceScaleFactor 3</b>.
+  </p>
+</div>
+
+<h2>1. What the reader saw</h2>
+<p>The complaint came with a screenshot: on the reader's board the bar column under a title staggered. Reproduced here
+on the base tree, same fixture the gate seeds (13 waves), same page. Read the right edge of the bars down the column.</p>
+
+<figure>
+  <img src="wave-ledger-bars-ragged-before.png" alt="The 13-wave card on the base tree: bars of 44, 44, 58, 44, 58, 44, 44, 58, 58, 58, 44, 35 and 35px down one column">
+  <figcaption><b>Before</b> (<code>7e4cb48a</code>): the 13-wave card's bars are
+  <span class="bad">44, 44, 58, 44, 58, 44, 44, 58, 58, 58, 44, 35, 35</span> px - three lengths and a staircase right
+  edge, measured from the same page the picture is of.</figcaption>
+</figure>
+
+<figure>
+  <img src="wave-ledger-bars-equal-after.png" alt="The same 13-wave card on the fix: 13 bars all 58px wide">
+  <figcaption><b>After</b> (the landing branch, 3.43.146): the same 13 bars, every one
+  <span class="good">58.00px</span> - one right edge down the column. The counts did not move; their proportions are
+  inside each bar.</figcaption>
+</figure>
+
+<p class="small">Both pictures are the card's own element screenshot at dpr 3 (1389x693), taken by the gate, not by hand.</p>
+
+<h2>2. The rule, and where it lives</h2>
+<p>The defect was one call. On the base, <code>public/core/initiative-fold.js:409</code> <code>waveLedger()</code> built
+each bar's width from that wave's share of the busiest wave, with a 60 percent floor:</p>
+<pre>// base, public/core/initiative-fold.js:429
+width: ledgerBarWidth(total, busiest),      // 58px for the busiest wave, 35px for a quiet one</pre>
+<p>The fold now writes the ledger's own constant for every bar, and the segments - which already carried
+<code>flex: &lt;count&gt;</code> - share it in proportion to that wave's own cards:</p>
+<pre>// public/core/initiative-fold.js:423
+width: LEDGER_WIDTH,                        // 58px, at every wave size</pre>
+<p><code>LEDGER_WIDTH</code> is <code>public/core/initiative-fold.js:374</code>. The block's own width was already that
+constant (<code>:437</code>), and the stylesheet's slot is the same 58px (<code>public/initiatives.css:105</code>
+<code>--init-dot-slot</code>), so no layout constant changed - only which number the bar uses.</p>
+
+<h3>ledgerBarWidth and LEDGER_FLOOR are gone, and why that is safe</h3>
+<p>Both had exactly two callers: the line above and the test that asserted the old rule. Nothing else in
+<code>public/</code>, <code>tools/</code> or <code>test/</code> named either (checked by grep across the tracked tree),
+so the function, the constant and both export entries
+(<code>public/core/initiative-fold.js:530</code>) are removed rather than left as a second, unused rule. The module's
+own rule-1 comment (<code>:355</code>), the stylesheet's five-rule block (<code>public/initiatives.css:358</code>) and
+the renderer's comment (<code>public/assistant.js:5083</code>) now state the new rule; the comments are the only place
+the floor was still described.</p>
+
+<h2>3. What did not change</h2>
+<table>
+  <tr><th>Rule</th><th>Where</th><th>State</th></tr>
+  <tr><td><code>ledgerCount</code> and its abandonment rule (a named abandonment counts as closed work)</td><td><code>public/core/initiative-fold.js:390</code></td><td>untouched</td></tr>
+  <tr><td>The row height <code>min(8, max(1.5, 64 / waves))</code></td><td><code>public/core/initiative-fold.js:382</code></td><td>untouched; 8px at 3 waves, 4.92px at 13, 2.13px at 30 in both runs</td></tr>
+  <tr><td>The parked segment at half its row</td><td><code>public/initiatives.css:404</code></td><td>untouched; 12px of 24px and 3px of 6.39px in the base run and again in the fix run</td></tr>
+  <tr><td>The running segment's 1px lighter outline</td><td><code>public/initiatives.css:402</code></td><td>untouched; a 3 device px lighter run at the bar's top in both runs</td></tr>
+  <tr><td>The title, the status word, the tooltip</td><td><code>public/assistant.js:5089-5097</code></td><td>untouched; the 13-wave card still reads "W7 running"</td></tr>
+</table>
+
+<h2>4. The assertions that asserted the old rule</h2>
+<p>Two files asserted the proportional length. Both were changed to the new rule, not relaxed: each one now fails on a
+bar that is not the full length, which the base run below demonstrates.</p>
+
+<table>
+  <tr><th>File</th><th>Old assertion</th><th>New assertion</th></tr>
+  <tr>
+    <td><code>test/wave-ledger.test.js</code></td>
+    <td>"bar length is absolute against the busiest wave, with a 60 percent floor": <code>ledgerBarWidth(3,4) === 44</code>,
+    <code>ledgerBarWidth(1,6) === 35</code>, and a ledger reading <code>[58, 35, 35]</code>.</td>
+    <td>"every bar is the full 58px, whatever its wave's size" (<code>:107</code>): the same fixture, now a ten-card wave,
+    a one-card wave and an empty one, reads <code>[58, 58, 58]</code>; and the ten-card bar's own split
+    (6 done, 3 queued, 1 parked) is asserted on the segments, with each bar's segments summing to its total.</td>
+  </tr>
+  <tr>
+    <td><code>tools/verify-wave-ledger.mjs</code></td>
+    <td>"every bar keeps the 60 percent floor" (<code>&gt;= 34.5 &amp;&amp; &lt;= 58.5</code>) and "the busiest wave fills
+    all 58px" (<code>max(widths) === 58</code>).</td>
+    <td>"every bar is the full 58px, whatever its wave's size" (<code>:454</code>, <code>|width - 58| &lt;= 0.5</code> for
+    every bar of every card) plus "no bar is longer or shorter than its neighbours" (the spread is 0). Both old checks
+    would still pass once every bar is 58, so keeping them would have been a green light for nothing.</td>
+  </tr>
+  <tr>
+    <td><code>tools/verify-wave-ledger.mjs</code></td>
+    <td>"the block is its rows and nothing else", <code>glyph.height === sum(rows)</code>.</td>
+    <td><code>glyph.height === max(sum(rows), one title line box)</code> (<code>:445</code>). A one-wave card's 8px row is
+    shorter than the glyph's documented minimum (19.38px, <code>public/initiatives.css:376</code>), and the check was only
+    ever true because no fixture had a one-wave card. The card's height is still its rows with no gap term, which is what
+    the check exists to catch.</td>
+  </tr>
+</table>
+
+<h2>5. The proof, from rendered pixels</h2>
+<p>Two initiatives of different wave sizes are seeded: one whose first wave holds <b>ten</b> cards and whose second holds
+<b>one</b>, and one whose only wave holds <b>one</b> card. Under the old rule those three bars drew 58, 35 and 58px -
+the same single-card wave full length on one card and a stub on the other, which is the reader's screenshot. The gate
+reads each bar twice: its layout box, and the run of drawn pixels across the bar in that card's own screenshot, counted
+from the card's background left of the bar. Device pixel ratio <b>3</b> (174 device px = 58 CSS px).</p>
+
+<table>
+  <tr><th>Bar</th><th>Cards</th><th>Base: rect / drawn</th><th>Fix: rect / drawn</th></tr>
+  <tr><td>init_ledger10 wave 1</td><td class="num">10</td><td class="num bad">58.00 / 58.00px (174 px)</td><td class="num good">58.00 / 58.00px (174 px)</td></tr>
+  <tr><td>init_ledger10 wave 2</td><td class="num">1</td><td class="num bad">35.00 / 35.00px (105 px)</td><td class="num good">58.00 / 58.00px (174 px)</td></tr>
+  <tr><td>init_ledger1 wave 1</td><td class="num">1</td><td class="num">58.00 / 58.00px (174 px)</td><td class="num good">58.00 / 58.00px (174 px)</td></tr>
+</table>
+<p>On the fix, the three drawn runs are equal to each other and to <code>LEDGER_WIDTH</code> (58, read out of the page's
+own <code>wtInitiativeFold.LEDGER_WIDTH</code>, never typed into the gate). On the base the same measurement reads 58,
+35, 58. Every bar's rect and its drawn run agree in both runs, in every card of the fixture.</p>
+
+<h3>Different totals, same bar, proportions inside</h3>
+<p>The ten-card bar and the one-card bar are the same 58px, and their segments are not:</p>
+<table>
+  <tr><th>Bar</th><th>Segments inside 58px</th><th>What the bar now says</th></tr>
+  <tr><td>init_ledger10 wave 1 (10 cards)</td><td class="num">done 34.80 &middot; queued 17.41 &middot; parked 5.80 = 58.01px</td><td>6 of 10 done, 3 queued, 1 parked - each segment its own share of the bar</td></tr>
+  <tr><td>init_ledger1 wave 1 (1 card)</td><td class="num">done 58.00px</td><td>one card, one segment, the whole bar</td></tr>
+</table>
+<p>Every card in the fixture, both runs: 3 waves <code>[58,58,58]</code>, 13 waves <code>[58 x13]</code>, 30 waves
+<code>[58 x30]</code>, 2 waves <code>[58,58]</code>, 1 wave <code>[58]</code>. On the base the same read is
+<code>[58,44,35]</code>, <code>[44,44,58,44,58,44,44,58,58,58,44,35,35]</code>, <code>[58 x30]</code>,
+<code>[58,35]</code>, <code>[58]</code> - the staircase, in all four cards that have waves of unequal size.</p>
+
+<h2>6. Controls and gates</h2>
+<ul>
+  <li><b>The base run is the control.</b> One harness, two roots: the same <code>tools/verify-wave-ledger.mjs</code> (the
+  new one) was run twice, once from a <code>git archive</code> of the base and once from the branch. Base:
+  <span class="bad">86/94</span>, all 8 reds the length rule. Fix: <span class="good">94/94</span>. Every other check
+  - row heights, flush rows, the parked half-height, the running outline, the 58px block, the paint cost - is green on
+  both, so the reds name the change and nothing else.</li>
+  <li><code>node --test test/wave-ledger.test.js</code>: 11/11 pass on the fix.</li>
+  <li><code>npm run verify:row-chips</code> (this project's recorded verify surface): 178 checks, 0 failed.</li>
+  <li><code>npm run test:changed</code> (the recorded fast gate): 205 files, 1826 tests, <span class="good">1821 pass</span>,
+  4 skipped, <span class="bad">1 failed</span>. The one red is <code>test/skills-search-chord.test.js:76</code>, which
+  asserts <code>public/assistant.js</code> carries <code>window.__openSkillsSearch = focusSkillsSearch;</code> - a line the
+  app.js module split moved to <code>public/settings-display.js:603</code>. It is red on <code>origin/main</code>
+  (<code>c0196d87</code>) as well, run in the primary checkout, and it is the split lane's file: this row's diff only
+  touches a comment in <code>assistant.js</code>, which is why the gate selects it. Left alone, reported to the board.</li>
+</ul>
+
+<h2>7. Limits</h2>
+<ul>
+  <li>One browser (Chromium), one viewport (1440x900), one device pixel ratio (3). The queued segment is translucent,
+  so the proportions table is the layout box; the drawn-run table is the pixels, and it measures the bar's ends.</li>
+  <li>An empty wave (0 cards) is covered by the unit test, not by the pixel table: its bar is the ledger's own track
+  colour, which is too close to the card background for a run count to separate by colour. Its width is still
+  <code>LEDGER_WIDTH</code> (asserted in <code>test/wave-ledger.test.js:107</code>).</li>
+  <li>The fixture panel reads its own seeded stores, not the reader's live board; the page is the shipped
+  <code>public/</code> tree, served from the tree under test.</li>
+</ul>
+
+<h2>8. Files</h2>
+<table>
+  <tr><th>File</th><th>Change</th></tr>
+  <tr><td><code>public/core/initiative-fold.js</code></td><td>bar width is <code>LEDGER_WIDTH</code>; <code>ledgerBarWidth</code> and <code>LEDGER_FLOOR</code> removed with their export entries; rule 1 comment</td></tr>
+  <tr><td><code>test/wave-ledger.test.js</code></td><td>the old rule's assertions replaced by the new rule's, plus the segments-fill-the-bar assertions</td></tr>
+  <tr><td><code>tools/verify-wave-ledger.mjs</code></td><td>two wave sizes seeded, every bar measured (rect and pixels), the two old width checks replaced, the block-height check given the one-line minimum</td></tr>
+  <tr><td><code>public/initiatives.css</code></td><td>the rule 1 comment only; no declaration moved</td></tr>
+  <tr><td><code>public/assistant.js</code></td><td>the renderer's comment only; no markup or script moved</td></tr>
+</table>
+<p class="small">Committed on <code>20261224_0313_KEY-741984_waveLedgerWidth</code> and landed as 3.43.146 through
+<code>npm run land:pr</code>.</p>
+
+</div>
+</body>
+</html>
