@@ -87,49 +87,101 @@ test("the concurrent-heavy cap is never exceeded, and a freed slot admits the wa
   assert.equal(gate.stats().heavyRunning, 0);
 });
 
-test("after MAX_DEFERS the aging rule runs the scan anyway so a permanently busy UI cannot starve it", () => {
-  const { gate, project, traffic } = harness({ quiet: true });
+test("the hold is a clock: MAX_DEFERS seconds of refusal ages the project, however few offers that took", () => {
+  const { gate, project, traffic, advance } = harness({ quiet: true });
   traffic.markRequestStart();
-  for (let cycle = 1; cycle <= MAX_DEFERS; cycle += 1) {
-    const admission = gate.admit(project, { heavy: true, cycle });
-    assert.equal(admission.ok, false, `deferral ${cycle} is still inside the rule`);
-  }
-  assert.equal(gate.stats().deferred, MAX_DEFERS);
-  assert.equal(gate.stats().agedOut, 0, "nothing has been aged OUT yet");
+  const first = gate.admit(project, { heavy: true, cycle: 1 });
+  assert.equal(first.ok, false);
+  assert.equal(first.reason, "traffic");
+  assert.equal(gate.stats().deferred, 1, "the first refusal starts the hold");
+  assert.equal(gate.stats().agedOut, 0);
 
-  const aged = gate.admit(project, { heavy: true, cycle: MAX_DEFERS + 1 });
+  // ONE OFFER PER ROUND, NOT ONE PER SECOND. On a wide fleet the floor offers a project once per round and a round is
+  // minutes; the rule must be the elapsed hold, not how many offers fit in it.
+  advance(MAX_DEFERS * 1000 - 1);
+  const inside = gate.admit(project, { heavy: true, cycle: 2 });
+  assert.equal(inside.ok, false, "one millisecond short is still inside the hold");
+  assert.equal(gate.stats().deferred, 2);
+
+  advance(1);
+  const aged = gate.admit(project, { heavy: true, cycle: 3 });
   assert.equal(aged.ok, true, "the aged project bypasses the traffic hold");
   assert.equal(gate.stats().agedOut, 1);
   assert.equal(gate.stats().heavyRunning, 1);
   gate.finish(aged);
 });
 
-test("rows of one batch count as one deferral for aging", () => {
-  const { gate, project, traffic } = harness({ quiet: true });
+test("rows of one batch cannot age a project out: the clock does not move inside one tick", () => {
+  const { gate, project, traffic, advance } = harness({ quiet: true });
   traffic.markRequestStart();
-  // A 30-row full pass offers every row with the scheduler's one tick as its cycle; the aging counter must not
-  // reach MAX_DEFERS inside that single batch.
+  // A 30-row full pass offers every row with the scheduler's one tick as its cycle. Time is what ages now, so however
+  // many rows one tick offers, the hold cannot expire inside it.
   for (let row = 0; row < MAX_DEFERS * 3; row += 1) gate.admit(project, { heavy: true, cycle: 1 });
-  const nextTick = gate.admit(project, { heavy: true, cycle: 2 });
-  assert.equal(nextTick.ok, false, "still deferred on the next tick: one batch is one deferral");
-  assert.equal(gate.stats().deferred, MAX_DEFERS * 3 + 1, "every attempt is still counted in deferred");
+  assert.equal(gate.stats().deferred, MAX_DEFERS * 3, "every attempt is still counted in deferred");
+  assert.equal(gate.stats().agedOut, 0, "no row of one tick can age the project");
+  assert.equal(gate.admit(project, { heavy: true, cycle: 1 }).ok, false);
+
+  advance(MAX_DEFERS * 1000);
+  assert.equal(gate.admit(project, { heavy: true, cycle: 2 }).ok, true, "the next tick past the hold ages it");
+  assert.equal(gate.stats().agedOut, 1);
+});
+
+test("a quiet UI stamps no hold and ages nothing: the clock never starts without a refusal", () => {
+  const { gate, project, advance } = harness({ quiet: true });
+  for (let cycle = 1; cycle <= 40; cycle += 1) {
+    const admission = gate.admit(project, { heavy: true, cycle });
+    assert.equal(admission.ok, true, `cycle ${cycle}: a quiet loop admits the scan`);
+    gate.finish(admission);
+    advance(1000);
+  }
+  assert.equal(gate.stats().deferred, 0, "nothing was ever refused");
+  assert.equal(gate.stats().agedOut, 0, "aging cannot turn a quiet cadence into a mute");
+  assert.equal(gate.holdSince.size, 0, "no project carries a hold");
+});
+
+test("an admitted run clears the hold, so the next streak is measured from its own first refusal", () => {
+  const { gate, project, traffic, advance } = harness({ quiet: true });
+  traffic.markRequestStart();
+  gate.admit(project, { heavy: true, cycle: 1 });
+  advance(MAX_DEFERS * 1000 - 500);
+  assert.equal(gate.admit(project, { heavy: true, cycle: 2 }).ok, false);
+
+  traffic.markRequestEnd();
+  advance(200);
+  const quietNow = gate.admit(project, { heavy: true, cycle: 3 });
+  assert.equal(quietNow.ok, true, "the loop went quiet under the hold");
+  gate.finish(quietNow);
+  assert.equal(gate.stats().agedOut, 0, "it ran because the UI went quiet, not because it aged");
+
+  traffic.markRequestStart();
+  const restarted = gate.admit(project, { heavy: true, cycle: 4 });
+  assert.equal(restarted.ok, false);
+  advance(MAX_DEFERS * 1000 - 1);
+  assert.equal(gate.admit(project, { heavy: true, cycle: 5 }).ok, false, "the hold restarted at the new refusal");
+  advance(1);
+  assert.equal(gate.admit(project, { heavy: true, cycle: 6 }).ok, true);
+  assert.equal(gate.stats().agedOut, 1);
 });
 
 test("an aged scan is preferred for the next slot without breaking the cap", () => {
-  const { gate, project, traffic } = harness({ quiet: true });
+  const { gate, project, traffic, advance } = harness({ quiet: true });
   const a = gate.admit(project, { heavy: true, cycle: 1 });
   const b = gate.admit(project, { heavy: true, cycle: 1 });
   assert.equal(a.ok && b.ok, true);
 
   traffic.markRequestStart();
-  for (let cycle = 1; cycle <= MAX_DEFERS; cycle += 1) gate.admit("other", { heavy: true, cycle });
+  gate.admit("other", { heavy: true, cycle: 1 });
+  advance(MAX_DEFERS * 1000);
+  gate.admit("other", { heavy: true, cycle: 2 });
+  assert.equal(gate.aged.has("other"), true, "the held project is aged on the offer past its hold");
+
   // The other project is aged and waiting for a slot. A younger heavy scan must defer even though its own traffic
   // hold would also defer it; the aged one goes first when a slot frees.
   const younger = gate.admit("young", { heavy: true, cycle: 1 });
   assert.equal(younger.ok, false);
 
   gate.finish(a);
-  const aged = gate.admit("other", { heavy: true, cycle: MAX_DEFERS + 1 });
+  const aged = gate.admit("other", { heavy: true, cycle: 3 });
   assert.equal(aged.ok, true);
   assert.equal(gate.stats().heavyRunning, MAX_CONCURRENT_HEAVY, "the cap is still the hard invariant");
   gate.finish(aged);

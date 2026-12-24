@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The tier gate ages on a clock: the age of the hold, not the count of refusals</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: 24px; font-weight: 650; margin-top: 2px; }
+  .card .d { font-size: 12px; color: var(--muted); }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The tier gate ages on a clock: the age of the hold, not the count of refusals</h1>
+<p class="sub">The heavy-scan gate aged a project out on a COUNT of refusals, which was ten seconds only while a refused project was re-offered every tick. On a wide fleet the freshness floor offers a project once per round, so ten refusals is ten rounds. The gate now ages on the age of the hold: <code>now - holdSince &gt;= maxDefers * 1000</code> in <code>lib/scan-yield.js</code>, with <code>floorDue</code> untouched.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.165</strong>, base commit <code>cc129ac9</code>, change on branch <code>20261224_1424_KEY-741984_tierGateAgingClock</code>, measured 2026-12-24 on this Windows host. Every number below is from a window that ran the real floor and the real gate; both the simulated and the wall-clock arms are shown. A later main is a new report, never an edit to this one.</p>
+
+<div class="cards">
+  <div class="card"><div class="k">Busy UI, 120 s, 133 projects</div><div class="v loss">0</div><div class="d">aged out before (242 refusals)</div></div>
+  <div class="card"><div class="k">Busy UI, 120 s, 133 projects</div><div class="v win">6</div><div class="d">aged out after, first at 66.2 s</div></div>
+  <div class="card"><div class="k">Offers to age one out, 133</div><div class="v">11 &rarr; 2</div><div class="d">before &rarr; after</div></div>
+  <div class="card"><div class="k">Quiet UI, both arms</div><div class="v win">identical</div><div class="d">0 refusals, 0 aged, same read times</div></div>
+</div>
+
+<h2>1. What changed, and the one place the brief's sentence did not match the file</h2>
+<p>The named change is one rule in one file. The gate held a count of refusals per project and aged the project when that count reached <code>MAX_DEFERS</code> (<code>lib/scan-yield.js:91-105</code> at base). It now holds the moment the current hold started and ages the project when the hold is ten seconds old.</p>
+<ul>
+  <li><code>lib/scan-yield.js:51-54</code>: <code>holdSince</code>, one Map beside <code>defers</code>, is the stamp.</li>
+  <li><code>lib/scan-yield.js:97-101</code>: <code>agingHoldMs()</code> is <code>maxDefers * 1000</code>. The constant keeps its name because the settings and the stats carry it, and ten of them is the ten seconds the rule always claimed (<code>lib/scan-yield.js:17-22</code>).</li>
+  <li><code>lib/scan-yield.js:103-111</code>: <code>holdExpired()</code> answers whether a project has been held long enough, and drops the stamp so a project ages once per streak.</li>
+  <li><code>lib/scan-yield.js:113-125</code>: <code>defer()</code> stamps the first refusal of a streak. It no longer ages anything; the per-cycle count stays as a diagnostic of how many offers a held project was refused.</li>
+  <li><code>lib/scan-yield.js:141-146</code>: <code>admit()</code> promotes a project whose hold has expired, at the top of the admission, and then admits it if the cap allows.</li>
+  <li><code>lib/scan-yield.js:155</code>: a successful admission clears the stamp, so the next streak is measured from its own first refusal.</li>
+</ul>
+<div class="verdict">
+<strong>Two honest corrections to the sentence that named this change.</strong> First, the brief said to "use the stamp that is already there". There was no such stamp: the file carried <code>defers</code> (a count) and <code>lastDeferCycle</code> (a cycle number, not a time) at <code>lib/scan-yield.js:43-47</code>. <code>holdSince</code> had to be added, which is what the previous report in this lane had already proposed (<code>docs/reports/scan-row-duplicate-2026-12-24.html</code>, section 5). Second, the promotion had to sit in <code>admit()</code> rather than in <code>defer()</code>: a gate only learns about a hold when it is ASKED, and if the aging offer were itself a refusal the project would wait for its next offer to run, which on this fleet is a whole round later. Measured below: the aging offer and the admitting offer are the same call.
+</div>
+<p>Nothing else moved. <code>floorDue</code> (<code>lib/scheduler.js:392-411</code>), the rotation, the 5 s <code>passRetryMs</code> (<code>lib/scheduler.js:383-387</code>), the heavy cap (<code>lib/scan-yield.js:150</code>) and the 60 s priority TTL (<code>lib/scan-yield.js:23-25, 84-95</code>) are unchanged, and <code>git diff --stat</code> on this branch reads two files: <code>lib/scan-yield.js</code> and <code>test/scan-yield.test.js</code>.</p>
+
+<h2>2. The busy fleet, 133 projects, both directions</h2>
+<p>The window drives the scheduler's own offer path: the <code>staleFloor</code> filter <code>tick()</code> builds (<code>lib/scheduler-lifecycle.js:415-422</code>), the real <code>Scheduler.floorDue</code> rotation, the real <code>ScanYieldGate</code>, and a traffic signal that is permanently busy. A busy UI is the whole point: with no quiet window the only way a heavy pass can run is the aging rule. The before arm imports <code>lib/scan-yield.js</code> restored with <code>git show cc129ac9:lib/scan-yield.js</code>, so it is the base file itself and not a paraphrase of it.</p>
+
+<h3>2.1 On real seconds</h3>
+<table>
+  <tr><th>Arm</th><th>Window</th><th class="n">Offers</th><th class="n">Refusals</th><th class="n">Aged out</th><th class="n">Projects read</th><th>First aging</th></tr>
+  <tr><td>Before, count rule</td><td>120 s</td><td class="n">242</td><td class="n">242</td><td class="n loss">0</td><td class="n">0</td><td class="muted">none</td></tr>
+  <tr><td>After, hold clock</td><td>120 s</td><td class="n">139</td><td class="n">133</td><td class="n win">6</td><td class="n">6</td><td><code>fleet-000</code> at <strong>66.2 s</strong>, on its 2nd offer</td></tr>
+</table>
+<p>Both arms were run as one process each on the wall clock, one tick per second, 133 projects. The after arm kept going to 135 s and aged out <code>fleet-001</code> at 67.2 s, <code>fleet-002</code> at 86.3 s, <code>fleet-003</code> at 87.3 s, <code>fleet-004</code> at 106.3 s, <code>fleet-005</code> at 107.3 s, <code>fleet-006</code> at 126.4 s, <code>fleet-007</code> at 127.4 s. Two per 20 s from the third pair on, because from then the panel is saturated and a slot has to free before the next aging pass can take it.</p>
+
+<h3>2.2 On one simulated second per tick, which is the same arithmetic without the waiting</h3>
+<table>
+  <tr><th>Arm</th><th>Window</th><th class="n">Offers</th><th class="n">Refusals</th><th class="n">Aged out</th><th class="n">Projects read</th><th>First aging</th></tr>
+  <tr><td>Before, count rule</td><td>120 s</td><td class="n">240</td><td class="n">240</td><td class="n loss">0</td><td class="n">0</td><td class="muted">none</td></tr>
+  <tr><td>Before, count rule</td><td>900 s</td><td class="n">1800</td><td class="n">1800</td><td class="n loss">0</td><td class="n">0</td><td class="muted">none, ever</td></tr>
+  <tr><td>After, hold clock</td><td>120 s</td><td class="n">139</td><td class="n">133</td><td class="n win">6</td><td class="n">6</td><td><code>fleet-000</code> at 66 s on offer 2</td></tr>
+</table>
+<p>The 120 s before arm reproduces the figure this row was filed with: 0 of 133 projects aged out, 240 refusals, nothing read. The 900 s row is the part nobody had measured: it is not late, it is never. See section 5.</p>
+<p>The offer count for the named project in both arms, at the 120 s mark: <code>fleet-000</code> was offered <strong>2</strong> times. In the before arm those two offers refused it and moved its counter to 2 of 10. In the after arm the second offer found a 66 s old hold and lifted it in that same call.</p>
+
+<h2>3. Why the first aging lands at 66 s and not at 10 s</h2>
+<p>Because the gate is passive. A project is aged when it is OFFERED and the offer finds the hold expired; nothing in the gate can wake a project up. So the landing time is <code>max(10 s, the next offer)</code>, and the next offer is one round away. A round on this fleet is <code>ceil(133 / fullPassConcurrency)</code> = <code>ceil(133 / 2)</code> = 67 ticks, and the measured first aging is 66.2 s. Ten seconds is the floor of the rule, one round is the ceiling, and the ceiling is what a 133-project fleet pays.</p>
+<p>Under the count rule the same structure was invisible: the count only advanced when the project was offered, so ten refusals could never happen faster than ten rounds either. The difference is that ten rounds is 670 s here, and the rule's own documentation claimed ten seconds.</p>
+
+<h2>4. The cost this changes: offers before a project ages out</h2>
+<p>This is what the fleet pays for the clock. An offer is one full pass put on the scan queue for that project: rows enumerated, enqueued and refused, which is the work the gate exists to avoid.</p>
+<table>
+  <tr><th>Fleet</th><th>Rule</th><th class="n">Offers to age out</th><th class="n">Time to age out</th><th>Shape</th></tr>
+  <tr><td>133 projects, busy</td><td>before</td><td class="n">11</td><td class="n loss">about 670 s by arithmetic, and in practice never (section 5)</td><td>10 refusals, then the 11th offer admitted</td></tr>
+  <tr><td>133 projects, busy</td><td>after</td><td class="n win">2</td><td class="n win">66.2 s</td><td>offer 1 stamps the hold, offer 2 is past it and both ages and admits</td></tr>
+  <tr><td>8 projects, busy</td><td>before</td><td class="n">11</td><td class="n">50 s</td><td>the round is 5 ticks, so 11 offers is 50 s</td></tr>
+  <tr><td>8 projects, busy</td><td>after</td><td class="n win">3</td><td class="n win">10 s</td><td>offer 2 lands at 5 s, inside the hold; offer 3 at 10 s ages it</td></tr>
+</table>
+<p>So the count of offers a project gets before it ages out falls from <strong>11 to 2</strong> on the 133-project fleet, and from <strong>11 to 3</strong> where the fleet rotates faster than the hold. Three, not two, on a fast fleet: the after cost is 2 when a round is longer than 10 s and 3 when it is shorter, because a second offer can fall inside the hold. In every case the admitting offer is the aging offer, so nothing waits an extra round for the promotion.</p>
+<p>The 8-project arm is the same harness at <code>--projects 8</code>, before and after: at the 120 s mark the before arm had made 90 offers and read 6 projects, the after arm 24 offers and read 8, with the offer histogram <code>{"11": 6, "12": 2}</code> before and every project on 3 or fewer after.</p>
+
+<h2>5. The count rule does not merely run late on this fleet: it never admits at all</h2>
+<p>Found while measuring the before arm past 120 s. The aged claim has its own TTL of 60 s (<code>AGED_PRIORITY_MAX_MS</code>, <code>lib/scan-yield.js:23-25</code>), pruned at the top of every admission (<code>lib/scan-yield.js:84-95</code>). On 133 projects a round is 67 s, which is longer. So the project ages on its 10th offer, and by the time it is offered again the claim is 67 s old and the prune drops it before the admission reads it. The counter restarts at 1.</p>
+<pre>the base gate, one project, one offer per 67 s round (the 133-project round)
+round  1 (+  0 s) ok=false reason=traffic count=1  aged=false agedOut=0
+round  9 (+536 s) ok=false reason=traffic count=9  aged=false agedOut=0
+round 10 (+603 s) ok=false reason=traffic count=10 aged=true  agedOut=0
+round 11 (+670 s) ok=false reason=traffic count=1  aged=false agedOut=0
+round 12 (+737 s) ok=false reason=traffic count=2  aged=false agedOut=0</pre>
+<p>That is the difference between "about eleven minutes to age one out" and the measured 900 s window with 1800 refusals and nothing read. The clock rule is not exposed to it, because promotion and admission happen in the same call, and the admission clears the stamp.</p>
+
+<h2>6. The quiet direction: a quiet UI ages exactly as it does today</h2>
+<p>A quiet loop never refuses, so no hold is ever stamped (<code>lib/scan-yield.js:118</code> is inside <code>defer</code>), so the clock never starts. Measured on the same 133-project fleet with a quiet traffic signal, both arms, two windows:</p>
+<table>
+  <tr><th>Window</th><th>Arm</th><th class="n">Offers</th><th class="n">Refusals</th><th class="n">Aged out</th><th class="n">Projects read</th><th class="n">Projects whose offers or read times differ from the other arm</th></tr>
+  <tr><td>120 s</td><td>before</td><td class="n">12</td><td class="n">0</td><td class="n">0</td><td class="n">12</td><td class="n">0</td></tr>
+  <tr><td>120 s</td><td>after</td><td class="n">12</td><td class="n">0</td><td class="n">0</td><td class="n">12</td><td class="n">0</td></tr>
+  <tr><td>600 s</td><td>before</td><td class="n">60</td><td class="n">0</td><td class="n">0</td><td class="n">60</td><td class="n">0</td></tr>
+  <tr><td>600 s</td><td>after</td><td class="n">60</td><td class="n">0</td><td class="n">0</td><td class="n">60</td><td class="n">0</td></tr>
+</table>
+<p>The per-project record is identical in both arms for all 133 projects, read times included (<code>fleet-000</code> and <code>fleet-001</code> at 0 s, <code>fleet-002</code> and <code>fleet-003</code> at 20 s, and so on to <code>fleet-011</code> at 100 s in the 120 s window). Aging has not become a mute and it has not become eager: on a quiet fleet it does not fire at all, in either arm.</p>
+
+<h2>7. Gates</h2>
+<ul>
+  <li><code>node --test test/scan-yield.test.js</code>: 9 tests, 9 pass. Three of them are new or rewritten for the clock: the hold ages on elapsed seconds however few offers that took, one tick's rows cannot age a project out, a quiet UI stamps no hold and ages nothing, and an admitted run clears the hold so the next streak is measured from its own first refusal.</li>
+  <li><code>npm run test:changed</code>: 2 files, 1 batch, 16 tests, 0 failed.</li>
+  <li><code>npm run verify:row-chips</code>: 178 checks, 0 failed.</li>
+</ul>
+
+<h2>8. Method, so the numbers can be rebuilt</h2>
+<p>The measuring tool was a scratch harness (it is not in the repository; the scratch tree is pruned when the row settles). It drives the real <code>Scheduler</code> from <code>lib/scheduler.js</code> with a stub store, pool and projects list, injects the real <code>ScanYieldGate</code>, and replaces only the pass body: admit, hold the slot for the pass duration, stamp <code>lastScanAt</code>. The tick body is the panel's:</p>
+<pre>sched.admitCycle += 1;
+settle();                                  // finishes passes whose slot time is up
+const staleFloor = sched.getProjects().filter((p) =&gt;
+  sched.projectTier(p) === "recent" &amp;&amp; sched.projectScanDue(p, now));   // lib/scheduler-lifecycle.js:415
+const cap = sched.cfg.fullPassConcurrency;                                // 2
+for (const project of staleFloor) {
+  if (started &gt;= cap || sched.projectRunning.size &gt;= cap) break;          // lib/scheduler-lifecycle.js:419-422
+  started += 1;
+  void sched.fullPassProject(project, { background: true, cycle: sched.admitCycle });
+}</pre>
+<p>The pass body is the real one's admission (<code>lib/scheduler-passes.js:246-253</code>): stamp <code>passOfferAt</code>, ask <code>scanGate.admit(name, { heavy: true, cycle })</code>, and on a refusal stamp <code>lastProjectPass</code> and return. A pass holds its heavy slot for 20 s, the measured upper end of a full read in this project's own notes (<code>lib/scan-yield.js:4-8</code>: several repos at 16 to 20 s per scan), and every arm uses the same number. Both arms are the same harness with the gate module swapped; the before arm's module is <code>git show cc129ac9:lib/scan-yield.js</code>.</p>
+
+<h2>9. Named, not changed</h2>
+<ul>
+  <li>The 60 s priority TTL (<code>AGED_PRIORITY_MAX_MS</code>) is untouched. It is the rule that makes the count scheme a permanent stall on this fleet (section 5), and it is worth its own row: a 60 s claim on a fleet whose round is 67 s can never be collected. It is also the only reason a 133-project fleet's aged scan could be dropped rather than delayed.</li>
+  <li><code>lib/scheduler-lifecycle.js:359-361</code> still carries the comment "MAX_DEFERS means ticks of a busy UI, not rows of one batch". It is stale as of this change. That file belongs to another row today, so the sentence is named here and left in place.</li>
+  <li>The rate at which the fleet pays the clock: 2 offers per aging instead of 11 is cheaper on the refusal side, but each aging pass jumps the rotation and is admitted ahead of younger work once. This measurement does not weigh that against the reading it buys; it counts the offers on both sides and stops there.</li>
+</ul>
+
+<footer>
+Measured on agent-worktree-gui 3.43.165, base <code>cc129ac9</code>, branch <code>20261224_1424_KEY-741984_tierGateAgingClock</code>, 2026-12-24. Windows 11, node 24. The two wall-clock arms took 124 s and 135 s of real time; the rest are one simulated second per tick.
+</footer>
+</main>
+</body>
+</html>
