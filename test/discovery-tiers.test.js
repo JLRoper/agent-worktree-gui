@@ -170,6 +170,20 @@ test("the reader opening an old project promotes it again, and a recent one cost
   assert.match(missing.why, /no project called/);
 });
 
+test("a recent project is opened without reading a row or counting a promotion", async () => {
+  // The other half of the promise the case above pins: a recent project is already on the scan cadence, so the
+  // reader's open is not a signal for anything. The old side asserts that a promotion DID read a row; here nothing
+  // may move at all, which is what makes the open free on the tier the fleet spends its day in.
+  const before = scanned.length;
+  const promotions = scheduler.stats.tierPromotions;
+  const recent = await scheduler.openProject("new-repo");
+  assert.equal(recent.ok, true, "the project exists, so the open is answered");
+  assert.equal(recent.promoted, false, "a recent project is already on the scan cadence");
+  assert.equal(recent.tier, "recent");
+  assert.equal(scanned.length, before, "opening it costs no row read");
+  assert.equal(scheduler.stats.tierPromotions, promotions, "and it is not counted as a promotion");
+});
+
 // ---- the refresh path's gate --------------------------------------------------------------------------------
 // The three tests above are the old tier's SCAN half. These three are the half that made the fleet slow: every
 // refresh pass (the slow clock, the Refresh button, the pass the Fetch button chains) walked all ~100 projects
