@@ -693,6 +693,20 @@ window.WMApp.visibility = {
   reportVisibility, startVisibilityReporting,
 };
 
+// ---- the stream's frame reader lives in public/board/stream-frames.js, and is re-exported here -------------------
+//
+// The block was cut out of this file into public/board/stream-frames.js: the marker note that reads which process
+// assembled a snapshot, the EventSource binding it rides, and the watch that attaches its one listener. That is rank
+// 7 in docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, "The stream's frame reader", measured
+// there as a 25-line band at 6222-6246. It was a move, not a rewrite: nothing was renamed and no call site changed.
+// public/board/stream-frames.js is a classic script the shell loads before this one, so its top-level declarations
+// are page-wide and every bare name here is the same binding it was before the move.
+//
+// This object is the re-export, under the same names: one door for the later steps of the split.
+window.WMApp.streamFrames = {
+  noteStreamFrame, frameStream, watchStreamFrames,
+};
+
 // Declared BEFORE `state`: it is read while the state literal below is built, and a `const` further
 // down the file would still be in its temporal dead zone at that moment (the read would throw and get
 // swallowed, leaving an empty history).
@@ -5038,36 +5052,17 @@ function paintScanCadence() {
   if (fs && s.slowSeconds) fs.textContent = String(s.slowSeconds);
 }
 
-// THE MARKER ARRIVES INSIDE THE FRAME, AND THE FRAME IS THE STREAM'S OWN (queue row 1326). A boot's first paint is
-// the text the last process assembled, carrying `snapshotFrame: { cached, at, ageMs }` as its first key; the frame
-// this process builds carries no such field at all (lib/snapshot-cache.js). So a markerless frame is not "unknown":
-// it is this panel's own assembly, which is exactly what replaced the cached one. `text` is the event's own bytes,
-// and frameMarkerOf reads the first key without parsing the megabytes behind it.
-function noteStreamFrame(text) {
-  const marker = frameMarkerOf(text);
-  if (marker) {
-    state.frame = { cached: true, at: marker.at, ageMs: marker.ageMs, seenAt: Date.now() };
-    paintConfigLine();
-    return;
-  }
-  // A delta is this process's own build too: the server answers the cached frame only while it has built nothing.
-  if (state.frame && state.frame.cached) {
-    state.frame = { cached: false, at: null, ageMs: null, seenAt: Date.now() };
-    paintConfigLine();
-  }
-}
-
-// The EventSource a frame reader is already on. connect() builds a new one on a resume, so this rides every connect.
-let frameStream = null;
-function watchStreamFrames() {
-  const es = state.es;
-  if (!es || typeof es.addEventListener !== "function" || frameStream === es) return;
-  frameStream = es;
-  // The cached frame is the FIRST snapshot this page is handed, so this is attached before that frame arrives - at
-  // the connect() call, never after its promise. One more listener on the stream the page already holds; it reads a
-  // prefix and nothing else, and every later frame is a 20-character compare.
-  es.addEventListener("snapshot", (e) => noteStreamFrame(e.data));
-}
+// ---- the stream's frame reader lives in public/board/stream-frames.js, and is re-exported here ----------------
+//
+// The block was cut out of this file into public/board/stream-frames.js (cut 15, row 1361): noteStreamFrame,
+// frameStream and watchStreamFrames. That is rank 7 in docs/reports/appjs-seams-2026-12-24.html's map of the
+// remaining seams, "The stream's frame reader", measured there as a 25-line band at 6222-6246 and re-measured on
+// this base at 5041-5070. It was a move, not a rewrite: nothing was renamed and no call site changed, and the module
+// is re-exported on window.WMApp.streamFrames, at the top of this file.
+//
+// WHAT STAYED, AND WHY. Nothing. The one listener is added inside watchStreamFrames, so it travels with the
+// function, and both call sites (the connect() in this file and the boot's queueMicrotask) are already calls by
+// bare name.
 
 // A FULL REBUILD IS ONE CHART PASS (queue row 1419). Between the section markup below and the last row it paints, one
 // project's chart split is asked for five times - the header chip's count, the rows' draw order, the table's drawable

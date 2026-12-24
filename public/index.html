@@ -2348,6 +2348,15 @@
        which is why this is a C-tier cut. Nothing here reads a name at load: `state` and apiFetch are read inside
        the bodies, at call time, and wtClock comes from /core/panel-clock.js at line 1624, long before this tag. -->
   <script src="/board/visibility.js"></script>
+  <!-- The stream's frame reader, out of app.js (rank 7 of the seams left in docs/reports/appjs-seams-2026-12-24.html's
+       map of the remaining seams, "The stream's frame reader", measured there as a 25-line band at 6222-6246): the
+       marker note that reads which process assembled a snapshot, the EventSource binding it rides, and the watch
+       that adds the one listener. Loaded immediately before app.js, which re-exports these names on
+       window.WMApp.streamFrames. Nothing stays in app.js and nothing here runs at load: the three declarations only
+       declare, the listener is added when watchStreamFrames is called (from connect() and from the boot's
+       queueMicrotask), and `state`, paintConfigLine and frameMarkerOf are all read inside the bodies, at call time,
+       from files the shell loads before this one. -->
+  <script src="/board/stream-frames.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->
