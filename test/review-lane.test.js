@@ -5,7 +5,7 @@
 //   1. the amber ▣ on the row and the ✓ Reviewed beside it (public/board/project-row.js `reviewRowMarkHtml`, cut 2
 //      of row 530);
 //   2. the result card under the row - summary, report anchor, next-step chips (public/board-scaffold.js);
-//   3. the header count that filters the table (public/app.js `paintReviewChip` / `tableHidesRow`).
+//   3. the header count that filters the table (public/board/header-badges.js `paintReviewChip` / `tableHidesRow`).
 //
 // This file pins the ARITHMETIC (public/core/review-lane.js) directly, and the wiring of those three surfaces by
 // slicing the files that draw them - the same approach test/clarify-reask.test.js takes for a shared rule, because a
@@ -146,6 +146,9 @@ test("the lane reads the book's waiting verdict, not the record's state alone (q
 // ---- 2. the surfaces are wired --------------------------------------------------------------------------------
 
 const app = read("public/app.js");
+// The painters and the two presses moved out of app.js at cut 10 of row 1361; what stayed there is the four
+// press registrations and the three prose constants, so a slice of a declaration is a slice of the module.
+const badges = read("public/board/header-badges.js");
 const rowsSrc = `${read("public/board/project-row.js")}\n${read("public/board/row-order.js")}\n${read("public/render-projects.js")}`;
 const scaffold = read("public/board-scaffold.js");
 const html = read("public/index.html");
@@ -157,7 +160,7 @@ test("the header draws the count and the bulk press, and the page loads the lane
   assert.match(html, /id="review-badge"/);
   assert.match(html, /id="btn-review-all"/);
   assert.match(html, /<script src="\/core\/review-lane\.js"><\/script>/);
-  const paint = sliceBetween(app, "function paintReviewChip()", "function paintReviewTable()");
+  const paint = sliceBetween(badges, "function paintReviewChip()", "function paintReviewTable()");
   assert.match(paint, /wtReviewLane\.count\(state\.rows\.values\(\)\)/, "the count is over the rows, not the store");
   assert.match(paint, /badge\.hidden = n === 0/, "zero is the quiet state");
   assert.match(paint, /all\.hidden = !headerButtonOn\("btn-review-all"\) \|\| !\(on && n > 0\)/, "the bulk press is offered only where it can act and only while its switch is on");
@@ -255,7 +258,7 @@ test("the result card is drawn by the panel from the stored delivery: anchor thr
 });
 
 test("a press paints from the answer as well as from the snapshot, and a refused press stays pressable", () => {
-  const press = sliceBetween(app, "async function reviewPress(", "document.addEventListener(\"click\"");
+  const press = sliceBetween(badges, "async function reviewPress(", "async function collisionPress(");
   assert.match(press, /apiFetch\("\/api\/review"/);
   assert.match(press, /placeRow\(project, \{ \.\.\.d\.row/);
   // The press re-arms itself on a refusal; the row is still awaiting, and the answer may have been a store error.
