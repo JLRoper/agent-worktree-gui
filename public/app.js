@@ -660,6 +660,22 @@ window.WMApp.secondHand = {
   startReorderClock, ZOOM_KEY, ZOOM_MIN, ZOOM_MAX, zoomBy,
 };
 
+// ---- the console grip's wiring and the card's zoom live in public/board/console-grip-zoom.js, re-exported here ---
+//
+// The band was cut out of this file into public/board/console-grip-zoom.js: the card's own ctrl+wheel console zoom,
+// the install() that hands public/core/console-grip.js the page's writers and recorders, and the four predicates the
+// rest of the page asks by bare name. That is rank 11 in docs/reports/appjs-seams-2026-12-24.html's map of the
+// remaining seams, "The console grip and card zoom", measured there as an 88-line band at 6628-6715. It was a move,
+// not a rewrite: nothing was renamed and no call site changed. public/board/console-grip-zoom.js is a classic script
+// the shell loads before this one, so its top-level declarations are page-wide and every bare name here is the same
+// binding it was before the move.
+//
+// This object is the re-export, under the same names: one door for the later steps of the split.
+window.WMApp.consoleGripZoom = {
+  CONSOLE_ZOOM_MIN, CONSOLE_ZOOM_MAX, cardConsoleSize, zoomConsole, onConsoleWheel, consoleGrip,
+  outDragging, outGripHoldsCard, outGripLive, outGripDefer,
+};
+
 // Declared BEFORE `state`: it is read while the state literal below is built, and a `const` further
 // down the file would still be in its temporal dead zone at that moment (the read would throw and get
 // swallowed, leaving an empty history).
@@ -5416,48 +5432,22 @@ $("btn-fold-jobs").addEventListener("click", () => {
   foldAll(!allFolded);
 });
 $("job-prompt").addEventListener("input", () => updateSpawnNote());
-// Ctrl+wheel over a card's console text resizes it, the way a terminal does, instead of zooming the page. ONE size
-// drives all of it — the agent's own words, a tool's output and its reasoning — so this writes the console's single
-// variable (`--term-size`) on the card, which is the same variable Settings' Console size sets on the root: a zoom is
-// a per-card override of that one baseline, and no second knob can drift out of step with it. Scoped to the card, so
-// one long transcript can be shrunk without touching the rest of the board. Steps of half a pixel, clamped to what a
-// monospace face still reads at; the page zoom is only suppressed while the pointer is over console text.
-const CONSOLE_ZOOM_MIN = 7;
-const CONSOLE_ZOOM_MAX = 24;
 
-// The size in force on this card, read from the one variable rather than from whichever element the wheel was over.
-function cardConsoleSize(card) {
-  const css = parseFloat(getComputedStyle(card).getPropertyValue("--term-size"));
-  return Number.isFinite(css) ? css : 11.5;
-}
+// ---- the console grip's wiring and the card's zoom live in public/board/console-grip-zoom.js ------------------
+//
+// The band was cut out of this file into public/board/console-grip-zoom.js (cut 13, row 1361): the card's own
+// ctrl+wheel console zoom, the install() that hands public/core/console-grip.js the page's writers and recorders,
+// and the four predicates the rest of the page asks by bare name (outDragging, outGripHoldsCard, outGripLive,
+// outGripDefer). That is rank 11 in docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, "The
+// console grip and card zoom", measured there as an 88-line band at 6628-6715 and re-measured on this base at
+// 5419-5506. It was a move, not a rewrite: nothing was renamed and no call site changed, and the module is
+// re-exported on window.WMApp.consoleGripZoom, at the top of this file.
+//
+// WHAT STAYED, AND WHY. The two listener registrations below run when this script runs, so they are the calls into
+// the module rather than part of it: the window's ctrl+wheel handler and the Safari gesture loop that stops a
+// trackpad pinch zooming the page. They keep their names, their bytes and their order, and the module registers no
+// listener of its own.
 
-function zoomConsole(zone, step) {
-  const card = zone.closest(".job");
-  const thread = card && card.dataset.thread;
-  if (!thread) return;
-  const base = Number(state.consoleZoom.get(thread)) || cardConsoleSize(card);
-  // Half-pixel steps: the console's default size is 11.5px, and rounding to whole pixels made the first tick
-  // jump 1.5px while every tick after it moved 1.
-  const next = Math.min(CONSOLE_ZOOM_MAX, Math.max(CONSOLE_ZOOM_MIN, Math.round((base + step) * 2) / 2));
-  state.consoleZoom.set(thread, next);
-  card.style.setProperty("--term-size", `${next}px`);
-}
-
-// Ctrl+wheel over a console must not ALSO zoom the window. Cancel it at the earliest point in the event's path
-// (capture on window) and stop it there, so neither the page's own listeners nor anything above them sees a
-// cancellable wheel: a passive listener anywhere in the path - the panel has one on document for pendingFocus -
-// can otherwise leave the browser free to run its zoom gesture.
-// The zones are one selector's worth: `.job-out` holds the agent's words, a tool's output and its reasoning.
-// Any of them sizes the whole card, the same single step.
-const onConsoleWheel = (e) => {
-  if (!e.ctrlKey) return;
-  const target = e.target && e.target.closest ? e.target : null;
-  const zone = target ? target.closest(".job-out") : null;
-  if (!zone) return;
-  if (e.cancelable) e.preventDefault();
-  e.stopPropagation();
-  zoomConsole(zone, e.deltaY < 0 ? 1 : -1);
-};
 window.addEventListener("wheel", onConsoleWheel, { passive: false, capture: true });
 // Trackpad pinch arrives as a gesture in Safari, not as a ctrl+wheel, and would zoom the page under the pointer.
 for (const type of ["gesturestart", "gesturechange"]) {
@@ -5471,38 +5461,6 @@ for (const type of ["gesturestart", "gesturechange"]) {
     },
     { passive: false, capture: true },
   );
-}
-
-// The console's corner grip now lives in public/core/console-grip.js: the press, the move, the release, the step and
-// the ONE limit, and the one band that answers the floor and the room in layout px from the pane's own bottom and the
-// viewport's. This file keeps the wiring - the page's writers and recorders the gesture calls, and the four predicates
-// the rest of the page asks by name - so a console rewrite still cannot invent a second geometry.
-const consoleGrip = wtConsoleGrip.install({
-  setHeight: (out, px) => setOutHeight(out, px),
-  clearHeight: (out) => clearOutHeight(out),
-  floor: (cs) => outFloor(cs),
-  remember: (id, h) => rememberOutHeight(id, h),
-  noteScroll: (body, tailPx) => noteCardBodyScroll(body, tailPx),
-  setScroll: (el, top) => setScroll(el, top),
-  flush: () => renderAll(),
-});
-
-// The names the page's writers and rebuild paths ask by bare name (public/board/console.js consoleHeld,
-// public/render-jobs.js, public/assistant.js, public/render-projects.js). One question, answered by the gesture itself.
-function outDragging(out) {
-  return consoleGrip.holds(out);
-}
-
-function outGripHoldsCard(el) {
-  return consoleGrip.holdsCard(el);
-}
-
-function outGripLive() {
-  return consoleGrip.live();
-}
-
-function outGripDefer(flush) {
-  consoleGrip.defer(flush);
 }
 
 // A TODO item's disclosure is a pointer gesture, not a place to put the caret. The item being edited keeps its edit

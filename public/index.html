@@ -2325,6 +2325,19 @@
        ctrl-wheel step), which is why this is a C-tier cut: they run at app.js's own load and call into this file
        by bare name at press time. Nothing here runs at load: the 11 declarations only declare. -->
   <script src="/board/second-hand.js"></script>
+  <!-- The console grip's wiring and the card's own console zoom, out of app.js (rank 11 of the seams left in
+       docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams, "The console grip and card zoom",
+       measured there as an 88-line band at 6628-6715): the ctrl+wheel step that resizes one card's console inside
+       CONSOLE_ZOOM_MIN and CONSOLE_ZOOM_MAX, the install() that hands public/core/console-grip.js the page's
+       writers and recorders, and the four predicates the rest of the page asks by bare name (outDragging,
+       outGripHoldsCard, outGripLive, outGripDefer). Loaded immediately before app.js, which re-exports these names
+       on window.WMApp.consoleGripZoom and reads onConsoleWheel AT ITS OWN LOAD, in the wheel registration that
+       stayed there, so the tag may not move after app.js: a later tag would leave that const in the temporal dead
+       zone of a declaration below. TWO LISTENER REGISTRATIONS STAYED IN app.js (the window's ctrl+wheel handler and
+       the Safari gesture loop), which is why this is a C-tier cut: they run at app.js's own load and call into this
+       file by bare name at press time. Nothing here reads a name at load: the install() only stores the hooks it is
+       handed, and `state` and renderAll are read at call time. -->
+  <script src="/board/console-grip-zoom.js"></script>
   <script src="/app.js"></script>
   <!-- The update check. Loaded after app.js because it reads that file's `state`, `turnLive` and
        the banner helpers by name — at call time, never at load, so nothing here waits on boot. -->

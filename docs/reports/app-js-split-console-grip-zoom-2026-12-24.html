@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app.js split, the console grip and the card's zoom: public/board/console-grip-zoom.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .warn { color: #8a4b00; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+  .hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, the console grip and the card's zoom: public/board/console-grip-zoom.js</h1>
+<p class="meta">Queue row 1361, tree <code>20261224_0222_KEY-741984_appJsCut13</code>, its turnover branch of the same
+name. Cut 13 of the split, and rank 11 of the map. This page measures the band on this tree's base
+<code>28926595</code>, which is also <code>origin/main</code> at that moment, version 3.43.139, where
+<code>public/app.js</code> is 10,932 lines and <code>public/index.html</code> is 2,456. A later main is a new report,
+never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 74 lines moved byte-identically out of <code>public/app.js</code> into a new classic script,
+<code>public/board/console-grip-zoom.js</code>: the card's own ctrl+wheel console zoom (<code>CONSOLE_ZOOM_MIN</code>,
+<code>CONSOLE_ZOOM_MAX</code>, <code>cardConsoleSize</code>, <code>zoomConsole</code>, <code>onConsoleWheel</code>),
+the <code>wtConsoleGrip.install()</code> call that hands the gesture its writers and recorders, and the four
+predicates the rest of the page asks by bare name (<code>outDragging</code>, <code>outGripHoldsCard</code>,
+<code>outGripLive</code>, <code>outGripDefer</code>). Ten top-level declarations travel; the band's two
+<b>listener registrations stay</b> in app.js and are named in section 2.</p>
+<p><b>The size the brief gave, and what the file says.</b> The brief priced rank 11 at about 88 lines. Measured on
+this base, by content: 88 lines, 10 names, exactly the map's figure. Twelve cuts have landed since the map was
+written, so its 6628-6715 is stale by 1,209 lines; the band was located by the comment that opens it and the brace
+that closes it, never by that number.</p>
+</div>
+
+<h2>1. The seam, located by content and re-measured before a byte was cut</h2>
+<p>The map (<code>docs/reports/appjs-seams-2026-12-24.html</code>, section 6) ranks the block 11th of fifteen:
+"The console grip and card zoom", <code>public/app.js:6628-6715</code>, 88 lines, 10 names, 2 load-time statements,
+3 reads from app.js and 6 from files that load earlier, 12 call sites in 4 files, safety tier C, "CUTTABLE, two
+listeners stay". Its own card, section 4.5, says the same: "Grip: the two listener registrations stay", and of the
+<code>install()</code> line, "it is safe in a block that loads later than that file and earlier than app.js".</p>
+<p>On this base the band begins on line 5419, and its boundaries are these:</p>
+<pre>$ awk 'NR&gt;=5419 &amp;&amp; NR&lt;=5421' public/app.js
+// Ctrl+wheel over a card's console text resizes it, the way a terminal does, instead of zooming the page. ONE size
+// drives all of it [two long dashes, the source's own] so this writes the console's single
+// variable (`--term-size`) on the card, which is the same variable Settings' Console size sets on the root: a zoom is
+$ awk 'NR&gt;=5503 &amp;&amp; NR&lt;=5508' public/app.js
+function outGripDefer(flush) {
+  consoleGrip.defer(flush);
+}
+
+// A TODO item's disclosure is a pointer gesture, not a place to put the caret. The item being edited keeps its edit</pre>
+<p>88 lines from the comment to <code>outGripDefer</code>'s brace, with the next section's plain comment one blank
+line below. The ten declarations, in the order the band has them:</p>
+<table>
+<tr><th>Name</th><th>Base line</th><th>Kind</th><th>Where it lives after the cut</th></tr>
+<tr><td><code>CONSOLE_ZOOM_MIN</code></td><td class="n">5425</td><td>const 7</td><td>module:44</td></tr>
+<tr><td><code>CONSOLE_ZOOM_MAX</code></td><td class="n">5426</td><td>const 24</td><td>module:45</td></tr>
+<tr><td><code>cardConsoleSize</code></td><td class="n">5429</td><td>function</td><td>module:48</td></tr>
+<tr><td><code>zoomConsole</code></td><td class="n">5434</td><td>function</td><td>module:53</td></tr>
+<tr><td><code>onConsoleWheel</code></td><td class="n">5452</td><td>const arrow</td><td>module:71</td></tr>
+<tr><td><code>consoleGrip</code></td><td class="n">5480</td><td>const, <code>wtConsoleGrip.install</code></td><td>module:91</td></tr>
+<tr><td><code>outDragging</code></td><td class="n">5492</td><td>function</td><td>module:102</td></tr>
+<tr><td><code>outGripHoldsCard</code></td><td class="n">5496</td><td>function</td><td>module:106</td></tr>
+<tr><td><code>outGripLive</code></td><td class="n">5500</td><td>function</td><td>module:110</td></tr>
+<tr><td><code>outGripDefer</code></td><td class="n">5504</td><td>function</td><td>module:114</td></tr>
+</table>
+
+<h2>2. What has to stay, every one of them, and where it lives after the cut</h2>
+<p>The band has five statements that run when the script runs. Two of them are listener registrations, and they are
+the calls into the module rather than part of it. They stay, byte-identical, in their order, in one residual block
+at <code>public/app.js:5436-5464</code>:</p>
+<table>
+<tr><th>What stays</th><th>Base line</th><th>After the cut</th><th>Why it cannot travel</th></tr>
+<tr><td><code>window.addEventListener("wheel", onConsoleWheel, { passive: false, capture: true });</code></td>
+    <td class="n">5461</td><td>app.js:5451</td>
+    <td>a registration, not a declaration: it must run when app.js runs, and it reads <code>onConsoleWheel</code> by
+    bare name from the module that loads just before it</td></tr>
+<tr><td>the gesture loop, <code>for (const type of ["gesturestart", "gesturechange"]) { ... }</code> with its own
+    comment</td><td class="n">5462-5474</td><td>app.js:5452-5464</td>
+    <td>a registration loop; it reads no moved name at all, and moving it would register the listeners earlier than
+    app.js's own load</td></tr>
+</table>
+<p><b>No constant stays.</b> <code>CONSOLE_ZOOM_MIN</code> and <code>CONSOLE_ZOOM_MAX</code> are read only inside
+<code>zoomConsole</code>, at call time, and that function travels with them. <b>No start call of this band stays</b>:
+the one <code>setInterval</code> in the console region is <code>setInterval(sweepConsolePins, 400)</code>, which is
+rank 10's block, sits 3,900 lines away, and is untouched by this cut. The band's one load-time call,
+<code>wtConsoleGrip.install({...})</code>, travels: <code>install()</code> only stores the hooks it is handed
+(<code>public/core/console-grip.js:145-155</code>, <code>const hooks = host || {};</code> and the closures below it)
+and calls none of them, so a module that loads before app.js may run it. Every name it hands over is read at gesture
+time: <code>setOutHeight</code>, <code>clearOutHeight</code> and <code>outFloor</code> from
+<code>public/board/job-line.js</code>, <code>noteCardBodyScroll</code> from the same file,
+<code>setScroll</code> from <code>public/board/console-rows.js</code>, and <code>rememberOutHeight</code> and
+<code>renderAll</code> from app.js.</p>
+<p>So the residue is one block, and nothing else in app.js changed shape: <code>const state</code> did not move (it
+keeps its declaration, its place and its file, <code>public/app.js:733</code>, 717 at the base, the 16 lines being the
+door block above it), and <code>rememberOutHeight</code> stays at 1215 (1199 at the base).</p>
+
+<h2>3. A move, not a conversion: the bytes, the names, the tag, the door</h2>
+<p>No import, no export, no rename, no body rewritten, no line reordered. The moved span is two runs in base order,
+<code>5419-5460</code> (42 lines) and <code>5475-5506</code> (32 lines), 74 lines, byte-identical, and the hashes
+come off both files:</p>
+<table>
+<tr><th>Span</th><th class="n">Lines</th><th>LF sha256</th><th>CRLF sha256</th></tr>
+<tr><td>the base span, <code>5419-5506</code></td><td class="n">88</td>
+    <td class="hash">a0ee8739984c7430f807a8893a910c384462acb2b354163c0586cc060a05bce5</td>
+    <td class="hash">0be61d1f442efd7ae924b8f8afad0ed25b3c93b8510c96c240cb7b64fd9e87dd</td></tr>
+<tr><td>moved: <code>5419-5460</code> + <code>5475-5506</code></td><td class="n">74</td>
+    <td class="hash">e13fdd90378056339a80a9360af20d7227779ac3bd4268973f3a0610dc007795</td>
+    <td class="hash">00f90f58d7a0c32c59f4bf0c141bfb8145b3739f2695068cc93dc40262b9eef7</td></tr>
+<tr><td>stayed: <code>5461-5474</code></td><td class="n">14</td>
+    <td class="hash">3896be5e319edd87dae6951e2c73868dd25b52c1bcc6f60aed2a54b2491c0629</td>
+    <td class="hash">4075b3e50ab4003cf1339c3a0faa040b63c1e7892f79839dfd5b2a8c34e1b2c9</td></tr>
+</table>
+<p><b>Moved plus stayed accounts for the whole block.</b> Taken from the two files that are on disk now, never from
+the base: the 74 moved lines out of <code>public/board/console-grip-zoom.js:44-117</code>, the 14 stayed lines out of
+<code>public/app.js:5451-5464</code>, put back in base order, are the base span line for line (88 of 88), and hash to
+the base span's own two values above. The stayed run appears as one contiguous block, exactly once, in app.js.</p>
+<p><b>Name parity.</b> 430 top-level declarations at the base; 420 in app.js now, 10 in the module, 430 in all. None
+added, none renamed, none dropped, none declared twice, and no name in both files. Ten of the app.js names left; the
+ten listed in section 1 arrived.</p>
+<p><b>The tag</b> is <code>public/index.html:2340</code>, immediately before <code>&lt;script
+src="/app.js"&gt;</code> at :2341, after <code>/board/second-hand.js</code> at :2327 and after the file whose
+<code>install()</code> it calls, <code>/core/console-grip.js</code> at :1883. That position is the one every landed
+cut used, and it is the only position that works: app.js:5451 reads <code>onConsoleWheel</code> at app.js's own load,
+so a tag after app.js would leave the <code>const</code> in its temporal dead zone.</p>
+<p><b>The door</b> is <code>window.WMApp.consoleGripZoom</code>, at <code>public/app.js:674-677</code>, the
+twenty-eighth of the split's doors, re-exporting all ten names:</p>
+<pre>window.WMApp.consoleGripZoom = {
+  CONSOLE_ZOOM_MIN, CONSOLE_ZOOM_MAX, cardConsoleSize, zoomConsole, onConsoleWheel, consoleGrip,
+  outDragging, outGripHoldsCard, outGripLive, outGripDefer,
+};</pre>
+<p>The one long dash in the moved bytes is the source's own (the "ONE size drives all of it" comment); every line
+written for this cut carries none. The module is 117 lines, app.js is 10,890 and index.html is 2,469.</p>
+
+<h2>4. The tests and the gates</h2>
+<table>
+<tr><th>Run</th><th>Answer</th></tr>
+<tr><td><code>npm run test:module public/board/console-grip-zoom.js -- --list</code></td>
+    <td>selects exactly <code>test/console-grip.test.js</code></td></tr>
+<tr><td><code>node --test</code> over the seam's seven files: console-grip, console-memory-bounds,
+    console-reply-buffer-reconcile, console-height-store, panel-clock-clocks, assistant-dock-setting,
+    text-styles</td><td><span class="ok">75 tests, 75 pass, 0 fail</span></td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td><span class="ok">178 checks, 0 failed, 0 page errors</span></td></tr>
+<tr><td><code>npm run verify:landing-gates</code></td><td><span class="ok">PASS</span> - absolute paths clean
+    (4,059 files), css-split pin green (3,838 rules in 21 sheets), css-split origin green, version-tags: nothing
+    this change adds</td></tr>
+<tr><td><code>npm run verify:session-cost</code></td><td><span class="ok">53 of 53 checks held</span></td></tr>
+<tr><td><code>npm run docs:shapes:check</code></td><td><span class="ok">905 files scanned, 0 new hits</span></td></tr>
+<tr><td><code>node --check</code> on app.js, the module and the three repointed test files</td>
+    <td><span class="ok">clean</span></td></tr>
+</table>
+<p><b>Three test files were repointed, and no assertion changed.</b> <code>test/console-grip.test.js</code> slices
+four predicates by name with <code>grab()</code> and asserts the page installs the module once; it reads them out of
+the module now, and its two negative checks ("never through <code>style.height</code>", "nothing writes the visual
+rect back") scan app.js and the module as one text. <code>test/text-styles.test.js</code> reads
+<code>settings-display.js</code> and app.js as one page text for the zoom assertions; the module joins that list in
+load order. <code>test/console-height-store.test.js</code> reads the <code>remember</code> hook out of the same
+joined text and needed the module in it for the same reason. Every claim the three files made before, they make
+still.</p>
+<p><code>npm test</code> was not run, <code>test:changed</code> was not run and <code>test:full</code> was not run:
+row 1361's house rules ask for targeted tests only.</p>
+
+<h2>5. The page, twice: one fixture, two boots, and the band driven</h2>
+<p>One throwaway probe booted the panel from this tree and from a <code>git archive</code> export of
+<code>28926595</code> over the <b>same</b> seeded store (one long console and eight filler cards, written once and
+copied to both sandboxes), then <b>drove</b> the moved behaviour with CDP input on both sides: a ctrl+wheel over one
+card's console, a plain wheel, a ctrl+wheel away from any console, and a press on the corner grip followed by four
+20px moves and a release. Both sides answered <b>0 page errors and 0 console errors</b>.</p>
+<table>
+<tr><th>Drive</th><th>Base 28926595</th><th>This tree</th></tr>
+<tr><td>The console at rest</td><td>230px on its cap, <code>--term-size</code> 11.5px, no zoom recorded</td><td>same</td></tr>
+<tr><td>Ctrl+wheel over the console, three steps</td><td>12.5 then 13.5 then 14.5px, one 1px step each, written on
+    the card and held in <code>state.consoleZoom</code></td><td>same, step for step</td></tr>
+<tr><td>A plain wheel over the same point</td><td>14.5px, unchanged</td><td>same</td></tr>
+<tr><td>A ctrl+wheel at the page corner (no console under it)</td><td>no card resized; the page's own zoom takes the
+    event, 1.1</td><td>same</td></tr>
+<tr><td>The press on the grip</td><td>on the grip, height 253px, <code>outGripLive()</code> true,
+    <code>outDragging(console)</code> true, <code>outGripHoldsCard(card)</code> true</td><td>same</td></tr>
+<tr><td>Four 20px moves</td><td>272.8, 292.6, 313.5, 333.3px, <code>--out-h</code> 248, 266, 285, 303px, corner
+    within 1.7px of the pointer at every step</td><td>same heights, same inline heights, corner within 1px</td></tr>
+<tr><td>The release</td><td>333.3px, gesture over, the height recorded once in <code>state.outHeights</code></td>
+    <td>same</td></tr>
+<tr><td><code>renderAll()</code> after the drag</td><td>the console is the same node, at the same height</td>
+    <td>same</td></tr>
+<tr><td>The door</td><td><b>absent</b></td><td><b>10 keys</b>, the ten names of section 1</td></tr>
+</table>
+<p><b>420 readings, compared in code.</b> 361 are identical. 13 are the one thing this cut adds (the door's key
+list). 46 are geometry the fixture's own root path moves: 21 viewport-absolute positions and 25 document offsets,
+all the same 34px, and the cause is in the page and not in this cut - the New agent section prints the panel's own
+worktree path, and the base boots from a short scratch path while this tree boots from the long worktree path, so at
+the page's 110% zoom that line wraps to one more row and everything below it sits 34px lower. The 13 card-relative
+readings (<code>topInCard</code>) are identical on both sides, which is what says the card's own geometry did not
+move. The last 4 are sub-pixel: the grip's corner box differs by under 2px at each move on both sides. Nothing else
+differs. The probe, its two JSON files and a second throwaway script that found the 34px were deleted before this
+commit.</p>
+
+<h2>6. What is left in app.js</h2>
+<p>Measured against <code>public/app.js</code> at this cut, from the map's fifteen ranks:</p>
+<table>
+<tr><th>Rank</th><th>Unit</th><th class="n">Lines at the map</th><th>State after this cut</th></tr>
+<tr><td class="n">7</td><td>The stream's frame reader</td><td class="n">25</td><td>still in app.js, its own later cut</td></tr>
+<tr><td class="n">9</td><td>The visibility reporter</td><td class="n">56</td><td>still in app.js, one call stays</td></tr>
+<tr><td class="n">10</td><td>The console pin sweep</td><td class="n">30</td><td>still in app.js, its 400 ms interval stays</td></tr>
+<tr><td class="n">11</td><td>The console grip and card zoom</td><td class="n">88</td><td><b>this cut</b></td></tr>
+<tr><td class="n">12</td><td>The header badges</td><td class="n">297</td><td>landed at cut 10</td></tr>
+<tr><td class="n">14</td><td>The interval block</td><td class="n">30</td><td>NOT CUTTABLE AS A BLOCK: load-time order, not names</td></tr>
+<tr><td class="n">15</td><td>Settings Display</td><td class="n">747</td><td>landed at cut 11</td></tr>
+</table>
+<p>The pieces the map's section 5 added and this cut does not touch: the held turn's words, the live pulse, the
+agent's question, the deliverable popovers and the stats row, the rate's history (cut 5), the second hand (cut 12),
+the console's line buffers (cut 3). No second block was cut in this tree.</p>
+
+<h2>7. Evidence: the commands and what they answered</h2>
+<pre>$ wc -l public/app.js public/index.html public/board/console-grip-zoom.js
+   10890 public/app.js
+    2469 public/index.html
+     117 public/board/console-grip-zoom.js
+
+$ git diff --numstat
+32      74      public/app.js
+13      0       public/index.html
+10      6       test/console-grip.test.js
+3       1       test/console-height-store.test.js
+4       3       test/text-styles.test.js
+
+$ grep -nE '^window\.WMApp\.[a-zA-Z]+ = \{' public/app.js | tail -1
+674:window.WMApp.consoleGripZoom = {
+
+$ grep -n 'window.addEventListener("wheel", onConsoleWheel' public/app.js
+5451:window.addEventListener("wheel", onConsoleWheel, { passive: false, capture: true });
+
+$ grep -n 'const state = {' public/app.js
+733:const state = {</pre>
+<p>The proof script that compared the two files and the base span answered 31 checks, all PASS, and printed the
+three hash pairs in section 3. The probe's tally file is gone with the probe; its numbers are the table in
+section 5.</p>
+
+<h2>8. What this cut does not do</h2>
+<p>It does not convert anything to a module, rename anything, reorder a line, or touch a call site. It does not move
+<code>const state</code>, and <code>verify:session-cost</code> still binds its seven arguments and held 53 of 53. It
+does not cut a second block. It does not change the pin sweep, the interval block, or the header badges. And it does
+not close row 1361: ranks 7, 9, 10 and 14 are still in app.js, and rank 14 cannot be cut as a block at all.</p>
+
+<p class="sml">Written for queue row 1361. The tree is <code>20261224_0222_KEY-741984_appJsCut13</code>, base
+<code>28926595</code>, version 3.43.139. Read against that base only; a later main is a new report.</p>
+
+</body>
+</html>
