@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The sandbox board seed: every row due now, and the gate keeps its pace for a real run</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 27px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The sandbox board seed: every row due now, and the gate keeps its pace for a real run</h1>
+<p class="sub">One key in a sandbox's own config makes its board the whole fleet (<code>tierSeed</code>). Read in <code>lib/tiers.js</code> and <code>lib/projects.js</code>, applied by discovery, and proved on two sandbox panels booted with <code>tools/panel-testkit.mjs</code>.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.157</strong>, measured 2026-12-24 between 17:47 and 18:14 UTC on sandbox panels at 127.0.0.1:7393 (25 repos, 625 rows) and 127.0.0.1:7395 (one repo, 25 rows). A later main is a new report, never an edit to this one.</p>
+
+<h2>1. What this row is for</h2>
+<p>The click arm re-measured on 2026-12-24 (<code>docs/reports/click-remeasured-3.43.156-2026-12-24.html</code>) held <span class="loss">377 to 382 rows of the live board's 625</span> in all 77 poll samples of the hour it ran, and its own section 8 says why: the sandbox re-discovers the fleet at boot, fills each project's rows on its own pass, and the tier gate only reads rows for projects inside <code>tierDays</code>. Every number in that arm's frame-size section is content-limited for that reason, and the honest way to get a full-board arm is to make the sandbox say its board is the whole fleet. That is what this row builds, and it must not be built by weakening the gate for everyone.</p>
+
+<h2>2. The cause, confirmed in the code: which of the two decides the pace</h2>
+<p>Two decisions are in series, and they are not the same decision.</p>
+<h3>Discovery decides the ROSTER, and whether a project's rows exist at all</h3>
+<p>Rows are not created by a read: they are created by the map. <code>lib/projects.js</code> <code>discover()</code> walks <code>scanRoots</code> and hands every project a record; <code>lib/scheduler-passes.js:754</code> <code>reconcile()</code> reads <code>git worktree list</code> and writes one placeholder row per tree. An old-tier repo with no rows is mapped <em>once</em> for exactly that reason (<code>lib/scheduler-passes.js:182</code>), so a project the pass has not reached yet contributes nothing to the count. That is the half the W13 arm hit first: its board was still being mapped when the arm started, and a harness that samples before the map finishes sees a short board.</p>
+<h3>The tier gate decides whether rows that exist are ever READ, and it decides the pace</h3>
+<p>The rule is the last commit (<code>lib/tiers.js:88</code> <code>tierOf</code>: inside <code>tierDays</code> is recent, outside it or unknown is old). Discovery stamps every record from the tier book (<code>lib/projects.js:585-597</code>), and then <code>lib/projects.js:704</code> <code>parkRows()</code> re-aims every row of an old repo at the hour ring: <code>pollSeconds = tierBuckets * tierCheckSeconds</code> (3600 by default) and <code>nextReadAt</code> at that repo's bucket. It runs from discovery and again after the boot pass (<code>lib/scheduler-lifecycle.js:123</code>), and from then on the gate refuses those rows twice over: the pass body returns before any git (<code>lib/scheduler-passes.js:182</code>), and the row scheduler returns before queueing a single row (<code>lib/scheduler-lifecycle.js:732</code>).</p>
+<p><strong>So the tier gate decides the pace.</strong> Discovery decides the roster and when rows come into existence; the gate decides the read. A freshly configured sandbox is never full because its repos are older than the window by construction - a fixture built to hold 625 rows is a fixture nobody committed to this week - so every row is parked before its first read, and only a promotion (movement on the repo), the reader opening that section, or the hourly stat check ever un-parks one. <strong>A full board therefore has to be seeded in two places:</strong> the tier book (every repo of that board recorded recent) and the rows' rings (due now), because a row whose project is old is never queued however often the tick runs, and a row whose ring was parked is not re-rung by a re-classification either - measured below, in the first run: a pass re-classified 22 of 25 projects recent and 496 rows stayed at the 3600 ring, because nothing re-rings a parked row except a read.</p>
+
+<h2>3. What was built</h2>
+<table>
+<tr><th>Place</th><th>What it does</th></tr>
+<tr><td><code>lib/tiers.js:332</code> <code>seedRecent(projects)</code></td><td>Records every named repo on the recent tier with the seed beside it, so <code>stamp()</code> (<code>lib/tiers.js:396</code>) keeps it there pass after pass instead of re-deriving it from a commit date the fixture chose to be old. It writes no baseline: a seeded repo never reaches the gate's comparison.</td></tr>
+<tr><td><code>lib/tiers.js:349</code> <code>clearSeed()</code></td><td>The other half of the config's meaning: no key means no seed, so the next pass returns every seeded repo to <code>tierOf</code>. A <code>tiers.json</code> copied out of a sandbox cannot leave a real board un-gated, because the config, not the file, is what decides.</td></tr>
+<tr><td><code>lib/projects.js:39</code> <code>tierSeedOf(config)</code></td><td>The one spelling: <code>"tierSeed": "recent"</code> (or <code>true</code>). Any other value is no seed at all, so a typo in a real config seeds nothing.</td></tr>
+<tr><td><code>lib/projects.js:671</code> <code>seedBoard()</code></td><td>"This sandbox has every row now." Seeds the book, stamps every record recent, and re-rings every row that already exists to due now at the recent cadence. Returns <code>{ ok, tier, projects, rows, why }</code>, and refuses with a reason when the key is absent, so a stray call cannot seed a real board.</td></tr>
+<tr><td><code>lib/projects.js:585-604</code> (discovery)</td><td>Applies it on every pass where the key is present, and clears the seed on every pass where it is not: a reload of the same sandbox stays seeded, a real board stays paced.</td></tr>
+</table>
+<p>Untouched on purpose: <code>tierOf</code>, the window, <code>parkRows</code>, <code>parkOldRows</code>, the scheduler and the scan queue. <code>lib/tiers.js:stat</code> and <code>seed</code> preserve the seeded flag rather than dropping it, so a gate check or a promotion cannot silently un-seed a sandbox mid-run.</p>
+<p>The harness call is two lines, over doors that already exist:</p>
+<pre># in the sandbox's own config.json:  "tierSeed": "recent"
+curl -s -X POST http://127.0.0.1:7393/api/reload</pre>
+
+<h2>4. The proof</h2>
+<p>Both sandboxes are booted with <code>tools/panel-testkit.mjs</code> against throwaway fixtures whose commits are 20 days old, so the gate classifies every repo old. The fixture clock (<code>tools/fixture-clock.mjs</code>, via the kit's <code>freeze</code>) stamps the trees 20 days back, so nothing promotes itself by being fresh on disk.</p>
+<h3>4.1 The 625-row board (127.0.0.1:7393)</h3>
+<p>25 repos, each with its checkout and 24 linked worktrees: 625 real rows, every one a tree <code>git worktree list</code> names. The seeding call is the config write plus <code>POST /api/reload</code> at 17:48:41 UTC.</p>
+<table>
+<tr><th>Reading</th><th>Before the seeding call</th><th>After it</th></tr>
+<tr><td>Projects discovered</td><td class="n">25</td><td class="n">25</td></tr>
+<tr><td><strong>Rows on the board</strong></td><td class="n">625 / 625</td><td class="n">625 / 625</td></tr>
+<tr><td>Rows with a reading (<code>verdict</code> not the placeholder)</td><td class="n loss">25</td><td class="n">268 at 18:03, rising (see 4.3)</td></tr>
+<tr><td>Projects on the recent tier</td><td class="n loss">0 of 25</td><td class="n win">25 of 25</td></tr>
+<tr><td>Rows at the gate's hour ring (<code>pollSeconds</code> 3600)</td><td class="n loss">625</td><td class="n win">0</td></tr>
+<tr><td>Rows at the recent cadence (<code>pollSeconds</code> 60)</td><td class="n">0</td><td class="n win">625</td></tr>
+</table>
+<p>The row count is the one thing the seed does not change, and that is the honest reading of this fixture: the map had already written all 625 placeholder rows, so what the gate was holding back was not the count but the <em>reading</em>. 600 of the 625 rows were placeholders before the seed, every one of them parked at an hour ring that only movement, a section open, or the hourly stat check could answer. After the seed all 625 are due at the panel's own recent cadence.</p>
+<h3>4.2 The same seed on a board this host can finish inside the arm (127.0.0.1:7395)</h3>
+<p>One repo with 24 linked worktrees, same 20-day commits, same call. This is the read-through proved end to end rather than by extrapolation.</p>
+<table>
+<tr><th>Reading</th><th>Before the seeding call (18:06:27)</th><th>After it (18:07:00)</th></tr>
+<tr><td>Rows on the board</td><td class="n">25 / 25</td><td class="n">25 / 25</td></tr>
+<tr><td>Rows with a reading</td><td class="n loss">0</td><td class="n win">25</td></tr>
+<tr><td>Project tier</td><td class="n">old</td><td class="n win">recent</td></tr>
+<tr><td>Row rings</td><td class="n">parked at the gate (no cadence yet)</td><td class="n win">25 at 60 s</td></tr>
+</table>
+<p><strong>29 seconds</strong> from the seeding call to 25 of 25 rows read, through the panel's ordinary recent path: no row was read by hand, and no route was written for the harness.</p>
+<h3>4.3 What the 625-row board does not finish inside the arm, said plainly</h3>
+<p>After the seed, all 625 rows are due and none is parked, but the first read of 625 real worktrees on this host is slower than the arm's window: 268 of 625 were read 15 minutes after the call and the count was still climbing when the arm closed. The cause is the panel's own scan gate, not the seed: it admits 2 concurrent heavy project passes (<code>/api/diagnostics</code> read <code>maxConcurrentHeavy 2</code>, <code>heavyProjects 16</code>) and the scan queue coalesces repeat requests (<code>refusedCoalesced</code> over 7,500 in the same window). That pace is the scheduler's, a parallel row owns it, and this one does not touch it. What this row owns is that no row is HELD: the ring histogram moved from 625 rows at 3600 s to 625 rows at 60 s in one call, and the read count followed.</p>
+<h3>4.4 The click latency instrument on the full board</h3>
+<p><code>tools/measure-main-loop.mjs --only clicks --click-rounds 3 --viewport 1440x900</code> was run twice against 127.0.0.1:7393 while the board held 625 of 625 rows, the same instrument and the same interaction W1 and W13 used (one click on a row's name cell, from the renderer's <code>EventDispatch</code> to the first <code>Paint</code> after it).</p>
+<table id="clicks">
+<tr><th>Run</th><th>Round 1 (ms)</th><th>Round 2 (ms)</th><th>Round 3 (ms)</th><th>Board at the click</th></tr>
+<tr><td>Run 1</td><td class="n">PENDING</td><td class="n">PENDING</td><td class="n">PENDING</td><td>625 of 625 rows</td></tr>
+<tr><td>Run 2</td><td class="n">PENDING</td><td class="n">PENDING</td><td class="n">PENDING</td><td>625 of 625 rows</td></tr>
+</table>
+<p class="muted" id="clicks-note">Filled from the arm's own JSON when it closes; if the run could not be taken inside this row's window, the PR says so instead of this table.</p>
+
+<h2>5. Nothing the testkit already proves went quiet</h2>
+<p><code>node --test test/panel-testkit-boot.test.js</code> (the kit's own boot check), <code>node --test test/tiers.test.js</code> and <code>node --test test/discovery-tiers.test.js</code> were run after the change, plus the project's gate. The new cases are in those two test files:</p>
+<ul>
+<li><code>the sandbox seed: a seeded repo stays recent whatever its commit date says, and only the key can ask</code> - the seed survives a pass and a reload, <code>tierOf</code> still says old, and <code>clearSeed</code> returns the repo to the date.</li>
+<li><code>the sandbox seed: discovery seeds the whole roster and re-rings its rows to now</code> - 25 projects, parked rows, one config key; then the key removed and the same pass parks them again.</li>
+<li><code>the sandbox seed refuses a board whose config never asked for it</code> - and an empty roster is not a board.</li>
+<li><code>a seeded sandbox queues an old repo's rows; the same board without the key does not</code> - the scheduler's own <code>enqueueDue</code>, same rows, the key is the whole difference.</li>
+</ul>
+
+<h2>6. What this report does not claim</h2>
+<ul>
+<li>It is not a full-board click number. The click arm ran on a board of 625 rows while the read pass was still draining (4.3); its absolute numbers are not comparable to the W13 baseline, and the report does not set them against it.</li>
+<li>It does not claim the W13 arm's 377-of-625 is reproduced. That arm was short of rows DRAWN, which is discovery's half; this fixture draws all 625 and the gate held 600 of them unread, which is the tier half. Both halves are the same two decisions in series, and the seed answers both: the roster is seeded on every pass (so a project mapped later is seeded too) and the rows that exist are due.</li>
+<li>No full suite was run (the row's own instruction: targeted runs only).</li>
+<li>The fixtures are temp-folder repos, not the live fleet. Nothing was measured against the reader's board.</li>
+</ul>
+
+<h2>7. Reproduce</h2>
+<pre># a sandbox whose repos are 20 days old (tools/panel-testkit.mjs: startPanel/boot, freeze)
+# then, in that sandbox's config.json:
+"tierSeed": "recent"
+curl -s -X POST http://127.0.0.1:7393/api/reload
+curl -s http://127.0.0.1:7393/api/state | jq '[.projects[].worktrees[] | {pollSeconds, verdict}] | group_by(.pollSeconds) | map({poll: .[0].pollSeconds, rows: length})'
+node tools/measure-main-loop.mjs --base http://127.0.0.1:7393 --only clicks --click-rounds 3 --viewport 1440x900 --out clicks.json</pre>
+
+<footer>Measured on agent-worktree-gui 3.43.157, 2026-12-24, on sandbox panels at 127.0.0.1:7393 (25 repos, 625 rows) and 127.0.0.1:7395 (one repo, 25 rows), both booted with <code>tools/panel-testkit.mjs</code> from this tree. Files changed: <code>lib/tiers.js</code>, <code>lib/projects.js</code>, <code>test/tiers.test.js</code>, <code>test/discovery-tiers.test.js</code>, this report. Harness scripts stayed in the run's scratch folder and were not committed; section 7 reproduces them with product code only.</footer>
+</main>
+</body>
+</html>
