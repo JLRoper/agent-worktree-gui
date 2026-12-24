@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Row 1500: the update chip said "no changelog line found" about a release that carried documentation</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1040px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  pre .g { color: #7fd39b; }
+  pre .r { color: #f08a80; }
+  pre .d { color: #7f93a6; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .bad { color: #a1221b; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warn { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>Row 1500: the update chip said "no changelog line found" about a release that carried documentation</h1>
+<p class="meta">Queue row 1500, assistant-3. Turnover tree <span class="mono">20261224_0004_KEY-741984_docsOnlyChip</span>,
+branch of the same name, cut from <span class="mono">origin/main</span> at <span class="mono">bb01de79</span> (3.43.131),
+measured 2026-12-24 UTC. Every number and every quote below is from that base or from this branch. A later main is a new
+report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The answer in one paragraph.</b> The reader asked whether the recent changelog work was supposed to stop the
+"no changelog line found" rows. It was, and it did what it was built to do - what he met is the other half of the same
+change. <span class="mono">public/core/update-check.js</span> shows a release's top <i>non-docs</i> bullet, and row 1454
+(3.43.101) took the version-bump lines out of the changelog, so a release whose only commits are a bump and a render now
+has no non-docs bullet at all: 3.43.127 (one commit, the render) and 3.43.130 (the render plus a report note) are both
+exactly that, and both got the sentence that reads as "the changelog is broken". The defect was the sentence, not the
+changelog. The chip now says <b>docs only</b> for such a release, and keeps "no changelog line found" for the one release
+the changelog really has no section for yet - the bump whose post-merge render has not run. The page could not tell those
+two apart, because the changelog parse drops docs bullets before the payload is built, so
+<span class="mono">GET /api/build</span> now flags a docs-only release with <span class="mono">docs: true</span> (a flag,
+not a kept docs bullet - the reasons are in section 3). The decision stayed pure and the cast is a node test: a
+docs-only release, a release with a product line, and the current build, each sentence asserted. No board file and no
+page file was touched.</p>
+</div>
+
+<h2>1. What the reader saw, and why it was not a broken changelog</h2>
+
+<p>Two rows in the hover panel said nothing about what they carried:</p>
+
+<pre>3.43.130  <span class="r">no changelog line found</span>
+3.43.129  refactor(board): the live pulse moves to public/board/live-pulse.js (cut 8, row 1361) (81d0afa)
+3.43.128  fix(pin): re-measure the css-split pin after row 1478's five board-table rules (row 1495) (d287446)
+3.43.127  <span class="r">no changelog line found</span></pre>
+
+<p>The changelog has both sections, and both are real releases that carried real commits (<span class="mono">CHANGELOG.md:68-72</span>
+and <span class="mono">CHANGELOG.md:32-40</span>):</p>
+
+<pre>## v3.43.127 - 2026-12-23 - 1 commit
+<span class="d">### Docs &amp; tests</span>
+- docs: render the changelog - 1381 releases (6506741)
+
+## v3.43.130 - 2026-12-23 - 2 commits
+<span class="d">### Docs &amp; tests</span>
+- docs: render the changelog - 1384 releases (53960da)
+- docs(report): the live pulse note is at app.js:2232-2241 (row 1361) (525f71b)</pre>
+
+<p>Two facts in the file itself explain the empty rows. First, the changelog's own header says the landing's bump is never
+listed as an entry (<span class="mono">CHANGELOG.md:15-16</span>), so a landing that only writes docs renders as one
+<span class="mono">Docs &amp; tests</span> group and nothing else. Second, the chip was written to hide that group on
+purpose: <span class="mono">public/core/update-check.js:40</span> on the base said the line is "that release's top non-docs
+CHANGELOG.md bullet, or \"no changelog line found\" when it has none", and the parse behind it
+(<span class="mono">lib/release-notes.js:12-15</span> on the base) says a docs bullet is never what a reader asking "what
+does the new build do" is shown. That rule is right. The sentence for the case it creates was not: it reads as a missing
+line rather than as a release that carried documentation.</p>
+
+<div class="box warn">
+<p><b>Why the release exists at all.</b> The landing gate asks for a version on every push to the base, so a docs landing
+must produce a release. "Nothing to see" is therefore never the truth about a docs-only release - "documentation" is. The
+chip now says which.</p>
+</div>
+
+<h2>2. The three states the page has to be able to tell apart</h2>
+
+<table>
+<tr><th>state</th><th>what the changelog has</th><th>what the chip says</th></tr>
+<tr><td>a product change</td><td>a bullet outside <span class="mono">Docs &amp; tests</span></td><td>that bullet, unchanged from before this row</td></tr>
+<tr><td>documentation only</td><td>a section with bullets, all under <span class="mono">Docs &amp; tests</span></td><td><span class="ok">docs only</span> (new)</td></tr>
+<tr><td>nothing yet</td><td>no section, or a heading with no bullet under it</td><td><span class="mono">no changelog line found</span> (kept, now truthful)</td></tr>
+</table>
+
+<p>Only the middle state changed. A release the post-merge render has not reached is still described by the old sentence,
+because for that one release nothing describes it yet.</p>
+
+<h2>3. The decision: a payload flag, not a docs bullet kept in the payload</h2>
+
+<p>The row asked which, and why. The parse drops docs bullets before the page ever sees them, so on the base a
+<span class="mono">releases</span> entry with <span class="mono">note: null</span> meant both "docs only" and "not rendered
+yet". <b>The flag was chosen</b>: every entry in <span class="mono">GET /api/build</span>'s
+<span class="mono">releases</span> now carries <span class="mono">docs: true</span> when the release exists in the
+changelog and every bullet it carries is under <span class="mono">Docs &amp; tests</span>, and
+<span class="mono">docs: false</span> otherwise.</p>
+
+<ul>
+<li><b>It keeps the parse's own rule intact.</b> Showing "docs: render the changelog - 1384 releases" as a release's line
+    would put housekeeping back in front of a reader, which is the thing the module was built not to do. The flag says the
+    fact ("documentation") without pretending a docs bullet is the release's headline.</li>
+<li><b>It answers the reader in a hover row that is one narrow line.</b> "docs only" is what he needs; the bullet is 40+
+    characters of the same sentence repeated for every docs release.</li>
+<li><b>It is the smaller wire change and it cannot be mistaken for a product line.</b> One boolean per release, and the
+    page reads a field whose absence is unambiguous: a panel that predates the flag answers no
+    <span class="mono">docs</span> and the page keeps the old sentence rather than inventing "docs only" (asserted in the
+    cast test).</li>
+<li><b>It names three states, not two.</b> A kept docs bullet would still be a string, and a string cannot say "the
+    render has not run yet" - the flag can, because the parse knows whether it saw a bullet at all.</li>
+</ul>
+
+<h2>4. What changed, by file and line</h2>
+
+<table>
+<tr><th>file:line</th><th>change</th></tr>
+<tr><td class="mono">lib/release-notes.js:60</td><td>the parse's entry becomes <span class="mono">{ note, docs }</span>; <span class="mono">docs</span> is set only when a bullet was seen under <span class="mono">Docs &amp; tests</span> and no product bullet exists</td></tr>
+<tr><td class="mono">lib/release-notes.js:79-88</td><td>a docs bullet is counted before it is dropped, which is what makes "docs-only" knowable at all</td></tr>
+<tr><td class="mono">lib/release-notes.js:122</td><td><span class="mono">betweenVersions</span> carries the flag into every entry the route serves</td></tr>
+<tr><td class="mono">lib/release-notes.js:126-130</td><td>the release with no section is still listed, with <span class="mono">note: null, docs: false</span> - the one case the old sentence describes correctly</td></tr>
+<tr><td class="mono">public/core/update-check.js:88</td><td><span class="mono">DOCS_ONLY = "docs only"</span>, exported beside <span class="mono">NO_LINE</span> so the test asserts the words rather than a copy of them</td></tr>
+<tr><td class="mono">public/core/update-check.js:198</td><td><span class="mono">buildRows</span>: <span class="mono">note ? note : docs ? DOCS_ONLY : NO_LINE</span> - still pure, still decided without a document</td></tr>
+<tr><td class="mono">public/core/update-check.js:37-45</td><td>the module's own header now names all three answers and the flag that makes the middle one possible</td></tr>
+<tr><td class="mono">server.js:7842</td><td>unchanged, and deliberately so: the route already serves <span class="mono">notes.releases</span> as it gets them, so the flag needed no route code</td></tr>
+</table>
+
+<p>The wire shape, from the real changelog, before and after (the same cast run against both module pairs):</p>
+
+<pre><span class="d">--- base bb01de79 ---</span>
+[{"version":"3.43.130","note":null},
+ {"version":"3.43.129","note":"refactor(board): the live pulse moves to public/board/live-pulse.js (cut 8, row 1361) (81d0afa)"},
+ {"version":"3.43.128","note":"fix(pin): re-measure the css-split pin after row 1478's five board-table rules (row 1495) (d287446)"},
+ {"version":"3.43.127","note":null}]
+
+<span class="d">--- this branch ---</span>
+[{"version":"3.43.130","note":null,"docs":true},
+ {"version":"3.43.129","note":"refactor(board): the live pulse moves to public/board/live-pulse.js (cut 8, row 1361) (81d0afa)","docs":false},
+ {"version":"3.43.128","note":"fix(pin): re-measure the css-split pin after row 1478's five board-table rules (row 1495) (d287446)","docs":false},
+ {"version":"3.43.127","note":null,"docs":true}]</pre>
+
+<p class="sml">The <span class="mono">note</span> of every release is byte-identical to the base's. The only addition is the
+flag, which is what "no product behaviour beyond the sentence and the flag it needs" comes to.</p>
+
+<h2>5. The cast: one docs-only release, one product line, the current build</h2>
+
+<p>Run against this repo's own <span class="mono">CHANGELOG.md</span>, with a tab on 3.43.126 and the panel serving
+3.43.130. The chip's head is the build a reload would put into service; the rows below it are the range.</p>
+
+<table>
+<tr><th>release</th><th>what it is</th><th>sentence on the base</th><th>sentence on this branch</th></tr>
+<tr><td class="mono">head</td><td>the current build, <span class="mono">3.43.130 · bb01de79</span></td><td class="mono">3.43.130 · bb01de79</td><td class="mono">3.43.130 · bb01de79</td></tr>
+<tr><td class="mono">3.43.130</td><td>the current build's own release: render + report note, both docs</td><td class="bad">no changelog line found</td><td class="ok">docs only</td></tr>
+<tr><td class="mono">3.43.129</td><td>a product line (the live pulse refactor)</td><td class="mono">refactor(board): ... (81d0afa)</td><td class="mono">refactor(board): ... (81d0afa)</td></tr>
+<tr><td class="mono">3.43.128</td><td>a product line (the pin fix)</td><td class="mono">fix(pin): ... (d287446)</td><td class="mono">fix(pin): ... (d287446)</td></tr>
+<tr><td class="mono">3.43.127</td><td>one commit: the changelog render</td><td class="bad">no changelog line found</td><td class="ok">docs only</td></tr>
+<tr><td class="mono">3.43.131</td><td>a bump whose render has not run (the contrast case)</td><td class="mono">no changelog line found</td><td class="mono">no changelog line found</td></tr>
+</table>
+
+<p>Every one of those sentences is asserted in <span class="mono">test/update-check.test.js</span> (the test named
+"a docs-only release says 'docs only', a product release says its bullet, and the current build is named"), including the
+contrast case and the older-panel case where the flag is simply absent.</p>
+
+<h2>6. Proof, and what was run</h2>
+
+<table>
+<tr><th>command</th><th>answer</th></tr>
+<tr><td class="mono">node --test test/release-notes.test.js test/update-check.test.js</td><td><span class="ok">32 tests, 0 fail</span>, 167 ms</td></tr>
+<tr><td class="mono">node --test test/build-http.test.js</td><td><span class="ok">5 tests, 0 fail</span>, 1.4 s - boots the real server and reads <span class="mono">GET /api/build</span> over HTTP: 1.73.5 answers <span class="mono">note: null, docs: true</span>, 1.77.0 answers <span class="mono">docs: false</span></td></tr>
+<tr><td class="mono">npm run test:changed</td><td><span class="ok">3 file(s), 37 tests, 0 fail</span>, 1.6 s, exit 0 (both tree-wide landing gates included)</td></tr>
+<tr><td class="mono">npm run verify:row-chips</td><td><span class="ok">178 checks, 0 failed</span> - the board's own row chips, unchanged by this row and still green</td></tr>
+</table>
+
+<p>What each test file now holds:</p>
+
+<ul>
+<li><span class="mono">test/release-notes.test.js</span> - the header sentence at line 8 names the new answer; the parse
+    tests assert <span class="mono">{ note: null, docs: true }</span> for a docs-and-tests-only release and
+    <span class="mono">{ note: null, docs: false }</span> for a heading with no bullet under it; the range test asserts the
+    flag on every entry, and the held-parse test asserts it on a file that grows by a docs section.</li>
+<li><span class="mono">test/update-check.test.js</span> - the cast above, plus the unrendered bump and the older-panel
+    case; the existing "no line still gets a row" test keeps the <span class="mono">docs: false</span> entry explicit so
+    the two sentences cannot be confused by a later edit.</li>
+<li><span class="mono">test/build-http.test.js</span> - the flag at the wire, on a release the route really serves, which is
+    the half the parser's own test cannot prove.</li>
+</ul>
+
+<h2>7. What was deliberately not touched</h2>
+
+<ul>
+<li><span class="mono">public/app.js</span> and <span class="mono">public/index.html</span>, and every file under
+    <span class="mono">public/board/</span>: row 1361's cut 9 holds that lane. The chip's panel paints
+    <span class="mono">row.line</span> with <span class="mono">textContent</span> already
+    (<span class="mono">public/core/update-check.js</span>, <span class="mono">paintPanel</span>), so a new sentence is a
+    data change and needed no page edit.</li>
+<li>The Settings &rarr; Updates tab (<span class="mono">GET /api/changelog</span>): it parses the file into sections and
+    draws the <span class="mono">Docs &amp; tests</span> group itself, so it never had this defect and it keeps its own
+    shape.</li>
+<li>No change to <span class="mono">reloadDecision</span>, the hold, the Force reload control, or the pin: this row is the
+    release list's sentence and the one flag it needs.</li>
+</ul>
+
+<p class="sml">Files this report is about: <span class="mono">lib/release-notes.js</span>,
+<span class="mono">public/core/update-check.js</span>, <span class="mono">test/release-notes.test.js</span>,
+<span class="mono">test/update-check.test.js</span>, <span class="mono">test/build-http.test.js</span>.</p>
+
+</body>
+</html>
