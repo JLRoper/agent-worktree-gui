@@ -104,18 +104,23 @@ The gate while working is still `npm run test:changed` plus the row's `verify:<s
 report says what was run and what it answered, never a suite it meant to run. The
 measurement, the three reds and their lines: `docs/reports/full-suite-on-main-3.31.9-2026-12-19.html`.
 
-`test:changed` carries three checks of its own, before it selects a test file: the absolute-paths
+`test:changed` carries four checks of its own, before it selects a test file: the absolute-paths
 gate the pre-push hook runs; the css split, read as both its halves, the pin that refuses sheets
 that no longer match `tools/css-split-pin.txt` and the origin half that refuses a rule edit with no
-receipt; and the anchor gate, `tools/verify-version-tags.mjs` read at HEAD and again at the base
+receipt; the anchor gate, `tools/verify-version-tags.mjs` read at HEAD and again at the base
 (`origin/main` unless `--base` names another), which refuses a finding this change adds, a pin over a
 finding the base never carried, a repair instruction relabelled as allowed, a pin naming nothing,
-and any net increase in the check's failures. All three are about the whole tree, so the selection
-rule could never reach them; all three were right and unconsulted until row 1280 wired the first two
-there, row 1474 the anchor, and row 1497 the pin. That is four readings of three checks: the pin
+and any net increase in the check's failures; and the session-cost gate,
+`tools/verify-session-cost.mjs`, which draws the queue card's session row and task tally from the
+shipped renderer at 480 and 1160 px. All four are about the whole tree, so the selection
+rule could never reach them; all four were right and unconsulted until row 1280 wired the first two
+there, row 1474 the anchor, row 1497 the pin and row 1506 the session-cost gate. That is five
+readings of four checks: the pin
 reads the origin half's own measurement of the sheets rather than scanning them twice, and the one
 claim a landing deliberately does not make is the split's HALF B, the rule stream the browser
-applied, which still runs only under `npm run verify:css-split`. `npm run verify:landing-gates` runs
+applied, which still runs only under `npm run verify:css-split`. The session-cost gate is the one
+browser check that IS affordable here - no panel, no port, no queue file, about two seconds - where
+HALF B boots the real panel twice and measured 25 s. `npm run verify:landing-gates` runs
 the same readings on demand.
 
 ## Where the truth lives
