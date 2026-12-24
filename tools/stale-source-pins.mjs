@@ -548,6 +548,11 @@ const KNOWN_HELPERS = new Set([
 ]);
 
 const TRANSFORM_METHODS = new Set(["replace", "replaceAll", "trim", "trimEnd", "trimStart", "toLowerCase", "normalize", "toString"]);
+// The methods whose RESULT is still the file's own text (a substring, a line, a rewritten copy). A call to anything
+// else on a source binding - `chip.turnoverChipHtml(...)`, `stateOf(markup(...))` - renders or computes a value from
+// data, and judging it against the source is a false refusal; a property (`SEED.bundle.pipelines[0]`) is a field of a
+// parsed file, not its text. Row 1516's assert.match fix exposed both shapes as findings that were never stale.
+const TEXT_METHODS = new Set([...TRANSFORM_METHODS, "slice", "substring", "substr", "split", "match", "matchAll", "exec", "toUpperCase", "concat"]);
 
 function stripTransforms(tokens) {
   let out = tokens.slice();
@@ -856,6 +861,14 @@ function derivedFiles(tokens, ctx) {
     if (!isValuePosition(tokens, i)) continue;
     const bound = ctx.bindings.get(tokens[i].value);
     if (bound && bound.files) {
+      // A VALUE COMPUTED BY the binding is not the binding's text (row 1516). `chip.turnoverChipHtml("demo")` renders
+      // a row from fixture data and `SEED.bundle.pipelines[0]` is a field of a parsed file; only a bare mention, an
+      // index, or a call to a method whose result is still text (slice, trim, match, split, replace) is a substring of
+      // the file the binding reads. Without this, every rendered string was judged against the source that built it.
+      if (isPunct(tokens[i + 1], ".") && isIdent(tokens[i + 2])) {
+        const method = tokens[i + 2].value;
+        if (!isPunct(tokens[i + 3], "(") || !TEXT_METHODS.has(method)) continue;
+      }
       sawFamily = true;
       for (const f of bound.files) files.add(f);
       continue;
@@ -1081,14 +1094,19 @@ function assertionNeedles(tokens) {
     }
     if (method.value === "match") {
       // assert.match(SRC, /pattern/) - only a pattern that is plain text can be read as a required substring.
+      // THE SUBJECT IS THE FIRST ARGUMENT for node:assert and the RECEIVER for a string's own method. Reading the
+      // receiver for both named every assert.match pin `assert`, which is no binding, so the pin was skipped in
+      // silence - and a real member of this class is red on main behind exactly that: test/skills-search-chord
+      // asserts a page assignment that a later cut moved to public/settings-display.js (row 1516's steer).
+      const subject = isIdent(t, "assert") && args[0] && args[0].length === 1 && isIdent(args[0][0]) ? args[0][0].value : t.value;
       const lit = asLiteral(args[1] || []);
       if (typeof lit === "string" && lit) {
-        needles.push({ name: t.value, literal: lit, line: t.line, how: `match(${JSON.stringify(lit).slice(0, 60)})` });
+        needles.push({ name: subject, literal: lit, line: t.line, how: `match(${JSON.stringify(lit).slice(0, 60)})` });
       } else {
         const re = (args[1] || []).find((x) => x.type === "regex");
         const plain = re ? regexToLiteral(re.value) : null;
-        if (plain) needles.push({ name: t.value, literal: plain, line: t.line, how: `match(/${re.value.slice(0, 40)}/) as text` });
-        else if (re) skippedRegex.push({ line: t.line, name: t.value, pattern: re.value.slice(0, 60) });
+        if (plain) needles.push({ name: subject, literal: plain, line: t.line, how: `match(/${re.value.slice(0, 40)}/) as text` });
+        else if (re) skippedRegex.push({ line: t.line, name: subject, pattern: re.value.slice(0, 60) });
       }
       i = close;
       continue;
@@ -1270,6 +1288,20 @@ export function analyzeTestFile({ relPath, text, ctx }) {
     if (isIdent(list[i - 1]) && DECL.has(list[i - 1].value)) continue;
     family.delete(list[i].value);
     bindings.set(list[i].value, { ambiguous: true });
+  }
+
+  // A LOOP VARIABLE IS A DECLARATION TOO (row 1516). `for (const button of buttons)` rebinds a name the file also binds
+  // to a source, and the loop body's `assert.match(button, /aria-label="/)` is about rendered markup, not about the
+  // sheet the other `button` was matched out of. The scan has no scope model, so the name is dropped - the answer a
+  // duplicate declaration already gets - rather than judged against a file the loop never reads.
+  for (let i = 0; i < list.length; i += 1) {
+    if (!isIdent(list[i], "for") || !isPunct(list[i + 1], "(")) continue;
+    if (!isIdent(list[i + 2]) || !DECL.has(list[i + 2].value) || !isIdent(list[i + 3])) continue;
+    if (!isIdent(list[i + 4], "of") && !isIdent(list[i + 4], "in")) continue;
+    const name = list[i + 3].value;
+    if (!family.has(name) && !bindings.has(name)) continue;
+    family.delete(name);
+    bindings.set(name, { ambiguous: true });
   }
 
   const ctxFinal = { ...fileCtx, bindings, family, relPath };
@@ -1456,7 +1488,14 @@ function familyNamesIn(tokens, family) {
   for (let i = 0; i < tokens.length; i += 1) {
     if (!isIdent(tokens[i])) continue;
     if (!isValuePosition(tokens, i)) continue;
-    if (family.has(tokens[i].value)) out.add(tokens[i].value);
+    if (!family.has(tokens[i].value)) continue;
+    // The rule derivedFiles applies (row 1516): a value COMPUTED BY a family - `chip.turnoverChipHtml("demo")` - or a
+    // field of one - `SEED.bundle.pipelines[0]` - is not its text, so it does not inherit the binding's files.
+    if (isPunct(tokens[i + 1], ".") && isIdent(tokens[i + 2])) {
+      const method = tokens[i + 2].value;
+      if (!isPunct(tokens[i + 3], "(") || !TEXT_METHODS.has(method)) continue;
+    }
+    out.add(tokens[i].value);
   }
   return [...out];
 }
