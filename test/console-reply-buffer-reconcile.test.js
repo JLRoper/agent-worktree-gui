@@ -7,14 +7,16 @@
 // and holds those lines, but nothing merged the record's own lines back into the buffer: updateJob
 // (public/board/conversation.js:1067) merges the record and says in a comment why it does not copy the lines,
 // applyJobDelta (public/settings.js:656) and applyJobSnapshot (public/settings.js:395) release buffers and never
-// reconcile them, and jobLines() (public/app.js:921) prefers the buffer. So the console kept the tool rows and the
+// reconcile them, and jobLines() (public/board/console-buffers.js now, public/app.js:921 when the report was
+// written) prefers the buffer. So the console kept the tool rows and the
 // reasoning and lost the answer until a reload, which has no buffer and reads the record.
 //
 // The shape driven here is the measured one: the tab watched a turn's first frames, the stream dropped before the
 // reply, and a later frame (a snapshot's job pane, or the job frame that settles the turn) carries the record with
 // the reply line in it. The console must draw that line, once, in the record's order.
 //
-// Everything runs the shipped functions: `jobLines` / `reconcileJobLines` sliced out of public/app.js, the shipped
+// Everything runs the shipped functions: `jobLines` / `reconcileJobLines` sliced out of
+// public/board/console-buffers.js, the shipped
 // `applyJobSnapshot` out of public/settings.js, the shipped liveness rule out of public/board-scaffold.js, and the
 // shipped renderer (public/core/console-markdown.js) for the last mile - the words have to be in the markup a row
 // is drawn from, not only in the array.
@@ -25,15 +27,16 @@ import vm from "node:vm";
 
 import { readSource, sliceBetween } from "../tools/panel-testkit.mjs";
 
-const app = readSource("public/app.js");
+const buffers = readSource("public/board/console-buffers.js");
 const scaffold = readSource("public/board-scaffold.js");
 const settings = readSource("public/settings.js");
 const conversation = readSource("public/board/conversation.js");
 
 // turnLive() and its status set are the panel's answers, so a fixture cannot invent a liveness rule of its own.
 const liveCode = sliceBetween(scaffold, "const LIVE_STATUS = new Set([", "// An approval is only a question while the gateway");
-// jobLines() and the reconciliation with the record sit together under the agents heading.
-const buffersCode = sliceBetween(app, "// ---------------- agents ----------------", "// ---- minimize / expand a card");
+// jobLines() and the reconciliation with the record sit together in public/board/console-buffers.js (cut out
+// of app.js, rank 3 of docs/reports/appjs-seams-2026-12-24.html's map of the remaining seams).
+const buffersCode = sliceBetween(buffers, "// A turn's console buffer.");
 // The snapshot's job half: the records the server lists and the buffers that go with them.
 const snapshotCode = sliceBetween(settings, "function applyJobSnapshot(", "function applySnapshot(");
 
