@@ -1,0 +1,366 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>public/app.js, every remaining seam measured once: 13,435 lines, 15 candidates, one next cut</title>
+<style>
+:root{ --ink:#191714; --paper:#fbf9f4; --rule:#ded7cb; --muted:#6b645b; --accent:#7a4bd0; --bar:#b79ce8; --warn:#b4453a; --green:#3f7f5f; --blue:#2f6f9f; }
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --bar:#6f4fa8; --warn:#e5534b; --green:#6fbf8f; --blue:#7fb3da; }
+}
+html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+h2{ font-size:19px; margin:38px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+h3{ font-size:16px; margin:24px 0 8px; }
+.sub{ color:var(--muted); margin:0 0 14px; font-size:16px; }
+.stamp{ font-size:13px; color:var(--muted); margin:0 0 22px; }
+.cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:18px 0 6px; }
+.card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+.card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+.card span{ color:var(--muted); font-size:12.5px; }
+table{ border-collapse:collapse; width:100%; font-size:14px; }
+th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+code{ font:13px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+.note{ border-left:3px solid var(--accent); padding:6px 0 6px 12px; color:var(--muted); margin:14px 0; }
+ol li, ul li{ margin:6px 0; }
+.tag{ font-size:11px; padding:1px 6px; border:1px solid var(--rule); border-radius:10px; color:var(--muted); white-space:nowrap; }
+.tag.cut{ border-color:var(--accent); color:var(--accent); }
+.tag.new{ border-color:var(--green); color:var(--green); }
+.tag.up{ border-color:var(--warn); color:var(--warn); }
+.tag.done{ border-color:var(--blue); color:var(--blue); }
+.wrap{ overflow-x:auto; }
+.verdict{ border:1px solid var(--accent); border-radius:12px; padding:16px 18px; margin:22px 0 8px; }
+.verdict h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+.verdict ul{ margin:8px 0 0; padding-left:18px; }
+.verdict li{ margin:9px 0; }
+.cutcard{ border:1px solid var(--rule); border-radius:12px; padding:14px 16px; margin:16px 0; }
+.cutcard h3{ margin:0 0 4px; font-size:15px; }
+.cutcard .meta{ color:var(--muted); font-size:13px; margin:0 0 10px; }
+.cutcard table{ font-size:13px; }
+.cutcard table td:first-child{ width:172px; color:var(--muted); }
+.safetyA{ border-color:var(--green); color:var(--green); }
+.safetyC{ border-color:#a8642a; color:#a8642a; }
+.safetyD{ border-color:var(--warn); color:var(--warn); }
+pre.cmd{ background:rgba(127,127,127,.10); border:1px solid var(--rule); border-radius:8px; padding:10px 12px;
+  overflow-x:auto; font:12.5px ui-monospace,Consolas,monospace; line-height:1.5; white-space:pre-wrap; }
+footer{ margin-top:44px; border-top:1px solid var(--rule); padding-top:14px; color:var(--muted); font-size:13px; }
+.kicker{ font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; }
+.mono{ font:12.5px ui-monospace,Consolas,monospace; }
+.next{ border:1px solid var(--green); border-radius:12px; padding:16px 18px; margin:18px 0; }
+.next h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; color:var(--green); }
+@media print{ main{ max-width:none; } .wrap{ overflow:visible; } }
+</style></head><body><main>
+
+<p class="kicker">agent-worktree-gui, queue row 1488, docs only: no cut, no module moved, no board file touched</p>
+<h1>public/app.js, every remaining seam measured once</h1>
+<p class="sub">The five seams row 1361 named, the six cuts the 2026-12-22 map already planned, and the one block nobody had named, each with today's line range, the names it owns, the names it borrows, who calls in, what would move, what would stay, and where its script tag would sit. Ranked, so the next cut is a pick rather than a hunt.</p>
+<p class="stamp">Measured on <span class="mono">wtgui/appJsSeams-13f2b4</span> at <span class="mono">3af9c638</span> (identical to <span class="mono">origin/main</span> at <span class="mono">3af9c638</span>), 2026-12-24. <span class="mono">public/app.js</span> 13,435 lines, <span class="mono">public/index.html</span> 2,341 lines. Every number on this page is a command in section 8, run on that tree; a later main is a new report, never an edit to this one.</p>
+
+<div class="verdict">
+<h2>The answer on one screen</h2>
+<ul>
+<li><b>None of the five seams row 1361 named is the next cut, and four of the five cannot be taken as a single cut at all.</b> The painters and the console are not regions: they are 42 and 15 names spread over 25 and 3 places in the file. The interval block is 30 lines whose whole body is six calls that run at load, so it cannot move. The panes are already gone. Only the stream and poll wiring is a real region, and it is three of them, 7,000 lines apart.</li>
+<li><b>The next cut is the rate's history, <span class="mono">public/app.js:9815-10029</span>, 215 lines, 13 top-level names, to <span class="mono">public/board/rate-history.js</span>.</b> It is the <b>largest</b> block in the file with <b>no caller outside public/app.js</b>: 0 references in the other 112 scripts, and the one outside reader is a test that slices the block, not a call into it. The other zero-caller blocks are 25 to 56 lines. It also has <b>not one line that runs at load</b>. Its script tag goes immediately before <span class="mono">/app.js</span> at <span class="mono">public/index.html:2214</span>. One test repoints: <span class="mono">test/eps-spark.test.js:26</span>.</li>
+<li><b>No seam needs a rename.</b> Of the 620 top-level names in this file, 619 are unique across the whole page; the one duplicate, <span class="mono">fmtBytes</span>, is a function declaration in both <span class="mono">public/core/dom-format.js:276</span> and <span class="mono">public/app.js:12821</span> and resolves the same way after a move, because the later script still wins. So not one seam is marked NOT CUTTABLE for a rename. The thing that decides these cuts is <b>load-time work</b>, and that is what the ranking below is built on.</li>
+<li><b>Cut 1 of the 2026-12-22 plan has landed</b> (<span class="mono">public/board/banner.js</span>, 233 lines, tag at <span class="mono">public/index.html:2213</span>), and the file is 117 lines shorter than the map measured. Cuts 2 to 6 are still a plan, and three of them (cut 2, cut 4, cut 3) rank in the top six of the whole file.</li>
+</ul>
+</div>
+
+<div class="cards">
+<div class="card"><b>13,435</b><span>lines in public/app.js today</span></div>
+<div class="card"><b>620</b><span>top-level names, 0 exports</span></div>
+<div class="card"><b>15</b><span>candidate units measured</span></div>
+<div class="card"><b>8</b><span>with no load-time work at all</span></div>
+<div class="card"><b>0</b><span>callers into the next cut, from 112 scripts</span></div>
+</div>
+
+<h2>1. The file this page measured, and what moved since the last map</h2>
+<p>The 2026-12-22 map (<span class="mono">docs/reports/app-js-module-map-2026-12-22.html</span>) measured 13,552 lines at <span class="mono">e03f9ae3</span> and planned six cuts. Four commits have touched this file since, and the arithmetic is exact:</p>
+<div class="wrap"><table>
+<tr><th>Commit</th><th>Row</th><th>What it did inside app.js</th><th class="n">+</th><th class="n">-</th><th class="n">Net</th></tr>
+<tr><td class="mono">22db3069</td><td>1450</td><td>cut 1: the banner and the note moved to public/board/banner.js, which is 233 lines and has its own tag at index.html:2213</td><td class="n">28</td><td class="n">189</td><td class="n">-161</td></tr>
+<tr><td class="mono">14f33ae4</td><td>1465</td><td>scratch and cache split by lifetime, and a run's folder ends with its run</td><td class="n">17</td><td class="n">2</td><td class="n">+15</td></tr>
+<tr><td class="mono">8e194d58</td><td>1465</td><td>retire a turnover name on a landing proof and a closed clock</td><td class="n">1</td><td class="n">1</td><td class="n">0</td></tr>
+<tr><td class="mono">2e09b086</td><td>1478</td><td>a released container reads no-tree, with its own chip and real actions</td><td class="n">30</td><td class="n">1</td><td class="n">+29</td></tr>
+<tr><td colspan="3"><b>four commits, 13,552 to 13,435</b></td><td class="n">76</td><td class="n">193</td><td class="n"><b>-117</b></td></tr>
+</table></div>
+<p class="note">Read plainly: one cut landed (<span class="mono">-161</span>) and three feature rows put 44 lines back. The map's six bands are still current in shape; only their line numbers moved, by -117 on average. Nothing else left the file.</p>
+
+<h2>2. How each figure was measured</h2>
+<p>Nothing on this page is estimated. Every row of every table is one of these commands on the real file, and section 8 quotes the output.</p>
+<pre class="cmd"># the file and its shape
+wc -l public/app.js
+grep -cE '^(async function|function|const|let|var|class) ' public/app.js
+# the names a block DEFINES: only lines that start at column 0
+awk 'NR&gt;=A &amp;&amp; NR&lt;=B' public/app.js | grep -nE '^(async function|function|const|let) '
+# the names a block READS from elsewhere: every identifier in the band,
+# property reads dropped, intersected with the other blocks' top-level names
+# the load-time work: every column-0 line in the band that is not a declaration,
+# not a comment, not a closing bracket and not inside one
+# who calls in: the block's names grepped across public/, test/ and tools/,
+# with comment lines dropped so a mention is not counted as a call</pre>
+<p>Four columns carry the whole argument, and they mean exactly this:</p>
+<ul>
+<li><b>load</b>: top-level statements in the band that execute when the script runs. Zero means the block can move to a tag before <span class="mono">/app.js</span> and nothing on the page can tell.</li>
+<li><b>reads</b>: names the block uses that another block defines, written <span class="mono">in app.js + in other scripts</span>. These decide how the tag is placed, not whether the cut is possible: a function body reads its neighbours when it is called, which is after every script has loaded.</li>
+<li><b>callers</b>: code references to the block's names in the other 112 scripts on the page (comment mentions excluded), and the number of files they sit in. These are the call sites that must keep resolving, and the reason a name may not change.</li>
+<li><b>pins</b>: test files that name one of the block's names, because this project's tests slice regions of <span class="mono">public/app.js</span> by banner text and evaluate them (<span class="mono">tools/panel-testkit.mjs</span> <span class="mono">sliceRegion</span>). A cut that moves a region must repoint the tests that slice it, and that is real work a cut spends its life discovering if nobody wrote it down.</li>
+</ul>
+
+<h2>3. What actually decides a cut in this file: load-time work, not names</h2>
+<p>This is a classic script, not a module: 0 <span class="mono">export</span>, 0 <span class="mono">import</span>, 113 <span class="mono">&lt;script src&gt;</span> tags and 0 <span class="mono">type="module"</span> on the page. So a moved top-level declaration is the same page-wide binding it was before, and every call site keeps working by bare name. That is why the naming question, which is the one a cut worries about first, turns out to be empty:</p>
+<ul>
+<li>620 declarations and 620 distinct names inside the file: 441 functions (398 <span class="mono">function</span> and 43 <span class="mono">async function</span>), 151 <span class="mono">const</span>, 28 <span class="mono">let</span>. Not one name repeats.</li>
+<li>One name in the file is declared twice on the page: <span class="mono">fmtBytes</span>, at <span class="mono">public/core/dom-format.js:276</span> and <span class="mono">public/app.js:12821</span>. Both are function declarations, both are on the global scope, and the later script wins today. A block carrying <span class="mono">fmtBytes</span> must keep its tag after <span class="mono">dom-format.js</span>, which every candidate on this page already is. No candidate contains it.</li>
+<li>No candidate seam declares a name that another script declares at top level. Measured for all 15, and the answer is 0 for every one.</li>
+</ul>
+<p>What does break is a top-level statement. A line like <span class="mono">wtClock.add("clocks", 1000, clockTick)</span> runs when its script runs, so if it moves ahead of the block that defines <span class="mono">clockTick</span>, the page throws at load and the board never draws. That gives three shapes, and every candidate falls into one of them:</p>
+<ol>
+<li><b>No load-time work (8 of 15).</b> Move it to a tag immediately before <span class="mono">/app.js</span>. Nothing changes: no script on the page reads these names at load (measured: 0 column-0 references in the other 112 scripts), and every call into the block happens later.</li>
+<li><b>A few load-time statements (6 of 15).</b> The statements stay behind in <span class="mono">app.js</span> as the call, the declarations move. The seam is still a pure move; only the wiring line stays, which is what the row means by "what stays behind as the call".</li>
+<li><b>The load-time work is the seam (1 of 15).</b> The interval block is six calls and one function. There is nothing to leave behind and nothing to gain.</li>
+</ol>
+
+<h2>4. The five seams row 1361 named, measured today</h2>
+
+<div class="cutcard">
+<h3>4.1 The interval block <span class="tag up">NOT CUTTABLE AS A BLOCK</span> <span class="tag">rank 14 of 15</span></h3>
+<p class="meta">public/app.js:13312-13341, 30 lines, 1 top-level name, 6 load-time statements, 0 callers</p>
+<table>
+<tr><td>Range today</td><td><span class="mono">13312</span> (<span class="mono">// ---- THE PAGE'S ONE CLOCK</span>) to <span class="mono">13341</span>. The family it belongs to is four places: <span class="mono">13306-13307</span> (two more <span class="mono">wtClock.add</span> inside <span class="mono">startVisibilityReporting</span>), <span class="mono">10182</span> (the reorder clock), and <span class="mono">9652</span> (the one 400 ms <span class="mono">setInterval</span> the page keeps).</td></tr>
+<tr><td>Names it defines</td><td>1: <span class="mono">clockTick</span> (13327).</td></tr>
+<tr><td>Names it reads elsewhere</td><td>12: 7 in app.js (<span class="mono">tickLiveClocks</span>, <span class="mono">paintSecondHand</span>, <span class="mono">tickQuestionClocks</span>, <span class="mono">sweepThinking</span>, <span class="mono">refreshOpenBlocks</span>, <span class="mono">tickAntiEntropy</span>, <span class="mono">refreshSubagentRoster</span>), 5 from other scripts (<span class="mono">DELIVER_POLL_MS</span>, <span class="mono">deliverPollTick</span> and <span class="mono">deliver</span> from public/deliverables.js, <span class="mono">tickApprovals</span> from public/board/approvals.js, <span class="mono">resync</span> from public/core/sse.js).</td></tr>
+<tr><td>Who calls in</td><td>Nobody, by name: 0 code references outside app.js, 1 test pin (test/panel-clock-clocks.test.js). The block is not called into; it calls out.</td></tr>
+<tr><td>Moves / stays</td><td><span class="mono">clockTick</span> (13327-13332) would move. The six registration lines (13334-13339) are the seam itself, so the "call that stays behind" would have to be all six lines, which is the whole block minus one function.</td></tr>
+<tr><td>Rename needed</td><td>No.</td></tr>
+<tr><td>Script tag</td><td>Cannot go before <span class="mono">/app.js</span>: the six calls would run before the functions they name exist, and the page would throw at load. After <span class="mono">/app.js</span> (index.html:2217) it works, but that changes load order, which row 1361 forbids for a cut.</td></tr>
+<tr><td>Verdict</td><td><b>Not cuttable as a block.</b> 30 lines, six load-time calls, twelve outbound names and nothing left behind to call. Its value is a shape, not a cut: the comment at 13312-13325 is the best description of the page's timer surface there is, and any later cut of the clock tasks has to keep the registrations in app.js.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>4.2 The stream and poll wiring <span class="tag cut">CUTTABLE</span> <span class="tag">3 regions, ranks 7, 8 and 9</span></h3>
+<p class="meta">public/app.js:6222-6246, 10132-10156, 13256-13311: 106 lines in all, 12 top-level names, 1 load-time statement, 0 callers</p>
+<table>
+<tr><td>Range today</td><td>Three regions: the frame reader <span class="mono">6222-6246</span> (25 lines), the anti-entropy poll <span class="mono">10132-10156</span> (25), the visibility reporter <span class="mono">13256-13311</span> (56). They sit 7,000 lines apart and share nothing but <span class="mono">state</span>.</td></tr>
+<tr><td>Names it defines</td><td>12: <span class="mono">noteStreamFrame</span>, <span class="mono">frameStream</span>, <span class="mono">watchStreamFrames</span>; <span class="mono">tickAntiEntropy</span>; <span class="mono">VISIBLE_MARGIN</span>, <span class="mono">visibleSentAt</span>, <span class="mono">visibleKey</span>, <span class="mono">visibleSampleKey</span>, <span class="mono">visibleTimer</span>, <span class="mono">visibleProjects</span>, <span class="mono">reportVisibility</span>, <span class="mono">startVisibilityReporting</span>.</td></tr>
+<tr><td>Names it reads elsewhere</td><td>3: <span class="mono">state</span> and <span class="mono">paintConfigLine</span> (app.js), <span class="mono">frameMarkerOf</span> (public/core/stream-merge.js). Plus, at call time only, <span class="mono">matrixSettingsShowing</span>, <span class="mono">loadMatrixStatus</span>, <span class="mono">resync</span>, <span class="mono">turnLive</span>, <span class="mono">apiFetch</span>.</td></tr>
+<tr><td>Who calls in</td><td>Nobody: 0 code references in the other 112 scripts. Three test pins: test/boot-frame-age.test.js, test/sse-resync.test.js, test/panel-clock-behaviours.test.js.</td></tr>
+<tr><td>Moves / stays</td><td>Everything moves except one line: <span class="mono">startVisibilityReporting();</span> at <span class="mono">13310</span>, which runs at load and reads <span class="mono">state</span>. It stays in app.js as the call. The other two regions have no load-time work at all.</td></tr>
+<tr><td>Rename needed</td><td>No.</td></tr>
+<tr><td>Script tag</td><td>Before <span class="mono">/app.js</span> at index.html:2214, for all three regions and for the one call that stays. Nothing else on the page reads these names at load, and <span class="mono">watchStreamFrames</span> is only handed to <span class="mono">queueMicrotask</span> at boot time, which runs after every script has loaded.</td></tr>
+<tr><td>Verdict</td><td><b>Cuttable, as one file of three sections or as three cuts.</b> Ranked as three units here, because the frame reader and the anti-entropy poll are 25 lines each and would be odd PRs on their own; taken together they are a 106-line move with one line staying behind and no caller to break.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>4.3 The painters <span class="tag cut">CUTTABLE, as two blocks</span> <span class="tag">ranks 1 and 12</span></h3>
+<p class="meta">42 top-level paint* functions over 25 banner sections; the only two contiguous painter blocks are 9815-10029 and 10277-10573</p>
+<table>
+<tr><td>Range today</td><td>Two blocks, and no third: <span class="mono">9815-10029</span> (215 lines, 13 names, 6 of them painters: <span class="mono">epsRateTitle</span>, <span class="mono">epsSparkTitle</span>, <span class="mono">paintStreamSpark</span>, <span class="mono">paintSparkInto</span>, <span class="mono">showSpark</span>, <span class="mono">streamSparkSvgs</span>) and <span class="mono">10277-10573</span> (297 lines, 16 names, 9 of them painters: <span class="mono">paintReviewChip</span>, <span class="mono">paintReviewTable</span>, <span class="mono">paintCountBadge</span>, <span class="mono">paintClarifyButton</span>, <span class="mono">paintCollisionsButton</span>, <span class="mono">paintPermissionsButton</span> and three sig helpers).</td></tr>
+<tr><td>Names it defines</td><td>The other 30 <span class="mono">paint*</span> functions are single declarations dropped between other people's sections (<span class="mono">paintRootButton</span> at 1707, <span class="mono">paintPauseButton</span> at 6828, <span class="mono">paintAnchorSettings</span> at 12952, and so on). There is no block to lift.</td></tr>
+<tr><td>Names it reads elsewhere</td><td>Rate history: <span class="mono">state</span>, <span class="mono">headerStatsOn</span> (2), plus <span class="mono">$</span> and <span class="mono">fmtDur</span> at call time. Header badges: <span class="mono">state</span>, <span class="mono">renderAll</span>, <span class="mono">reviewModeOn</span> (3), plus 9 from other scripts (<span class="mono">apiFetch</span>, <span class="mono">clarifyPendingCount</span>, <span class="mono">collisionPendingCount</span>, <span class="mono">permissionsPendingCount</span>, <span class="mono">placeRow</span>, <span class="mono">renderJobs</span>, <span class="mono">reorderProjects</span>, <span class="mono">showBanner</span>).</td></tr>
+<tr><td>Who calls in</td><td>Rate history: <b>nobody, anywhere in the page</b>. 0 references in the other 112 scripts, and inside app.js only two call sites (<span class="mono">6067</span> in <span class="mono">applyHeaderStats</span>, <span class="mono">10129</span> in <span class="mono">paintSecondHand</span>). The one outside reader is test/eps-spark.test.js, which slices the block by its banner and evaluates it: that is a repoint, not a caller. Header badges: 12 code references in 5 files (public/clarify-history.js:686, public/collision-history.js:363, public/board/approvals.js:1072 and others).</td></tr>
+<tr><td>Moves / stays</td><td>Rate history: everything moves, nothing stays. Header badges: the declarations move and the four listener registrations (<span class="mono">10342</span>, <span class="mono">10347</span>, <span class="mono">10391</span>, <span class="mono">10462</span>) stay behind as the calls, together with the three <span class="mono">const *_PROSE</span> lines that read the buttons' titles at load.</td></tr>
+<tr><td>Rename needed</td><td>No.</td></tr>
+<tr><td>Script tag</td><td>Both before <span class="mono">/app.js</span> at index.html:2214. The rate history has no load-time work at all. The header badges have four listener registrations that stay in app.js, so its tag position cannot change when anything else runs.</td></tr>
+<tr><td>Verdict</td><td><b>The painters are not a seam; the rate-history block inside them is the safest cut in the file</b> (rank 1). The header badges are rank 12: cuttable, 12 callers, four lines staying behind.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>4.4 The panes <span class="tag done">ALREADY CUT</span> <span class="tag">not ranked</span></h3>
+<p class="meta">public/app.js keeps only two re-export entries; the panes themselves live in public/settings.js and public/settings-window.js</p>
+<table>
+<tr><td>Evidence</td><td><span class="mono">public/settings.js:414:function applySnapshotPanes(data)</span>, and <span class="mono">public/settings-window.js:114:function settingsTabPanels()</span>. app.js names them only in the re-export objects at <span class="mono">409</span> and <span class="mono">436</span>, and mentions <span class="mono">applySnapshotPanes</span> twice in comments (<span class="mono">593</span>, <span class="mono">13346</span>).</td></tr>
+<tr><td>Verdict</td><td><b>Nothing left to cut.</b> The row's list of five candidates is older than the panes' cut; a worker who starts here spends a session discovering the block is not in the file.</td></tr>
+</table>
+</div>
+
+<div class="cutcard">
+<h3>4.5 The console <span class="tag cut">CUTTABLE, as three blocks</span> <span class="tag">ranks 3, 10 and 11</span></h3>
+<p class="meta">public/app.js:941-1107, 6628-6715, 9623-9652: 285 lines in all, 15 top-level names, 3 load-time statements, 21 callers</p>
+<table>
+<tr><td>Range today</td><td>Three blocks: the line buffers <span class="mono">941-1107</span> (167 lines, 4 names: <span class="mono">jobLines</span>, <span class="mono">reconcileJobLines</span>, <span class="mono">MAX_TURN_BUFFERS</span>, <span class="mono">trimJobLines</span>), the grip and the card's zoom <span class="mono">6628-6715</span> (88 lines, 10 names), and the pin sweep <span class="mono">9623-9652</span> (30 lines, 1 name: <span class="mono">sweepConsolePins</span>). The console's own drawing already lives in public/board/console*.js; what is here is the buffer, the geometry and the 400 ms pass.</td></tr>
+<tr><td>Names it reads elsewhere</td><td>Line buffers: <span class="mono">state</span> (1), plus <span class="mono">$</span>, <span class="mono">consoleMdIsProse</span>, <span class="mono">consoleMdPhysicalLines</span>, <span class="mono">turnLive</span>. Grip: <span class="mono">state</span>, <span class="mono">renderAll</span>, <span class="mono">rememberOutHeight</span> (3), plus 6 from other scripts (<span class="mono">setOutHeight</span>, <span class="mono">clearOutHeight</span>, <span class="mono">outFloor</span>, <span class="mono">noteCardBodyScroll</span>, <span class="mono">setScroll</span>). Pin: <span class="mono">state</span>, plus <span class="mono">placedNodes</span>, <span class="mono">outDragging</span>, <span class="mono">stickConsole</span>, <span class="mono">paintAtEnd</span>, <span class="mono">paintToBottom</span>, <span class="mono">stickSubConsole</span>.</td></tr>
+<tr><td>Who calls in</td><td>Line buffers: 9 code references in 6 files (<span class="mono">jobLines</span> from public/board/console-rows.js:1059, console-stream.js:719 and 1336, conversation.js:347, stream-body.js:187, replies/send.js:258; <span class="mono">trimJobLines</span> from board/job-line.js:554 and 723). Grip: 12 in 4 files (<span class="mono">outDragging</span> console-rows.js:33, <span class="mono">outGripDefer</span> row-order.js:300 and 546, <span class="mono">outGripHoldsCard</span> assistant.js:2389). Pin: 0.</td></tr>
+<tr><td>Moves / stays</td><td>Line buffers: everything moves, nothing stays. Grip: the two listener registrations stay (<span class="mono">6670</span> <span class="mono">window.addEventListener("wheel", onConsoleWheel, ...)</span> and the <span class="mono">6672-6683</span> gesture loop). Pin: <span class="mono">setInterval(sweepConsolePins, 400);</span> at <span class="mono">9652</span> stays behind as the call.</td></tr>
+<tr><td>Rename needed</td><td>No. <span class="mono">jobLines</span> and <span class="mono">trimJobLines</span> must keep their names, and they would: 9 call sites in 6 files depend on them.</td></tr>
+<tr><td>Script tag</td><td>All three before <span class="mono">/app.js</span> at index.html:2214, with the three load-time lines staying in app.js. <span class="mono">const consoleGrip = wtConsoleGrip.install(...)</span> at 6689 also runs at load, but only reads <span class="mono">wtConsoleGrip</span> from public/core/console-grip.js (tag at index.html:1883), so it is safe in a block that loads later than that file and earlier than app.js.</td></tr>
+<tr><td>Verdict</td><td><b>Cuttable in three pieces.</b> The line buffers are the best of the three (rank 3: 167 lines, no load-time work, one outbound name plus <span class="mono">$</span>). The grip and the pin are rank 10 and 11: small, and each leaves its wiring line behind.</td></tr>
+</table>
+</div>
+
+<h2>5. The seams row 1361 did not name, and the plan's remaining cuts re-measured</h2>
+<p>Two kinds of thing are missing from the five: the plan the 2026-12-22 map already made, and one block nobody has written down. Both were measured with the same four columns.</p>
+<div class="wrap"><table>
+<tr><th>Block</th><th>Range today</th><th class="n">Lines</th><th class="n">Names</th><th class="n">Load</th><th>Reads</th><th class="n">Callers</th><th class="n">Pins</th><th>Note</th></tr>
+<tr><td><b>The live pulse</b> <span class="tag new">nobody named it</span></td><td class="mono">2482-2654</td><td class="n">173</td><td class="n">9</td><td class="n">0</td><td>7 app + 9 other</td><td class="n">10 / 5</td><td class="n">7</td><td>The card's heartbeat: <span class="mono">PULSE_SILENT_SECONDS</span>, <span class="mono">statusPulseText</span>, <span class="mono">livePulseHtml</span>, <span class="mono">jobPreviewHtml</span>, <span class="mono">refreshJobPreview</span>, <span class="mono">liveLabel</span>, <span class="mono">liveSuffix</span>, <span class="mono">tickLiveClocks</span>, <span class="mono">refreshOpenBlocks</span>. It is clean (no load-time work) and it sits exactly where plan cut 2 stops: cut 2 ends at 2480 and this begins at 2482.</td></tr>
+<tr><td>Plan cut 2, the held turn's words</td><td class="mono">2268-2480</td><td class="n">213</td><td class="n">14</td><td class="n">0</td><td>1 app + 4 other</td><td class="n">2 / 1</td><td class="n">5</td><td>Unchanged in size since the map. Its one app read is <span class="mono">fmtTok</span>, which lives in cut 4's band; the two call sites are <span class="mono">public/turns.js:353</span> and <span class="mono">:356</span>.</td></tr>
+<tr><td>Plan cut 3, the agent's question</td><td class="mono">2655-3162</td><td class="n">508</td><td class="n">37</td><td class="n">0</td><td>4 app + 13 other</td><td class="n">26 / 6</td><td class="n">18</td><td>508 lines, exactly the map's figure. Heavy on call sites (<span class="mono">Q_LOOK_KEY</span>, <span class="mono">Q_SIZE_*</span> read from public/settings.js) but no load-time work.</td></tr>
+<tr><td>Plan cut 4, artifacts and the stats row</td><td class="mono">3163-3565</td><td class="n">403</td><td class="n">24</td><td class="n">0</td><td>1 app + 9 other</td><td class="n">19 / 5</td><td class="n">11</td><td>403 lines and one <span class="mono">state</span> read. It owns <span class="mono">fmtTok</span>, the name cut 2 borrows.</td></tr>
+<tr><td>Plan cut 5, second hand, reorder and zoom</td><td class="mono">9815-10221</td><td class="n">407</td><td class="n">24</td><td class="n">4</td><td>9 app + 17 other</td><td class="n">8 / 2</td><td class="n">4</td><td>The whole band the map rated medium. Its first half (<span class="mono">9815-10029</span>, the rate's history) is a leaf; its second half (<span class="mono">10033-10221</span>) is <span class="mono">paintSecondHand</span>, <span class="mono">tickAntiEntropy</span>, the reorder clock and page zoom, with four listener registrations that stay behind.</td></tr>
+<tr><td>Plan cut 6, Settings Display</td><td class="mono">11058-11804</td><td class="n">747</td><td class="n">58</td><td class="n">46</td><td>7 app + 35 other</td><td class="n">69 / 3</td><td class="n">10</td><td>The biggest block in the file and the most load-time work: 46 column-0 statements, 69 reads from 3 other scripts (<span class="mono">ADDBAR_KEY</span>, <span class="mono">CMD_LOOK_DEFAULTS</span> and the rest of the display settings). Last, not first.</td></tr>
+</table></div>
+<p class="note">The five seams row 1361 named are older than this plan, and measuring them resolves them into nine pieces. Two of those rank in the top four (the rate's history and the console's line buffers), five are 25 to 88 lines and worth taking only as follow-ups, one is the header badges at rank 12, and the interval block cannot move at all. The finding this page adds is the rate's history: it is the safest block in the file, and the map's own card does not say so because it measured cut 5's 407-line band as one unit.</p>
+
+<h2>6. The ranking, by safety first and size second</h2>
+<p>Safety tiers are the three shapes from section 3, ordered: <span class="tag safetyA">A</span> no load-time work, tag before <span class="mono">/app.js</span>, nothing stays behind; <span class="tag safetyC">C</span> a few load-time lines that stay behind; <span class="tag safetyD">D</span> the load-time work is the block, or 46 statements of it. Within a tier, the block with fewer outbound names comes first, then the larger block, because a bigger move buys more.</p>
+<div class="wrap"><table>
+<tr><th class="n">#</th><th>Unit</th><th>Which seam</th><th>Range today</th><th class="n">Lines</th><th class="n">Names</th><th class="n">Load</th><th>Reads (app + other)</th><th class="n">Callers</th><th class="n">Pins</th><th>Safety</th><th>Verdict</th></tr>
+<tr><td class="n">1</td><td><b>The rate's history</b></td><td>painters</td><td class="mono">9815-10029</td><td class="n">215</td><td class="n">13</td><td class="n">0</td><td>2 + 2</td><td class="n">0</td><td class="n">2</td><td><span class="tag safetyA">A</span></td><td><b>CUTTABLE, and the next cut</b></td></tr>
+<tr><td class="n">2</td><td>The held turn's figures and words</td><td>plan cut 2</td><td class="mono">2268-2480</td><td class="n">213</td><td class="n">14</td><td class="n">0</td><td>1 + 4</td><td class="n">2</td><td class="n">5</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE</td></tr>
+<tr><td class="n">3</td><td>The console's line buffers</td><td>console</td><td class="mono">941-1107</td><td class="n">167</td><td class="n">4</td><td class="n">0</td><td>1 + 4</td><td class="n">9</td><td class="n">14</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE</td></tr>
+<tr><td class="n">4</td><td>Deliverable popovers and the stats row</td><td>plan cut 4</td><td class="mono">3163-3565</td><td class="n">403</td><td class="n">24</td><td class="n">0</td><td>1 + 9</td><td class="n">19</td><td class="n">11</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE</td></tr>
+<tr><td class="n">5</td><td>The live pulse</td><td>nobody named it</td><td class="mono">2482-2654</td><td class="n">173</td><td class="n">9</td><td class="n">0</td><td>7 + 9</td><td class="n">10</td><td class="n">7</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE</td></tr>
+<tr><td class="n">6</td><td>The agent's question</td><td>plan cut 3</td><td class="mono">2655-3162</td><td class="n">508</td><td class="n">37</td><td class="n">0</td><td>4 + 13</td><td class="n">26</td><td class="n">18</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE</td></tr>
+<tr><td class="n">7</td><td>The stream's frame reader</td><td>stream and poll</td><td class="mono">6222-6246</td><td class="n">25</td><td class="n">3</td><td class="n">0</td><td>2 + 1</td><td class="n">0</td><td class="n">1</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE, small</td></tr>
+<tr><td class="n">8</td><td>The anti-entropy poll</td><td>stream and poll</td><td class="mono">10132-10156</td><td class="n">25</td><td class="n">1</td><td class="n">0</td><td>1 + 4</td><td class="n">0</td><td class="n">1</td><td><span class="tag safetyA">A</span></td><td>CUTTABLE, small</td></tr>
+<tr><td class="n">9</td><td>The visibility reporter</td><td>stream and poll</td><td class="mono">13256-13311</td><td class="n">56</td><td class="n">8</td><td class="n">1</td><td>1 + 1</td><td class="n">0</td><td class="n">1</td><td><span class="tag safetyC">C</span></td><td>CUTTABLE, one call stays</td></tr>
+<tr><td class="n">10</td><td>The console pin sweep</td><td>console</td><td class="mono">9623-9652</td><td class="n">30</td><td class="n">1</td><td class="n">1</td><td>1 + 5</td><td class="n">0</td><td class="n">1</td><td><span class="tag safetyC">C</span></td><td>CUTTABLE, the interval stays</td></tr>
+<tr><td class="n">11</td><td>The console grip and card zoom</td><td>console</td><td class="mono">6628-6715</td><td class="n">88</td><td class="n">10</td><td class="n">2</td><td>3 + 6</td><td class="n">12</td><td class="n">2</td><td><span class="tag safetyC">C</span></td><td>CUTTABLE, two listeners stay</td></tr>
+<tr><td class="n">12</td><td>The header badges</td><td>painters</td><td class="mono">10277-10573</td><td class="n">297</td><td class="n">16</td><td class="n">4</td><td>3 + 9</td><td class="n">12</td><td class="n">5</td><td><span class="tag safetyC">C</span></td><td>CUTTABLE, four listeners and three prose consts stay</td></tr>
+<tr><td class="n">13</td><td>Second hand, reorder and zoom</td><td>plan cut 5 (whole)</td><td class="mono">9815-10221</td><td class="n">407</td><td class="n">24</td><td class="n">4</td><td>9 + 17</td><td class="n">8</td><td class="n">4</td><td><span class="tag safetyC">C</span></td><td>CUTTABLE, but split it: unit 1 first</td></tr>
+<tr><td class="n">14</td><td>The interval block</td><td>interval</td><td class="mono">13312-13341</td><td class="n">30</td><td class="n">1</td><td class="n">6</td><td>7 + 5</td><td class="n">0</td><td class="n">1</td><td><span class="tag safetyD">D</span></td><td><b>NOT CUTTABLE AS A BLOCK</b></td></tr>
+<tr><td class="n">15</td><td>Settings Display</td><td>plan cut 6</td><td class="mono">11058-11804</td><td class="n">747</td><td class="n">58</td><td class="n">46</td><td>7 + 35</td><td class="n">69</td><td class="n">10</td><td><span class="tag safetyD">D</span></td><td>CUTTABLE, last</td></tr>
+<tr><td class="n">-</td><td>The panes</td><td>panes</td><td class="mono">n/a</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>-</td><td class="n">0</td><td class="n">0</td><td><span class="tag done">done</span></td><td>ALREADY CUT (public/settings.js:414)</td></tr>
+</table></div>
+<p class="note">No row in this table is marked NOT CUTTABLE for a rename, because none needs one. The one row marked NOT CUTTABLE is the interval block, and the reason is load-time order, not names.</p>
+
+<div class="next">
+<h2>7. The next cut: the rate's history, public/app.js:9815-10029</h2>
+<p>Take <b>public/app.js:9815-10029</b>, the block the banner at 9815 opens and <span class="mono">// ---- end the rate's history</span> at 10031 closes: 215 lines and 13 top-level names (<span class="mono">clockOf</span> 9820, <span class="mono">minutesText</span> 9824, <span class="mono">epsRateTitle</span> 9830, <span class="mono">epsSparkTitle</span> 9854, <span class="mono">paceWords</span> 9875, <span class="mono">servedMs</span> 9882, <span class="mono">turnPoolText</span> 9886, <span class="mono">turnPoolTitle</span> 9898, <span class="mono">streamRateBits</span> 9927, <span class="mono">showSpark</span> 9959, <span class="mono">streamSparkSvgs</span> 9969, <span class="mono">paintStreamSpark</span> 9973, <span class="mono">paintSparkInto</span> 9996) and move them to <b>public/board/rate-history.js</b>, with one script tag immediately before <span class="mono">&lt;script src="/app.js"&gt;</span> at <span class="mono">public/index.html:2214</span>, in the house style of the tags above it (after <span class="mono">/board/banner.js</span> at 2213). It is the largest block in the file that nothing in the page outside <span class="mono">public/app.js</span> calls: 215 lines, 0 references across the other 112 scripts, against 8 to 69 for every other block of its size, and the other zero-caller blocks are 25 to 56 lines; the one outside reader is <span class="mono">test/eps-spark.test.js</span>, which slices the block and evaluates it. It has not one line that runs at load, so the tag changes nothing on the page; its four outbound names are <span class="mono">state</span> and <span class="mono">headerStatsOn</span> in app.js, read at call time only (9833, 9889, 9903, 9928, 9945, 9974, 9980, 9984), and <span class="mono">$</span> (9970) and <span class="mono">fmtDur</span> (9877, 9940) from files that load long before app.js. Nothing stays behind: the two call sites (<span class="mono">6067</span> in <span class="mono">applyHeaderStats</span>, <span class="mono">10115-10117</span> and <span class="mono">10129</span> in <span class="mono">paintSecondHand</span>) are already calls by bare name. It is also the safe half of plan cut 5, which the 2026-12-22 map rated medium risk as one 407-line band: taking this half first turns one medium cut into one lowest-risk cut and a 192-line remainder (<span class="mono">10033-10221</span>: <span class="mono">paintSecondHand</span>, <span class="mono">tickAntiEntropy</span>, the reorder clock, page zoom), which keeps its four listener registrations behind and can be taken later on its own.</p>
+<p><b>The one piece of work the cut did not budget for is a test line.</b> <span class="mono">test/eps-spark.test.js:26</span> slices this block out of <span class="mono">public/app.js</span> by its banner text (<span class="mono">sliceRegion(lf("../public/app.js"), "the rate's history")</span>), so it must point at the new file. The banner pair moves with the block, so that is a one-word change and the test's own assertions stay as they are. <span class="mono">test/header-stats.test.js</span> slices a different region and stubs <span class="mono">paintStreamSpark</span> (line 111), so it needs nothing.</p>
+<p><b>What the cut must prove:</b></p>
+<ol>
+<li><span class="mono">npm run verify:row-chips</span> is green (the project's recorded verify gate: it boots a throwaway panel over the real public/ and drives the row chips in headless Chromium), and the page boots and draws the board, which is a browser observation because a moved global that loads late fails only at runtime.</li>
+<li><span class="mono">npm run test:module test/eps-spark.test.js</span> is green against the new file, and <span class="mono">npm run test:module public/app.js</span> against the remainder.</li>
+<li><span class="mono">grep</span> proves the 13 names left app.js and arrived in the new file, and that no other top-level name was added, renamed or dropped: 620 declarations before, 620 after, minus the 13 plus 13.</li>
+<li>The tag is in <span class="mono">public/index.html</span> immediately before <span class="mono">/app.js</span>, and the new file appears exactly once.</li>
+<li>The plan's own P5: the second hand and the eps spark move for 10 s, and the popover's copy of the line matches the bar's while <span class="mono">rowWrites</span> is shown.</li>
+</ol>
+</div>
+
+<h2>8. Evidence: the commands and their output</h2>
+<p>The file, its shape, and the page it loads on.</p>
+<pre class="cmd">$ wc -l public/app.js
+13435 public/app.js
+
+$ grep -cE '^(async function|function|const|let|var|class) ' public/app.js
+620
+$ grep -cE '^function ' public/app.js ; grep -cE '^async function ' public/app.js
+398
+43
+$ grep -cE '^const ' public/app.js ; grep -cE '^let ' public/app.js
+151
+28
+$ grep -cE '^\s*(export|import)\b' public/app.js
+0
+$ grep -c '^// ----' public/app.js ; grep -c '^// ---- end ' public/app.js
+109
+20
+$ grep -c '&lt;script src' public/index.html ; grep -c 'type="module"' public/index.html
+113
+0
+$ grep -n '&lt;script src="/app.js"&gt;' public/index.html
+2214:  &lt;script src="/app.js"&gt;&lt;/script&gt;</pre>
+
+<p>The next cut's block, every top-level name it defines, measured by its columns.</p>
+<pre class="cmd">$ awk 'NR&gt;=9815 &amp;&amp; NR&lt;=10029' public/app.js | grep -nE '^(async function|function|const|let) '
+9820 const clockOf = (iso) =&gt; {
+9824 const minutesText = (seconds) =&gt; {
+9830 function epsRateTitle(eps) {
+9854 function epsSparkTitle(eps) {
+9875 function paceWords(ms) {
+9882 function servedMs(v) {
+9886 function turnPoolText(pool) {
+9898 function turnPoolTitle(pool) {
+9927 function streamRateBits(bits) {
+9959 function showSpark(svg, on) {
+9969 function streamSparkSvgs() {
+9973 function paintStreamSpark(eps) {
+9996 function paintSparkInto(svg, eps) {
+$ awk 'NR&gt;=9815 &amp;&amp; NR&lt;=10029' public/app.js | grep -cE '^(async function|function|const|let) '
+13</pre>
+
+<p>Zero references in the page's other 112 scripts, and the call sites inside the file.</p>
+<pre class="cmd">$ grep -rnE "\b(clockOf|minutesText|epsRateTitle|epsSparkTitle|paceWords|servedMs|turnPoolText|turnPoolTitle|streamRateBits|showSpark|streamSparkSvgs|paintStreamSpark|paintSparkInto)\b" \
+    public/ --include=*.js --include=*.html | grep -v "^public/app.js:"
+(no output)
+
+$ grep -nE "\b(streamRateBits|paintStreamSpark|epsRateTitle|turnPoolText|turnPoolTitle)\b" public/app.js
+6067:  paintStreamSpark(state.streamSparkEps);
+9830:function epsRateTitle(eps) {
+9886:function turnPoolText(pool) {
+9898:function turnPoolTitle(pool) {
+9927:function streamRateBits(bits) {
+9973:function paintStreamSpark(eps) {
+10115:  const eps = streamRateBits(writeBits);
+10116:  setTopStat("rowWrites", writeBits.join(" · "), eps ? epsRateTitle(eps) : writeBits.join(" · "));
+10117:  setTopStat("turns", turnPoolText(state.turnLatencyPool), turnPoolTitle(state.turnLatencyPool));
+10129:  paintStreamSpark(eps);</pre>
+
+<p>The interval block's six load-time statements, and the page's one surviving sub-second timer.</p>
+<pre class="cmd">$ awk 'NR&gt;=13334 &amp;&amp; NR&lt;=13339' public/app.js
+wtClock.add("clocks", 1000, clockTick);
+wtClock.add("thinking", 1000, sweepThinking);
+wtClock.add("blocks", 3000, refreshOpenBlocks);
+wtClock.add("roster", 5000, refreshSubagentRoster);
+wtClock.add("resync", 30000, tickAntiEntropy);
+wtClock.add("deliver-poll", DELIVER_POLL_MS, deliverPollTick);
+
+$ awk 'NR&gt;=9648 &amp;&amp; NR&lt;=9652' public/app.js
+// THE ONE INTERVAL public/app.js KEEPS. It is the console pin sweep and 400 ms is its own measurement, not a
+// round number: it is the cadence the scroll path was tuned at (rows 1342 and 1343 froze it), so it does not ride
+// the page clock in public/core/panel-clock.js, which ticks once a second. Everything else the page did on a timer
+// is a task on that clock.
+setInterval(sweepConsolePins, 400);</pre>
+
+<p>The test that pins the next cut's region, the one that does not need to change, and the one tool that reads a moved name in the live page.</p>
+<pre class="cmd">$ grep -n 'sliceRegion' test/eps-spark.test.js test/header-stats.test.js
+test/eps-spark.test.js:26:const region = sliceRegion(lf("../public/app.js"), "the rate's history");
+test/header-stats.test.js:30:const region = sliceRegion(app, "the header bar's facts");
+
+$ sed -n '75p' test/eps-spark.test.js
+    return { streamRateBits, paintStreamSpark, epsRateTitle, epsSparkTitle, turnPoolText, turnPoolTitle, paceWords };`,
+
+$ grep -n 'paintStreamSpark' test/header-stats.test.js
+60: * one checkbox per name in Settings, and a localStorage of this browser's key. `paintStreamSpark` is a stub here -
+111:    "paintStreamSpark",
+
+$ grep -n 'turnPoolText' tools/capture-turn-pool.mjs
+494:        fromPool: typeof turnPoolText === "function" &amp;&amp; typeof state !== "undefined" ? turnPoolText(state.turnLatencyPool) : "",
+600:      if (typeof state === "undefined" || typeof turnPoolText !== "function" || !state.turnLatencyPool) return false;</pre>
+<p class="note">The test is a repoint, the tool is not: it reads <span class="mono">turnPoolText</span> off the live page by bare name at call time, so a global that moved to an earlier script is the same global.</p>
+
+<p>The panes, which are already out of the file.</p>
+<pre class="cmd">$ grep -n "function applySnapshotPanes" public/settings.js
+414:function applySnapshotPanes(data) {
+$ grep -n "function settingsTabPanels" public/settings-window.js
+114:function settingsTabPanels() {
+$ grep -n "applySnapshotPanes\|settingsTabPanels" public/app.js
+409:  SETTINGS_TAB_KEY, SETTINGS_TABS_ID, settingsTabButtons, settingsTabPanels,
+436:  initBundlesPanel, SETTINGS_RECT_KEY, SETTINGS_MIN_W, SETTINGS_MIN_H,
+593:  // stream instead of in front of it, so that answer can land after the first frame has painted; applySnapshotPanes
+13346:// `scanRoots`, and the panel's look record, and applySnapshotPanes paints every one of them. So a frame that landed</pre>
+
+<p>The one duplicated top-level name on the page, and why it does not block a cut.</p>
+<pre class="cmd">$ grep -n "function fmtBytes" public/app.js public/core/dom-format.js
+public/app.js:12821:function fmtBytes(n) {
+public/core/dom-format.js:276:function fmtBytes(n) {</pre>
+
+<p>The four commits that moved the file since the last map.</p>
+<pre class="cmd">$ git log --oneline e03f9ae3..HEAD -- public/app.js
+2e09b086 feat(board): a released container reads no-tree, with its own chip and real actions (row 1478)
+8e194d58 feat(turnover): retire a name on a landing proof, a closed clock and nothing under it (row 1465)
+14f33ae4 feat(storage): split scratch and cache by lifetime, and end a run's folder with its run
+22db3069 refactor(board): the banner and the note move to public/board/banner.js (cut 1, row 1450)
+$ git show --numstat --format="" 22db3069 -- public/app.js
+28      189     public/app.js</pre>
+
+<footer>
+<p>Queue row 1488. Read-only: this row wrote one file, this page. <span class="mono">public/app.js</span>, <span class="mono">public/index.html</span> and every board file are unchanged, and no merge, push or pull request came out of it. The tree is <span class="mono">wtgui/appJsSeams-13f2b4</span> at <span class="mono">3af9c638</span>; a later main is a new report.</p>
+</footer>
+</main></body></html>
