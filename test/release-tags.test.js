@@ -238,6 +238,9 @@ test("a pin covers its own finding and no other, and a pin that names nothing is
 test("the pin file is validated: a bad kind, a short sha, a wording-free reason and a missing tagCommit are each refused by name", () => {
   const sha = "a".repeat(40);
   const good = "landed on main in 2026-11 with no tag and no published anchor";
+  // Read as a v1 file (no class on any entry, no "version": 2), which is the shape readPinsAtRef gives a base ref's
+  // historical file. With the class rule in force every entry here would be refused for its missing class before the
+  // problem under test was reached, and the reason, the tagCommit and the duplicate below would go unproved.
   const bad = parsePins(JSON.stringify({
     pins: [
       { kind: "nonsense", version: "1.0.0", sha, reason: good },
@@ -247,7 +250,7 @@ test("the pin file is validated: a bad kind, a short sha, a wording-free reason 
       { kind: "missing", version: "1.0.0", sha, reason: good },
       { kind: "missing", version: "1.0.0", sha, reason: good },
     ],
-  }), { file: "pins.json" });
+  }), { file: "pins.json", requireClass: false });
   assert.equal(bad.pins.length, 0, "one bad pin does not let the rest through");
   const text = bad.problems.join("\n");
   assert.match(text, /pins\[0\]: kind "nonsense" is not one of/);
