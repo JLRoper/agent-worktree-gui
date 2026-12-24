@@ -36,8 +36,13 @@
 //
 // THE CHIP'S SECOND HALF. Hovering it (or focusing its Reload button) opens the build a reload would
 // put into service - the release number and the short hash, like "1.76.25 · d25f985c" - and one line
-// for every release between the build this tab is running and the build on disk: that release's top
-// non-docs CHANGELOG.md bullet, or "no changelog line found" when it has none. The shell stamps the
+// for every release between the build this tab is running and the build on disk. The line is that
+// release's top non-docs CHANGELOG.md bullet; a release whose only bullets are under "Docs & tests"
+// says "docs only", because the landing gate asks a version for every push and a docs landing really
+// did carry one; and "no changelog line found" is left for the one release nothing describes yet, the
+// bump whose section the post-merge render has not written. That answer is only possible because
+// GET /api/build flags a docs-only release (`docs: true`): the parse drops the docs bullets
+// themselves, so without the flag the page could not tell "docs only" from "nothing". The shell stamps the
 // release number this tab was served as (meta panel-version), because the build hash cannot say which
 // release those bytes were; GET /api/build answers the range from a changelog parse it holds against
 // the file's mtime, so this page's 30 second poll never reads the file. The rows themselves are pure
@@ -76,6 +81,11 @@
   }
 
   const NO_LINE = "no changelog line found";
+  // What a release whose ONLY bullets are under "Docs & tests" says. It is not an apology for a
+  // missing line: the release is real, the landing gate asks a version for every push, and what it
+  // carried was documentation. GET /api/build's `docs` flag is what marks it (the parse drops the
+  // docs bullets themselves), so this sentence is never said about a release nothing describes yet.
+  const DOCS_ONLY = "docs only";
   const FORCE_LABEL = "Force reload";
   // The badge's own text. The stylesheet draws it in capitals (text-transform), so the DOM keeps the
   // reader's words, and the sentence below carries the same two words with a capital for the reader who
@@ -173,8 +183,10 @@
 
   // What the expanded chip says, as data. `head` is the build a reload would put into service - the
   // release number and the short hash - and `rows` is one line per release between this tab's build
-  // and that one. A release with no non-docs bullet is still a row: the sentence is the answer, a
-  // blank line is not. `note` says why there are no rows, which is a different thing from none.
+  // and that one. A release with no product bullet is still a row and still gets a sentence: "docs
+  // only" when the changelog's only bullets for it are housekeeping (the payload's `docs` flag), and
+  // NO_LINE for the one release the changelog has no section for yet, which is a different fact and
+  // says so. `note` says why there are no rows, which is a different thing from none.
   function buildRows({ served: answer = null, loadedSemver = "" } = {}) {
     const restart = (answer && answer.restart) || {};
     const semver = restart.semver || (answer && answer.semver) || "";
@@ -183,7 +195,8 @@
     const releases = answer && Array.isArray(answer.releases) ? answer.releases : [];
     for (const release of releases) {
       if (!release || !release.version) continue;
-      rows.push({ version: String(release.version), line: release.note ? String(release.note) : NO_LINE });
+      const line = release.note ? String(release.note) : release.docs ? DOCS_ONLY : NO_LINE;
+      rows.push({ version: String(release.version), line });
     }
     const since = (answer && answer.since) || (loadedSemver ? String(loadedSemver) : "");
     const note = rows.length
@@ -201,6 +214,7 @@
     reloadDecision,
     buildRows,
     NO_LINE,
+    DOCS_ONLY,
     chipControls,
     forceConfirm,
     FORCE_LABEL,
