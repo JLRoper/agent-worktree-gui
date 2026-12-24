@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>app.js split, cut 2: the held turn's figures and words move to public/board/turn-words.js (row 1361)</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0 auto; max-width: 1080px; padding: 32px 28px 80px; font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+         color: #1c2530; background: #fbfcfd; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; padding-bottom: 5px; border-bottom: 1px solid #dfe5ec; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  .meta { color: #55636f; font-size: 13px; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #101821; color: #dce6ef; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+        font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+  th { background: #f1f4f8; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #136c3a; font-weight: 600; }
+  .box { border: 1px solid #dde4ec; border-left: 4px solid #1f6feb; background: #f6f9fd; padding: 10px 14px;
+         border-radius: 4px; margin: 14px 0; }
+  .box.warn { border-left-color: #b97600; background: #fdf8ee; }
+  ul { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 4px 0; }
+  .sml { font-size: 12.5px; color: #55636f; }
+</style>
+</head>
+<body>
+
+<h1>app.js split, cut 2: the held turn's figures and words</h1>
+<p class="meta">Queue row 1361, tree <span class="mono">20261223_2121_KEY-741984_appJsCut5</span>, turnover branch of the same
+name. Seam chosen by row 1488's map, <span class="mono">docs/reports/appjs-seams-2026-12-24.html</span>, rank 2 of its 15
+units, and by <span class="mono">docs/reports/app-js-module-map-2026-12-22.html</span>'s cut 2. Measured on this tree's base
+<span class="mono">44ab93b1</span>, where <span class="mono">public/app.js</span> is 12,767 lines and 567 top-level names.
+A later main is a new report, never an edit to this one.</p>
+
+<div class="box">
+<p><b>The cut.</b> 213 lines moved byte-identically out of <span class="mono">public/app.js</span> into a new classic script,
+<span class="mono">public/board/turn-words.js</span>: what a card says while the gateway has its turn waiting for a run slot,
+the head's status word and the class it draws in, and the token figures a turn's own record carries. Not one body was
+rewritten, not one name renamed, not one call site touched. One cut, and no second block was taken.</p>
+<p><b>The numbers.</b> <span class="mono">public/app.js</span> 12,767 lines before, 12,582 after
+(<span class="mono">git diff --numstat</span>: +28 -213; the 28 are the re-export door and the note that records the cut).
+The new file is 244 lines: a 30-line header, one separator blank, and the 213 moved. <span class="mono">public/index.html</span>
+2,357 lines before, 2,367 after: one comment and one script tag.</p>
+</div>
+
+<h2>1. The seam, name by name</h2>
+<p>The map's table measured this block at <span class="mono">public/app.js:2268-2480</span> on 3af9c638 (213 lines, 14 top-level
+names). Cut 3 later removed 507 lines above it, so the block sits 38 lines later on this base. It was located by its banner,
+never by subtracting a line delta by hand, and re-measured before a byte was cut: <span class="mono">2306-2518</span>, 213
+lines, 14 names. That is the map's figure to the line.</p>
+<table>
+<tr><th>What</th><th>The names</th></tr>
+<tr><td>the hold</td><td><span class="mono">isWaiting</span> (2311), <span class="mono">waitTries</span> (2317),
+<span class="mono">waitNext</span> (2325), <span class="mono">waitNote</span> (2332): the one status a held turn has, where
+the gateway's 429 cap has got to (its attempt, its total, its next try), and the one-line note a folded card carries.</td></tr>
+<tr><td>the figures</td><td><span class="mono">tokenFigure</span> (2355), <span class="mono">signedTok</span> (2363),
+<span class="mono">turnCallTally</span> (2391), <span class="mono">callNoun</span> (2400),
+<span class="mono">turnCallCount</span> (2406), <span class="mono">turnTokens</span> (2422),
+<span class="mono">turnTokensTitle</span> (2438): the size the turn ended at, the context it added, the tool calls it made,
+and the hovers that say what each number counts.</td></tr>
+<tr><td>the words</td><td><span class="mono">turnStateText</span> (2481), <span class="mono">jobStatusWord</span> (2498),
+<span class="mono">jobStatusClass</span> (2509): the head's one place for its state words, and the class those words are
+drawn in.</td></tr>
+</table>
+
+<h2>2. Why it is safe, re-measured</h2>
+<table>
+<tr><th>What was measured on 44ab93b1</th><th>Verdict</th></tr>
+<tr><td>references to the 14 names in the page's other 112 scripts</td><td>2, both in
+<span class="mono">public/turns.js</span>: <span class="mono">turnStateText</span> at 353 and
+<span class="mono">turnTokensTitle</span> at 356. Both are bare-name calls on a page global, so both keep working.</td></tr>
+<tr><td>call sites inside app.js</td><td>6: 2541, 2612, 2613, 2618 (the live pulse block) and 9390, 9425 (the one-second
+ticker). All bare names, all call time.</td></tr>
+<tr><td>load-time work</td><td>every top-level line in 2306-2518 is a declaration, a comment or a closing brace; a
+line-by-line scan for a column-0 statement that is not a declaration found <b>0</b>.</td></tr>
+<tr><td>names it reads elsewhere</td><td><span class="mono">fmtTok</span> from app.js (3 uses), and
+<span class="mono">elapsed</span> (<span class="mono">public/core/dom-format.js:83</span>) and
+<span class="mono">turnLive</span> (<span class="mono">public/board-scaffold.js:163</span>). All read at CALL time, after
+every script has loaded.</td></tr>
+<tr><td>rename needed</td><td>no name changes; the page is one global scope, so a top-level declaration in an earlier classic
+script IS the same binding.</td></tr>
+<tr><td>outside readers</td><td>5 test files name the block; 2 of them slice it and are repointed in this cut
+(<span class="mono">test/turn-header-tokens.test.js</span>, <span class="mono">test/job-settle-state-agreement.test.js</span>).
+The other 3 stub the names as parameters and need nothing.</td></tr>
+</table>
+<p class="sml">One correction to the map's own figure, for the next reader: the map counted "1 app + 4 other" reads. The
+app read is <span class="mono">fmtTok</span> and two of the four are real (<span class="mono">elapsed</span>,
+<span class="mono">turnLive</span>). The other two are its identifier scan's artifacts: <span class="mono">$</span> is the
+dollar of every template interpolation and <span class="mono">grew</span> is a word inside a template literal
+("fell" / "grew"). Neither is a read. The tag position does not depend on any of them.</p>
+
+<h2>3. The move: byte-identical, both line endings</h2>
+<p>No import, no export, no rename, no body rewritten, no reformatting. The block is byte-identical to the base span in both
+byte forms, and the same two hashes come off the new file at <span class="mono">public/board/turn-words.js:32-244</span>:</p>
+<pre>base LF    git show 44ab93b1:public/app.js | sed -n '2306,2518p' | sha256sum
+           edc73f3bef6cc30f2c122c168645527b1fddb8e6a8c36993232afe4412f11768
+base CRLF  git show 44ab93b1:public/app.js | sed -n '2306,2518p' | sed 's/$/\r/' | sha256sum
+           70cd417dea19941aaf252ccb815eb14815a9fd93abd1a120e946ab7fd5809f4e
+moved CRLF node -e "const fs=require('fs'),c=require('crypto');const t=fs.readFileSync('public/board/turn-words.js','utf8').split('\n').slice(31,244).join('\n')+'\n';console.log(c.createHash('sha256').update(t).digest('hex'))"
+           70cd417dea19941aaf252ccb815eb14815a9fd93abd1a120e946ab7fd5809f4e</pre>
+<p>The CRLF form is quoted because this host checks out CRLF (<span class="mono">core.autocrlf=true</span>), and an MSYS sed
+strips the CR when it pipes: the two forms are named so a reader with either command gets a matching number. The block's
+banner travelled with it, so the new file opens its own section with the reason the hold exists, and the words under it still
+say why the status word is the only claim a held card makes.</p>
+
+<h2>4. Load order: the tag and the door</h2>
+<table>
+<tr><th>public/index.html</th><th>Line</th><th>Why there</th></tr>
+<tr><td class="mono">/board/question.js</td><td class="n">2221</td><td>cut 3's module, unchanged</td></tr>
+<tr><td class="mono">/board/rate-history.js</td><td class="n">2229</td><td>the previous cut, unchanged</td></tr>
+<tr><td class="mono">/board/turn-words.js</td><td class="n">2239</td><td>immediately before <span class="mono">/app.js</span>,
+which calls these names by bare name and re-exports them; the tag sits in the same place the three landed cuts used, with its
+comment above it</td></tr>
+<tr><td class="mono">/app.js</td><td class="n">2240</td><td>was 2230; the new comment and tag moved it down 10 lines</td></tr>
+</table>
+<p>Nothing in the block runs at load, so the position costs nothing and nothing waits on boot. <span class="mono">app.js:514-529</span>
+is the one door, <span class="mono">window.WMApp.turnWords</span>, the 20th beside the 19 already there, listing the same 14
+names. <span class="mono">app.js:2323-2333</span> is the record where the block was.</p>
+
+<h2>5. Name parity</h2>
+<table>
+<tr><th>Where</th><th>Top-level names</th></tr>
+<tr><td><span class="mono">public/app.js</span> before this cut</td><td class="n">567</td></tr>
+<tr><td>minus the 14 that moved</td><td class="n">553</td></tr>
+<tr><td><span class="mono">public/board/turn-words.js</span></td><td class="n">14</td></tr>
+<tr><td><b>total, against the 567 before the cut</b></td><td class="n"><b>567</b></td></tr>
+</table>
+<p>None added, none dropped, none declared twice: the 14 names in the new file are exactly the 14 that left app.js, no name
+appears in both files, and no other script declares any of the 14.</p>
+
+<h2>6. Tests and gates</h2>
+<table>
+<tr><th>Run</th><th>Answer</th></tr>
+<tr><td><span class="mono">node --test test/turn-header-tokens.test.js</span></td><td class="ok">11 tests, 0 failed</td></tr>
+<tr><td><span class="mono">node --test test/job-settle-state-agreement.test.js</span></td><td class="ok">2 tests, 0 failed</td></tr>
+<tr><td><span class="mono">node --test test/assistant-command-card.test.js test/turn-closed-form.test.js test/turn-final-message.test.js</span></td><td class="ok">35 tests, 0 failed</td></tr>
+<tr><td><span class="mono">npm run test:module public/board/turn-words.js</span></td><td class="ok">2 files, 13 tests, 0 failed</td></tr>
+<tr><td><span class="mono">npm run verify:row-chips</span></td><td class="ok">178 checks, 0 failed, 0 page errors</td></tr>
+</table>
+<p class="sml">Targeted runs only. <span class="mono">test:full</span> was not run: the row does not ask for it and this is
+one cut, not the turnover landing.</p>
+
+<h2>7. The page proof</h2>
+<p><span class="mono">verify:row-chips</span> is the committed gate: a real browser on a real panel, drawing real board rows,
+and its last line is <i>no page error was raised while driving the board: 0</i>. A throwaway probe added the before/after
+comparison the cut itself needs, booting the panel from this tree and from an export of <span class="mono">44ab93b1</span>,
+each over the same git fixture, and reading both live pages with the same code:</p>
+<table>
+<tr><th>What</th><th>This tree</th><th>Base export 44ab93b1</th></tr>
+<tr><td>page errors</td><td class="ok">0</td><td class="ok">0</td></tr>
+<tr><td>console errors</td><td class="ok">0</td><td class="ok">0</td></tr>
+<tr><td>board rows drawn after the project is unfolded</td><td class="n">2</td><td class="n">2</td></tr>
+<tr><td><span class="mono">&lt;script src="/board/turn-words.js"&gt;</span> on the page</td><td class="n">1</td><td class="n">0</td></tr>
+<tr><td><span class="mono">window.WMApp.turnWords</span> keys</td><td class="n">14</td><td class="n">-1 (no door)</td></tr>
+<tr><td>the 14 names resolved as page functions</td><td class="ok">14 of 14</td><td class="ok">14 of 14</td></tr>
+<tr><td><span class="mono">public/turns.js</span>'s two call sites resolve</td><td class="ok">function / function</td><td class="ok">function / function</td></tr>
+</table>
+<p>The projection compared <span class="mono">isWaiting</span> (waiting and done), <span class="mono">jobStatusWord</span>
+(revived, waiting, failed), <span class="mono">jobStatusClass</span> (waiting, done), <span class="mono">tokenFigure</span>
+(a number, an empty string, junk), <span class="mono">signedTok</span> (+5480, -600000, 0, null), the call tally and its
+noun (1, 2, 200 capped), <span class="mono">turnTokens</span> (with a delta and without one), and the typeof map of all 14
+names. Every value was identical on the two pages, including the three that go through <span class="mono">fmtTok</span>
+(<span class="mono">"+5.48k"</span>, <span class="mono">"-600k"</span>, <span class="mono">" . 312k tok +5.48k (27 calls)"</span>).</p>
+
+<h2>8. What did not move, and what is next</h2>
+<p>Nothing was left behind as a call: this block has no load-time line, no listener and no registration. Two of the five test
+files that name the block were slices and are repointed to the new file; the other three stub the names and are untouched.
+The one thing a later cut will meet here is the live pulse, which starts at <span class="mono">public/app.js:2335</span>
+immediately below the note this cut left: it calls <span class="mono">isWaiting</span>, <span class="mono">jobStatusWord</span>,
+<span class="mono">jobStatusClass</span>, <span class="mono">waitNote</span> and <span class="mono">turnStateText</span> by
+bare name, so it keeps working and any later cut of it names the module this one created.</p>
+<p>The map's line numbers below this block are stale by another 213 after this cut, and the map now carries one TODO line
+saying so (section 7 of <span class="mono">docs/reports/appjs-seams-2026-12-24.html</span>): every later seam is located by
+its banner, its end marker and its names, never by the number printed on that page.</p>
+
+<h2>9. How to check this page</h2>
+<pre>git show HEAD --stat
+git show HEAD:public/board/turn-words.js | sed -n '32,244p' | sha256sum   # edc73f3b... (LF)
+grep -cE '^(async function|function|const|let|var|class) ' public/app.js          # 553
+grep -cE '^(async function|function|const|let|var|class) ' public/board/turn-words.js  # 14
+grep -n 'board/turn-words.js' public/index.html                            # 2239, immediately above /app.js
+npm run verify:row-chips                                                    # 178 / 0 / 0
+npm run test:module public/board/turn-words.js</pre>
+
+<p class="sml">Row 1361, one cut. These files were touched: <span class="mono">public/app.js</span>,
+<span class="mono">public/board/turn-words.js</span> (new), <span class="mono">public/index.html</span>,
+<span class="mono">test/turn-header-tokens.test.js</span>, <span class="mono">test/job-settle-state-agreement.test.js</span>,
+this page, and one TODO line in <span class="mono">docs/reports/appjs-seams-2026-12-24.html</span>. The probe that produced
+section 7 was a throwaway in the run's scratch folder and is not committed.</p>
+
+</body>
+</html>
