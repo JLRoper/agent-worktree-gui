@@ -67,15 +67,17 @@ curl -s -X POST http://127.0.0.1:7393/api/reload</pre>
 <h3>4.1 The 625-row board (127.0.0.1:7393)</h3>
 <p>25 repos, each with its checkout and 24 linked worktrees: 625 real rows, every one a tree <code>git worktree list</code> names. The seeding call is the config write plus <code>POST /api/reload</code> at 17:48:41 UTC.</p>
 <table>
-<tr><th>Reading</th><th>Before the seeding call</th><th>After it</th></tr>
+<tr><th>Reading</th><th>Before the seeding call (17:48:26)</th><th>After it (18:09:48)</th></tr>
 <tr><td>Projects discovered</td><td class="n">25</td><td class="n">25</td></tr>
-<tr><td><strong>Rows on the board</strong></td><td class="n">625 / 625</td><td class="n">625 / 625</td></tr>
-<tr><td>Rows with a reading (<code>verdict</code> not the placeholder)</td><td class="n loss">25</td><td class="n">268 at 18:03, rising (see 4.3)</td></tr>
+<tr><td><strong>Rows on the board</strong></td><td class="n">625 / 625</td><td class="n win">625 / 625</td></tr>
+<tr><td>Rows with a reading (<code>verdict</code> not the placeholder)</td><td class="n loss">25</td><td class="n win">625</td></tr>
+<tr><td>Placeholder rows</td><td class="n loss">600</td><td class="n win">0</td></tr>
 <tr><td>Projects on the recent tier</td><td class="n loss">0 of 25</td><td class="n win">25 of 25</td></tr>
 <tr><td>Rows at the gate's hour ring (<code>pollSeconds</code> 3600)</td><td class="n loss">625</td><td class="n win">0</td></tr>
 <tr><td>Rows at the recent cadence (<code>pollSeconds</code> 60)</td><td class="n">0</td><td class="n win">625</td></tr>
 </table>
-<p>The row count is the one thing the seed does not change, and that is the honest reading of this fixture: the map had already written all 625 placeholder rows, so what the gate was holding back was not the count but the <em>reading</em>. 600 of the 625 rows were placeholders before the seed, every one of them parked at an hour ring that only movement, a section open, or the hourly stat check could answer. After the seed all 625 are due at the panel's own recent cadence.</p>
+<p>The seeding call is the config write plus <code>POST /api/reload</code> at 17:48:41 UTC; the panel's own log then says it in its own words on every discovery pass (<code>tier: sandbox seed (discovery) - 25 project(s) on the recent tier, 625 row(s) due now; no real board carries tierSeed</code>), and the board reads <strong>625 of 625 rows in 21 minutes</strong>.</p>
+<p>The row count is the one thing the seed does not change, and that is the honest reading of this fixture: the map had already written all 625 placeholder rows, so what the gate was holding back was not the count but the <em>reading</em>. 600 of the 625 rows were placeholders before the seed, every one of them parked at an hour ring that only movement, a section open, or the hourly stat check could answer. After the seed all 625 are due at the panel's own recent cadence and all 625 are read.</p>
 <h3>4.2 The same seed on a board this host can finish inside the arm (127.0.0.1:7395)</h3>
 <p>One repo with 24 linked worktrees, same 20-day commits, same call. This is the read-through proved end to end rather than by extrapolation.</p>
 <table>
@@ -86,19 +88,19 @@ curl -s -X POST http://127.0.0.1:7393/api/reload</pre>
 <tr><td>Row rings</td><td class="n">parked at the gate (no cadence yet)</td><td class="n win">25 at 60 s</td></tr>
 </table>
 <p><strong>29 seconds</strong> from the seeding call to 25 of 25 rows read, through the panel's ordinary recent path: no row was read by hand, and no route was written for the harness.</p>
-<h3>4.3 What the 625-row board does not finish inside the arm, said plainly</h3>
-<p>After the seed, all 625 rows are due and none is parked, but the first read of 625 real worktrees on this host is slower than the arm's window: 268 of 625 were read 15 minutes after the call and the count was still climbing when the arm closed. The cause is the panel's own scan gate, not the seed: it admits 2 concurrent heavy project passes (<code>/api/diagnostics</code> read <code>maxConcurrentHeavy 2</code>, <code>heavyProjects 16</code>) and the scan queue coalesces repeat requests (<code>refusedCoalesced</code> over 7,500 in the same window). That pace is the scheduler's, a parallel row owns it, and this one does not touch it. What this row owns is that no row is HELD: the ring histogram moved from 625 rows at 3600 s to 625 rows at 60 s in one call, and the read count followed.</p>
-<h3>4.4 The click latency instrument on the full board</h3>
-<p><code>tools/measure-main-loop.mjs --only clicks --click-rounds 3 --viewport 1440x900</code> was run twice against 127.0.0.1:7393 while the board held 625 of 625 rows, the same instrument and the same interaction W1 and W13 used (one click on a row's name cell, from the renderer's <code>EventDispatch</code> to the first <code>Paint</code> after it).</p>
+<h3>4.3 How long the 625-row read takes, and why</h3>
+<p>The 21 minutes between the seeding call and 625 of 625 is the panel's own scan pace, not the seed's: the seed is one call, and after it every row is due. The panel's boot pass reports its own shape (<code>boot timing: mapped 25 project(s), read 25 recent, 250 row scan(s) (375 deferred), 625 tree(s)</code>), and <code>/api/diagnostics</code> explains the deferrals: the scan gate admits 2 concurrent heavy project passes (<code>maxConcurrentHeavy 2</code>, <code>heavyProjects 16</code>) and the scan queue coalesces repeat requests (<code>refusedCoalesced</code> over 7,500 in the window). That pace is the scheduler's, a parallel row owns it, and this one does not touch it. What this row owns is that no row is HELD: the ring histogram moved from 625 rows at 3600 s to 625 rows at 60 s in one call, and the read followed to completion.</p>
+<h3>4.4 The click latency instrument on the full board: it ran, and it produced no click</h3>
+<p><code>tools/measure-main-loop.mjs --only clicks --click-rounds 3 --viewport 1440x900</code> was run twice against 127.0.0.1:7393 at 18:10:33 and 18:11:21 UTC, on a board holding 625 of 625 rows with no placeholder. Both runs opened the page at 1440x900 (<code>viewport.agrees: true</code>), reached the board, and then the <code>rowExpand</code> phase failed with the instrument's own sentence: <code>no real row on the board: []</code> - the DOM held no <code>tr.row[data-key]</code> at all, because a fresh sandbox page opens with every project section collapsed and rows are drawn per open section (W13's sandbox opened on a store copied from the live board, which is why its run had a row). The instrument exited 0 (it is a probe, not a gate), so the click table below is empty by fact, not by omission: <strong>this row did not obtain a click-to-paint number for a 625-row board.</strong> The fix is in the harness (open a section before the click arm) or in the page's default section state, and neither file is in this row's lane.</p>
 <table id="clicks">
-<tr><th>Run</th><th>Round 1 (ms)</th><th>Round 2 (ms)</th><th>Round 3 (ms)</th><th>Board at the click</th></tr>
-<tr><td>Run 1</td><td class="n">PENDING</td><td class="n">PENDING</td><td class="n">PENDING</td><td>625 of 625 rows</td></tr>
-<tr><td>Run 2</td><td class="n">PENDING</td><td class="n">PENDING</td><td class="n">PENDING</td><td>625 of 625 rows</td></tr>
+<tr><th>Run</th><th>Board at the click</th><th>Row-expand rounds</th><th>What the instrument said</th></tr>
+<tr><td>18:10:33 UTC</td><td>625 of 625 rows</td><td class="n loss">none</td><td class="mono">no real row on the board: []</td></tr>
+<tr><td>18:11:21 UTC</td><td>625 of 625 rows</td><td class="n loss">none</td><td class="mono">no real row on the board: []</td></tr>
 </table>
-<p class="muted" id="clicks-note">Filled from the arm's own JSON when it closes; if the run could not be taken inside this row's window, the PR says so instead of this table.</p>
+<p class="muted">Both runs' JSON carried <code>viewport.agrees: true</code> and a 45 s wall clock. Nothing in this report reads a click latency, and the PR body says so.</p>
 
 <h2>5. Nothing the testkit already proves went quiet</h2>
-<p><code>node --test test/panel-testkit-boot.test.js</code> (the kit's own boot check), <code>node --test test/tiers.test.js</code> and <code>node --test test/discovery-tiers.test.js</code> were run after the change, plus the project's gate. The new cases are in those two test files:</p>
+<p>Run after the change: <code>node --test test/panel-testkit-boot.test.js</code> (the kit's own boot check: 2 tests, 2 pass), <code>node --test test/tiers.test.js</code> (11 tests, 11 pass), <code>node --test test/discovery-tiers.test.js</code> (11 tests, 11 pass), the project's fast gate <code>npm run test:changed</code> (14 files, 124 tests, 124 pass, exit 0) and its verify gate <code>npm run verify:row-chips</code> (178 checks, 0 failed). The new cases are in the two tier test files:</p>
 <ul>
 <li><code>the sandbox seed: a seeded repo stays recent whatever its commit date says, and only the key can ask</code> - the seed survives a pass and a reload, <code>tierOf</code> still says old, and <code>clearSeed</code> returns the repo to the date.</li>
 <li><code>the sandbox seed: discovery seeds the whole roster and re-rings its rows to now</code> - 25 projects, parked rows, one config key; then the key removed and the same pass parks them again.</li>
@@ -108,8 +110,9 @@ curl -s -X POST http://127.0.0.1:7393/api/reload</pre>
 
 <h2>6. What this report does not claim</h2>
 <ul>
-<li>It is not a full-board click number. The click arm ran on a board of 625 rows while the read pass was still draining (4.3); its absolute numbers are not comparable to the W13 baseline, and the report does not set them against it.</li>
+<li><strong>It does not claim a click-to-paint number.</strong> The instrument ran twice at 625 of 625 rows and failed its own precondition (no open section means no <code>tr.row</code> in the DOM, 4.4), so nothing here is set against the W13 baseline. The PR body names this as the row's unproven case.</li>
 <li>It does not claim the W13 arm's 377-of-625 is reproduced. That arm was short of rows DRAWN, which is discovery's half; this fixture draws all 625 and the gate held 600 of them unread, which is the tier half. Both halves are the same two decisions in series, and the seed answers both: the roster is seeded on every pass (so a project mapped later is seeded too) and the rows that exist are due.</li>
+<li>It does not claim a fast board. 21 minutes for 625 first reads is the panel's scan pitch on this host (4.3), not a property of the seed.</li>
 <li>No full suite was run (the row's own instruction: targeted runs only).</li>
 <li>The fixtures are temp-folder repos, not the live fleet. Nothing was measured against the reader's board.</li>
 </ul>
