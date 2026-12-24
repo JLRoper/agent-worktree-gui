@@ -4,18 +4,31 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.125 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.126 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1380 releases from v0.1.0 (2026-10-20) to v3.43.125 (2026-12-23), 3897 commits listed between the tags. The landing's own version bump
+1381 releases from v0.1.0 (2026-10-20) to v3.43.126 (2026-12-23), 3900 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.126 — 2026-12-23 · 3 commits
+
+[`a1ff90d`](https://github.com/JLRoper/agent-worktree-gui/commit/a1ff90d690dab3542aff3990c98f3e5f7df77dcc) · [compare v3.43.125...v3.43.126](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.125...v3.43.126)
+
+### Changed
+
+- refactor(board): the card's deliverable popovers move to public/board/deliver-popovers.js (row 1361) ([`7b4c51f`](https://github.com/JLRoper/agent-worktree-gui/commit/7b4c51fc2cc31774495f12c679f6584185cefe3b))
+
+### Docs & tests
+
+- docs: render the changelog - 1380 releases ([`6554daf`](https://github.com/JLRoper/agent-worktree-gui/commit/6554daf1e4e8f2869797ff06347f2c30460ba63e))
+- docs(report): the deliverable popovers cut, its two hashes, the 15 names and the page proof (row 1361) ([`732b605`](https://github.com/JLRoper/agent-worktree-gui/commit/732b605c2dc64e1ec3b1f5ff18a426c92f7b214b))
 
 ## v3.43.125 — 2026-12-23 · 3 commits
 
