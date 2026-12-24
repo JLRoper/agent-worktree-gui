@@ -35,7 +35,7 @@
 <main>
 <h1>The click arm arms the board: a full board gets its click, an empty board still gets a refusal</h1>
 <p class="sub">The repair is in <code>tools/measure-main-loop.mjs</code>, not in the page. A page that draws rows only under an open project is the reader's page, and it stays that way; the harness now opens a section, waits for the rows to be DRAWN, and presses one. <code>tools/verify-click-arm.mjs</code> boots two sandboxes and asserts both halves.</p>
-<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.161</strong>, commit <code>ba2b4563</code>, measured 2026-12-24 between 18:20 and 19:20 UTC. A later main is a new report, never an edit to this one.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.43.161</strong>, commit <code>ba2b4563</code>, measured 2026-12-24 between 18:20 and 19:30 UTC. A later main is a new report, never an edit to this one.</p>
 
 <h2>1. The failure this row was filed on</h2>
 <p><code>tools/measure-main-loop.mjs --only clicks</code> ran twice at 625 of 625 rows and both attempts ended on the instrument's own precondition, verbatim <code>no real row on the board: []</code> (<code>docs/reports/sandbox-board-seed-3.43.157-2026-12-24.html</code> section 4.4, queue row 1527, PR #1607). The board was full, the DOM was empty, and the instrument exited 0 because it is a probe and not a gate - so the row published no click-to-paint number at all.</p>
@@ -83,23 +83,43 @@
 </table>
 <p>The sentence the row was filed on is the first thing in that error, verbatim. The instrument reads no latency, so a reader cannot mistake an empty board for a 0 ms click, and the appended <code>arm</code> record says what the arm tried instead of leaving the next run to guess.</p>
 
-<h2>6. The 625-row arm: the board was seeded, the click number is still owed, and the cost is measured</h2>
-<p>This is the one case this row did not finish, and it is stated here in its own numbers rather than left out of the page.</p>
-<p>The fixture was built and seeded as the brief asks: 25 throwaway repositories under one scan root, each with its checkout and 24 linked worktrees (625 rows), every commit frozen 20 days back so the tier gate would classify all 25 projects old, and one key in the sandbox's own config (<code>"tierSeed": "recent"</code>) applied by the seed landed at 3.43.160 (<code>lib/tiers.js:332</code> <code>seedRecent</code>, <code>lib/projects.js:671</code> <code>seedBoard</code>). The seed call was the config write at <strong>18:43:36 UTC</strong>.</p>
+<h2>6. The 625-row arm: the real shape, five samples, and the cost of getting there</h2>
+<p>The fixture the brief asked for: 25 throwaway repositories under one scan root, each with its checkout and 24 linked worktrees (<strong>625 rows</strong>), every commit frozen 20 days back so the tier gate classifies all 25 projects old, seeded by the one config key landed at 3.43.160 (<code>lib/tiers.js:332</code> <code>seedRecent</code>, <code>lib/projects.js:671</code> <code>seedBoard</code>). The seed call was the config write at <strong>18:43:36 UTC</strong>.</p>
 <table>
 <tr><th>Moment (UTC)</th><th>Rows on the board</th><th>Rows with a reading</th><th>What was happening</th></tr>
 <tr><td>18:43:36</td><td class="n">0</td><td class="n">0</td><td>sandbox booted, discovery has not mapped the roster</td></tr>
-<tr><td>18:43:56</td><td class="n">175</td><td class="n">0</td><td>mapping: one placeholder row per tree</td></tr>
+<tr><td>18:43:56</td><td class="n">175</td><td class="n">0</td><td>mapping: one row per tree, none read yet</td></tr>
 <tr><td>18:44:16</td><td class="n">425</td><td class="n">0</td><td>mapping</td></tr>
 <tr><td>18:46:17</td><td class="n win">625</td><td class="n">41</td><td>the whole roster mapped, the seeded reads under way</td></tr>
-<tr><td>19:20:01</td><td class="n win">625</td><td class="n">623</td><td>the read still climbing, 1 to 2 rows per 40 s</td></tr>
+<tr><td>19:20:01</td><td class="n">625</td><td class="n">623</td><td>the read near the end, 1 to 2 rows per 40 s</td></tr>
+<tr><td>19:20:21</td><td class="n win">625</td><td class="n win">625</td><td>every row read: 36 minutes 45 seconds after the seed call</td></tr>
+<tr><td>19:28:36</td><td class="n win">625</td><td class="n win">625</td><td>the instrument starts (its own 45 minute deadline), 5 click rounds</td></tr>
 </table>
-<p><strong>So the board was 625 of 625 rows, and 623 of 625 rows READ, when this report was frozen.</strong> The click arm was never pointed at it: the harness call was queued behind the read in the same probe process, and its own deadline (45 minutes from the seed call) fell after this cut. <span class="loss">No click-to-paint sample exists for the 625-row board, and the row's full-board number is still owed.</span> Nothing in this page is a substitute for it: sections 4 and 5 prove the MECHANISM (an unarmed board gets armed, an empty board refuses), not the number.</p>
-<h3>The cost of this arm, which the brief asked me to report rather than hide</h3>
-<p><strong>37 minutes and still going, for 623 of 625 rows.</strong> The seed itself is one call; the reads are the panel's own scan pace on this host (<code>maxConcurrentHeavy 2</code>, the scan queue coalescing repeats), and this tree's own fixture is 25 projects of 25 trees, which is heavier than the 21 minutes the 3.43.157 report measured on its fixture. <strong>21 minutes is not the cost of a repeatable arm here: it is 40 or more</strong>, and that is a real finding about the instrument's repeatability rather than a detail about this run. A repeatable full-board arm needs one of: a warm sandbox whose board is already read (keep the panel's state directory between runs), a lower <code>tierDays</code> so fewer rows are parked, or an accepted 40-minute warm-up per arm. None of those is in this row's lane.</p>
-<p class="muted">The one command a later run needs, once a seeded board reads 625 of 625: <code>node tools/measure-main-loop.mjs --base http://127.0.0.1:7393 --only clicks --click-rounds 5 --viewport 1440x900 --out clicks.json</code>. Section 8 has the rest.</p>
-
-
+<h3>The arm on that board</h3>
+<p>The page had <strong>625 rows in state and 0 rows in the DOM</strong> when the arm ran - the exact failing shape, on the real board this time. The arm opened project <code>proj-25</code> (25 rows, all 25 real), and the rows were drawn in 10 ms. No folder had to be opened: the page boots with every folder open.</p>
+<table>
+<tr><th>Reading</th><th>Value</th></tr>
+<tr><td><code>rowArm.before</code></td><td class="mono">rowsInState 625, drawn 0, real 0, expandedProjects 0</td></tr>
+<tr><td><code>rowArm.how</code> / <code>target</code></td><td class="mono win">opened / proj-25, rows 25, real 25</td></tr>
+<tr><td><code>rowArm.opened</code></td><td class="mono">folder false, project true, section true</td></tr>
+<tr><td><code>rowArm.waitedMs</code></td><td class="n">10</td></tr>
+<tr><td><code>rowArm.after</code></td><td class="mono">drawn 10, real 10, expandedProjects 1</td></tr>
+</table>
+<h3>Every sample, with the board it was taken on</h3>
+<table>
+<tr><th>Round</th><th>Click to paint</th><th>Task</th><th>Layout inside</th><th>Paints</th><th>Rows in state</th><th>Rows drawn</th><th>Live runs</th><th>Scans in flight (before)</th><th>Armed</th></tr>
+<tr><td>1</td><td class="n win">6.8 ms</td><td class="n">6.5 ms</td><td class="n">2.2 ms</td><td class="n">82</td><td class="n">625</td><td class="n">10</td><td class="n">0</td><td class="mono win">0 in flight, 0 queued</td><td class="mono">opened</td></tr>
+<tr><td>2</td><td class="n">8.6 ms</td><td class="n">6.8 ms</td><td class="n">1.9 ms</td><td class="n">16</td><td class="n">625</td><td class="n">10</td><td class="n">0</td><td class="mono">1 in flight, 12 queued</td><td class="mono">already</td></tr>
+<tr><td>3</td><td class="n">14.5 ms</td><td class="n">3.9 ms</td><td class="n">1.2 ms</td><td class="n">10</td><td class="n">625</td><td class="n">10</td><td class="n">0</td><td class="mono">1 in flight, 5 queued</td><td class="mono">already</td></tr>
+<tr><td>4</td><td class="n">4.7 ms</td><td class="n">4.4 ms</td><td class="n">1.2 ms</td><td class="n">90</td><td class="n">625</td><td class="n">10</td><td class="n">0</td><td class="mono">1 in flight, 13 queued</td><td class="mono">already</td></tr>
+<tr><td>5</td><td class="n">9.5 ms</td><td class="n">5.4 ms</td><td class="n">1.7 ms</td><td class="n">10</td><td class="n">625</td><td class="n">10</td><td class="n">0</td><td class="mono">1 in flight, 9 queued</td><td class="mono">already</td></tr>
+</table>
+<p><strong>Sample count 5. Spread 4.7 to 14.5 ms, median 8.6 ms.</strong> The board was 625 of 625 rows read and 625 rows in state at every sample, with <strong>0 live runs</strong> (<code>jobs 0</code>, and the bar's own slot empty) - this board had no agent painting into the loop the click needs.</p>
+<p><strong>Read the scan column before quoting the spread.</strong> Round 1 is the only quiet arm (<code>inFlight 0, size 0</code>) and it is <strong>6.8 ms</strong>. Rounds 2 to 5 each ran while one scan was applying with 5 to 13 more queued, which is the state a real panel is in most of the time: their numbers are 8.6, 14.5, 4.7 and 9.5 ms, and the 14.5 ms round is the one with <code>afterTaskMs 11.3</code> - a scan landing after the click's own task. So the honest pair of readings is <strong>6.8 ms quiet, 4.7 to 14.5 ms with the scheduler active</strong>, and neither is a board-size effect: the drawn rows were 10 in every round.</p>
+<p>The same interaction read <strong>80.2 to 157.0 ms</strong> at 3.41.2 on "one project open, 92 rows" (<code>docs/reports/measure-main-loop-3.41.2.html</code> section 5) and 9.7 ms cold / 11.0 ms warm on the 3.43.156 re-measure. This arm is not a new claim about the panel: it is the instrument proving it can stand on the real board shape and produce that number with its board beside it.</p>
+<h3>The cost, which the brief asked me to report rather than hide</h3>
+<p><strong>36 minutes 45 seconds from the seed call to 625 of 625 rows read</strong>, then 62.4 s for the five click rounds. The seed is one call; the reads are the panel's own scan pace on this host (<code>maxConcurrentHeavy 2</code>, the scan queue coalescing repeats). That is well past the 21 minutes the 3.43.157 report measured on its own fixture, and it means <strong>21 minutes is not the price of a repeatable arm here: 37 or more is.</strong> A repeatable full-board arm needs one of: a warm sandbox whose board is already read (keep the panel's state directory between runs), a lower <code>tierDays</code> so fewer rows are parked, or an accepted 37 minute warm-up per arm. None of those is in this row's lane.</p>
+<p class="muted">This section was rewritten at 19:31 UTC: the first cut of this page was committed at 19:20, four minutes before the read finished and eight minutes before the instrument ran, and it said the number was owed. The landing commit <code>ee56ef4b</code> carries that text; the numbers above are the run's own JSON.</p>
 
 <h2>7. What this does not claim</h2>
 <ul>
@@ -120,7 +140,7 @@ node tools/measure-main-loop.mjs --base http://127.0.0.1:7393 --only clicks --cl
 # the same on a board with nothing on it: no section, no row, no sample, the refusal in phases.errors</pre>
 <p class="muted">The 625-row sandbox of section 6 is not committed: it is 25 throwaway repositories with 24 linked worktrees each, built under the run's scratch folder and booted with <code>tools/panel-testkit.mjs</code> plus one config key (<code>"tierSeed": "recent"</code>, <code>docs/reports/sandbox-board-seed-3.43.157-2026-12-24.html</code>).</p>
 
-<footer>Measured on agent-worktree-gui 3.43.161 at commit <code>ba2b4563</code>, 2026-12-24. Files changed: <code>tools/measure-main-loop.mjs</code>, <code>tools/verify-click-arm.mjs</code>, this report. Gates: <code>npm run test:changed</code> (1 file, 8 tests, 8 pass, exit 0), <code>npm run verify:row-chips</code> (178 checks, 0 failed), <code>node tools/verify-click-arm.mjs</code> (17 checks, 0 failed).</footer>
+<footer>Measured on agent-worktree-gui 3.43.161 at commit <code>ba2b4563</code>, 2026-12-24. Files changed: <code>tools/measure-main-loop.mjs</code>, <code>tools/verify-click-arm.mjs</code>, this report. Gates: <code>npm run test:changed</code> (1 file, 8 tests, 8 pass, exit 0), <code>npm run verify:row-chips</code> (178 checks, 0 failed), <code>node tools/verify-click-arm.mjs</code> (17 checks, 0 failed). The 625-row arm is <code>measure-main-loop --only clicks --click-rounds 5 --viewport 1440x900</code> at 19:28:36 UTC on the seed's own board.</footer>
 </main>
 </body>
 </html>
