@@ -355,8 +355,9 @@
    the shape the reader chose in three rounds of cards). It replaces the one-dot-per-wave route mark: the dots
    said which wave was where, and nothing about how much work sat in each. The five rules, drawn here and
    measured by tools/verify-wave-ledger.mjs:
-     1. BAR LENGTH IS ABSOLUTE against the busiest wave, with a 60 percent floor - the width is inline, from
-        public/core/initiative-fold.js `waveLedger`.
+     1. EVERY BAR IS THE FULL 58px SLOT, whatever its wave's size - the width is inline, from
+        public/core/initiative-fold.js `waveLedger`, and the segments share it in proportion to that wave's own
+        cards, so the column is one length and the counts still read inside each row.
      2. ROW HEIGHT IS min(8, max(1.5, 64 / waves)) - `--ledger-row`, also from the fold, so a three-wave card
         draws 8px bars and a thirty-wave one draws 2.1px bars.
      3. ROWS SIT FLUSH, with a 1px dark line inside each row's top edge as the separator. There is no gap, so

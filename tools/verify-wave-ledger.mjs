@@ -8,7 +8,10 @@
 // public/assistant.js, styled in public/initiatives.css). Its five rules each have a wrong answer that still
 // looks right in a screenshot, so each one is read off the rendered page:
 //
-//   1. WIDTH IS 58PX AT EVERY COUNT, and the block's own box is measured, not its stylesheet.
+//   1. EVERY BAR IS 58PX AT EVERY WAVE SIZE (row 1509). The block's own box is measured, and every bar inside it
+//      is measured too: a ten-card wave, a single-card wave and an empty one all draw the same length, and the
+//      drawn run is read back out of the screenshot so it is the picture and not only the rect. The counts live
+//      inside the bar, in segments that share the 58px in proportion to that wave's own cards.
 //   2. HEIGHT TRACKS THE COUNT AND NEVER GROWS PAST 64PX: a three-wave card draws 8px bars in a 24px block, nine
 //      waves 7.11px bars in 64px, thirteen 4.92px, thirty 2.13px - each row height measured, and the block's
 //      height compared across the counts. The last assertion is the row's: thirteen and thirty waves are the SAME
@@ -72,6 +75,13 @@ const LIVE = [
   [0, 0, 3, 0], [0, 0, 1, 1], [0, 0, 2, 0],
 ];
 const SHORT = [[4, 0, 0, 0], [2, 1, 0, 0], [0, 0, 1, 1]];
+// THE TWO WAVE SIZES the reader's screenshot set against each other (row 1509): one initiative whose first wave
+// holds TEN cards, and one whose only wave holds a single card. Under the old rule the ten-card wave drew 58px
+// and that same initiative's one-card wave drew 35px, while this single-card card drew 58 - three lengths down
+// one column. Both are now 58, and the ten-card bar's split (6 done, 3 queued, 1 parked) is where its count is
+// still read.
+const TEN_AND_ONE = [[6, 0, 3, 1], [1, 0, 0, 0]];
+const ONE = [[1, 0, 0, 0]];
 // The synthetic thirty: three cards a wave, the fourth from the end running, the last parked beside two queued.
 function synth(count) {
   return Array.from({ length: count }, (_, at) => {
@@ -84,8 +94,12 @@ const INITIATIVES = [
   { id: "init_ledger3", title: "Three waves: a short initiative, drawn with taller bars", waves: SHORT },
   { id: "init_ledger13", title: "Panel responsiveness: make a click feel instant", waves: LIVE },
   { id: "init_ledger30", title: "Thirty waves: a synthetic initiative, the compression case", waves: synth(30) },
+  { id: "init_ledger10", title: "Ten cards in one wave, one card in the next: the sizes the column used to stagger", waves: TEN_AND_ONE },
+  { id: "init_ledger1", title: "One wave, one card: the stub the old rule drew full length", waves: ONE },
 ];
-const COUNT = { init_ledger3: 3, init_ledger13: 13, init_ledger30: 30 };
+const COUNT = { init_ledger3: 3, init_ledger13: 13, init_ledger30: 30, init_ledger10: 2, init_ledger1: 1 };
+// The two cards the different-totals proof measures: the ten-card wave and the single-card one.
+const SIZES = ["init_ledger10", "init_ledger1"];
 
 // Four states, expanded from a [done, running, queued, parked] count into the members a wave folds.
 function members(counts, id) {
@@ -283,6 +297,7 @@ const readLedger = (id) => {
     const cs = getComputedStyle(bar);
     return {
       at: at + 1,
+      x: r2(br.left - gr.left),
       y: r2(br.top - gr.top),
       width: r2(br.width),
       height: r2(br.height),
@@ -300,7 +315,7 @@ const readLedger = (id) => {
     open: !card.classList.contains("is-titlecard"),
     card: { left: r2(cr.left), top: r2(cr.top), width: r2(cr.width), height: r2(cr.height) },
     head: { width: r2(hr.width), height: r2(hr.height) },
-    glyph: { left: r2(gr.left), top: r2(gr.top), width: r2(gr.width), height: r2(gr.height), gutter: r2(gr.left - cr.left) },
+    glyph: { left: r2(gr.left), top: r2(gr.top), width: r2(gr.width), height: r2(gr.height), gutter: r2(gr.left - cr.left), gapTop: r2(gr.top - cr.top), minH: r2(parseFloat(getComputedStyle(glyph).minHeight) || 0) },
     title: { x: r2(tr.left - cr.left), top: r2(tr.top - cr.top) },
     bars,
   };
@@ -396,6 +411,9 @@ async function main() {
 
         // The exact selector, named in the run and in the report: the block is the head button's own child.
         run.selector = "#as-initiatives .init-card .init-head .init-head-btn > .init-glyph";
+        // The module's own width constant, read from the page rather than typed here, so "equal to
+        // LEDGER_WIDTH" is a comparison with the number the fold actually carries.
+        run.ledgerWidth = await page.evaluate(() => window.wtInitiativeFold.LEDGER_WIDTH);
         run.scopedSelector = await page.evaluate(() => {
           const card = document.querySelector("#as-initiatives [data-init-card]");
           const glyph = document.querySelector("#as-initiatives .init-card .init-head .init-head-btn > .init-glyph");
@@ -420,23 +438,34 @@ async function main() {
           ok(`${id}: the row height tracks the count`, Math.abs(rowH - expectRow) <= 0.05, `${rowH}px against min(8, max(1.5, 64/${n})) = ${Math.round(expectRow * 100) / 100}px`);
           ok(`${id}: every row is the same height`, new Set(rows.map((r) => r.height)).size === 1, rows.map((r) => r.height).join(", "));
           const total = rows.reduce((s, r) => s + r.height, 0);
-          ok(`${id}: the block is its rows and nothing else`, Math.abs(m.glyph.height - total) <= 0.6, `${m.glyph.height}px block, ${Math.round(total * 100) / 100}px of rows`);
+          // A one-wave card's rows are shorter than one title line box, and the glyph's min-height is that box
+          // (public/initiatives.css: a card with no waves keeps the height it always had). So the block is its
+          // rows OR that minimum, whichever is taller - never a gap term, which is what this check exists for.
+          const wantBlock = Math.max(total, m.glyph.minH);
+          ok(`${id}: the block is its rows and nothing else`, Math.abs(m.glyph.height - wantBlock) <= 0.6, `${m.glyph.height}px block, ${Math.round(total * 100) / 100}px of rows, ${m.glyph.minH}px one-line minimum`);
           ok(`${id}: the block never grows past 64px`, m.glyph.height <= 64.5, `${m.glyph.height}px`);
           ok(`${id}: the rows sit flush`, rows.slice(1).every((r) => Math.abs(r.gapAbove) <= 0.2), rows.slice(1).map((r) => r.gapAbove).join(", "));
           ok(`${id}: the separator is a 1px inset line on each row's top edge`, rows.every((r) => /inset/.test(r.shadow) && /(^|\s)1px/.test(r.shadow)), rows[0].shadow);
-          ok(`${id}: every bar keeps the 60 percent floor`, rows.every((r) => r.width >= 34.5 && r.width <= 58.5), rows.map((r) => r.width).join(", "));
-          const busiest = Math.max(...rows.map((r) => r.width));
-          ok(`${id}: the busiest wave fills all 58px`, Math.abs(busiest - 58) <= 0.5, `${busiest}px`);
+          // THE LENGTH RULE (row 1509): the bar is the wave's whole slot, at every card count. This assertion
+          // replaces the one that read "every bar keeps the 60 percent floor" and "the busiest wave fills all
+          // 58px" - those asserted the proportional length the reader asked to change, and with every bar at
+          // 58 both of them would pass without measuring anything a reader can see.
+          const widths = rows.map((r) => r.width);
+          ok(`${id}: every bar is the full 58px, whatever its wave's size`, rows.every((r) => Math.abs(r.width - 58) <= 0.5), widths.join(", "));
+          const spread = Math.max(...widths) - Math.min(...widths);
+          ok(`${id}: no bar is longer or shorter than its neighbours`, spread <= 0.5, `${Math.round(spread * 100) / 100}px between the widest and the narrowest`);
           const parked = rows.flatMap((r) => r.segs.filter((s) => /is-parked/.test(s.cls)).map((s) => ({ ...s, row: r.height })));
-          ok(`${id}: a parked segment is drawn`, parked.length > 0, `${parked.length} parked segment(s)`);
+          const wantsParked = init.waves.some((c) => c[3] > 0);
+          ok(`${id}: a parked segment is drawn wherever the fixture has a parked card`, parked.length > 0 || !wantsParked, `${parked.length} parked segment(s), ${wantsParked ? "a parked card in the fixture" : "none in this fixture"}`);
           for (const p of parked) {
             ok(`${id}: the parked segment is HALF its row (${p.row}px row)`, Math.abs(p.height - p.row / 2) <= 0.35, `${p.height}px of ${p.row}px`);
             ok(`${id}: and it sits on the row's lower half`, Math.abs(p.top - p.row / 2) <= 0.35, `top ${p.top}px of ${p.row}px`);
           }
           const running = rows.flatMap((r) => r.segs.filter((s) => /is-running/.test(s.cls)));
-          ok(`${id}: a running segment carries a 1px inset outline`, running.length > 0 && running.every((s) => /inset/.test(s.shadow) && /(^|\s)1px/.test(s.shadow)), running[0]?.shadow || "none");
-          // A short read of the bar lengths: the first wave's width, so the report can quote a real number.
-          note(`${id}: ${n} waves, row ${rowH}px, block ${m.glyph.width}x${m.glyph.height}px, busy ${busiest}px, parked ${parked.map((p) => `${p.height}/${p.row}`).join(" ") || "none"}`);
+          const wantsRunning = init.waves.some((c) => c[1] > 0);
+          ok(`${id}: a running segment carries a 1px inset outline`, (running.length > 0 || !wantsRunning) && running.every((s) => /inset/.test(s.shadow) && /(^|\s)1px/.test(s.shadow)), running[0]?.shadow || `${running.length} running segment(s)`);
+          // A short read of the bar lengths, so the report can quote a real number.
+          note(`${id}: ${n} waves, row ${rowH}px, block ${m.glyph.width}x${m.glyph.height}px, bars ${widths.join("/")}px, parked ${parked.map((p) => `${p.height}/${p.row}`).join(" ") || "none"}`);
         }
 
         // THE ONE ASSERTION THIS ROW EXISTS FOR: the block's height does not grow with the number of waves.
@@ -551,6 +580,71 @@ async function main() {
             ok(`${id}: the running segment's top edge is painted lighter than its fill`, lighter, `a ${thickness} device px lighter run at the bar's top, fill ${fill}`);
           }
         }
+
+        // ---- THE COLUMN IS ONE LENGTH, READ OUT OF THE PIXELS (row 1509) -------------------------------------
+        // Two initiatives of different wave sizes: init_ledger10 holds a TEN-card wave and a ONE-card wave,
+        // init_ledger1 a single card in its only wave. The old rule drew 58, 35 and 58 on this fixture; every
+        // bar now reads the module's LEDGER_WIDTH, and the ten-card bar's segments still split that length in
+        // its own proportions. The drawn run is counted in the card's own screenshot, at the scale that card
+        // was shot at, so this is the picture the reader gets and not only a layout rect.
+        const cardScale = (id) => {
+          const file = path.join(SHOTS, `ledger-${COUNT[id]}-waves-card.png`);
+          const raster = decodePng(readFileSync(file));
+          return { raster, scale: raster.width / run.cards[id].card.width };
+        };
+        const totalOf = (counts) => counts.reduce((s, n) => s + n, 0);
+        run.sizes = { ledgerWidth: run.ledgerWidth, bars: [], proportions: [] };
+        for (const id of SIZES) {
+          const m = run.cards[id];
+          const { raster, scale } = cardScale(id);
+          const right = Math.round((m.glyph.gutter + m.glyph.width) * scale);
+          m.bars.forEach((bar) => {
+            // Three quarters down the row: clear of the 1px separator at the top of the row and inside the
+            // half-height parked segment when the last segment is a parked one.
+            const y = Math.round((m.glyph.gapTop + bar.y + bar.height * 0.75) * scale);
+            const left = Math.round((m.glyph.gutter + bar.x) * scale);
+            const bg = pixel(raster, Math.max(0, left - Math.round(3 * scale)), y) || [0, 0, 0];
+            let runPx = 0;
+            for (let x = left; x < right; x += 1) {
+              const px = pixel(raster, x, y);
+              if (!px) break;
+              if (Math.abs(px[0] - bg[0]) + Math.abs(px[1] - bg[1]) + Math.abs(px[2] - bg[2]) <= 24) break;
+              runPx += 1;
+            }
+            const drawn = Math.round((runPx / scale) * 100) / 100;
+            const total = totalOf(INITIATIVES.find((i) => i.id === id).waves[bar.at - 1]);
+            run.sizes.bars.push({ id, wave: bar.at, total, drawn, rect: bar.width, runPx, scale });
+            ok(`${id} wave ${bar.at} (${total} cards): the drawn bar is LEDGER_WIDTH`, Math.abs(drawn - run.ledgerWidth) <= 1, `${drawn}px drawn, ${bar.width}px rect, ${run.ledgerWidth}px is LEDGER_WIDTH, ${runPx} device px at dpr ${scale}`);
+          });
+        }
+        const drawnAll = run.sizes.bars.map((b) => b.drawn);
+        ok("a ten-card wave, a one-card wave in the same ledger and a single-card card all draw ONE length",
+          drawnAll.length === 3 && Math.max(...drawnAll) - Math.min(...drawnAll) <= 1,
+          drawnAll.map((d, at) => `${run.sizes.bars[at].id} w${run.sizes.bars[at].wave} ${run.sizes.bars[at].total} cards ${d}px`).join(", "));
+        ok("every bar's rect and its drawn run agree",
+          run.sizes.bars.every((b) => Math.abs(b.drawn - b.rect) <= 1),
+          run.sizes.bars.map((b) => `${b.rect}/${b.drawn}`).join(", "));
+
+        // THE PROPORTIONS INSIDE THE BAR: the ten-card wave's 58px is split 6 / 3 / 1 of its own cards, and the
+        // one-card wave's 58px is its one card's whole segment. Same bar, different totals, different splits.
+        const tenBar = run.cards.init_ledger10.bars[0];
+        const oneBar = run.cards.init_ledger1.bars[0];
+        const tenTotal = totalOf(TEN_AND_ONE[0]);
+        run.sizes.proportions = [tenBar, oneBar].map((bar, at) => ({ id: at === 0 ? "init_ledger10" : "init_ledger1", bar: bar.width, segs: bar.segs.map((s) => ({ cls: s.cls, width: s.width })) }));
+        // The ten-card bar's segments, in the order the fold draws them (done, running, queued, parked), against
+        // the fixture's own counts. A queued pixel is translucent, so this half is the layout box, not the pixel.
+        TEN_AND_ONE[0].forEach((count, channel) => {
+          if (!count) return;
+          const cls = ["is-done", "is-running", "is-queued", "is-parked"][channel];
+          const seg = tenBar.segs.find((s) => s.cls.includes(cls));
+          const want = Math.round((tenBar.width * (count / tenTotal)) * 100) / 100;
+          ok(`the ten-card wave's ${cls.slice(3)} segment is its own share of the bar`, Boolean(seg) && Math.abs(seg.width - want) <= 0.75, `${seg ? seg.width : "none"}px against ${want}px, ${count} of ${tenTotal} cards in ${tenBar.width}px`);
+        });
+        ok("the ten-card bar's segments fill it exactly", Math.abs(tenBar.segs.reduce((s, x) => s + x.width, 0) - tenBar.width) <= 0.6, `${Math.round(tenBar.segs.reduce((s, x) => s + x.width, 0) * 100) / 100}px of ${tenBar.width}px in ${tenBar.segs.length} segments`);
+        ok("the single-card wave draws one segment across the whole bar", oneBar.segs.length === 1 && Math.abs(oneBar.segs[0].width - oneBar.width) <= 0.6, `${oneBar.segs.length} segment(s), ${oneBar.segs[0] ? oneBar.segs[0].width : "none"}px of ${oneBar.width}px`);
+        ok("the two bars are the same length with different segment widths", Math.abs(tenBar.width - oneBar.width) <= 0.5 && Math.abs(tenBar.segs[0].width - oneBar.segs[0].width) > 1, `${tenBar.width}px vs ${oneBar.width}px, first segment ${tenBar.segs[0].width}px vs ${oneBar.segs[0].width}px`);
+        note(`row 1509: LEDGER_WIDTH ${run.ledgerWidth}px; drawn ${run.sizes.bars.map((b) => `${b.id} w${b.wave}(${b.total} cards)=${b.drawn}px`).join(", ")} at dpr ${cardScale("init_ledger10").scale}`);
+        note(`row 1509: ten-card bar ${tenBar.width}px split ${tenBar.segs.map((s) => `${s.cls.slice(3)} ${s.width}px`).join(", ")}; one-card bar ${oneBar.width}px split ${oneBar.segs.map((s) => `${s.cls.slice(3)} ${s.width}px`).join(", ")}`);
 
         const errors = [...pageErrors, ...consoleErrors];
         browserErrors = errors;

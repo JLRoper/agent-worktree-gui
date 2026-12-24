@@ -6,8 +6,10 @@
 // wave's own cards by state - and every one of its five rules has a wrong answer that still looks right on a
 // screenshot:
 //
-//   1. BAR LENGTH IS ABSOLUTE against the busiest wave with a 60 percent floor. Pure absolute is ragged at
-//      58px; a floor with no ceiling would let a quiet wave use the whole width.
+//   1. EVERY BAR IS THE FULL 58PX, whatever its wave's size. A length proportional to the wave's card count
+//      drew a ten-card wave long and a single-card wave as a stub, so the left column read as a ragged
+//      staircase; the count lives INSIDE the bar, in segments that share the 58px in proportion to that wave's
+//      own cards.
 //   2. ROW HEIGHT IS min(8, max(1.5, 64 / waves)). A cap without a floor collapses a thirty-wave ledger into
 //      lines nobody can count; a floor without a cap is how the block grew with the count.
 //   3. THE ROWS ARE FLUSH, with a 1px dark line inside each row's top edge. A gap would be a second term in
@@ -29,7 +31,7 @@ import { readStyleSheets } from "./style-sheets.js";
 
 await import("../public/core/initiative-fold.js");
 const fold = globalThis.wtInitiativeFold;
-const { waveLedger, ledgerRow, ledgerBarWidth, LEDGER_WIDTH, LEDGER_MAX } = fold;
+const { waveLedger, ledgerRow, LEDGER_WIDTH, LEDGER_MAX } = fold;
 
 const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
 const style = readStyleSheets();
@@ -102,18 +104,43 @@ test("the block's height never grows past 64px, and 13 and 30 waves both read 64
   for (const n of [3, 9, 13, 30, 50]) assert.equal(at(n).width, LEDGER_WIDTH);
 });
 
-test("bar length is absolute against the busiest wave, with a 60 percent floor", () => {
-  assert.equal(ledgerBarWidth(4, 4), 58, "the busiest wave fills the box");
-  assert.equal(ledgerBarWidth(3, 4), 44, "a three-quarters wave draws three-quarters of the box");
-  assert.equal(ledgerBarWidth(2, 4), 35, "half of the busiest is below the floor, so it draws the floor rather than 29px");
-  assert.equal(ledgerBarWidth(1, 6), 35, "a quiet wave is held at 60 percent of 58px, never a tick");
-  assert.equal(ledgerBarWidth(0, 6), 35, "a wave with no cards still draws its row at the floor");
+test("every bar is the full 58px, whatever its wave's size", () => {
+  // The rule this test used to assert was the opposite: a bar's length was `ledgerBarWidth(total, busiest)`,
+  // proportional to that wave's card count against the busiest wave with a 60 percent floor. The reader asked
+  // for one length down the column (row 1509), so the same fixture now reads 58 for all three waves - the
+  // ten-card one, the single-card one and the empty one - and the count lives in the segments instead.
+  const ten = wave("w1", 1, [
+    "done", "done", "done", "done", "done", "done", "queued", "queued", "queued", "parked",
+  ]);
   const ledger = waveLedger({
     id: "init_a",
-    waves: [wave("w1", 1, ["done", "done", "done", "done"]), wave("w2", 2, ["done"]), wave("w3", 3, [])],
+    waves: [ten, wave("w2", 2, ["done"]), wave("w3", 3, [])],
   });
-  assert.deepEqual(ledger.bars.map((b) => b.width), [58, 35, 35], "the floor and the absolute scale, in one ledger");
-  assert.deepEqual(ledger.bars.map((b) => b.total), [4, 1, 0]);
+  assert.deepEqual(ledger.bars.map((b) => b.total), [10, 1, 0], "the counts themselves are unchanged");
+  assert.deepEqual(
+    ledger.bars.map((b) => b.width),
+    [LEDGER_WIDTH, LEDGER_WIDTH, LEDGER_WIDTH],
+    "a ten-card wave, a single-card wave and an empty one draw the SAME length; a proportional bar drew 58, 35 and 35",
+  );
+  assert.equal(ledger.width, LEDGER_WIDTH, "and the block's own width is the same constant");
+  // What the bar still says: its segments are that wave's own counts, and they share the full width in
+  // proportion to them - 6 of 10, 3 of 10, 1 of 10 here, and the whole bar for the single-card wave.
+  assert.deepEqual(
+    ledger.bars[0].segs,
+    [
+      { key: "done", n: 6, cls: "is-done" },
+      { key: "queued", n: 3, cls: "is-queued" },
+      { key: "parked", n: 1, cls: "is-parked" },
+    ],
+    "the ten-card wave's own split, which is what the bar's internal proportions are drawn from",
+  );
+  assert.equal(ledger.bars[0].segs.reduce((sum, s) => sum + s.n, 0), ledger.bars[0].total, "the segments fill the bar exactly: no leftover track, no overflow");
+  assert.equal(
+    ledger.bars[1].segs.reduce((sum, s) => sum + s.n, 0),
+    ledger.bars[1].total,
+    "and a single-card wave's one segment is its whole 58px",
+  );
+  assert.deepEqual(ledger.bars[1].segs, [{ key: "done", n: 1, cls: "is-done" }], "one card, one segment, the full length");
 });
 
 test("a wave's bar is split in its own cards' states, in one fixed order", () => {

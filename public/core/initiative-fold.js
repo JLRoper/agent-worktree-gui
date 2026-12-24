@@ -352,9 +352,11 @@
   // folder). One horizontal bar per wave, wave one on top, each bar split in proportion to that wave's OWN
   // cards by state - done, running, not started, parked. The five rules, and what each one protects:
   //
-  //   1. BAR LENGTH IS ABSOLUTE against the busiest wave on the initiative, with a 60 percent floor
-  //      (`LEDGER_FLOOR`). Pure absolute makes the column ragged at 58px and the raggedness reads as noise;
-  //      the floor holds every row wide enough to scan while a busy wave still outruns a quiet one.
+  //   1. EVERY BAR IS THE FULL LEDGER_WIDTH (58px), whatever that wave's card count. The bar's length is the
+  //      column's own measure, not a second reading of the count: a proportional length drew a ten-card wave
+  //      long and a one-card wave as a stub, so the column read as a ragged staircase. The counts are still in
+  //      the bar - its segments share the 58px in proportion to that wave's OWN cards (the stylesheet's
+  //      `flex: <count>`), which is where a reader compares waves anyway.
   //   2. ROW HEIGHT IS min(8, max(1.5, 64 / waves)) (`ledgerRow`): taller bars while the initiative is short,
   //      and the block never grows past `LEDGER_MAX` however many waves are added.
   //   3. ROWS SIT FLUSH with a 1px dark line inside each row's top edge (the stylesheet's inset shadow). That
@@ -373,7 +375,6 @@
   const LEDGER_MAX = 64;
   const LEDGER_ROW_MAX = 8;
   const LEDGER_ROW_MIN = 1.5;
-  const LEDGER_FLOOR = 0.6;
   const LEDGER_STATES = ["done", "running", "queued", "parked"];
   const ledgerCounts = new WeakMap();
 
@@ -381,12 +382,6 @@
   function ledgerRow(waves) {
     const n = Math.max(1, Number(waves) || 0);
     return Math.min(LEDGER_ROW_MAX, Math.max(LEDGER_ROW_MIN, LEDGER_MAX / n));
-  }
-
-  /** One bar's width: absolute against the busiest wave, never below 60 percent of the 58px box. */
-  function ledgerBarWidth(total, busiest) {
-    const share = Math.max(0, Number(total) || 0) / Math.max(1, Number(busiest) || 0);
-    return Math.round(LEDGER_WIDTH * Math.max(LEDGER_FLOOR, share));
   }
 
   // A wave's own cards in the four channels the ledger draws. A NAMED ABANDONMENT IS CLOSED WORK - the lane
@@ -419,14 +414,13 @@
     if (!bars && waves.length) {
       const counted = waves.map((wave) => ({ wave, counts: ledgerCount(wave) }));
       const totalOf = (c) => LEDGER_STATES.reduce((sum, k) => sum + c[k], 0);
-      const busiest = counted.reduce((max, c) => Math.max(max, totalOf(c.counts)), 0);
       bars = counted.map(({ wave, counts }) => {
         const total = totalOf(counts);
         return {
           id: String((wave && wave.id) || ""),
           position: Number(wave && wave.position) > 0 ? Number(wave.position) : null,
           total,
-          width: ledgerBarWidth(total, busiest),
+          width: LEDGER_WIDTH,
           segs: LEDGER_STATES.filter((k) => counts[k] > 0).map((k) => ({ key: k, n: counts[k], cls: `is-${k}` })),
         };
       });
@@ -533,7 +527,7 @@
     DOTS, PREVIEW_LINES, KINDS, COUNT_CHIPS, TASK_STATE_INFO, TASK_CARD_BUCKET, TASK_CARD_FIRST, TASK_CARD_MORE,
     TAG_CHIP_FIRST,
     press, cut, countChips, historyLine, taskChip, taskFoldKey, taskCardOrder, taskCardWindow, routeGlyph,
-    waveLedger, ledgerRow, ledgerBarWidth, LEDGER_WIDTH, LEDGER_MAX, LEDGER_ROW_MAX, LEDGER_ROW_MIN, LEDGER_FLOOR,
+    waveLedger, ledgerRow, LEDGER_WIDTH, LEDGER_MAX, LEDGER_ROW_MAX, LEDGER_ROW_MIN,
     tagChips, tagFilterMatch, tagFilterParse, tagFilterQuery, tagFilterFromUrl,
   };
 })(globalThis);

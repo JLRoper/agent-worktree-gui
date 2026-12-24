@@ -5080,8 +5080,9 @@
     // THE ROUTE MARK AND THE STATUS WORD (round A direction B at rest, round B 4.1 for the words). Both come from
     // `wtInitiativeFold.routeGlyph`, which reads only the payload: the status names the current station. The mark
     // itself is the LEDGER now (row 1386): one horizontal bar per wave, wave one on top, each bar split in
-    // proportion to that wave's own cards by state. `wtInitiativeFold.waveLedger` owns the five rules (58px wide,
-    // min(8, max(1.5, 64 / waves)) tall rows, the 60 percent floor, parked at half height, running outlined) and
+    // proportion to that wave's own cards by state. `wtInitiativeFold.waveLedger` owns the five rules (every bar
+    // the full 58px whatever its wave's size, min(8, max(1.5, 64 / waves)) tall rows, the segments sharing the bar
+    // in proportion to that wave's cards, parked at half height, running outlined) and
     // the counts, which come from the members the expanded card's wave lane is already folded from. The glyph is
     // aria-hidden: the status word says the same fact in words, so the tab never carries a state in colour alone.
     const route = wtInitiativeFold.routeGlyph(init, initDoc?.waveStatus || null);
