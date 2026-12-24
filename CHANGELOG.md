@@ -4,18 +4,30 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.163 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.164 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1418 releases from v0.1.0 (2026-10-20) to v3.43.163 (2026-12-24), 3990 commits listed between the tags. The landing's own version bump
+1419 releases from v0.1.0 (2026-10-20) to v3.43.164 (2026-12-24), 3992 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.164 — 2026-12-24 · 2 commits
+
+[`f1bf6f1`](https://github.com/JLRoper/agent-worktree-gui/commit/f1bf6f101ebb9f8b9a2f8fbce7539ce5e6c39c72) · [compare v3.43.163...v3.43.164](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.163...v3.43.164)
+
+### Fixed
+
+- fix(scan): the pass consults the row's claim before it reads, so one row is not read twice in one second (KEY-741984) ([`5cc910f`](https://github.com/JLRoper/agent-worktree-gui/commit/5cc910f0335d080ebe5d2d02e4055d703ecbc835))
+
+### Docs & tests
+
+- docs: render the changelog - 1418 releases ([`130485d`](https://github.com/JLRoper/agent-worktree-gui/commit/130485dbd379a3059c1e4b6cba0b3e6e222f75cd))
 
 ## v3.43.163 — 2026-12-24 · 2 commits
 
