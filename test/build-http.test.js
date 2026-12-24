@@ -212,6 +212,7 @@ test("GET /api/build names the restart build and the releases between the tab's 
   assert.ok(!versions.includes("1.76.27") && !versions.includes("1.76.26"), "the running release and everything below it are not");
   const newest = answer.releases.find((r) => r.version === "1.77.0");
   assert.equal(newest.note, "feat: keep another project's docs commit out of the changelog (e4aa989)", "the release's top non-docs bullet, markdown reduced to what a reader says");
+  assert.equal(newest.docs, false, "a release with a product bullet is not flagged docs-only");
   assert.ok(answer.changelog && answer.changelog.state === "ok" && Date.parse(answer.changelog.mtime) > 0, "the answer says which revision of the changelog it came from");
 
   // The URL asks about the version read straight before it, so the pair's own `asked` is the tab's release and the
@@ -219,10 +220,14 @@ test("GET /api/build names the restart build and the releases between the tab's 
   const current = await pinnedBuild((at) => `/api/build?since=${at}`);
   assert.deepEqual(current.answer.releases, [], "a tab on the disk release has nothing between it and the disk");
 
+  // THE PAYLOAD'S DOCS FLAG (queue row 1500). The parse drops docs bullets, so `note` alone cannot tell the
+  // page a release carried documentation from a release the changelog has no section for yet. This route is
+  // where the page reads that difference, so it is asserted here and not only in the parser's own test.
   const docsOnly = await (await fetch(`${panel.base}/api/build?since=1.73.4`)).json();
   const hit = docsOnly.releases.find((r) => r.version === "1.73.5");
   assert.ok(hit, "a docs-only release in the range is still listed");
-  assert.equal(hit.note, null, "with no line - the chip is the one that says \"no changelog line found\"");
+  assert.equal(hit.note, null, "with no product line - the parse never hands out a docs bullet as the release's line");
+  assert.equal(hit.docs, true, "and flagged, which is what lets the chip say \"docs only\" instead of implying the changelog is missing");
 });
 
 // THE BOOT PASS AND THE FETCH BOOK ARE ON /api/build (queue row 1246). The boot timing line existed only in stdout, so

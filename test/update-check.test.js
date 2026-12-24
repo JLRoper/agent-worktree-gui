@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 await import("../public/core/update-check.js");
-const { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE, chipControls, forceConfirm, FORCE_LABEL, HELD_TAG, buildName, chipSentence, pinPlan } = globalThis.wtUpdateCheck;
+const { MODES, DEFAULT_MODE, normaliseMode, reloadDecision, buildRows, NO_LINE, DOCS_ONLY, chipControls, forceConfirm, FORCE_LABEL, HELD_TAG, buildName, chipSentence, pinPlan } = globalThis.wtUpdateCheck;
 
 test("the setting is off / prompt / auto, and prompt is the default", () => {
   assert.deepEqual(MODES, ["off", "prompt", "auto"]);
@@ -119,9 +119,9 @@ test("every release between the two builds gets its line, and one with no line s
       restart: { semver: "1.76.25", version: "aaaa1111bbbb" },
       since: "1.76.22",
       releases: [
-        { version: "1.76.25", note: "feat: the expanded chip (aaa1111)" },
-        { version: "1.76.24", note: null },
-        { version: "1.76.23", note: "fix: a real fix (fff6666)" },
+        { version: "1.76.25", note: "feat: the expanded chip (aaa1111)", docs: false },
+        { version: "1.76.24", note: null, docs: false },
+        { version: "1.76.23", note: "fix: a real fix (fff6666)", docs: false },
       ],
     },
     loadedSemver: "1.76.22",
@@ -132,8 +132,58 @@ test("every release between the two builds gets its line, and one with no line s
     { version: "1.76.24", line: NO_LINE },
     { version: "1.76.23", line: "fix: a real fix (fff6666)" },
   ]);
-  assert.equal(NO_LINE, "no changelog line found", "the sentence a release with no non-docs bullet gets");
+  assert.equal(NO_LINE, "no changelog line found", "the sentence a release the changelog has no section for yet gets");
   assert.equal(rows.note, "", "rows are their own answer; the note is only for none");
+});
+
+// THE CAST THE ROW ASKED FOR: three builds, one docs-only release, one carrying a product line, and the
+// current build. The fixture is this repo's own history, which is where the reader met the defect: 3.43.127
+// carried one commit (the changelog render), 3.43.129 carried a refactor, and 3.43.130 - the build on disk,
+// the one a reload would put into service - carried the render and a report note. Every sentence below is
+// asserted, because the sentence IS the fix: the chip used to say "no changelog line found" for all three of
+// the docs-only ones, which reads as a broken changelog rather than as a release that carried documentation.
+test("a docs-only release says 'docs only', a product release says its bullet, and the current build is named", () => {
+  const served = {
+    version: "db29442f11aa",
+    semver: "3.43.130",
+    restart: { semver: "3.43.130", version: "db29442f11aa" },
+    since: "3.43.126",
+    releases: [
+      { version: "3.43.130", note: null, docs: true },
+      { version: "3.43.129", note: "refactor(board): the live pulse moves to public/board/live-pulse.js (cut 8, row 1361)", docs: false },
+      { version: "3.43.127", note: null, docs: true },
+    ],
+  };
+  const rows = buildRows({ served, loadedSemver: "3.43.126" });
+  assert.equal(rows.head, "3.43.130 · db29442f", "the current build: the release a reload would put into service, and its short hash");
+  assert.deepEqual(rows.rows, [
+    { version: "3.43.130", line: "docs only" },
+    { version: "3.43.129", line: "refactor(board): the live pulse moves to public/board/live-pulse.js (cut 8, row 1361)" },
+    { version: "3.43.127", line: "docs only" },
+  ]);
+  assert.equal(DOCS_ONLY, "docs only");
+  assert.doesNotMatch(DOCS_ONLY, /[\u2013\u2014]/, "no dash of any kind in the reader's own words");
+  for (const row of rows.rows) {
+    assert.notEqual(row.line, NO_LINE, `${row.version} carries documentation, so the chip must not imply its changelog is missing`);
+  }
+
+  // The flag is the whole difference. Take it off one release and nothing changes in the payload except
+  // that fact - which is what a release the post-merge render has not reached yet looks like, and that one
+  // really does have nothing to show.
+  const unrendered = buildRows({
+    served: { ...served, version: "eeee5555ffff", restart: { semver: "3.43.131", version: "eeee5555ffff" }, since: "3.43.130", releases: [{ version: "3.43.131", note: null, docs: false }] },
+    loadedSemver: "3.43.130",
+  });
+  assert.equal(unrendered.head, "3.43.131 · eeee5555", "a bump whose render has not run is still the build a reload picks up");
+  assert.deepEqual(unrendered.rows, [{ version: "3.43.131", line: NO_LINE }], "and nothing describes it yet, which is a different sentence");
+
+  // A panel that predates the flag answers no `docs` at all: the page must not invent "docs only" from a
+  // missing field, so the absent case keeps the old sentence.
+  const legacy = buildRows({
+    served: { version: "aaaa1111bbbb", restart: { semver: "1.76.25", version: "aaaa1111bbbb" }, since: "1.76.24", releases: [{ version: "1.76.25", note: null }] },
+    loadedSemver: "1.76.24",
+  });
+  assert.deepEqual(legacy.rows, [{ version: "1.76.25", line: NO_LINE }], "no flag is not a docs-only claim");
 });
 
 test("a tab whose shell carried no release number lists the disk build and says the range is unknown", () => {
