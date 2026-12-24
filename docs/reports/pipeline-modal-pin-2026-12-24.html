@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The stale pipeline-modal pin, and why the gate that should have caught it read PASS - 3.43.151</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14181e; color: #d8dee8; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f2f5fa; }
+  h2 { font-size: 19px; margin: 36px 0 10px; color: #f2f5fa; border-bottom: 1px solid #2a323d; padding-bottom: 6px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; color: #cfd8e6; }
+  p { margin: 8px 0; }
+  .sub { color: #93a0b4; margin: 0 0 18px; }
+  .sml { font-size: 13px; color: #9aa7ba; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: #1c232c; padding: 1px 5px; border-radius: 4px; color: #d6e2f2; }
+  pre { background: #10151b; border: 1px solid #26303c; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #c9d6e6; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid #26303c; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #1a212a; color: #e6edf7; font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #6ad48b; font-weight: 600; }
+  .bad { color: #ff8a8a; font-weight: 600; }
+  .warn { color: #ffc46b; font-weight: 600; }
+  .box { border-left: 3px solid #3d4b5c; background: #1a212a; padding: 10px 14px; margin: 14px 0; border-radius: 0 6px 6px 0; }
+  .box.key { border-left-color: #6ad48b; }
+  .box.ask { border-left-color: #ffc46b; }
+  ul, ol { margin: 8px 0 8px 22px; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>The stale pipeline-modal pin, and why the gate built to catch it read PASS</h1>
+<p class="sub">Measured on <code>origin/main</code> at <code>0463aec0</code>, <code>package.json</code> 3.43.151, 2026-12-24.
+Worktree <code>.worktrees/20261224_0522_KEY-741984_pipelineModalPin</code>, branch of the same name. Queue row 1522.
+This page is frozen at that version: a later main is a new measurement, not an edit to this one.</p>
+
+<div class="box key">
+<p><b>What was broken.</b> <code>test/pipeline-modal.test.js:182</code> read <code>public/assistant.js</code> and required
+<code>mode: "position"</code> of it. That text left <code>public/assistant.js</code> at assistant.js cut 1 (queue row 1515,
+PR 1597, 3.43.150) and lives in <code>public/assistant/task-pipeline-window.js</code> (four occurrences, lines 449, 474,
+481, 500). It was the third test pinning that band; row 1515 repointed two and missed this one, so main has been red on
+the stale-pins check since 3.43.150.</p>
+<p><b>What I did.</b> Repointed the binding at the file that carries the text, with the assertion unchanged, and proved it
+both ways: green on this tree, and RED with the text removed from its new home. The fix is
+<code>test/pipeline-modal.test.js:183-184</code>.</p>
+<p><b>Why the gate read PASS at row 1515's landing.</b> Not because the scan was missing, and not because the
+base-versus-HEAD comparison hid it. Because that tree carried a copy of the scan one landing older than the fix that
+makes an <code>assert.match</code> pin visible: in 3.43.148's copy, the subject of a match pin was its RECEIVER
+(<code>assert</code>), which is no binding, and a needle whose subject is no binding is dropped with no finding and no
+NOT-RUN line. Section 3 is the measurement, three runs over one identical tree.</p>
+</div>
+
+<h2>1. The pin, and the fix</h2>
+<p>The test's own comment is what went stale as well, so both had to move together. Before (at 3.43.151, lines 177-182):</p>
+<pre>  // The queue row's press moved to public/queue-cards.js when the queue cards were cut out of assistant.js;
+  // the handler that opens the modal in position mode stayed in assistant.js.
+  const queue = queueCardsSource();
+  assert.match(queue, /data-as-qflow=/, "a queue row carries the position-mode press");
+  const assistant = readFileSync(new URL("../public/assistant.js", import.meta.url), "utf8");
+  assert.match(assistant, /mode: "position"/, "and it opens the modal in position mode");</pre>
+<p>After (<code>test/pipeline-modal.test.js:177-184</code>):</p>
+<pre>  // The queue row's press moved to public/queue-cards.js when the queue cards were cut out of assistant.js, and the
+  // handler that opens the modal in position mode moved with the task pipeline window band into
+  // public/assistant/task-pipeline-window.js (assistant.js cut 1, queue row 1515). The pin follows the band to the file
+  // that emits the mode now; the assertion is unchanged, so it still fails if the band stops opening it in position mode.
+  const queue = queueCardsSource();
+  assert.match(queue, /data-as-qflow=/, "a queue row carries the position-mode press");
+  const pipeWindow = readFileSync(new URL("../public/assistant/task-pipeline-window.js", import.meta.url), "utf8");
+  assert.match(pipeWindow, /mode: "position"/, "and it opens the modal in position mode");</pre>
+<p>Three choices worth naming, because a repointed pin can be repointed weakly:</p>
+<ul>
+<li><b>One file, not a union.</b> The binding reads the single module that emits the mode, the way
+<code>test/queue-initiative-chip.test.js:126</code> was repointed by row 1515. A union of <code>assistant.js</code> and its
+cuts would pass on a copy of the literal anywhere in either file; this one passes only if the band still emits it.</li>
+<li><b>The literal and the message are byte-identical to the pin they replace.</b> <code>/mode: "position"/</code> and
+"and it opens the modal in position mode" are unchanged, so this is a change of subject and nothing else.</li>
+<li><b>No second, tighter pin.</b> The band has four occurrences and the queue row's press reaches the first
+(<code>modal.open({ mode: "position", title: `#${taskId}`, loading: true, opener })</code> at
+<code>public/assistant/task-pipeline-window.js:449</code>). Pinning that whole call would red on any added option, which is
+a different decision from the one this row was given, so it is left alone.</li>
+</ul>
+
+<h2>2. Proved both ways</h2>
+<h3>Green, on this tree</h3>
+<table>
+<tr><th>Command</th><th>Answer</th></tr>
+<tr><td class="mono">node --test test/pipeline-modal.test.js</td><td><span class="ok">23 tests, 23 pass, 0 fail</span>, exit 0</td></tr>
+<tr><td class="mono">node tools/stale-source-pins.mjs --only test/pipeline-modal.test.js</td><td><span class="ok">PASS</span> - "every pin's literal is in a file its binding reads", exit 0</td></tr>
+<tr><td class="mono">npm run test:changed</td><td><span class="ok">all six landing readings green</span>, then 1 file selected (the diff's own test), 23 pass, exit 0</td></tr>
+<tr><td class="mono">npm run verify:row-chips</td><td><span class="ok">178 checks, 0 failed</span>, exit 0 (second run; see section 5 for the first)</td></tr>
+</table>
+
+<h3>Red, with the text removed from its new home</h3>
+<p>All four occurrences of <code>mode: "position"</code> in <code>public/assistant/task-pipeline-window.js</code> were
+renamed to <code>mode: "placed"</code> (the mutation "the band stops emitting the mode"), and the same two commands were
+run:</p>
+<pre>=== RED: the test file
+x the Pipeline tab has the PDL dropdown and the control that opens the modal, and no ladder editor
+  AssertionError [ERR_ASSERTION]: and it opens the modal in position mode
+tests 23 / pass 22 / fail 1        exit 1
+
+=== RED: the scan
+test/pipeline-modal.test.js:184  literal  pipeWindow
+    requires "mode: \"position\"" - no file of public/assistant/task-pipeline-window.js carries it
+    shape: match(/mode: "position"/) as text
+stale-source-pins: REFUSED - 1 pin(s) read a file that no longer carries what they assert   exit 1</pre>
+<p>The scan also names the binding by its new name (<code>pipeWindow</code>), which is the proof that the scan is judging
+the repointed binding and not the old one.</p>
+<p>Reverted with <code>git checkout -- public/assistant/task-pipeline-window.js</code>; the file's sha256 is
+<code>8715365c80f3c3945429b19bd98202fd1199e5524039900747903eff19cfe685</code> before the mutation and after the revert, and
+<code>git status --short</code> shows one modified file: <code>test/pipeline-modal.test.js</code>.</p>
+
+<h2>3. The harder question: why did row 1515's landing gate read PASS?</h2>
+<p>Row 1515 cut the band out of <code>public/assistant.js</code> and repointed two tests that pinned it
+(<code>test/task-pipeline-window-ui.test.js</code>, <code>test/queue-initiative-chip.test.js</code>). This third pin was
+already stale in that tree. Its landing gate printed, in the row's own report
+(<code>docs/reports/assistant-pipeline-window-cut-2026-12-24.html:230-235</code>):</p>
+<pre>npm run verify:landing-gates   27 s
+  PASS, all five checks ran on this tree: ... and stale-pins green, which is the one that matters here:
+  781 of 781 test files, 1,716 source bindings (the base's 1,714 plus the two this cut repointed),
+  1,192 absence pins excluded.</pre>
+
+<h3>3.1 The three candidate explanations, each tested</h3>
+<table>
+<tr><th>Candidate</th><th>Reading</th><th>Verdict</th></tr>
+<tr><td>The scan was not in that tree's base</td>
+<td>The tree's base is <code>f4712ba6</code> (its report, line 39: "Base <code>f4712ba6</code>, <code>package.json</code>
+3.43.148"). <code>git merge-base --is-ancestor 6cc7bf34 f4712ba6</code> answers YES: the scan shipped at 04:09:38, before
+the tree was cut at 04:41. And the gate printed its counts, so it ran.</td>
+<td class="bad">No</td></tr>
+<tr><td>The base-versus-HEAD comparison hid it</td>
+<td><code>carriedAtBase()</code> was run directly for this finding against both candidate bases. At
+<code>f4712ba6</code>: <code>carried: false</code>, 0 findings at the base. At <code>384bc5c2</code> (the base the branch
+was later rebased onto): <code>carried: false</code>, 0 findings. The base's own <code>public/assistant.js</code> carries
+<code>mode: "position"</code> four times, so the base had no finding of its own and this one would have been judged FRESH
+and refused (<code>tools/landing-gates.mjs:483-489</code>).</td>
+<td class="bad">No</td></tr>
+<tr><td>The binding resolved differently there</td>
+<td>Yes, and this is the mechanism. Details below.</td>
+<td class="ok">Yes</td></tr>
+</table>
+
+<h3>3.2 The mechanism, to the line</h3>
+<p><code>assert.match(assistant, /mode: "position"/)</code> is a match pin. The scan builds a needle whose
+<code>name</code> is the binding it is about, then looks that name up in the set of source bindings the test resolved
+(<code>tools/stale-source-pins.mjs:1344-1345</code>):</p>
+<pre>for (const needle of needles) {
+  const files = family.get(needle.name);
+  if (!files || !files.length) continue;        &lt;- no binding by that name: dropped, silently</pre>
+<p>Today the name is the FIRST ARGUMENT of <code>assert.match</code>, because node's <code>assert.match</code> takes its
+subject as an argument rather than as a receiver (<code>tools/stale-source-pins.mjs:1101</code>):</p>
+<pre>const subject = isIdent(t, "assert") &amp;&amp; args[0] &amp;&amp; args[0].length === 1 &amp;&amp; isIdent(args[0][0]) ? args[0][0].value : t.value;</pre>
+<p>That line is row 1516's fix, commit <code>4c39e669</code>, committed 2026-12-24T04:46:41. Row 1515's tree was cut from
+<code>f4712ba6</code>, committed 2026-12-24T04:38:03, which is <b>3 minutes 22 seconds older</b> than the fix and does not
+contain it. In the copy that tree carried, the needle's name was the receiver:</p>
+<pre>needles.push({ name: t.value, literal: plain, line: t.line, how: `match(/${...}/) as text` });   // name is "assert"</pre>
+<p>So <code>family.get("assert")</code> was empty, the pin was skipped, and nothing was printed: no finding, no NOT-RUN
+line. The gate's "stale-pins green" was a true statement about the pins that copy could see, and it could not see any
+<code>assert.match</code> pin at all. Both findings visible on main today are match pins
+(<code>test/pipeline-modal.test.js:182</code> and <code>test/skills-search-chord.test.js:80</code>), which is the same
+blindness twice.</p>
+
+<h3>3.3 The three runs that isolate it</h3>
+<p>One tree, one command shape, three copies of the scan. The tree is a <code>git archive</code> of the row 1515 landing
+commit <code>163b5f82</code> (no worktree cut for the comparison).</p>
+<table>
+<tr><th>Scan copy</th><th class="n">Test files</th><th class="n">Bindings</th><th class="n">Absence pins</th><th>Answer</th></tr>
+<tr><td>A: the copy that tree carried (<code>git show f4712ba6:tools/stale-source-pins.mjs</code>)</td>
+    <td class="n">781/781</td><td class="n">1,716</td><td class="n">1,192</td>
+    <td><span class="ok">PASS</span>, 0 findings, exit 0</td></tr>
+<tr><td>B: the copy on main now (3.43.151)</td>
+    <td class="n">781/781</td><td class="n">1,344</td><td class="n">1,192</td>
+    <td><span class="bad">REFUSED</span>, 2 findings, exit 1: <code>pipeline-modal.test.js:182</code> and <code>skills-search-chord.test.js:80</code></td></tr>
+<tr><td>C: today's copy with ONLY the subject line reverted to <code>const subject = t.value</code></td>
+    <td class="n">781/781</td><td class="n">1,344</td><td class="n">1,192</td>
+    <td><span class="ok">PASS</span>, 0 findings, exit 0</td></tr>
+</table>
+<p>Run A reproduces row 1515's quoted numbers exactly (781 test files, 1,716 bindings, 1,192 absence pins), so the copy that
+produced that gate reading is identified, not inferred. Run B is that same tree judged by today's rules. Run C differs from
+B by one line and takes the refusal away, which is the isolation: the subject rule, and nothing else in row 1516's commit,
+is what makes this pin visible. The binding count fell from 1,716 to 1,344 because that commit also pruned names that are
+loop variables or values computed from a source, which is a separate half of the same fix.</p>
+
+<h2>4. The second door: the landing moved the tree onto a gate that would have refused it</h2>
+<p>The gate reading in section 3.3 was taken while the tree sat on <code>f4712ba6</code>. The same work was then committed
+onto a different base. The commit dates tell the order:</p>
+<table>
+<tr><th>Time (2026-12-24)</th><th>What</th></tr>
+<tr><td class="mono">04:38:03</td><td><code>f4712ba6</code> - main, 3.43.148. The tree is cut from here at 04:41.</td></tr>
+<tr><td class="mono">04:46:41</td><td><code>4c39e669</code> - row 1516's subject fix lands on main (3.43.149, <code>384bc5c2</code> at 04:46:57). Row 1515's tree does not have it.</td></tr>
+<tr><td class="mono">05:06:09 / 05:06:23</td><td>The cut commit and its report are authored in the tree (author dates; gate readings taken here, with the tree's older scan).</td></tr>
+<tr><td class="mono">05:09:33</td><td>The branch is rebased onto <code>384bc5c2</code>: <code>a91f89c6</code>, <code>b5f8d181</code>. From this moment the tree's own scan CAN see the pin.</td></tr>
+<tr><td class="mono">05:11:15</td><td><code>land:pr</code> re-creates them (<code>ae61dc13</code>, <code>163b5f82</code>) plus the 3.43.150 chore (<code>632a5da5</code>), and PR 1597 merges.</td></tr>
+</table>
+<p>Two facts about the landing path make that gap unreadable by the gate:</p>
+<ol>
+<li><b>The land path never re-runs the gate.</b> <code>tools/land-pr-command.mjs</code>, <code>tools/land.mjs</code> and
+<code>tools/land-one.mjs</code> import no landing gate at all (grep for <code>landingGates</code> / <code>test-changed</code>
+over all three: no match). The gate is read only by <code>tools/test-changed.mjs:210</code>, which a worker runs by hand
+before committing. A rebase that moves the tree onto a main carrying a stricter gate therefore changes what the gate WOULD
+say and nobody asks it again.</li>
+<li><b>A tree based on main cannot see main's own stale pins.</b> The carried rule compares the finding against
+<code>origin/main</code> (<code>tools/landing-gates.mjs:471</code>). Before this fix, on a clean tree at main's own tip, the
+gate printed: <code>stale-pins: green - 0 pin(s) this change adds, 1 carried from origin/main</code>. That is correct by
+design, and it also means that once a stale pin has landed, every later tree reads it as somebody else's and stops
+reporting it. After a merge, the tree that carried the miss is exactly such a tree.</li>
+</ol>
+<div class="box ask">
+<p><b>The one sentence answer.</b> The scan ran, in the tree's base and in the tree; the base comparison would have
+refused the finding as this change's; the binding resolved differently because the tree's copy of the scan predated row
+1516's rule that a match pin's subject is its first argument, so the pin's subject was <code>assert</code>, a name no
+binding answers to, and it was dropped in silence. The landing that created the miss then pulled in the fix that would
+have caught it, by rebasing onto 3.43.149 minutes later, and nothing re-read the gate.</p>
+</div>
+
+<h2>5. What I ran, what I did not, and one honest red</h2>
+<ul>
+<li><b>Not the full suite.</b> The row asks for targeted runs only. The full suite is the turnover container's, not this
+pin's, and nothing here changes shipped code.</li>
+<li><b>Selected set: one file.</b> <code>npm run test:changed -- --list</code> printed "1 changed file against origin/main:
+test/pipeline-modal.test.js", "1 test file selected (is the file the diff changes)". The 270-file set row 1515's report
+describes belongs to a diff that touches <code>public/assistant.js</code> in prose; this diff does not.</li>
+<li><b><code>verify:row-chips</code> was flaky once.</b> First run: 176 of 178, two failures on the bar's denominator
+sentence ("the bar is each count's share of the 1 counted row..."). Second run, minutes later, no change to the tree: 178
+of 178, 0 failed, exit 0. The tool reads no test file at all (no <code>readFileSync</code>, no <code>test/</code> path in
+<code>tools/verify-row-chips.mjs</code>); it boots a panel and drives the board, whose counts are the live worktree state,
+and three other lanes were cutting and releasing trees while it ran. So the first red is the board's ambient state, not
+this pin, and I am reporting the reading rather than choosing the one I like.</li>
+<li><b>Nothing outside this lane was touched.</b> No edit to <code>public/assistant.js</code>, the board's main script, or
+its page. The one transient mutation in section 2 is reverted, proved by sha256, and does not appear in the commit.</li>
+</ul>
+
+<h2>6. Every command, and what it answered</h2>
+<pre>node tools/stale-source-pins.mjs --only test/pipeline-modal.test.js      REFUSED 1 (before the fix)
+node --test test/pipeline-modal.test.js                                 23/23 pass (after)
+npm run test:changed                                                    gates green, 1 file, 23 pass, exit 0
+npm run verify:row-chips                                                178/178 pass, exit 0 (run 2)
+node &lt;f4712ba6 copy&gt; --root &lt;archive of 163b5f82&gt;                       PASS, 781/781, 1716 bindings        (run A)
+node tools/stale-source-pins.mjs --root &lt;archive of 163b5f82&gt;           REFUSED 2                         (run B)
+node &lt;subject line reverted&gt; --root &lt;archive of 163b5f82&gt;              PASS, 0 findings                  (run C)
+node -e 'carriedAtBase(..., base:"f4712ba6")'                           carried:false, 0 findings at base
+node -e 'carriedAtBase(..., base:"384bc5c2")'                           carried:false, 0 findings at base
+git merge-base --is-ancestor 6cc7bf34 f4712ba6                          YES (the scan is in the tree's base)
+git merge-base --is-ancestor 4c39e669 f4712ba6                          NO  (the subject fix is not)</pre>
+
+<h2>7. If someone wants to close the class</h2>
+<p>Not done here: this row was given one pin and a report. In the order I would take them:</p>
+<ol>
+<li><b>Re-run the gate after a rebase, or read it in the land path.</b> The narrow fact is that
+<code>test:changed</code> is the only reader of the gate and the land tools are not. A landing that rebases onto a newer main
+is landing on a gate nobody read.</li>
+<li><b>Make a tree based on main report main's stale pins instead of carrying them.</b> The carried rule is right for a
+landing (a pin main carries is not this change's) and wrong as a habit (after a merge, the tree that caused it is the one
+that stopped reporting it). A separate command that reads the tree's own pins without a base, run on main at settle, would
+have named this one at 05:11.</li>
+<li><b>A tree should not carry an older gate than its base.</b> A cut makes a snapshot of <code>tools/</code> as much as of
+<code>public/</code>; a long-lived tree runs last hour's rules. Cheapest version: have <code>test:changed</code> print the
+gate tool's own commit next to its answer, so a green that was produced by an old rule says so.</li>
+</ol>
+
+<p class="sml">Row 1522. Files touched by this work: <code>test/pipeline-modal.test.js</code> and this page. Every reading
+above was taken on this host on 2026-12-24, between 10:25 and 10:55 local.</p>
+
+</div>
+</body>
+</html>
