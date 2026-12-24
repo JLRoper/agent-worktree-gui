@@ -165,10 +165,15 @@ test("the Pipeline tab has the PDL dropdown and the control that opens the modal
   assert.match(html, /id="pipeline-select"/, "the dropdown");
   assert.match(html, /id="pipeline-flow-open" data-pipeline-flow-open/, "the control");
   assert.doesNotMatch(html, /id="pipeline-editor"/, "the ladder editor is gone with the rung");
-  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const settingsSrc = readFileSync(new URL("../public/settings-window.js", import.meta.url), "utf8");
+  // The Settings window's own scripts, in the order public/index.html loads them. The tab's handler is in
+  // settings-window.js; the wiring that runs at load was cut out of app.js into public/settings-display.js (cut 11
+  // of the app.js separation), so the pin reads the page's scripts rather than the one file the wiring happened to
+  // live in when the pin was written. The assertion itself is unchanged: the change listener must be registered on
+  // #pipeline-select, and it must fail if the registration goes.
+  const settingsSrc = dropCR(readFileSync(new URL("../public/settings-window.js", import.meta.url), "utf8"));
+  const settingsPages = `${settingsSrc}\n${dropCR(readFileSync(new URL("../public/settings-display.js", import.meta.url), "utf8"))}`;
   assert.match(settingsSrc, /PipelineModal\.open\(\{\s*\n?\s*mode: "edit"/, "the tab opens the modal in edit mode");
-  assert.match(app, /pipeline-select"\)\?\.addEventListener\("change"/, "the dropdown is what changes the selection");
+  assert.match(settingsPages, /pipeline-select"\)\?\.addEventListener\("change"/, "the dropdown is what changes the selection");
   // The queue row's press moved to public/queue-cards.js when the queue cards were cut out of assistant.js;
   // the handler that opens the modal in position mode stayed in assistant.js.
   const queue = queueCardsSource(); // public/queue-cards.js and its cuts, in page order

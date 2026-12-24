@@ -290,6 +290,8 @@ test("the stylesheet reuses the pulse idiom's one rule and adds no media query",
   assert.match(css, /\.out-wrap > \.live-pulse\.march \.march-label \{ display: none; \}/);
   assert.match(css, /\.out-wrap > \.live-pulse\.march\.is-still \.march-label \{ display: inline; \}/);
   // The card's own one-second pulse clock must not rewrite the tail: it would take the march's classes away.
-  const appSrc = read("public/app.js");
-  assert.match(appSrc, /querySelectorAll\("\.live-pulse:not\(\[data-march\]\)"\)/);
+  // The clock was cut out of app.js into public/board/second-hand.js (cut 12, row 1361), so the pin reads the file
+  // that carries it now - still the shipped selector, and still a failure if the march rows stop being excluded.
+  const clockSrc = read("public/board/second-hand.js");
+  assert.match(clockSrc, /querySelectorAll\("\.live-pulse:not\(\[data-march\]\)"\)/);
 });
