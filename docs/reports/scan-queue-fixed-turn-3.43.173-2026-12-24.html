@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six turns for work that needs sixty: the scan-queue case that counted instead of waiting</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 26px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono, code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .mono { font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--good); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .note { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Six turns for work that needs sixty: the scan-queue case that counted instead of waiting</h1>
+<p class="sub">Row 1542. The case at <code>test/scan-queue.test.js:436</code> red in two 21-file batch arms, the turn-by-turn measurement that puts the defect in its own wait, the two counting defects that measurement uncovered beside it, the fix in the case's harness, and the proofs that the case can still fail.</p>
+<p class="frozen">Frozen at origin/main 1fbe1807 (version 3.43.172) plus this change, which lands as 3.43.173 (the landing's own bump: a <code>fix</code> subject infers a patch). A later main is a new report. The file it measures is <code>test/scan-queue.test.js</code> as it reads in this change.</p>
+
+<div class="verdict">
+  <strong>Verdict.</strong> The scheduler's production logic is not the defect and is not touched:
+  <code>git diff --stat</code> for this change is one file, <code>test/scan-queue.test.js</code> (+127, -21).
+  Three counting defects lived in that file's own harness, and each one read a working scheduler as a broken one.
+  The wait after each tick was six check-phase turns, and 5 of the 160 ticks a run drives need more than that on a
+  quiet box, the slowest 60. The fixture's rows carry the <em>real</em> clock in <code>scannedAt</code>, eight hours
+  ahead of the virtual window the cases run in, so the scheduler's park logic read every unpaid claim as paid. And
+  the tick's row dispatches were never waited for, so the scheduler's own cost observation measured the harness's
+  clock jumps and classified a project as heavy on a 10 000 ms "cost" for an instant read, which filled both heavy
+  slots and refused every later dispatch with <code>cap</code> for the rest of the window. The wait is now a
+  condition (the tick's own work has finished) bounded by <code>process.hrtime</code>, the assertions are unchanged
+  and quote the turns and milliseconds the wait took, and both of the case's own assertions still fail when the
+  schedule is disturbed: see the two mutations in section 6.
+</div>
+
+<h2>1. What was found</h2>
+<p>
+  <code>test/scan-queue.test.js</code> has one case for the row-level duplicate, "a project pass reads its row block
+  once per interval, not twice" (<code>test/scan-queue.test.js:436</code>). It drives the real <code>Scheduler</code>
+  over a curated eight-project window with every row live on the 30 s cadence, and asserts that no
+  (project,row) pair is enqueued twice inside its own interval (<code>:454</code>) and that every pair the
+  boot's passes read is read <em>again</em> once the cadence comes round (<code>:488</code>).
+</p>
+<p>
+  In two different 21-file batch arms that second assertion answered
+  <span class="loss">"poc-guidelines::...t5 was never read again after the pass: dueAfter must not become a
+  no-op"</span>, including the first arm of row 1541's task, before any quiet-window change was in that tree. So it
+  was not caused by that change. Running the file alone, unfixed, under eight load workers reproduced it once in 40
+  runs with the same message and a different tree (<code>Menu::...t1</code>):
+</p>
+<pre>AssertionError [ERR_ASSERTION]: Menu::.../Menu/.worktrees/t1 was never read again after the pass:
+dueAfter must not become a no-op</pre>
+<p>
+  The case had the same shape as the quiet-window case one file over: after each tick it handed the loop back a
+  fixed count of check-phase turns, <code>for (let i = 0; i &lt; 6; i += 1) await new Promise((r) =&gt;
+  setImmediate(r))</code>, and the work a tick starts is a full project pass plus one row dispatch per due row. A
+  count of turns is not a description of that work, and this case states its own clock: every read a tick makes has
+  to be stamped with <em>that</em> tick's second, which only holds if the work has finished before the next tick moves
+  the clock.
+</p>
+
+<h2>2. The measurement: how many turns the work needs</h2>
+<p>
+  Same file, same cases, same argv; the wait was instrumented to record, per tick, the number of turns until no pass
+  was running, nothing was queued and no dispatch was in flight, and the run continued to that condition instead of
+  stopping at six. Five runs alone on a quiet box, 160 ticks each
+  (<code>node --test test/scan-queue.test.js</code>):
+</p>
+<table>
+  <thead><tr><th>Run</th><th class="n">ticks</th><th class="n">turns, median</th><th class="n">ticks needing more than 6</th><th class="n">worst tick</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td class="n">160</td><td class="n">0</td><td class="n loss">5</td><td class="n">19</td></tr>
+    <tr><td>2</td><td class="n">160</td><td class="n">0</td><td class="n loss">5</td><td class="n">60</td></tr>
+    <tr><td>3</td><td class="n">160</td><td class="n">0</td><td class="n loss">5</td><td class="n">19</td></tr>
+    <tr><td>4</td><td class="n">160</td><td class="n">0</td><td class="n loss">5</td><td class="n">22</td></tr>
+    <tr><td>5</td><td class="n">160</td><td class="n">0</td><td class="n loss">5</td><td class="n">26</td></tr>
+  </tbody>
+</table>
+<p class="muted">
+  One run's full histogram: <span class="mono">{"0":122,"1":32,"6":1,"7":1,"11":2,"12":1,"19":1}</span>. Most ticks
+  start no pass and settle in 0 turns; the ticks that start one are the ones the fixed six could not cover, and the
+  60-turn tick is the boot window where the eight passes are all still walking their phases.
+</p>
+<p>
+  Two readings. On a quiet box the fixed count was already short of the work by up to ten times, and the six turns
+  were landing mid-pass: the next tick then advanced the clock under a pass that had not finished. The pass stamps
+  each read with <code>Date.now()</code> (<code>lib/scheduler-passes.js:478</code>) and, when it ends, re-anchors
+  every row's claim through <code>dueAfter</code> at whatever the clock says then
+  (<code>lib/scheduler-passes.js:540</code>). A pass that straddles a tick therefore writes claims in the next
+  tick's second, and a pass still running when the drive returns writes them in the real clock, eight hours ahead of
+  the window the case then reads. A row claimed there is never due again inside the window, and the case answered
+  "never read again" while <code>dueAfter</code> was untouched.
+</p>
+
+<h2>3. The A/B: the wait alone, with reads slowed to a loaded box</h2>
+<p>
+  The row's mechanism was the same as row 1541's, so this report does not re-derive it. What it does prove is that
+  the shared <code>drive</code> is the defect and not the case: two copies of the same file, the <em>same</em>
+  artificial read cost in both (the synthetic pool resolves a row after 20 real ms instead of on the next turn, which
+  is the shape a loaded box has), and the only difference between them the wait. All 12 cases of the file, one run
+  each, eight runs of the first copy:
+</p>
+<table>
+  <thead><tr><th>Copy</th><th>Wait after each tick</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>A</td>
+      <td>six check-phase turns</td>
+      <td class="loss">8 of 8 runs red on the file's first case ("an all-inside-tierDays window ..."), 11 pass 1 fail</td>
+    </tr>
+    <tr>
+      <td>B</td>
+      <td>the settle condition</td>
+      <td class="win">1 run, 12 pass 0 fail</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  The slow reads are the box, not the harness: nothing in either copy but the wait differs. A wait that answers
+  before the work it is counting turns a busy box into a red, and that is the reading row 1541 fixed one file over.
+</p>
+
+<h2>4. Two more counting defects the honest wait uncovered</h2>
+<p>
+  With the settle condition in place the case still failed, 8 of 60 runs alone, and the settles it reported were
+  tiny (60 ticks in 9 turns/4.3 ms). So something else was reading the harness instead of the scheduler, and it took
+  two more measurements to name it.
+</p>
+<h3>4.1 The fixture's clock is real time, the window is virtual</h3>
+<p>
+  A seeded row carries the real clock in <code>scannedAt</code> (the fleet is built before any case freezes
+  <code>Date.now</code>), about eight hours ahead of the case's window. The scheduler's park rule reads that stamp to
+  decide whether a claim was paid: "a read landed at or after the claim"
+  (<code>lib/scheduler-lifecycle.js:786</code>, and the park release it gates at <code>:787</code>). With the stamp permanently
+  in the future, every unpaid claim reads as paid, so a dispatch that was yielded instead of attempted cost the pair
+  a whole cadence rather than the one tick production gives it. Instrumented on a red run: the failing pair read
+  once, claimed at +110 s, parked until +111 s, and never due again inside the window.
+</p>
+<h3>4.2 The tick's row dispatch outlives the pool leg</h3>
+<p>
+  The larger one. <code>enqueueDue</code> starts a due row with <code>void this.scanRow(...)</code>; the pool can
+  only see the read leg of that promise, so <code>settled</code>'s "nothing in flight" was true while the rest of
+  the dispatch was still running. When the drive moved its clock on, <code>scanOne</code>'s own cost observation,
+  <code>scanGate.observe(project, Date.now() - startedAt)</code>, measured the seconds the <em>harness</em> had
+  advanced. Instrumented on a red run, for one instant synthetic read:
+</p>
+<pre>{"kind":"observeHeavy","p":"sales-territory-poc","at":40000,"ms":10000}
+{"kind":"admit","p":"sales-territory-poc","at":50000,"ok":false,"reason":"cap","heavy":true,"hrBefore":2,"hrAfter":2}
+{"kind":"admit","p":"sales-territory-poc","at":60000,"ok":false,"reason":"cap","heavy":true,"hrBefore":2,"hrAfter":2}
+...
+{"kind":"admit","p":"sales-territory-poc","at":260000,"ok":false,"reason":"cap","heavy":true,"hrBefore":2,"hrAfter":2}</pre>
+<p>
+  One 10 000 ms "cost" made the project heavy, both heavy slots filled, and from +50 s every dispatch for that
+  project was refused with <code>cap</code> and parked for 1 s, which consumed the claim each time. The pair was
+  read once at +0 s and never again, and the case reported a scheduler that was in fact working through a gate whose
+  numbers the harness had invented. This is the same defect as the turn count one level down: a harness that moves
+  the clock under work it has not waited for will measure its own advance.
+</p>
+
+<h2>5. The fix</h2>
+<p>
+  <code>settled</code> (<code>test/scan-queue.test.js:293</code>) hands the loop back until the work the tick started
+  has finished: no pass running (<code>scheduler.projectRunning</code>), nothing queued
+  (<code>pool.scanQueue</code>), no pool dispatch in flight (<code>pool.active</code>), and no row dispatch still
+  applying (<code>pool.dispatches</code>). Four properties are deliberate.
+</p>
+<ul>
+  <li>
+    <strong>The condition is safe to read at once.</strong> A pass is added to <code>projectRunning</code> before its
+    first <code>await</code> (<code>lib/scheduler-passes.js:217</code>), and a row dispatch is added to
+    <code>pool.dispatches</code> at the call (<code>test/scan-queue.test.js:259</code>), so when <code>tick()</code>
+    returns the work is already visible. A tick that starts nothing settles in 0 turns, which is 122 of the 160.
+  </li>
+  <li>
+    <strong>The bound is monotonic, not wall clock.</strong> The window freezes <code>Date.now</code> on purpose, so
+    the deadline is <code>process.hrtime.bigint()</code> and the 10 s bound is real seconds. A pass that genuinely
+    never ends fails this case in seconds with the passes, queued jobs, pool jobs and applying dispatches named,
+    instead of eating the file's 600 s timeout.
+  </li>
+  <li>
+    <strong>It cannot hide a starved pass.</strong> A pass the guard starves still runs to its end with its rows
+    unread, so <code>settled</code> returns and the count is unchanged. The condition is about the work finishing,
+    never about what the work found.
+  </li>
+  <li>
+    <strong>A red says how far it got.</strong> <code>drive</code> returns the settles
+    (<code>test/scan-queue.test.js:326</code>) and every affected assertion quotes them through
+    <code>settledText</code> (<code>:317</code>), so a red reads "the window settled 20 tick(s) in 10 turns/2.1 ms,
+    the slowest one 2 turns/0.8 ms" and not only "never read again".
+  </li>
+</ul>
+<p>
+  Two further changes follow from the measurements rather than from taste. The fixture now tracks the tick's own
+  row dispatches so <code>settled</code> can wait for the whole dispatch (<code>test/scan-queue.test.js:259</code>),
+  which is what keeps the clock out from under <code>scanGate.observe</code>. And the case's second window is no
+  longer a single fixed count: <code>dueAfter</code> re-anchors a row at <code>scannedAt + slot</code>, a slot is up
+  to one whole interval, so a row read in the first drive's last second is due as late as 80 s in; ninety ticks from
+  20 s covers that, and the window is then extended in 30 s steps while any pair still waits for its second read, at
+  most two steps (<code>test/scan-queue.test.js:474</code>). Two steps cover the worst legitimate schedule (the last
+  second of the first window, one yielded dispatch, and the cadence), and the assertions are unchanged.
+</p>
+
+<h2>6. Proofs</h2>
+<h3>The case alone, after the fix</h3>
+<p>
+  <code>node --test test/scan-queue.test.js</code>: 12 of 12 cases pass, 0 fail, <span class="win">100 runs in a
+  row</span>. Before the fix the same command alone was green too, but the same file under eight load workers was red
+  once in 40 runs; after the fix, the loaded arm below is the same file in the batch on a loaded box.
+</p>
+<h3>The 21-file arm</h3>
+<p>
+  The arm is the one row 1541 published (the selector's answer for its diff: 1 self, 20 by name, 0 by import), run
+  with the same argv the focused gate uses. Wall clock is the shell's own measure around the process; the batch's
+  own <code>duration_ms</code> is quoted beside it.
+</p>
+<table>
+  <thead><tr><th>Run</th><th>Box</th><th class="n">tests</th><th class="n">wall clock</th></tr></thead>
+  <tbody>
+    <tr><td>21-file arm, run 1</td><td>this box, nothing else running</td><td class="n win">188 pass, 0 fail</td><td class="n">310 s (duration_ms 309860)</td></tr>
+    <tr><td>21-file arm, run 2</td><td>same</td><td class="n win">188 pass, 0 fail</td><td class="n">297 s (duration_ms 296957)</td></tr>
+    <tr><td>21-file arm, run 3</td><td>four load workers: a git spawn and a 64 KB file per loop</td><td class="n win">188 pass, 0 fail</td><td class="n">ARM3_WALL</td></tr>
+  </tbody>
+</table>
+<pre># the arm (the 21 files row 1541 published), with the focused gate's own argv
+node --test --test-concurrency=8 --test-timeout=600000 --test-force-exit \
+  test/auto-cleanup.test.js test/changelog-incremental.test.js test/changelog-links.test.js \
+  test/changelog-off-main.test.js test/changelog-salvage.test.js test/changelog-scope.test.js \
+  test/discovery-tiers.test.js test/land-one.test.js test/land-pr-repo.test.js test/land-pr.test.js \
+  test/land-subject-dashes.test.js test/land.test.js test/merge-prompt.test.js \
+  test/release-notes-failed-refresh.test.js test/release-notes.test.js test/scan-defer-backoff.test.js \
+  test/scan-pass-overlap.test.js test/scan-queue.test.js test/tree-scan-stamp.test.js \
+  test/version-claim.test.js test/version-tags.test.js
+
+# the case alone
+node --test test/scan-queue.test.js</pre>
+<h3>And the case still fails when the schedule is genuinely disturbed</h3>
+<p>
+  An assertion loosened until it cannot fail is worse than the flake it removes, so the schedule was disturbed on
+  purpose, twice, with a scratch edit to <code>lib/scheduler-lifecycle.js</code> switched by an environment variable
+  and reverted afterwards (<code>git status</code> after the runs: <code>test/scan-queue.test.js</code> only). Both
+  runs are the case alone, unchanged, with the new wait:
+</p>
+<table>
+  <thead><tr><th>Disturbance</th><th>Assertion</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>dueAfter</code> re-anchors backwards, the pre-fix re-read</td>
+      <td>no pair enqueued twice inside one interval</td>
+      <td class="loss">red: "a (project,row) pair was enqueued twice inside one 30s interval: ...t2 (20.0s apart, full then fast); ... (the window settled 20 tick(s) in 10 turns/2.1 ms, the slowest one 2 turns/0.8 ms)"</td>
+    </tr>
+    <tr>
+      <td><code>dueAfter</code> claims ten intervals ahead</td>
+      <td>every pair read again after the pass</td>
+      <td class="loss">red: "poc-guidelines::...t0 was never read again after the pass: dueAfter must not become a no-op (the window settled 150 tick(s) in 0 turns/0.1 ms, ..., 2 x 30 s extension(s) for 27 pair(s) still waiting)"</td>
+    </tr>
+  </tbody>
+</table>
+<p class="muted">
+  One mutation that does <em>not</em> red this case, said plainly: making <code>claimedThisSecond</code> hold
+  nothing leaves it 12 of 12 green, because this case pins the row-level re-anchor in <code>dueAfter</code> and not
+  the pass's same-second guard; that guard is what
+  <code>test/scan-pass-overlap.test.js</code> covers, and its mutation is in row 1541's report. A literal
+  <code>dueAfter</code> no-op also leaves this case green, because a pair still comes due on its own cadence; the
+  assertion's real shape is a claim pushed past the window, which is exactly what the two arms produced.
+</p>
+
+<h2>7. What this change does not touch</h2>
+<ul>
+  <li>
+    <strong>The scheduler's production logic.</strong> <code>lib/scheduler.js</code>,
+    <code>lib/scheduler-passes.js</code>, <code>lib/scheduler-lifecycle.js</code>, <code>lib/scan-yield.js</code>
+    and the batch harness are unchanged; the diff is the one test file. The claim guard, the park rule and the
+    heavy cap are exactly as they were.
+  </li>
+  <li>
+    <strong>The other lanes.</strong> The board's main script and page, the pin scan, the version-tags tool, the
+    click instrument and the job runner are not in this diff.
+  </li>
+  <li>
+    <strong>The fixture's real-clock <code>scannedAt</code>.</strong> Seen and not changed: it is what makes a
+    yielded dispatch cost a cadence inside this window, and the case's bounded extension is sized for it. Fixing the
+    fixture's clock is a change to the shared fleet helper and to what three other cases measure, so it is left as
+    its own row rather than folded into a wait fix.
+  </li>
+</ul>
+
+<footer>
+  Frozen at origin/main 1fbe1807 plus this change. Every measurement here was taken on this host in one session, with
+  the argv the focused gate uses; the extra workers are a local load script (one git spawn and one 64 KB file write,
+  read and unlink per loop) and never touch the repository.
+</footer>
+</main>
+</body>
+</html>

@@ -136,6 +136,11 @@ function queuePool({ live = false } = {}) {
   return {
     scanQueue: new ScanQueue({ maxSize: 64, maxPerProject: 4 }),
     active: new Map(),
+    // THE TICK'S OWN DISPATCHES, which the pool's `active` map does not cover: `enqueueDue` starts each due row with
+    // `void this.scanRow(...)`, and that promise outlives its pool leg (the apply, the verdict-stale escalation and the
+    // cost observation all run after `pool.active` has emptied). `allRecentFleet` fills this set from `scanRow` so
+    // `settled` can wait for the whole dispatch, not only the part the pool can see.
+    dispatches: new Set(),
     attempts: [],
     get inFlight() {
       return 0;
@@ -243,22 +248,94 @@ function allRecentFleet({ busy, dormantSeconds = 180, liveRows = false, names = 
     if (opts.background === true) offers.push({ name: project?.name, at: Date.now() });
     return passCall(project, opts);
   };
+  // AND THE SAME FOR A ROW DISPATCH (row 1542). `enqueueDue` starts each due row with `void this.scanRow(...)`; the
+  // pool can only see the read leg of that promise. When the drive moved its clock on while the rest was still
+  // running, `scanOne`'s own cost observation (`scanGate.observe(project, Date.now() - startedAt)`) measured the
+  // seconds the HARNESS had advanced instead of the microseconds the synthetic read took - instrumented here at
+  // 10 000 ms for one instant read - which classified the project as heavy, filled the two heavy slots and refused
+  // every later dispatch with "cap" for the rest of the window: the row answered "never read again" while the due
+  // clock was working. The set is what `settled` waits on, so the clock cannot move under a dispatch again.
+  const scanRow = scheduler.scanRow.bind(scheduler);
+  scheduler.scanRow = (...args) => {
+    const running = Promise.resolve(scanRow(...args));
+    pool.dispatches.add(running);
+    const done = () => pool.dispatches.delete(running);
+    running.then(done, done);
+    return running;
+  };
   return { scheduler, store, pool, projects, offers };
 }
 
-// Drive the ticker by hand, one simulated second at a time, letting each tick's async work settle.
-async function drive(scheduler, { ticks, clockFrom, onTick = null }) {
+// HOW LONG A TICK'S OWN WORK GETS TO FINISH, and why it is a condition rather than a count of turns (row 1542).
+//
+// This used to be `for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r))` after each tick, and six
+// check-phase turns is not a description of the work the tick starts: it is a race against it. Measured on this tree
+// with the turn count instrumented (same file, same cases, the pool's own window), 5 of the 160 ticks across these
+// cases need MORE than six turns to finish, and the slowest needs 60 - on a quiet box, with nothing else running. The
+// work a tick starts is a full project pass: it reads its row block through the pool and stamps each read with
+// `Date.now()` (lib/scheduler-passes.js:478) and, when the pass ends, re-anchors every row's claim through
+// `dueAfter(project.name, rows)` at whatever the clock says then (lib/scheduler-passes.js:540). Every one of these
+// cases freezes `Date.now` to the tick's own second, so a pass still running when the drive moves on stamps its claim
+// at the NEXT tick's second, and a pass still running when the drive returns stamps it at the REAL clock - eight hours
+// ahead of the virtual window the case then reads. A row claimed there is never due again inside the window, and the
+// case answers "was never read again after the pass: dueAfter must not become a no-op" while `dueAfter` is untouched.
+// That is the red this file produced in two 21-file batch arms, and it is a harness reading: the wait answered before
+// the work it was counting, so a busy box read as a muted cadence.
+//
+// So a tick is followed by `settled`: the loop is handed back until the work the tick started has finished (no pass
+// running, nothing queued, no dispatch in flight), bounded by the MONOTONIC clock - `Date.now` is frozen inside the
+// window on purpose - so a pass that genuinely never ends fails this case in seconds with the state named, instead of
+// eating the file's 600 s timeout. It cannot hide a pass the guard starves: that pass still runs to its end and still
+// leaves its rows unread, so `settled` returns and the count is unchanged. The turns and milliseconds are returned per
+// tick and quoted by the cases, so a red says how far the work got rather than only that it did not get there.
+const SETTLE_MS = 10_000;
+
+async function settled(scheduler, pool) {
+  const started = process.hrtime.bigint();
+  const elapsed = () => Number(process.hrtime.bigint() - started) / 1e6;
+  const idle = () =>
+    scheduler.projectRunning.size === 0 &&
+    pool.scanQueue.size === 0 &&
+    pool.active.size === 0 &&
+    (pool.dispatches?.size || 0) === 0;
+  let turns = 0;
+  while (!idle()) {
+    if (elapsed() > SETTLE_MS) {
+      throw new Error(
+        `the window did not settle in ${SETTLE_MS} ms after ${turns} turns: ` +
+          `${scheduler.projectRunning.size} pass(es) running, ${pool.scanQueue.size} queued, ${pool.active.size} in flight, ` +
+          `${pool.dispatches?.size || 0} row dispatch(es) still applying`,
+      );
+    }
+    turns += 1;
+    await new Promise((r) => setImmediate(r));
+  }
+  return { turns, ms: elapsed() };
+}
+
+// One line for the assertions: every tick's turns and milliseconds, summed, plus the slowest single tick.
+const settledText = (list) => {
+  const turns = list.reduce((n, s) => n + s.turns, 0);
+  const ms = list.reduce((n, s) => n + s.ms, 0);
+  const slowest = list.reduce((a, s) => (s.ms > a.ms ? s : a), list[0] || { turns: 0, ms: 0 });
+  return `settled ${list.length} tick(s) in ${turns} turns/${ms.toFixed(1)} ms, the slowest one ${slowest.turns} turns/${slowest.ms.toFixed(1)} ms`;
+};
+
+// Drive the ticker by hand, one simulated second at a time, letting each tick's own work finish before the clock
+// moves: a tick's reads must be stamped with that tick's second, which is what every case here states.
+async function drive(scheduler, { ticks, clockFrom, onTick = null, pool }) {
   const realNow = Date.now;
   let clock = clockFrom;
   Date.now = () => clock;
+  const settles = [];
   try {
     for (let s = 0; s < ticks; s += 1) {
       clock += 1000;
       await scheduler.tick();
       if (onTick) onTick(s, clock);
-      for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
+      settles.push(await settled(scheduler, pool));
     }
-    return clock;
+    return { clock, settles };
   } finally {
     Date.now = realNow;
   }
@@ -268,7 +345,7 @@ test("an all-inside-tierDays window offers each project one pass per interval, a
   const from = Date.UTC(2026, 11, 24, 15, 0, 0);
   const { scheduler, pool, projects, offers } = allRecentFleet({ busy: true });
   const ticks = 60;
-  await drive(scheduler, { ticks, clockFrom: from });
+  const run = await drive(scheduler, { ticks, clockFrom: from, pool });
 
   const times = (name) => offers.filter((o) => o.name === name).map((o) => o.at);
   const spread = projects.map((p) => `${p.name}=${times(p.name).length}`).join(", ");
@@ -278,26 +355,26 @@ test("an all-inside-tierDays window offers each project one pass per interval, a
   for (const p of projects) {
     const at = times(p.name);
     for (let i = 1; i < at.length; i += 1) {
-      assert.ok(at[i] - at[i - 1] >= 5000, `${p.name} was offered twice inside one interval (${(at[i] - at[i - 1]) / 1000}s apart): ${spread}`);
+      assert.ok(at[i] - at[i - 1] >= 5000, `${p.name} was offered twice inside one interval (${(at[i] - at[i - 1]) / 1000}s apart): ${spread} (the window ${settledText(run.settles)})`);
     }
   }
   // AND THE SWEEP REACHES THE TAIL: with two pass slots a second and six projects, every project is offered inside the
   // first ten ticks, not left behind the two that sort first.
   for (const p of projects) {
     const at = times(p.name);
-    assert.ok(at.length >= 1, `${p.name} was never offered a pass: ${spread}`);
-    assert.ok(at[0] - from <= 10_000, `${p.name} waited ${Math.round((at[0] - from) / 1000)}s for its first offer: ${spread}`);
+    assert.ok(at.length >= 1, `${p.name} was never offered a pass: ${spread} (the window ${settledText(run.settles)})`);
+    assert.ok(at[0] - from <= 10_000, `${p.name} waited ${Math.round((at[0] - from) / 1000)}s for its first offer: ${spread} (the window ${settledText(run.settles)})`);
   }
   // The scan still runs for a project that needs it: the gate ages a repeatedly refused project and lets its pass
   // through, and that pass puts the project's six trees on the queue.
   const scanned = pool.attempts.filter((a) => a.ok && a.project === "poc-guidelines").length;
-  assert.ok(scanned >= 6, `poc-guidelines' six trees are scanned once its pass is admitted, got ${scanned}`);
+  assert.ok(scanned >= 6, `poc-guidelines' six trees are scanned once its pass is admitted, got ${scanned} (the window ${settledText(run.settles)})`);
 });
 
 test("a quiet all-recent window still scans every project, first to last, and never mutes the row cadence", async () => {
   const { scheduler, pool, projects, offers } = allRecentFleet({ busy: false, dormantSeconds: 5 });
   const ticks = 20;
-  await drive(scheduler, { ticks, clockFrom: Date.UTC(2026, 11, 24, 15, 0, 0) });
+  const run = await drive(scheduler, { ticks, clockFrom: Date.UTC(2026, 11, 24, 15, 0, 0), pool });
 
   const count = (name) => offers.filter((o) => o.name === name).length;
   const spread = projects.map((p) => `${p.name}=${count(p.name)}`).join(", ");
@@ -308,12 +385,12 @@ test("a quiet all-recent window still scans every project, first to last, and ne
     // counted here rather than required of the pass, and a row neither reader touched is still a failure.
     const read = pool.attempts.filter((a) => a.ok && a.project === p.name).length;
     const byPass = pool.attempts.filter((a) => a.ok && a.project === p.name && a.depth === "full").length;
-    assert.ok(read >= rows, `${p.name}'s rows were not read by either reader (${read} of ${rows}, ${byPass} by its pass): ${spread}`);
+    assert.ok(read >= rows, `${p.name}'s rows were not read by either reader (${read} of ${rows}, ${byPass} by its pass): ${spread} (the window ${settledText(run.settles)})`);
   }
   // The per-row cadence is untouched: a row whose dormant interval has come round is put on the queue by the tick
   // itself (a fast read), not only by a pass.
   const fast = pool.attempts.filter((a) => a.ok && a.depth === "fast");
-  assert.ok(fast.length >= 1, "a due row is still read on its own cadence");
+  assert.ok(fast.length >= 1, `a due row is still read on its own cadence (the window ${settledText(run.settles)})`);
 });
 
 // ---- the ROW-level duplicate: a (project,row) pair put on the queue twice inside its own interval -----------------
@@ -365,7 +442,7 @@ test("a project pass reads its row block once per interval, not twice: the due c
   for (const row of passReads) assert.equal(row.depth, "full", "the pass is the only reader so far");
 
   // TWENTY SECONDS OF TICKS: not one pair may be put on the queue a second time inside its interval.
-  await drive(scheduler, { ticks: 20, clockFrom: from });
+  const first = await drive(scheduler, { ticks: 20, clockFrom: from, pool });
   const byPair = enqueuesByPair(pool);
   const twice = [];
   for (const [key, list] of byPair) {
@@ -374,18 +451,44 @@ test("a project pass reads its row block once per interval, not twice: the due c
       if (gap < LIVE_MS) twice.push(key.split("/").slice(-2).join("/") + " (" + (gap / 1000).toFixed(1) + "s apart, " + list[i - 1].depth + " then " + list[i].depth + ")");
     }
   }
-  assert.deepEqual(twice, [], `a (project,row) pair was enqueued twice inside one ${LIVE_MS / 1000}s interval: ${twice.join("; ")}`);
-  assert.equal(byPair.size, 27, "every row of every project reached the queue");
-  for (const [key, list] of byPair) assert.equal(list.length, 1, `${key} was enqueued ${list.length} times inside its interval`);
+  assert.deepEqual(twice, [], `a (project,row) pair was enqueued twice inside one ${LIVE_MS / 1000}s interval: ${twice.join("; ")} (the window ${settledText(first.settles)})`);
+  assert.equal(byPair.size, 27, `every row of every project reached the queue (the window ${settledText(first.settles)})`);
+  for (const [key, list] of byPair) assert.equal(list.length, 1, `${key} was enqueued ${list.length} times inside its interval (the window ${settledText(first.settles)})`);
 
   // AND THE ROW STILL COMES DUE AGAIN: one interval later the due clock reads every pair, on its own slot, so the fix
   // has not muted the cadence it re-anchored.
-  await drive(scheduler, { ticks: 60, clockFrom: from + 20_000 });
+  //
+  // A BOUNDED WAIT, NOT A FIXED WINDOW (row 1542, the same reading as the wait above, one level up). `dueAfter`
+  // re-anchors a row this pass read at `scannedAt + slot`, and a row's slot is up to one whole interval
+  // (lib/scheduler-lifecycle.js tierSlots), so a row read in the first drive's last second is due as late as 80 s in;
+  // ninety ticks from 20 s ends at 110 s and covers that. But the last tick of ANY fixed window can be the second a
+  // pair comes due, and a dispatch on that second can be yielded by the scan gate or refused at the queue: the red
+  // then says "never read again" while the due clock was working. Measured here: 8 red in 60 runs alone with a 60 s
+  // window, and 6 in 60 with a 90 s one - a boundary, not a width. The fixture is why the slip costs a whole interval:
+  // a seeded row carries the REAL clock in `scannedAt` (eight hours ahead of this virtual window), so the park's
+  // "a read landed at or after the claim" test reads every unpaid claim as paid, and a yielded dispatch waits out the
+  // cadence instead of the one tick production gives it. So the window is extended in 30 s steps while any pair is
+  // still waiting for its second read, and two steps are enough for the worst legitimate schedule (a scan at the
+  // first window's last second, plus one yielded dispatch, plus the cadence); a `dueAfter` that pushed a claim a third
+  // interval past its slot still runs out and reds. The case reports how many steps it needed.
+  const second = await drive(scheduler, { ticks: 90, clockFrom: from + 20_000, pool });
+  const settles = second.settles.slice();
+  let clock = second.clock;
+  let extension = 0;
+  const waiting = () => [...enqueuesByPair(pool).values()].filter((list) => list.length < 2).length;
+  while (waiting() > 0 && extension < 2) {
+    const more = await drive(scheduler, { ticks: 30, clockFrom: clock, pool });
+    clock = more.clock;
+    settles.push(...more.settles);
+    extension += 1;
+  }
+  const leftWaiting = waiting();
+  const windowText = `${settledText(settles)}, ${extension} x 30 s extension(s) for ${leftWaiting} pair(s) still waiting`;
   for (const [key, list] of enqueuesByPair(pool)) {
-    assert.ok(list.length >= 2, `${key} was never read again after the pass: dueAfter must not become a no-op`);
+    assert.ok(list.length >= 2, `${key} was never read again after the pass: dueAfter must not become a no-op (the window ${windowText})`);
     for (let i = 1; i < list.length; i += 1) {
       const gap = list[i].at - list[i - 1].at;
-      assert.ok(gap >= LIVE_MS, `${key} was read ${(gap / 1000).toFixed(1)}s after its previous read, inside its ${LIVE_MS / 1000}s interval`);
+      assert.ok(gap >= LIVE_MS, `${key} was read ${(gap / 1000).toFixed(1)}s after its previous read, inside its ${LIVE_MS / 1000}s interval (the window ${windowText})`);
     }
   }
   // The rows are genuinely live, so this is the 30 s cadence and not the dormant one.
@@ -404,6 +507,7 @@ test("a row whose cadence has elapsed is still pulled forward and enqueued, so d
 
   const realNow = Date.now;
   Date.now = () => from;
+  let settle = { turns: 0, ms: 0 };
   try {
     scheduler.dueAfter(project.name, store.rowsFor(project.name), from);
     // The backward move is KEPT for a genuinely due row: the claim goes back by the row's slot, so its due time is in
@@ -415,11 +519,13 @@ test("a row whose cadence has elapsed is still pulled forward and enqueued, so d
       assert.ok(Date.parse(row.nextReadAt) <= from, row.name + " is due now, not one interval from now: " + row.nextReadAt);
     }
     scheduler.enqueueDue(project, from);
-    await new Promise((resolve) => setImmediate(resolve));
+    // THE SAME WAIT A TICK GETS, because `enqueueDue` is the other place this file dispatches work. One turn was a
+    // count of turns for work that must be finished before the frozen clock is handed back.
+    settle = await settled(scheduler, pool);
   } finally {
     Date.now = realNow;
   }
   const reads = pool.attempts.filter((a) => a.ok);
-  assert.equal(reads.length, 2, "both due rows are put on the queue on the next tick, got " + reads.length);
+  assert.equal(reads.length, 2, `both due rows are put on the queue on the next tick, got ${reads.length} (it ${settledText([settle])})`);
   assert.deepEqual(reads.map((a) => a.path).sort(), store.rowsFor(project.name).map((r) => r.path).sort());
 });
