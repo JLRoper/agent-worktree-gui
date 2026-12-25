@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.171 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.172 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1426 releases from v0.1.0 (2026-10-20) to v3.43.171 (2026-12-24), 4011 commits listed between the tags. The landing's own version bump
+1427 releases from v0.1.0 (2026-10-20) to v3.43.172 (2026-12-24), 4016 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.172 — 2026-12-24 · 5 commits
+
+[`72fdeb0`](https://github.com/JLRoper/agent-worktree-gui/commit/72fdeb0c578bcd279831dd309c3a8454501ee856) · [compare v3.43.171...v3.43.172](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.171...v3.43.172)
+
+### Fixed
+
+- fix(harness): a quiet window waits for the pass, not for a count of turns (row 1541) ([`b4e70c4`](https://github.com/JLRoper/agent-worktree-gui/commit/b4e70c41b7342b067deccdadaf2583a01af93701))
+
+### Docs & tests
+
+- docs: render the changelog - 1426 releases ([`17d04c1`](https://github.com/JLRoper/agent-worktree-gui/commit/17d04c1aa5094e699211f4e55838b6bc18ea9ef4))
+- docs(reports): the trace reads as offsets, so the page adds no digit run to the shape gate ([`b3bc7f6`](https://github.com/JLRoper/agent-worktree-gui/commit/b3bc7f695fed6ff67b87b51e95bac18cbbdd3fe2))
+- docs(reports): the batch arm that is load sensitive, and the A/B that clears this change of it ([`b067c37`](https://github.com/JLRoper/agent-worktree-gui/commit/b067c37088d4257aaf3062217db371c994aafa9b))
+- docs: render the changelog - 1426 releases ([`1743c40`](https://github.com/JLRoper/agent-worktree-gui/commit/1743c40c735f32f76f137c9d5596ffc9fdb30f10))
 
 ## v3.43.171 — 2026-12-24 · 3 commits
 
