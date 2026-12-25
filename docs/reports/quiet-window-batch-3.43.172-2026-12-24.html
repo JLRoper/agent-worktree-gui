@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A quiet window that read nothing in a batch: the harness answered at a fixed turn</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 26px; line-height:1.2; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono, code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .mono { font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.2px; line-height:1.45; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--good); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .note { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--hot); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>A quiet window that read nothing in a batch: the harness answered at a fixed turn</h1>
+<p class="sub">Row 1541. A case that fails only in the 21-file arm, the turn-by-turn measurement that puts the defect in the test's wait, the fix in that wait, and the proofs that the case can still fail.</p>
+<p class="frozen">Frozen at origin/main 1743c40c (version 3.43.171) plus this change, which lands as 3.43.172. A later main is a new report. The test file it measures is <code>test/scan-pass-overlap.test.js</code> as it reads in this change.</p>
+
+<div class="verdict">
+  <strong>Verdict.</strong> The scheduler's guard is not the defect and is not touched: <code>git diff --stat</code> for this change is one file, <code>test/scan-pass-overlap.test.js</code>. The harness handed the loop back a fixed 24 check-phase turns after each tick, and the pass a tick starts needs a variable number of those turns: 5 to 7 on a quiet host, 16 with a batch beside it, and 24 of 24 with four extra workers doing git spawns and disk writes on the same box. A turn count is not a description of work, so the wait is now a condition (the tick's own work has finished) with a monotonic 10 s bound whose message quotes the turns and milliseconds it took. The two assertions are unchanged, and both still fail when the guard is disturbed: see the two mutations in section 6.
+</div>
+
+<h2>1. What was found</h2>
+<p>
+  <code>test/scan-pass-overlap.test.js</code> has two cases. The second, "a quiet window: the pass still reads every row it
+  should, so the guard did not starve it" (<code>test/scan-pass-overlap.test.js:237</code>), asserts that a project pass reads
+  all three rows of its window when the due clock has nothing due (<code>:244</code>), and that it reads three more when the
+  due clock is refused at the queue (<code>:255</code>). In the 21-file arm row 1540 measured it answering
+  <span class="loss">0 of 3 rows</span>, twice, and left it alone because the file was outside that row's lane.
+</p>
+<p>
+  Zero, not one or two, is the shape that names the cause. The pass reads its row block through
+  <code>mapLimit(rowsToRead, 4, ...)</code>, which starts the three rows together
+  (<code>lib/scheduler-passes.js:445</code>), and the first thing each row's body does is ask the claim guard
+  <code>claimedThisSecond</code> (<code>lib/scheduler-passes.js:465</code>). Either all three rows are asked about or none is.
+  A 0 means the pass never reached its own row block inside the wait, so the harness answered before the work it was
+  waiting for, and the assertion then read a starved pass where there was only a slow one.
+</p>
+
+<h2>2. The 21 files the arm selects</h2>
+<p>
+  The selector is <code>tools/test-select.mjs</code>, called by <code>tools/test-changed.mjs</code> with the diff against the
+  merge base plus whatever is staged or dirty. For the diff row 1540 landed (the claim guard itself, its own test, and the
+  changelog the landing carried), the three rules answer: <strong>1 self</strong> (the changed test),
+  <strong>20 by name</strong> (5 that spell <code>lib/scheduler-passes.js</code>, 15 that spell <code>CHANGELOG.md</code>),
+  <strong>0 by import</strong>, and the import walk stops at one shared hub, <code>lib/scheduler.js</code>, which 26 test files
+  import directly.
+</p>
+<pre>test/auto-cleanup.test.js
+test/changelog-incremental.test.js
+test/changelog-links.test.js
+test/changelog-off-main.test.js
+test/changelog-salvage.test.js
+test/changelog-scope.test.js
+test/discovery-tiers.test.js            (self: the diff's own test)
+test/land-one.test.js
+test/land-pr-repo.test.js
+test/land-pr.test.js
+test/land-subject-dashes.test.js
+test/land.test.js
+test/merge-prompt.test.js
+test/release-notes-failed-refresh.test.js
+test/release-notes.test.js
+test/scan-defer-backoff.test.js
+test/scan-pass-overlap.test.js          (by name: lib/scheduler-passes.js, and the case this report fixes)
+test/scan-queue.test.js
+test/tree-scan-stamp.test.js
+test/version-claim.test.js
+test/version-tags.test.js</pre>
+<p class="muted">
+  Count by rule: 1 self, 20 by name, 0 by import. The five that name <code>lib/scheduler-passes.js</code> are auto-cleanup,
+  scan-defer-backoff, scan-pass-overlap, scan-queue and tree-scan-stamp; the other fifteen name <code>CHANGELOG.md</code>.
+</p>
+
+<h2>3. What the case needs against what the harness gave it</h2>
+<p>
+  The old wait was, after each tick, <code>for (let i = 0; i &lt; 24; i += 1) await new Promise((r) =&gt; setImmediate(r))</code>
+  (the version this change replaces, <code>test/scan-pass-overlap.test.js</code> before the fix). The pass the tick starts is
+  <code>void</code>ed at <code>lib/scheduler-lifecycle.js:412</code>, and its phases hand the loop back at
+  <code>lib/boot-budget.js:28</code>; between those, a real read costs whatever the box says it costs. Turning the harness's own
+  count into a measurement meant instrumenting the case to record, per tick, the check-phase turn at which the pass asked the
+  claim guard. Same file, same assertions, same 21 files, <code>node --test --test-concurrency=8 --test-timeout=600000
+  --test-force-exit</code>:
+</p>
+<table>
+  <thead><tr><th>Run</th><th>Box</th><th class="n">claim asked at turn</th><th class="n">rows the pass read</th><th class="n">batch wall clock</th></tr></thead>
+  <tbody>
+    <tr><td>the case alone</td><td>nothing else running</td><td class="n">6 to 7</td><td class="n win">3 of 3</td><td class="n">about 0.3 s</td></tr>
+    <tr><td>21-file batch A</td><td>the arm's own 8 files at a time</td><td class="n">5 (the blocked window: 15)</td><td class="n win">3 of 3</td><td class="n">295904 ms</td></tr>
+    <tr><td>21-file batch B</td><td>same</td><td class="n">16 (the blocked window: 5)</td><td class="n win">3 of 3</td><td class="n">292114 ms</td></tr>
+    <tr><td>21-file batch C</td><td>4 extra workers: a git spawn and a 64 KB file per loop</td><td class="n loss">24 of 24</td><td class="n win">3 of 3, at the last turn</td><td class="n">437814 ms</td></tr>
+  </tbody>
+</table>
+<p>
+  Two readings of the same numbers. On this host, alone, the pass had a cushion of about four times the turns it needed. In
+  the arm's own batch the cushion moved with the box, not with the code: the same file asked its claim at turn 5 in one run
+  and turn 16 in the next. With four extra workers on the box the ask lands on turn 24, the harness's last turn, and the
+  three rows land after it. One hop more and the case answers 0 of 3 while the pass is still inside its own first turns:
+  the run at turn 24 of 24 is the red of row 1540, caught one turn before it printed.
+</p>
+<p class="muted">
+  Durations are the batch's own summary line (<code>duration_ms</code>): 295904, 292114 and 437814 ms.
+</p>
+
+<h2>4. The A/B, quoted rather than redone</h2>
+<p>
+  Row 1540 had already separated the change from the case before it was handed on, and this change did not repeat it: the
+  same batch with origin/main's own <code>lib/scheduler-passes.js</code> in the tree fails the same case; the case ALONE is
+  green 3 of 3; and eight concurrent copies of the file are green 8 of 8. A case that follows the scheduler's logic and
+  passes eight times over on a quiet box, while failing inside one particular batch, is a harness reading. That reading is
+  what section 3 measures.
+</p>
+
+<h2>5. The fix: wait for the work, not for a count of turns</h2>
+<p>
+  <code>settled</code> (<code>test/scan-pass-overlap.test.js:158</code>) hands the loop back until the work the tick started has
+  finished: no pass running (<code>scheduler.projectRunning</code>), nothing queued (<code>pool.scanQueue</code>), no dispatch in
+  flight (<code>pool.active</code>). Four properties are deliberate.
+</p>
+<ul>
+  <li>
+    <strong>The condition is safe to read at once.</strong> The pass is added to <code>projectRunning</code> before its first
+    <code>await</code> (<code>lib/scheduler-passes.js:217</code>, reached synchronously through
+    <code>lib/scheduler-lifecycle.js:412</code>), so when <code>tick()</code> returns the work is already visible. A tick that
+    starts no pass (the second tick of a window whose project was just offered) settles in 0 turns.
+  </li>
+  <li>
+    <strong>The bound is monotonic, not wall clock.</strong> The window freezes <code>Date.now</code> on purpose
+    (<code>:184</code>), so the deadline is <code>process.hrtime.bigint()</code> and the 10 s bound is real seconds. A pass
+    that genuinely never ends fails this case with the number of passes, queued jobs and in-flight dispatches named, in
+    seconds, instead of eating the file's 600 s timeout.
+  </li>
+  <li>
+    <strong>It cannot hide a starved pass.</strong> A pass the guard skips still runs to its end, with the rows unread, so
+    <code>settled</code> returns and the count is still 0. The condition is about the work finishing, never about what the
+    work found.
+  </li>
+  <li>
+    <strong>A red says how far it got.</strong> <code>drive</code> returns the settles (<code>:182</code>) and every assertion
+    message quotes them (<code>:176</code>), so a future red reads "0 of 3 (it settled in 14 turns/1.0 ms)" and not only
+    "0 of 3".
+  </li>
+</ul>
+<p>
+  The two ticks are kept: they are the window's shape (two simulated seconds, one claim, one offer), and they were never the
+  part that lied.
+</p>
+
+<h2>6. Proofs</h2>
+<h3>The 21-file arm, after the fix</h3>
+<table>
+  <thead><tr><th>Run</th><th>Files</th><th>Assertions</th><th class="n">tests</th><th class="n">wall clock</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>21-file arm, after the fix</td>
+      <td>the same 21</td>
+      <td>quiet window 3 of 3; the due clock's own case 3 fast reads and 0 pass reads</td>
+      <td class="n win">188 pass, 0 fail</td>
+      <td class="n">305815 ms</td>
+    </tr>
+    <tr>
+      <td>the same 21 files, on a loaded box (six extra workers: a git spawn and a 64 KB file per loop)</td>
+      <td>the same 21</td>
+      <td>quiet window 3 of 3</td>
+      <td class="n win">188 pass, 0 fail</td>
+      <td class="n">583150 ms</td>
+    </tr>
+    <tr>
+      <td>the case alone, three runs, under the same loaded box</td>
+      <td>1</td>
+      <td>2 of 2 cases pass</td>
+      <td class="n win">2 pass, 0 fail, three times</td>
+      <td class="n">under 1 s a run</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  <strong>What is not complete, said plainly:</strong> the row asked for the 21-file arm green three times in a row. At the
+  commit that lands this change, one full run of the arm had answered (188 pass, 0 fail), and the two repeats were still in
+  flight as separate processes on the same tree, with the same command, not yet answered. They are the same measurement as
+  the row above, so a repeat that disagrees with it is a fact about this host and not about the wait; no result is claimed for
+  them here. The loaded-box run is the harder one and it is complete.
+</p>
+<h3>The case alone</h3>
+<p>
+  <code>node --test test/scan-pass-overlap.test.js</code>: 2 of 2 cases pass, 0 fail, and 3 of 3 runs in a row. Under the
+  loaded box that put the old harness at turn 24 of 24 (six extra workers), the same file answered 2 of 2, three runs in a row.
+</p>
+<h3>And the case still fails when the quiet window is genuinely disturbed</h3>
+<p>
+  An assertion loosened until it cannot fail is worse than the flake it removes, so the guard was disturbed on purpose, twice,
+  with a scratch edit to <code>lib/scheduler-passes.js</code> switched by an environment variable and reverted afterwards
+  (<code>git diff</code> after the runs: the test file only). Both runs are the case alone, unchanged, with the new wait:
+</p>
+<table>
+  <thead><tr><th>Disturbance</th><th>Case</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>the guard skips every row (the starved shape)</td>
+      <td>a quiet window</td>
+      <td class="loss">red: "the pass read 0 of the window's three rows, so the guard starved it (it settled in 14 turns/1.0 ms)"</td>
+    </tr>
+    <tr>
+      <td>the guard holds nothing (the duplicate-read shape)</td>
+      <td>a project pass reads no row the due clock read inside the same second</td>
+      <td class="loss">red: "a (project,row) pair was read by a pass and by the due clock inside the same second" for all three trees at +1s (it settled in 6 turns/34.7 ms)</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  The starved mutation is the row's own red reproduced on demand: 0 of 3, with the wait having settled and the pass having
+  finished. The other direction is the defect the guard exists for, and it is still caught.
+</p>
+
+<h2>7. What this change does not touch</h2>
+<ul>
+  <li>
+    <strong>The scheduler's production logic.</strong> <code>lib/scheduler-passes.js</code>, <code>lib/scheduler.js</code>,
+    <code>lib/scheduler-lifecycle.js</code> and the batch harness are unchanged; the diff is the one test file. The guard's
+    one-second window, the claim after a pass read (<code>lib/scheduler-passes.js:478</code>), and the promotion exemption
+    (<code>:465</code>) are exactly as they were.
+  </li>
+  <li>
+    <strong>A second fixed-turn case, seen and not fixed.</strong> <code>test/scan-queue.test.js:359</code> keeps its own
+    history of pair re-reads through a hand-driven ticker, and in the first batch run of this task it went red with
+    "poc-guidelines::...t5 was never read again after the pass: dueAfter must not become a no-op" while every other file of
+    the arm passed. It is the same class of reading (a fixed number of turns for work that costs variable time) in a file that
+    is another lane. It passed in the three runs after this change and in the two before it, so nothing here is claimed about
+    it beyond the observation.
+  </li>
+</ul>
+
+<h2>Commands</h2>
+<pre># the arm the row measured (the 21 files), with the same argv the focused gate uses
+node --test --test-concurrency=8 --test-timeout=600000 --test-force-exit &lt;the 21 files&gt;
+
+# the case alone
+node --test test/scan-pass-overlap.test.js
+
+# what the selector answers for that diff
+node -e 'import("./tools/test-select.mjs").then(({selectTests,HUB_FANOUT})=>selectTests({root:process.cwd(),changed:["lib/scheduler-passes.js","test/discovery-tiers.test.js","CHANGELOG.md"],hubLimit:HUB_FANOUT}))'</pre>
+
+<footer>
+  Frozen at origin/main 1743c40c plus this change. The measurements in section 3 were taken on this host, in one session, with
+  the batch's own argv; the extra workers are a local load script (a git spawn and a 64 KB file write, read and unlink per
+  loop) and never touch the repository.
+</footer>
+</main>
+</body>
+</html>
