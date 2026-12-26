@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The scan-queue fixture's clock, 3.43.174</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px 64px; background: #14161a; color: #d8dde4;
+         font: 15px/1.62 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 940px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f2f5f8; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 34px 0 10px; color: #f2f5f8; border-bottom: 1px solid #262b33; padding-bottom: 6px; }
+  p { margin: 10px 0; }
+  .sub { color: #8f9aa8; font-size: 13.5px; margin-bottom: 22px; }
+  .verdict { border-left: 3px solid #4fa3f7; background: #1a1f26; padding: 12px 16px; margin: 20px 0 8px; border-radius: 0 4px 4px 0; }
+  code, .m { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: #1d222a; border: 1px solid #262b33; border-radius: 3px; padding: 1px 5px; color: #c9d6e4; }
+  pre { background: #101318; border: 1px solid #262b33; border-radius: 5px; padding: 12px 14px;
+        overflow-x: auto; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.6px; line-height: 1.5; color: #c2ccd8; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.6px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #232830; vertical-align: top; }
+  th { color: #9fb0c2; font-weight: 600; font-size: 12.6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.green { color: #6ed3a0; }
+  td.red { color: #f08a8a; }
+  .cite { color: #7f8b99; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.4px; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid #262b33; color: #77828f; font-size: 12.6px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The scan-queue fixture dates its own reads</h1>
+<div class="sub">
+  Measured at agent-worktree-gui 3.43.174, on branch <code>20261225_1303_KEY-741984_scanQueueFixtureClock2</code>,
+  commit <code>c59fb370</code>. Row 1543's consequence, fixed in one test file.
+</div>
+
+<div class="verdict">
+  The test file's fixture now supplies the instant a seeded read is dated at, so an age assertion measures the
+  scheduler's rule instead of this host's clock. The case reads both directions in one run: an aged row comes due at
+  once, is refused while the page is busy and the project heavy, and is read on its park's expiry when the page goes
+  quiet. Production modules are untouched.
+</div>
+
+<h2>The defect: a wall clock inside a frozen window</h2>
+<p>
+  <code>test/scan-queue.test.js</code> drives the real Scheduler with <code>Date.now</code> frozen to a virtual
+  second, and then asks whether a row's cadence elapsed. The store dates every read from the machine:
+  <span class="cite">lib/store.js:210</span> <code>row.scannedAt = new Date().toISOString()</code>. A row seeded for
+  the 2026-12-24T18:58:00Z window was therefore stamped with this host's date, measured at
+  2026-12-25T18:16:21Z and, on the run recorded below, 2026-12-26T18:03:58Z: more than a day younger than the case
+  asked for. Two of the scheduler's own readings take that stamp as an age:
+</p>
+<ul>
+  <li>
+    <span class="cite">lib/scheduler-lifecycle.js:740</span> <code>dueAfter</code> takes
+    <code>base = read &lt;= from ? read : from</code>, so a read dated in the window's future reads as
+    <code>from</code> and the row's claim is pushed forward instead of pulled back. A row four intervals overdue never
+    comes due.
+  </li>
+  <li>
+    <span class="cite">lib/scheduler-lifecycle.js:785</span> <code>enqueueDue</code> treats a claim as paid when
+    <code>scannedAt &gt;= claim</code>, so a claim nothing has read reads as settled and a parked row waits out its
+    whole cadence instead of the single tick its park asked for.
+  </li>
+</ul>
+<p>
+  The pass stamps each row's claim from the same source: <span class="cite">lib/scheduler-passes.js:478</span> sets the
+  claim from <code>Date.now()</code> as it reads the row, and <span class="cite">lib/scheduler-passes.js:540</span> re-anchors the claims through
+  <code>dueAfter</code>. Inside a frozen window that is correct only because the case froze <code>Date.now</code>
+  first; a <em>seeded</em> row had no such protection.
+</p>
+
+<h2>The shape of the fix</h2>
+<p>
+  One helper wraps the single write that rewrites the stamp, and the fixture takes an instant:
+</p>
+<ul>
+  <li>
+    <span class="cite">test/scan-queue.test.js:209</span> <code>clockedStore()</code> returns a real <code>Store</code>
+    whose <code>putRow</code> re-dates the row it just wrote from <code>store.stampAt</code>, or from
+    <code>Date.now()</code> when no instant is named (inside a drive that is the tick's own second). It re-dates the
+    object <code>putRow</code> returns and stores by reference
+    (<span class="cite">lib/store.js:243</span> <code>this.rows.set(key, row)</code>), so the mutation is the stored
+    row, and <code>scannedAt</code> is excluded from the store's change test, so no extra generation is emitted.
+  </li>
+  <li>
+    <span class="cite">test/scan-queue.test.js:220</span> <code>touch</code> is deliberately left alone: it keeps what
+    its caller passed, which is how a case overrides one row's date.
+  </li>
+  <li>
+    <span class="cite">test/scan-queue.test.js:227</span> <code>allRecentFleet</code> gains <code>seedAt</code> and sets
+    <code>store.stampAt</code> around its seed loop only.
+  </li>
+</ul>
+<p>
+  <code>lib/</code> is not touched by this change: <code>git diff --name-only origin/main..HEAD</code> prints
+  <code>test/scan-queue.test.js</code> alone.
+</p>
+
+<h2>Evidence: the same case, both ways</h2>
+<p>
+  The case at <span class="cite">test/scan-queue.test.js:584</span> was run twice from one scratch copy of the file,
+  identical except that the second arm passed <code>seedAt: null</code> and so inherited the store's host clock. The
+  project is made heavy the way a slow read makes it, through the call <code>scanOne</code> makes itself:
+  <code>scheduler.scanGate.observe(project.name, HEAVY_SCAN_MS + 500)</code>
+  (<span class="cite">test/scan-queue.test.js:600</span>).
+</p>
+<table>
+  <thead><tr><th>Arm</th><th>Seeded scannedAt</th><th>Busy ticks</th><th>Quiet ticks</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>fixture's clock</td>
+      <td><code>2026-12-24T18:58:00.000Z</code>, the instant asked for</td>
+      <td>0 reads, 5 gate deferrals, 2 rows parked</td>
+      <td>2 reads at +3 s, park cleared</td>
+      <td class="green">pass</td>
+    </tr>
+    <tr>
+      <td>host clock</td>
+      <td><code>2026-12-26T18:03:58.976Z</code>, 26 hours younger</td>
+      <td>0 reads, 1 deferral, 0 rows parked</td>
+      <td>no read, nothing parked to retry</td>
+      <td class="red">fail: "the refused row is parked for its own retry, not left to the cadence"</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  The host arm is not a weaker version of the same measurement, it is the defect: the row was never due, so the gate
+  was never asked, so nothing was refused and nothing was parked. The +3 s offsets in the fixture arm are the park's
+  own retry, which is the behaviour a heavy project is supposed to get.
+</p>
+
+<h2>Gates run at this commit</h2>
+<table>
+  <thead><tr><th>Command</th><th>Answer</th></tr></thead>
+  <tbody>
+    <tr><td><code>node --test test/scan-queue.test.js</code>, three consecutive runs</td>
+        <td class="green">13 of 13 pass, 0 fail, in 295.0, 338.5 and 297.1 ms</td></tr>
+    <tr><td><code>npm run test:changed</code></td>
+        <td class="green">2 files (this file, plus scan-defer-backoff by name), 18 tests, 0 fail, 0.6 s, exit 0</td></tr>
+    <tr><td><code>npm run test:module lib/scheduler-lifecycle.js</code></td>
+        <td class="green">6 files that name or import the module, 36 tests, 0 fail, 1.7 s</td></tr>
+    <tr><td><code>npm run verify:row-chips</code></td>
+        <td class="green">178 checks, 0 failed</td></tr>
+  </tbody>
+</table>
+<p>
+  The brief's "21 file batch" does not exist in this tree: <code>node tools/test-batches.mjs --list</code> prints four
+  batches of 332, 97, 234 and 120 files, and no 21 file set, so the 6 file module set above was run in its place as
+  the wider check. The full suite belongs to the turnover container and was not run here.
+</p>
+
+<h2>Row 1543's waiting fix is still in place</h2>
+<p>
+  The fixture still routes every row dispatch through the pool's dispatch set
+  (<span class="cite">test/scan-queue.test.js:294</span>), so a tick waits for its pass and its dispatch rather than
+  for a count of turns, and <code>settled</code> (<span class="cite">test/scan-queue.test.js:328</span>) is what every
+  case calls before the frozen clock is handed back. The instrumented 10 000 ms cost that made this project heavy and
+  refused every later dispatch with <code>cap</code> is exactly what the heavy arm now exercises on purpose instead of
+  by accident. Nothing in that path was edited by this change.
+</p>
+
+<h2>What this does not do</h2>
+<ul>
+  <li>It does not add a clock option to <code>lib/store.js</code> or to any production module. The fixture wraps the
+      write; the store still stamps from <code>new Date()</code> in production.</li>
+  <li>It does not touch the board fixtures' clock (<code>tools/fixture-clock.mjs</code>, row 962) or the pin scans,
+      the version tags tool, or the click instrument. Those are other lanes.</li>
+  <li>It does not change a timing threshold. <code>LIVE_MS</code>, <code>HEAVY_SCAN_MS</code> and the cadences are
+      read from the modules as they are.</li>
+  <li>It does not claim a flake rate for the wider file set: three consecutive green runs of this file is a
+      determinism reading, not a probability.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre>cd &lt;this worktree&gt;
+node --test --test-reporter=spec test/scan-queue.test.js
+npm run test:changed
+npm run test:module lib/scheduler-lifecycle.js
+npm run verify:row-chips</pre>
+
+<footer>
+  Frozen at 3.43.174 plus commit c59fb370. A later main is a new report, not an edit to this one. Numbers on this page
+  were taken on the landing worktree named above, on this host, in one session.
+</footer>
+
+</main>
+</body>
+</html>
