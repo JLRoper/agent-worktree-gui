@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Board stall - a silent run, a stale record, and the clocks that did not fire - 2026-12-26</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.id{ font:12.5px ui-monospace,Consolas,monospace; white-space:nowrap; }
+  code{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .stamp{ display:inline-block; border:1px solid var(--warn); color:var(--warn); border-radius:999px; padding:2px 10px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Board stall - a silent run, a stale record, and the clocks that did not fire</h1>
+<p class="sub">agent-worktree-gui, measured on the panel at 127.0.0.1:7331 on 2026-12-26T18:05Z, tree <code>20261226_1302_KEY-741984_boardDarkFifteenHours3</code> cut from main at <code>6f06b3fd</code>. This page is self contained: every number below was read from the live job store, the live panel log, or the code at that commit.</p>
+
+<p><span class="stamp">In progress</span> &nbsp; This page was written before any fix, deliberately: the predecessor run spent twelve hours fifty-eight minutes and committed nothing. The finding is complete. The fix section is being written now.</p>
+
+<div class="cards">
+  <div class="card"><b>3</b><span>silent runs sampled</span></div>
+  <div class="card"><b>15h44m</b><span>longest silence, 02:18:14Z to 18:02:18Z</span></div>
+  <div class="card"><b>0/3</b><span>ended by a panel reaper</span></div>
+  <div class="card"><b>12h56m</b><span>one host suspend, named by the panel's own classifier</span></div>
+  <div class="card"><b>1</b><span>stale record reading live right now</span></div>
+  <div class="card"><b>0</b><span>cadence wakes in the 22h gap</span></div>
+</div>
+
+<h2>What was asked</h2>
+<p>Three samples from one day. Run <code>32e217b7</code> sat on a terminal call at iteration 2 from 02:18:14Z until a cap ended it, fifteen hours forty-four minutes in which no cadence wake, no queue sweep and no watchdog started, on a 170 job store, for every assistant. Then <code>5bda94ca</code> and <code>9b433648</code> both went silent near 2490 seconds and both ended inside the same second, one failed and one cancelled. What should have detected a 30 minute silence and did not, and why did one thread's silence hold every other thread?</p>
+
+<h2>Answer in one paragraph</h2>
+<p>Two different things went wrong, and the second is the one that lasted. First, the host was suspended, twice, and every detector on the panel is a Node timer or a wall clock difference, so none of them could run while it slept; the samples are real but their fifteen hours are mostly suspension, not a live hung process. Second, and this is the durable defect, the panel has no bound on what counts as a live record. A run with a tool in flight is exempt from the stall reaper for ever (<code>lib/jobs.js:8670</code>), and its only backstop is a per-run <code>setTimeout</code> (<code>lib/jobs.js:5887</code>) that cannot fire across a suspend and does not exist after a restart. On the assistant thread the same missing bound is worse: <code>assistantLive()</code> (<code>lib/assistant/briefing.js:164</code>) answers true for any record whose status is <code>running</code>, with no age test at all, and the cadence driver treats that answer as "a turn is in progress" and resets its own clock on every pass (<code>lib/assistant/queue-ops.js:2240</code>). One record that never settles therefore silences that assistant's standing look for ever, and the standing look is the only thing that reads the other threads' queues. That is why one thread's silence held every other thread.</p>
+
+<h2>The three samples, from the live store</h2>
+<p>All three were found in the running panel's own job store (<code>GET /api/state</code>, 186 records, 2026-12-26T18:05Z). None of them carries a <code>reaped</code> record and none carries a <code>termination</code>: no panel reaper and no panel cap ended any of the three. Their budgets were 2400s and 3000s; the panel's stall reaper needs ten minutes of quiet and an age past the budget.</p>
+
+<table>
+  <tr><th>id</th><th>thread</th><th>started</th><th>ended</th><th>last thing it said</th><th>reaped</th><th>what ended it</th></tr>
+  <tr>
+    <td class="id">32e217b7</td>
+    <td>wtgui-a-test-fixture-dates-a-synth-d60788</td>
+    <td>2026-12-25T02:18:14.723Z</td>
+    <td>2026-12-25T18:02:18.857Z</td>
+    <td><code>tool terminal - ls tools/verify-fixture-clock.mjs test/ + 2 commands</code> at 02:18:37Z, whose <code>tool-out</code> arrived at 18:02:18Z</td>
+    <td class="bad">null</td>
+    <td>the gateway: <code>result run failed</code> at 18:02:18</td>
+  </tr>
+  <tr>
+    <td class="id">b95d06c6</td>
+    <td>wtgui-your-first-attempt-was-cance-cc6e95</td>
+    <td>2026-12-25T19:05:33.056Z</td>
+    <td>2026-12-26T08:04:08.238Z</td>
+    <td><code>tool terminal - head -8 ~/.wag/logs/server.out.log + 4 commands</code> at 19:07:11Z, never answered</td>
+    <td class="bad">null</td>
+    <td>the gateway: <code>result run failed</code> at 08:04:08</td>
+  </tr>
+  <tr>
+    <td class="id">1f5bf365</td>
+    <td>wtgui-third-attempt-and-the-first-04e87e</td>
+    <td>2026-12-25T19:05:34.109Z</td>
+    <td>2026-12-26T08:04:07.886Z</td>
+    <td>a <code>text</code> line at 19:05:52Z</td>
+    <td class="bad">null</td>
+    <td>the panel's cap, but only at 17:00:37Z the next day: <code>interrupted - killed by the panel: the run passed its 7200s wall-clock cap</code></td>
+  </tr>
+</table>
+
+<h3>Both samples ending inside one second is a host suspend, not a coincidence</h3>
+<p>The panel classifies its own event loop pauses. The log line for the pause that ended <code>b95d06c6</code> and <code>1f5bf365</code> is exact:</p>
+<pre>~/.wag/logs/server.out.log.20261226T170004615Z-c6520cb7
+08:03:56 warn event loop pause classified system-sleep: wall 46604080ms, monotonic 46604088ms, uptime 140079s, cpu 0%, activity idle
+08:04:07 run ledger: released run run_715ae51908364d75ace77a45b684a87e - the run settled cancelled
+08:04:08 run ledger: released run run_c8ce965865c34bdd80cac1c3ad83fec1 - the run settled failed
+08:04:09 warn event loop stalled 13450ms (descheduled, cpu 23%, at 08:04:09Z, activity: tier check)</pre>
+<p>46,604,080 ms is twelve hours fifty-six minutes and forty-four seconds of wall clock the process did not spend running, and the monotonic clock moved by the same amount, which is what a suspension looks like rather than a blocked thread. Windows' own System log carries the matching session transition at <code>2026-12-26T08:04:09Z</code> (<code>Kernel-Power</code> event 566, reason <code>SessionUnlock</code>). Both runs were released within one second of the wake, one as cancelled and one as failed: the panel's 7200s cap and the gateway's own inactivity report were both queued behind the same sleep and both fired at the first tick after it.</p>
+<p><code>32e217b7</code> is the same shape with a longer suspend. Its last output is at <code>02:18:37Z</code>; the next line of any kind in the panel's log is at <code>17:01:44Z</code> and it is the sentry noticing its own clock stopped:</p>
+<pre>~/.wag/logs/server.out.log.20261225T190009018Z-a238d9a9
+17:01:44 assistant watchdog: stale pass ran
+18:02:18 run ledger: released run run_870adbdcbb8744d09ee5207a56b1e13e - the run settled failed</pre>
+<p>That sentence is written by <code>supervise()</code> when <code>Date.now() - lastTickAt</code> is past three sentry intervals (<code>lib/assistant.js:5432</code>). So the sentry woke up, saw fourteen and a half hours of missing ticks, ran one pass, and went back to normal. It did not stop the run, and it was never going to: that pass only judges assistant turns, and <code>32e217b7</code> is a worker run on a worker thread.</p>
+
+<div class="note warnbox">
+  <p><b>The gateway agreed and its own words were wrong.</b> The run's terminal payload, stored verbatim on the card, reads <code>Agent inactive for 30 min - no tool calls or API responses. The agent appears stuck on tool 'terminal' (0s ...)</code>. The gateway's inactivity watchdog measured zero seconds of inactivity at the moment it declared thirty minutes of it, because its own clock had just been handed fourteen hours in one jump. A detector that compares two wall clocks cannot tell "the agent was stuck for 15 hours" from "we were not running for fifteen hours", and it names the wrong number when it wakes.</p>
+</div>
+
+<h2>The 14000 minute records: confirmed, and refuted as the blocker</h2>
+<p>The brief's premise is real and can be confirmed exactly. At 18:05Z the store held 144 records on assistant threads, and every one of them carried a per-thread <code>lastActiveAt</code> constant that is days old under more than one id:</p>
+<table>
+  <tr><th>thread</th><th>lastActiveAt on every record of that thread</th><th>age at 18:05Z</th><th>ids carrying it</th></tr>
+  <tr><td class="id">panel-assistant-3</td><td>2026-12-16T00:43:40.568Z</td><td class="bad">15,442 min (10.7 days)</td><td>turn 55 through turn 70</td></tr>
+  <tr><td class="id">panel-assistant-2-r5</td><td>2026-12-18T15:58:49.516Z</td><td class="bad">11,646 min (8.1 days)</td><td>turn 25 through turn 40</td></tr>
+  <tr><td class="id">panel-assistant-5</td><td>2026-12-24T16:56:33.951Z</td><td class="bad">2,949 min (2.0 days)</td><td>turn 15 through turn 21</td></tr>
+</table>
+<p><code>bde0318b</code> on <code>panel-assistant-5</code> is <code>running</code> right now with that two day old stamp, and it was created at 18:01:01Z today.</p>
+<div class="note">
+  <p><b>Refuted as the blocker, confirmed as a decoy.</b> <code>lastActiveAt</code> is not the run's clock. It is <code>info.at</code>, the session row's last-used stamp, copied into the summary from the gateway's session store (<code>lib/jobs.js:2112</code>), and it is identical for every record of a thread because the session is the same session. Anything that judged a run by this field would call a one minute old turn eight days stale, and <code>lib/panel-watch.js:185</code> already records that exact failure in the field. The blocker is not a stale timestamp: it is that <code>isLive()</code> reads <code>status</code> and nothing else (<code>lib/assistant/read.js:177-190</code>), so a record that says <code>running</code> is live no matter how old any clock on it is. The stale <code>lastActiveAt</code> is what makes the board look stalled to a human while the code sees nothing wrong.</p>
+</div>
+
+<h2>Four detectors that should have caught a 30 minute silence</h2>
+
+<h3>1. The worker stall reaper: exempted for ever by a tool in flight</h3>
+<p><code>sweepStalledRuns()</code> (<code>lib/jobs.js:8942</code>) runs every 15 seconds off the server's sweep chain. It requires ten minutes of quiet and an age past the run's budget, and then it asks <code>reapExempt()</code>. That function answers "a tool is in flight" whenever the card holds any <code>inflight</code> entry (<code>lib/jobs.js:8670</code>), and there is no bound on how long that entry may stand. The comment beside it states the assumption plainly: "The wall-clock cap still catches a tool that never returns." The cap is <code>setTimeout(..., maxRuntimeSeconds * 1000)</code> (<code>lib/jobs.js:5887</code>), which is a timer in this process. Across a suspend it fires at the first tick after the wake, hours late. After a panel restart it does not exist at all, because it is armed per run at create time. So the one thing standing between a hung tool call and a fifteen hour card is the weakest clock on the panel.</p>
+<p>All three samples had a terminal call in flight for the whole silence, so all three took this exemption on every pass. This is the direct answer to "what should have detected a 30 minute silence and did not".</p>
+
+<h3>2. The assistant turn watchdog: it only looks at assistant turns, and only at the newest one</h3>
+<p><code>supervise()</code> (<code>lib/assistant.js:5448-5491</code>) does bound an assistant's own turn: four quiet windows (16 minutes at the default <code>quietSeconds</code> of 240), a question or approval exempt, then it stops the turn and wakes the assistant. Two holes. It only looks at assistant threads, so it never saw any of the three samples. And it picks ONE record per assistant with <code>board.find(...)</code> (<code>lib/assistant.js:5458</code>), which returns the first live record in a newest-first list, so a second live record on the same thread is never judged at all.</p>
+
+<h3>3. The sleepy watchdog rules: assistant threads are filtered out</h3>
+<p><code>evaluate()</code> builds its list as <code>list.filter((j) =&gt; !this.isAssistantThread(j.thread))</code> (<code>lib/assistant.js:5842</code>). The quiet rule, the stranded rule, the loop rule and the approval rule therefore never apply to an assistant's own turn. That is deliberate (one owner per clock) but it means the only rule that could have fired on the assistant thread is rule 2 above.</p>
+
+<h3>4. The cadence driver: a live record resets its clock on every pass, so it can never come due</h3>
+<p>This is the one that held every thread. <code>checkCadence()</code> (<code>lib/assistant/queue-ops.js:2227</code>) wakes an assistant every <code>wakeEveryMinutes</code> (20 for the director) or, with no standing interval, on the queue's own floor. Its first act per assistant is:</p>
+<pre>lib/assistant/queue-ops.js:2240
+      if (this.assistantLive(who)) {
+        // A turn is running: it is this assistant's own look, in progress. Both clocks start again from its end.
+        this.cadenceAt.set(who, now);
+        this.queueIdleAt.set(who, now);
+        continue;
+      }</pre>
+<p><code>assistantLive(who)</code> is <code>this.jobs.list().some((j) =&gt; j.thread === thread &amp;&amp; isLive(j))</code> (<code>lib/assistant/briefing.js:164</code>). One record whose status reads <code>running</code> makes that true, with no age test, and the branch writes <code>now</code> into both clocks. A record that never settles therefore does not just delay the cadence, it holds it at zero for ever: each five second pass pushes the next due time five seconds further out. The same answer refuses new turns at the door (<code>lib/assistant/briefing.js:912</code>), is re-checked when a wake is queued (<code>lib/assistant/wakes.js:234</code>), and skips the daily clock (<code>lib/assistant/queue-ops.js:2340</code>). The cadence is the only thing on the panel that reads the other threads' queues, so one assistant whose thread carries a corpse stops the board's only periodic look at everybody else's work. That is the mechanism behind "one thread's silence held every other thread".</p>
+
+<h2>What the store says about the 22 hour gap</h2>
+<p>Between <code>2026-12-25T19:05:31Z</code> (the last assistant turn to settle, <code>b381bc0d</code> on <code>panel-assistant-3</code>) and <code>2026-12-26T17:00:30Z</code> (three assistant turns start within seven seconds of each other, one per assistant) the store holds no assistant turn at all. Twenty two hours, one turn per assistant at the end of it, and that burst is what a manual wake or a restart looks like, not a cadence. The cadence produced nothing in that window. Part of it is the suspend. Part of it is rule 4 above: the window in which the panel was demonstrably awake (17:01Z to 19:00Z on the 25th, and 08:04Z to 17:00Z on the 26th, nine hours of running time) produced no cadence wake either.</p>
+
+<h2>The fix</h2>
+<p>Being written against the three findings above, in this order. Nothing here weakens the 7200 second cap.</p>
+<ol>
+  <li><b>A bound on "a tool is in flight".</b> The in-flight exemption stops applying once the oldest in-flight call is older than the run's own budget. The call then becomes evidence of the silence rather than an excuse for it, and the existing quiet window, tree stillness read and gateway hold still have to agree before anything is stopped.</li>
+  <li><b>A bound on what counts as a live record.</b> One predicate, used by the cadence, the daily clock and the wake admission: a live status whose own clock (<code>lastEventAt</code>, then the newest line, then <code>startedAt</code>) is older than a bound is not a live turn. The cadence then resumes with a stale record present instead of being held by it.</li>
+  <li><b>Every live record on an assistant thread is judged, not just the newest.</b> The assistant watchdog iterates the thread's live records and stops each one past the bound.</li>
+</ol>
+
+<h2>The proof</h2>
+<p>Being written. Both directions are required: a planted stale record must not stop the cadence from waking, and a live run must never be reaped by the new bound.</p>
+
+<h2>What is not in this report</h2>
+<ul>
+  <li>The gateway's own inactivity watchdog is Hermes code, not this repository. The report says what it said at 18:02:18Z and stops there.</li>
+  <li>No claim is made about the 7200s cap being wrong. It is a real cap; the finding is that it is the only clock left when the reaper exempts a call, and that a timer is not a clock across a suspend.</li>
+</ul>
+
+<footer>
+  Measured against main at <code>6f06b3fd</code>, panel at <code>127.0.0.1:7331</code>, store snapshot at <code>2026-12-26T18:05:01Z</code>. Report authored in tree <code>20261226_1302_KEY-741984_boardDarkFifteenHours3</code>.
+</footer>
+
+</main>
+</body>
+</html>
