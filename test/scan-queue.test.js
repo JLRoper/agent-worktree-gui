@@ -9,6 +9,7 @@ import path from "node:path";
 import test from "node:test";
 import { ScanQueue, QUEUE_FULL, PROJECT_COALESCED } from "../lib/scan-queue.js";
 import { Scheduler } from "../lib/scheduler.js";
+import { HEAVY_SCAN_MS } from "../lib/scan-yield.js";
 import { Store } from "../lib/store.js";
 
 function job(key, project, priority = 1) {
@@ -189,16 +190,48 @@ function queuePool({ live = false } = {}) {
   };
 }
 
+// ---- the fixture's clock ------------------------------------------------------------------------------------
+//
+// THE STORE DATES A READ WITH THE HOST CLOCK. `lib/store.js:210` stamps `scannedAt` with `new Date()` on every write,
+// so a read this file drives INSIDE a frozen window is still dated by the machine that ran it. Measured on this tree:
+// a row seeded for the 2026-12-24T16:00Z window carried `scannedAt` 2026-12-25T18:07:10.219Z, 26.12 hours later, and a
+// read the pass made at that window's own second carried the same host date. The scheduler reads that stamp as an AGE
+// in two places, and both readings make the host an input to the case:
+//   * `dueAfter` (lib/scheduler-lifecycle.js:739) takes `base = read <= from ? read : from`, so a read in the window's
+//     past reads as a read in its future and the row's claim is pushed FORWARD instead of pulled back: a row that is
+//     four intervals overdue never comes due.
+//   * `enqueueDue` (:785) calls a claim PAID when `scannedAt >= claim`, so a claim nothing has read reads as paid, and
+//     a parked row waits out its whole cadence instead of the one tick its park asked for.
+// Measured both ways on the case at the end of this file, same window and same code, the only difference being where
+// the stamp came from: 0 reads, 0 gate refusals and 0 parks on the host's date; 2 reads after the park on the
+// fixture's. A test that asserts an age has to own the clock that decides it, and lib/ is not this file's to change,
+// so the fixture wraps the one write that rewrites the stamp.
+function clockedStore() {
+  const store = new Store();
+  // The instant a SEEDED read is dated at when the case names one; null means "whatever the clock says at the write",
+  // which inside a drive is the tick's own second. `allRecentFleet` sets it around its seed loop and clears it after.
+  store.stampAt = null;
+  const putRow = store.putRow.bind(store);
+  store.putRow = (projectName, row, depth, opts) => {
+    const out = putRow(projectName, row, depth, opts);
+    if (out) out.scannedAt = new Date(store.stampAt == null ? Date.now() : store.stampAt).toISOString();
+    return out;
+  };
+  // `touch` is NOT wrapped: it keeps what its caller passed, which is how a case overrides the stamp for one row.
+  return store;
+}
+
 // The fleet: every project recent (that is the window), poc-guidelines first with six trees, the rest with two.
 // `liveRows` seeds every row LIVE and has each read report a file edit from five seconds ago, so the row sits on the
 // 30 s cadence; `names` and `rowsFor` select the curated eight-project window the row-level duplicate was measured in.
-function allRecentFleet({ busy, dormantSeconds = 180, liveRows = false, names = ["poc-guidelines", "agent-worktree-gui", "Menu", "oauth2-multi", "sefl-ruleset", "menu-web"], rowsFor = null } = {}) {
+function allRecentFleet({ busy, dormantSeconds = 180, liveRows = false, names = ["poc-guidelines", "agent-worktree-gui", "Menu", "oauth2-multi", "sefl-ruleset", "menu-web"], rowsFor = null, seedAt = null } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "wag-scan-floor-")).replace(/\\/g, "/");
   const projects = names.map((name) => ({ name, path: `${root}/${name}`, remote: "origin", mainBranch: "main", tier: "recent" }));
-  const store = new Store();
+  const store = clockedStore();
   for (const p of projects) {
     store.ensureProject(p);
     const rows = rowsFor ? rowsFor(p.name) : p.name === "poc-guidelines" ? 6 : 2;
+    store.stampAt = seedAt;
     for (let i = 0; i < rows; i += 1) {
       store.putRow(
         p.name,
@@ -207,9 +240,11 @@ function allRecentFleet({ busy, dormantSeconds = 180, liveRows = false, names = 
         { force: true },
       );
     }
+    store.stampAt = null;
   }
   const pool = queuePool({ live: liveRows });
-  const traffic = { hasPending: () => busy, quietFor: () => !busy };
+  const pageBusy = typeof busy === "function" ? busy : () => busy;
+  const traffic = { hasPending: () => pageBusy(), quietFor: () => !pageBusy() };
   const scheduler = new Scheduler({
     config: {
       projects,
@@ -464,12 +499,12 @@ test("a project pass reads its row block once per interval, not twice: the due c
   // ninety ticks from 20 s ends at 110 s and covers that. But the last tick of ANY fixed window can be the second a
   // pair comes due, and a dispatch on that second can be yielded by the scan gate or refused at the queue: the red
   // then says "never read again" while the due clock was working. Measured here: 8 red in 60 runs alone with a 60 s
-  // window, and 6 in 60 with a 90 s one - a boundary, not a width. The fixture is why the slip costs a whole interval:
-  // a seeded row carries the REAL clock in `scannedAt` (eight hours ahead of this virtual window), so the park's
-  // "a read landed at or after the claim" test reads every unpaid claim as paid, and a yielded dispatch waits out the
-  // cadence instead of the one tick production gives it. So the window is extended in 30 s steps while any pair is
-  // still waiting for its second read, and two steps are enough for the worst legitimate schedule (a scan at the
-  // first window's last second, plus one yielded dispatch, plus the cadence); a `dueAfter` that pushed a claim a third
+  // window, and 6 in 60 with a 90 s one - a boundary, not a width. The slip used to cost a whole interval on top of
+  // that, because the fixture dated its rows with the host clock and the park's "a read landed at or after the claim"
+  // test then read every unpaid claim as paid; the fixture owns that clock now (clockedStore, above), so a yielded
+  // dispatch comes back on its park as production does. The window is extended in 30 s steps while any pair is still
+  // waiting for its second read, and two steps are enough for the worst legitimate schedule (a scan at the first
+  // window's last second, plus one yielded dispatch, plus the cadence); a `dueAfter` that pushed a claim a third
   // interval past its slot still runs out and reds. The case reports how many steps it needed.
   const second = await drive(scheduler, { ticks: 90, clockFrom: from + 20_000, pool });
   const settles = second.settles.slice();
@@ -528,4 +563,68 @@ test("a row whose cadence has elapsed is still pulled forward and enqueued, so d
   const reads = pool.attempts.filter((a) => a.ok);
   assert.equal(reads.length, 2, `both due rows are put on the queue on the next tick, got ${reads.length} (it ${settledText([settle])})`);
   assert.deepEqual(reads.map((a) => a.path).sort(), store.rowsFor(project.name).map((r) => r.path).sort());
+});
+
+// ---- the fixture's clock, read both ways: an aged row is due at once, and a heavy dispatch is still refused --------
+//
+// A ROW THE FIXTURE DATED FOUR INTERVALS AGO IS OVERDUE, and the only thing that makes it so is the instant the
+// fixture gave its read: `dueAfter` is the pass's own re-anchor (lib/scheduler-lifecycle.js:732), so the scheduler
+// puts the row on the next tick and the case only reads that back. The project is made HEAVY the way a slow read makes
+// it - `scanGate.observe` with a cost over `HEAVY_SCAN_MS`, the call `scanOne` makes from its own clock (:1004) - so
+// the dispatch that follows meets the gate's real rule. The gate's own facts (a heavy unit deferred while the page is
+// busy, a third one refused at the cap) are pinned in test/scheduler-yield.test.js:54 and :89; this case is about the
+// AGE the fixture dates, and it reads the refusal back rather than restating those.
+//
+// MEASURED BOTH WAYS on this tree, same window and same code, differing only in where the stamp came from: with the
+// store's host clock the seeded read was dated 2026-12-25T18:16:21Z against the 2026-12-24T18:58:00Z the case asked
+// for, nothing was refused, nothing was parked and neither row was ever read; with the fixture's clock the two rows
+// are refused on both busy ticks (4 refusals, 2 parks) and read at +3s, on the park's expiry.
+const AGED_AT = Date.UTC(2026, 11, 24, 19, 0, 0);
+
+test("a row the fixture aged four intervals is due at once, refused while the page is busy, and read on its park when quiet", async () => {
+  let busy = true;
+  const { scheduler, pool, store, projects } = allRecentFleet({
+    busy: () => busy,
+    liveRows: true,
+    names: ["poc-guidelines"],
+    rowsFor: () => 2,
+    seedAt: AGED_AT - 4 * LIVE_MS,
+  });
+  const project = projects[0];
+  const agedIso = new Date(AGED_AT - 4 * LIVE_MS).toISOString();
+  assert.deepEqual(
+    store.rowsFor(project.name).map((row) => row.scannedAt),
+    [agedIso, agedIso],
+    "the fixture dates the read it seeds at the instant the case names, not at this host's clock",
+  );
+  scheduler.scanGate.observe(project.name, HEAVY_SCAN_MS + 500);
+  assert.equal(scheduler.scanGate.isHeavy(project.name), true, "the project is heavy before the tick that follows");
+
+  // THE PASS'S OWN RE-ANCHOR, on the window's clock: an aged row's claim goes back behind now, so the next tick reads
+  // it. Nothing here re-stamps `scannedAt`; the age came from the fixture.
+  const realNow = Date.now;
+  Date.now = () => AGED_AT;
+  try {
+    scheduler.dueAfter(project.name, store.rowsFor(project.name), AGED_AT);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const busyRun = await drive(scheduler, { ticks: 2, clockFrom: AGED_AT, pool });
+  assert.equal(pool.attempts.filter((a) => a.ok).length, 0, `nothing is read while the page is busy and the project is heavy (the window ${settledText(busyRun.settles)})`);
+  assert.ok((scheduler.scanGate.stats().deferred || 0) > 0, "the gate refused the dispatch while the page was busy");
+  assert.ok(scheduler.deferUntil.size > 0, "the refused row is parked for its own retry, not left to the cadence");
+
+  busy = false;
+  const quietRun = await drive(scheduler, { ticks: 3, clockFrom: busyRun.clock, pool });
+  const read = pool.attempts.filter((a) => a.ok);
+  assert.deepEqual(
+    read.map((a) => a.path).sort(),
+    store.rowsFor(project.name).map((row) => row.path).sort(),
+    `both rows aged four intervals are read once the page is quiet (the window ${settledText(quietRun.settles)})`,
+  );
+  assert.ok(
+    read.every((a) => a.at - AGED_AT >= 3 * 1000),
+    `the read landed on the park's expiry, not on the tick that was refused: ${read.map((a) => Math.round((a.at - AGED_AT) / 1000) + "s").join(", ")}`,
+  );
 });
