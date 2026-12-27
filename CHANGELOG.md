@@ -4,18 +4,40 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.175 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.176 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1430 releases from v0.1.0 (2026-10-20) to v3.43.175 (2026-12-26), 4023 commits listed between the tags. The landing's own version bump
+1431 releases from v0.1.0 (2026-10-20) to v3.43.176 (2026-12-27), 4029 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.176 — 2026-12-27 · 6 commits
+
+[`488549b`](https://github.com/JLRoper/agent-worktree-gui/commit/488549b4ec47100c8ccedf02b161fa8904636cdc) · [compare v3.43.175...v3.43.176](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.175...v3.43.176)
+
+### Fixed
+
+- fix(assistant): reap stuck turns from a stale record instead of a silent clock ([`54baa5e`](https://github.com/JLRoper/agent-worktree-gui/commit/54baa5e353119ab0feda76dac4327558e9e967b5))
+
+### Changed
+
+- style(assistant): plain hyphen in the resume message the stale-turn stop sends ([`5b64c4e`](https://github.com/JLRoper/agent-worktree-gui/commit/5b64c4e6334060dcd85ba5630fa5275156ecdbe6))
+
+### Docs & tests
+
+- docs: render the changelog - 1430 releases ([`8e17640`](https://github.com/JLRoper/agent-worktree-gui/commit/8e17640c79bf40997663cc5d1e2fc3e6622da3da))
+- docs(reports): the board stall finding, written before the fix - three silences, four clocks that did not fire, and the stale record that held the cadence ([`3344aad`](https://github.com/JLRoper/agent-worktree-gui/commit/3344aadbb576fb7fdec116e14837bee333a4e3ec))
+- docs(reports): the fix and its proof on the board stall page - the bound, the three readers, the stop that never existed, and 24 green assertions ([`08e1646`](https://github.com/JLRoper/agent-worktree-gui/commit/08e16467ed22dec9812fd740425180da85b7a802))
+
+### Other
+
+- chore: render the pipeline map at 3.43.175 ([`2632238`](https://github.com/JLRoper/agent-worktree-gui/commit/2632238e1c1f41f5de508c4ca8f7bfc07312d534))
 
 ## v3.43.175 — 2026-12-26 · 3 commits
 
