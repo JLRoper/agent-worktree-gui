@@ -16,7 +16,9 @@
 //   - the row itself carries the opener: a press per task that names what the record says — and a task with no
 //     assignment still gets one, because the window it opens is where "the assistant decides" is explained;
 //   - the dialog is a real modal by behaviour: it takes focus when it opens, Escape closes it and hands focus back to
-//     the row it came from, and Tab cycles inside it rather than reaching the page behind.
+//     the row it came from, and Tab cycles inside it rather than reaching the page behind;
+//   - a press on the row's initiative chip still opens THAT card through the page's one opener (queue row 1546),
+//     which is the feature the move had to keep rather than delete.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -516,4 +518,38 @@ test("the factory refuses a bag with a dependency missing, and the refusal names
   delete two.openInitiativeCard;
   delete two.openInitiativesTab;
   assert.throws(() => factory(two), /missing dependencies openInitiativeCard, openInitiativesTab/);
+});
+
+// THE CHIP STILL OPENS A CARD (row 1546). The factory is a move of the block that already routed this press, so the
+// fix above must not be a delete: this drives the page's own wiring with the page's own opener, and reads what the
+// opener was called with. The two capture listeners are the row's chips; the muted one carries an empty id and opens
+// the tab unfiltered, which is the rule the chip shipped with.
+test("the row's initiative chip still opens a card: a press hands the page's opener the chip's id", () => {
+  const doc = { hidden: false, getElementById: () => null, addEventListener() {} };
+  const factory = taskPipelineWindowFactory({ document: doc });
+  const clicks = [];
+  const host = {
+    addEventListener(type, fn, capture) {
+      if (type === "click" && capture) clicks.push(fn);
+    },
+  };
+  const opened = [];
+  const api = factory({
+    as$: (id) => (id === "assistant" ? host : null),
+    queueAct: async () => ({}),
+    openInitiativeCard: (id) => opened.push(`card:${id}`),
+    openInitiativesTab: () => opened.push("tab"),
+    openQueueWaveSuggest: () => {},
+  });
+  api.pipeWindowWire();
+  assert.equal(clicks.length, 4, "the row's four chip presses are all captured on the assistant pane (flow, pipeline, initiative, wave)");
+  const press = (dataset) => {
+    const btn = { dataset, closest: (sel) => (sel === "[data-as-qinit]" ? btn : null) };
+    return { target: btn, preventDefault() {}, stopPropagation() {} };
+  };
+  for (const listener of clicks) listener(press({ asQinit: "init-9" }));
+  assert.deepEqual(opened, ["card:init-9"], "a named chip opens THAT card, through the page's one opener");
+  opened.length = 0;
+  for (const listener of clicks) listener(press({ asQinit: "" }));
+  assert.deepEqual(opened, ["tab"], "the muted chip opens the tab unfiltered, because there is no card to land on");
 });
