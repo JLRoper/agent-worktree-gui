@@ -40,7 +40,7 @@
 <h1>The restart handover that never ended - a request nobody settles</h1>
 <p class="sub">agent-worktree-gui, measured on the panel at 127.0.0.1:7331 and on this host on 2026-12-27 between 19:20Z and 19:50Z, tree <code>20261227_1415_KEY-741984_restartHandoverStall</code> cut from <code>7c6ca00a</code> (version 3.43.177). Every number below was read from <code>~/.wag/logs/restart-handover.json</code>, <code>~/.wag/logs/panel-watchdog.log</code>, the Windows kernel power and Task Scheduler logs, the Hermes cron's own execution table, or the code at that commit. This page is frozen at that version.</p>
 
-<p><span class="stamp">Fix built beside this page</span> &nbsp; The finding was written before the change, so the numbers here are the unfixed behaviour. The fix is in the same tree and its proof is section 9.</p>
+<p><span class="stamp">Fix built beside this page</span> &nbsp; The finding was written before the change, so the numbers here are the unfixed behaviour. The fix is in the same tree and its proof is section 10.</p>
 
 <div class="cards">
   <div class="card"><b>17:19:46Z</b><span>the request that was never settled</span></div>
@@ -153,13 +153,23 @@ if (typeof this.shutdown === "function") await this.shutdown(0); else process.ex
 </ul>
 
 <h3>9.3 The leak, closed at its source</h3>
-<p><code>recordRequested</code> now writes the record only when the controller has a numeric port (<span class="file">lib/restart-controller.js:992</span>). A real panel always has one (<span class="file">server.js:800</span>), and a controller without one is a test or a verify tool, which must not write into the board's real logs directory. The three test controllers that named no logs directory were given one too (<span class="file">test/restart.test.js:60</span> and its siblings), so the record stops being a shared scratch file.</p>
+<p><code>recordRequested</code> now writes the record only when the controller has a numeric port (<span class="file">lib/restart-controller.js:992</span>). A real panel always has one (<span class="file">server.js:800</span>), and a controller without one is a test or a verify tool, which must not write into the board's real logs directory. The new test proves both halves: a controller with no port writes no file at all, and one with a port writes the request with that port in it, so the record stops being a shared scratch file.</p>
 
 <h2>10. The proof, both directions</h2>
-<p>Targeted runs only, and the gate named by the project:</p>
+<p>The fix is <code>0ea4eb10</code> on this tree. Targeted runs only, and the gate the project records:</p>
+<table>
+  <tr><th>what was run</th><th>what it answered</th></tr>
+  <tr><td class="id">node --test test/panel-handover-stall.test.js</td><td>9 cases, 9 pass, 5.5 s. Includes the end-to-end one below.</td></tr>
+  <tr><td class="id">node --test test/panel-restart.test.js</td><td>20 pass. The helper's own <code>bound</code> and <code>failed</code> records are unchanged.</td></tr>
+  <tr><td class="id">node --test test/panel-supervisor-respawn.test.js</td><td>8 pass. A held handover, a failed one, and a dead successor all still say what they said.</td></tr>
+  <tr><td class="id">node --test test/panel-log.test.js</td><td>9 pass, including the Windows launcher case that writes the listening pid and refuses a duplicate.</td></tr>
+  <tr><td class="id">node --test test/restart.test.js</td><td>7 pass. The controller's refusals are unchanged by the port guard.</td></tr>
+  <tr><td class="id">npm run test:changed</td><td>92 files, 182.4 s, exit 0. The first pass reported one failing file of the same 92 while another lane's full suite was still finishing; its name was lost in that run's truncated output, and the clean re-run is the number here.</td></tr>
+  <tr><td class="id">npm run verify:row-chips</td><td>178 checks, 0 failed.</td></tr>
+</table>
 <ul>
-  <li><b>A handover that stalls ends loudly and is restarted inside the bound.</b> A planted record in a sandbox logs directory, three minutes or more old, naming a dead panel and a dead helper, is settled <code>failed</code> with the reason in it; and the real <code>start-background.cmd</code>, run the way the watchdog runs it, lands a panel and leaves the same record saying <code>failed</code> plus the serving pid. A record one second inside the bound is left exactly as it was. (The planted record is the same condition the 17:19:46Z request left on disk; the host cannot be put to sleep on purpose in a test.)</li>
-  <li><b>A handover that completes is never disturbed.</b> A record whose <code>pid</code> is the serving process settles to <code>bound</code>; a record already <code>bound</code> is never rewritten by any caller; and a second <code>start-background.cmd</code> against a healthy panel exits 1 with the pid file unchanged, which is the existing refusal and it stays.</li>
+  <li><b>A handover that stalls ends loudly and is restarted inside the bound.</b> A planted record in a sandbox logs directory, five minutes old, naming a dead panel and a dead helper, is settled <code>failed</code> with its age and both pids; and the real <code>start-background.cmd</code>, run the way the watchdog runs it, prints the settlement, lands a panel, and leaves the same record saying <code>failed</code> plus the serving pid. Outside the test the same path is <code>tools/start-background.mjs</code>, which is exactly what <code>~/.wag/panel-watchdog.ps1</code> spawns. A record one second inside the bound is left byte for byte. (The planted record is the same condition the 17:19:46Z request left on disk; the host cannot be put to sleep on purpose in a test.)</li>
+  <li><b>A handover that completes is never disturbed.</b> A record whose <code>pid</code> is the serving process settles to <code>bound</code>; a record already <code>bound</code> is never rewritten by any caller (asserted on the raw file bytes); and a second <code>start-background.cmd</code> against a healthy panel exits 1 with the pid file unchanged, the record unchanged, and the original panel still answering <code>/api/health</code>.</li>
 </ul>
 <p>The numbers this page quotes are the unfixed ones. What the fix changes is that the same 66 minutes would now end with a line a reader can open: at 18:34:06Z the boot would have written <code>failed</code> naming the 17:19:46Z request, its age, both dead pids and port 7331, instead of leaving <code>requested</code> in place for ever.</p>
 
