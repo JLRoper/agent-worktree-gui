@@ -188,6 +188,11 @@ test("a run the gateway reports cancelled settles cancelled", async (t) => {
   await jobs.reconcileRestored();
   assert.equal(j.status, "cancelled", "the gateway's own word is the card's status");
   assert.equal(j.error, "stopped at the gateway", "the run's own reason is kept");
+  // WHO ENDED IT (queue row 1546): an adopted ending used to record no ender at all, so the card a gateway restart
+  // cancelled read exactly like a stop nobody had asked for - and the queue's settle had no way to tell them apart.
+  assert.equal(j.termination.by, "gateway", "the adopted ending is stamped as the gateway's");
+  assert.match(String(j.outcome?.reason || ""), /the gateway ended it/, "and the outcome says who, not a generic cancellation");
+  assert.equal(j.stopped, undefined, "and it is not written as anybody's stop");
   const text = (j.lines || []).map((l) => String(l.text || "")).join("\n");
   assert.match(text, /run cancelled in the gateway/, "the console says which ending the gateway reported");
   assert.doesNotMatch(text, /this card cannot steer it/, "there is no restart promise on a run that ended");
