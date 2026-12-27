@@ -611,6 +611,24 @@ export function queueCardsSource() {
   }).join("\n");
 }
 
+// THE TASK PIPELINE WINDOW'S FACTORY, AS THE PAGE LOADS IT. public/assistant/task-pipeline-window.js is a classic
+// script that publishes window.WMApp.taskPipelineWindow, and public/assistant.js calls it at load, immediately before
+// its own settings region ends. Three tests slice that call into their region (assistant-thresholds, queue-sweep-backoff
+// and wake-times cut from the settings marker to the talking-to-the-server one), so their slice RUNS the page's wiring
+// and has to be handed the page's own factory: a stub accepts a bag with a dependency missing, and the factory is the
+// one thing that refuses it by name.
+let pipeWindowFactory = null;
+export function taskPipelineWindowFactory() {
+  if (pipeWindowFactory) return pipeWindowFactory;
+  const sandbox = { WMApp: {} };
+  new Function("window", readSource("public/assistant/task-pipeline-window.js"))(sandbox);
+  if (typeof sandbox.WMApp.taskPipelineWindow !== "function") {
+    throw new Error("public/assistant/task-pipeline-window.js publishes no window.WMApp.taskPipelineWindow factory");
+  }
+  pipeWindowFactory = sandbox.WMApp.taskPipelineWindow;
+  return pipeWindowFactory;
+}
+
 // The console's source AS THE PAGE LOADS IT. public/board/console.js was cut four ways (row #533, card 9 of
 // docs/reports/module-separation-2026-11-28.html): the entry point keeps the line vocabulary, and console-stream,
 // console-tools, console-rows and job-line are classic scripts beside it. A cut that has not landed yet is an empty
