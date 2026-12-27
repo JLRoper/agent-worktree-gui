@@ -3,9 +3,9 @@
 // Row 1555 named this shape in section 8 of docs/reports/watchdog-start-clock-key-741984-2026-12-27.html and left
 // it alone: a LIVE card parked on an unserved gateway profile takes a hold and ONE DIM LINE (lib/jobs.js
 // `parkOnProfile`), and from that line on the LINE clock judges it, not the start clock. The park's own sentence
-// says the run "is parked, not ended, and it resumes when the profile is served again". The watchdog stops it after
-// four quiet windows - sixteen minutes on the shipped settings - so the panel kills the card the park promised to
-// keep. That is the defect these tests are about.
+// says the run "is parked at <base>, not ended, and it resumes when the profile is served again". The watchdog
+// stopped it after four quiet windows - sixteen minutes on the shipped settings - so the panel killed the card the
+// park had promised to keep.
 //
 // Two facts the tests quote rather than assume:
 //   * the field the line clock reads is `turn.lines.at(-1).at` (lib/assistant.js `supervise()`), a writer's stamp
@@ -13,9 +13,15 @@
 //   * the park record itself is `j.profileHold` plus the dim line `parkOnProfile` pushes - both written by the
 //     shipped method from a real `Jobs` store over a fake gateway, not by a fixture that copies its wording.
 //
-// The clock shift is a fixture, not a product change: the test cannot wait sixteen minutes, so after the park it
+// The clock shift is a fixture, not a product change: the test cannot wait sixteen minutes, so after a park it
 // moves the park's own line stamp and the hold's stamps back by that much - a record as it stands twenty minutes
 // after the park - which is exactly the field the clock reads.
+//
+// The contract, both directions:
+//   A. a card parked on an unserved profile is STILL THERE past the bound, and resumes when the profile returns;
+//   B. a running card that never parked is stopped after the same bound exactly as before, and so is the row 1555
+//      belt (a card whose run was never accepted): the exemption is the park's, never a thread's and never a licence
+//      to hang.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -195,12 +201,11 @@ async function park(p, record, hermes, gateway, names = [SECOND]) {
   await p.jobs.poll(record);
 }
 
-// A record as it stands `ms` after its park: the park's own line stamp and the hold's stamps, moved back. The line
-// clock reads `lines.at(-1).at`; this is that field and nothing else.
-function agePark(record, ms) {
+// A record as it stands `ms` after its last line: the line stamp and, when one is held, the park's own stamps. The
+// line clock reads `lines.at(-1).at`; this is that field and nothing else.
+function ageLastLine(record, ms) {
   const at = Date.now() - ms;
   const line = record.lines.at(-1);
-  assert.equal(line.kind, "dim", "the park wrote one dim line");
   line.at = at;
   if (record.profileHold) {
     record.profileHold.at = new Date(at).toISOString();
@@ -209,12 +214,18 @@ function agePark(record, ms) {
   return line;
 }
 
+// What the watchdog's own arithmetic says about a record, so a test can prove the bound is passed rather than
+// assume the reader believes it.
+const quietOf = (record) => Date.now() - (Number(record.lines.at(-1)?.at) || Date.parse(record.startedAt || ""));
+
 test("the bound this row is about is four quiet windows, sixteen minutes on the shipped settings", () => {
   assert.equal(QUIET_SECONDS * 1000 * 4, 960_000);
   assert.equal(BOUND_MS, 16 * MINUTE);
 });
 
-test("a live card parked on an unserved profile is STOPPED by the line clock after the bound, though the park promises it resumes", async (t) => {
+// ---- A. THE PARK WAITS ------------------------------------------------------------------------------------------
+
+test("a live card parked on an unserved profile is still there past the bound, though the park's dim line is what the clock reads", async (t) => {
   const hermes = await hermesHome(t);
   const gateway = fakeGateway({ served: [PROFILE, SECOND] });
   const p = await panel(t, { home: hermes.home, gateway });
@@ -228,18 +239,115 @@ test("a live card parked on an unserved profile is STOPPED by the line clock aft
   assert.match(record.lines.at(-1).text, /is parked at .*not ended, and it resumes when the profile is served again/);
   assert.match(record.profileHold.why, new RegExp(`${PROFILE}.*parked, not ended`));
 
-  agePark(record, 20 * MINUTE);
-  const out = p.assistant.supervise();
+  ageLastLine(record, 20 * MINUTE);
+  assert.ok(quietOf(record) > BOUND_MS, "the line clock's own arithmetic is past the sixteen minute bound");
 
+  const out = p.assistant.supervise();
+  assert.deepEqual(out.stalledTurns, [], "a park is a wait, not a silence");
+  assert.equal(p.ended.length, 0, "nothing was stopped");
+  assert.equal(record.status, "running", "the card the park promised to keep is still there");
+  assert.ok(record.profileHold, "and it still holds the profile it is waiting for");
+});
+
+test("the same parked card resumes when the profile is served again: the hold releases and the run is asked at its own base", async (t) => {
+  const hermes = await hermesHome(t);
+  const gateway = fakeGateway({ served: [PROFILE, SECOND] });
+  const p = await panel(t, { home: hermes.home, gateway });
+  const record = await liveRun(p, PROFILE);
+  await park(p, record, hermes, gateway);
+  ageLastLine(record, 20 * MINUTE);
+  assert.deepEqual(p.assistant.supervise().stalledTurns, [], "parked past the bound, still not stopped");
+
+  // The served set publishes the profile again. The sweep is the park's own clock and releases it with no click.
+  gateway.state.served = new Set([PROFILE, SECOND]);
+  await hermes.writeState([PROFILE, SECOND]);
+  gateway.calls.length = 0;
+  await p.jobs.sweepOrphanedRuns();
+  assert.equal(record.profileHold, null, "the park released");
+  assert.equal(record.status, "running", "and the run is still live");
+  assert.match(record.lines.at(-1).text, /is served again - this run is being asked at .* again/);
+  assert.ok(
+    gateway.calls.some((c) => c.url === `${PROFILE_BASE}/v1/runs/${record.runId}`),
+    `the released run was asked at its own base (${gateway.calls.map((c) => c.url).join(", ")})`,
+  );
+
+  // The watchdog judges the released card from the release line: it just spoke, so nothing is stopped.
+  assert.deepEqual(p.assistant.supervise().stalledTurns, []);
+  assert.equal(p.ended.length, 0);
+
+  // And the run's own word settles it as it would have before the park.
+  gateway.runs.get(record.runId).status = "completed";
+  await p.jobs.poll(record);
+  assert.equal(record.status, "done");
+});
+
+test("a released park is judged again: the same card, silent past the bound after its release, is stopped", async (t) => {
+  const hermes = await hermesHome(t);
+  const gateway = fakeGateway({ served: [PROFILE, SECOND] });
+  const p = await panel(t, { home: hermes.home, gateway });
+  const record = await liveRun(p, PROFILE);
+  await park(p, record, hermes, gateway);
+  gateway.state.served = new Set([PROFILE, SECOND]);
+  await hermes.writeState([PROFILE, SECOND]);
+  await p.jobs.sweepOrphanedRuns();
+  assert.equal(record.profileHold, null, "the park released");
+
+  // The exemption is the park's, not the card's: once the hold is gone the line clock finishes the job it exists for.
+  ageLastLine(record, 20 * MINUTE);
+  const out = p.assistant.supervise();
   assert.deepEqual(
     out.stalledTurns,
     [{ assistantId: p.who, thread: p.thread, turnId: record.id }],
-    "the line clock reads the park's dim line as silence and stops the card",
+    "the released run that went quiet is stopped",
   );
-  assert.equal(p.ended.length, 1, "a real stop through endRun");
-  assert.equal(p.ended[0].by, "watchdog");
-  // endRun is awaited by nobody in supervise(); the settle lands on its own turn.
+  assert.equal(p.ended.length, 1);
   await new Promise((r) => setTimeout(r, 120));
-  assert.equal(record.status, "cancelled", "the stop settled the card the park was holding");
-  assert.equal(record.stopped?.by, "watchdog", "and the card records who stopped it");
+  assert.equal(record.status, "cancelled");
+});
+
+// ---- B. THE BELT STAYS PINNED -----------------------------------------------------------------------------------
+
+test("a running card that never parked is stopped after the same bound, with a parked card beside it on the thread", async (t) => {
+  const hermes = await hermesHome(t);
+  const gateway = fakeGateway({ served: [PROFILE, SECOND] });
+  const p = await panel(t, { home: hermes.home, gateway });
+  const parked = await liveRun(p, PROFILE);
+  await park(p, parked, hermes, gateway);
+  ageLastLine(parked, 20 * MINUTE);
+
+  // A second live card on the SAME thread that never parked: it wrote a line twenty minutes ago and nothing since.
+  // This is the card the line clock is for, and the parked one beside it must not carry it.
+  const silent = await liveRun(p, SECOND);
+  silent.lines = [{ kind: "tool", text: "terminal · npm run build", at: Date.now() - 20 * MINUTE }];
+
+  const out = p.assistant.supervise();
+  assert.deepEqual(out.stalledTurns, [{ assistantId: p.who, thread: p.thread, turnId: silent.id }], "only the silent card is stopped");
+  assert.equal(p.ended.length, 1);
+  assert.equal(p.ended[0].id, silent.id);
+  assert.equal(parked.status, "running", "the parked card beside it is untouched");
+  assert.ok(parked.profileHold, "and keeps its hold");
+});
+
+test("the row 1555 belt stays pinned: an unspoken card whose run was never accepted is still stopped by the start clock", async (t) => {
+  const hermes = await hermesHome(t);
+  const gateway = fakeGateway({ served: [PROFILE, SECOND] });
+  const p = await panel(t, { home: hermes.home, gateway });
+  const parked = await liveRun(p, PROFILE);
+  await park(p, parked, hermes, gateway);
+  ageLastLine(parked, 20 * MINUTE);
+
+  // The belt's own population: a card written `starting` with no line and no run id (lib/jobs/job-record.js), the
+  // POST that never landed. It is not parked, so the park's exemption must leave it exactly where row 1555 left it.
+  const unspoken = await liveRun(p, SECOND);
+  Object.assign(unspoken, { status: "starting", runId: null, lines: [], startedAt: new Date(Date.now() - 40 * MINUTE).toISOString() });
+
+  const out = p.assistant.supervise();
+  assert.deepEqual(
+    out.stalledTurns,
+    [{ assistantId: p.who, thread: p.thread, turnId: unspoken.id }],
+    "the start clock is the only stop left for it, and it fires",
+  );
+  assert.equal(p.ended.length, 1);
+  assert.equal(p.ended[0].id, unspoken.id);
+  assert.equal(parked.status, "running", "the parked card beside it is still waiting");
 });
