@@ -519,23 +519,108 @@ export async function waitFor(fn, { timeoutMs = 30_000, stepMs = 150, what = "co
   }
 }
 
-// Poll `/api/state` until `predicate(state)` holds, or throw with the projects on the board.
-export async function waitForState(base, predicate, what = "state condition", { timeout = 30_000, interval = 150 } = {}) {
-  const until = Date.now() + timeout;
+// Poll `/api/state` until `predicate(state)` holds, or throw with the answers the wait actually saw.
+//
+// A WAIT MUST SAY WHAT IT NEVER SAW (queue row 1557). The old throw carried only `projects: demo (1 rows)`, so the
+// 202 s red at test/turnover-ref.test.js:293 could not say whether the board was answering a different fact, the same
+// fact for two minutes, or nothing at all - three states with three different fixes. Every answer the wait gets is
+// kept as one line, and the throw carries all of them with the moment each first appeared: what the board said, when
+// it changed, and for how long the last answer stood. `watch(state)` shapes one answer into that line (the caller
+// knows which fields it is waiting on); without it the line is the projects summary the old message carried.
+//
+// `stallAfter` is the other half: a wait on an answer that has stopped changing is not a slow wait, it is a wait on
+// something that will never settle, and it fails AT ONCE naming the answer it kept getting. Opt-in (0 = off)
+// because a board may legitimately hold one answer between two passes; the caller that knows which pass owes it the
+// change is the one that can say how many passes of the same answer is too many. Note that the shape is whatever
+// `watch` returns: a line carrying a stamp that moves every pass will never stall, so a caller watching for one fact
+// should shape the line from that fact.
+//
+// `panel` is the kit's own handle (`startPanel`/`boot`). When it is passed, the failure appends the tail of the
+// panel's own log - which pass ran, what it refused - because the log is where a stuck read explains itself.
+const WAIT_ANSWERS_KEPT = 24;
+
+function waitTail(text, lines = 12, width = 240) {
+  const all = String(text || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const kept = all.slice(-lines);
+  return kept.map((line) => (line.length > width ? `${line.slice(0, width)}...` : line)).join("\n");
+}
+
+function waitSeconds(ms) {
+  return `${(Number(ms || 0) / 1000).toFixed(1)}s`;
+}
+
+export async function waitForState(
+  base,
+  predicate,
+  what = "state condition",
+  { timeout = 30_000, interval = 150, watch = null, stallAfter = 0, panel = null } = {},
+) {
+  const started = Date.now();
+  const until = started + timeout;
   let last = null;
+  let reads = 0;
+  let line = "";
+  let since = started;
+  let dropped = 0;
+  const answers = [];
+  const summaryOf = (state) => (state?.projects || []).map((p) => `${p.name} (${(p.worktrees || []).length} rows)`).join(", ") || "none";
+  // One answer, as one line. A `watch` that throws is the caller's bug, not the wait's: fall back to the summary
+  // rather than losing the timeline to it.
+  const shapeOf = (state) => {
+    if (typeof watch !== "function") return `projects: ${summaryOf(state)}`;
+    try {
+      return String(watch(state) ?? "");
+    } catch (error) {
+      return `watch() threw: ${String((error && error.message) || error)}`;
+    }
+  };
+  const timeline = () => {
+    const rows = answers.map((row) => `  +${waitSeconds(row.at)}  ${row.line}`);
+    if (dropped) rows.splice(Math.min(rows.length, 12), 0, `  ... ${dropped} more answer(s) not shown`);
+    return rows.length ? rows.join("\n") : "  (no answer was read)";
+  };
+  const panelLog = () => {
+    const tail = panel && typeof panel.log === "function" ? waitTail(panel.log(), 12) : "";
+    return tail ? `\npanel log, last 12 lines:\n${tail}` : "";
+  };
   for (;;) {
     try {
       const r = await fetch(`${base}/api/state`);
       if (r.ok) {
         last = await r.json();
+        reads += 1;
         if (predicate(last)) return last;
+        const seen = shapeOf(last);
+        if (seen !== line) {
+          line = seen;
+          since = Date.now();
+          answers.push({ at: since - started, line: seen });
+          if (answers.length > WAIT_ANSWERS_KEPT) {
+            answers.splice(Math.floor(WAIT_ANSWERS_KEPT / 2), 1);
+            dropped += 1;
+          }
+        }
       }
     } catch {
-      /* transient socket reset during reload — retry until timeout */
+      /* transient socket reset during reload - retry until timeout */
+    }
+    if (stallAfter > 0 && line && Date.now() - since >= stallAfter) {
+      throw new Error(
+        `the state stopped changing while waiting for ${what}: the same answer for ${waitSeconds(Date.now() - since)} over ` +
+          `${reads} read(s), so nothing more is coming\n  last answer: ${line}\n  never saw: ${what}\n` +
+          `  answers, oldest first (+ms from the first read):\n${timeline()}${panelLog()}`,
+      );
     }
     if (Date.now() > until) {
-      const projects = (last?.projects || []).map((p) => `${p.name} (${(p.worktrees || []).length} rows)`).join(", ");
-      throw new Error(`timed out waiting for ${what}; projects: ${projects || "none"}`);
+      throw new Error(
+        `timed out waiting for ${what}; projects: ${summaryOf(last)}\n` +
+          `  waited ${waitSeconds(Date.now() - started)} over ${reads} read(s) (every ${interval}ms), ` +
+          `${answers.length + dropped} distinct answer(s), the last one standing ${waitSeconds(Date.now() - since)}\n` +
+          `  never saw: ${what}\n  answers, oldest first (+ms from the first read):\n${timeline()}${panelLog()}`,
+      );
     }
     await new Promise((r) => setTimeout(r, interval));
   }

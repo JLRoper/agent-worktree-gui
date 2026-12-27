@@ -290,7 +290,7 @@ test("the tip book remembers, reloads, drops a renamed name and skips a write th
 });
 
 // ---- 4. the three reads, against a REAL repository and the panel's own /api/state ---------------------------
-test("the state read reports a live turnover, then the deleted one as absent with its sha, and follows a rename", { timeout: 300_000 }, async () => {
+test("the state read reports a live turnover, then the deleted one as absent with its sha, and follows a rename", { timeout: 120_000 }, async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wag-turnover-ref-"));
   const repo = path.join(dir, "repos", "demo");
   try {
@@ -333,11 +333,41 @@ test("the state read reports a live turnover, then the deleted one as absent wit
     const bootConfig = {
       scanRoots: [slash(path.join(dir, "repos"))],
       projects: [project],
-      // The check's own clock is short enough that a pass inside the wait sees a change; the boot pass asks at once.
+      // THE CLOCK THAT DECIDES WHEN THE CHECK RUNS IS THE PROJECT PASS, not `turnoverCheckSeconds`. That guard only
+      // stops a second call inside ONE pass (lib/scheduler-passes.js checkTurnoverRefs); the pass itself is due on
+      // `slowSeconds`, and a restart seeds its first one at a RANDOM point inside that window, so the kit's 60 s
+      // default put the second read's answer up to a minute away and a loaded suite past the wait's whole ceiling
+      // (measured 2026-12-27: 202 s in the suite, 157 s alone, the stamp landing at 67 s). Ten seconds is the
+      // fixture's own pass clock: the check the wait is waiting for lands inside the wait, and the wait's bound says
+      // what it is waiting for rather than outlasting it.
+      slowSeconds: 10,
       turnoverCheckSeconds: 10,
       turnoverPruneSeconds: 60,
     };
     const demo = (state) => (state.projects || []).find((p) => p.name === "demo") || null;
+    // ONE LINE PER ANSWER, so a red says what the board was showing rather than how many rows it had. The wait's own
+    // failure carries every distinct answer with the moment it first appeared, and the panel's log tail beside it.
+    //
+    // WHICH LINE IS WATCHED MATTERS, and it is not the same one twice. `stallAfter` measures the line `watch` returns,
+    // so a line carrying `checkedAt` never stands still while the panel keeps re-checking: a mutation run of this case
+    // (the board made to never report an absence) sat on an advancing stamp for its whole 60 s instead of failing at
+    // the 30 s stall. Read 1 watches the stamp because the stamp's EXISTENCE is what it waits for - a check that never
+    // ran leaves the line standing still. Read 2 watches the FACTS, because the stamp moves every pass and the fact is
+    // the thing that has to appear.
+    const turnoverFacts = (state) => {
+      const p = demo(state);
+      if (!p) return "no demo project on the board";
+      const names = (list) => (Array.isArray(list) ? list.map((e) => (typeof e === "string" ? e : e.branch)) : []).join(", ");
+      const renamed = (p.turnoverRenamed || []).map((r) => `${r.from}->${r.to}`).join(", ");
+      return `offered [${names(p.turnoverBranches)}] absent [${names(p.turnoverAbsent)}] renamed [${renamed}]`;
+    };
+    const turnoverStamp = (state) => `${turnoverFacts(state)} checked ${demo(state)?.turnoverRef?.checkedAt || "never"}`;
+    // The widest answer a wait should ever see: the absence alone, with no other field in it.
+    const absentLine = (state) => `absent [${(demo(state)?.turnoverAbsent || []).map((e) => e.branch).join(", ")}]`;
+    // 300 ms is the fixture's answer cadence: the check's own clock is 10 s and the snapshot may hold for 10 s while a
+    // pass walks, so a read every 150 ms was seven snapshot builds a second for an answer that cannot change that fast.
+    // 30 s of one answer is three passes of this fixture, and it is measured from the last change, not from the start.
+    const READ_WAIT = { timeout: 60_000, interval: 300, stallAfter: 30_000, watch: turnoverFacts };
 
     // READ 1: every branch resolves, and the first entry is the turnover.
     const first = await boot({ dir, config: bootConfig, keep: true });
@@ -346,7 +376,7 @@ test("the state read reports a live turnover, then the deleted one as absent wit
       state = await waitForState(first.base, (s) => {
         const p = demo(s);
         return Boolean(p && Array.isArray(p.turnoverBranches) && p.turnoverBranches.length === 4 && p.turnoverRef);
-      }, "the live turnover read", { timeout: 180_000 });
+      }, "the live turnover read", { ...READ_WAIT, watch: turnoverStamp, panel: first });
     } finally {
       await first.stop();
     }
@@ -368,7 +398,30 @@ test("the state read reports a live turnover, then the deleted one as absent wit
       state = await waitForState(second.base, (s) => {
         const p = demo(s);
         return Boolean(p && Array.isArray(p.turnoverAbsent) && p.turnoverAbsent.length === 1);
-      }, "the deleted turnover reported absent", { timeout: 180_000 });
+      }, "the deleted turnover reported absent", { ...READ_WAIT, panel: second });
+      // THE WAIT CANNOT PASS BY GIVING UP (this is the 202 s red's own defect). Asked for an answer the board does not
+      // carry - two absent names where this fixture has exactly one - the SAME wait must go red in seconds and say what
+      // it never saw. A wait that returned its last read instead of throwing would be green here, and the row's red
+      // would come back as a cheerful pass.
+      const redStarted = Date.now();
+      await assert.rejects(
+        waitForState(second.base, (s) => (demo(s)?.turnoverAbsent || []).length === 2, "two absent turnovers", {
+          timeout: 60_000,
+          interval: 300,
+          stallAfter: 8_000,
+          watch: absentLine,
+          panel: second,
+        }),
+        (error) => {
+          const said = String(error?.message || "");
+          assert.match(said, /stopped changing while waiting for two absent turnovers/);
+          assert.match(said, /never saw: two absent turnovers/);
+          assert.match(said, /last answer: absent \[gone\]/, "the failure names the answer it kept getting");
+          return true;
+        },
+      );
+      const redMs = Date.now() - redStarted;
+      assert.ok(redMs < 30_000, `a state that never settles must go red in seconds; it took ${(redMs / 1000).toFixed(1)}s`);
       // Read the file BEFORE stop(): a sandbox booted without `keep` deletes its folder on stop.
       const stored = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf8"));
       storedRow = (stored.projects || []).find((p) => p.name === "demo") || null;
