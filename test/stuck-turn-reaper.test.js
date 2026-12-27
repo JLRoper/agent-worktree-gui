@@ -165,12 +165,47 @@ test("a live child is a build in flight, not a stall", async (t) => {
   assert.equal(job.status, "running");
 });
 
-test("a tool in flight is a build, not a stall", async (t) => {
+test("a tool in flight inside the run's budget is a build, not a stall", async (t) => {
   const { jobs, job } = await panel(t, {
-    card: { inflight: [{ tool: "terminal", id: "call-1", at: Date.now() - 30 * MIN }] },
+    card: { inflight: [{ tool: "terminal", id: "call-1", at: Date.now() - 20 * MIN }] },
   });
   assert.deepEqual(await jobs.sweepStalledRuns({ now: Date.now() }), []);
   assert.equal(job.status, "running", "a long test run says nothing while it works");
+});
+
+// BOARD STALL 2026-12-26. The in-flight exemption used to be unbounded, with the wall-clock cap as its only backstop.
+// MEASURED: run 32e217b7 held one terminal call from 02:18:37Z to 18:02:18Z and was exempt on every pass for fifteen
+// hours, because the cap is a `setTimeout` that cannot fire across a host suspend and does not exist after a restart.
+// A call older than the whole budget the card was given is the silence, not an excuse for it.
+test("a tool in flight past the whole run budget is the silence: that run is reaped", async (t) => {
+  const { jobs, job, calls } = await panel(t, {
+    card: { budget: 600, inflight: [{ tool: "terminal", id: "call-1", at: Date.now() - 40 * MIN }] },
+  });
+  const reaped = await jobs.sweepStalledRuns({ now: Date.now() });
+  assert.equal(reaped.length, 1, "a call older than the run's own 600s is not a build");
+  assert.equal(job.status, "interrupted");
+  assert.equal(job.termination?.by, "reaper");
+  assert.equal(calls.filter((c) => c.url.endsWith("/stop")).length, 1, "and the gateway was still asked to stop it");
+});
+
+// THE OTHER DIRECTION, which is the one that must never regress: a live run is never reaped. A call inside the
+// budget, a card that keeps writing under its tree, and a card whose newest event is fresh are all left alone.
+test("the bound never reaps a live run: a fresh event, a young call and a working tree all stand the reaper down", async (t) => {
+  const fresh = await panel(t, {
+    card: {
+      budget: 600,
+      startedAt: new Date(Date.now() - 90 * MIN).toISOString(),
+      lastEventAt: Date.now() - 30_000,
+      inflight: [{ tool: "terminal", id: "call-1", at: Date.now() - 50 * MIN }],
+    },
+  });
+  assert.deepEqual(await fresh.jobs.sweepStalledRuns({ now: Date.now() }), [], "a run that spoke 30s ago is alive");
+  assert.equal(fresh.job.status, "running");
+  const young = await panel(t, {
+    card: { budget: 600, startedAt: new Date(Date.now() - 5 * MIN).toISOString(), lastEventAt: Date.now() - 4 * MIN },
+  });
+  assert.deepEqual(await young.jobs.sweepStalledRuns({ now: Date.now() }), [], "a young run is not a stall");
+  assert.equal(young.job.status, "running");
 });
 
 test("a run the gateway is compacting is exempt, and the chip says so", async (t) => {
