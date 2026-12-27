@@ -18,10 +18,18 @@ try {
   panelLog.validatePaths(pidFile, path.join(logs, "server.out.log"), path.join(logs, "server.err.log"));
   const legacyDir = path.join(root, "logs");
   const legacyPid = path.join(legacyDir, "server.pid");
+  // `candidate` answers "is a panel already running", and it may be the legacy folder: an install started before
+  // the data directory existed keeps its pid file in logs/ beside this script, and start-background.cmd promises that
+  // one is still honoured. `recordDir` answers "whose handover is this", and it is ONLY this instance's own log
+  // directory. Row 1553 measured what settling the other folder cost: a sandbox with no pid file yet settled the
+  // checkout's logs/, left its OWN stalled handover at `requested`, and printed a stranger's id - then marked that
+  // stranger's record as serving. A folder this config did not name is not this instance's to write.
   let candidate = pidFile;
+  let foreign = false;
   if (!existsSync(pidFile) && existsSync(legacyDir)) {
     const st = lstatSync(legacyDir);
     if (!st.isDirectory() || st.isSymbolicLink()) throw new Error(`unsafe legacy log directory: ${legacyDir}`);
+    foreign = path.resolve(legacyDir) !== path.resolve(logs);
     candidate = legacyPid;
   }
   // A SERVING BOARD IS NEVER DISTURBED. Settle an open handover only when nothing answers on the port: while a
@@ -38,12 +46,16 @@ try {
     }
   }
   let settled = { wrote: false };
-  // The record lives BESIDE the pid file (lib/panel-handover.cjs), which is the legacy folder on an install that has
-  // not moved its logs yet: settle where the record actually is, not where this version would put it.
-  const recordDir = path.dirname(candidate);
+  // The record is read from THIS instance's log directory, beside the pid file this version writes - never from the
+  // legacy folder `candidate` may name, whose record belongs to the install that wrote it.
+  const recordDir = path.dirname(pidFile);
   if (!answering) {
     settled = panelHandover.settleHandover(recordDir, { by: "launcher" });
     if (settled.wrote) console.log(`handover ${settled.record?.id || "(no id)"}: ${settled.state} - ${settled.reason}`);
+    // Nothing in this instance's folder to settle, and a checkout's legacy logs/ is sitting there: say which folder
+    // was left alone and where this panel's record actually lives, in one line, so the silent non-settle row 1553
+    // found is impossible.
+    else if (foreign) console.log(`handover: settled nothing in ${legacyDir} - that is the checkout's legacy log folder, not this panel's (${recordDir})`);
   }
   const oldPid = panelLog.readPid(candidate);
   if (oldPid) {
