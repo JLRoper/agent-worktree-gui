@@ -226,6 +226,12 @@ test("a stalled handover is failed by the launcher and a panel is serving afterw
   const gonePid = gone.pid;
   await new Promise((resolve) => gone.once("exit", resolve));
   plantRequest(logs, { ageMs: 5 * MINUTE, pid: gonePid, helper: gonePid, port, id: "de4dbeef" });
+  // A stalled request always has the dead panel's pid file BESIDE it, and the launcher settles `dirname(candidate)`:
+  // the record's own folder. Without the pid file the launcher takes the legacy `logs/` folder of the checkout it
+  // runs from (tools/start-background.mjs) and settles the wrong directory, so the case only passed in a checkout
+  // that had no legacy logs/: it failed in the primary checkout and passed in a fresh worktree, same commit. The
+  // pid file the record names is the state the incident actually left, so it is written here, not worked around.
+  writeFileSync(path.join(logs, "server.pid"), String(gonePid), "utf8");
   const env = {
     ...process.env,
     PANEL_CONFIG: config,
@@ -241,7 +247,10 @@ test("a stalled handover is failed by the launcher and a panel is serving afterw
   let pid = 0;
   t.after(async () => {
     await stopSandboxPanelProcesses(dir);
-    try { process.kill(pid); } catch { /* already gone */ }
+    // pid is 0 until the pid file has been read: process.kill(0) on this host terminates the CALLING process,
+    // which is what turned a failed case into 'test at ...:1:1 - test failed' with no case of its own named.
+    // Never signal pid 0: the sandbox sweep above is already the net for a panel whose pid never got recorded.
+    if (pid > 0) { try { process.kill(pid); } catch { /* already gone */ } }
     removeTree(dir);
   });
 
