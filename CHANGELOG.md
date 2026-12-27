@@ -4,18 +4,35 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.181 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.182 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1435 releases from v0.1.0 (2026-10-20) to v3.43.181 (2026-12-27), 4041 commits listed between the tags. The landing's own version bump
+1436 releases from v0.1.0 (2026-10-20) to v3.43.182 (2026-12-27), 4045 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.182 — 2026-12-27 · 4 commits
+
+[`dc2db1a`](https://github.com/JLRoper/agent-worktree-gui/commit/dc2db1af66342f4b2bc8fa59f0bfa6b2989e5e51) · [compare v3.43.181...v3.43.182](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.181...v3.43.182)
+
+### Fixed
+
+- fix(panel): a handover that never completes fails out loud, and the boot or the launcher says so ([`e7bbd0e`](https://github.com/JLRoper/agent-worktree-gui/commit/e7bbd0e0587fc17b74de6d8a1413e399175dea31))
+
+### Docs & tests
+
+- docs: render the changelog - 1435 releases ([`7e66095`](https://github.com/JLRoper/agent-worktree-gui/commit/7e6609518566f4488d94437660a5289e319ac03b))
+- docs(reports): the restart handover that never ends - a request nobody settles, and the 66 minutes it stayed open ([`2851015`](https://github.com/JLRoper/agent-worktree-gui/commit/2851015b2c4222b68f81045ca60725a62661c05e))
+
+### Other
+
+- chore: 3.43.182 - the version this landing carries ([`dc2db1a`](https://github.com/JLRoper/agent-worktree-gui/commit/dc2db1af66342f4b2bc8fa59f0bfa6b2989e5e51))
 
 ## v3.43.181 — 2026-12-27 · 2 commits
 
