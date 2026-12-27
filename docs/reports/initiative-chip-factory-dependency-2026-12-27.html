@@ -119,7 +119,7 @@ footer{ margin-top:44px; border-top:1px solid var(--rule); padding-top:14px; col
 
 <h3>3.1 The factory checks its bag at construction, by name</h3>
 
-<p><code>public/assistant/task-pipeline-window.js:48-61</code>. It reads <code>deps</code> rather than the bindings, so a name that is destructured and not handed in still counts as missing, and it throws before the dialog exists:</p>
+<p><code>public/assistant/task-pipeline-window.js:48-60</code>. It reads <code>deps</code> rather than the bindings, so a name that is destructured and not handed in still counts as missing, and it throws before the dialog exists:</p>
 
 <pre class="cmd">const REQUIRED = ["as$", "queueAct", "openInitiativeCard", "openInitiativesTab", "openQueueWaveSuggest"];
 const missing = REQUIRED.filter((name) =&gt; typeof (deps || {})[name] !== "function");
@@ -129,7 +129,7 @@ if (missing.length) {
   );
 }</pre>
 
-<p>All five are called unguarded in the body (<code>as$</code> at <code>:634</code> and <code>:664</code>, <code>queueAct</code> at <code>:552</code> and <code>:584</code>, <code>openInitiativeCard</code> at <code>:655</code>, <code>openInitiativesTab</code> at <code>:656</code>, <code>openQueueWaveSuggest</code> at <code>:671</code>), so none of them is optional and requiring a function is not an over-strict reading of the contract.</p>
+<p>All five are called unguarded in the body (<code>as$</code> at <code>:620</code>, <code>:631</code>, <code>:647</code> and <code>:664</code>; <code>queueAct</code> at <code>:565</code> and <code>:597</code>; <code>openInitiativeCard</code> at <code>:655</code>; <code>openInitiativesTab</code> at <code>:656</code>; <code>openQueueWaveSuggest</code> at <code>:671</code>), so none of them is optional and requiring a function is not an over-strict reading of the contract. Every line number in this section is the post-fix file's.</p>
 
 <h3>3.2 The three harnesses carry the names their slice reads</h3>
 
@@ -137,9 +137,9 @@ if (missing.length) {
 
 <div class="wrap"><table>
 <tr><th>File</th><th>What changed</th></tr>
-<tr><td><code>test/assistant-thresholds.test.js</code></td><td>import <code>taskPipelineWindowFactory</code> (<code>:22</code>); parameters <code>openInitiativeCard</code>, <code>openInitiativesTab</code> with stubs; <code>queueCards</code> stub returns <code>{ queueAct, openQueueWaveSuggest }</code>; <code>window.WMApp.taskPipelineWindow</code> is the page's real factory (<code>:169-177</code>)</td></tr>
-<tr><td><code>test/wake-times.test.js</code></td><td>same import (<code>:42</code>), same two parameters and stubs, same stub return and real factory (<code>:322-330</code>)</td></tr>
-<tr><td><code>test/queue-sweep-backoff.test.js</code></td><td>same import (<code>:62</code>), same two parameters and stubs, same stub return and real factory (<code>:622-630</code>)</td></tr>
+<tr><td><code>test/assistant-thresholds.test.js</code></td><td>import <code>taskPipelineWindowFactory</code> (<code>:22</code>); parameters <code>openInitiativeCard</code>, <code>openInitiativesTab</code> with stubs; <code>queueCards</code> stub returns <code>{ queueAct, openQueueWaveSuggest }</code>; <code>window.WMApp.taskPipelineWindow</code> is the page's real factory (<code>:169-174</code>)</td></tr>
+<tr><td><code>test/wake-times.test.js</code></td><td>same import (<code>:42</code>), same two parameters and stubs, same stub return and real factory (<code>:324-329</code>)</td></tr>
+<tr><td><code>test/queue-sweep-backoff.test.js</code></td><td>same import (<code>:62</code>), same two parameters and stubs, same stub return and real factory (<code>:624-629</code>)</td></tr>
 </table></div>
 
 <p>The loader is one helper rather than three copies: <code>tools/panel-testkit.mjs taskPipelineWindowFactory()</code> (<code>:614-637</code>) evaluates <code>public/assistant/task-pipeline-window.js</code> as the classic script the page loads and returns <code>window.WMApp.taskPipelineWindow</code>. It is the <b>page's own factory</b>, not a stand-in, because a stub would accept a bag with a name missing, and the refusal is the thing under test. The helper takes an optional <code>document</code> for a caller that drives a press.</p>
@@ -174,12 +174,12 @@ if (missing.length) {
 
 <h3>4.3 The chip still opens an initiative card</h3>
 
-<p>A fix that deleted the press would pass both directions above, so the feature is pinned by behaviour rather than by source text. <code>test/task-pipeline-window-ui.test.js:527-560</code> builds the factory with a document and the page's own openers, calls <code>pipeWindowWire()</code>, and fires a synthetic press on <code>[data-as-qinit]</code> through the four capture listeners the wiring registers (flow, pipeline, initiative, wave):</p>
+<p>A fix that deleted the press would pass both directions above, so the feature is pinned by behaviour rather than by source text. <code>test/task-pipeline-window-ui.test.js:527-555</code> builds the factory with a document and the page's own openers, calls <code>pipeWindowWire()</code>, and fires a synthetic press on <code>[data-as-qinit]</code> through the four capture listeners the wiring registers (flow, pipeline, initiative, wave):</p>
 
 <pre class="cmd">a press with data-as-qinit="init-9"   -&gt; openInitiativeCard("init-9")
 a press with data-as-qinit=""         -&gt; openInitiativesTab()          (the muted chip, no card to land on)</pre>
 
-<p><code>test/task-pipeline-window-ui.test.js:492-524</code> pins the refusal itself: a complete bag builds <code>openTaskPipelineWindow</code> and <code>pipeWindowWire</code>; removing each of the five names in turn is refused with <b>that</b> name in the message; removing two names at once names both.</p>
+<p><code>test/task-pipeline-window-ui.test.js:492-521</code> pins the refusal itself: a complete bag builds <code>openTaskPipelineWindow</code> and <code>pipeWindowWire</code>; removing each of the five names in turn is refused with <b>that</b> name in the message; removing two names at once names both.</p>
 
 <h2>5. The assistant-director cadence assertion is a second defect</h2>
 
@@ -227,6 +227,6 @@ a press with data-as-qinit=""         -&gt; openInitiativesTab()          (the m
 
 <p class="mono">Files touched: public/assistant/task-pipeline-window.js, tools/panel-testkit.mjs, test/assistant-thresholds.test.js, test/wake-times.test.js, test/queue-sweep-backoff.test.js, test/task-pipeline-window-ui.test.js, docs/reports/initiative-chip-factory-dependency-2026-12-27.html</p>
 
-<footer>Row 1546. Red measured on origin/main <code>5fa51ee3</code>; fix measured on branch <code>20261227_1426_KEY-741984_initiativeChipReference</code> at <code>fa0758a4</code> and <code>8a736d6d</code>. The assistant-director cadence defect is <code>54baa5e3</code>'s and is reported, not fixed here.</footer>
+<footer>Row 1546. Red measured on origin/main <code>5fa51ee3</code>; fix measured on branch <code>20261227_1426_KEY-741984_initiativeChipReference</code> at <code>fa0758a4</code> and <code>8a736d6d</code>. The assistant-director cadence defect is <code>54baa5e3</code>'s and is reported, not fixed here. The line citations in sections 3.1, 3.2 and 4.3 were re-read against the landed tree at 3.43.179 and are post-fix numbers; the measurement itself did not change.</footer>
 
 </main></body></html>
