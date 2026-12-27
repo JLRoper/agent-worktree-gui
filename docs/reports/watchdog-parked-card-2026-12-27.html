@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A park is a promise, and the line clock broke it - row KEY-741984, 2026-12-27</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0e1116; color: #d7dde5; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 44px 28px 80px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fa; font-weight: 650; }
+  h2 { font-size: 18px; margin: 40px 0 10px; color: #f2f6fa; border-bottom: 1px solid #212833; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #e6edf4; }
+  p, li { color: #c3ccd6; }
+  .meta { color: #7f8b99; font-size: 13px; margin-bottom: 26px; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  code { background: #171d25; border: 1px solid #232c37; border-radius: 4px; padding: 1px 5px; color: #d7e3ef; }
+  pre { background: #141a21; border: 1px solid #232c37; border-left: 3px solid #b4543f; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #cfdae6; }
+  pre.ok { border-left-color: #3f8f5e; }
+  pre.flat { border-left-color: #4a6fa5; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #1f262f; vertical-align: top; }
+  th { color: #8fa0b3; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 6px; }
+  .card { flex: 1 1 190px; background: #131920; border: 1px solid #212833; border-radius: 8px; padding: 12px 14px; }
+  .card b { display: block; font-size: 22px; color: #f2f6fa; font-weight: 640; }
+  .card span { color: #8b97a4; font-size: 12.5px; }
+  .good { color: #6fc48c; } .bad { color: #e0836b; } .warn { color: #d3a75f; }
+  .note { background: #131920; border: 1px solid #212833; border-left: 3px solid #4a6fa5; border-radius: 6px; padding: 12px 14px; margin: 16px 0; }
+  .verdict { background: #131a20; border: 1px solid #2a3a31; border-left: 3px solid #3f8f5e; border-radius: 6px; padding: 14px 16px; margin: 18px 0; }
+  .verdict b { color: #9fd8b0; }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A park is a promise, and the line clock broke it</h1>
+<div class="meta">Row KEY-741984, measured 2026-12-27 on main d1e268b6 (version 3.43.187) in tree
+20261227_1613_KEY-741984_parkedCardLiveness. Row 1555 found this shape in section 8 of
+<code>watchdog-start-clock-key-741984-2026-12-27.html</code> and left it alone. This page proves it, fixes it in one line, and
+keeps the belt row 1555 pinned. Commits: <code>883aa24a</code> (the stop, pinned), <code>a34874db</code> (the fix and the
+contract tests).</div>
+
+<div class="cards">
+  <div class="card"><b>1</b><span>executable line added to the product, in the watchdog's own loop</span></div>
+  <div class="card"><b>6</b><span>tests in the new file, both directions</span></div>
+  <div class="card"><b>35</b><span>focused tests green: stale-record belt, sentry question, stuck-turn reaper</span></div>
+  <div class="card"><b>46</b><span>focused tests green: park drills and the three watchdog files</span></div>
+</div>
+
+<h2>1. The case, in the park's own record and the clock's own field</h2>
+
+<p>A profile that leaves the gateway's served set while a run is live is not a run that ended. The poll meets the
+prefix's 404 <code>profile_unknown</code>, and <code>parkOnProfile</code> writes a hold and one line:</p>
+
+<pre>// lib/jobs.js:7674
+j.profileHold = {
+  kind: "profile",
+  value: profile,
+  code: String(answer?.code || "profile_unknown"),
+  base: (j.gateway &amp;&amp; j.gateway.base) || null,
+  since: before?.since || new Date(at).toISOString(),
+  at: new Date(at).toISOString(),
+  why: `${...} - run ${j.runId || j.id} is parked, not ended; the same base is asked again when the profile is served again`,
+};
+if (!before) {
+  this.push(j, {
+    kind: "dim",
+    text: `\u23f8 gateway profile "${profile}" is not served by the gateway - this run is parked${...}, not ended, and it resumes when the profile is served again`,
+  });
+  ...
+  this.onLog(`run ${j.id}: parked on gateway profile "${profile}" (${j.profileHold.code}) - the card stays live`);
+}</pre>
+
+<p>The card is left <code>status: "running"</code> with a run id, and the dim line is a line like any other. That is the
+whole defect: the watchdog's line clock reads the last line and nothing else about how it got there.</p>
+
+<pre>// lib/assistant.js:5482
+const lastLine = (turn.lines || []).slice(-1)[0];
+// lib/assistant.js:5494
+const lineAt = typeof lastLine?.at === "number" ? lastLine.at : Date.parse(lastLine?.at || "") || 0;
+const startAt = Date.parse(turn.startedAt || "");
+// lib/assistant.js:5496
+const quiet = now - (lineAt || startAt);
+if (!(quiet &gt; limit)) continue;
+past.push({ turn, quiet });</pre>
+
+<p>The field is <code>turn.lines.at(-1).at</code>: a millisecond stamp the panel's own <code>push()</code> writes
+(<code>if (!line.at) line.at = Date.now()</code>, lib/jobs.js:2547). The bound is
+<code>Math.max(300_000, quietSeconds * 1000 * 4)</code> (lib/assistant.js:5466), and the shipped quiet window is 240 s
+(lib/assistant/config.js:205), so the bound is <b>960,000 ms, sixteen minutes</b>. Past it the pass calls
+<code>this.jobs.endRun(turn.id, { by: "watchdog", ... })</code> (lib/assistant.js:5507), which settles the card
+<code>cancelled</code>. Sixteen minutes after a park, the panel killed the card the park had promised to keep.</p>
+
+<div class="note">The park was never a silence the clock could judge. While the profile is unserved, every request for the run is
+refused by the prefix before it looks at the run, so the panel cannot hear anything at all, and the only sentence the
+card can get is the park's own. The reaper already reads this fact: <code>reapExempt</code> returns
+<code>its gateway profile X is not served</code> for a held card (lib/jobs.js:8674, row 1030). The watchdog was the
+second reader of the same card and the one that disagreed.</div>
+
+<h2>2. Proof it stopped, before a product line changed</h2>
+
+<p>The pinned test landed first, as <code>883aa24a</code>, and it drove the shipped park from a real <code>Jobs</code>
+store over a fake gateway (no fixture copied the park's wording) and then asked the real <code>supervise()</code>. It
+answered 2 pass, 0 fail: the card parked on an unserved profile was listed in <code>stalledTurns</code>, stopped
+through a real <code>endRun</code> with <code>by: "watchdog"</code>, and settled <code>cancelled</code> twenty minutes
+after its park, with the park's sentence still on the card saying it would resume.</p>
+
+<p>Then the same test was written the other way, as the contract this row owes, and run against the unfixed product. It
+is red for exactly the missing guard:</p>
+
+<pre>✖ a live card parked on an unserved profile is still there past the bound, though the park's dim line is what the clock reads
+  AssertionError [ERR_ASSERTION]: a park is a wait, not a silence
+  + actual - expected
+  + [ { assistantId: 'assistant-2', thread: 'panel-assistant-2', turnId: '69736e73' } ]
+ℹ tests 6
+ℹ pass 2
+ℹ fail 4</pre>
+
+<p>Measured, not assumed: the same test asserts <code>quietOf(record) &gt; BOUND_MS</code> on the record it parks, so the
+clock's own arithmetic is past the bound when the pass runs. The four red tests are the two A tests below plus the two
+B tests, which fail on the unfixed product only because the parked card beside the judged one is stopped as well.</p>
+
+<h2>3. The fix: the clock reads a parked card as waiting</h2>
+
+<p>One executable line, inside the loop that already exempts a card waiting on a person, with the reason written where
+the start clock's belt already carries its own (lib/assistant.js:5472-5481):</p>
+
+<pre class="ok">if (awaitsPerson(turn)) continue;
+// A CARD PARKED ON AN UNSERVED PROFILE IS WAITING, NOT SILENT (row KEY-741984, 2026-12-27). ...
+if (turn.profileHold) continue;
+const lastLine = (turn.lines || []).slice(-1)[0];
+// THE START FALLBACK IS THE BELT FOR THE ONE CARD NOTHING ELSE ENDS ... (the existing comment, untouched)
+const lineAt = typeof lastLine?.at === "number" ? lastLine.at : Date.parse(lastLine?.at || "") || 0;</pre>
+
+<p>Why this shape and not a second clock: the line clock's question is "has this card said anything", and a parked card
+cannot answer it, by the gateway's own refusal, not by its own silence. The park's hold is already the machine-readable
+fact that says so, and <code>reapExempt</code> already reads it. Nothing in the clock's number, its floor, its four
+windows, its line-first order or its stop path was touched.</p>
+
+<h2>4. Both directions, as the tests now stand</h2>
+
+<table>
+  <tr><th>Test</th><th>Line</th><th>What it answers</th><th>Before the fix</th><th>After</th></tr>
+  <tr><td>the bound is four quiet windows, sixteen minutes</td><td>test/watchdog-parked-card.test.js:221</td><td>the number this page quotes, asserted rather than described</td><td class="good">pass</td><td class="good">pass</td></tr>
+  <tr><td>A1: parked past the bound, still there</td><td>:228</td><td>the park's hold, its sentence, and a quiet longer than the bound do not stop the card</td><td class="bad">fail</td><td class="good">pass</td></tr>
+  <tr><td>A2: resumes when the profile is served</td><td>:252</td><td>the sweep releases the hold, the run is asked at its own base again, and the run's own word settles it</td><td class="bad">fail</td><td class="good">pass</td></tr>
+  <tr><td>A3: a released park is judged again</td><td>:284</td><td>the exemption is the park's: once the hold is gone, the same card, silent past the bound, is stopped</td><td class="good">pass</td><td class="good">pass</td></tr>
+  <tr><td>B1: a silent card beside a parked one</td><td>:310</td><td>on one thread, only the card that never parked is stopped</td><td class="bad">fail</td><td class="good">pass</td></tr>
+  <tr><td>B2: the row 1555 belt</td><td>:331</td><td>an unspoken card whose run was never accepted is still stopped by the start clock, with a parked card beside it</td><td class="bad">fail</td><td class="good">pass</td></tr>
+</table>
+
+<p>A1 quotes the park's own sentence (<code>is parked at ... not ended, and it resumes when the profile is served
+again</code>) and the hold's <code>why</code>, both written by the shipped method. A2 is the promise kept: after the
+served set publishes the profile, <code>sweepOrphanedRuns</code> releases the hold, writes the release line
+(lib/jobs.js:7712), and the run is asked at <code>/p/intelligent-automation/v1/runs/...</code> again; the test then
+lets the run complete and the card reads <code>done</code>. B2 is the belt: the same test shape row 1555 pinned, with a
+parked card present, so the exemption cannot swallow the one card the start clock exists for.</p>
+
+<h2>5. Why a parked card is not immortal</h2>
+
+<ul>
+  <li><b>The park has its own clock, and it is the served set.</b> <code>sweepOrphanedRuns</code> releases a hold the
+  moment the profile is published again (lib/jobs.js:8177), and the release writes a line, which is where the line
+  clock starts judging again. A3 measures it: release the park, age the release line past the bound, and the card is
+  stopped.</li>
+  <li><b>An accepted run keeps the panel's wall-clock cap.</b> <code>armAcceptedRun</code> arms
+  <code>j.timer = setTimeout(...)</code> (lib/jobs.js:5879) for every run it accepts, and a parked card is a card the
+  gateway accepted: it has a run id. The cap fires on <code>status === "running"</code>, which a park never changes.</li>
+  <li><b>A restart takes the card out of this population entirely.</b> A live card with a run id comes back
+  <code>unknown</code> with <code>awaitingGateway</code> (lib/jobs/restore.js:68), <code>isLive()</code> does not count
+  it (lib/assistant/read.js:188), and the boot reconcile answers it.</li>
+  <li><b>The card with no run is never parked, and keeps the belt.</b> The park needs a profile and a live status; the
+  row 1555 card is <code>starting</code> with no init line and no run id, and B2 shows the start clock still stops it
+  beside a parked card.</li>
+</ul>
+
+<h2>6. Counts and gates</h2>
+
+<table>
+  <tr><th>Run</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/watchdog-parked-card.test.js</code>, before the fix</td><td>6 tests, 2 pass, 4 fail (the red in section 2)</td></tr>
+  <tr><td>the same file, after the fix</td><td>6 tests, 6 pass, 0 fail</td></tr>
+  <tr><td><code>node --test</code> on assistant-stale-record, assistant-sentry-question, stuck-turn-reaper</td><td>35 tests, 35 pass, 0 fail, 0 cancelled</td></tr>
+  <tr><td><code>node --test</code> on gateway-profile-drills, watchdog, watchdog-turn-chip, watchdog-owner-routing</td><td>46 tests, 46 pass, 0 fail, 0 cancelled</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>205 files, 1 batch, 247.4 s, exit 0: 1815 tests, 1811 pass, 0 fail, 0 cancelled, 4 skipped. The batch is that wide because the tool selected 143 test files that name lib/assistant.js; the diff's own new test file is one of the 205.</td></tr>
+</table>
+
+<p>Not run: <code>npm run test:full</code>. This row changes one guard in one loop; the project's gate reserves the full
+suite for a turnover landing, and this is not one.</p>
+
+<h2>7. What was not touched</h2>
+
+<ul>
+  <li>The stale bound, its thirty minute floor, <code>staleLiveRecord</code> and its answer for a record that carries
+  only a start: as row 1545 shipped.</li>
+  <li><code>silentLiveTurn</code> and the two briefing readers: as row 1552 shipped.</li>
+  <li>The watchdog's limit, its four windows, its line-first order, its start fallback and its stop path: the belt row
+  1555 pinned is byte identical, and its test in <code>test/assistant-stale-record.test.js</code> is green in both runs
+  above.</li>
+  <li>The park's wording, its <code>since</code>, its release and its reaper exemption: as row 1030 shipped.</li>
+  <li>Not this lane, still open: whether a park should also be exempt from the panel's wall-clock cap. That is the bound
+  this page relies on to say the exemption is finite, and moving it is a different row.</li>
+</ul>
+
+</main>
+</body>
+</html>
