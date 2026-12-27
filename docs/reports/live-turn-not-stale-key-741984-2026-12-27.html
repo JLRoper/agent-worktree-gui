@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A live turn is the clock again - row KEY-741984, 2026-12-27</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0e1116; color: #d7dde5; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 44px 28px 80px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fa; font-weight: 650; }
+  h2 { font-size: 18px; margin: 40px 0 10px; color: #f2f6fa; border-bottom: 1px solid #212833; padding-bottom: 6px; }
+  p, li { color: #c3ccd6; }
+  .meta { color: #7f8b99; font-size: 13px; margin-bottom: 26px; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  code { background: #171d25; border: 1px solid #232c37; border-radius: 4px; padding: 1px 5px; color: #d7e3ef; }
+  pre { background: #141a21; border: 1px solid #232c37; border-left: 3px solid #b4543f; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #cfdae6; }
+  pre.ok { border-left-color: #3f8f5e; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #1f262f; vertical-align: top; }
+  th { color: #8fa0b3; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 6px; }
+  .card { flex: 1 1 190px; background: #131920; border: 1px solid #212833; border-radius: 8px; padding: 12px 14px; }
+  .card b { display: block; font-size: 22px; color: #f2f6fa; font-weight: 640; }
+  .card span { color: #8b97a4; font-size: 12.5px; }
+  .good { color: #6fc48c; } .bad { color: #e0836b; }
+  .note { background: #131920; border: 1px solid #212833; border-left: 3px solid #4a6fa5; border-radius: 6px; padding: 12px 14px; margin: 16px 0; }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A live turn is the clock again</h1>
+<div class="meta">Row KEY-741984, measured 2026-12-27 on main <code>7e660951</code> (version 3.43.181) in tree
+<code>20261227_1450_KEY-741984_liveTurnNotStale</code>. Fixed on the same branch in <code>a3395e46</code> and
+<code>a59ad8cf</code>. Every number below is a command's own output, not a reading of the diff.</div>
+
+<div class="cards">
+  <div class="card"><b>17 / 1</b><span>main 7e660951, assistant-director.test.js: pass / fail</span></div>
+  <div class="card"><b>18 / 0</b><span>the same file after the fix</span></div>
+  <div class="card"><b>12 / 0</b><span>assistant-stale-record.test.js after the fix (was 8 / 0)</span></div>
+  <div class="card"><b>0</b><span>lines removed from the fifteen hour stall rule</span></div>
+</div>
+
+<h2>1. The red, reproduced first</h2>
+<p><code>node --test test/assistant-director.test.js</code> on main <code>7e660951</code>, before any edit:</p>
+<pre>tests 18
+pass 17
+fail 1
+
+test at test\assistant-director.test.js:234:1
+✖ checkCadence is the sentry's only clock: 19 is early, 21 is due, and a live turn restarts it
+  AssertionError [ERR_ASSERTION]: a live turn is the clock
+  + { assistantId: 'assistant-2', minutes: 20 }
+  - null
+      at TestContext.&lt;anonymous&gt; (file:///.../test/assistant-director.test.js:256:10)</pre>
+<p>The record the test builds is the turn between its run starting and its first line
+(<code>test/assistant-director.test.js:253</code>): status <code>running</code>, a <code>startedAt</code>, and
+<code>lines: []</code>. The clock it is judged by is advanced 500 minutes, so the record has been silent for eight
+hours by that clock - and it has said nothing to be silent <em>about</em>. Before <code>54baa5e3</code> this file was
+18 pass 0 fail; the row 1545 reaper made the sentry call the assistant due at twenty minutes behind a turn that was
+still running.</p>
+
+<h2>2. The three places that decide it</h2>
+<table>
+  <tr><th>Place</th><th>What it held</th></tr>
+  <tr><td><code>lib/stale-record.js:26</code> and <code>:69</code> (now <code>:37</code> and <code>:80</code>)</td>
+      <td>The bound: <code>STALE_RECORD_FLOOR_MS</code> is 30 minutes, <code>staleBoundMs()</code> is the assistant's
+      own quiet window times four floored at that. <code>recordQuietMs()</code> measures silence as
+      <code>lastEventAt</code>, else the newest console line's <code>at</code>, <b>else <code>startedAt</code></b>.
+      That last fallback is the defect: a turn that has written nothing is judged by when it began.</td></tr>
+  <tr><td><code>lib/assistant/briefing.js:180-184</code></td>
+      <td><code>assistantLive()</code> read <code>isLive(j) &amp;&amp; !staleLiveRecord(j, now, bound)</code>, so the
+      same fallback answered "no turn is running" for a live turn with an empty console, and
+      <code>staleTurnsOf()</code> (:201) listed it for the reaper.</td></tr>
+  <tr><td><code>test/assistant-director.test.js:253-256</code></td>
+      <td>The assertion that went red. Not edited: the fix is in the product, and the test's own text stays the
+      contract.</td></tr>
+</table>
+
+<h2>3. What the fix is</h2>
+<p>The bound is right for a run that spoke and then stopped, and wrong for a turn that has not spoken yet. So the two
+facts are kept apart rather than the number being loosened:</p>
+<ul>
+  <li><code>lib/stale-record.js:102</code> <code>recordHasSpoken(j)</code>: does the record carry a clock of its own
+  speech - a stream event (<code>lastEventAt</code>) or a console line with a time on it? Those are the only two
+  clocks that can date a silence. <code>startedAt</code> is when the turn began; <code>lastActiveAt</code> is the
+  session row's stamp and is deliberately not read.</li>
+  <li><code>lib/stale-record.js:121</code> <code>silentLiveTurn(j, now, bound)</code>: the same bound on the same
+  number, asked only of a record that has spoken. A record with no silence to measure is not silent.</li>
+  <li><code>lib/assistant/briefing.js:187</code> <code>assistantLive()</code> and <code>:210</code>
+  <code>staleTurnsOf()</code> both ask <code>silentLiveTurn</code>, so the cadence, the daily clock, the wake queue
+  and the door all read one answer.</li>
+  <li><code>staleLiveRecord()</code> itself is byte for byte what row 1545 shipped. The bound, the number and the
+  start fallback are all still there for any caller holding a clock and no console.</li>
+</ul>
+<div class="note">Why the exempt shape cannot hide a real stall: every card writes its first line the moment its run
+starts (<code>lib/jobs.js:5869</code>, the <code>init</code> push, "run &lt;id&gt; · session ..."). A card with no
+line at all is a run that has not started writing, not a run that stopped. A card with only that init line, hours
+old, is silence and is reaped - pinned by a test below. The turn watchdog's own quiet clock
+(<code>lib/assistant.js:5466-5480</code>) is a different reader and is untouched by this row.</div>
+
+<p>Which clock the record actually carries: <code>assistantLive()</code> reads the store's summaries
+(<code>lib/jobs.js</code> <code>summary()</code>), and a summary's own speech clock is its console, the
+<code>lines</code> array; <code>lastEventAt</code> is read when the caller holds the raw job record, as the
+predicate's own tests do. Either way the question asked is the same one - has this run said anything - and the
+answer is the run's, not its start's.</p>
+
+<h2>4. Both directions, proved</h2>
+<table>
+  <tr><th>Direction</th><th>Test</th><th>Answer</th></tr>
+  <tr><td>A live turn with no line inside the bound is not reaped, and the sentry restarts exactly as before</td>
+      <td><code>test/assistant-director.test.js:253-257</code> (unchanged) and
+      <code>test/assistant-stale-record.test.js:213</code></td>
+      <td><span class="good">green</span>: <code>checkCadence</code> returns null, <code>cadenceAt</code> is written
+      from the pass's own now, <code>assistantLive</code> is true, <code>staleTurnsOf</code> is empty, no
+      <code>endRun</code> is asked for</td></tr>
+  <tr><td>A genuinely stale record is still reaped</td>
+      <td><code>test/assistant-stale-record.test.js:228</code> (spoke at 02:18:14Z, nothing for fifteen hours;
+      stopped by the watchdog through <code>endRun</code> with <code>by: "watchdog"</code>), <code>:252</code> (one
+      init line past the bound is silence, not an exemption), and the existing planted ten day record at
+      <code>:105-106</code></td>
+      <td><span class="good">green</span></td></tr>
+  <tr><td>The bound itself is not loosened</td>
+      <td><code>test/assistant-stale-record.test.js:263</code>: a record carrying only a start still answers stale
+      from <code>staleLiveRecord</code>, and <code>STALE_RECORD_FLOOR_MS</code> is still 30 minutes</td>
+      <td><span class="good">green</span></td></tr>
+</table>
+
+<h2>5. Counts, and the red that proves the tests bite</h2>
+<table>
+  <tr><th>Run</th><th>Result</th></tr>
+  <tr><td><code>node --test test/assistant-director.test.js</code>, main 7e660951</td><td class="bad">17 pass, 1 fail</td></tr>
+  <tr><td><code>node --test test/assistant-director.test.js</code>, after the fix</td><td class="good">18 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/assistant-stale-record.test.js</code>, before (at 7e660951)</td><td>8 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/assistant-stale-record.test.js</code>, after</td><td class="good">12 pass, 0 fail</td></tr>
+  <tr><td>the same two files with <code>lib/stale-record.js</code> and <code>lib/assistant/briefing.js</code> stashed
+      back to 7e660951</td><td class="bad">17 pass, 2 fail: the director assertion fails with its exact text, and
+      the stale-record file cannot load its new imports</td></tr>
+  <tr><td>with only <code>lib/assistant/briefing.js</code> stashed: the red for direction A alone</td>
+      <td class="bad">11 pass, 1 fail ("the turn in flight is the clock"), and every "still reaped" test green -
+      which is the direction that must not move</td></tr>
+  <tr><td>the assistant briefing files: <code>assistant-system-briefing</code>, <code>assistant-rules-briefing</code>,
+      <code>assistant-markdown-briefing</code>, <code>briefing-refusals</code>, <code>briefing-budget</code>,
+      <code>stuck-turn-reaper</code></td><td class="good">34 pass, 0 fail</td></tr>
+</table>
+
+<h2>6. Gates</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>npm run test:changed</code></td><td class="good">5 files, 1 batch, 45 tests, 0 fail</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="good">178 checks, 0 failed</td></tr>
+  <tr><td><code>npm run test:full</code></td><td id="full">FULL_SUITE_RESULT</td></tr>
+</table>
+
+<h2>7. What was not touched</h2>
+<ul>
+  <li>The bound's number, its floor, its four-windows rule and <code>staleLiveRecord</code>'s answer for a record
+  that carries only a start.</li>
+  <li>The fifteen hour stall fix: a run that last spoke at 02:18:14Z is still a corpse by the same 30 minutes.</li>
+  <li>The turn watchdog (<code>lib/assistant.js</code> <code>supervise()</code>), its own quiet clock, and the
+  restart handover - another run holds those, and the brief's lane excluded them.</li>
+  <li>The director test's assertion. It was neither edited nor made lenient; it is the contract this row restores.</li>
+</ul>
+
+</main>
+</body>
+</html>
