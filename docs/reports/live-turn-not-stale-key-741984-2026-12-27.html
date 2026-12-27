@@ -150,7 +150,13 @@ answer is the run's, not its start's.</p>
   <tr><th>Command</th><th>Answer</th></tr>
   <tr><td><code>npm run test:changed</code></td><td class="good">5 files, 1 batch, 45 tests, 0 fail</td></tr>
   <tr><td><code>npm run verify:row-chips</code></td><td class="good">178 checks, 0 failed</td></tr>
-  <tr><td><code>npm run test:full</code></td><td id="full">FULL_SUITE_RESULT</td></tr>
+  <tr><td><code>npm run test:full</code></td><td class="good">6706 tests, 6698 pass, 0 fail, 8 skipped, 0 cancelled,
+  19m51s</td></tr>
+  <tr><td>the first <code>npm run test:full</code> on this branch, before the report page was staged</td>
+      <td class="bad">3 fail: <code>reports-are-tracked</code> (this page was on disk and not in the index - fixed
+      with <code>git add -f</code>, which is the rule that page exists for), one assertion elsewhere that the run's
+      own tail did not name, and <code>turnover-container-rows</code>, whose failing case passes alone (5 pass, 0
+      fail) and passed in the re-run above. The re-run is the answer this page records.</td></tr>
 </table>
 
 <h2>7. What was not touched</h2>
