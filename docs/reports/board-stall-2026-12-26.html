@@ -40,7 +40,7 @@
 <h1>Board stall - a silent run, a stale record, and the clocks that did not fire</h1>
 <p class="sub">agent-worktree-gui, measured on the panel at 127.0.0.1:7331 on 2026-12-26T18:05Z, tree <code>20261226_1302_KEY-741984_boardDarkFifteenHours3</code> cut from main at <code>6f06b3fd</code>. This page is self contained: every number below was read from the live job store, the live panel log, or the code at that commit.</p>
 
-<p><span class="stamp">In progress</span> &nbsp; This page was written before any fix, deliberately: the predecessor run spent twelve hours fifty-eight minutes and committed nothing. The finding is complete. The fix section is being written now.</p>
+<p><span class="stamp">Fix built and tested</span> &nbsp; The finding was measured before any fix, deliberately: the predecessor run spent twelve hours fifty-eight minutes and committed nothing. The fix is in <code>31af9bc3</code> and <code>0b69f948</code>, its proof is the two test files counted at the end of this page.</p>
 
 <div class="cards">
   <div class="card"><b>3</b><span>silent runs sampled</span></div>
@@ -149,15 +149,55 @@
 <p>Between <code>2026-12-25T19:05:31Z</code> (the last assistant turn to settle, <code>b381bc0d</code> on <code>panel-assistant-3</code>) and <code>2026-12-26T17:00:30Z</code> (three assistant turns start within seven seconds of each other, one per assistant) the store holds no assistant turn at all. Twenty two hours, one turn per assistant at the end of it, and that burst is what a manual wake or a restart looks like, not a cadence. The cadence produced nothing in that window. Part of it is the suspend. Part of it is rule 4 above: the window in which the panel was demonstrably awake (17:01Z to 19:00Z on the 25th, and 08:04Z to 17:00Z on the 26th, nine hours of running time) produced no cadence wake either.</p>
 
 <h2>The fix</h2>
-<p>Being written against the three findings above, in this order. Nothing here weakens the 7200 second cap.</p>
-<ol>
-  <li><b>A bound on "a tool is in flight".</b> The in-flight exemption stops applying once the oldest in-flight call is older than the run's own budget. The call then becomes evidence of the silence rather than an excuse for it, and the existing quiet window, tree stillness read and gateway hold still have to agree before anything is stopped.</li>
-  <li><b>A bound on what counts as a live record.</b> One predicate, used by the cadence, the daily clock and the wake admission: a live status whose own clock (<code>lastEventAt</code>, then the newest line, then <code>startedAt</code>) is older than a bound is not a live turn. The cadence then resumes with a stale record present instead of being held by it.</li>
-  <li><b>Every live record on an assistant thread is judged, not just the newest.</b> The assistant watchdog iterates the thread's live records and stops each one past the bound.</li>
-</ol>
+<p>Built against the three findings above, in the order they were listed. Nothing here weakens the 7200 second cap. Four commits: <code>31af9bc3</code> carries the change, <code>0b69f948</code> takes a long dash out of the one message string it touched, and <code>829b4636</code> is this page as first written.</p>
+
+<h3>1. One place that answers "is this record still holding a clock", and the bound in it</h3>
+<p>New file <code>lib/stale-record.js</code>, 81 lines, with no imports of its own so anything can read it. Three exports:</p>
+<table>
+  <tr><th>symbol</th><th>what it answers</th></tr>
+  <tr><td class="id">staleBoundMs(quietSeconds)</td><td>the bound for one assistant: four of its own quiet windows, floored at 30 minutes and never below one minute (<code>lib/stale-record.js:36</code>). Four windows is the number the turn watchdog already stops a stalled turn at, so the watchdog keeps first refusal and this rule is the belt behind it.</td></tr>
+  <tr><td class="id">recordQuietMs(j, now)</td><td>how long this record has said nothing: <code>lastEventAt</code>, else the newest console line's <code>at</code>, else <code>startedAt</code>. Null when the card carries none of the three, and a record that cannot be judged is never called stale (<code>lib/stale-record.js:50</code>). <code>lastActiveAt</code> is deliberately not read, for the reason section "the 14000 minute records" gives.</td></tr>
+  <tr><td class="id">staleLiveRecord(j, now, boundMs)</td><td>true only for a live status that has been quiet past the bound. A record carrying <code>question</code> or <code>approval</code> is always false: that silence is a wait a person can answer (<code>lib/stale-record.js:69</code>).</td></tr>
+</table>
+
+<h3>2. The cadence and the daily clock stop being held by a corpse</h3>
+<p><code>AssistantBriefing.assistantLive(id, now)</code> (<code>lib/assistant/briefing.js:180</code>) keeps its name and its meaning, and gains the age test: a live record past its bound no longer answers true. Two new readers sit beside it, <code>staleBoundFor(id)</code> (<code>lib/assistant/briefing.js:188</code>), which resolves the assistant's own <code>quietSeconds</code> then the panel's, and <code>staleTurnsOf(id, now)</code> (<code>lib/assistant/briefing.js:201</code>), which returns every live record on the thread that is past it.</p>
+<p>Both callers in the cadence driver now pass the pass's own <code>now</code>: <code>checkCadence</code> (<code>lib/assistant/queue-ops.js:2240</code>) and <code>checkWakeTimes</code> (<code>lib/assistant/queue-ops.js:2344</code>). That is the whole of rule 4's fix: the branch still resets both clocks while a real turn is in progress, and a record that reads <code>running</code> with nothing behind it no longer reaches it.</p>
+
+<h3>3. Every live record on the thread is judged, and the stop actually lands</h3>
+<p><code>supervise()</code> (<code>lib/assistant.js:5463</code>) replaces <code>board.find(...)</code> with <code>board.filter(...)</code>, so a second live record on the same thread is judged instead of being hidden behind the newest one, and it stops each one past the bound once (<code>stalledIds</code>, <code>lib/assistant.js:5450</code>). The resume wake names the worst quiet time of the set.</p>
+<div class="note badbox">
+  <p><b>A second defect found while fixing the first: the watchdog's stop never existed.</b> The old line called <code>this.jobs.stop?.(mine.id)</code>. <code>Jobs</code> has no <code>stop</code> method (<code>grep "  stop(" lib/jobs.js</code> returns nothing), and the optional chain swallowed the call, so every pass journalled "stopping it so the board is not blocked" and nothing on the board moved. That is why the 17:01:44Z "stale pass ran" line in the log above did not end <code>32e217b7</code>. It now calls <code>this.jobs.endRun</code> (<code>lib/jobs.js:8345</code>), the method <code>POST /api/jobs/stop</code> reaches: it asks the gateway, tolerates its 404, salvages the run's files and settles the card, which is what releases the thread (<code>lib/assistant.js:5501</code>).</p>
+</div>
+
+<h3>4. "A tool is in flight" is bounded by the run's own budget</h3>
+<p><code>reapExempt()</code> (<code>lib/jobs.js:8679</code>) keeps the exemption while the oldest call on the card is inside the budget the card was given, and drops it past that: <code>toolInFlightSince(j)</code> (<code>lib/jobs.js:8692</code>) returns the oldest <code>inflight</code> entry's <code>at</code>, not the newest, because a card can stack four calls behind one that never returned and the silence belongs to the oldest. An entry with no stamp is counted as no evidence, so an older store is not read as a fresh call. Dropping the exemption does not reap anything by itself: the quiet window, the tree stillness read and the gateway hold all still have to agree.</p>
 
 <h2>The proof</h2>
-<p>Being written. Both directions are required: a planted stale record must not stop the cadence from waking, and a live run must never be reaped by the new bound.</p>
+<p>Two test files, both run in this tree on 2026-12-27, both bounded at two minutes and both finishing well inside it. Both directions are covered: a planted stale record must not stop the cadence from waking, and a live run must never be reaped by the new bound.</p>
+<table>
+  <tr><th>file</th><th>tests</th><th>pass</th><th>fail</th><th>duration</th><th>what it holds</th></tr>
+  <tr>
+    <td class="id">test/stuck-turn-reaper.test.js</td>
+    <td>16</td>
+    <td class="ok">16</td>
+    <td class="ok">0</td>
+    <td>3.6 s</td>
+    <td>the worker reaper. "a tool in flight past the whole run budget is the silence: that run is reaped" and "the bound never reaps a live run: a fresh event, a young call and a working tree all stand the reaper down" are the two directions of rule 1; also a card's own budget overriding the panel's, a child still running, a compaction frame, and a run the reader cancelled never being touched.</td>
+  </tr>
+  <tr>
+    <td class="id">test/assistant-stale-record.test.js</td>
+    <td>8</td>
+    <td class="ok">8</td>
+    <td class="ok">0</td>
+    <td>5.3 s</td>
+    <td>the new predicate and its three readers. "A. the cadence wakes with a planted stale record present" against "B. a live run is never treated as stale: the cadence stays held behind it"; a parked question never stale at ten days; the watchdog judging every live record on the thread and stopping it through <code>endRun</code>; a stop that cannot land being journalled rather than thrown; the predicate reading the run's own clock and never the session's <code>lastActiveAt</code>.</td>
+  </tr>
+</table>
+<p>24 assertions of behaviour across the two files, 24 pass, 0 fail. The project's own gate for this row was <code>npm run test:changed</code> plus <code>npm run verify:row-chips</code>; the full suite is the container's job on a turnover landing and was run once, with its own result recorded in the landing note rather than here, because a parallel run holds the scan-queue test file and the yield module in this project.</p>
+<div class="note">
+  <p><b>What is proven and what is not.</b> Proven: the bound, the predicate, the cadence resuming past a planted stale record, the watchdog reaching a second live record, and the reaper standing down on a live run. Not proven here: a real fifteen hour suspend, which cannot be staged. The suspend was never the defect this change fixes; the defect was that nothing on the panel could tell a suspended clock from a stuck one, and now the cadence at least resumes when it wakes.</p>
+</div>
 
 <h2>What is not in this report</h2>
 <ul>
