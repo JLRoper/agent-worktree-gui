@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A cancelled run puts its row back - the settle's missing word, row 1546</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: #10141a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3f7; }
+  pre { background: #0c1015; border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #cfd8e3; }
+  pre .c { color: var(--faint); }
+  .file { color: var(--faint); font-size: 12.4px; font-family: ui-monospace, Consolas, monospace; }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.bad { color: var(--bad); border-color: #4a2622; background: #1e1311; }
+  .tag.warn { color: var(--warn); border-color: #4a3a20; background: #1e1811; }
+  .tag.good { color: var(--good); border-color: #24452b; background: #111a13; }
+  .callout { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #1a1410; border: 1px solid #3d2f1d; color: #e8d6b6; font-size: 13.6px; }
+  .callout b { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A cancelled run puts its row back</h1>
+<p class="lede">The settle had no word for <code>cancelled</code>, so a row whose run a gateway shutdown killed read <code>running</code> for ever. This is the three-edit fix, applied and proved through the real settle.</p>
+
+<div class="meta">
+  <div><b>Measured on:</b> panel 3.43.176 at <code>3e89a3d2</code>, the same base the finding used (<code>docs/reports/panel-restart-stream-loss-2026-12-27.html</code>)</div>
+  <div><b>Fixed at:</b> <code>e06a43e0</code> on <code>20261227_1401_KEY-741984_settleCancelledRows</code>, with a follow-up that renamed one fixture path for the absolute-paths gate</div>
+  <div><b>Status:</b> implemented, tested, and landed through this tree's own pull request. No new state, no new field, no new route.</div>
+</div>
+
+<h2>1. The defect, in one paragraph</h2>
+<p>A run that starts sets its queue row <code>running</code> (<span class="file">lib/assistant/queue.js:1443</span>). The settle puts the row back only for <code>failed, error, exited, interrupted, stopped</code> (<span class="file">lib/assistant/queue-read.js:789</span>), and the word a gateway kill hands back is <code>cancelled</code> (<span class="file">lib/jobs.js:515</span>). <code>cancelled</code> therefore fell through the settle untouched, on every sweep, while the card correctly said the run was over. Row 1545 is that event: a clean tree, three commits, a PR one command away, and a row that only a person could start again. The finding proved it by running the real settle, not by reading it.</p>
+
+<h2>2. The fix, edit by edit</h2>
+
+<h3>2.1 The settle gets the word, and the discriminator it needs</h3>
+<p>A <code>cancelled</code> branch beside the failed one (<span class="file">lib/assistant/queue-read.js:1286-1323</span>). It requeues with <code>attempts + 1</code> and a reason, exactly the shape <code>failed</code> takes, and it writes the three facts the finding asked for: the ender, the last-seen instant, and the tree. The failed set at <span class="file">:789</span> is untouched, so <code>failed</code>, <code>error</code>, <code>exited</code>, <code>interrupted</code> and <code>stopped</code> behave as they did.</p>
+<p><b>The discriminator is <code>stopped.by</code>, not <code>outcome.source</code>.</b> The finding tested the obvious candidate and it failed: a wall-clock cap also reads "the panel's own stop" (<span class="file">lib/completion.js:126-136</span>) while its card carries no <code>stopped</code>, so the source cannot tell a person's stop from the panel's own budget. <code>stopped</code> is written only by the stop paths, is already on the card summary the settle is handed, and needs no new read. When it is present the row is left as it reads (state and attempt counter untouched) and its reason says who stopped it; when it is absent the row goes back in the queue.</p>
+<p>The ender sentence reads the card's own <code>outcome.reason</code> when that has something specific to say (the cap, a reap, and after edit 2 the gateway), and falls back to the gateway-restart sentence when the card only has the generic "the run was cancelled". The row's write is one per new fact: a second sweep over the same card changes nothing.</p>
+<pre><span class="c">lib/assistant/queue-read.js:1296</span>
+if (status === "cancelled") {
+  const stop = last.stopped &amp;&amp; typeof last.stopped === "object" ? last.stopped : null;
+  if (stop) { <span class="c">/* left as it reads, reason names who stopped it, one write */</span> }
+  <span class="c">/* else: state queued, attempts + 1, reason = ender + last-seen instant + tree */</span>
+}</pre>
+
+<h3>2.2 An adopted ending records who ended it</h3>
+<p><code>adoptRun</code> settles a card on the gateway's own verdict and never called <code>terminate</code>, while <code>markRunGone</code> (<span class="file">lib/jobs.js:7485</span>) and the streamed interruption (<span class="file">lib/jobs.js:6626</span>) both do. A cancellation is now stamped as the gateway before <code>finalise</code> reads the outcome (<span class="file">lib/jobs.js:7558-7567</span>), so the card's record and its outcome reason both name the ender instead of leaving it blank.</p>
+<p>Scoped to <code>cancelled</code> on purpose: <code>outcomeFrom</code> puts any termination ahead of a failed run's own exit code, so stamping <code>completed</code> or <code>failed</code> would have rewritten their outcome. Those two keep exactly what they had.</p>
+
+<h3>2.3 The reader's own stop writes the record the settle reads</h3>
+<p>The finding's second one-liner said the reader's stop sets <code>stopped</code> but not the termination. Measured at this base, that is half right, and the half that is wrong matters:</p>
+<ul>
+  <li><b>The termination was already stamped.</b> <code>POST /api/jobs/stop</code> calls <code>terminate(j, by)</code> before anything goes out (<span class="file">lib/jobs.js:8371</span>), and the board's own cancel path calls <code>terminate(j, "reader")</code> (<span class="file">lib/jobs/control.js:98</span>). Both agree with <code>stopped.by</code>. The existing test at <span class="file">test/jobs-stop-stranded.test.js:186</span> already pins it.</li>
+  <li><b>The record the queue reads was missing, twice.</b> The board's Stop button calls <code>POST /api/jobs/cancel</code> (<span class="file">public/board/click-router.js:1711</span>), which reaches <code>jobs.cancel</code>, then <code>stop</code>, and wrote no <code>stopped</code> at all. And <code>stopped</code> was not persisted: it was absent from the store's field map, so the restart this whole row is about would have erased the one record that protects a reader's stop. Both are fixed: <span class="file">lib/jobs/control.js:99-109</span> writes the same record the stop verb writes, only when this call is the one that named the reader (a run the cap or the reaper already terminated keeps <code>cap</code> or <code>reaper</code>, and its row may requeue), and <span class="file">lib/jobs/persist.js:433</span> carries <code>stopped</code> through a restart.</li>
+</ul>
+
+<h2>3. Both directions, through the real settle</h2>
+<p>This is the probe's own output, run against <code>settleTasks</code> imported from this tree after the change. The row is row 1545's shape: <code>running</code>, <code>attempts 4</code>, a named run, a tree; the card is that run's own card at five different endings.</p>
+<pre>cancelled, no stop
+  state queued | attempts 5 | changed 1
+  reason: the run ended cancelled by a restart of the gateway while this panel had lost its stream;
+          it last worked at 2026-12-27T17:28:27.800Z in /repo/.worktrees/20261226_1302_..._boardDark,
+          and the gateway published no final message from it
+
+cancelled, stopped by reader
+  state running | attempts 4 | changed 1 (stopped)
+  reason: the run was cancelled by a stop from reader at 2026-12-27T17:20:00.000Z -
+          left as it reads, because a stop somebody asked for is not a failed attempt
+
+cancelled, cap ended it
+  state queued | attempts 5 | changed 1
+  reason: the run ended cancelled (killed by the panel: the run passed its 5400s wall-clock cap);
+          it last worked at ... ; its last words were: PR #1623 is MERGED
+
+failed
+  state queued | attempts 5 | changed 1
+  reason: the run ended failed: boom
+
+interrupted
+  state queued | attempts 5 | changed 1
+  reason: the run ended interrupted with no final message</pre>
+<p>The first line is the fix: the row leaves <code>running</code>, the attempt is counted, and the next turn reads why. The second is the protection: a stop somebody asked for is not retried behind their back, and the row says who and when. The last two are the promise that nothing else moved.</p>
+
+<h2>4. What was run, and what it answered</h2>
+<table>
+<thead><tr><th>Command</th><th>Scope</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td class="n">node --test test/assistant-queue.test.js</td><td>the settle, incl. the three new cases</td><td><span class="tag good">83 pass, 0 fail</span></td></tr>
+<tr><td class="n">node --test test/jobs-stop-stranded.test.js</td><td>the stop paths, incl. the board Stop record</td><td><span class="tag good">12 pass, 0 fail</span></td></tr>
+<tr><td class="n">node --test test/restored-run-not-interrupted.test.js</td><td>adoptRun and the restore decision</td><td><span class="tag good">9 pass, 0 fail</span></td></tr>
+<tr><td class="n">npm run test:module lib/assistant/queue-read.js</td><td>6 files that name or import it</td><td><span class="tag good">exit 0</span></td></tr>
+<tr><td class="n">npm run test:module lib/jobs/control.js</td><td>3 files</td><td><span class="tag good">exit 0</span></td></tr>
+<tr><td class="n">npm run test:module lib/jobs/persist.js</td><td>6 files</td><td><span class="tag good">exit 0</span></td></tr>
+<tr><td class="n">npm run verify:row-chips</td><td>the project's recorded verify surface</td><td><span class="tag good">178 checks, 0 failed</span></td></tr>
+</tbody>
+</table>
+<p><code>npm run test:changed</code> was asked first and refused to run: this diff touches <code>lib/jobs.js</code>, which 133 test files import directly, so its changed set is 203 files and 23 to 39 minutes, past the 20 minute ceiling a cancelled run answers nothing at. The targeted sets above are the honest substitute, and the landing gates inside <code>test:changed --list</code> (absolute paths, css split, version tags, session cost, stale pins) were all green before the run was refused.</p>
+
+<h2>5. What deliberately did not change</h2>
+<ul>
+  <li><code>FAILED_STATUS</code> and its branch: <code>failed</code>, <code>error</code>, <code>exited</code>, <code>interrupted</code>, <code>stopped</code> requeue with the same sentence they had, proved by the third test.</li>
+  <li><code>done</code>: still closed by its PR and its base, never by this branch.</li>
+  <li><code>completed</code> and <code>failed</code> adopted runs: no termination is stamped, so their outcome word and source are what they were.</li>
+  <li>A row the reader stopped: not requeued, not re-counted, and its reason is written once rather than on every sweep.</li>
+</ul>
+
+<h2>6. Limits</h2>
+<ul>
+  <li><b>No live gateway kill was reproduced for this fix.</b> The settle is proved against the real <code>settleTasks</code> with the card shapes the store carries, including row 1545's own; the gateway side is proved at <code>adoptRun</code>'s seam and the stop side at the job store's.</li>
+  <li><b>A cancelled card with a stop record is left <code>running</code>.</b> That is the same shape a phantom row already has (the panel shows it stale and an assistant decides), and it is the deliberate half of this change: the alternative is re-queueing work somebody ended.</li>
+  <li><b>The panel's hard death is not fixed here.</b> Nothing in this change starts the panel again after a process that never ran a shutdown path; the finding names that as a second defect with its own owner.</li>
+</ul>
+
+<h2>7. References</h2>
+<ul>
+  <li><b>The finding:</b> <code>docs/reports/panel-restart-stream-loss-2026-12-27.html</code>, sections 5 and 8 (the settle's vocabulary, the discriminator that failed, the two one-liners).</li>
+  <li><b>The settle:</b> <span class="file">lib/assistant/queue-read.js:789</span> (the failed set), <span class="file">:1170-1282</span> (the settle's run read), <span class="file">:1286-1323</span> (the new branch).</li>
+  <li><b>The endings:</b> <span class="file">lib/jobs.js:515</span> (TERMINAL_STATUS), <span class="file">lib/completion.js:78-147</span> (TERMINATION_TEXT, outcomeFrom), <span class="file">lib/jobs.js:7558</span> (adoptRun's stamp).</li>
+  <li><b>The stops:</b> <span class="file">lib/jobs.js:8345-8397</span> (endRun), <span class="file">lib/jobs/control.js:94-109</span> (the board's cancel), <span class="file">lib/jobs/persist.js:433</span> (stopped persisted).</li>
+  <li><b>The tests:</b> <span class="file">test/assistant-queue.test.js:691-755</span>, <span class="file">test/jobs-stop-stranded.test.js:194-206</span>, <span class="file">test/restored-run-not-interrupted.test.js:180-197</span>.</li>
+</ul>
+
+<footer>
+  Tree <code>20261227_1401_KEY-741984_settleCancelledRows</code>, panel 3.43.176, base <code>3e89a3d2</code>, fix <code>e06a43e0</code>. Frozen at the version it measured: a later main is a new report, not an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
