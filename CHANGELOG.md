@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.187 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.188 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1441 releases from v0.1.0 (2026-10-20) to v3.43.187 (2026-12-27), 4064 commits listed between the tags. The landing's own version bump
+1442 releases from v0.1.0 (2026-10-20) to v3.43.188 (2026-12-27), 4068 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.188 — 2026-12-27 · 4 commits
+
+[`2e41c57`](https://github.com/JLRoper/agent-worktree-gui/commit/2e41c57a4c7ecf4811eaed09605543f4e1ea0eb8) · [compare v3.43.187...v3.43.188](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.187...v3.43.188)
+
+### Fixed
+
+- fix(watchdog): a card parked on an unserved profile waits instead of reading as silent ([`b5544bc`](https://github.com/JLRoper/agent-worktree-gui/commit/b5544bc7556255a5d513f7af22ff3f4ba0a47c54))
+
+### Docs & tests
+
+- docs: render the changelog - 1441 releases ([`d1e268b`](https://github.com/JLRoper/agent-worktree-gui/commit/d1e268b6eaba2a31b6f6238d36408bb0567c2a6a))
+- test(watchdog): pin the parked card's stop, the shape row 1555 named in section 8 ([`3a074fe`](https://github.com/JLRoper/agent-worktree-gui/commit/3a074fe392a98bb0aecc4d901c88397cdc52b613))
+- docs(reports): a park is a promise, and the line clock broke it ([`2a823ae`](https://github.com/JLRoper/agent-worktree-gui/commit/2a823aed4b601a9d06fc193ef1375a6c71d937bd))
 
 ## v3.43.187 — 2026-12-27 · 4 commits
 
