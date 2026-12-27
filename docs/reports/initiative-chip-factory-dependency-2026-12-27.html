@@ -1,0 +1,232 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>One name, twelve red tests: the task pipeline window's bag, and the four names a slice did not carry</title><style>:root{ --ink:#191714; --paper:#fbf9f4; --rule:#ded7cb; --muted:#6b645b; --accent:#7a4bd0; --bar:#b79ce8; --warn:#b4453a; --green:#3f7f5f; --blue:#2f6f9f; }
+@media (prefers-color-scheme: dark){
+  :root{ --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --bar:#6f4fa8; --warn:#e5534b; --green:#6fbf8f; --blue:#7fb3da; }
+}
+html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+main{ max-width:1080px; margin:0 auto; padding:36px 28px 80px; }
+h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+h2{ font-size:19px; margin:36px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+h3{ font-size:16px; margin:22px 0 8px; }
+.sub{ color:var(--muted); margin:0 0 14px; font-size:16px; }
+.stamp{ font-size:13px; color:var(--muted); margin:0 0 22px; }
+.cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:18px 0 6px; }
+.card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+.card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+.card span{ color:var(--muted); font-size:12.5px; }
+table{ border-collapse:collapse; width:100%; font-size:14px; }
+th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+code{ font:13px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+.mono{ font:12.5px ui-monospace,Consolas,monospace; }
+.note{ border-left:3px solid var(--accent); padding:6px 0 6px 12px; color:var(--muted); margin:14px 0; }
+ol li, ul li{ margin:6px 0; }
+.tag{ font-size:11px; padding:1px 6px; border:1px solid var(--rule); border-radius:10px; color:var(--muted); white-space:nowrap; }
+.tag.bad{ border-color:var(--warn); color:var(--warn); }
+.tag.good{ border-color:var(--green); color:var(--green); }
+.tag.other{ border-color:var(--blue); color:var(--blue); }
+.wrap{ overflow-x:auto; }
+pre.cmd{ background:rgba(127,127,127,.10); border:1px solid var(--rule); border-radius:8px; padding:10px 12px;
+  overflow-x:auto; font:12.5px ui-monospace,Consolas,monospace; line-height:1.5; white-space:pre-wrap; }
+.verdict{ border:1px solid var(--accent); border-radius:12px; padding:16px 18px; margin:22px 0 8px; }
+.verdict h2{ margin:0 0 8px; border:0; padding:0; font-size:17px; }
+.verdict ul{ margin:8px 0 0; padding-left:18px; }
+footer{ margin-top:44px; border-top:1px solid var(--rule); padding-top:14px; color:var(--muted); font-size:13px; }
+.kicker{ font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 10px; }
+.wide{ width:100%; }
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width:720px){ .two{ grid-template-columns:1fr; } }
+</style></head><body><main>
+
+<p class="kicker">Row 1546, main red, one defect and one neighbour</p>
+<h1>One name, twelve red tests: the task pipeline window's bag, and the four names a slice did not carry</h1>
+<p class="sub">Main went red when the task pipeline window's factory call landed inside the region three tests slice out of <code>public/assistant.js</code>. The page was wired; the slice was not, and the factory had no opinion about it.</p>
+<p class="stamp">Measured on origin/main <code>5fa51ee3</code> (2026-12-27) and on branch <code>20261227_1426_KEY-741984_initiativeChipReference</code> at <code>fa0758a4</code> and <code>8a736d6d</code>. A later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b>12</b><span>tests red on 5fa51ee3, all the same ReferenceError</span></div>
+  <div class="card"><b>0</b><span>red after the fix, same 33 tests</span></div>
+  <div class="card"><b>5</b><span>dependencies the factory destructures</span></div>
+  <div class="card"><b>2</b><span>of them undeclared in the slice</span></div>
+  <div class="card"><b>54</b><span>tests green in the four files the cut touches</span></div>
+</div>
+
+<div class="verdict">
+<h2>The short version</h2>
+<ul>
+<li><b>The red was real and it was the reported one.</b> A clean archive of <code>5fa51ee3</code> gives <b>33 tests, 21 pass, 12 fail</b>, and the log carries the exact string <code>ReferenceError: openInitiativeCard is not defined</code> <b>12 times</b>, once per failing test.</li>
+<li><b>The bare call was not in the page's wiring.</b> <code>public/assistant.js:9516-9521</code> hands the factory all five names, including <code>openInitiativeCard</code>. What lacked the name was the <b>dependency bag built inside the test slices</b>: the settings region the three tests cut ends inside that same factory call.</li>
+<li><b>The fix makes the factory refuse loudly.</b> Construction now checks all five names and throws an error that carries the missing dependency's own name, before any click handler can swallow it.</li>
+<li><b>Both directions are proved.</b> The three files plus the module's own test are 54/54 green; deleting <code>openInitiativeCard</code> from the page's call again makes the same 12 tests fail with <code>missing dependency openInitiativeCard</code> in the message; reverting that edit returns 33/33.</li>
+<li><b>The feature is intact.</b> A press on a row's initiative chip is driven through the page's own wiring in a test and must hand <code>openInitiativeCard</code> the chip's id; the muted chip opens the tab unfiltered.</li>
+<li><b>The assistant-director cadence assertion is a second defect.</b> It is not this ReferenceError, it does not touch these files, and it went red with <code>54baa5e3</code> (the stale-record rule), not with the factory cut. Reported here, not widened into this row.</li>
+</ul>
+</div>
+
+<h2>1. The red, as measured before any fix</h2>
+
+<p>Each file was run on its own on this tree at <code>5fa51ee3</code> (clean, HEAD equal to origin/main), then the three were run together from a <code>git archive</code> of that commit so the combined count is captured in one log rather than remembered from three.</p>
+
+<div class="wrap"><table>
+<tr><th>File</th><th class="n">tests</th><th class="n">pass</th><th class="n">fail</th><th>what failed</th></tr>
+<tr><td><code>test/assistant-thresholds.test.js</code></td><td class="n">10</td><td class="n">0</td><td class="n">10</td><td>every case dies at slice load</td></tr>
+<tr><td><code>test/wake-times.test.js</code></td><td class="n">10</td><td class="n">9</td><td class="n">1</td><td>the wake-at row that renders the pane</td></tr>
+<tr><td><code>test/queue-sweep-backoff.test.js</code></td><td class="n">13</td><td class="n">12</td><td class="n">1</td><td>the sweep clock row that renders the pane</td></tr>
+<tr><td><b>together, from the archive of 5fa51ee3</b></td><td class="n"><b>33</b></td><td class="n"><b>21</b></td><td class="n"><b>12</b></td><td>the same error 12 times</td></tr>
+</table></div>
+
+<pre class="cmd">Red on origin/main 5fa51ee3 (test/assistant-thresholds.test.js, first case):
+
+  ReferenceError: openInitiativeCard is not defined
+      at eval (eval at page (.../test/assistant-thresholds.test.js:125:15), &lt;anonymous&gt;:2070:5)
+      at page (.../test/assistant-thresholds.test.js:147:4)
+      at render (.../test/assistant-thresholds.test.js:169:13)
+      at TestContext.&lt;anonymous&gt; (.../test/assistant-thresholds.test.js:201:39)</pre>
+
+<p>The frame is the point: the throw is inside the text the test builds with <code>new Function</code>, at <code>&lt;anonymous&gt;:2070:5</code>, not inside a DOM click handler. The red is at <b>slice load</b>, which is why every case in the file fails rather than the one case that presses a chip.</p>
+
+<h2>2. Where the bare call is, and why the page is not the problem</h2>
+
+<p>The three facts from the brief, confirmed in the tree rather than taken on trust:</p>
+
+<div class="wrap"><table>
+<tr><th>Claim</th><th>Where</th><th>Holds?</th></tr>
+<tr><td>The factory destructures the name</td><td><code>public/assistant/task-pipeline-window.js:48</code> (was 48 before this fix)</td><td><span class="tag bad">yes</span></td></tr>
+<tr><td>It calls it bare</td><td><code>public/assistant/task-pipeline-window.js:642</code> (now 655, after the guard)</td><td><span class="tag bad">yes</span></td></tr>
+<tr><td>The page defines it inside its closure</td><td><code>public/assistant.js:6426</code>, a hoisted function declaration</td><td><span class="tag good">yes</span></td></tr>
+<tr><td>The factory call was inserted by the split commit</td><td><code>ae61dc13</code>, "the task pipeline window leaves public/assistant.js behind a factory (cut 1, row 1515)"</td><td><span class="tag bad">yes</span></td></tr>
+<tr><td>The page hands the factory a bag missing the name</td><td><code>public/assistant.js:9516-9521</code> passes <code>as$</code>, <code>queueAct</code>, <code>openInitiativeCard</code>, <code>openInitiativesTab</code>, <code>openQueueWaveSuggest</code></td><td><span class="tag good">no, the bag is complete</span></td></tr>
+</table></div>
+
+<p>So the defect is one step narrower than "a factory handed an incomplete bag": <b>the page's bag is complete, and the bag the tests build is not.</b> The reason is the slice boundary. Three tests take <code>sliceRegion(src, "the float's two rows")</code> and append <code>src.slice(begin, end)</code> where <code>begin</code> is <code>"// ---- settings ---"</code> and <code>end</code> is <code>"// ---- talking to the server"</code>. On this commit that is <code>public/assistant.js:7673</code> to <code>:9524</code>. The split commit put the factory call at <code>:9516-9521</code>, which is <b>inside</b> that window, so the slice now runs a load-time call it was never handed names for.</p>
+
+<h3>Which of the five names the slice can and cannot see</h3>
+
+<div class="wrap"><table>
+<tr><th>Name</th><th>In the page</th><th>In the slice, before the fix</th></tr>
+<tr><td><code>as$</code></td><td>float helper above the slice</td><td>a <code>new Function</code> parameter of the harness (resolves)</td></tr>
+<tr><td><code>queueAct</code></td><td>const from the queue-cards factory</td><td>declared at <code>:9301</code> inside the slice, but <b>undefined</b>: the harness's <code>queueCards</code> stub returned <code>{}</code></td></tr>
+<tr><td><code>openInitiativeCard</code></td><td>function declaration at <code>:6426</code>, above the slice</td><td><b>undeclared</b>, which is the ReferenceError that fired</td></tr>
+<tr><td><code>openInitiativesTab</code></td><td>function declaration at <code>:6380</code>, above the slice</td><td><b>undeclared</b>, the next failure behind the first</td></tr>
+<tr><td><code>openQueueWaveSuggest</code></td><td>const from the queue-cards factory</td><td>declared at <code>:9307</code> inside the slice, but <b>undefined</b> for the same stub reason</td></tr>
+</table></div>
+
+<p>Arguments are evaluated left to right, so the third one is the one that threw: <code>openInitiativeCard</code>. <code>openInitiativesTab</code> was one property away and would have thrown next. The other two resolve as identifiers and would have arrived at the factory as <code>undefined</code>, which is the quiet version of the same bug.</p>
+
+<div class="note">This is also why the error appeared once per test rather than once: the slice is built in <code>page()</code>, and every case in <code>assistant-thresholds</code> calls <code>render()</code>, which calls <code>page()</code>.</div>
+
+<h2>3. The fix</h2>
+
+<h3>3.1 The factory checks its bag at construction, by name</h3>
+
+<p><code>public/assistant/task-pipeline-window.js:48-61</code>. It reads <code>deps</code> rather than the bindings, so a name that is destructured and not handed in still counts as missing, and it throws before the dialog exists:</p>
+
+<pre class="cmd">const REQUIRED = ["as$", "queueAct", "openInitiativeCard", "openInitiativesTab", "openQueueWaveSuggest"];
+const missing = REQUIRED.filter((name) =&gt; typeof (deps || {})[name] !== "function");
+if (missing.length) {
+  throw new Error(
+    `taskPipelineWindow: missing ${missing.length === 1 ? "dependency" : "dependencies"} ${missing.join(", ")} - every one of these is called from a press or the tick, so the page is not wired`,
+  );
+}</pre>
+
+<p>All five are called unguarded in the body (<code>as$</code> at <code>:634</code> and <code>:664</code>, <code>queueAct</code> at <code>:552</code> and <code>:584</code>, <code>openInitiativeCard</code> at <code>:655</code>, <code>openInitiativesTab</code> at <code>:656</code>, <code>openQueueWaveSuggest</code> at <code>:671</code>), so none of them is optional and requiring a function is not an over-strict reading of the contract.</p>
+
+<h3>3.2 The three harnesses carry the names their slice reads</h3>
+
+<p>Each of the three test files now hands in the two openers that are declared above the slice, and hands the queue-cards stub the two names that come out of it:</p>
+
+<div class="wrap"><table>
+<tr><th>File</th><th>What changed</th></tr>
+<tr><td><code>test/assistant-thresholds.test.js</code></td><td>import <code>taskPipelineWindowFactory</code> (<code>:22</code>); parameters <code>openInitiativeCard</code>, <code>openInitiativesTab</code> with stubs; <code>queueCards</code> stub returns <code>{ queueAct, openQueueWaveSuggest }</code>; <code>window.WMApp.taskPipelineWindow</code> is the page's real factory (<code>:169-177</code>)</td></tr>
+<tr><td><code>test/wake-times.test.js</code></td><td>same import (<code>:42</code>), same two parameters and stubs, same stub return and real factory (<code>:322-330</code>)</td></tr>
+<tr><td><code>test/queue-sweep-backoff.test.js</code></td><td>same import (<code>:62</code>), same two parameters and stubs, same stub return and real factory (<code>:622-630</code>)</td></tr>
+</table></div>
+
+<p>The loader is one helper rather than three copies: <code>tools/panel-testkit.mjs taskPipelineWindowFactory()</code> (<code>:614-637</code>) evaluates <code>public/assistant/task-pipeline-window.js</code> as the classic script the page loads and returns <code>window.WMApp.taskPipelineWindow</code>. It is the <b>page's own factory</b>, not a stand-in, because a stub would accept a bag with a name missing, and the refusal is the thing under test. The helper takes an optional <code>document</code> for a caller that drives a press.</p>
+
+<h3>3.3 The factory call in the page is unchanged</h3>
+
+<p><code>public/assistant.js:9516-9521</code> already passed all five, so nothing there was edited for the fix. That is deliberate: moving the call out of the sliced window would have hidden the bug rather than fixed the wiring, and the three tests would then never run the page's real factory call again.</p>
+
+<h2>4. Proof, both directions</h2>
+
+<h3>4.1 Green after the fix</h3>
+
+<pre class="cmd">node --test test/assistant-thresholds.test.js test/wake-times.test.js \
+             test/queue-sweep-backoff.test.js test/task-pipeline-window-ui.test.js
+
+  tests 54   pass 54   fail 0</pre>
+
+<p>The three files that were red are 10/10, 10/10 and 13/13. <code>test/task-pipeline-window-ui.test.js</code> is 21/21, including the two new tests below, and <code>test/queue-initiative-chip.test.js</code> stays green (33/33 with the module's own file).</p>
+
+<h3>4.2 The mutation: take the dependency out again</h3>
+
+<p>One line removed from the page's own call, <code>public/assistant.js:9519 openInitiativeCard,</code>, and the three files re-run:</p>
+
+<pre class="cmd">tests 33   pass 21   fail 12
+
+  Error: taskPipelineWindow: missing dependency openInitiativeCard - every one of these is
+  called from a press or the tick, so the page is not wired
+      at Object.taskPipelineWindow (eval at taskPipelineWindowFactory (.../tools/panel-testkit.mjs:631:3), &lt;anonymous&gt;:59:11)
+      at eval (eval at page (.../test/assistant-thresholds.test.js:125:15), &lt;anonymous&gt;:2067:67)</pre>
+
+<p>The same 12 tests fail, and every message now carries <b>the dependency's name</b>. No ReferenceError remains in the log. Reverting the one-line edit with <code>git checkout -- public/assistant.js</code> returns 33/33 and a clean tree.</p>
+
+<h3>4.3 The chip still opens an initiative card</h3>
+
+<p>A fix that deleted the press would pass both directions above, so the feature is pinned by behaviour rather than by source text. <code>test/task-pipeline-window-ui.test.js:527-560</code> builds the factory with a document and the page's own openers, calls <code>pipeWindowWire()</code>, and fires a synthetic press on <code>[data-as-qinit]</code> through the four capture listeners the wiring registers (flow, pipeline, initiative, wave):</p>
+
+<pre class="cmd">a press with data-as-qinit="init-9"   -&gt; openInitiativeCard("init-9")
+a press with data-as-qinit=""         -&gt; openInitiativesTab()          (the muted chip, no card to land on)</pre>
+
+<p><code>test/task-pipeline-window-ui.test.js:492-524</code> pins the refusal itself: a complete bag builds <code>openTaskPipelineWindow</code> and <code>pipeWindowWire</code>; removing each of the five names in turn is refused with <b>that</b> name in the message; removing two names at once names both.</p>
+
+<h2>5. The assistant-director cadence assertion is a second defect</h2>
+
+<p>It is not this ReferenceError and it is not in these files. Its own evidence:</p>
+
+<div class="wrap"><table>
+<tr><th>Reading</th><th>Result</th></tr>
+<tr><td><code>test/assistant-director.test.js</code> at <code>54baa5e3^</code> (archive)</td><td>18 tests, 18 pass, 0 fail</td></tr>
+<tr><td><code>test/assistant-director.test.js</code> at <code>54baa5e3</code> (archive)</td><td>18 tests, 17 pass, 1 fail</td></tr>
+<tr><td><code>test/assistant-director.test.js</code> at origin/main <code>5fa51ee3</code></td><td>18 tests, 17 pass, 1 fail</td></tr>
+<tr><td>The failing assertion</td><td><code>AssertionError: a live turn is the clock</code> at <code>test/assistant-director.test.js:256</code></td></tr>
+<tr><td>Actual vs expected</td><td><code>{ assistantId: "assistant-2", minutes: 20 }</code> vs <code>null</code></td></tr>
+</table></div>
+
+<p>The cause is visible on both sides. The test builds a live turn at <code>test/assistant-director.test.js:253</code> as <code>{ id: "live-1", thread: "panel-assistant-2", status: "running", startedAt: start, lines: [] }</code> and then asks <code>checkCadence(start + 500 * MINUTE)</code> at <code>:255</code>. Since <code>54baa5e3</code>, <code>assistantLive</code> answers through <code>staleLiveRecord(j, now, bound)</code> (<code>lib/assistant/briefing.js:180-184</code>), and the bound is the 30 minute floor (<code>lib/stale-record.js:26</code>, <code>:69</code>). A record that carries <code>running</code> with no line for 500 minutes is, by that rule, a corpse: <code>assistantLive</code> is false, so the cadence branch at <code>lib/assistant/queue-ops.js:2240</code> opens a turn. <code>54baa5e3</code> did not touch <code>test/assistant-director.test.js</code> (its stat adds <code>test/assistant-stale-record.test.js</code> and edits <code>test/stuck-turn-reaper.test.js</code>), so the fixture was written before the rule and now trips it.</p>
+
+<p>Two readings, and the choice is the sentry owner's, not this row's:</p>
+<ol>
+<li><b>The fixture is out of date:</b> a live turn 500 minutes past its last word is stale by design, and the test should carry a fresh heartbeat so the turn is genuinely live when the cadence asks.</li>
+<li><b>The rule is too eager:</b> a turn that has never produced a line, only a <code>startedAt</code>, is reaped before it can speak, and the stale bound should be measured from the first heartbeat rather than from a record with none.</li>
+</ol>
+<p>It is reported as a second defect with this evidence and left out of this row, as instructed: fixing it changes either a watchdog safety rule or its fixture, and neither is the front-end subject here.</p>
+
+<h2>6. What was run, and what was not</h2>
+
+<div class="wrap"><table>
+<tr><th>Command</th><th>Answer</th></tr>
+<tr><td><code>node --test</code> on the three red files, before the fix, at <code>5fa51ee3</code></td><td>33 tests, 21 pass, 12 fail, 12 ReferenceErrors</td></tr>
+<tr><td><code>node --test</code> on the three red files, after the fix</td><td>33/33</td></tr>
+<tr><td><code>node --test</code> on the three plus <code>task-pipeline-window-ui</code></td><td>54/54</td></tr>
+<tr><td><code>node --test test/queue-initiative-chip.test.js test/task-pipeline-window-ui.test.js</code></td><td>33/33</td></tr>
+<tr><td><code>npm run test:changed -- --without tools/panel-testkit.mjs</code></td><td>8 files, 7 pass, 1 fail: <code>test/assistant-director.test.js</code>, the second defect in section 5. The narrowing is stated because the full selection was 317 files (36 to 61 minutes) once the testkit helper was in the diff, and the testkit change is one additive export plus an optional argument, which cannot change what an importer that only names the file does.</td></tr>
+<tr><td><code>npm run verify:row-chips</code></td><td>178 checks, 0 failed</td></tr>
+<tr><td><code>npm run test:full</code></td><td><b>not run</b>: no child implementation tree merged into this turnover branch, so the container's full suite was not this row's gate</td></tr>
+</table></div>
+
+<h2>7. What the tree carries</h2>
+
+<div class="wrap"><table>
+<tr><th>Commit</th><th>What it does</th></tr>
+<tr><td><code>fa0758a4</code></td><td>the factory refuses a bag with a dependency missing, by name; the three harnesses carry the names their slice reads; the page's own factory is handed in</td></tr>
+<tr><td><code>8a736d6d</code></td><td>the chip's press is driven through the page's wiring and must open that card; the loader takes a document</td></tr>
+<tr><td>this report</td><td>the measurement above, frozen at these two commits</td></tr>
+</table></div>
+
+<p class="mono">Files touched: public/assistant/task-pipeline-window.js, tools/panel-testkit.mjs, test/assistant-thresholds.test.js, test/wake-times.test.js, test/queue-sweep-backoff.test.js, test/task-pipeline-window-ui.test.js, docs/reports/initiative-chip-factory-dependency-2026-12-27.html</p>
+
+<footer>Row 1546. Red measured on origin/main <code>5fa51ee3</code>; fix measured on branch <code>20261227_1426_KEY-741984_initiativeChipReference</code> at <code>fa0758a4</code> and <code>8a736d6d</code>. The assistant-director cadence defect is <code>54baa5e3</code>'s and is reported, not fixed here.</footer>
+
+</main></body></html>
