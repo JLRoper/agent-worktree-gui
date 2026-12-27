@@ -707,7 +707,7 @@ const cancelledCard = (extra = {}) => [
 ];
 
 test("a cancelled run puts the row back in the queue with its instant, its tree and the reason", () => {
-  const { tasks: added } = addTask([], { title: "settle cancelled", thread: "T1", worktree: "C:/wt/settle-cancelled" });
+  const { tasks: added } = addTask([], { title: "settle cancelled", thread: "T1", worktree: "/repo/settle-cancelled" });
   const { tasks: running } = setTaskState(added, 1, "running");
   const row = { ...running[0], runId: "run_e92c78b5", attempts: 2 };
   const out = settleTasks([row], { jobs: cancelledCard(), isLive: () => false });
@@ -722,7 +722,7 @@ test("a cancelled run puts the row back in the queue with its instant, its tree 
 });
 
 test("a cancelled run the READER stopped is not requeued, and the row says who stopped it", () => {
-  const { tasks: added } = addTask([], { title: "stopped on purpose", thread: "T1", worktree: "C:/wt/settle-cancelled" });
+  const { tasks: added } = addTask([], { title: "stopped on purpose", thread: "T1", worktree: "/repo/settle-cancelled" });
   const { tasks: running } = setTaskState(added, 1, "running");
   const row = { ...running[0], runId: "run_e92c78b5", attempts: 2 };
   const cards = cancelledCard({
