@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.178 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.179 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1433 releases from v0.1.0 (2026-10-20) to v3.43.178 (2026-12-27), 4035 commits listed between the tags. The landing's own version bump
+1434 releases from v0.1.0 (2026-10-20) to v3.43.179 (2026-12-27), 4039 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.179 — 2026-12-27 · 4 commits
+
+[`faca528`](https://github.com/JLRoper/agent-worktree-gui/commit/faca528f993805af04beaed0157079e780f009bd) · [compare v3.43.178...v3.43.179](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.178...v3.43.179)
+
+### Fixed
+
+- fix(assistant): the task pipeline window's factory names a dependency that is missing (row 1546) ([`a296163`](https://github.com/JLRoper/agent-worktree-gui/commit/a2961633a5d6097dc213ecc79c8f33168c7f1ceb))
+
+### Docs & tests
+
+- docs: render the changelog - 1433 releases ([`5fa51ee`](https://github.com/JLRoper/agent-worktree-gui/commit/5fa51ee3f04f23f55d36380e3987495a76b44fbc))
+- test(assistant): the initiative chip still opens a card, driven through the page's own wiring (row 1546) ([`98f798f`](https://github.com/JLRoper/agent-worktree-gui/commit/98f798fdc4bcf22d68cb1bd99caa9590af592206))
+- docs(reports): the initiative chip's missing dependency, measured on main 5fa51ee3 (row 1546) ([`2c9453f`](https://github.com/JLRoper/agent-worktree-gui/commit/2c9453f6e80ed4396f3399e410ca57e08e4d17cf))
 
 ## v3.43.178 — 2026-12-27 · 2 commits
 
