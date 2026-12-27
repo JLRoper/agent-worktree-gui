@@ -191,6 +191,20 @@ test("a stop ends the card here even when the gateway is unreachable, and withdr
   );
 });
 
+test("the board's Stop writes the record the queue reads, so its row is not requeued behind the reader", async (t) => {
+  const { jobs } = await board(t, { gateway: { stop: 200 } });
+  const j = seedJob(jobs, { quietMinutes: 1 });
+
+  // The card's Stop button calls POST /api/jobs/cancel, which is a request to the gateway and a bare boolean back.
+  // Before queue row 1546 that path wrote neither `stopped` nor the summary field the queue's settle reads, so a
+  // cancelled card here could not be told from one a gateway restart killed.
+  assert.equal(jobs.cancel("job-1"), true);
+  await new Promise((done) => setImmediate(done));
+  assert.equal(j.termination.by, "reader", "who ended it is on the record");
+  assert.equal(j.stopped.by, "reader", "and on the record the queue reads");
+  assert.equal(jobs.summary(j).stopped.by, "reader", "the summary the settle is handed carries it");
+});
+
 test("the stop releases the tree from this run, and says so when another run still stands in it", async (t) => {
   const { jobs } = await board(t, { gateway: { stop: 200 } });
   seedJob(jobs, { quietMinutes: 1 });

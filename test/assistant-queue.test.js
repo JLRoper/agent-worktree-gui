@@ -686,6 +686,71 @@ test("a failed settle goes back to queued with attempts+1 and the reason", () =>
   assert.equal(out.tasks[0].startedAt, null, "a re-queued task starts clean");
 });
 
+// ---- a CANCELLED card: requeued unless somebody stopped it (queue row 1546) ---------------------------------
+//
+// The word a gateway shutdown hands back. The settle's vocabulary had no branch for it, so a row whose run a
+// gateway restart killed read `running` for ever while its card said the run was over (measured live on
+// 2026-12-27, row 1545). These three cases are the whole contract, driven through the real settleTasks.
+const cancelledCard = (extra = {}) => [
+  {
+    id: "342dbfdf",
+    thread: "T1",
+    status: "cancelled",
+    runId: "run_e92c78b5",
+    startedAt: "2024-05-01T10:00:00.000Z",
+    endedAt: "2024-05-01T10:28:27.800Z",
+    outcome: { word: "interrupted", source: "the run's terminal status", reason: "the run was cancelled" },
+    finalMessage: null,
+    stopped: null,
+    ...extra,
+  },
+];
+
+test("a cancelled run puts the row back in the queue with its instant, its tree and the reason", () => {
+  const { tasks: added } = addTask([], { title: "settle cancelled", thread: "T1", worktree: "C:/wt/settle-cancelled" });
+  const { tasks: running } = setTaskState(added, 1, "running");
+  const row = { ...running[0], runId: "run_e92c78b5", attempts: 2 };
+  const out = settleTasks([row], { jobs: cancelledCard(), isLive: () => false });
+  assert.equal(out.tasks[0].state, "queued", "the row goes back in the queue instead of reading running for ever");
+  assert.equal(out.tasks[0].attempts, 3, "attempts+1, the same shape a failure takes");
+  assert.equal(out.tasks[0].startedAt, null, "a re-queued row starts clean");
+  assert.match(out.tasks[0].reason, /cancelled/);
+  assert.match(out.tasks[0].reason, /2024-05-01T10:28:27\.800Z/, "the last-seen instant is on the row");
+  assert.match(out.tasks[0].reason, /settle-cancelled/, "the tree is on the row");
+  assert.equal(out.changed.length, 1);
+  assert.equal(out.changed[0].to, "queued");
+});
+
+test("a cancelled run the READER stopped is not requeued, and the row says who stopped it", () => {
+  const { tasks: added } = addTask([], { title: "stopped on purpose", thread: "T1", worktree: "C:/wt/settle-cancelled" });
+  const { tasks: running } = setTaskState(added, 1, "running");
+  const row = { ...running[0], runId: "run_e92c78b5", attempts: 2 };
+  const cards = cancelledCard({
+    stopped: { at: "2024-05-01T10:20:00.000Z", by: "reader", why: "", order: 200, already: false, salvage: null },
+    outcome: { word: "interrupted", source: "the panel's own stop", reason: "stopped from the panel" },
+  });
+  const out = settleTasks([row], { jobs: cards, isLive: () => false });
+  assert.equal(out.tasks[0].state, "running", "a stop somebody asked for is not a failed attempt to retry");
+  assert.equal(out.tasks[0].attempts, 2, "the attempt counter does not move");
+  assert.match(out.tasks[0].reason, /reader/, "the row says who stopped it");
+  assert.equal(out.changed.length, 1, "one write per new fact, not one per sweep");
+  assert.equal(out.changed[0].code, "stopped");
+  const again = settleTasks(out.tasks, { jobs: cards, isLive: () => false });
+  assert.equal(again.changed.length, 0, "the same fact does not write the queue again");
+  assert.equal(again.tasks[0].state, "running");
+});
+
+test("failed and interrupted keep the settle they had, word for word", () => {
+  for (const status of ["failed", "interrupted"]) {
+    const { tasks: added } = addTask([], { title: `ended ${status}`, thread: "T1" });
+    const { tasks: running } = setTaskState(added, 1, "running");
+    const out = settleTasks(running, { jobs: jobsFor(status), isLive: () => false, by: "panel" });
+    assert.equal(out.tasks[0].state, "queued", `${status} still requeues`);
+    assert.equal(out.tasks[0].attempts, 1, `${status} still counts the attempt`);
+    assert.match(out.tasks[0].reason, new RegExp(status), `${status} still names its own word`);
+  }
+});
+
 test("a done thread whose PR is not MERGED stays running and stale — the panel does not guess", () => {
   const { tasks: added } = addTask([], { title: "not landed", thread: "T1", worktree: "C:/wt" });
   const { tasks: running } = setTaskState(added, 1, "running");
