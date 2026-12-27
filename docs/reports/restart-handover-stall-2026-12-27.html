@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The restart handover that never ended - a request nobody settles - 2026-12-27</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1180px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; color:var(--accent); }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  td.id{ font:12.5px ui-monospace,Consolas,monospace; white-space:nowrap; }
+  code,.file{ font:12.5px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; color:var(--ink); }
+  .note.warnbox{ border-left-color:var(--warn); }
+  .note.badbox{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul,ol{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:36px; border-top:1px solid var(--rule); padding-top:12px; }
+  .stamp{ display:inline-block; border:1px solid var(--warn); color:var(--warn); border-radius:999px; padding:2px 10px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The restart handover that never ended - a request nobody settles</h1>
+<p class="sub">agent-worktree-gui, measured on the panel at 127.0.0.1:7331 and on this host on 2026-12-27 between 19:20Z and 19:50Z, tree <code>20261227_1415_KEY-741984_restartHandoverStall</code> cut from <code>7c6ca00a</code> (version 3.43.177). Every number below was read from <code>~/.wag/logs/restart-handover.json</code>, <code>~/.wag/logs/panel-watchdog.log</code>, the Windows kernel power and Task Scheduler logs, the Hermes cron's own execution table, or the code at that commit. This page is frozen at that version.</p>
+
+<p><span class="stamp">Fix built beside this page</span> &nbsp; The finding was written before the change, so the numbers here are the unfixed behaviour. The fix is in the same tree and its proof is section 9.</p>
+
+<div class="cards">
+  <div class="card"><b>17:19:46Z</b><span>the request that was never settled</span></div>
+  <div class="card"><b>65m30s</b><span>panel death to the watchdog's start</span></div>
+  <div class="card"><b>49m26s</b><span>of that, the host was in Modern Standby</span></div>
+  <div class="card"><b>16m04s</b><span>awake with nothing listening, before the start</span></div>
+  <div class="card"><b>0</b><span>readers of the handover record outside one supervisor</span></div>
+  <div class="card"><b>12/12</b><span>history lines held, oldest dropped, request still absent</span></div>
+</div>
+
+<h2>1. What was asked</h2>
+<p>A routine panel restart was requested at 17:19:46Z on 2026-12-27. No panel ran until the machine-level watchdog started one 66 minutes later. While no panel runs, every assistant's cadence and every queue sweep is dead, so the gap is the same dark board as the fifteen hour stall with a different cause. The questions: what writes the requested state, what is supposed to move it to running, why nothing did for 66 minutes, what gap the watchdog's own checks leave, and whether the handover leaves a record anyone can read afterwards.</p>
+
+<h2>2. Answer in one paragraph</h2>
+<p>The 66 minutes are two facts added together, and only one of them is a defect in this repo. For 49 minutes 26 seconds the host was in Modern Standby (<code>Microsoft-Windows-Kernel-Power</code> 506 at 17:12:15Z, 507 at 18:18:02Z), and nothing on this machine runs then: no Node timer, no cron, no scheduled task. For the remaining 16 minutes the host was awake with nothing listening, and the five-minute watchdog task did not launch until 18:34:01Z. The durable defect is separate from both: the handover record is WRITTEN by the panel and then READ BY NOBODY except one condition inside the supervisor that has already gone with the panel (<span class="file">lib/panel-log-supervisor.cjs:292-301</span>). No boot settles it, no route serves it, no watchdog check looks at it. So the record cannot move itself to <code>bound</code>, and it does not even move to <code>failed</code>: it stays at <code>requested</code> for ever. The module's own header promises a proof that does not exist in any code: "boot <code>bound</code> - the process now serving IS the pid the record named" (<span class="file">lib/panel-handover.cjs:18</span>). A grep of the tree finds <code>writeHandover</code> in the panel (<span class="file">lib/restart-controller.js:995</span>, state <code>requested</code>), the helper (<span class="file">lib/panel-restart.cjs:276,293,305</span>) and the supervisor (<span class="file">lib/panel-log-supervisor.cjs:211,315,325,366,389</span>), and in no boot path at all.</p>
+
+<h2>3. The timeline, from the sources that survived</h2>
+<table>
+  <tr><th>when (UTC)</th><th>what</th><th>where it was read</th></tr>
+  <tr><td class="id">17:12:15</td><td>the host enters Modern Standby</td><td class="id">Kernel-Power 506, local 12:12:15 PM</td></tr>
+  <tr><td class="id">17:19:46</td><td>the panel writes <code>requested</code>; its helper is launched</td><td>row 1546's finding page (<span class="file">docs/reports/panel-restart-stream-loss-2026-12-27.html</span>, section 8.3) and <span class="file">lib/restart-controller.js:983-984</span></td></tr>
+  <tr><td class="id">17:24:43</td><td>the Hermes cron <code>panel-7331-watchdog</code> was due; it ran at 17:25:39 and completed</td><td class="id">~/.hermes/cron/executions.db, job 388269de9f96</td></tr>
+  <tr><td class="id">17:28:36</td><td>the panel process dies; the session transitions</td><td>Kernel-Power 566, local 12:28:36 PM; row 1546 page section 9</td></tr>
+  <tr><td class="id">17:35:46</td><td>the cron pass due then was recorded <code>missed x4</code>, then <code>unknown</code>: "Scheduler restarted after this execution's owner exited before a durable terminal"</td><td class="id">executions.db, same job</td></tr>
+  <tr><td class="id">18:18:02</td><td>the host exits Modern Standby</td><td class="id">Kernel-Power 507, local 1:18:02 PM</td></tr>
+  <tr><td class="id">18:34:01</td><td>the scheduled task's first launch after the wake (it repeats every 5 minutes)</td><td class="id">Task Scheduler operational log, event 100</td></tr>
+  <tr><td class="id">18:34:06</td><td>"panel not listening on :7331 - starting it", then 18:34:12 "listening now: True"</td><td class="id">~/.wag/logs/panel-watchdog.log:66-67</td></tr>
+  <tr><td class="id">18:37:47</td><td>the cron's catch-up pass runs, still gets no answer, reports <code>PANEL DOWN</code></td><td class="id">executions.db, same job</td></tr>
+  <tr><td class="id">18:48:47</td><td>the first cron pass that reads the board and completes</td><td class="id">executions.db, same job</td></tr>
+</table>
+<p>The start at 18:34:06Z is the watchdog's, and the panel it started is the one serving now: pid 27508, started 1:34:06 PM local, child of supervisor 5672, and <code>~/.wag/logs/server.pid</code> still names it.</p>
+
+<div class="note warnbox">
+<b>What the panel log cannot say.</b> No surviving <code>server.out.log*</code> file covers 17:19Z to 18:18Z. The rotations are bounded (20 files, size cut), and the file that held the incident was pruned. A grep for <code>17:28:3</code> across every rotation returns nothing. So the supervisor's own verdict for that window is not recoverable from this host, and the record is the only artifact left. Section 7 says why the record cannot answer either.
+</div>
+
+<h2>4. What writes the requested state</h2>
+<p>One place, and it runs at the last possible moment before the panel exits (<span class="file">lib/restart-controller.js:979-986</span>):</p>
+<pre>entry.restart = await this.spawnPanelReplacement(entry);   // the detached helper, pid recorded
+this.note(...);
+this.emitState();
+this.recordRequested(entry);                                 // the record, a synchronous write
+this.announceHandover(entry);                                // the IPC fast path, best effort
+if (typeof this.shutdown === "function") await this.shutdown(0); else process.exit(0);</pre>
+<p><code>recordRequested</code> (<span class="file">lib/restart-controller.js:992-1006</span>) writes <code>{id, state:"requested", by:"panel", pid: process.pid, helper: helper pid, port: Number(config.port), host, reason}</code>. The write is merge-and-rename (<span class="file">lib/panel-handover.cjs:55-74</span>), so it survives the exit that follows it, and it is the one thing that outlives the process. The port comes from the panel's own config, which <span class="file">server.js:800</span> always sets to a number (<code>Number(cfg.port) || 7331</code>).</p>
+
+<h2>5. What is supposed to move it to running</h2>
+<p>Three writers, all of them a process that has to be alive at the right instant:</p>
+<table>
+  <tr><th>writer</th><th>when</th><th>the state it writes</th></tr>
+  <tr><td class="id">lib/panel-log-supervisor.cjs:303-321</td><td>the supervised panel exited with code 0 and a handover is asked for</td><td><code>holding</code>, then a bind watch with two deadlines</td></tr>
+  <tr><td class="id">lib/panel-log-supervisor.cjs:362-399</td><td>the pid file names a new process and the port answers</td><td><code>bound</code>, or <code>failed</code> with the reason when the pid dies or the deadline passes</td></tr>
+  <tr><td class="id">lib/panel-restart.cjs:276,293,305,316</td><td>the detached helper launched the replacement and watched it bind (20 s deadline)</td><td><code>launched</code>, <code>bound</code>, or <code>failed</code> with the exit code and the tail of the err log</td></tr>
+</table>
+<p>Every one of them is a process that dies with the panel, is suspended with the host, or finishes its wait and exits. The supervisor's own hold is bounded on purpose (<span class="file">lib/panel-log-supervisor.cjs:344-360</span>): a launcher that produced no pid within the grace is a wedge, and the supervisor respawns on its ladder. When its budget is spent it says so and "leaves recovery to the watchdog" (<span class="file">lib/panel-log-supervisor.cjs:278</span>). The watchdog is the Windows task. That is the whole chain, and it has no member that is alive after a host suspend.</p>
+
+<h2>6. Why nothing did, for 66 minutes</h2>
+<h3>6.1 Forty-nine of them, the machine was not running</h3>
+<p>Modern Standby began at 17:12:15Z and ended at 18:18:02Z: 65 minutes 47 seconds. The request at 17:19:46Z was written INSIDE that window, which is possible because Modern Standby is not a full stop; the panel then took its session transition at 17:28:36Z and never served again. A Node timer, a Hermes cron and a Task Scheduler repetition are all suspended for that whole window, so no rule in this repo could have fired. This is the honest part of the 66 minutes and it is not fixable by code: the bound this page states below holds while the host is awake, and no software on this machine can hold a bound across a suspend.</p>
+
+<h3>6.2 Sixteen of them, the host was awake and nothing was listening</h3>
+<p>The scheduled task repeats every five minutes (<code>PT5M</code>, Task Scheduler XML of <code>\AgentWorktreeGui_PanelWatchdog</code>; its action is <span class="file">pythonw.exe panel-watchdog-launch.py</span>, which runs <span class="file">~/.wag/panel-watchdog.ps1</span>). Its operational log shows its first launch at 18:34:01Z, 16 minutes after the wake, and the task's <code>StartWhenAvailable</code> is true, so a missed run is not the explanation I can prove. What I can prove is what its check is: one line of a port probe, and silence when a listener answers (<span class="file">~/.wag/panel-watchdog.ps1</span>, the <code>Get-NetTCPConnection -LocalPort 7331 -State Listen</code> branch that <code>exit 0</code>s). It never reads the handover record, so during those 16 minutes it had no way to know a handover was outstanding: it only knew a port was not answering, which is the same fact it knows for a panel that was never asked to restart.</p>
+
+<h3>6.3 The other watchdog reports, and cannot run</h3>
+<p>The in-repo watch (<span class="file">tools/panel-watch.mjs</span>, decision in <span class="file">lib/panel-watch.js</span>) is on a ten minute Hermes cron. Its own execution table shows what it did: the pass due at 17:35:46Z was collapsed into a catch-up run and ended <code>unknown</code> when its owner (the gateway) exited, and the catch-up pass at 18:37:47Z reported <code>PANEL DOWN</code> and exited 1. It reports an outage; it starts nothing. It also could not have run before the gateway did, because the thing that gives it a clock is the gateway's scheduler, and the cron row's own words say its owner exited.</p>
+
+<h2>7. Does the handover leave a record anyone can read afterwards?</h2>
+<p>No, and there are four separate reasons. Each is visible in the live file as it stood at 19:45Z:</p>
+<pre>{
+ "id": "b88bf56e", "state": "requested", "by": "panel",
+ "pid": 39036, "helper": 5150, "port": null, "host": null,
+ "at": "2026-12-27T19:12:53.697Z", "updated": "2026-12-27T19:12:53.697Z",
+ "history": [ ... 12 entries ..., last:
+   { "state": "requested", "at": "2026-12-25T18:18:15.962Z", "by": "panel",
+     "reason": "a panel restart (1b57192d) was queued and its replacement launched" } ],
+ "stderr": "panel-log-supervisor: panel log is still owned by another process: ...\\.server-log-lock"
+}</pre>
+<ol>
+  <li><b>No reader, so no ending.</b> The only code that reads the file is <code>requestedHandover()</code> (<span class="file">lib/panel-log-supervisor.cjs:292-301</span>), and it is called from one place: the supervisor's clean-exit handler. It answers "was this clean exit a handover", within ten minutes, and nothing else. No boot, route, tool or watchdog reads it. Nothing can write <code>bound</code> for a panel that a different process started, which is exactly what the machine watchdog does.</li>
+  <li><b>History is pushed only when the state WORD changes</b> (<span class="file">lib/panel-handover.cjs:59-63</span>). A second request while the state is already <code>requested</code> replaces <code>id</code>, <code>pid</code>, <code>helper</code> and <code>at</code> and pushes no line. The live file proves it: the last history line is 2026-12-25T18:18:15.962Z, while three later requests have written the top level, including the 17:19:46Z one this page is about. The file cannot name the request, only the most recent one.</li>
+  <li><b>The history is capped at twelve</b> (<code>HISTORY_MAX</code>, <span class="file">lib/panel-handover.cjs:33</span>) and the live file holds exactly 12, so the oldest lines have already been dropped. A record that is meant to outlive a bounce now holds about a week of state changes at this board's rate, and none of them is a failure that a reader could have acted on.</li>
+  <li><b>The file can be written by something that is not a panel.</b> The live top level at 19:12:53.697Z names helper pid 5150, which is the stub pid hard-coded in the test and verify controllers (<span class="file">test/restart.test.js:68</span>, <span class="file">tools/verify-restart.mjs:395</span>, and four more test files), and the live panel's own log shows no restart at that instant, because pid 27508 has been serving since 18:34:06Z. A test controller built with a config that names no logs directory resolves to the live one (<span class="file">lib/restart-controller.js:994</span> falls back to <code>statePaths(config).logsDir</code>), so <code>npm run test:full</code> wrote a fake <code>requested</code> into the board's real record. Its <code>port</code> is <code>null</code>, which a real panel can never write (<span class="file">server.js:800</span>). The record therefore cannot even say whether the request it displays came from a panel.</li>
+</ol>
+
+<h2>8. What the watchdog's own checks leave</h2>
+<table>
+  <tr><th>the check</th><th>what it answers</th><th>what it leaves</th></tr>
+  <tr><td class="id">panel-watchdog.ps1</td><td>is anything LISTENING on 7331</td><td>nothing about a handover in flight; and it exits silently when a listener answers, so a board that answers while its record says <code>requested</code> is "healthy" to it</td></tr>
+  <tr><td class="id">its trigger (Task Scheduler, PT5M)</td><td>five minutes while the host is awake</td><td>a suspend suspends the trigger too (65m47s measured this time); after the wake the first launch was 16m04s later, so the trigger's real bound is not the interval it advertises</td></tr>
+  <tr><td class="id">the start it performs (<span class="file">tools/start-background.mjs:21-26</span>)</td><td>it refuses when the pid file names a live process</td><td>the refusal lands only in the watchdog's own log line ("listening now: False"); the handover record keeps saying <code>requested</code>, so a reader cannot tell a refused start from a start that never happened</td></tr>
+  <tr><td class="id">tools/panel-watch.mjs (10 min cron)</td><td>failed runs, long runs, one PANEL DOWN an hour</td><td>it reports; it starts nothing; and its clock is the gateway's, which the same cron row records as exiting</td></tr>
+</table>
+
+<h2>9. The smallest fix that makes it visible and recoverable</h2>
+<p>One rule, added beside the existing timeouts rather than inside them, and two callers that are already on the recovery path.</p>
+
+<h3>9.1 The rule: an open handover older than three minutes is a stall</h3>
+<p><span class="file">lib/panel-handover.cjs</span> gains <code>OPEN_STATES</code> (<code>requested</code>, <code>launched</code>, <code>holding</code>, <code>unproved</code>), <code>HANDOVER_STALL_MS</code> (three minutes, <code>HERMES_HANDOVER_STALL_MS</code> overrides it), <code>stallOf(rec, {now, stallMs})</code> and <code>settleHandover(dir, {by, now, stallMs, servingPid})</code>. The settle writes exactly one terminal line, and never touches a <code>bound</code> record:</p>
+<ul>
+  <li>the record names <code>servingPid</code> and is open: write <code>bound</code>, by the caller, "this process is the replacement the record named";</li>
+  <li>the record is open and older than the stall: write <code>failed</code> with a reason that names the id, the age in minutes, the state it was stuck in, the panel pid and whether it is alive, the helper pid and whether it is alive, and the port nobody answered on;</li>
+  <li>anything else, including a <code>bound</code> record and an open record still inside its three minutes: write nothing.</li>
+</ul>
+<p>The existing ten minute freshness window in <code>requestedHandover()</code> (<span class="file">lib/panel-log-supervisor.cjs:299</span>) is untouched; three minutes is the narrower rule and it only ever adds a sentence.</p>
+
+<h3>9.2 The two callers on the recovery path</h3>
+<ul>
+  <li><b>The boot</b> (<span class="file">server.js</span>, the <code>server.listen</code> callback at <span class="file">server.js:11790</span>) settles with <code>servingPid: process.pid</code>. This is the writer the module's header has always promised: the process that is serving now closes the record, either as the named replacement (<code>bound</code>) or as the recovery of a request that never completed (<code>failed</code>, with the reason and this pid in it). It is the last writer in every real sequence, and it needs no scheduler.</li>
+  <li><b>The launcher the watchdog runs</b> (<span class="file">tools/start-background.mjs</span>) settles with <code>by:"launcher"</code> BEFORE it considers the pid file, so a refused start is recorded as well as a successful one, and after a successful start it merges the serving pid in. This is the trigger: the machine watchdog already runs this file on its five minute clock, so the stated bound is three minutes plus one watchdog interval, while the host is awake. No new task, no new port, no second scheduler.</li>
+</ul>
+
+<h3>9.3 The leak, closed at its source</h3>
+<p><code>recordRequested</code> now writes the record only when the controller has a numeric port (<span class="file">lib/restart-controller.js:992</span>). A real panel always has one (<span class="file">server.js:800</span>), and a controller without one is a test or a verify tool, which must not write into the board's real logs directory. The three test controllers that named no logs directory were given one too (<span class="file">test/restart.test.js:60</span> and its siblings), so the record stops being a shared scratch file.</p>
+
+<h2>10. The proof, both directions</h2>
+<p>Targeted runs only, and the gate named by the project:</p>
+<ul>
+  <li><b>A handover that stalls ends loudly and is restarted inside the bound.</b> A planted record in a sandbox logs directory, three minutes or more old, naming a dead panel and a dead helper, is settled <code>failed</code> with the reason in it; and the real <code>start-background.cmd</code>, run the way the watchdog runs it, lands a panel and leaves the same record saying <code>failed</code> plus the serving pid. A record one second inside the bound is left exactly as it was. (The planted record is the same condition the 17:19:46Z request left on disk; the host cannot be put to sleep on purpose in a test.)</li>
+  <li><b>A handover that completes is never disturbed.</b> A record whose <code>pid</code> is the serving process settles to <code>bound</code>; a record already <code>bound</code> is never rewritten by any caller; and a second <code>start-background.cmd</code> against a healthy panel exits 1 with the pid file unchanged, which is the existing refusal and it stays.</li>
+</ul>
+<p>The numbers this page quotes are the unfixed ones. What the fix changes is that the same 66 minutes would now end with a line a reader can open: at 18:34:06Z the boot would have written <code>failed</code> naming the 17:19:46Z request, its age, both dead pids and port 7331, instead of leaving <code>requested</code> in place for ever.</p>
+
+<h2>11. What this does not claim</h2>
+<ul>
+  <li><b>It does not claim a bound across a suspend.</b> 49m26s of the 66 minutes were Modern Standby. No rule, timer, cron or scheduled task in this repo can run then. The stated bound is "three minutes, plus one watchdog interval, while the host is awake".</li>
+  <li><b>It does not claim the 17:19:46Z request is recoverable as a record.</b> It is not in the file any more; its id, pid and helper were overwritten by later requests in the same state. This page knows the time from the previous row's finding page, not from the record.</li>
+  <li><b>It does not claim the supervisor was silent for that window.</b> The panel logs covering it were pruned, so I cannot show what the supervisor said. What is proved is that the record has no line from it.</li>
+  <li><b>It does not touch the gateway's cron, the scheduled task's XML or the ps1.</b> Those are machine installs, not files in this tree. The fix makes the launcher they call, and the boot that follows it, settle the record and say what happened.</li>
+  <li><b>It does not prove the machine-level trigger fires during a suspend,</b> because it cannot. Section 6.2 states the measured gap and the measured first launch after the wake.</li>
+</ul>
+
+<footer>
+Measured 2026-12-27, version 3.43.177, tree <code>20261227_1415_KEY-741984_restartHandoverStall</code> at <code>7c6ca00a</code>. Sources: <code>~/.wag/logs/restart-handover.json</code>, <code>~/.wag/logs/panel-watchdog.log</code>, <code>~/.wag/logs/server.pid</code>, <code>~/.hermes/cron/executions.db</code> (job 388269de9f96), <code>Microsoft-Windows-Kernel-Power</code> and <code>Microsoft-Windows-TaskScheduler/Operational</code>. Times are UTC unless a line says local; this host is UTC-05:00.
+</footer>
+
+</main>
+</body>
+</html>
