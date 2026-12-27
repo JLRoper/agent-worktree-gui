@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The handover stall file was red at the file level, and why</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1216; --panel:#161b22; --line:#2a3340; --ink:#e6edf3; --dim:#9aa7b4; --red:#ff7b72; --green:#3fb950; --amber:#d29922; --blue:#79c0ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 27px; line-height:1.25; margin: 0 0 6px; letter-spacing:-0.01em; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  h2 { font-size: 18px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: var(--blue); }
+  p { margin: 8px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background:#1c232c; padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--panel); border:1px solid var(--line); border-left:3px solid var(--red); border-radius:6px; padding: 12px 14px; overflow-x:auto; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height:1.5; }
+  pre.ok { border-left-color: var(--green); }
+  pre.amber { border-left-color: var(--amber); }
+  table { border-collapse: collapse; width:100%; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align:left; vertical-align:top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight:600; font-size:12.5px; text-transform: uppercase; letter-spacing:.04em; }
+  .tag { display:inline-block; font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 7px; border-radius: 999px; }
+  .tag.red { color:#ffb3ad; background:#3d1517; border:1px solid #6b2226; }
+  .tag.green { color:#a8e6b4; background:#12301b; border:1px solid #215c33; }
+  .tag.amber { color:#f0d089; background:#33270b; border:1px solid #6b5416; }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0; }
+  .kv { display:grid; grid-template-columns: 190px 1fr; gap: 6px 14px; font-size: 13.5px; }
+  .kv dt { color: var(--dim); }
+  .kv dd { margin:0; }
+  ul { margin: 8px 0 8px 20px; padding:0; }
+  li { margin: 4px 0; }
+  .foot { margin-top: 40px; color: var(--dim); font-size: 12.5px; border-top:1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A handover test file was red at the file level with every case passing</h1>
+  <p class="sub">Two causes in one file: a <code>process.kill(0)</code> in an <code>t.after</code> hook that terminated the test runner itself, and an e2e case that depended on the checkout it ran from.</p>
+
+  <div class="card">
+    <dl class="kv">
+      <dt>Measured on</dt><dd>main <code>df68babc</code>, package <code>3.43.182</code> (the commit the file landed in: <code>e7bbd0e0</code>)</dd>
+      <dt>Subject file</dt><dd><code>test/panel-handover-stall.test.js</code> (274 lines, 9 cases)</dd>
+      <dt>Report date</dt><dd>2026-12-27</dd>
+      <dt>Runner</dt><dd>Node v26.3.0, Windows 11, <code>node --test test/panel-handover-stall.test.js</code></dd>
+      <dt>Verdict</dt><dd><span class="tag green">fixed and landed</span> 9 tests, 9 pass, 0 fail on three consecutive runs in the worktree <em>and</em> in the primary checkout, with a mutation still going red</dd>
+    </dl>
+  </div>
+
+  <h2>1. What the red actually was</h2>
+  <p>The runner's summary names no case. It reports the file itself as a failed test at line 1, with no assertion, no stack and no message beyond the two words <code>test failed</code>:</p>
+  <pre>EXIT=1
+✔ a handover inside the bound is left exactly as it is (5.3637ms)
+... eight named cases, all ✔ ...
+✖ test\panel-handover-stall.test.js (4173.7311ms)
+ℹ tests 9   ℹ pass 8   ℹ fail 1
+✖ failing tests:
+test at test\panel-handover-stall.test.js:1:1
+✖ test\panel-handover-stall.test.js (4173.7311ms)
+  'test failed'</pre>
+  <p>The TAP reporter shows the shape the summary hides: <code>failureType: 'testCodeFailure'</code>, <code>exitCode: 1</code>, <code>signal: ~</code>, and <strong>no subtest for the ninth case at all</strong>. The e2e case at the bottom of the file never reported a result, because the test file's own process was gone before it could.</p>
+  <pre class="amber">not ok 1 - test\\panel-handover-stall.test.js
+  duration_ms: 4282.4714
+  location: 'test\\panel-handover-stall.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'</pre>
+  <p>A process that dies without an <code>exit</code> event, without <code>uncaughtException</code> and without <code>unhandledRejection</code> was the clue: something terminated it. A wrapper registering all three hooks printed only its first line and then the process was gone, exit code 1, no hook fired.</p>
+
+  <h2>2. Cause one: <code>process.kill(0)</code> in the e2e's cleanup</h2>
+  <p>Measured directly on this host:</p>
+  <pre>$ node -e "console.log('before', process.pid); try { process.kill(0); } catch (e) { console.log('threw', e.code); } console.log('after');"
+before 40916
+EXIT=1</pre>
+  <p><code>process.kill(0)</code> terminates the <em>calling</em> process here. It prints nothing, throws nothing, and runs no exit hook. The file's own teardown does exactly that when its first assertion fails:</p>
+  <pre>test/panel-handover-stall.test.js:241  let pid = 0;
+test/panel-handover-stall.test.js:242  t.after(async () => {
+test/panel-handover-stall.test.js:243    await stopSandboxPanelProcesses(dir);
+test/panel-handover-stall.test.js:244    try { process.kill(pid); } catch { }      &lt;- pid is still 0 if the start failed
+test/panel-handover-stall.test.js:245    removeTree(dir);
+test/panel-handover-stall.test.js:246  });</pre>
+  <p>The assertion that failed is on line 249, before <code>pid</code> is ever read from the pid file on line 253. So the first failure to fire produced a silent suicide of the runner: the failing case lost its name, and nine cases became "8 pass, 1 fail" with the failure pinned on line 1. That is why the red looked like a process-level leak instead of an assertion.</p>
+
+  <h2>3. Cause two: the e2e passed only in a checkout with no legacy <code>logs/</code></h2>
+  <p>The same commit gave 9/9 in a fresh worktree and 8/1 in the primary checkout, three runs each way. That is not flakiness, it is a difference of place. The primary checkout carries an untracked legacy data folder that a fresh worktree does not:</p>
+  <table>
+    <thead><tr><th>What</th><th>Primary checkout</th><th>Fresh worktree</th></tr></thead>
+    <tbody>
+      <tr><td><code>logs/</code> (legacy data dir)</td><td>present, holds an old board's files, <code>server.pid</code> = 56064 (probe: <code>ESRCH</code>, dead)</td><td>absent</td></tr>
+      <tr><td><code>data/</code>, <code>backups/</code></td><td>present</td><td><code>data/</code> present, no <code>backups/</code></td></tr>
+      <tr><td>Listener on port 7331</td><td colspan="2">the live panel (pid 27508, alive) - <strong>identical for both, and not the cause</strong>: the sandbox takes a free port from <code>freePort()</code></td></tr>
+      <tr><td>Result of <code>node --test test/panel-handover-stall.test.js</code></td><td><span class="tag red">8 pass 1 fail</span></td><td><span class="tag green">9 pass 0 fail</span></td></tr>
+    </tbody>
+  </table>
+  <p>The launcher settles a handover in the folder <em>beside its pid file candidate</em>, and while the sandbox has no pid file yet it takes the checkout's legacy folder instead:</p>
+  <pre>tools/start-background.mjs:21   let candidate = pidFile;
+tools/start-background.mjs:22   if (!existsSync(pidFile) &amp;&amp; existsSync(legacyDir)) {
+tools/start-background.mjs:23     ... candidate = legacyPid;      &lt;- &lt;checkout&gt;/logs/server.pid
+tools/start-background.mjs:43   const recordDir = path.dirname(candidate);
+tools/start-background.mjs:45   settled = panelHandover.settleHandover(recordDir, { by: "launcher" });</pre>
+  <p>In a checkout with a legacy <code>logs/</code>, the launcher therefore settles the <em>checkout's</em> directory, finds no record there, writes nothing, and prints no failure line. The sandbox record is then settled later by the boot, as <code>failed/boot</code>. The e2e asserts the launcher's line on line 250, so the case fails. An A/B of the launcher phase alone, same code, same commit, differing only in the checkout:</p>
+  <pre>WORKTREE  legacy logs/server.pid = (none)
+          out = "handover de4dbeef: failed - the handover de4dbeef was still requested 5 min after it was written
+                 (at 2026-12-27T19:56:55.391Z), panel pid 36872 is gone, helper pid 36872 is gone - it never
+                 reached bound or failed"
+          record history = requested/panel, failed/launcher
+
+PRIMARY   legacy logs/server.pid = 56064
+          out = "started PID 37432 -- log: ...\logs\server.out.log"     &lt;- the handover line is absent
+          record history = requested/panel, failed/boot</pre>
+  <p>So the two causes compound: the primary checkout made the e2e's first assertion fail, and that failure fired the <code>process.kill(0)</code> cleanup, which killed the runner and hid the case that was actually wrong.</p>
+
+  <h2>4. The fix, both in the test file only</h2>
+  <p>No case was deleted, skipped, relaxed or reordered. <code>lib/panel-handover.cjs</code> was not changed: the leak is not in it.</p>
+  <h3>a. Never signal pid 0</h3>
+  <pre class="ok">test/panel-handover-stall.test.js:249  t.after(async () => {
+                                       await stopSandboxPanelProcesses(dir);
+                                       // pid is 0 until the pid file has been read: process.kill(0) terminates
+                                       // the CALLING process, which is what turned a failed case into
+                                       // 'test at ...:1:1 - test failed' with no case of its own named.
+   253                                 if (pid &gt; 0) { try { process.kill(pid); } catch { } }
+                                       removeTree(dir);
+                                     });</pre>
+  <p><code>stopSandboxPanelProcesses(dir)</code> already sweeps any panel the sandbox started, so the guard removes nothing but the suicide.</p>
+  <h3>b. Give the sandbox the pid file the stalled record names</h3>
+  <pre class="ok">test/panel-handover-stall.test.js:234  writeFileSync(path.join(logs, "server.pid"), String(gonePid), "utf8");</pre>
+  <p>The record already names a panel pid and a helper pid that are gone. Writing that dead panel's pid file beside the record is the state the incident actually left, and it pins the launcher's candidate to the sandbox in every checkout. With the pid file present, the launcher settles the sandbox and prints the line the case asserts: record history <code>requested/panel, failed/launcher</code>, the serving pid marked beside it, and the second start still refused with the pid file unchanged.</p>
+
+  <h2>5. Proof, both directions</h2>
+  <table>
+    <thead><tr><th>Proof</th><th>Command</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>Worktree, three consecutive runs</td><td><code>node --test test/panel-handover-stall.test.js</code> x3</td><td><span class="tag green">tests 9, pass 9, fail 0</span> x3, exit 0</td></tr>
+      <tr><td>Primary checkout, three consecutive runs (fixed file copied in, then restored)</td><td>same, run in the primary checkout</td><td><span class="tag green">tests 9, pass 9, fail 0</span> x3, exit 0</td></tr>
+      <tr><td>Project gate</td><td><code>npm run test:changed</code></td><td><span class="tag green">1 file, 9/9, exit 0, 6.6s</span></td></tr>
+      <tr><td>Project verify</td><td><code>npm run verify:row-chips</code></td><td><span class="tag green">178 checks, 0 failed</span></td></tr>
+      <tr><td>Mutation: the bound never fires</td><td><code>lib/panel-handover.cjs</code> <code>stallOf</code> forced to <code>return null</code>, one run, reverted</td><td><span class="tag red">tests 9, pass 5, fail 4</span>, exit 1</td></tr>
+    </tbody>
+  </table>
+  <p>The mutation is the part that proves this is a fix and not a cover-up. With the bound disabled the file still goes red, and now it goes red <em>by name</em>, including the e2e case that used to take the runner with it:</p>
+  <pre>✖ at the bound the handover fails out loud, with its age and both pids (5.3872ms)
+    AssertionError [ERR_ASSERTION]: past the bound the record is settled
+    false !== true
+✖ a pid that is still alive is named as alive, not as a death
+✖ settling twice writes one line, and a bound handover is never touched
+✖ a stalled handover is failed by the launcher and a panel is serving afterwards (5224.4524ms)
+ℹ tests 9   ℹ pass 5   ℹ fail 4</pre>
+  <p>Note the fourth line: the e2e reported its own failure at 5224 ms with a name and a duration, instead of killing the process at 4173 ms and appearing as <code>test at ...:1:1</code>. The guard is what changed.</p>
+
+  <h2>6. Left behind, outside this row's two files</h2>
+  <div class="card">
+    <p><span class="tag amber">open</span> <strong><code>tools/start-background.mjs</code> settles the wrong handover in a checkout that has a legacy <code>logs/</code> folder.</strong> When an instance launched with its own <code>PANEL_CONFIG</code> has no pid file yet, the legacy fallback on lines 21 to 26 redirects the record directory to the checkout's <code>logs/</code>, so the launcher settles a directory that has nothing to do with the instance it is starting. In the primary checkout that is a live board's old data folder. The narrow fix is to take the legacy fallback only when the layout is not a <code>PANEL_CONFIG</code> instance; it is product code, outside this row's scope, and it is recorded as a TODO rather than changed here.</p>
+  </div>
+  <p class="foot">Frozen at main <code>df68babc</code> plus the fix commit on branch <code>20261227_1453_KEY-741984_handoverTestTeardown</code>. A later main is a new report, never an edit to this one.</p>
+</main>
+</body>
+</html>
