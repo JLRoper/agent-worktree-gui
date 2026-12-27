@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.183 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.184 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1437 releases from v0.1.0 (2026-10-20) to v3.43.183 (2026-12-27), 4049 commits listed between the tags. The landing's own version bump
+1438 releases from v0.1.0 (2026-10-20) to v3.43.184 (2026-12-27), 4053 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.184 — 2026-12-27 · 4 commits
+
+[`25b1f90`](https://github.com/JLRoper/agent-worktree-gui/commit/25b1f907fd55b02f07fab2a8b349beb48e157b1f) · [compare v3.43.183...v3.43.184](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.183...v3.43.184)
+
+### Fixed
+
+- fix(launcher): the handover record is settled only in this instance's own log directory ([`4d12e37`](https://github.com/JLRoper/agent-worktree-gui/commit/4d12e37cb44eec2df60cc56609c356778ac3fa34))
+
+### Docs & tests
+
+- docs: render the changelog - 1437 releases ([`aedc8f4`](https://github.com/JLRoper/agent-worktree-gui/commit/aedc8f4949391ce5ae75521e4b5434cdeb9cbba4))
+- test(launcher): the handover settle directory, in the shapes that differ ([`2585501`](https://github.com/JLRoper/agent-worktree-gui/commit/25855011b2c82b1c3243815d3a9c8a58115717a6))
+- docs(reports): the launcher settled a stranger's handover whenever the checkout had logs/ ([`6b3a1c6`](https://github.com/JLRoper/agent-worktree-gui/commit/6b3a1c6d0c6be8957b20a8b7734a7d933fa9bce6))
 
 ## v3.43.183 — 2026-12-27 · 4 commits
 
