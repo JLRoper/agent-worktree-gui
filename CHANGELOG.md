@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.176 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.177 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1431 releases from v0.1.0 (2026-10-20) to v3.43.176 (2026-12-27), 4029 commits listed between the tags. The landing's own version bump
+1432 releases from v0.1.0 (2026-10-20) to v3.43.177 (2026-12-27), 4033 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.177 — 2026-12-27 · 4 commits
+
+[`af0dbcb`](https://github.com/JLRoper/agent-worktree-gui/commit/af0dbcb10fa7a86e31ac0811277b18f73c28b6be) · [compare v3.43.176...v3.43.177](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.176...v3.43.177)
+
+### Fixed
+
+- fix(queue): a cancelled run puts its row back, unless somebody stopped it (row 1546) ([`5aba45e`](https://github.com/JLRoper/agent-worktree-gui/commit/5aba45ead9d4a6e04f6b5bf7ca0b8d8802df9a71))
+
+### Docs & tests
+
+- docs: render the changelog - 1431 releases ([`3e89a3d`](https://github.com/JLRoper/agent-worktree-gui/commit/3e89a3d2081ba4b41505d76fdc8844a0344762e8))
+- test(queue): name the settle fixture tree relatively, so the absolute-paths gate stays green ([`30343fc`](https://github.com/JLRoper/agent-worktree-gui/commit/30343fc1be34c31041d4575f58f4a8b50b6cd60b))
+- docs(reports): the settle's missing cancelled word, the three edits, and the probe's own output ([`ab02833`](https://github.com/JLRoper/agent-worktree-gui/commit/ab02833dc630009cbda320fb972061c485582a02))
 
 ## v3.43.176 — 2026-12-27 · 6 commits
 
