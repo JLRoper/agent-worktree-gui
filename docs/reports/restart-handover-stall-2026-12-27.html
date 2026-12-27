@@ -156,7 +156,7 @@ if (typeof this.shutdown === "function") await this.shutdown(0); else process.ex
 <p><code>recordRequested</code> now writes the record only when the controller has a numeric port (<span class="file">lib/restart-controller.js:992</span>). A real panel always has one (<span class="file">server.js:800</span>), and a controller without one is a test or a verify tool, which must not write into the board's real logs directory. The new test proves both halves: a controller with no port writes no file at all, and one with a port writes the request with that port in it, so the record stops being a shared scratch file.</p>
 
 <h2>10. The proof, both directions</h2>
-<p>The fix is <code>0ea4eb10</code> on this tree. Targeted runs only, and the gate the project records:</p>
+<p>The fix is <code>fda0d876</code> on this tree. Targeted runs only, and the gate the project records:</p>
 <table>
   <tr><th>what was run</th><th>what it answered</th></tr>
   <tr><td class="id">node --test test/panel-handover-stall.test.js</td><td>9 cases, 9 pass, 5.5 s. Includes the end-to-end one below.</td></tr>
