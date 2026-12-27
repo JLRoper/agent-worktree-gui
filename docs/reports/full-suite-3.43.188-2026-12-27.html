@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The full suite at 3.43.188: 6726 tests, 2 red, 18m 43s</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1060px; margin:0 auto; padding:34px 26px 70px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:17px; margin:30px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:10px; margin:16px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; margin:8px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); font-weight:600; } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 13px; margin:14px 0; }
+  .note.badnote{ border-left-color:var(--bad); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:32px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The full suite at 3.43.188: 6726 tests, 6716 pass, 2 red, 8 skipped, 18m 43s</h1>
+<p class="sub">Measured 2026-12-27 in the turnover tree <code>.worktrees/20261227_1808_KEY-741984_fullSuiteAtTip</code> at <code>origin/main</code> <code>cd09da1c</code>, version <b>3.43.188</b>. The tree was clean and exactly on that commit before the run (0 ahead, 0 behind) and still read <code>cd09da1c</code> after it. Measurement only: nothing was fixed, no test was changed, no file in the tree was touched by the run.</p>
+
+<div class="cards">
+  <div class="card"><b>6726</b><span>tests</span></div>
+  <div class="card"><b class="ok">6716</b><span>pass</span></div>
+  <div class="card"><b class="bad">2</b><span>fail</span></div>
+  <div class="card"><b>8</b><span>skipped</span></div>
+  <div class="card"><b>0</b><span>cancelled</span></div>
+  <div class="card"><b>18m 43s</b><span>wall clock</span></div>
+</div>
+
+<h2>1. What was run</h2>
+<pre>npm run test:full
+&gt; node tools/reap-test-panels.mjs --quiet &amp;&amp; node --test --test-concurrency=4 --test-timeout=600000 test/*.test.js</pre>
+<p>The command as the package defines it: no reporter added, no filter, no bail. It ran to node's own summary, exit code <span class="bad">1</span>. The row allowed 35 minutes and did not need them: the run finished in 18m 49s end to end, so nothing was killed and no number below is partial.</p>
+<p>Node's summary, verbatim:</p>
+<pre>tests 6726
+suites 1
+pass 6716
+fail 2
+cancelled 0
+skipped 8
+todo 0
+duration_ms 1123005.8255</pre>
+<table>
+  <tr><th>Reading</th><th>Value</th></tr>
+  <tr><td>command</td><td><code>npm run test:full</code> (the two steps above, nothing added)</td></tr>
+  <tr><td>commit</td><td><code>cd09da1c</code> (<code>cd09da1cc4ef7c1455dcbd08230393a8595104a4</code>), version <b>3.43.188</b></td></tr>
+  <tr><td>tree state</td><td>clean, <code>HEAD</code> equal to <code>origin/main</code>, before and after the run</td></tr>
+  <tr><td>test files handed to node</td><td>787 by the glob <code>test/*.test.js</code>, four running at once</td></tr>
+  <tr><td>wall clock</td><td>18m 49s, 2026-12-27 18:09:07 to 18:27:56 local (23:09:07Z to 23:27:56Z)</td></tr>
+  <tr><td>runner duration</td><td>1123005.8255 ms = 18m 43s (the other 6 s is <code>tools/reap-test-panels.mjs</code>)</td></tr>
+  <tr><td>exit code</td><td class="bad">1</td></tr>
+  <tr><td>machine</td><td>this host, no sibling full suite and no concurrent verification run from this tree</td></tr>
+</table>
+<p>The run is 20 tests larger than the last whole-suite number, 6706 at 3.43.185. The 14 commits since that version touch 9 files: <code>lib/assistant.js</code>, <code>lib/stale-record.js</code>, <code>package.json</code>, <code>CHANGELOG.md</code>, three reports under <code>docs/reports/</code>, and the two test files <code>test/assistant-stale-record.test.js</code> and <code>test/watchdog-parked-card.test.js</code>. The 20 extra tests are those two new files. Neither failing file below is among them.</p>
+
+<h2>2. The two reds</h2>
+<div class="note badnote">
+<p><b>main is not green at 3.43.188.</b> Both failures are inherited from main and neither belongs to this tree: the tree carries no change of its own, so a red here is a red at <code>cd09da1c</code>.</p>
+</div>
+<table>
+  <tr><th>Test</th><th>What node reported</th></tr>
+  <tr>
+    <td><code>test/assistant-attachment-spawn.test.js:356</code><br><span class="muted">a turn with no attachments produces the child input it always produced</span><br><span class="muted">8031.49 ms</span></td>
+    <td>
+      <code>Error: EPERM, Permission denied: \\?\C:\Users\roper\AppData\Local\Temp\wtgui-attach-spawn-VIfKEr</code><br>
+      thrown by <code>rmSync</code> (<code>node:fs:1206:18</code>) in the test's own <code>after</code> hook at <code>test/assistant-attachment-spawn.test.js:229:5</code>, which is<br>
+      <code>rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })</code>.<br>
+      <span class="muted">No assertion failed. The case's own work finished and its temp directory could not be removed, so the case is red on teardown.</span>
+    </td>
+  </tr>
+  <tr>
+    <td><code>test/turnover-ref.test.js:293</code><br><span class="muted">the state read reports a live turnover, then the deleted one as absent with its sha, and follows a rename</span><br><span class="muted">202420.69 ms</span></td>
+    <td>
+      <code>Error: timed out waiting for the deleted turnover reported absent; projects: demo (1 rows)</code><br>
+      thrown by <code>waitForState</code> (<code>tools/panel-testkit.mjs:538:13</code>) called from <code>test/turnover-ref.test.js:368:15</code>.<br>
+      <span class="muted">The second boot's <code>/api/state</code> never carried <code>turnoverAbsent.length === 1</code> inside that wait's own 180 s (<code>:366</code>); the case's ceiling is 300 s (<code>:293</code>). Not an assertion about a value: the read never arrived.</span>
+    </td>
+  </tr>
+</table>
+<p><b>The first red does not reproduce alone.</b> <code>node --test test/assistant-attachment-spawn.test.js</code> on this same tree answers 5 of 5 pass in 15.1 s, exit 0, the named case included. What the suite run shows is that teardown failing under four-way load on Windows, after the hook had already retried three times at 100 ms. It is still a red at main and it is named here as one.</p>
+<p><b>The second red was not re-run alone.</b> It costs 202 s inside the suite, over the two-minute bound this row puts on every command other than the suite, so the page reports the failure and stops there. What can be said from the run: the case spent its first read and then 180 s of <code>/api/state</code> polls before the wait expired, and the state it kept returning was <code>demo (1 rows)</code> with the deleted turnover still not reported absent.</p>
+
+<h2>3. The eight that did not run</h2>
+<p>All eight are skipped by the case's own condition, none by this run. They are the same eight the suite skipped at 3.43.86, with the same reasons:</p>
+<table>
+  <tr><th>File</th><th>Case</th><th>Why</th></tr>
+  <tr><td><code>test/assistant-steer-live-run.test.js</code></td><td>LIVE GATEWAY: a running run takes the steer and the same run, settled, is refused by name</td><td><code>set WAG_STEER_LIVE_GATEWAY=1 to spend one real turn</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: a labelled container is stopped and removed at a settle, and an unlabelled one is left alone</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: the refusal fires with its sentence, and a reason naming the container lets the close through</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: the panel action stops and removes the named tree's containers, and a dry run leaves them running</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/container-teardown.test.js</code></td><td>on a real daemon: the queue's done door is refused, and a close whose reason names the container goes through</td><td><code>no Docker daemon on this machine</code></td></tr>
+  <tr><td><code>test/gateway-permissions.test.js</code></td><td>a default boot, with no PANEL_CONFIG, still reads the checkout's config.json</td><td><code>this checkout carries no config.json (the file is gitignored), so there is no checkout-only policy to read</code></td></tr>
+  <tr><td><code>test/live-gateway-reattach.test.js</code></td><td>the live gateway answers a real run as ALIVE, and the card is re-attached to it</td><td><code>set WAG_LIVE_GATEWAY=1 to ask the live gateway</code></td></tr>
+  <tr><td><code>test/live-gateway-reattach.test.js</code></td><td>the live gateway answers a made-up run as GONE, and that card is interrupted with the reason</td><td><code>set WAG_LIVE_GATEWAY=1 to ask the live gateway</code></td></tr>
+</table>
+
+<h2>4. Verdict</h2>
+<p><b>3.43.188 is 6726 tests, 6716 pass, 2 fail, 8 skipped, 0 cancelled, 18m 43s, exit 1.</b> The whole-suite number moved by 20 tests from 3.43.185 and two cases are red. One is a Windows teardown <code>EPERM</code> in an <code>after</code> hook that passes alone in 15 s; the other is a 180 s timeout waiting for a deleted turnover to be reported absent, in a case that costs 202 s. Neither failing file was touched by the three landings between 3.43.185 and 3.43.188, so neither red is attributable to them from this run; both are main's to answer.</p>
+<p class="muted">Written as a docs/report row: this page is the only change it lands. No test, no source file and no fixture was edited.</p>
+
+<footer>agent-worktree-gui 3.43.188 at <code>cd09da1c</code>, full suite, 2026-12-27. Row KEY-741984, tree <code>20261227_1808_KEY-741984_fullSuiteAtTip</code>. This page is frozen at the version it measured; a later main is a new report.</footer>
+
+</main>
+</body>
+</html>
