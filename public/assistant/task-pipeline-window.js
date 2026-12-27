@@ -45,6 +45,19 @@
 window.WMApp = window.WMApp || {};
 window.WMApp.taskPipelineWindow = function taskPipelineWindow(deps) {
   "use strict";
+  // THE BAG IS CHECKED HERE, ONCE, AND A MISSING NAME IS NAMED. Every one of these five is called from a press or
+  // from the tick, never at load, so a bag that lost one threw a bare ReferenceError inside a click handler: the
+  // initiative chip pressed and no card opened, and the reason sat in a console nobody was reading (the defect row
+  // 1546 counted twelve tests on, all of them this one name). Refusing at construction moves the failure to the
+  // wiring that is wrong and puts the dependency's own name in the message. This reads `deps` rather than the
+  // bindings below, so a name that is destructured but never handed in still counts as missing.
+  const REQUIRED = ["as$", "queueAct", "openInitiativeCard", "openInitiativesTab", "openQueueWaveSuggest"];
+  const missing = REQUIRED.filter((name) => typeof (deps || {})[name] !== "function");
+  if (missing.length) {
+    throw new Error(
+      `taskPipelineWindow: missing ${missing.length === 1 ? "dependency" : "dependencies"} ${missing.join(", ")} - every one of these is called from a press or the tick, so the page is not wired`,
+    );
+  }
   const { as$, queueAct, openInitiativeCard, openInitiativesTab, openQueueWaveSuggest } = deps;
 
   // ---- the task pipeline window -----------------------------------------------------------------

@@ -23,7 +23,7 @@ import test from "node:test";
 
 import { parseBundle } from "../lib/pipeline-bundle.js";
 import { buildTaskPipelineWindow } from "../lib/pipeline-window.js";
-import { queueCardsSource, sliceRegion, sliceRegions } from "../tools/panel-testkit.mjs";
+import { queueCardsSource, sliceRegion, sliceRegions, taskPipelineWindowFactory } from "../tools/panel-testkit.mjs";
 import { readStyleSheets } from "./style-sheets.js";
 
 // THE REGION IS SLICED FROM THE FILE THAT NOW CARRIES IT, AND THAT IS A DELIBERATE REPOINT (queue row 1515). The task
@@ -478,4 +478,42 @@ test("every line under the current stage's title is placed on its own row, not a
   assert.ok(placed.has("pipew-visit"), "the visit line spans the row like every other line under the title");
   assert.ok(placed.has("pipew-decision"), "the decision line does too");
   for (const name of HEAD) assert.ok(!placed.has(name), `${name} stays in the head line, where the title sits beside it`);
+});
+
+// ---- the factory refuses a bag it cannot call, and names what is missing -----------------------------------------
+
+// THE BARE CALL THIS TEST EXISTS TO KEEP OUT (row 1546). The five dependencies are called from a press or from the
+// tick, never at load, so a bag that lost one used to surface as `ReferenceError: openInitiativeCard is not defined`
+// inside a click handler: the row's initiative chip pressed and no card opened. The factory now refuses at
+// construction and puts the name in the message. Each name is removed in turn from a complete bag, and the refusal
+// must name THAT one - a guard that said only "missing dependency" would pass a test that removed nothing.
+test("the factory refuses a bag with a dependency missing, and the refusal names the dependency", () => {
+  const factory = taskPipelineWindowFactory();
+  const bag = () => ({
+    as$: () => null,
+    queueAct: async () => ({}),
+    openInitiativeCard: () => {},
+    openInitiativesTab: () => {},
+    openQueueWaveSuggest: () => {},
+  });
+  const full = factory(bag());
+  assert.deepEqual(
+    Object.keys(full).sort(),
+    ["openTaskPipelineWindow", "pipeWindowWire"],
+    "a complete bag builds the two names public/assistant.js reads",
+  );
+  for (const name of ["as$", "queueAct", "openInitiativeCard", "openInitiativesTab", "openQueueWaveSuggest"]) {
+    const short = bag();
+    delete short[name];
+    assert.throws(
+      () => factory(short),
+      (e) => e instanceof Error && e.message.includes("taskPipelineWindow") && e.message.includes(`missing dependency ${name}`),
+      `a bag without ${name} is refused, and the message names it`,
+    );
+  }
+  // With two gone the message names both, so a reader is not sent to fix one and then find the other next.
+  const two = bag();
+  delete two.openInitiativeCard;
+  delete two.openInitiativesTab;
+  assert.throws(() => factory(two), /missing dependencies openInitiativeCard, openInitiativesTab/);
 });

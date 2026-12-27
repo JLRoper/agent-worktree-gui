@@ -59,7 +59,7 @@ import { Assistant } from "../lib/assistant.js";
 import { addTask, setTaskState, writeQueueFile } from "../lib/assistant/queue.js";
 import { nextSweepMinutes, SWEEP_OUTCOMES, sweepBounds, sweepFieldsFor } from "../lib/assistant/sweep-backoff.js";
 import { PRIMARY_ASSISTANT } from "../lib/assistants.js";
-import { post, sliceRegion, startPanel } from "../tools/panel-testkit.mjs";
+import { post, sliceRegion, startPanel, taskPipelineWindowFactory } from "../tools/panel-testkit.mjs";
 
 const MINUTE = 60_000;
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
@@ -598,6 +598,14 @@ function paneFor(records, id = "assistant-1") {
     "setErr",
     "assistantThreadName",
     "applyAssistant",
+    // The task pipeline window's factory call is inside this slice (public/assistant.js:9516-9522, between the
+    // settings marker and the talking-to-the-server one), so the bag it builds names the page's two initiative
+    // openers too. Both are declared ABOVE the slice in public/assistant.js, which is why they are handed in here;
+    // queueAct and openQueueWaveSuggest come out of the queue-cards factory the slice itself runs, so they are not
+    // parameters and their stubs are in that factory's return below. Neither opener runs here - the object is built
+    // at slice load, so each has to resolve.
+    "openInitiativeCard",
+    "openInitiativesTab",
     `${region}; return { renderAssistantSettings, renderWatchdog, FIRST_ASSISTANT };`,
   )(
     document,
@@ -610,10 +618,20 @@ function paneFor(records, id = "assistant-1") {
     (hid) => document.getElementById(hid),
     () => ({ nodeType: 1 }),
     () => {},
-    { WMApp: { queueCards: () => ({}) } },
+    // The page's own factory, not a stub: it refuses a bag with a dependency missing and names the one it lost, and
+    // that refusal is only worth anything here if the real one runs. queueAct and openQueueWaveSuggest come out of
+    // the queue-cards factory above it in the slice, so the stub has to return them.
+    {
+      WMApp: {
+        queueCards: () => ({ queueAct: () => {}, openQueueWaveSuggest: () => {} }),
+        taskPipelineWindow: taskPipelineWindowFactory(),
+      },
+    },
     async () => ({}),
     () => {},
     (t) => t,
+    () => {},
+    () => {},
     () => {},
   );
   api.renderAssistantSettings(id, true);
