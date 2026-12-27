@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.182 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.183 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1436 releases from v0.1.0 (2026-10-20) to v3.43.182 (2026-12-27), 4045 commits listed between the tags. The landing's own version bump
+1437 releases from v0.1.0 (2026-10-20) to v3.43.183 (2026-12-27), 4049 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.183 — 2026-12-27 · 4 commits
+
+[`9563868`](https://github.com/JLRoper/agent-worktree-gui/commit/956386800073d5e4ca741fb784173b0d2af7f34b) · [compare v3.43.182...v3.43.183](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.182...v3.43.183)
+
+### Fixed
+
+- fix(test): the handover stall file exits clean, and its e2e runs in any checkout ([`5530044`](https://github.com/JLRoper/agent-worktree-gui/commit/5530044248d77f04fd28d81702dea096449f1df6))
+
+### Docs & tests
+
+- docs(reports): name the fix commit after both rebases onto main ([`225b8a2`](https://github.com/JLRoper/agent-worktree-gui/commit/225b8a2664a7a1b31b96aea7d9d45a7091b49d85))
+- docs: render the changelog - 1436 releases ([`df68bab`](https://github.com/JLRoper/agent-worktree-gui/commit/df68babc8a26255decb33ada462c66f7934dfcb7))
+- docs(reports): the handover stall file-level red, its two causes and the proof ([`4a7098d`](https://github.com/JLRoper/agent-worktree-gui/commit/4a7098de11468f2312ceff39e6dacb09c3be0b22))
 
 ## v3.43.182 — 2026-12-27 · 4 commits
 
