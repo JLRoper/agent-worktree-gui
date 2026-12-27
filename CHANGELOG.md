@@ -4,18 +4,29 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.186 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.187 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1440 releases from v0.1.0 (2026-10-20) to v3.43.186 (2026-12-27), 4060 commits listed between the tags. The landing's own version bump
+1441 releases from v0.1.0 (2026-10-20) to v3.43.187 (2026-12-27), 4064 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.187 — 2026-12-27 · 4 commits
+
+[`27b38dd`](https://github.com/JLRoper/agent-worktree-gui/commit/27b38dde8cdbcf11e5f4844d7fa73a65214e44fa) · [compare v3.43.186...v3.43.187](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.186...v3.43.187)
+
+### Docs & tests
+
+- docs: render the changelog - 1440 releases ([`ec6a142`](https://github.com/JLRoper/agent-worktree-gui/commit/ec6a142ed37aec99d5882b70879446e5bc17252a))
+- test(assistant): pin the watchdog's start clock as the belt for a turn that never spoke ([`4a25884`](https://github.com/JLRoper/agent-worktree-gui/commit/4a25884f345813fdf1885c265c4ec84c1962bde3))
+- docs(reports): the watchdog's start clock is the belt, not the defect in a third reader ([`396b871`](https://github.com/JLRoper/agent-worktree-gui/commit/396b87188258332d7c185b0cfbdd0c1dff7ff8e1))
+- docs(reports): the gate's own answer, 206 files and 1823 tests, on the page that records the decision ([`c447acd`](https://github.com/JLRoper/agent-worktree-gui/commit/c447acdf0e430bd9d934656c5502c86e8ff8b615))
 
 ## v3.43.186 — 2026-12-27 · 2 commits
 
