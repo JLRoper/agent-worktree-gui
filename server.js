@@ -41,6 +41,9 @@ import { createClientLogFile } from "./lib/client-log-file.js";
 import { panelChildren } from "./lib/child-tree.js";
 import { treeFactsWorkers } from "./lib/tree-facts-workers.js";
 import { portHolder, refusalLine } from "./lib/port-guard.js";
+// The handover record (CommonJS, shared with lib/panel-restart.cjs and the supervisor). The boot is its last writer:
+// see the settle in the listen callback below.
+import panelHandover from "./lib/panel-handover.cjs";
 import { worktreeList, prIndex, prFor } from "./lib/project.js";
 import { heldBack, failed as hostFailed, answered as hostAnswered, looksLikeHostTrouble } from "./lib/remote-backoff.js";
 // THE PER-PROJECT AUTH-HOLD BOOK (lib/auth-hold.js, queue row 1270): a refused SSH key holds its project on a
@@ -11790,6 +11793,18 @@ assistant.roundNameIndex.start();
 server.listen(config.port, config.host, () => {
   server.off("error", onListenError);
   log(`agent-worktree-gui on http://${config.host}:${config.port}`);
+  // THE HANDOVER RECORD IS SETTLED BY THE PROCESS THAT CAN STILL SPEAK. A panel restart writes `requested` and then
+  // exits; only the supervisor or the helper ever wrote `bound`, and both can be gone (a host suspend, a killed tree)
+  // before anyone reads the file. Until row restartHandoverStall the record then sat at `requested` for ever: measured
+  // 17:19:46 on 2026-12-27, still `requested` the next afternoon. This boot is the last writer, and it can prove the
+  // one thing a probe cannot: whether the replacement the record names is this process. A stale request is failed
+  // out loud with its age and both pids instead of resting, and a `bound` record is never touched.
+  try {
+    const settled = panelHandover.settleHandover(config.logsDir, { by: "boot", servingPid: process.pid });
+    if (settled.wrote) log(`handover ${settled.record?.id || "(no id)"}: ${settled.state} - ${settled.reason}`);
+  } catch (e) {
+    log(`handover record not settled: ${String((e && e.message) || e)}`);
+  }
   // The bridge's boot spawn (matrix.autoStart, on by default) — fired, never awaited: the panel must come up even
   // when the bridge cannot, and a failure is kept in state().boot for the Gateway tab instead of ending a
   // background promise in silence.
