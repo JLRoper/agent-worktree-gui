@@ -20,7 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { Assistant } from "../lib/assistant.js";
 import { ASSISTANT_DIRECTOR_ID } from "../lib/roles.js";
-import { STALE_RECORD_FLOOR_MS, staleBoundMs, staleLiveRecord } from "../lib/stale-record.js";
+import { STALE_RECORD_FLOOR_MS, recordHasSpoken, silentLiveTurn, staleBoundMs, staleLiveRecord } from "../lib/stale-record.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -200,3 +200,74 @@ test("the stale predicate reads the run's own clock, never the session's lastAct
   assert.equal(staleLiveRecord({ ...corpse, status: "done" }, now), false, "a settled record is not a live record");
   assert.equal(staleLiveRecord({ status: "running" }, now), false, "a record with no clock at all cannot be judged");
 });
+
+// ---- THE BOUND ON A TURN, NOT ON ITS START (row KEY-741984, 2026-12-27) ------------------------------------------
+//
+// The reaper landed for the board stall read `startedAt` as a silence, so a live turn that had not written its first
+// line was a corpse: the cadence driver stopped restarting its clock behind it and called the assistant due twenty
+// minutes in, which opens a second turn behind a running one (test/assistant-director.test.js, "a live turn is the
+// clock"). `silentLiveTurn` is the same bound on the same number, asked only of a record that carries its own
+// silence. Both directions are pinned here: the turn that has not spoken is not reaped, and the run that spoke and
+// stopped - the fifteen hour shape - still is.
+
+test("a turn that has not written its first line is not stale: no silence to judge, so the clock stays held", async (t) => {
+  const { assistant, board, who, thread, ended } = await panel(t);
+  // The shape the store holds between the run starting and its first line: live, its start long past, nothing said.
+  board.push({ id: "live-1", thread, status: "running", startedAt: new Date(Date.now() - 500 * MINUTE).toISOString(), lines: [] });
+  const now = Date.now();
+  assert.equal(recordHasSpoken(board[0]), false, "there is no event and no line on it");
+  assert.equal(silentLiveTurn(board[0], now), false, "and a record with no silence is not called silent");
+  assert.equal(assistant.assistantLive(who, now), true, "the turn in flight is the clock");
+  assert.equal(assistant.staleTurnsOf(who, now).length, 0, "and the stale-record reaper has nothing to stop");
+  assert.equal(ended.length, 0, "so no stop was asked for and no second turn is behind it");
+  // The turn watchdog's own quiet clock (lib/assistant.js:5466-5480) is a DIFFERENT reader: it stops a turn that
+  // produced nothing at all, which is the proper end for a run that never wrote its init line. This row does not
+  // touch it, by the brief's own lane.
+});
+
+test("a run that spoke and then went quiet is still reaped: the fifteen hour shape is not the no-line shape", async (t) => {
+  const { assistant, board, who, thread, ended } = await panel(t);
+  // 02:18:14Z, then fifteen hours forty-four minutes with nothing: the run carried an init line and a last event
+  // at that instant, and both are far older than the bound.
+  const spokeAt = Date.now() - 15 * 60 * MINUTE;
+  board.push({
+    id: "stalled-1",
+    thread,
+    status: "running",
+    startedAt: new Date(spokeAt).toISOString(),
+    lastEventAt: spokeAt,
+    lines: [{ kind: "init", text: "run run_870adbdc · session panel-assistant-2 · turn 12", at: spokeAt }],
+  });
+  const now = Date.now();
+  assert.equal(recordHasSpoken(board[0]), true, "it spoke, and the record dates the silence");
+  assert.equal(silentLiveTurn(board[0], now), true, "so the same bound still calls it a corpse");
+  assert.equal(assistant.assistantLive(who, now), false, "it does not hold the clock");
+  assert.equal(assistant.staleTurnsOf(who, now).length, 1);
+  const out = assistant.supervise();
+  assert.deepEqual(out.stalledTurns, [{ assistantId: who, thread, turnId: "stalled-1" }], "and the watchdog stops it");
+  assert.equal(ended.length, 1);
+  assert.equal(ended[0].by, "watchdog");
+});
+
+test("one init line past the bound is silence, not an exemption: the line the run wrote when it started still dates it", async (t) => {
+  const { assistant, board, who, thread } = await panel(t);
+  // `no line INSIDE the bound` is not the same as `no line`: a run that wrote its init line and nothing else is a
+  // run that started and stopped saying anything, which is exactly what the bound is for.
+  const at = Date.now() - 90 * MINUTE;
+  board.push({ id: "init-only", thread, status: "running", startedAt: new Date(at).toISOString(), lines: [{ kind: "init", text: "run run_x", at }] });
+  assert.equal(recordHasSpoken(board[0]), true);
+  assert.equal(assistant.assistantLive(who, Date.now()), false, "the bound reads the one line it wrote");
+  assert.equal(assistant.staleTurnsOf(who, Date.now()).length, 1);
+});
+
+test("the bound itself is unchanged: a record carrying only a start is still judged by it", () => {
+  // `staleLiveRecord` keeps the answer it shipped with, so a caller holding a clock and no console is not loosened
+  // by this row. The narrowing lives in `silentLiveTurn`, which the assistant's three readers ask.
+  const now = Date.now();
+  const startOnly = { status: "running", startedAt: new Date(now - 10 * DAY).toISOString() };
+  assert.equal(recordHasSpoken(startOnly), false);
+  assert.equal(staleLiveRecord(startOnly, now), true, "the raw bound still calls a ten day silent start stale");
+  assert.equal(silentLiveTurn(startOnly, now), false, "the turn reader does not, because it never spoke");
+  assert.equal(STALE_RECORD_FLOOR_MS, 30 * MINUTE, "and the number is untouched");
+});
+
