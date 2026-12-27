@@ -4,18 +4,33 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.184 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.185 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1438 releases from v0.1.0 (2026-10-20) to v3.43.184 (2026-12-27), 4053 commits listed between the tags. The landing's own version bump
+1439 releases from v0.1.0 (2026-10-20) to v3.43.185 (2026-12-27), 4058 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.185 — 2026-12-27 · 5 commits
+
+[`0ce8772`](https://github.com/JLRoper/agent-worktree-gui/commit/0ce8772fdcf4f73cc32c3f37c11965084d68f1f0) · [compare v3.43.184...v3.43.185](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.184...v3.43.185)
+
+### Fixed
+
+- fix(assistant): judge a turn's silence, not its start, so a live turn is the clock again ([`16b8113`](https://github.com/JLRoper/agent-worktree-gui/commit/16b8113614122e0846e82f5104f97a136e941cba))
+
+### Docs & tests
+
+- docs: render the changelog - 1438 releases ([`b2ff532`](https://github.com/JLRoper/agent-worktree-gui/commit/b2ff532383bace6304d38d8ad3306ddd0c1b7377))
+- test(assistant): pin both directions of the turn's own silence ([`ebc0766`](https://github.com/JLRoper/agent-worktree-gui/commit/ebc0766dbab20ab9c81eaeaabdb2b76f1abfdd5a))
+- docs(reports): the live turn is the clock again, measured on 7e660951 ([`16330be`](https://github.com/JLRoper/agent-worktree-gui/commit/16330be955ae6e0d28959572bb40e309d578652b))
+- docs(reports): the full suite's own answer on this branch, and the first run that was red ([`74ad298`](https://github.com/JLRoper/agent-worktree-gui/commit/74ad2986ba4c26ce28119c2bf2d9dc708fcfc86c))
 
 ## v3.43.184 — 2026-12-27 · 4 commits
 
