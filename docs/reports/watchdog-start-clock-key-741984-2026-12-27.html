@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The watchdog's start clock is the belt - row KEY-741984, 2026-12-27</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0e1116; color: #d7dde5; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 44px 28px 80px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fa; font-weight: 650; }
+  h2 { font-size: 18px; margin: 40px 0 10px; color: #f2f6fa; border-bottom: 1px solid #212833; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #e6edf4; }
+  p, li { color: #c3ccd6; }
+  .meta { color: #7f8b99; font-size: 13px; margin-bottom: 26px; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  code { background: #171d25; border: 1px solid #232c37; border-radius: 4px; padding: 1px 5px; color: #d7e3ef; }
+  pre { background: #141a21; border: 1px solid #232c37; border-left: 3px solid #b4543f; border-radius: 6px; padding: 12px 14px; overflow-x: auto; color: #cfdae6; }
+  pre.ok { border-left-color: #3f8f5e; }
+  pre.flat { border-left-color: #4a6fa5; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #1f262f; vertical-align: top; }
+  th { color: #8fa0b3; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 6px; }
+  .card { flex: 1 1 190px; background: #131920; border: 1px solid #212833; border-radius: 8px; padding: 12px 14px; }
+  .card b { display: block; font-size: 22px; color: #f2f6fa; font-weight: 640; }
+  .card span { color: #8b97a4; font-size: 12.5px; }
+  .good { color: #6fc48c; } .bad { color: #e0836b; } .warn { color: #d3a75f; }
+  .note { background: #131920; border: 1px solid #212833; border-left: 3px solid #4a6fa5; border-radius: 6px; padding: 12px 14px; margin: 16px 0; }
+  .verdict { background: #131a20; border: 1px solid #2a3a31; border-left: 3px solid #3f8f5e; border-radius: 6px; padding: 14px 16px; margin: 18px 0; }
+  .verdict b { color: #9fd8b0; }
+  ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The watchdog's start clock is the belt, not the defect standing in a third reader</h1>
+<div class="meta">Row KEY-741984, decided 2026-12-27 on main <code>ec6a142e</code> (version 3.43.186) in tree
+<code>20261227_1552_KEY-741984_watchdogStartAtClock</code>. Rows 1545 and 1552 narrowed the stale bound to judge a
+turn's SILENCE; this page answers the one reader those rows left: the turn watchdog's own clock in
+<code>lib/assistant.js</code> <code>supervise()</code>. <b>Decision: deliberate belt. No executable line changed.</b>
+Two tests were added and two stale comments corrected; the measured main is <code>ec6a142e</code> and the tests land
+on this branch (<code>a89cc09b</code>).</div>
+
+<div class="cards">
+  <div class="card"><b>0</b><span>executable lines changed in the product</span></div>
+  <div class="card"><b>14 / 0</b><span>test/assistant-stale-record.test.js, after the two new tests</span></div>
+  <div class="card"><b>57 / 0</b><span>the five watchdog and stale-rule files, focused</span></div>
+  <div class="card"><b>13 / 1</b><span>the same file read the other way: the unspoken card goes unstopped</span></div>
+</div>
+
+<h2>1. The question</h2>
+<p>After <code>54baa5e3</code> and <code>2e732a10</code>, three readers judge a live record by whether it has
+SPOKEN: <code>recordHasSpoken()</code> and <code>silentLiveTurn()</code> in <code>lib/stale-record.js</code>, and their
+two callers <code>assistantLive()</code> and <code>staleTurnsOf()</code> in <code>lib/assistant/briefing.js</code>. The
+turn watchdog kept its own clock: it reads the last console line, and when there is none it reads
+<code>startedAt</code>. That fallback is the only place in the panel where a turn that has never spoken is stopped.
+The brief asks whether it is the same defect standing in a third reader, or a deliberate belt.</p>
+
+<h2>2. The code that decides it</h2>
+<p><code>lib/assistant.js:5466</code> and <code>:5483-5487</code>, exactly as it stands on this branch (the comment
+above the clock is new; the code is byte identical to <code>ec6a142e</code>):</p>
+<pre>const limit = Math.max(300_000, num(this.settingsFor(rec.id).quietSeconds, this.settings.quietSeconds) * 1000 * 4);
+...
+const lineAt = typeof lastLine?.at === "number" ? lastLine.at : Date.parse(lastLine?.at || "") || 0;
+const startAt = Date.parse(turn.startedAt || "");
+if (!lineAt &amp;&amp; !Number.isFinite(startAt)) continue;
+const quiet = now - (lineAt || startAt);
+if (!(quiet &gt; limit)) continue;
+past.push({ turn, quiet });</pre>
+<p>Two facts about this code matter to the decision, and both are in the same file as the question: it fires at
+<code>max(5 min, 4 quiet windows)</code>, which the shipped settings make <b>16 minutes</b>
+(<code>quietSeconds: 240</code>, <code>lib/assistant/config.js:205</code>), and its stop is a real
+<code>endRun</code> (<code>lib/assistant.js:5507-5509</code>), which is the panel's own stop.</p>
+
+<h2>3. The case for BUG</h2>
+<p>The strongest version of it, before the facts are checked:</p>
+<ul>
+  <li>One record, one rule. Four readers ask the same question about the same record, and three of them now derive
+  the answer from speech. A reader that derives it differently is how this defect entered twice already: row 1545's
+  reaper and row 1552's cadence were the same mistake in two places. Leaving a third copy is how it comes back.</li>
+  <li>The harm, if the fallback ever decides a live run, is the worst kind: <code>endRun</code> kills an agent that
+  was working. A model's first token on a loaded provider can be minutes away, and a large prompt makes it slower
+  still. A turn that is thinking and has written nothing of its own is exactly the shape the brief names.</li>
+  <li>The fix would be one line and no new concept: <code>if (!recordHasSpoken(turn)) continue;</code>, the same
+  predicate the other readers ask.</li>
+</ul>
+<p>That case fails on one question: what population does the start clock actually decide? Not "what could it
+decide in principle", but which cards exist on a real board with no line, a live status, and an old
+<code>startedAt</code>.</p>
+
+<h2>4. The case for BELT, and the exact case it protects</h2>
+<p>A run that exists always has a line, and the panel writes it, not the model. A card is created
+<code>status: "starting"</code>, <code>lines: []</code>, <code>startedAt: now</code>
+(<code>lib/jobs/job-record.js:83</code>, <code>:85</code>, <code>:100</code>). The moment the gateway answers the
+POST with a run id, <code>armAcceptedRun</code> sets <code>j.status = "running"</code> and pushes the <code>init</code>
+line in the same synchronous step, before it returns (<code>lib/jobs.js:5863</code> and
+<code>:5869</code>):</p>
+<pre>j.status = "running";
+...
+this.push(j, { kind: "init", text: `run ${j.runId} · ${sessionWord} ${sessionId} · turn ${j.turn} · cwd ${cwd}` });</pre>
+<p>So the two clocks agree from the instant a run exists: the init line lands within a tick of the start. The
+"accepted, thinking, no line yet" card is one tick wide and is not a population. What the start clock decides is the
+card whose run was <b>never accepted</b>:</p>
+<table>
+  <tr><th>Shape on the board</th><th>Has a line?</th><th>Which clock decides it</th><th>What ends it</th></tr>
+  <tr><td><code>starting</code>, no run id, POST never landed</td><td>no, ever</td>
+      <td>the start clock, here</td>
+      <td>nothing else (see below)</td></tr>
+  <tr><td><code>running</code> with a run id</td><td>yes, the init line at accept (and every line after)</td>
+      <td>the line clock, in this same loop</td><td>this loop, by its line</td></tr>
+  <tr><td><code>unknown</code> (restored from disk or the ledger)</td><td>no</td><td>neither: <code>isLive()</code> is false, the loop skips it</td>
+      <td>boot reconcile (<code>lib/jobs/restore.js:67-84</code>)</td></tr>
+</table>
+<p>Nothing else can end the first row, and this is the fact the decision turns on:</p>
+<ul>
+  <li>The narrowed bound refuses it by construction: <code>silentLiveTurn</code> answers false for a record that never
+  spoke (<code>lib/stale-record.js:121-124</code>), so <code>staleTurnsOf()</code> does not list it
+  (<code>lib/assistant/briefing.js:213</code>) and the reaper never sees it.</li>
+  <li><code>assistantLive()</code> answers <b>true</b> for it for ever (<code>lib/assistant/briefing.js:190</code>), so
+  the card holds its thread, holds the cadence clock, and refuses the next turn at the door.</li>
+  <li>The panel's wall clock cap never armed: <code>j.timer = setTimeout(...)</code> exists in exactly one place,
+  inside <code>armAcceptedRun</code> (<code>lib/jobs.js:5879</code>), which this card never reached.</li>
+  <li>A POST cannot legitimately still be in flight at sixteen minutes: it is aborted at 20 s
+  (<code>lib/jobs/post-run.js:135</code>) and every failure path pushes a line. So a no-line card that old is a post
+  that never ran or a promise chain that died, not a slow submission.</li>
+</ul>
+<p>And the stop itself is not a kill for this card, which is what makes the belt safe: <code>endRun</code> treats
+<code>starting</code> as a hold with no run to stop, cancels the post, tolerates the gateway's 404, and settles the
+card <code>cancelled</code> (<code>lib/jobs.js:8382-8384</code>, <code>:8387</code>, <code>:8397</code>). There is no
+agent process behind it to kill.</p>
+<pre class="flat">// A HELD TURN has no run to stop: the 429 hold loop re-sends until `cancelRequested` is read (lib/jobs/post-run.js),
+// so a stop that only settled the card would be followed by another attempt.
+if (j.status === "waiting" || j.status === "starting") j.cancelRequested = true;</pre>
+<div class="verdict">
+  <b>The case it protects, named:</b> a card whose run was never accepted - written <code>starting</code>, no init
+  line, no run id - which after row 1552 keeps <code>assistantLive()</code> true, is refused by
+  <code>staleTurnsOf()</code>, has no wall-clock cap, and therefore has exactly one reader left that can settle it.
+  Narrowing the watchdog to <code>silentLiveTurn</code> would not fix a third reader; it would make the turn the brief
+  forbids unstoppable, with its thread and its door held for ever.
+</div>
+
+<h2>5. The test that tells the two readings apart</h2>
+<p>One test decides it, and it is now in the file:
+<code>test/assistant-stale-record.test.js:292</code>, "the watchdog's start clock stops a card whose run never spoke,
+because no other reader can". It builds the card the store holds between the record and its accepted run
+(<code>status: "starting"</code>, forty minutes old, <code>lines: []</code>), asserts the three readings that must
+agree (<code>recordHasSpoken</code> false, <code>silentLiveTurn</code> false, <code>assistantLive</code> true,
+<code>staleTurnsOf</code> empty), and then asks the watchdog. Its companion at <code>:307</code>, "an old start never
+stops a card that is speaking", is the other half: ninety minutes old, a line thirty seconds old, nothing stopped.
+What each reading answers:</p>
+<table>
+  <tr><th>Reading</th><th>Unspoken card at 40 min</th><th>Speaking card at 90 min</th><th>Thread and door after the stop</th></tr>
+  <tr><td>start clock (shipped)</td><td class="good">stopped, <code>stalledTurns</code> names it</td><td class="good">not stopped</td><td class="good">released</td></tr>
+  <tr><td>silent rule (the proposed fix)</td><td class="bad">never stopped, <code>stalledTurns: []</code></td><td class="good">not stopped</td><td class="bad">held for ever</td></tr>
+</table>
+<p>The red is not a claim. It is the fix applied to this tree for one run, the file's own answer, and then
+reverted (<code>git checkout -- lib/assistant.js</code>, clean tree confirmed):</p>
+<pre class="bad">+ if (!lineAt) continue;   // the narrowed rule: a turn that has not spoken is not judged here
+- const quiet = now - (lineAt || startAt);
++ const quiet = now - lineAt;
+
+ℹ tests 14
+ℹ pass 13
+ℹ fail 1
+✖ the watchdog's start clock stops a card whose run never spoke, because no other reader can
+  AssertionError [ERR_ASSERTION]: the start clock is the only stop left, and it fires
+  + actual - expected
+    actual: [],
+    expected: [ { assistantId: 'assistant-2', thread: 'panel-assistant-2', turnId: 'unspoken-1' } ],</pre>
+<p>Every other test in the file stayed green under that patch, including the fifteen hour stall and both directions
+row 1552 shipped. That is the answer to "would narrowing it break anything": nothing in the stale-record contract
+objects, and the card that holds the thread is simply never stopped.</p>
+
+<h2>6. What is now pinned, and what was written down</h2>
+<table>
+  <tr><th>Change</th><th>Kind</th><th>What it answers</th></tr>
+  <tr><td><code>test/assistant-stale-record.test.js:292</code></td><td>test</td>
+      <td>the unspoken card is still stopped, by the start clock, because no other reader can stop it</td></tr>
+  <tr><td><code>test/assistant-stale-record.test.js:307</code></td><td>test</td>
+      <td>an old start never stops a card that is speaking: the line is read first, which is row 1552's half of the rule</td></tr>
+  <tr><td><code>lib/assistant.js:5476-5482</code></td><td>comment</td>
+      <td>names the belt at the code a later sweep would narrow, and the test that fails when it does</td></tr>
+  <tr><td><code>lib/stale-record.js:117-122</code></td><td>comment</td>
+      <td>the docblock claimed the watchdog was one of the readers of <code>silentLiveTurn</code>; it never was, and now says so and why</td></tr>
+</table>
+<p>No executable line changed: <code>git diff -U0</code> over the two product files yields comment lines only. The
+number, the floor, the four windows, the cap, the loop and the stop are untouched.</p>
+
+<h2>7. Counts and gates</h2>
+<table>
+  <tr><th>Run</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/assistant-stale-record.test.js</code>, before the new tests</td><td>12 pass, 0 fail</td></tr>
+  <tr><td><code>node --test test/assistant-stale-record.test.js</code>, after</td><td class="good">14 pass, 0 fail</td></tr>
+  <tr><td><code>node --test</code> the five watchdog and stale-rule files
+      (<code>assistant-stale-record</code>, <code>assistant-sentry-question</code>, <code>assistant-wake-ladder</code>,
+      <code>assistant-director</code>, <code>stuck-turn-reaper</code>)</td>
+      <td class="good">57 pass, 0 fail, 0 cancelled</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="good">178 checks, 0 failed</td></tr>
+  <tr><td><code>npm run test:changed</code></td><td>SEE_GATE</td></tr>
+</table>
+<p>Not run: <code>npm run test:full</code>. This row changes no product behaviour, and the project's gate reserves
+the full suite for a turnover landing.</p>
+
+<h2>8. What was not touched, and one shape found outside this lane</h2>
+<ul>
+  <li>The bound, its thirty minute floor, its four windows, <code>staleLiveRecord</code>, and its answer for a record
+  that carries only a start: all as row 1545 shipped.</li>
+  <li><code>silentLiveTurn</code> and the two briefing readers: as row 1552 shipped.</li>
+  <li>The watchdog's limit, its stop path, its resume wording and the restart handover.</li>
+  <li>Not this lane, but named so nobody reads it as covered: a live card parked on an unserved gateway profile takes
+  a hold and one <code>dim</code> line (<code>lib/jobs.js:7674-7690</code>), so from that line on the LINE clock judges
+  it, not the start clock. Whether a profile park should be exempt the way a question is
+  (<code>awaitsPerson</code>) is a different reader and a different row.</li>
+</ul>
+
+</main>
+</body>
+</html>
