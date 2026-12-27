@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A panel restart ends the stream and keeps the run - card 342dbfdf, run e92c78b5, row 1545</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta {
+    margin: 18px 0 8px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  td.n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  code { font-size: 12.8px; background: #10141a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #cfe3f7; }
+  pre {
+    background: #0c1015; border: 1px solid var(--line); border-radius: 8px;
+    padding: 13px 15px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #cfd8e3;
+  }
+  pre .c { color: var(--faint); }
+  .file { color: var(--faint); font-size: 12.4px; font-family: ui-monospace, Consolas, monospace; }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 7px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .tag.bad { color: var(--bad); border-color: #4a2622; background: #1e1311; }
+  .tag.warn { color: var(--warn); border-color: #4a3a20; background: #1e1811; }
+  .tag.good { color: var(--good); border-color: #24452b; background: #111a13; }
+  .callout { margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #1a1410; border: 1px solid #3d2f1d; color: #e8d6b6; font-size: 13.6px; }
+  .callout b { color: var(--warn); }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; font-size: 13.4px; }
+  .card h4 { margin: 0 0 6px; font-size: 13px; color: var(--acc); font-weight: 600; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } main { padding: 26px 16px 70px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A panel restart ends the stream and keeps the run</h1>
+<p class="lede">Why card <code>342dbfdf</code> (run <code>run_e92c78b5304c4f8fa3b44ed4f8a2655b</code>, queue row <code>#1545</code>) was cancelled one command from done, why the row went on reading <code>running</code> in a clean tree, and what the smallest fix is.</p>
+
+<div class="meta">
+  <div><b>Panel measured:</b> 3.43.176 at commit <code>3e89a3d2</code> in this worktree (<code>wtgui/panelRestartStreamLoss-e6cfae</code>)</div>
+  <div><b>Event measured:</b> 2026-12-27, 12:16 to 13:44 local (EST, UTC-5). All times below are UTC so they match the gateway's own records, with local time in brackets where the card prints it.</div>
+  <div><b>State read:</b> <code>~/.wag/state</code> (jobs, queue, run ledger), <code>%LOCALAPPDATA%\hermes\state.db</code> (admissions), <code>%LOCALAPPDATA%\hermes\logs</code> (gateway), <code>~\.wag\logs</code> (panel journal)</div>
+  <div><b>Status:</b> research only. No code changed in this tree. The fix is proposed in section 8, not applied.</div>
+</div>
+
+<h2>1. The answer</h2>
+<div class="answer">
+<ol>
+  <li><b>The panel forgets the stream and re-asks by run id.</b> A restart loses the SSE connection but not the run id. <code>load()</code> brings every live card back as the third state <code>unknown</code> with <code>awaitingGateway</code> set (<span class="file">lib/jobs/restore.js:67-81</span>), and the boot reconcile asks the runs API about that id once (<span class="file">lib/jobs.js:7256-7310</span>). Alive: it re-attaches and resumes from its persisted event cursor. Terminal: it adopts the ending. 404: it writes the run off. No answer: it stays <code>unknown</code> and asks again.</li>
+  <li><b>The gateway keeps running the run, with no client and no bound this run reached.</b> It outlived the panel by 69 minutes, in a gateway process started 2026-12-25T19:01:46Z. Nothing ended it until the gateway process itself was killed hard at 18:37:04Z, after which the durable admission row read <code>terminal / interrupted</code>, which the runs API projects to the panel as <code>cancelled</code>. The only bound the gateway applied on its own was to the <i>event transport</i> (freed about five minutes after the last subscriber), not to the run (<span class="file">lib/jobs.js:6029</span>).</li>
+  <li><b>The row stayed <code>running</code> because the queue's settle has no word for <code>cancelled</code>.</b> A run starting sets the row <code>running</code> (<span class="file">lib/assistant/queue.js:1443</span>). The settle puts a row back only for <code>failed, error, exited, interrupted, stopped</code> (<span class="file">lib/assistant/queue-read.js:789</span>), and the terminal word for a run a gateway shutdown killed is <code>cancelled</code> (<span class="file">lib/jobs.js:515</span>, <span class="file">lib/completion.js:133-135</span>). <code>cancelled</code> therefore falls through the settle untouched (<span class="file">lib/assistant/queue-read.js:1276-1282</span>). Proven by running the real function: section 5. The panel was not silent: a watch fired on the thread 38 seconds after the card settled (section 5.3). The row is a different reader, and it was never written.</li>
+  <li><b>The charter's "a panel bounce re-attaches runs" rests on one branch.</b> It is true exactly while the gateway still holds the run at the instant the boot asks (<span class="file">lib/jobs.js:7298</span>, <span class="file">lib/jobs.js:7386-7437</span>). The case where it does not hold the run is <code>adoptRun</code> (<span class="file">lib/jobs.js:7518-7564</span>), which settles the card and writes nothing to the queue row. So the claim is a statement about one of two endings, stated as if it covered both.</li>
+</ol>
+</div>
+
+<h2>2. The event, measured</h2>
+
+<p>The measured line is on card <code>342dbfdf</code>, whose status is <code>cancelled</code>:</p>
+<pre>run cancelled in the gateway &middot; this panel lost the stream at a restart and last saw it at 12:28:27 PM</pre>
+
+<p>That string is <code>adoptRun</code>'s default sentence, emitted only by the boot/backstop reconcile when the gateway <i>answers</i> about the run and the answer is terminal (<span class="file">lib/jobs.js:7277-7281</span> then <span class="file">lib/jobs.js:7537-7540</span>). Every other route to this card carries a different <code>why</code> string.</p>
+
+<div class="callout">
+<b>One correction, kept because it matters for reading the record.</b> The brief names <code>run_7521720af6eb4d7ea85c47a3f79abb9b</code>. That id is the run that <i>succeeded</i>: card <code>d00e23a8</code>, thread <code>wtgui-land-only-your-predecessor-g-54f155</code>, 18:39:43.985Z to 18:44:01.156Z, whose own result line reads <code>run completed</code> and whose last message is "PR #1623 is MERGED and main carries the tree". The run that lost its stream and printed the measured line is <code>run_e92c78b5304c4f8fa3b44ed4f8a2655b</code>, card <code>342dbfdf</code>, thread <code>wtgui-finish-and-land-the-fix-is-a-b9c05e</code>. Both ids are kept here unchanged; both belong to the same row and the same pull request.
+</div>
+
+<table>
+<thead><tr><th>UTC</th><th>What happened</th><th>Where it is written</th></tr></thead>
+<tbody>
+<tr><td class="n">17:16:07.821</td><td>Card 342dbfdf posts its run to row #1545's fourth attempt; the row goes <code>running</code></td><td>jobs store; <code>queue.json</code> <code>runAttempts[3]</code></td></tr>
+<tr><td class="n">17:20:51</td><td>Last commit the run made: <code>f0cda57b</code> "docs(reports): the fix and its proof on the board stall page" (12:20:51 PM local)</td><td><code>git show -s f0cda57b</code></td></tr>
+<tr><td class="n">17:28:27.800</td><td>Last line the panel ever saw from the run: a <code>process_manage wait</code> result. This stamp becomes the card's <code>endedAt</code> and the "last saw it at 12:28:27 PM" in the sentence</td><td>card lines; <code>lastSeenIso()</code></td></tr>
+<tr><td class="n">17:28:35.883</td><td>Last panel scan. The next boot's own log reads its tree cache stamped with this instant, which is how we know no panel ran after it until 18:34</td><td><code>server.out.log</code> line 5 of the 18:34 boot</td></tr>
+<tr><td class="n">17:28:36 to 18:34:06</td><td><b>No panel.</b> No shutdown line was written (the journal's last entry is 17:28:00), so the process died hard. The watchdog records "panel not listening on :7331 - starting it" at 13:34:06 local and "listening now: True" six seconds later</td><td><code>~/.wag/logs/panel-watchdog.log</code></td></tr>
+<tr><td class="n">18:34:08</td><td>The panel that is alive now boots: "restored 80 job(s)". Card 342dbfdf comes back <code>unknown</code> with <code>awaitingGateway</code></td><td><code>server.out.log</code></td></tr>
+<tr><td class="n">18:37:04</td><td>Gateway pid 26216 starts. The gateway that held the run, pid 54608, is gone, and the next boot records it as an <b>unclean exit</b> at 18:37:29: no exit path ran</td><td><code>gateway-exit-diag.log</code></td></tr>
+<tr><td class="n">18:37:43</td><td>The panel's first probe of the gateway times out after 4000 ms and is retried once</td><td><code>server.out.log</code></td></tr>
+<tr><td class="n">18:37:45-46</td><td>Reconcile answers: the run is <code>cancelled</code>. The ledger releases the tree hold, and the card prints the measured line</td><td><code>server.out.log</code>; card</td></tr>
+<tr><td class="n">18:38:24</td><td>A <code>watch</code> fires on the thread: "wtgui-finish-and-land-the-fix-is-a-b9c05e ended interrupted - the run was cancelled". The panel does say it out loud, to one reader</td><td><code>assistant.json</code> journal</td></tr>
+<tr><td class="n">18:39:33</td><td>Assistant #3 re-queues the row by hand: "#1545 requeued (was stale: run ... ended cancelled 17:28 on thread ...)". The queue's own settle never did</td><td><code>assistant.json</code> journal</td></tr>
+<tr><td class="n">18:39:45</td><td>Row #1545 starts its fifth attempt on a new thread (run <code>run_7521...</code>), with a brief that tells the new worker what happened to its predecessor</td><td><code>queue.json</code> <code>runAttempts[4]</code></td></tr>
+<tr><td class="n">18:42:40</td><td>PR #1623 merges. The row closes at 18:44:37</td><td>card <code>d00e23a8</code>; row</td></tr>
+</tbody>
+</table>
+
+<p>The cost is exact: the tree was <b>clean, 0 untracked, 3 commits</b>, the last made seven minutes before the panel died. The run was 69 minutes unsupervised and then 2 minutes and 15 seconds from a fresh attempt to a merged PR. Nothing in that gap was work the worker needed to redo; what it cost was the whole landing run.</p>
+
+<h2>3. Question 1: what the panel does with a run's stream when it restarts</h2>
+
+<h3>3.1 It forgets the connection and keeps the id</h3>
+<p>The stream is an in-process <code>fetch</code> loop holding an <code>AbortController</code> (<span class="file">lib/jobs.js:5955-5962</span>). A restart takes both. What survives is the run id on the card, and <code>load()</code> refuses to guess what it means:</p>
+<ul>
+  <li>A card that was <b>live with a run id</b> comes back <code>unknown</code>, <code>awaitingGateway: true</code>, <code>endedAt: null</code>, and its old <code>liveness</code> reading is dropped, because that reading was about a run id the previous process was watching (<span class="file">lib/jobs/restore.js:67-81</span>).</li>
+  <li>A card that was <b>live with no run id</b> (a POST that never became a run, or a 429 hold) keeps the immediate write-off (<span class="file">lib/jobs/restore.js:82-96</span>), because there is nothing to ask about.</li>
+</ul>
+
+<h3>3.2 It asks the run's own endpoint, once, and takes four answers</h3>
+<p><code>decideRestoredRun</code> (<span class="file">lib/jobs.js:7268-7310</span>) makes one <code>GET /v1/runs/{id}</code> and branches four ways:</p>
+<table>
+<thead><tr><th>Answer</th><th>What the panel does</th><th>What the row learns</th></tr></thead>
+<tbody>
+<tr><td>200, a live status</td><td><code>reattachRestored()</code>: card back to <code>running</code>, poller re-armed, stream re-subscribed (<span class="file">lib/jobs.js:7386-7437</span>)</td><td>nothing, correctly: the run is still carrying the row</td></tr>
+<tr><td>200, a terminal status</td><td><code>adoptRun()</code>: card settled on the run's own word, one result line, the tree hold released (<span class="file">lib/jobs.js:7518-7564</span>)</td><td><b>nothing</b>. This is the defect.</td></tr>
+<tr><td>200, <code>unknown</code></td><td><code>markInterruptedByRestart()</code> with the reason recorded (<span class="file">lib/jobs.js:7287-7293</span>)</td><td>nothing</td></tr>
+<tr><td>404</td><td><code>markRunGone()</code>: interrupted, "the gateway has no record of run X any more" (<span class="file">lib/jobs.js:7447-7513</span>)</td><td>nothing</td></tr>
+<tr><td>no answer</td><td>stays <code>unknown</code>, retryable, holds no tree; the sweep asks again (<span class="file">lib/jobs.js:7308-7309</span>, <span class="file">lib/jobs.js:8137-8140</span>)</td><td>nothing, and the row keeps reading <code>running</code></td></tr>
+</tbody>
+</table>
+
+<h3>3.3 The re-attach is a real resume, when the cursor survived</h3>
+<p><code>streamOnce</code> sends <code>Last-Event-ID</code> when the card holds an event sequence (<span class="file">lib/jobs.js:6061-6063</span>), and <code>lastSeq</code> is persisted with the card (<span class="file">lib/jobs/persist.js:402</span>). When the cursor did not survive, <code>follow()</code> does not append a second copy: it resets the console's stream lines and lets the gateway replay from the first event, telling the page what it did (<span class="file">lib/jobs.js:5981-5989</span>). So the panel is not limited to forgetting: it re-attaches <i>by id</i> and can replay exactly what it missed. That machinery is not the gap.</p>
+
+<h2>4. Question 2: what the gateway does with the run meanwhile</h2>
+
+<h3>4.1 It keeps executing it, for as long as the gateway process lives</h3>
+<p>Measured, not inferred:</p>
+<ul>
+  <li>The card was posted to gateway pid <b>54608</b>, whose start is stamped on the card as <code>179822529475</code>, i.e. <b>2026-12-25T19:01:34Z</b> (<code>gateway-starts.log</code> records the process at 19:01:46Z).</li>
+  <li>That same pid was still the gateway 69 minutes after the panel died. There is no restart of it in between, and the run's durable admission row reads <code>status: terminal, outcome: interrupted, owner_epoch: 106</code> in <code>session_admissions</code>, which is the shape a <i>shutdown</i> leaves, not a completion or an expiry.</li>
+  <li>What ended it was the process: pid 26216 starts at <b>18:37:04Z</b>, and its own record of the predecessor is <code>gateway.previous_unclean_exit ... prior_pid 54608</code> at 18:37:29Z with no <code>gateway.exit_clean</code> for 54608. The gateway was killed, not drained.</li>
+</ul>
+
+<h3>4.2 The one bound the gateway does apply is to the transport, not the run</h3>
+<p>The panel's own note on the events route says the gateway frees a run's <i>transport</i> about five minutes after the last subscriber goes, while the run keeps going; the card then drops to status polling (<span class="file">lib/jobs.js:6028-6046</span>). That is why a panel that comes back can still find a live run with no stream to resume. It is also why "the panel will pick it up" is true for a run that is still <i>going</i> and false for one the gateway has since ended.</p>
+
+<h3>4.3 The word the panel is handed for a gateway kill is <code>cancelled</code></h3>
+<p><code>outcomeFrom</code> maps the gateway's own verdict: <code>interrupted</code> or <code>cancelled</code> becomes "the run's terminal status" (<span class="file">lib/completion.js:131-135</span>), and the card's status word is <code>TERMINAL_STATUS.cancelled = "cancelled"</code> (<span class="file">lib/jobs.js:515</span>). The card's own record of this ending is therefore:</p>
+<pre>status:   cancelled
+runId:    run_e92c78b5304c4f8fa3b44ed4f8a2655b
+endedAt:  2026-12-27T17:28:27.800Z      <span class="c">(the last line it saw, not the moment it died)</span>
+error:    ""
+outcome:  { word: "interrupted", source: "the run's terminal status", reason: "the run was cancelled" }
+final:    "this run published no final message"</pre>
+<p>Two things follow. The card is honest and complete: it says the run ended in the gateway, that the panel lost the stream, and when it last saw it work. It even records that no final message was published. What it does <i>not</i> do is tell anybody else.</p>
+
+<h2>5. Question 3: why the row was left reading <code>running</code> with a clean tree</h2>
+
+<h3>5.1 The two lines that decide it</h3>
+<pre><span class="c">lib/assistant/queue-read.js:789</span>
+const FAILED_STATUS = new Set(["failed", "error", "exited", "interrupted", "stopped"]);
+
+<span class="c">lib/assistant/queue-read.js:1276-1282</span>
+    if (FAILED_STATUS.has(status)) {
+      ...
+      return { ...t, state: "queued", ... attempts: t.attempts + 1, reason: clip(why, TASK_REASON_MAX) };
+    }
+    return t;      <span class="c">// anything the settle does not recognise: the row is left exactly as it reads</span></pre>
+
+<p><code>cancelled</code> is not in that set. The card's status is <code>cancelled</code> (<span class="file">lib/jobs.js:515</span>). The settle reads the named run's status (<span class="file">lib/assistant/queue-read.js:1173-1182</span>), finds it neither <code>done</code> nor failed, and returns the row unchanged, on every sweep. The row keeps the <code>running</code> that <span class="file">lib/assistant/queue.js:1443</span> wrote when the run started, with no reason, in a tree that was clean and three commits ahead.</p>
+
+<h3>5.2 Proven with the real function, not read off the source</h3>
+<p>A throwaway probe (not committed; scratch dir only) imports <code>settleTasks</code> from this worktree and feeds it row #1545's real shape with the same card at four different statuses:</p>
+<pre>$ node settle_probe.mjs
+failed       -&gt; queued  | attempts 5 | reason: "the run ended failed with no final message" | changed 1
+interrupted  -&gt; queued  | attempts 5 | reason: "the run ended interrupted with no final message" | changed 1
+cancelled    -&gt; running | attempts 4 | reason: ""                                        | changed 0
+done         -&gt; running | attempts 4 | reason: ""                                        | changed 0</pre>
+<p><code>interrupted</code> and <code>failed</code> both put the row back with <code>attempts + 1</code> and a reason. <code>cancelled</code> behaves exactly like <code>done</code>, but <code>done</code> is handled by its own branch above (<span class="file">lib/assistant/queue-read.js:1183</span>) where the PR decides the close. <code>cancelled</code> has no branch at all.</p>
+
+<h3>5.3 What actually fixed the row: a watch, one assistant turn, and a hand-written brief</h3>
+<p>The row's own record shows the recovery was not the queue's settle. Three journal lines, in order:</p>
+<pre>18:38:24.794Z  watch  wtgui-finish-and-land-the-fix-is-a-b9c05e ended interrupted - the run was cancelled
+18:39:33.997Z  queue  Assistant #3: #1545 requeued (was stale: run run_e92c78b5... ended cancelled 17:28
+                      on thread wtgui-finish-and-land-the-fix-is-a-b9c05e) - by assistant-3
+18:39:45.353Z  watch  spawned: LAND ONLY. YOUR PREDECESSOR GOT ALL THE WAY TO THE PR AND WAS CANCELLED
+                      BECAUSE THE PANEL...</pre>
+
+<p>So the panel was not silent. It fired a watch on the thread 38 seconds after the card settled, and the sentence it fired is exactly the right one. What it did not do is write the queue row, so the deterministic path that asks "is this row still going?" kept reading <code>running</code>. The row was put back by an assistant's own turn at 18:39:33, whose journal entry uses the word <b>stale</b>: that assistant had read the board, seen a running row whose run was cancelled, and re-queued it by hand. The next worker was then told by a hand-written brief ("YOUR PREDECESSOR GOT ALL THE WAY TO THE PR AND WAS CANCELLED BECAUSE THE PANEL..."), which is a good brief and is also a model turn that has to happen at all.</p>
+
+<p>That is the real shape of the loss: one reader was told (the watch) and the reader that decides whether the work resumes was not (the row). Every recovery then costs a person-facing turn, and depends on one being awake.</p>
+
+<h2>6. Question 4: what the charter's claim rests on</h2>
+
+<p>The live charter (<code>~/.wag/state/assistant-charter.md:48</code>) says, in the fleet-pitfalls list:</p>
+<pre>A panel bounce re-attaches runs, and a run the gateway already killed can come back marked
+running. Check a re-attached job's `lastActiveAt` before trusting it; a stale record is not
+liveness, and a tree it holds is ...</pre>
+
+<p>What it rests on is one branch of one function, and it is a true statement about that branch:</p>
+<ul>
+  <li><span class="file">lib/jobs.js:7277-7298</span>: if the gateway <i>still holds the run</i>, the card is re-attached and the run settles through the ordinary path. The re-attach line says so (<span class="file">lib/jobs.js:7419</span>), and the poller is re-armed so a second drop cannot leave the card running for good (<span class="file">lib/jobs.js:7431-7433</span>).</li>
+  <li>The charter's own warning is about the <i>opposite</i> failure: a card that <i>looks</i> running though the run is dead. It does not cover the case that actually happened, which is a card that settles correctly and a row that never hears about it.</li>
+</ul>
+
+<p>So the contradiction in the brief is real but narrower than it looks. The bounce did re-attach: that is why the run kept going for 69 minutes after the panel died, and why the card can name the last moment it saw it working. The bounce cannot re-attach a run <i>the gateway no longer has</i>, and the panel has a word and a sentence for that ending (<code>interrupted</code>, "the gateway has no record of run X any more", or <code>adopted</code> on a terminal status). What it has no path for is telling the queue, and the charter says nothing about the row. The claim is about the stream. The row is the part nobody wrote down.</p>
+
+<h2>7. The shape, tested rather than assumed</h2>
+
+<p>The brief asks which shape holds: a reconnect that re-attaches by id and carries on, or a run the panel cannot re-attach that must be ended out loud. The measurement says <b>both are needed, and the second one reaches every reader except the row</b>. Here is every way a restored card can end, and what each reader learns today:</p>
+
+<table>
+<thead><tr><th>Ending</th><th>Card</th><th>Console line</th><th>Watch</th><th>Row today</th></tr></thead>
+<tbody>
+<tr><td>Gateway still holds it</td><td><code>running</code>, re-attached</td><td>the panel restarted while this was running, so this card is re-attached</td><td>none needed</td><td>stays <code>running</code></td></tr>
+<tr><td>Gateway answers terminal</td><td><code>cancelled</code> / <code>done</code> / <code>failed</code></td><td>run &lt;status&gt; in the gateway, this panel lost the stream at a restart</td><td><span class="tag good">fires</span> "ended interrupted - the run was cancelled"</td><td><code>done</code> closes by PR; <code>failed</code> requeues; <b><code>cancelled</code> is left <code>running</code></b></td></tr>
+<tr><td>Gateway answers <code>unknown</code></td><td><code>interrupted</code></td><td>the gateway answered unknown for run X</td><td>fires</td><td><code>interrupted</code> requeues</td></tr>
+<tr><td>404</td><td><code>interrupted</code>, <code>runGone</code></td><td>the gateway has no record of run X any more</td><td>fires</td><td><code>interrupted</code> requeues</td></tr>
+<tr><td>No answer</td><td><code>unknown</code>, retryable</td><td>the panel asked and got no verdict</td><td>none yet</td><td>left <code>running</code> until an answer arrives</td></tr>
+</tbody>
+</table>
+
+<p>The hole is one cell wide, in the last column, and it is the cell this event landed in. The panel says the ending out loud to the reader and to the assistant's watch; it does not say it to the queue row, which is the ONE reader that decides whether the work starts again without a person. It is wide because <code>cancelled</code> is the word a <i>gateway shutdown</i> hands back, and a gateway shutdown is what a hard kill of the gateway process produces. It is also the word the reader's own stop produces (<span class="file">lib/jobs.js:8387</span>), which is the one reason not to add it blindly: a row the reader stopped on purpose must not be re-queued behind their back.</p>
+
+<h2>8. The smallest fix, proposed and not applied</h2>
+
+<p>Two edits, both in the modules that already own the behaviour, and one test. No new state, no new field, no new route.</p>
+
+<h3>8.1 Give the settle the word it is missing, and the discriminator it needs</h3>
+<p>In <span class="file">lib/assistant/queue-read.js</span>, next to the <code>FAILED_STATUS</code> branch at <code>:1276</code>, add one branch for <code>cancelled</code> that re-queues the row <b>unless the card's own record says the reader stopped it</b>. That record is <code>stopped</code>, which only the stop route writes (<span class="file">lib/jobs.js:8391-8397</span>) and which the summary already carries (<span class="file">lib/jobs.js:2278</span>), so the settle can read it through <code>jobs</code> with no new field and no new read. The reason it writes is the "ended out loud" half:</p>
+<pre><span class="c">the run ended cancelled by a restart of the gateway while this panel had lost its stream;
+it last worked at &lt;endedAt&gt; in &lt;tree&gt;, and the gateway has published no final message from it</span></pre>
+<p>That sentence is what the next turn reads, and it carries the three facts the brief asks for: the reason (<code>cancelled</code> because the gateway restarted, not because the work failed), the worker's last state (its last seen instant and its tree), and the fact that no final message exists. Re-queueing with <code>attempts + 1</code> is the same shape <code>failed</code> and <code>interrupted</code> already take, so nothing new is invented.</p>
+
+<p><b>The discriminator was tested and the obvious candidate failed.</b> <code>outcome.source</code> reads "the panel's own stop" for a panel-caused ending and "the run's terminal status" for one the gateway reported (<span class="file">lib/completion.js:126-136</span>), which looks like exactly the split needed. The live store says otherwise: all three cancelled cards carry <code>stopped: null</code>, one carries <code>termination.by: "cap"</code> with source "the panel's own stop", and the reader's own stop sets <code>stopped</code> but never calls <code>terminate()</code>, so its outcome reads "the run was cancelled" like a gateway kill. Two of the three cards are therefore indistinguishable by outcome alone:</p>
+<pre>342dbfdf  stopped null  termination null   source "the run's terminal status"  <span class="c">(gateway kill, this report)</span>
+1f5bf365  stopped null  termination cap    source "the panel's own stop"       <span class="c">(wall-clock cap)</span>
+9b433648  stopped null  termination null   source "the run's terminal status"  <span class="c">(gateway ended it)</span></pre>
+
+<h3>8.2 Make the record say who ended it, in two one-liners</h3>
+<p>Both are the same omission in two places: a path that ends a run writes the status word and not the ender.</p>
+<ul>
+  <li><code>adoptRun</code> settles a card from the gateway's own verdict and never calls <code>terminate()</code> (<span class="file">lib/jobs.js:7518-7564</span>), while <code>markRunGone</code> does (<span class="file">lib/jobs.js:7485</span>) and so does the streamed-interruption path (<span class="file">lib/jobs.js:6626</span>). Adding <code>this.terminate(j, "gateway", { detail })</code> before <code>finalise</code> gives an adopted ending the same record as every other gateway ending, and its reason becomes "the gateway ended it: ..." instead of the generic "the run was cancelled".</li>
+  <li>The reader's stop sets <code>j.stopped</code> but not the termination (<span class="file">lib/jobs.js:8387-8397</span>), so a turn the reader stopped today reads as if the gateway cancelled it. <code>terminate(j, "reader")</code> already has its wording (<span class="file">lib/completion.js:83</span>, "stopped from the panel"). One call makes the card honest and gives 8.1 a second, agreeing discriminator rather than a single load-bearing field.</li>
+</ul>
+
+<h3>8.3 The test that would gate it</h3>
+<p>One case in the queue's settle tests, two halves: a row reading <code>running</code> whose named run's card reads <code>cancelled</code> with <code>stopped: null</code> goes to <code>queued</code> with <code>attempts + 1</code> and a reason that names the cancellation, the last-seen instant and the tree; and a card reading <code>cancelled</code> with <code>stopped.by: "reader"</code> is left exactly as it is. The probe in section 5.2 is that test's first half, run by hand.</p>
+
+<div class="callout">
+<b>What this does not fix, deliberately.</b> A panel that dies hard still loses 66 minutes here, because the routine handover had already stalled at 17:19:46 (a restart "requested" with a replacement launched, never reaching "holding" or "bound" in <code>~/.wag/logs/restart-handover.json</code>), and nothing started a panel until the watchdog's next pass. That is a second defect with its own owner and its own report; it is named here because it is what turned a stream loss into an hour of lost work, and because the fix above would have made the row say so at 18:37 regardless.
+</div>
+
+<h2>9. What this does not claim</h2>
+<ul>
+  <li><b>It does not claim the run was working for 69 minutes.</b> What is proved is that it was still non-terminal when the gateway process died at 18:37:04, and that no stream recorded what it did in between. Its last commit is at 17:20:51 and its last recorded line at 17:28:27; after that the transcript has nothing to show because nobody was listening.</li>
+  <li><b>It does not claim the panel's death and the gateway's death had one cause.</b> The panel died at 17:28:36 with no shutdown path; the gateway died at 18:37:04 and its own record calls it an unclean exit. Nothing measured here ties them together, and the gateway outlived the panel by 69 minutes.</li>
+  <li><b>It does not claim <code>cancelled</code> is the only missing word.</b> It is the one this event hit. The settle's vocabulary is worth a second look as a set, not as one addition.</li>
+  <li><b>It does not claim the panel was silent, and it corrects the brief on one point.</b> A watch fired at 18:38:24 with the right sentence ("ended interrupted - the run was cancelled"), so the reader and the assistant were told. What was not told is the queue row. The worker that was cancelled was never resumed, because its run was dead; the next worker was told by a hand-written brief. The claim here is narrower than "nobody was told" and worse than it: the one reader that could have restarted the work without a person was not written, so every recovery costs a model turn and depends on one being awake.</li>
+  <li><b>Timestamps.</b> Everything in section 2 comes from a store, a database row or a log line, quoted as written. The one inference is the outage window: the 18:34 boot's tree cache is stamped 17:28:35.883Z, and no successful scan after that exists, so no panel was serving.</li>
+</ul>
+
+<h2>10. Evidence appendix</h2>
+
+<h3>10.1 The card, verbatim fields</h3>
+<pre>id 342dbfdf | thread wtgui-finish-and-land-the-fix-is-a-b9c05e | turn 1 | status cancelled
+runId run_e92c78b5304c4f8fa3b44ed4f8a2655b | startedAt 2026-12-27T17:16:07.821Z | endedAt 2026-12-27T17:28:27.800Z
+error "" | awaitingGateway false | liveness null | runGone false | gatewayPid 54608 | gatewayStart 179822529475
+completion: word interrupted | exitCode null | exitSource "the run's terminal status" | reason "the run was cancelled"
+            branch 20261226_1302_KEY-741984_boardDarkFifteenHours3 | dirty 0 | untracked 0 | commits 3
+final:      source "the last 40 lines of its transcript ... this run published no final message"</pre>
+
+<h3>10.2 The gateway's own row for the run</h3>
+<pre>session_admissions:
+  request_id          run_e92c78b5304c4f8fa3b44ed4f8a2655b
+  target_session_id   wtgui-finish-and-land-the-fix-is-a-b9c05e
+  status              terminal
+  outcome             interrupted
+  owner_epoch         106</pre>
+
+<h3>10.3 Panel journal, the two edges of the hole</h3>
+<pre>17:27:29 warn event loop stalled 7970ms (descheduled, cpu 1%, at 17:27:29Z, activity: idle)
+17:28:00 tier: slice 28/60 - checked 1 old repo(s), promoted 0
+<span class="c">        (no line between here and the next boot: no shutdown path ran)</span>
+18:34:07 process priority: claimed normal ...
+18:34:07 tree cache: 400 tree(s) ready from the last successful scan (read 2026-12-27T17:28:35.883Z)
+18:34:08 restored 80 job(s) from ...\state\jobs.json
+18:37:43 gateway probe at http://127.0.0.1:8642 timed out after 4000ms - retrying once
+18:37:45 run ledger: released run run_e92c78b5304c4f8fa3b44ed4f8a2655b - the gateway answered cancelled for this run
+18:37:46 reconciled run 342dbfdf -&gt; cancelled (run_e92c78b5304c4f8fa3b44ed4f8a2655b)</pre>
+
+<h3>10.4 Gateway lifecycle</h3>
+<pre>gateway-exit-diag.log:
+  2026-12-25T19:01:46.972Z  tag gateway.start   pid 54608
+  2026-12-27T18:37:04.434Z  tag gateway.start   pid 26216
+  2026-12-27T18:37:29.369Z  tag gateway.previous_unclean_exit  pid 26216  prior_pid 54608
+                            prior_started_at 2026-12-25T19:01:56
+<span class="c">  (no gateway.exit_clean for 54608 anywhere in the file)</span></pre>
+
+<h3>10.5 The settle probe</h3>
+<pre>import { settleTasks } from ".../lib/assistant/queue-read.js";
+row   = { state: "running", attempts: 4, runId: run_e92c78b5..., worktree: 20261226_1302_KEY-741984_boardDarkFifteenHours3 }
+cards = [{ id: "342dbfdf", status: &lt;one of the four&gt;, runId: run_e92c78b5... }]
+settleTasks([row], { jobs: [card], isLive: () =&gt; false })
+
+failed       -&gt; queued  | attempts 5 | reason: "the run ended failed with no final message" | changed 1
+interrupted  -&gt; queued  | attempts 5 | reason: "the run ended interrupted with no final message" | changed 1
+cancelled    -&gt; running | attempts 4 | reason: ""                                        | changed 0
+done         -&gt; running | attempts 4 | reason: ""                                        | changed 0</pre>
+
+<h3>10.6 The panel watchdog, the only thing that ended the outage</h3>
+<pre>2026-12-27 13:34:06 panel not listening on :7331 - starting it
+2026-12-27 13:34:12 start attempted; listening now: True</pre>
+
+<h2>11. References</h2>
+<ul>
+  <li><b>Stream and restore:</b> <span class="file">lib/jobs/restore.js:67-96</span> (load), <span class="file">lib/jobs.js:5955-6026</span> (follow), <span class="file">lib/jobs.js:6048-6091</span> (streamOnce, <code>Last-Event-ID</code>), <span class="file">lib/jobs/persist.js:402</span> (<code>lastSeq</code>), <span class="file">lib/jobs.js:5981-5989</span> (replay reset), <span class="file">lib/jobs.js:6028-6046</span> (transport freed, poll fallback).</li>
+  <li><b>The four answers:</b> <span class="file">lib/jobs.js:7256-7310</span> (settleRestoredRun / decideRestoredRun), <span class="file">lib/jobs.js:7386-7437</span> (reattachRestored), <span class="file">lib/jobs.js:7447-7513</span> (markRunGone), <span class="file">lib/jobs.js:7518-7564</span> (adoptRun, the measured line at <code>:7539</code>).</li>
+  <li><b>The words:</b> <span class="file">lib/jobs.js:515</span> (TERMINAL_STATUS), <span class="file">lib/live-status.js:29-40</span> (LIVE_JOB_STATUS and the third state), <span class="file">lib/completion.js:111-147</span> (outcomeFrom), <span class="file">lib/assistant/queue-read.js:789</span> (FAILED_STATUS).</li>
+  <li><b>The queue:</b> <span class="file">lib/assistant/queue.js:1443-1450</span> (a run sets the row running), <span class="file">lib/assistant/queue-read.js:1161-1282</span> (the settle), <span class="file">lib/assistant/queue-ops.js:784-800</span> (the settle call).</li>
+  <li><b>The charter:</b> <code>~/.wag/state/assistant-charter.md:48</code> (live state, not this repo; owned by <span class="file">lib/charter.js</span>).</li>
+  <li><b>Prior work this stands on:</b> <code>docs/assistant-attach-after-restart-2026-11-05.md</code> (the session fence, the three answers, and the re-attach path's origin), <code>docs/reports/console-stream-idempotent-2026-12-18.html</code> (the same "lost the stream" sentence read as a duplicate-line problem).</li>
+</ul>
+
+<footer>
+  Research tree <code>wtgui/panelRestartStreamLoss-e6cfae</code> at <code>3e89a3d2</code>, panel 3.43.176. Frozen at the version it measured: a later main is a new report, not an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
