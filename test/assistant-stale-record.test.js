@@ -271,3 +271,52 @@ test("the bound itself is unchanged: a record carrying only a start is still jud
   assert.equal(STALE_RECORD_FLOOR_MS, 30 * MINUTE, "and the number is untouched");
 });
 
+// ---- THE WATCHDOG'S START CLOCK IS THE BELT, NOT THE SAME DEFECT (row KEY-741984, 2026-12-27) --------------------
+//
+// Row 1552 narrowed the stale bound to judge a SILENCE, and left `supervise()`'s own clock alone (lib/assistant.js
+// `const quiet = now - (lineAt || startAt)`) because another run held the watchdog. That clock is the one place a
+// turn that has never spoken is stopped, so the question this pair answers is whether narrowing it too would be the
+// third reader fixed or the only stop removed.
+//
+// The population decides it. A card is written `status: "starting"`, `lines: []`, `startedAt: now`
+// (lib/jobs/job-record.js:83,85,100), and the run is accepted moments later by `armAcceptedRun`, which sets
+// `status = "running"` and pushes the `init` line in the same synchronous step (lib/jobs.js:5863-5871). So the two
+// clocks agree from the instant a run exists: the init line lands within a tick of the start. They differ only for a
+// card whose run was NEVER accepted - a submission that hung, which writes no line ever. Since row 1552,
+// `assistantLive()` answers true for that card for ever (silentLiveTurn refuses to call a record that never spoke
+// stale) and `staleTurnsOf()` does not list it, so the watchdog's start clock is the ONLY thing that ends it.
+// Narrowing it to `silentLiveTurn` would leave the turn holding its thread and the door with nothing able to stop
+// it, which the brief forbids in the same sentence that asks the question. These two tests are the contract: the
+// unspoken card is still stopped, and an old start never stops a card that is speaking.
+
+test("the watchdog's start clock stops a card whose run never spoke, because no other reader can", async (t) => {
+  const { assistant, board, who, thread, ended } = await panel(t);
+  // The shape between the card and its accepted run, forty minutes on: live, a start, not one line.
+  board.push({ id: "unspoken-1", thread, status: "starting", startedAt: new Date(Date.now() - 40 * MINUTE).toISOString(), lines: [] });
+  const now = Date.now();
+  assert.equal(recordHasSpoken(board[0]), false, "it has said nothing: no event and no line");
+  assert.equal(silentLiveTurn(board[0], now), false, "so the narrowed bound has no silence to judge");
+  assert.equal(assistant.assistantLive(who, now), true, "and the card still holds the thread and the door");
+  assert.equal(assistant.staleTurnsOf(who, now).length, 0, "the stale-record reaper refuses to list it");
+  const out = assistant.supervise();
+  assert.deepEqual(out.stalledTurns, [{ assistantId: who, thread, turnId: "unspoken-1" }], "the start clock is the only stop left, and it fires");
+  assert.equal(ended.length, 1, "a real stop through endRun");
+  assert.equal(ended[0].by, "watchdog");
+});
+
+test("an old start never stops a card that is speaking: the line is the clock the watchdog reads", async (t) => {
+  const { assistant, board, who, thread, ended } = await panel(t);
+  // Ninety minutes since it started, thirty seconds since it said anything. If the watchdog read only `startedAt`
+  // this card would be stopped; it reads the line first, which is the half of the rule row 1552 shipped.
+  board.push({
+    id: "speaking-1",
+    thread,
+    status: "running",
+    startedAt: new Date(Date.now() - 90 * MINUTE).toISOString(),
+    lines: [{ kind: "tool", text: "💻 terminal · npm run test:changed", at: Date.now() - 30_000 }],
+  });
+  const out = assistant.supervise();
+  assert.deepEqual(out.stalledTurns, [], "a turn that spoke thirty seconds ago is not stalled by its start");
+  assert.equal(ended.length, 0, "and nothing was stopped");
+});
+
