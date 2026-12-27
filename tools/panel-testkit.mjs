@@ -618,7 +618,14 @@ export function queueCardsSource() {
 // and has to be handed the page's own factory: a stub accepts a bag with a dependency missing, and the factory is the
 // one thing that refuses it by name.
 let pipeWindowFactory = null;
-export function taskPipelineWindowFactory() {
+export function taskPipelineWindowFactory({ document: doc = null } = {}) {
+  // A caller that drives a press needs the script's own `document` bound, and gets a factory of its own: the cached
+  // one holds no page, and the wiring reads `document` at call time.
+  if (doc) {
+    const bound = { WMApp: {} };
+    new Function("window", "document", readSource("public/assistant/task-pipeline-window.js"))(bound, doc);
+    return bound.WMApp.taskPipelineWindow;
+  }
   if (pipeWindowFactory) return pipeWindowFactory;
   const sandbox = { WMApp: {} };
   new Function("window", readSource("public/assistant/task-pipeline-window.js"))(sandbox);
