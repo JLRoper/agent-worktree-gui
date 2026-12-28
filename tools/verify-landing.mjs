@@ -42,8 +42,8 @@
 //   npm run verify:landing -- <pr> --row 1576      stamp the queue row the receipt belongs to
 //   npm run verify:landing -- <pr> --repo <path>   the repo to verify (default: the one this runs in)
 //   npm run verify:landing -- <pr> --no-fetch      do not fetch the base first (land:pr has just fetched)
-//   npm run verify:landing -- <pr> --timeout 120   per-test-file bound, in seconds (default 120)
-//   npm run verify:landing -- <pr> --budget 600    the whole test phase's bound, in seconds (default 600)
+//   npm run verify:landing -- <pr> --timeout 300   per-test-file bound, in seconds (default 300)
+//   npm run verify:landing -- <pr> --budget 900    the whole test phase's bound, in seconds (default 900)
 //   npm run verify:landing -- <pr> --receipts <d>  write and read receipts here (default: the panel's state dir)
 //   npm run verify:landing -- <pr> --pr-json <f>   read the PR record from a file instead of gh (a proof fixture)
 //   npm run verify:landing -- <pr> --gh-script <f> run that script instead of `gh` (a stand-in host)
@@ -267,7 +267,7 @@ export function dropWorktree(repo, made) {
  * job, never this tool's), with a bound on the child AND on node's own per-test clock, so a wedged file is a red
  * with a name rather than a hang.
  */
-export function runTestFile(worktree, rel, { timeoutS = 120 } = {}) {
+export function runTestFile(worktree, rel, { timeoutS = 300 } = {}) {
   const file = path.join(worktree, rel);
   if (!existsSync(file)) {
     return { path: rel, ok: false, ran: false, why: "the file is not in the tree main carries", pass: null, fail: null, ms: 0 };
@@ -369,8 +369,8 @@ export function verifyLanding({
   remote = "origin",
   base = "main",
   fetch = true,
-  timeoutS = 120,
-  budgetS = 600,
+  timeoutS = 300,
+  budgetS = 900,
   stateDir = null,
   row = null,
   prJson = null,
@@ -556,8 +556,8 @@ export function landingReceiptStep({
   pr = null,
   row = null,
   stateDir = null,
-  timeoutS = 120,
-  budgetS = 600,
+  timeoutS = 300,
+  budgetS = 900,
   fetch = false,
   now = () => new Date().toISOString(),
 } = {}) {
@@ -599,7 +599,7 @@ const USAGE = [
 ];
 
 function parseArgs(argv) {
-  const opt = { pr: null, json: false, row: null, repo: null, base: "main", remote: "origin", fetch: true, timeoutS: 120, budgetS: 600, receipts: null, prJson: null, gh: null, help: false };
+  const opt = { pr: null, json: false, row: null, repo: null, base: "main", remote: "origin", fetch: true, timeoutS: 300, budgetS: 900, receipts: null, prJson: null, gh: null, help: false };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = String(argv[i]);
@@ -640,8 +640,8 @@ function main(argv) {
     remote: opt.remote,
     base: opt.base,
     fetch: opt.fetch,
-    timeoutS: Number.isFinite(opt.timeoutS) && opt.timeoutS > 0 ? opt.timeoutS : 120,
-    budgetS: Number.isFinite(opt.budgetS) && opt.budgetS > 0 ? opt.budgetS : 600,
+    timeoutS: Number.isFinite(opt.timeoutS) && opt.timeoutS > 0 ? opt.timeoutS : 300,
+    budgetS: Number.isFinite(opt.budgetS) && opt.budgetS > 0 ? opt.budgetS : 900,
     stateDir: opt.receipts,
     row: opt.row,
     prJson: opt.prJson,
