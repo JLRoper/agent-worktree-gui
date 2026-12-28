@@ -71,7 +71,11 @@
 //   node tools/report-landing-version.mjs --explain <path>    what one page claims and what carries it, whether or
 //                                                             not it declares a field (the shape a report cites)
 //   node tools/report-landing-version.mjs --write <version>   rewrite (or insert) the field in the pages this change
-//                                                             adds or changes: the landing step's own write
+//                                                             adds or changes THAT THIS REPOSITORY CARRIES: a page git
+//                                                             does not track is never written, and the count is said in
+//                                                             one line (row 1578: the landing's sweep used to rewrite
+//                                                             the private copies an ignored docs/reports/ leaves in a
+//                                                             checkout, then owe the operator a step over them)
 //
 // Exit codes: 0 every landing-time report agrees with the release that carries it and every page added with a number
 // declares one; 1 a finding above; 2 the check could not run (no readable tree, a base that cannot be read, a
@@ -88,11 +92,14 @@ const SEMVER = /^\d+\.\d+\.\d+$/;
 
 // ---------- git, quietly ----------
 
-function git(root, args, { timeout = 30000 } = {}) {
+function git(root, args, { timeout = 30000, input = null } = {}) {
   try {
     return execFileSync("git", ["-C", root, ...args], {
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
+      // A question git answers on stdin (`check-ignore --stdin`) is asked with the same quiet helper, so a refusal
+      // and an answer read the same way: no throw, no noise.
+      input: input == null ? undefined : input,
+      stdio: [input == null ? "ignore" : "pipe", "pipe", "ignore"],
       timeout,
       maxBuffer: 64 * 1024 * 1024,
     }).trim();
@@ -420,36 +427,83 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
   };
 }
 
+// ---------- what the repository actually carries ----------
+
+// A PATH GIT DOES NOT KNOW IS NOT A PAGE OF THIS LANDING (row 1578). The checkout is not the repository: this host's
+// global ignore file carries `reports/`, so every private copy under docs/reports looks exactly like a page from the
+// filesystem, and a sweep that reads the folder rewrites them all - after which the landing's own commit refuses
+// them as ignored and the run ends owing a step nobody can act on (20 files on the 3.53.1 landing). The question
+// "does this repository carry this page?" is asked of git, once, and never of the folder: `ls-files --cached` is the
+// tree under judgement on a clean landing - a landing refuses a dirty tree, and the post-merge step runs right after
+// a fast-forward, so the index IS the commit being written.
+export function carriedPaths(root) {
+  return new Set(lines(git(root, ["ls-files", "--cached", "--", REPORT_DIR])));
+}
+
+// Why a skipped page is skipped, for the one line a landing prints: an ignored page has a rule against it, an
+// untracked one is simply a file nobody added. ADDING IT IS A SEPARATE ACT BY A PERSON, never something a landing
+// does quietly, so the sentence says which it is and stops there.
+function ignoredPaths(root, paths) {
+  if (!paths.length) return new Set();
+  const out = git(root, ["check-ignore", "--stdin"], { input: `${paths.join("\n")}\n` });
+  return new Set(lines(out));
+}
+
+// ONE LINE, WITH THE COUNT AND THE REASON. A reader cannot act on a list of twenty paths, and must never be told
+// they owe a step for a file the repository does not carry: the pages are counted, the reason is named, and the
+// landing goes on to be green.
+function skippedNote(root, skipped) {
+  const ignored = ignoredPaths(root, skipped);
+  const why =
+    ignored.size === skipped.length
+      ? "ignored by an ignore file"
+      : ignored.size
+        ? `${ignored.size} ignored by an ignore file and ${skipped.length - ignored.size} untracked`
+        : "untracked";
+  const them = skipped.length === 1 ? "it is" : "they are";
+  return (
+    `skipped ${skipped.length} page${skipped.length === 1 ? "" : "s"} under ${REPORT_DIR} that git does not track ` +
+    `(${why}) - a landing rewrites only the pages this repository carries, so ${them} left byte-identical`
+  );
+}
+
 // ---------- the landing step's write ----------
 
 // Rewrite the field in the pages this change touches, and insert it into the pages this change ADDS. Called by
 // tools/land-pr.mjs inside the bump commit, so the commit the release tag anchors carries the same number the page
 // declares. It writes only what the landing knows: the version it is landing, never a guess at a future one.
+//
+// AND IT WRITES ONLY WHAT THE REPOSITORY CARRIES. Every candidate is checked against git before a byte is written;
+// a path the index does not hold is skipped, counted and said in one line, and the landing owes nothing for it.
 export function writeLandingVersions({ root = process.cwd(), version, base = null, ref = null, only = null } = {}) {
   if (!SEMVER.test(String(version || ""))) {
-    return { ok: false, error: `--write needs a <major>.<minor>.<patch> version (got: ${JSON.stringify(version)})`, changed: [], added: [] };
+    return { ok: false, error: `--write needs a <major>.<minor>.<patch> version (got: ${JSON.stringify(version)})`, changed: [], added: [], skipped: [], note: null };
   }
-  if (ref) return { ok: false, error: "--write writes this working tree; it cannot write another ref's files", changed: [], added: [] };
+  if (ref) return { ok: false, error: "--write writes this working tree; it cannot write another ref's files", changed: [], added: [], skipped: [], note: null };
   const baseRef = resolveBase(root, base);
-  // A CALLER THAT KNOWS WHICH PAGES THIS LANDING CARRIED SAYS SO. `changedPages` reads the TREE, and a page on disk
-  // that the tree does not carry counts as added by this change - right for a branch's own report, wrong for the
-  // twenty old reports an ignored docs/reports/ leaves lying in the checkout: the lander then rewrote their claims
-  // to its own number, and the commit it made named files the ignore file refuses, so the write failed after the
-  // merge. `only` is the landing's own list, and nothing else is touched.
+  // A CALLER THAT KNOWS WHICH PAGES THIS LANDING CARRIED SAYS SO, INCLUDING WHEN THE ANSWER IS "NONE": an empty list
+  // is a landing with no report page and writes nothing, never "the list was empty, so read the folder". Without a
+  // list the folder is read, and the git check below is what keeps a private copy out of the write.
   const changed = only ? { touched: new Set(only), added: new Set(), writesVersion: true } : changedPages(root, baseRef, null);
   const touched = changed.touched;
+  const carried = carriedPaths(root);
   const changedFiles = [];
   const addedFiles = [];
+  const skipped = [];
   for (const rel of [...touched].sort()) {
     const file = path.join(root, rel);
     if (!existsSync(file)) continue;
+    if (!carried.has(rel)) {
+      skipped.push(rel);
+      continue;
+    }
     const before = readFileSync(file, "utf8");
     const out = writeClaim(before, String(version));
     if (!out.changed) continue;
     writeFileSync(file, out.html);
     (out.existed ? changedFiles : addedFiles).push(rel);
   }
-  return { ok: true, version: String(version), changed: changedFiles, added: addedFiles };
+  return { ok: true, version: String(version), changed: changedFiles, added: addedFiles, skipped, note: skipped.length ? skippedNote(root, skipped) : null };
 }
 
 // ---------- the command line ----------
@@ -546,7 +600,10 @@ function main(argv) {
     );
     for (const p of out.changed) console.log(`  rewritten  ${p}`);
     for (const p of out.added) console.log(`  declared   ${p}`);
-    if (!total) console.log(`  no page under ${REPORT_DIR} was added or changed by this change, so nothing was written`);
+    // ONE LINE, COUNTED, WHEN THE SWEEP LEFT A PAGE ALONE: a private copy in a checkout is not this repository's
+    // page, and the person reading is told so once rather than handed twenty paths they cannot act on.
+    if (out.note) console.log(`  ${out.note}`);
+    if (!total && !out.skipped.length) console.log(`  no page under ${REPORT_DIR} was added or changed by this change, so nothing was written`);
     return 0;
   }
 
