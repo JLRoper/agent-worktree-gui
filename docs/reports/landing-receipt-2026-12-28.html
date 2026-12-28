@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.52.0">
+<title>A landing's green is a receipt the board demands, not a worker's own report (row 1576)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; margin: 12px 0; }
+  pre b { color: var(--good); font-weight: 600; }
+  pre i { color: var(--bad); font-style: normal; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; background: var(--panel); }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel-2); font-weight: 600; }
+  td.num { white-space: nowrap; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.6px; }
+  .ok { color: var(--good); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--acc); border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  .box.rule { border-left-color: var(--good); }
+  .box.edge { border-left-color: var(--warn); }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .small { font-size: 13px; color: var(--dim); }
+  footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.6px; color: var(--faint); }
+</style>
+</head>
+<body>
+<main>
+<h1>A landing's green is a receipt the board demands, not a worker's own report</h1>
+<p class="lede">Queue row 1576. Four failures in one day were the same shape: a claim that a second run at <code>origin/main</code> contradicted. The second run was done by hand sixteen times. It is now <code>tools/verify-landing.mjs</code>, it writes a JSON receipt, and the queue refuses a row's <code>done</code> without a green one.</p>
+
+<div class="meta">
+  <div><b>Frozen at</b> v3.52.0 (the release this page ships in), against <code>origin/main</code> at <code>a349db6f</code> (3.51.0).</div>
+  <div><b>Tree</b> the repo-relative worktree <code>.worktrees/20261228_1409_ASSISTANT-3_landingReceipt</code>, branch <code>20261228_1409_ASSISTANT-3_landingReceipt</code>.</div>
+  <div><b>Run</b> 2026-12-28, assistant-3. All four proofs were executed on this tree; their literal output is quoted below.</div>
+</div>
+
+<h2>What was wrong</h2>
+<p>Every one of these landed, read green in the worker's own report, and was caught only by running the thing again at main:</p>
+<ul>
+  <li>a new test landed red on main: fifteen board-text drops for sixteen stamp writes;</li>
+  <li>a brief named a test file that does not exist, and the row was closed on the claim that it passed;</li>
+  <li>a watchdog script passed a live panel and failed a dead one with the <b>same</b> parameter error, so it could not tell them apart;</li>
+  <li>three report pages cite a version they did not land as.</li>
+</ul>
+<p>Each was a claim about the commit main carries. Nothing compared the claim with that commit, and the queue's <code>state: "done"</code> believed the prose in the row. The receipt is the comparison, written down where the board can read it.</p>
+
+<h2>What the verifier proves</h2>
+<p><code>npm run verify:landing -- &lt;pr&gt;</code> (the script is <code>package.json:65</code>; the tool is <code>tools/verify-landing.mjs</code>) proves four things, and a receipt is green only when all four hold.</p>
+
+<h3>(a) the merge is real</h3>
+<p>The pull request is read back and must read <code>MERGED</code> with a merge commit named. The decision is one function over facts (<code>tools/verify-landing.mjs:111</code> <code>landingVerdict</code>): an OPEN, CLOSED or unmerged PR is a red receipt, because there is no landing to verify.</p>
+
+<h3>(b) every touched file is on main as the branch had it</h3>
+<p>For each path the host says the PR touched, the blob at <code>origin/main</code> is compared with the blob at the branch tip, as <b>shas</b>:</p>
+<pre>git -C &lt;repo&gt; rev-parse --verify --quiet &lt;ref&gt;:&lt;path&gt;</pre>
+<p>Not a diff summary, not a stat line: <code>tools/verify-landing.mjs:77</code> <code>fileVerdict</code> compares the two blob ids, and absence is a value too. A file the PR deleted must be absent from both, and a file main still carries after the PR deleted it is red. A tip this clone cannot read is red, not "unproved": a landing nobody can compare is a landing nobody has checked.</p>
+
+<h3>(c) the touched tests pass at main, in a clean worktree of main</h3>
+<p>Every touched file that is a test (<code>test/**/*.test.js</code>, or a <code>.spec.mjs</code>) is run <b>whole</b> against a clean detached checkout of the base:</p>
+<pre>git -C &lt;repo&gt; worktree add --detach &lt;tmp&gt; refs/remotes/origin/main
+node --test --test-timeout=&lt;bound&gt; &lt;file&gt;      # cwd is that worktree, one process per file</pre>
+<p>Not the worker's tree and not the primary checkout's dirty state. Each file has its own bound (default 120 s) and the whole test phase has a budget (default 600 s); a file that cannot start inside the budget is <b>red and named</b>, never silently skipped (<code>tools/verify-landing.mjs:270</code> <code>runTestFile</code>, <code>:228</code> <code>makeWorktree</code>). The counts node prints are read from either reporter and carried into the receipt. The worktree and its box are removed in the same call that used them, so nothing outlives the run.</p>
+<div class="box rule">
+  <b>The runtime is honest: no test file, no worktree.</b> A PR that touched no test cuts nothing and runs nothing; the receipt says <code>tests: []</code> and the table says the rule does not apply. That promise is pinned by a test that counts worktrees before and after (<code>test/verify-landing.test.js:319</code>).
+</div>
+
+<h3>(d) the pages declare the release that carries them</h3>
+<p>The rule is not re-implemented here. <code>tools/report-landing-version.mjs</code> owns the <code>landing-version</code> field, the tag that first carried the page, and the <code>undeclared</code> rule; the verifier calls <code>checkReportVersions({ref: mergeCommit, base: origin/main})</code> and scopes its findings to the pages the PR touched (<code>tools/verify-landing.mjs:330</code> <code>judgeReports</code>). A touched page the tool makes no statement about is a finding too: fail closed, because "nothing compared it" is not green.</p>
+
+<h2>The receipt</h2>
+<p>One JSON file per pull request, written atomically where the panel already keeps its store: <code>&lt;stateDir&gt;/landing-receipts/pr-&lt;n&gt;.json</code> (<code>lib/landing-receipt.js:56</code> and <code>:76</code>; the state directory is the one the panel resolves in <code>lib/paths.js</code>). It carries the row id, the PR, the merge commit, the per-file blob verdict, the per-test counts, the report-version verdict and the timestamps:</p>
+<pre>{
+  "schema": "landing-receipt/1",
+  "row": 1576, "pr": 1654, "state": "MERGED",
+  "merge_commit": "e7bfcaee...", "base": "origin/main", "head_commit": "f684d34c...",
+  "ok": true,
+  "reds": [],
+  "counts": { "files": 5, "files_ok": 5, "tests": 1, "tests_ok": 1, "reports": 1 },
+  "files": [ { "path": "test/worktree-reap.test.js", "tip": "77a4267...", "main": "77a4267...", "ok": true } ],
+  "tests": [ { "path": "test/worktree-reap.test.js", "ok": true, "pass": 16, "fail": 0, "ms": 8123 } ],
+  "reports": { "judged": true, "ok": true, "claims": [ { "path": "docs/reports/...", "claimed": "3.51.0", "real": "3.51.0", "tag": "v3.51.0", "ok": true } ] },
+  "at": "2026-12-28T...Z"
+}</pre>
+<p>That object is the real receipt written by a run of this tool against <b>PR #1654</b> (a landing already on main), reduced here to the fields a reader acts on. The tool printed its table and exited 0:</p>
+<pre>landing-receipt: PR #1654 MERGED at e7bfcae - 5/5 files identical, 1/1 tests green at main
+  file  test/worktree-reap.test.js  tip 77a4267  main 77a4267  ok
+  test  test/worktree-reap.test.js  16 pass, 0 fail  ok
+  page  docs/reports/worktree-husk-reaper-2026-12-28.html  claims 3.51.0  carried by 3.51.0 (v3.51.0)  ok
+landing-receipt: GREEN - the merge is on main, every touched blob matches, the touched tests pass at main, ...</pre>
+
+<h2>The queue refuses, and the reader is never blocked</h2>
+<p><code>state: "done"</code> is the claim, so the claim is where the refusal lives: <code>lib/assistant/queue-ops.js:1714</code>, in the same door that already refuses a live round's row and a row with a running container. Three shapes, and only these:</p>
+<table>
+  <tr><th>the row</th><th>the write</th><th>answer</th></tr>
+  <tr><td>names a PR (<code>reviewPr</code>, <code>selfLanded.pr</code>, or a literal <code>PR #&lt;n&gt;</code> in its reason, detail or title)</td><td>anyone but the reader</td><td><span class="bad">refused</span> without a green receipt, and the sentence names the file or the test that is red plus the command to run</td></tr>
+  <tr><td>names a PR</td><td><code>by: "reader"</code></td><td><span class="ok">allowed</span>, always: the board is the reader's, and a person closing their own row is a decision, not a run</td></tr>
+  <tr><td>names no PR, or is a research row that lands nothing</td><td>anyone</td><td><span class="ok">allowed</span>, untouched: there is no claim to check</td></tr>
+</table>
+<p>The decision is a pure function (<code>lib/landing-receipt.js:171</code> <code>doneReceiptRefusal</code>) so it is pinned without a panel, and the name it reads is narrow on purpose (<code>lib/landing-receipt.js:131</code> <code>namedPr</code>): a bare <code>#1576</code> is a <b>queue row</b> on this board and is never read as a pull request. Fail closed in the other direction: a row that names a PR with <b>no</b> receipt is refused, because "nobody checked" is not green.</p>
+
+<h2>Four proofs, run for real</h2>
+<p>Each proof builds a real origin (a bare repo), a real branch and a real merge, runs the shipped CLI against it (<code>--repo</code>, <code>--pr-json</code>, <code>--receipts</code>), and then posts <code>state: "done"</code> through the real queue route with the receipt the run wrote. The exit codes and the table lines below are the tool's own output.</p>
+
+<h3>1. a planted red: one touched test fails at main</h3>
+<pre>landing-receipt: PR #4242 MERGED at 9d2c3f9 - 4/4 files identical, <i>0/1 tests green</i> at main
+  test  test/new.test.js  0 pass, 1 fail  <i>RED</i>
+<i>landing-receipt: RED - test/new.test.js FAILS at origin/main (0 pass, 1 fail) - AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: / 2 !== 1</i>
+<i>EXIT 1</i>
+QUEUE DONE -&gt; <i>HTTP 400</i>, row on disk is "queued"
+REFUSAL: #1 names PR #4242, and its landing receipt is RED: test/new.test.js FAILS at origin/main (0 pass, 1 fail) - AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: / 2 !== 1. A red receipt is a red landing even though the merge succeeded, so this row cannot close - run <b>npm run verify:landing -- 4242</b> after the fix and the row closes on a green one</pre>
+
+<h3>2. a clean landing</h3>
+<pre>landing-receipt: PR #4242 MERGED at 247724e - 4/4 files identical, <b>1/1 tests green</b> at main
+  file  lib/thing.js  tip 556b395  main 556b395  <b>ok</b>
+  test  test/new.test.js  1 pass, 0 fail  <b>ok</b>
+  page  docs/reports/fixture-page.html  claims 1.1.0  carried by 1.1.0 (v1.1.0)  <b>ok</b>
+<b>landing-receipt: GREEN - the merge is on main, every touched blob matches, the touched tests pass at main, ...</b>
+<b>EXIT 0</b>
+QUEUE DONE -&gt; <b>HTTP 200</b>, row on disk is "done"</pre>
+
+<h3>3. a row that names no pull request</h3>
+<pre>QUEUE DONE -&gt; <b>HTTP 200</b>, row on disk is "done"</pre>
+<p>No PR, no claim, no receipt read: the research row closes exactly as it did before this row existed.</p>
+
+<h3>4. the merge commit does not carry a touched blob, and the test passes</h3>
+<pre>landing-receipt: PR #4242 MERGED at fd8670f - <i>3/4 files identical</i>, <b>1/1 tests green</b> at main
+  file  lib/thing.js  tip 556b395  main ce5250a  <i>RED</i>
+  test  test/new.test.js  1 pass, 0 fail  <b>ok</b>
+<i>landing-receipt: RED - lib/thing.js is blob ce5250a on origin/main, not the blob 556b395 its branch tip carries</i>
+<i>EXIT 1</i>
+RECEIPT: ok=false, blob reds=1, test ok=true</pre>
+
+<table>
+  <tr><th>proof</th><th>receipt</th><th>exit</th><th>queue done</th></tr>
+  <tr><td>1 planted red (test fails at main)</td><td class="bad">RED</td><td class="num">1</td><td class="bad">400, refused with the command</td></tr>
+  <tr><td>2 clean landing</td><td class="ok">GREEN</td><td class="num">0</td><td class="ok">200, closed</td></tr>
+  <tr><td>3 row that names no PR</td><td class="small">not read</td><td class="num">n/a</td><td class="ok">200, closed</td></tr>
+  <tr><td>4 merge commit missing a touched blob (test green)</td><td class="bad">RED</td><td class="num">1</td><td class="bad">refused on the blob</td></tr>
+</table>
+
+<h2>The hook in the landing, and what it may not do</h2>
+<p><code>tools/land-pr.mjs:1531</code> runs the verifier as the landing's last step, and <b>the receipt never decides that run's exit code</b>. The merge cannot be undone, so a red receipt must not turn a landed landing into a failed command: the exit code stays the landing's own, decided by <code>finish()</code> from the merge, the fast-forward, the render, the tag and the check. What acts on the receipt is the queue. A landing driven through a stand-in host (<code>--gh-script</code>) is not a landing on a remote and produces no receipt; it says so in one line instead of asking gh about a fixture.</p>
+<p>Recommendation 2 of the reader's list is queued behind this row and owns the version/changelog takeover. The block that runs the receipt is marked as the place its step goes: one more entry in the landing's own <code>steps</code> list, beside this hook, not instead of it.</p>
+
+<h2>What this row did not touch</h2>
+<ul>
+  <li>the report-version gate's own logic (<code>tools/report-landing-version.mjs</code> is called, never edited);</li>
+  <li>the reaper, the panel watchdog and the stall rules;</li>
+  <li>any existing refusal in the queue door: the receipt refusal is a new block beside the round gate and the container gate.</li>
+</ul>
+
+<h2>How to check this page's claims</h2>
+<pre>npm run verify:landing -- 1654                 # a real merged landing: green, exit 0, a receipt on disk
+npm run verify:landing -- 1654 --json          # the receipt itself
+node --test test/verify-landing.test.js        # 13 cases: the decisions, plus a real repo, a real merge, the door
+grep -n "doneReceiptRefusal" lib/assistant/queue-ops.js lib/landing-receipt.js</pre>
+<p class="small">The fixture proofs above are reproducible from the test file: case 1 is <code>test/verify-landing.test.js:269</code>, case 2 is <code>:245</code>, case 3 is inside <code>:319</code>, case 4 is <code>:297</code>. Each builds its own origin and merge in a temp directory and removes it afterwards.</p>
+
+<footer>
+  Landing receipt - row 1576 - frozen at v3.52.0 against origin/main a349db6f (3.51.0) - written 2026-12-28 by assistant-3.
+  Figures are the tool's own output from runs on this tree; nothing here is restated from a transcript.
+</footer>
+</main>
+</body>
+</html>

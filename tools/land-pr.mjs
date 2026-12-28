@@ -77,6 +77,7 @@ import { isSalvageSubject } from "./changelog-scope.mjs";
 import { moveReleaseTag, readRemoteTagMap } from "./release-tag.mjs";
 import { checkReportVersions, writeLandingVersions } from "./report-landing-version.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
+import { landingReceiptStep } from "./verify-landing.mjs";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
 
@@ -1526,6 +1527,29 @@ function main(argv) {
   };
   steps.push(checkStep);
   console.log(stepLine(checkStep));
+
+  // 7. THE LANDING RECEIPT (queue row 1576), and the last thing this run does. Every landing now ends with the
+  //    second run at main that used to be done by hand: the merge is re-read, every touched file's blob at
+  //    origin/main is compared with the branch tip's, the touched test files are run WHOLE in a clean detached
+  //    worktree of main (skipped entirely when the PR touched none - no worktree is cut to run nothing), and the
+  //    touched pages under docs/reports are judged by tools/report-landing-version.mjs's own rule.
+  //
+  //    IT REPORTS AND NEVER DECIDES THIS RUN. The merge cannot be undone, so a red receipt must not turn a landed
+  //    landing into a failed command: the exit code below is the landing's, decided by `finish()` from the merge,
+  //    the fast-forward, the render, the tag and the check. What acts on the receipt is the QUEUE: `state: "done"`
+  //    on a row that names a PR is refused without a green one, and the refusal prints the command to run.
+  //
+  //    RECOMMENDATION 2 (the version/changelog takeover) ADDS ITS STEP DIRECTLY BELOW THIS BLOCK, as one more entry
+  //    in `steps` before `finish()`: the landing record is already a list of judged steps, and that step belongs in
+  //    the same list rather than beside it.
+  //
+  //    A STAND-IN HOST IS NOT A LANDING. `--gh-script` drives a merge through a test's own script, so there is no
+  //    remote whose main could be compared and no receipt to write: the run says that rather than asking gh about a
+  //    pull request that only exists in a fixture.
+  const receipt = opt.gh
+    ? { lines: ["landing-receipt: not produced - this run landed through a stand-in gh (--gh-script), so there is no origin/main to verify against"] }
+    : landingReceiptStep({ repo: primary, remote, base, pr: pr.number, fetch: false });
+  for (const line of receipt.lines) console.log(line);
 
   return finish();
 }
