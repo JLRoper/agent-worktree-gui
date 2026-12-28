@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.43.190 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.43.191 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1444 releases from v0.1.0 (2026-10-20) to v3.43.190 (2026-12-27), 4072 commits listed between the tags. The landing's own version bump
+1445 releases from v0.1.0 (2026-10-20) to v3.43.191 (2026-12-27), 4076 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.43.191 — 2026-12-27 · 4 commits
+
+[`3bedf64`](https://github.com/JLRoper/agent-worktree-gui/commit/3bedf64c9e20ded8f5ca591dd80c4361cfaad889) · [compare v3.43.190...v3.43.191](https://github.com/JLRoper/agent-worktree-gui/compare/v3.43.190...v3.43.191)
+
+### Fixed
+
+- fix: the attachment-spawn teardown stops its writers, then removes in passes (row 1557) ([`eeb4032`](https://github.com/JLRoper/agent-worktree-gui/commit/eeb40322c9cd74785a2ec7d6aa3274c7ddc65caf))
+
+### Docs & tests
+
+- docs(reports): the 202 s turnover wait - a slow pass, and a wait that could not say so ([`e5c70a2`](https://github.com/JLRoper/agent-worktree-gui/commit/e5c70a2a4e6d727cb1174658f66fbe1d264bb852))
+- docs: render the changelog - 1444 releases ([`de39f69`](https://github.com/JLRoper/agent-worktree-gui/commit/de39f694c3fb4416f9fe014652064c2e967411d1))
+- docs(reports): the attachment-spawn teardown at 3.43.191 - the leak, the EPERM, and the fix ([`24e0ccd`](https://github.com/JLRoper/agent-worktree-gui/commit/24e0ccdb0dfc747c5df33814ef26ab035cb8308f))
 
 ## v3.43.190 — 2026-12-27 · 2 commits
 
