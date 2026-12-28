@@ -683,15 +683,24 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
   // is not part of the target - a branch's own pre-merge claim, or a claim whose branch never landed. A tag the
   // target carries is a release that spent the number, and moving that one would rewrite a published anchor.
   const existing = gitOk(root, ["rev-parse", `v${version}^{commit}`]);
-  const force = Boolean(existing) && existing !== head;
+  // A TAG THE BASE ALREADY CARRIES, AT A COMMIT THAT DECLARES THIS NUMBER, IS THE ANCHOR THIS LANDING WOULD WRITE -
+  // a re-run after a step that failed later (the pages, the render) finds it and has nothing to move. Refusing it as
+  // "already released" would make the repair impossible. A tag the base carries that declares ANOTHER number is a
+  // release that spent this one, and that is still a refusal.
+  const anchored = Boolean(existing) && existing !== head && isAncestor(root, existing, baseRef);
+  const anchoredHere = anchored && readVersionAt(root, existing) === version;
+  const force = Boolean(existing) && existing !== head && !anchoredHere;
   if (force && isAncestor(root, existing, baseRef)) {
     return { ok: false, error: `v${version}: the number is already released at ${short(existing)} on ${baseRef}, so this landing may not claim it`, notes };
   }
-  try {
-    git(root, ["tag", ...(force ? ["-f"] : []), "-a", `v${version}`, "-m", `v${version}`, head]);
-    if (force) notes.push(`v${version} was claimed at ${short(existing)}, which ${baseRef} does not carry, so the tag is moved to ${short(head)} - the commit that declares it`);
-  } catch (e) {
-    return { ok: false, error: `v${version}: the tag could not be written - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`, notes };
+  if (anchoredHere) notes.push(`v${version} is already anchored at ${short(existing)} on ${baseRef}, the commit that declares it`);
+  if (!anchoredHere) {
+    try {
+      git(root, ["tag", ...(force ? ["-f"] : []), "-a", `v${version}`, "-m", `v${version}`, head]);
+      if (force) notes.push(`v${version} was claimed at ${short(existing)}, which ${baseRef} does not carry, so the tag is moved to ${short(head)} - the commit that declares it`);
+    } catch (e) {
+      return { ok: false, error: `v${version}: the tag could not be written - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`, notes };
+    }
   }
   // The pages that claim this landing's number, written before the file is composed so one commit carries both.
   // ONLY THE LANDING'S OWN PAGES: the list is what it carried, never what lies on disk.
@@ -797,7 +806,7 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   const recordedPages = Array.isArray(record && record.pages) ? record.pages : [];
   const mergedPages = (gitOk(root, ["diff", "--name-only", `${merged}^1`, merged, "--", "docs/reports"]) || "").split("\n").filter(Boolean);
   const ownPages = [...new Set([...pages, ...recordedPages, ...mergedPages])].filter((rel) => rel.startsWith("docs/reports/") && existsSync(path.join(root, rel)));
-  const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion), date, previous: tipVersion });
+  const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion) || tipVersion === plan.version, date, previous: tipVersion });
   if (!wrote.ok) {
     const file = String(wrote.error).split(":")[0];
     return { done: false, said: wrote.error, left: `fix ${file} and run npm run land:pr again; the merge is not undone`, notes: wrote.notes };
