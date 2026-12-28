@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.50.0">
+<title>A report cannot know the release it ships in, so the landing writes that number and a gate compares it (row 1573)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; margin: 12px 0; }
+  pre b { color: var(--good); font-weight: 600; }
+  pre i { color: var(--bad); font-style: normal; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.4px; background: var(--panel); }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel-2); font-weight: 600; }
+  td.num { white-space: nowrap; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.6px; }
+  .ok { color: var(--good); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--acc); border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  .box.rule { border-left-color: var(--good); }
+  .box.edge { border-left-color: var(--warn); }
+  ul, ol { margin: 8px 0 8px 22px; padding: 0; }
+  li { margin: 5px 0; }
+  .small { font-size: 13px; color: var(--dim); }
+  footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.6px; color: var(--faint); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A report cannot know the release it ships in, so the landing writes that number and a gate compares it</h1>
+<p class="lede">Row 1573. Three pages landed in one night naming a release they did not ship in. The cause is structural: the version a landing carries is decided at the merge, and another lane can take the number the page was written against. A page that predicts it is honest and wrong. The repair is one field that the landing fills in, and a gate that refuses a page whose field and release disagree.</p>
+
+<div class="meta">
+  <div><b>Report:</b> report-landing-version-3.50.0-2026-12-28.html</div>
+  <div><b>Landing version:</b> <code>3.50.0</code> (the field in this page's head; the gate below reads it, and the landing rewrites it if another lane takes the number)</div>
+  <div><b>Measured on:</b> 3.49.0 plus this branch's two commits, in the turnover tree <code>20261228_0952_ASSISTANT-3_reportVersionGate</code>, 2026-12-28</div>
+  <div><b>Built:</b> <code>tools/report-landing-version.mjs</code>, wired into <code>tools/landing-gates.mjs</code> and <code>tools/land-pr.mjs</code>; falsified in <code>test/report-landing-version.test.js</code></div>
+</div>
+
+<h2>1. What landed wrong, and why each page was honest</h2>
+
+<p>Every page below was written by an agent reporting a real measurement, and each one named a version that was true when it was typed and false by the time a reader opened it. The number moves after the page is written: another lane claims it between the write and the merge, and <code>tools/land-pr.mjs</code> moves this landing above the lane that got there first.</p>
+
+<table>
+  <tr><th>Page</th><th>Where the claim lives</th><th class="num">Claims</th><th class="num">The release that carries it</th></tr>
+  <tr>
+    <td><code>docs/reports/sleep-gap-wake-2026-12-28.html</code></td>
+    <td>prose, line 78: "The landing carries <code>3.46.0</code>"</td>
+    <td class="num">3.46.0</td>
+    <td class="num bad">3.47.0</td>
+  </tr>
+  <tr>
+    <td><code>docs/reports/click-arm-quiet-3.45.0-2026-12-27.html</code></td>
+    <td>prose ("Frozen at <strong>agent-worktree-gui 3.45.0</strong>") and its file name</td>
+    <td class="num">3.45.0</td>
+    <td class="num bad">3.45.1</td>
+  </tr>
+  <tr>
+    <td><code>docs/reports/click-arm-warm-sandbox-3.44.4-2026-12-27.html</code></td>
+    <td>prose ("Frozen at <strong>agent-worktree-gui 3.44.4</strong>") and its file name</td>
+    <td class="num">3.44.4</td>
+    <td class="num bad">3.45.0</td>
+  </tr>
+</table>
+
+<p>The third column is what the page says; the fourth is what git says, read by the tool this row adds. The two click-arm pages are the sharper case: their commits' own <code>package.json</code> read 3.45.0 and 3.44.4, so a check that compared the page with the file beside it would have passed both. The number on the commit is not the release: the tag is, and the tag named the lane that claimed the number first.</p>
+
+<p>The problem is live, not historical. While this row was being written, another landing edited its own report for the same reason: commit <code>6e2837a3</code>, "docs(reports): name the version the landing carries beside the one measured", changed one line of <code>docs/reports/watchdog-result-wake-row-1574-2026-12-28.html</code>. A person fixed that page by hand, after the fact, because nothing refused it.</p>
+
+<h2>2. The rule, stated plainly</h2>
+
+<div class="box rule">
+  <p><b>A landing-time report</b> is a page under <code>docs/reports/</code> that carries this, inside its <code>&lt;head&gt;</code>:</p>
+  <pre style="margin:8px 0 10px">&lt;meta name="landing-version" content="3.50.0"&gt;</pre>
+  <p>It makes exactly one claim: the release that carries this page is 3.50.0. That number must be the release the page actually landed in.</p>
+  <p><b>The field is the whole test.</b> A page that does not carry it is not a landing-time report, and nothing else about the page is read. Not its prose. Not its file name.</p>
+</div>
+
+<p>So the two questions the brief asks have one answer each:</p>
+
+<ul>
+  <li><b>Which pages must match?</b> The pages that say so, in the one field. Nothing else in a self-contained HTML page distinguishes "the release this ships in" from "the build this measured", and a page legitimately carries both numbers: the field is the release, the prose is what was measured.</li>
+  <li><b>Which pages must not be flagged?</b> Every page without the field, including a page that names an older version in its title, its prose and its file name. That is not politeness, it is the only way the gate stays believable: the three pages above state their claim in three different shapes (a sentence, a "Frozen at" line, a file name), and a rule that read those shapes would flag every measurement page in the folder within a week.</li>
+</ul>
+
+<h3>Why a declaration instead of a parser</h3>
+
+<p>The honest alternative was a parser over prose. It cannot tell "the landing carries 3.46.0" from "measured on 3.46.0", it has to guess at sentence shapes, and every page that discusses a version becomes a false red. The field is narrower, provable, and readable by a person as well as by the tool. It also puts the claim where a reader can find it: a page that ships in a release names it in one line.</p>
+
+<h2>3. This page is its own first falsifier</h2>
+
+<p>This report was written against <code>3.48.0</code>, the number this branch claimed at 09:52. While it was being finished, another lane landed 3.48.0 and then 3.49.0; the tag <code>v3.48.0</code> was force-moved off this branch's commit and onto that lane's, and this branch was rebased onto main. The page's first declaration became false without a single line of it changing, which is the defect exactly.</p>
+
+<p>The gate this row adds refused it, and that refusal is the whole point:</p>
+
+<pre>$ node tools/report-landing-version.mjs --base origin/main
+report-versions: 539 pages under docs/reports, 1 landing-time report (1 with no release carrying it yet), judged against origin/main: the release that carries each, or this tree's 3.49.0
+  <i>DISAGREES  docs/reports/report-landing-version-3.50.0-2026-12-28.html claims 3.48.0, landed as 3.49.0 (in flight)</i>
+
+  mismatch   docs/reports/report-landing-version-3.50.0-2026-12-28.html claims 3.48.0, but the version it landed as is 3.49.0 (the number this tree declares, with no release carrying the page yet)
+
+<i>FAIL - 1 finding across 1 landing-time report: a page must name the release that carries it, and the release must be the one the page landed in</i>
+exit=1</pre>
+
+<p>The landing then carries 3.50.0, and the field in this page's head says so. If another lane takes 3.50.0 before the merge, <code>tools/land-pr.mjs</code> rewrites the field to the number it does carry, inside the bump commit, and this page lands true without anybody editing it.</p>
+
+<h2>4. The real number, read from git</h2>
+
+<p>The version a page landed as is the first release whose tree carries the page: the first <code>v&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code> tag whose commit contains the page's adding commit. A page no release carries yet is compared with <code>package.json</code>'s number in the tree being judged, which is the number this landing will carry. One rule, two moments, so a branch and main are read the same way.</p>
+
+<p>That is what makes the three defects visible, and it is the same read this report cites:</p>
+
+<pre>$ node tools/report-landing-version.mjs --explain docs/reports/sleep-gap-wake-2026-12-28.html
+report-versions: docs/reports/sleep-gap-wake-2026-12-28.html
+  claims    nothing (no landing-version field)
+  carries   3.47.0  (the first release that carries it, v3.47.0 at 2a000f4622)
+
+$ node tools/report-landing-version.mjs --explain docs/reports/click-arm-quiet-3.45.0-2026-12-27.html
+  claims    nothing (no landing-version field)
+  carries   3.45.1  (the first release that carries it, v3.45.1 at d3470c4bf6)
+
+$ node tools/report-landing-version.mjs --explain docs/reports/click-arm-warm-sandbox-3.44.4-2026-12-27.html
+  claims    nothing (no landing-version field)
+  carries   3.45.0  (the first release that carries it, v3.45.0 at ccf3d744f5)</pre>
+
+<p>"claims nothing" is the point of the narrow rule: those three pages are not refused, because they make no declaration the gate can read. They are history, and the gate is what stops the fourth. Had each carried its field, the third line of each would have been the refusal, naming both numbers.</p>
+
+<h2>5. The falsifiers, with the output they gave</h2>
+
+<h3>5.1 A planted page whose claim does not match FAILS, naming both numbers</h3>
+
+<p>Planting a page in this tree, claiming 3.44.4 while the tree declared 3.49.0 (<code>docs/reports/falsifier-wrong.html</code>, removed after the run; this page was set aside for the run so the output names one claim and not two):</p>
+
+<pre>$ node tools/report-landing-version.mjs --base origin/main
+report-versions: 539 pages under docs/reports, 1 landing-time report (1 with no release carrying it yet), judged against origin/main: the release that carries each, or this tree's 3.49.0
+  <i>DISAGREES  docs/reports/falsifier-wrong.html claims 3.44.4, landed as 3.49.0 (in flight)</i>
+
+  mismatch   docs/reports/falsifier-wrong.html claims 3.44.4, but the version it landed as is 3.49.0 (the number this tree declares, with no release carrying the page yet)
+
+<i>FAIL - 1 finding across 1 landing-time report: a page must name the release that carries it, and the release must be the one the page landed in</i>
+exit=1</pre>
+
+<p>The same refusal with a real release tag behind it, on a throwaway repository whose releases are <code>v3.49.0</code> and <code>v3.50.0</code>, where the page was written against 3.48.0 and the landing moved to 3.50.0:</p>
+
+<pre>$ node tools/report-landing-version.mjs --base v3.49.0
+report-versions: 2 pages under docs/reports, 1 landing-time report (1 with no release carrying it yet), judged against v3.49.0: the release that carries each, or this tree's 3.50.0
+  <i>DISAGREES  docs/reports/arm.html claims 3.48.0, landed as 3.50.0 (in flight)</i>
+
+  mismatch   docs/reports/arm.html claims 3.48.0, but the version it landed as is 3.50.0 (the number this tree declares, with no release carrying the page yet)
+exit=1
+
+$ node tools/report-landing-version.mjs            # base = the tip, so the tag answers
+  <i>mismatch   docs/reports/arm.html claims 3.48.0, but the version it landed as is 3.50.0 (the release that carries it, v3.50.0 at e3ec54b382)</i></pre>
+
+<h3>5.2 A correct page PASSES, and the landing's write is one field</h3>
+
+<pre>$ node tools/report-landing-version.mjs --write 3.50.0 --base v3.49.0
+report-versions: wrote landing-version 3.50.0 into 1 page (1 rewritten, 0 declared for the first time)
+  rewritten  docs/reports/arm.html
+exit=0
+
+$ node tools/report-landing-version.mjs --base v3.49.0
+report-versions: 2 pages under docs/reports, 1 landing-time report (1 with no release carrying it yet), judged against v3.49.0: the release that carries each, or this tree's 3.50.0
+  <b>agrees     docs/reports/arm.html claims 3.50.0, landed as 3.50.0 (in flight)</b>
+  each one names the release that carries it, so a reader following a tag finds the page that measured it
+<b>PASS</b>
+exit=0
+
+$ git diff --stat
+ docs/reports/arm.html | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)</pre>
+
+<p>The rewrite is one line of a page. Nothing else about the report changes, which is what makes the landing's write safe to run inside a bump commit.</p>
+
+<h3>5.3 A page that mentions an older version in prose is NOT flagged</h3>
+
+<p>In the same run of 2 pages, the other page was <code>old-arm.html</code>: it says "Frozen at 3.44.4, measured on 3.44.4, and this discusses 3.46.0 in prose", carries no field, and produced no finding. On this repository the same is true at scale: <code>539 pages under docs/reports, 1 landing-time report</code> means 538 pages were read and none was judged, including <code>click-arm-warm-sandbox-3.44.4-2026-12-27.html</code>, whose title, file name and footer all say 3.44.4.</p>
+
+<p>The unit test pins the same three cases against a fixture with real tags, so the next edit to the tool meets them without a person remembering to run anything: <code>test/report-landing-version.test.js</code>, nine cases plus the wiring.</p>
+
+<h2>6. What it refuses, and where it stops</h2>
+
+<table>
+  <tr><th>Finding</th><th>What it means</th></tr>
+  <tr><td class="bad">mismatch</td><td>The page claims X and the release that carries it (or the number this landing will carry) is Y. Refused, naming the file, X, Y and the tag or commit it read.</td></tr>
+  <tr><td class="bad">undeclared</td><td>A page this change adds under <code>docs/reports/</code>, where the change also writes <code>package.json</code>'s version line, and the page carries no field. Refused, naming the field line to add. This is the one rule that does not need the page's cooperation, and it is what stops the fourth report being written without a declaration.</td></tr>
+  <tr><td class="bad">ambiguous</td><td>Two <code>landing-version</code> fields in one page: no single claim to check. Refused.</td></tr>
+  <tr><td class="bad">unreadable</td><td>The field is not a <code>&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code> release. Refused, because a gate that cannot read a claim has not checked it.</td></tr>
+  <tr><td class="warn">exempt</td><td>A docs-only change (it writes no version of its own) may add a page with no field. A page landed without a number cannot know the release that will carry it, and the landing that does know writes the field then.</td></tr>
+</table>
+
+<div class="box edge">
+  <p><b>Where the rule stops, honestly.</b> It cannot make an author declare. What it can do, and does, is (a) refuse a page that declares a release it did not land in, (b) refuse a report that ships with a number and declares nothing, and (c) write the declaration into the pages a landing carries, so a page that was written against a number the landing moved is repaired by the landing rather than shipped wrong. A page under <code>docs/reports/</code> written by hand and committed with no version change at all still passes unjudged; that is the price of a rule that never reads prose, and it is the price I chose.</p>
+</div>
+
+<h2>7. Where it lives and what runs it</h2>
+
+<ul>
+  <li><code>tools/report-landing-version.mjs</code>: the rule, the claim parser, the release walk, the landing's write, and the command line (<code>--ref</code>, <code>--base</code>, <code>--json</code>, <code>--limit</code>, <code>--explain</code>, <code>--write</code>). Exit 0 agree, 1 a finding, 2 could not run.</li>
+  <li><code>tools/landing-gates.mjs</code>: the sixth gate. <code>npm run test:changed</code> runs it before it selects a test file, so every landing meets it whatever the diff selects.</li>
+  <li><code>tools/land-pr.mjs</code>: the landing's own two steps, the write inside <code>moveBranchBump</code> and the refusal before the merge, so a landing that bypasses the focused tests still cannot ship a page whose number is wrong.</li>
+  <li><code>test/report-landing-version.test.js</code>: the three falsifiers on a fixture with real annotated tags, the undeclared rule, the landing's write, the CLI's exit codes, the two wirings by name, and this repository's own folder of pages.</li>
+</ul>
+
+<p>The gate costs about 0.9 s on this tree, which is 539 pages read and one <code>git log</code>, with the release walk skipped entirely while no other page declares anything. That is the reason the pages are read but the history is not: the fixed cost every landing pays stays small, and the expensive read happens only when there is a claim to judge.</p>
+
+<footer>
+  Measured on 2026-12-28 in the turnover tree <code>20261228_0952_ASSISTANT-3_reportVersionGate</code>, agent-worktree-gui 3.49.0 plus this branch's feat and docs commits, landing as 3.50.0. This page was written against 3.48.0 and refused by its own gate at 3.49.0 before the landing rewrote the field; that history is section 3 and is the reason the rule is a field and not a sentence. A later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>

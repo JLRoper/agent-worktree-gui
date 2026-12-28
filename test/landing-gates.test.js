@@ -263,11 +263,11 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   );
   assert.match(source, /export function cssPinGate\(\{ root, sheets = null \}\)/, "and composes the pin half into a gate of its own");
   const compose = source.indexOf("const cssPin = cssPinGate({ root");
-  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins]");
+  const list = source.indexOf("[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions]");
   assert.ok(compose > 0 && list > compose, "the pin gate is computed and printed by landingGates()");
   assert.match(
     source,
-    /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok && stalePins\.ok/,
+    /const ok = absolutePaths\.ok && cssPin\.ok && cssOrigin\.ok && versionTags\.ok && sessionCost\.ok && stalePins\.ok && reportVersions\.ok/,
     "and it refuses the landing",
   );
 
@@ -280,7 +280,7 @@ test("landing-gates.mjs imports both halves of verify:css-split by name, and com
   assert.match(source, /const sessionCost = sessionCostGate\(\{ root \}\)/, "landingGates() computes it");
   assert.match(
     source,
-    /for \(const gate of \[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins\]\)/,
+    /for \(const gate of \[absolutePaths, cssPin, cssOrigin, versionTags, sessionCost, stalePins, reportVersions\]\)/,
     "and prints every gate's summary, notes and refusal in the order the checks run",
   );
 

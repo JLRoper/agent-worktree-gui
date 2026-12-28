@@ -75,6 +75,7 @@ import { fileURLToPath } from "node:url";
 import { branchesHolding, findDeclaration, repoRoot } from "./release-history.mjs";
 import { isSalvageSubject } from "./changelog-scope.mjs";
 import { moveReleaseTag, readRemoteTagMap } from "./release-tag.mjs";
+import { checkReportVersions, writeLandingVersions } from "./report-landing-version.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
@@ -550,7 +551,7 @@ export function remoteVersionTags(root, remote) {
 // Move the number on the branch itself, so the merge carries it like any other bump and the tag names the commit
 // the merge re-creates from it. Only a clean tip can be written: a bump commit carries package.json and nothing
 // else, and a tree with somebody's edits in it must not become a commit under a version number.
-function moveBranchBump({ root, to, remote, branch }) {
+function moveBranchBump({ root, to, remote, branch, align = null }) {
   const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "").split("\n").filter(Boolean);
   if (dirty.length) {
     return {
@@ -572,9 +573,15 @@ function moveBranchBump({ root, to, remote, branch }) {
   });
   if (!wrote) return { ok: false, error: "could not find a top-level \"version\" line to write" };
   writeFileSync(file, out);
+  // THE PAGE'S OWN CLAIM MOVES WITH THE NUMBER (row 1573). A landing-time report this branch carries was written
+  // against the number the branch had, and this is the moment another lane's number made that wrong. The field is
+  // rewritten BEFORE the commit so the bump commit carries both: the release tag anchors that commit, and a reader
+  // who opens the tag's tree finds pages naming the number it declares.
+  const extra = align ? align(String(to)) : [];
+  const paths = ["package.json", ...extra];
   try {
-    git(root, ["add", "--", "package.json"]);
-    git(root, ["commit", "-q", "-m", `chore: ${to} - the version this landing carries`, "--", "package.json"]);
+    git(root, ["add", "--", ...paths]);
+    git(root, ["commit", "-q", "-m", `chore: ${to} - the version this landing carries`, "--", ...paths]);
   } catch (e) {
     return {
       ok: false,
@@ -1137,7 +1144,26 @@ function main(argv) {
       );
       return 1;
     } else {
-      const moved = moveBranchBump({ root, to: bump.to, remote, branch: pr.head });
+      const moved = moveBranchBump({
+        root,
+        to: bump.to,
+        remote,
+        branch: pr.head,
+        align: (version) => {
+          const written = writeLandingVersions({ root, version, base: baseRef });
+          if (!written.ok) {
+            console.log(`land-pr: the landing-version field was not written - ${written.error}`);
+            return [];
+          }
+          const touched = [...written.changed, ...written.added];
+          if (touched.length) {
+            console.log(
+              `land-pr: the landing-version field follows the number into ${bump.to} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
+            );
+          }
+          return touched;
+        },
+      });
       if (!moved.ok) {
         console.error(`land-pr: refused - ${bump.why}; the number could not be moved - ${moved.error}`);
         return 1;
@@ -1164,6 +1190,39 @@ function main(argv) {
         console.error(`land-pr: the number moved to ${bump.to} and was pushed, but the landing stopped - ${plan.why}`);
         return 1;
       }
+    }
+  }
+
+  // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573), judged before anything is merged. A page that says it ships
+  // in one release and lands in another is the defect three reports shipped with tonight, and the landing is the last
+  // actor that can refuse it. The number moved path above already rewrote the field inside its own bump commit; a
+  // landing whose number did NOT move cannot rewrite a bump commit that is already on the branch, so a page that
+  // disagrees is refused here, with the file, what it claims, the release that carries it and the one command that
+  // settles it. A MERGED pull request is never refused here: the merge is the answer, and the tag and render steps
+  // after it are what finish a landing.
+  if (!pr.merged) {
+    const carriedNumber = bump.action === "move" ? bump.to : branchVersion;
+    const claims = checkReportVersions({ root, base: baseRef });
+    if (claims.code === 2) {
+      console.error(`land-pr: refused - the landing-time reports under docs/reports could not be judged - ${claims.error}`);
+      return 1;
+    }
+    if (!claims.ok) {
+      console.error(
+        `land-pr: refused - ${claims.findings.length} finding${claims.findings.length === 1 ? "" : "s"} in the ` +
+          `landing-time reports, against the number this landing carries (${carriedNumber || "unknown"})`,
+      );
+      for (const f of claims.findings) console.error(`  ${f.kind.padEnd(10)} ${f.message}`);
+      console.error("  a page must name the release that carries it, and that release must be the one it lands in:");
+      console.error(`    node tools/report-landing-version.mjs --write ${carriedNumber || "<version>"}`);
+      console.error("    git commit -am \"docs: the landing version the page now names\" && git push   # then run this again");
+      return 1;
+    }
+    if (claims.claimed) {
+      console.log(
+        `land-pr: ${claims.claimed} landing-time report${claims.claimed === 1 ? "" : "s"} name the release that carries ` +
+          `${claims.claimed === 1 ? "it" : "them"}${claims.inFlight ? ` (${claims.inFlight} in flight at ${carriedNumber})` : ""}`,
+      );
     }
   }
 
