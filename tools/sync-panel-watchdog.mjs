@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// tools/sync-panel-watchdog.mjs - deploy the panel watchdog, and prove what was deployed.
+//
+// WHY THIS FILE EXISTS (row 1572). The scheduled task AgentWorktreeGui_PanelWatchdog runs
+// %USERPROFILE%\.wag\panel-watchdog-launch.py, which starts pwsh 7 against
+// %USERPROFILE%\.wag\panel-watchdog.ps1. Those two deployed files are what the machine actually
+// runs, and until now they were a HAND COPY: PR #1648 landed a tick check in tools/panel-watchdog.ps1
+// and the host went on running a Nov 28 socket check (1445 bytes, no TickWindowSeconds) for three
+// versions, exiting 0 every five minutes and logging nothing. A landing that never reaches the
+// deployed copy is a fix that reads as landed and changes nothing.
+//
+// So the deployment is a command, not a memory: this tool copies the two files the repo owns to the
+// folder the task reads, and it hashes the bytes BEFORE the write and the bytes it reads BACK after
+// it. --check is the same comparison with nothing written, so "is the host current?" is one command
+// with an exit code rather than a diff a reader has to eyeball.
+//
+// It is not a second copy: the repo files are the source, %USERPROFILE%\.wag is the installed
+// location, and there is no other place either file lives.
+//
+//   node tools/sync-panel-watchdog.mjs                 deploy both files and verify the hashes
+//   node tools/sync-panel-watchdog.mjs --check         say whether the deployed pair is current (exit 1 if not)
+//   node tools/sync-panel-watchdog.mjs --dry-run       say what a deploy would do, write nothing
+//   node tools/sync-panel-watchdog.mjs --dest <dir>    deploy to another folder (the deploy test)
+//
+// Exit: 0 the deployed pair matches the repo (or was made to), 1 a file is stale, missing, or did
+// not read back as the bytes that were written, 2 a usage error.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// The two files the task's action reaches: the launcher is what the task starts, the script is what
+// the launcher runs. A third file appearing here without a task action naming it would be a copy
+// nobody runs, so the list is short on purpose.
+export const DEPLOYED = ["panel-watchdog-launch.py", "panel-watchdog.ps1"];
+
+const USAGE = `sync-panel-watchdog - deploy the panel watchdog the scheduled task runs
+
+  node tools/sync-panel-watchdog.mjs                 deploy both files and verify the hashes
+  node tools/sync-panel-watchdog.mjs --check         say whether the deployed pair is current
+  node tools/sync-panel-watchdog.mjs --dry-run       say what a deploy would do, write nothing
+  node tools/sync-panel-watchdog.mjs --dest <dir>    deploy to another folder
+
+Default target: %USERPROFILE%\\.wag (agent-worktree-gui / panel-watchdog-launch.py and
+panel-watchdog.ps1). Exit 0 current, 1 stale or failed, 2 a usage error.`;
+
+export function sha256(buffer) {
+  return createHash("sha256").update(buffer).digest("hex");
+}
+
+// "a18d2491" is enough to tell two files apart in a line a reader scans; the full hash is printed
+// on the failure lines, which are the ones a reader may have to paste somewhere.
+const short = (hash) => hash.slice(0, 8);
+
+export function parseArgs(argv) {
+  const options = { check: false, dryRun: false, dest: path.join(os.homedir(), ".wag"), help: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--check") options.check = true;
+    else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--dest") {
+      const value = argv[index + 1];
+      if (!value) return { error: "--dest needs a folder" };
+      options.dest = path.resolve(value);
+      index += 1;
+    } else if (arg === "--help" || arg === "-h") options.help = true;
+    else return { error: `unknown argument ${arg}` };
+  }
+  return { options };
+}
+
+// One file's verdict, as data, so the deploy test pins the decision rather than the prose.
+export function judge(source, deployed) {
+  if (deployed === null) return { state: "missing" };
+  if (deployed.equals(source)) return { state: "current" };
+  return { state: "stale" };
+}
+
+function readOrNull(file) {
+  return existsSync(file) ? readFileSync(file) : null;
+}
+
+export function run(argv) {
+  const parsed = parseArgs(argv);
+  if (parsed.error) {
+    process.stderr.write(`sync-panel-watchdog: ${parsed.error}\n${USAGE}\n`);
+    return 2;
+  }
+  const { options } = parsed;
+  if (options.help) {
+    process.stdout.write(`${USAGE}\n`);
+    return 0;
+  }
+
+  let version = "";
+  try {
+    version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version || "";
+  } catch {
+    // A version is for the reader's context, never for the decision.
+  }
+
+  process.stdout.write(
+    `sync-panel-watchdog ${version ? `${version} ` : ""}${options.check ? "check" : options.dryRun ? "dry run" : "deploy"}` +
+      ` -> ${options.dest}\n`,
+  );
+
+  let failures = 0;
+  for (const name of DEPLOYED) {
+    const sourcePath = path.join(ROOT, "tools", name);
+    const targetPath = path.join(options.dest, name);
+    const source = readFileSync(sourcePath);
+    const sourceHash = sha256(source);
+    const deployed = readOrNull(targetPath);
+    const verdict = judge(source, deployed);
+    const head = `${name.padEnd(28)} sha256 ${short(sourceHash)} ${String(source.length).padStart(6)} bytes`;
+
+    if (verdict.state === "current") {
+      process.stdout.write(`current  ${head}  ${targetPath}\n`);
+      continue;
+    }
+
+    if (verdict.state === "stale") {
+      const deployedHash = sha256(deployed);
+      process.stdout.write(
+        `STALE    ${name}  deployed sha256 ${short(deployedHash)} ${String(deployed.length).padStart(6)} bytes,` +
+          ` repo sha256 ${short(sourceHash)} ${String(source.length).padStart(6)} bytes  ${targetPath}\n`,
+      );
+    } else {
+      process.stdout.write(`MISSING  ${name}  ${targetPath}\n`);
+    }
+
+    if (options.check) {
+      failures += 1;
+      continue;
+    }
+    if (options.dryRun) {
+      process.stdout.write(`         would write ${source.length} bytes to ${targetPath}\n`);
+      continue;
+    }
+
+    mkdirSync(options.dest, { recursive: true });
+    writeFileSync(targetPath, source);
+    const written = readFileSync(targetPath);
+    if (sha256(written) !== sourceHash) {
+      process.stdout.write(
+        `FAIL     ${name}  wrote sha256 ${short(sourceHash)} but read back ${short(sha256(written))};` +
+          " the deployed copy is not the repo's\n",
+      );
+      failures += 1;
+      continue;
+    }
+    process.stdout.write(`written  ${head}  ${targetPath}  read back, hash matches\n`);
+  }
+
+  if (failures > 0) {
+    process.stdout.write(
+      options.check
+        ? `watchdog: ${failures} of ${DEPLOYED.length} deployed files are not the repo's; run node tools/sync-panel-watchdog.mjs\n`
+        : `watchdog: ${failures} of ${DEPLOYED.length} files did not deploy cleanly\n`,
+    );
+    return 1;
+  }
+  process.stdout.write(
+    `watchdog: ${DEPLOYED.length} of ${DEPLOYED.length} deployed files are the repo's; the task runs ${path.join(options.dest, "panel-watchdog-launch.py")}\n`,
+  );
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = run(process.argv.slice(2));
+}

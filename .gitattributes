@@ -20,3 +20,11 @@ docs/pipelines/viz/** -text
 # `git apply` then matches nothing, because every context line ends in a CR the file does not have.
 # `-text` keeps the patch's own bytes so `git apply -p1` works from any checkout of this branch.
 ledger/**/*.patch -text
+
+# The panel watchdog launcher is deployed by hash: tools/sync-panel-watchdog.mjs compares this file's
+# sha256 with the copy in %USERPROFILE%\.wag and writes only when they differ, so the two hashes it
+# prints are the claim that the host runs the repo. A CRLF checkout would change the repo's bytes
+# without changing the file's content, and --check would read STALE on a fresh clone for no reason.
+# `-text` keeps the blob and every checkout as written, scoped to this one file so no existing file's
+# checkout changes.
+tools/panel-watchdog-launch.py -text
