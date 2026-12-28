@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row 1572 - deploy the watchdog, and prove the task</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #161b22;
+    --panel-2: #1b212a;
+    --ink: #dfe6ee;
+    --muted: #93a1b1;
+    --line: #2a323d;
+    --pass: #4fd08a;
+    --fail: #ff6b6b;
+    --warn: #f0c05a;
+    --accent: #79b8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 25px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.2px; }
+  h2 { font-size: 17px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 14px; margin: 20px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  .card.tight { padding: 10px 14px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin: 8px 0; }
+  .ok { color: var(--pass); font-weight: 600; }
+  .bad { color: var(--fail); font-weight: 600; }
+  .warnc { color: var(--warn); font-weight: 600; }
+  .muted { color: var(--muted); }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: var(--muted); }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .cite { color: var(--muted); font-size: 12px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Row 1572 - the watchdog the host was running, and the deploy that replaces it</h1>
+<p class="sub">Measured on this host 2026-12-28 between 09:47 and 09:56 ET. The page is frozen at agent-worktree-gui
+<b>3.47.1</b> (branch <code>20261228_0948_ASSISTANT-3_watchdogDeploy</code> at <code>556780b9</code>), on top of
+origin/main <code>73fa744c</code> which read 3.47.0. A later main is a new report, not an edit to this one.</p>
+
+<div class="verdict">
+  <span class="chip">deployed script <b>efcb7d06</b> 13748 bytes</span>
+  <span class="chip">deployed launcher <b>8c21b0d6</b> 6431 bytes</span>
+  <span class="chip">task on a healthy panel <b>Last Result 0</b></span>
+  <span class="chip">task on a frozen loop <b>Last Result 1</b></span>
+  <span class="chip">tests <b>11 pass, 0 fail</b></span>
+  <span class="chip">verify:row-chips <b>178 checks, 0 failed</b></span>
+</div>
+
+<h2>1. What was running, and what the repo said</h2>
+<p>The scheduled task <code>AgentWorktreeGui_PanelWatchdog</code> ran, and still runs,
+<code>pythonw.exe C:\Users\roper\.wag\panel-watchdog-launch.py</code>, which starts pwsh 7 against
+<code>C:\Users\roper\.wag\panel-watchdog.ps1</code>. Those two deployed files were a hand copy, and nothing compared
+them with the repo:</p>
+
+<table>
+  <tr><th>deployed file</th><th>before this row</th><th>repo, at 3.47.1</th></tr>
+  <tr>
+    <td><code>panel-watchdog.ps1</code></td>
+    <td class="bad">1445 bytes, sha256 <code>a18d2491...</code>, dated 2026-11-28 08:24, no <code>TickWindowSeconds</code>:
+      the listening-socket check</td>
+    <td class="ok">13748 bytes, sha256 <code>efcb7d06...</code>, 13 mentions of <code>TickWindowSeconds</code>:
+      the tick check row 1571 landed</td>
+  </tr>
+  <tr>
+    <td><code>panel-watchdog-launch.py</code></td>
+    <td class="bad">1731 bytes, sha256 <code>090a5760...</code>, called <code>subprocess.run(...)</code> and dropped
+      the result</td>
+    <td class="ok">6431 bytes, sha256 <code>8c21b0d6...</code>, exits with the child's code
+      (<code>tools/panel-watchdog-launch.py:149</code>)</td>
+  </tr>
+</table>
+
+<p>The old socket check is described by the header the repo carries at <code>tools/panel-watchdog.ps1:3-9</code>: it
+asked <code>Get-NetTCPConnection</code> for a listening socket and exited 0 the moment it found one, so 58 passes over a
+4h 40m 55s loop hold all read the socket, wrote nothing and reported success. That file exits 0 whether or not the panel's
+loop is running, which is why three versions of silence looked like health.</p>
+
+<h2>2. The deploy is a command now, and it checks its own bytes</h2>
+<p><code>tools/sync-panel-watchdog.mjs</code> copies the two repo files to <code>%USERPROFILE%\.wag</code>, hashes the
+source before the write and hashes what it reads back after it (<code>tools/sync-panel-watchdog.mjs:145-160</code>).
+<code>--check</code> is the same comparison with nothing written, so "is this host current?" is one command with an exit
+code. The repo files are the source and <code>%USERPROFILE%\.wag</code> is the installed location: there is no third
+copy. <code>npm run watchdog:sync</code> and <code>npm run watchdog:check</code> are the routes.</p>
+
+<h3>Before the deploy, the check caught the real host</h3>
+<pre>$ npm run --silent watchdog:check
+sync-panel-watchdog 3.46.0 check -&gt; C:\Users\roper\.wag
+STALE    panel-watchdog-launch.py  deployed sha256 090a5760   1731 bytes, repo sha256 8c21b0d6   6431 bytes
+STALE    panel-watchdog.ps1        deployed sha256 a18d2491   1445 bytes, repo sha256 efcb7d06  13748 bytes
+watchdog: 2 of 2 deployed files are not the repo's; run node tools/sync-panel-watchdog.mjs
+exit 1</pre>
+
+<h3>The deploy</h3>
+<pre>$ npm run --silent watchdog:sync
+STALE    panel-watchdog-launch.py  deployed sha256 090a5760   1731 bytes, repo sha256 8c21b0d6   6431 bytes
+written  panel-watchdog-launch.py  sha256 8c21b0d6   6431 bytes  C:\Users\roper\.wag\panel-watchdog-launch.py  read back, hash matches
+STALE    panel-watchdog.ps1        deployed sha256 a18d2491   1445 bytes, repo sha256 efcb7d06  13748 bytes
+written  panel-watchdog.ps1        sha256 efcb7d06  13748 bytes  C:\Users\roper\.wag\panel-watchdog.ps1  read back, hash matches
+watchdog: 2 of 2 deployed files are the repo's; the task runs C:\Users\roper\.wag\panel-watchdog-launch.py
+exit 0
+
+$ sha256sum /c/Users/roper/.wag/panel-watchdog.ps1 /c/Users/roper/.wag/panel-watchdog-launch.py
+efcb7d065bf32c052df3ece9e058151874b56af87ab4b19ad107d17d2c57d55c  panel-watchdog.ps1
+8c21b0d6a2753748362fca4e5ac858a85964385ec89420ba245fd76db7e3170c  panel-watchdog-launch.py
+
+$ npm run --silent watchdog:check
+current  panel-watchdog-launch.py  sha256 8c21b0d6   6431 bytes
+current  panel-watchdog.ps1        sha256 efcb7d06  13748 bytes
+watchdog: 2 of 2 deployed files are the repo's
+exit 0</pre>
+
+<p class="cite">The task action itself was not touched. <code>schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /XML</code>
+still reads Command <code>"C:/Users/roper/AppData/Local/hermes/tools/python-3.14.9+20261021-win32-x64/pythonw.exe"</code>,
+Arguments <code>"C:\Users\roper\.wag\panel-watchdog-launch.py"</code>, status Ready. The new bytes live behind that
+unchanged action.</p>
+
+<h2>3. The launcher used to swallow the verdict</h2>
+<p>A scheduled task's <b>Last Result</b> is the exit code of the process its action starts. The old launcher started
+pwsh and threw the result away, so a failing check would still have been reported as a successful task.</p>
+
+<h3>Before (the deployed 1731 byte file)</h3>
+<pre>subprocess.run(
+    [PWSH, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", WATCHDOG],
+    creationflags=CREATE_NO_WINDOW,
+    timeout=240,
+    check=False,
+)          # no returncode is read, and the process exits 0</pre>
+
+<h3>After (<code>tools/panel-watchdog-launch.py</code>)</h3>
+<pre>completed = subprocess.run(...)          # line 129
+code = completed.returncode              # line 130
+...
+if code == 0: return 0                   # line 143
+if 0 &lt; code &lt; 256: return code           # line 145
+return 1                                 # line 147
+sys.exit(main(sys.argv[1:]))             # line 149</pre>
+<p>0, 1 and 2 pass through untouched: 1 is a failed check, 2 is a usage or shell refusal. A crash (a negative code) is
+reported as 1 rather than as a 32-bit number nobody can read, and a pwsh that hangs past 240 s is killed and reported as
+1 (<code>tools/panel-watchdog-launch.py:135-140</code>).</p>
+
+<h2>4. The task itself, proved</h2>
+<p>All three runs below started from Task Scheduler and are read from
+<code>schtasks /Query /V /FO LIST</code> plus the check's own log line in
+<code>C:\Users\roper\.wag\logs\panel-watchdog.log</code>. The log is shared with every hand run of the check on this
+host, so each claim is pinned to its own timestamp.</p>
+
+<table>
+  <tr><th>run</th><th>task Last Result</th><th>the check's own log line</th></tr>
+  <tr>
+    <td>the live task, started by hand at 09:53:09 while the panel was healthy</td>
+    <td class="ok">0</td>
+    <td class="ok">09:53:20 PASS pid=27508 version=3.43.175 samples 166106 -&gt; 166145 delta=39 min=2 window=10s
+      timeout=3s sampleMs=250 readMs=4</td>
+  </tr>
+  <tr>
+    <td>the live task, on its own five minute clock at 09:54:00, healthy panel</td>
+    <td class="ok">0</td>
+    <td class="ok">09:54:12 PASS pid=27508 version=3.43.175 samples 166307 -&gt; 166346 delta=39 min=2 window=10s
+      timeout=3s sampleMs=250 readMs=4</td>
+  </tr>
+  <tr>
+    <td>a second registration of the same action chain at 09:54:01, <code>-BaseUri</code> pointed at a socket that
+      accepts and never answers</td>
+    <td class="bad">1</td>
+    <td class="bad">09:54:05 FAIL TIMEOUT after 3052ms - The request was canceled due to the configured
+      HttpClient.Timeout of 3 seconds elapsing.; a held event loop cannot answer, so this is a failure, not a pass<br>
+      09:54:05 FAIL check failed at http://127.0.0.1:7493 with window=10s minTicks=2 timeout=3s</td>
+  </tr>
+</table>
+
+<h3>How the frozen case was planted, and why it is a second registration</h3>
+<p>A frozen panel cannot be produced on the live panel without stopping or restarting it, which this row forbids. So the
+failure was proved through the <b>same chain</b> the live task uses: pythonw launches the deployed
+<code>panel-watchdog-launch.py</code>, which starts pwsh 7 on the deployed <code>panel-watchdog.ps1</code>, which reads a
+port. The only difference is an appended <code>-BaseUri</code>, passed through the launcher's
+<code>--watchdog-arg</code>:</p>
+<pre>Command:    "C:/Users/roper/AppData/Local/hermes/tools/python-3.14.9+20261021-win32-x64/pythonw.exe"
+Arguments:  "C:\Users\roper\.wag\panel-watchdog-launch.py" --watchdog-arg -BaseUri --watchdog-arg http://127.0.0.1:7493
+Result:     Last Result 1 on 2026-12-28 09:54:01</pre>
+<p>The fixture was a Node TCP server that accepts the connection and never writes a byte; a plain
+<code>curl -m 3</code> against it exited 28 after 3.011 s, which is the shape of a held loop from the client's side.
+The probe task was deleted in the same pass (<code>schtasks /Delete ... /F</code> succeeded) and
+<code>schtasks /Query /FO LIST | grep -i watchdog</code> now lists only the real task. With the old launcher this run
+would have reported <b>0</b>: the check's exit code never left the launcher.</p>
+
+<h2>5. The shell trap: <code>-NoProxy</code> under Windows PowerShell 5.1</h2>
+<p><code>Invoke-WebRequest -NoProxy</code> exists only in PowerShell 6 and later. Under <code>powershell.exe</code> 5.1
+the parameter is rejected before any request is made, and the check used to fold that into UNREACHABLE, which is the one
+verdict it must never give for a shell problem.</p>
+
+<h3>Before (the file at ad5dd260, run under powershell.exe 5.1 against the live panel)</h3>
+<pre>2026-12-28 09:50:32 FAIL UNREACHABLE after 64ms - A parameter cannot be found that matches parameter name 'NoProxy'.; a held event loop cannot answer, so this is a failure, not a pass
+2026-12-28 09:50:32 FAIL check failed at http://127.0.0.1:7331 with window=10s minTicks=2 timeout=3s
+exit 1</pre>
+
+<h3>After (<code>tools/panel-watchdog.ps1:101</code>, same shell, same live panel)</h3>
+<pre>panel-watchdog: this check needs PowerShell 7 (pwsh) because it passes -NoProxy, which Windows PowerShell 5.1 does not have; run it as: pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "...\tools\panel-watchdog.ps1"
+exit 2
+log: 2026-12-28 09:50:33 FAIL panel-watchdog: this check needs PowerShell 7 (pwsh) because ...</pre>
+<p>One line, one exit code, and the same line in the log so it survives the task's console-free launch. The guard sits
+above every helper, so it cannot be reached after a request has already been attempted.</p>
+
+<h2>6. What did not change</h2>
+<ul>
+  <li>The check's meaning: window 10 s, minimum ticks 2, request timeout 3 s, unchanged at
+    <code>tools/panel-watchdog.ps1:58-60</code>. Row 1571 settled those and this row does not touch them.</li>
+  <li>The live panel was not restarted, stopped or asked to do anything. Its diagnostics were only read
+    (<code>pid 27508</code>, <code>version 3.43.175</code>, <code>loopLag.running true</code>, <code>sampleMs 250</code>).</li>
+  <li>The scheduled task was never disabled and its action was never rewritten. It reads Ready, and its next run is on
+    its own five minute clock.</li>
+  <li>The stall rule from row 1569 and the assistant wake path from row 1570 are untouched; this diff does not name those
+    files.</li>
+</ul>
+
+<h2>7. Gates run</h2>
+<table>
+  <tr><th>command</th><th>answer</th></tr>
+  <tr><td><code>node --test test/panel-watchdog.test.js test/panel-watchdog-deploy.test.js</code></td>
+    <td class="ok">11 pass, 0 fail in 14.0 s (row 1571's four tick fixtures plus this row's seven)</td></tr>
+  <tr><td><code>npm run verify:row-chips</code></td><td class="ok">178 checks, 0 failed</td></tr>
+  <tr><td><code>npm run absolute-paths</code></td><td class="ok">clean, 4146 tracked files, none new</td></tr>
+  <tr><td><code>npm run test:changed -- --list</code></td>
+    <td class="warnc">51 files, 6 to 10 minutes, because package.json is named by 51 tests. Not run whole: the row bounds
+      every command at two minutes. The pair that names the touched script and the new tool was run instead.</td></tr>
+</table>
+
+<h2>8. Version level, and why</h2>
+<p><code>node tools/version.mjs suggest</code> answered <b>patch</b>: "fix: is a fix, a doc, a refactor or a test-only
+change". Nothing external reads this differently: no REST route, no state file and no page changed, and the check's
+thresholds are untouched. The applied number is <b>3.47.1</b> rather than 3.46.1 because origin/main had already spent
+3.47.0 at <code>73fa744c</code>, and the tool refused to land a number the base carries.</p>
+
+<h2>9. Files</h2>
+<table>
+  <tr><th>file</th><th>what it is</th></tr>
+  <tr><td><code>tools/sync-panel-watchdog.mjs</code></td><td>the deploy and the check, one command each, hashes both
+    ways</td></tr>
+  <tr><td><code>tools/panel-watchdog-launch.py</code></td><td>the launcher, now in the repo, which passes the check's
+    exit code on as the task's own</td></tr>
+  <tr><td><code>tools/panel-watchdog.ps1</code></td><td>the tick check, plus the PowerShell 7 guard at line 101 and an
+    INSTALL block that names the deploy command</td></tr>
+  <tr><td><code>test/panel-watchdog-deploy.test.js</code></td><td>seven fixtures: byte for byte deploy, stale by both
+    hashes, missing, dry run, the 5.1 refusal, exit code propagation, argument passthrough</td></tr>
+  <tr><td><code>.gitattributes</code></td><td>one scoped <code>-text</code> rule for the launcher, so a CRLF checkout
+    cannot change the bytes a hash check compares</td></tr>
+  <tr><td><code>package.json</code></td><td><code>watchdog:sync</code>, <code>watchdog:check</code>, version 3.47.1</td></tr>
+</table>
+
+<h2>10. Repeating this</h2>
+<pre>npm run watchdog:check      # is the host running the repo's watchdog? exit 1 when it is not
+npm run watchdog:sync       # deploy both files, hash verified before the write and after the read back
+
+# healthy: the task's Last Result is 0 and the log carries a tick delta
+schtasks /Run /TN AgentWorktreeGui_PanelWatchdog
+schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /V /FO LIST | grep -i "last result"
+
+# frozen: point a socket that never answers at the same chain and read Last Result 1
+#   ...panel-watchdog-launch.py --watchdog-arg -BaseUri --watchdog-arg http://127.0.0.1:&lt;port&gt;</pre>
+
+<footer>
+  Row 1572 of assistant-3. The check's semantics belong to row 1571; the deployment and the shell guard belong here.
+  Every number on this page was read from this host on 2026-12-28, and the page names the version it measured.
+</footer>
+
+</main>
+</body>
+</html>
