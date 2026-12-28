@@ -46,13 +46,14 @@
 // below rewrites that file from the merged history, so the tag move and the render still run. Any other dropped
 // path still stops the landing before the checkout moves, with the same sentence it has always printed.
 //
-// A BRANCH WHOSE BUMP WAS TAKEN MOVES ITS NUMBER HERE. The number is chosen on the branch, from what main said
-// when the branch was cut, and spent at the merge; when main takes that same number in between, the merge
-// re-creates the bump commit as a no-op, the release tag stays on the commit that got there first, and the change
-// lands one commit after the release its number names (v1.210.2 named f499a264 while the replay guard landed at
-// cc11a4b). So before anything is merged the branch's package.json is read against origin/main's again; when it is
-// not above it, the number is moved on the branch's own tip, pushed, and the PR is read again. The release tag then
-// names the commit that first declares the number, which is the one the merge re-creates from that push.
+// THE NUMBER IS THE LANDING'S, TAKEN FROM THE TARGET (queue row 1577). A branch's number is a guess made when it
+// was cut, and two branches make it at once: that is the conflict this landing removes. Before the merge the
+// branch's package.json version line and CHANGELOG.md are set to the TARGET's own (tools/land-version.mjs), so no
+// two branches can disagree about either file and neither merge needs a rebase; after it, at the merged tip, the
+// lander writes the next number above the target's at the LEVEL the branch judged, places the branch's changelog
+// entry at the top of the target's file with its text verbatim, and claims the number with an annotated tag at the
+// commit that declares it. What the branch judged is recorded before the rewrite, so a re-run reads it back instead
+// of guessing, and a level that cannot be read stops the landing BEFORE the merge.
 //
 // A SALVAGE COMMIT IS FOLDED, NEVER LANDED. The panel commits a reaped run's uncommitted files as
 // `wip: row <id> salvaged from run <run>` (lib/jobs.js). Landed by a rebase, that machine subject reaches the base
@@ -78,6 +79,25 @@ import { moveReleaseTag, readRemoteTagMap } from "./release-tag.mjs";
 import { checkReportVersions, writeLandingVersions } from "./report-landing-version.mjs";
 import { compareVersions, inferLevel, nextVersion } from "./version-number.mjs";
 import { landingReceiptStep } from "./verify-landing.mjs";
+import {
+  alignBranch,
+  branchCommits as commitsInRange,
+  levelChoice,
+  readAt,
+  readRecord,
+  repoKey,
+  readTakeover,
+  readVersionAt,
+  remoteVersions,
+  suggestLevel,
+  takeoverStep,
+  versionFor,
+  writeRecord,
+  CHANGELOG_FILE,
+  PACKAGE_FILE,
+  RECORD_SCHEMA,
+} from "./land-version.mjs";
+import { resolveStateDir } from "../lib/landing-receipt.js";
 
 const DASHED = "\u2014"; // the separator tools/changelog.mjs and tools/land.mjs print
 
@@ -549,61 +569,22 @@ export function remoteVersionTags(root, remote) {
   return { versions, note: null };
 }
 
-// Move the number on the branch itself, so the merge carries it like any other bump and the tag names the commit
-// the merge re-creates from it. Only a clean tip can be written: a bump commit carries package.json and nothing
-// else, and a tree with somebody's edits in it must not become a commit under a version number.
-function moveBranchBump({ root, to, remote, branch, align = null }) {
-  const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "").split("\n").filter(Boolean);
-  if (dirty.length) {
-    return {
-      ok: false,
-      error: `this tree carries ${dirty.length} tracked change${dirty.length === 1 ? "" : "s"} (${dirty.slice(0, 3).join("; ")}), so a bump commit would carry somebody else's work`,
-    };
-  }
-  const file = path.join(root, "package.json");
-  let text;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return { ok: false, error: `no package.json at ${file}` };
-  }
-  let wrote = false;
-  const out = text.replace(/^([ \t]*"version"[ \t]*:[ \t]*")[^"]*(")/m, (_m, a, b) => {
-    wrote = true;
-    return a + to + b;
-  });
-  if (!wrote) return { ok: false, error: "could not find a top-level \"version\" line to write" };
-  writeFileSync(file, out);
-  // THE PAGE'S OWN CLAIM MOVES WITH THE NUMBER (row 1573). A landing-time report this branch carries was written
-  // against the number the branch had, and this is the moment another lane's number made that wrong. The field is
-  // rewritten BEFORE the commit so the bump commit carries both: the release tag anchors that commit, and a reader
-  // who opens the tag's tree finds pages naming the number it declares.
-  const extra = align ? align(String(to)) : [];
-  const paths = ["package.json", ...extra];
-  try {
-    git(root, ["add", "--", ...paths]);
-    git(root, ["commit", "-q", "-m", `chore: ${to} - the version this landing carries`, "--", ...paths]);
-  } catch (e) {
-    return {
-      ok: false,
-      error: `the number is written but the bump commit refused - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`,
-    };
-  }
-  const sha = git(root, ["rev-parse", "HEAD"]);
-  try {
-    git(root, ["push", remote, `HEAD:refs/heads/${branch}`]);
-  } catch (e) {
-    return {
-      ok: false,
-      sha,
-      error: `the bump commit ${short(sha)} is local, but the push to ${remote} was refused - ${String((e.stderr || e.message || "").trim().split("\n").filter(Boolean).slice(-1)[0] || "unknown error")}`,
-    };
-  }
-  const there = (gitOk(root, ["ls-remote", remote, `refs/heads/${branch}`]) || "").split(/\s+/)[0] || "";
-  if (there !== sha) {
-    return { ok: false, sha, error: `the push returned, but ${remote}/${branch} reads ${short(there) || "nothing"}, not ${short(sha)}` };
-  }
-  return { ok: true, sha };
+// THE BUMP MOVES TO THE TARGET (queue row 1577). This used to write a free number above the base's onto the
+// branch, which is a guess made twice by two lanes: the same number taken by the other landing, an hour of rebasing,
+// and a release number force-moved off a commit. Now the landing takes the branch's number AWAY: every one of the
+// branch's own commits is re-created with package.json's version line and CHANGELOG.md exactly as the target has
+// them, so no two branches can disagree about either file and neither merge needs a rebase. What the branch
+// contributed - the level its bump declared and the entry its copy of the file carried - is recorded before the
+// rewrite and written at the merged tip by the landing's own version step.
+//
+// The report pages the branch carries follow the number they will land as, written BEFORE the rewrite so the
+// rewritten commits carry them: the field is the same one tools/report-landing-version.mjs judges, and a page that
+// claims a number the landing does not carry is the finding row 1573 filed.
+function moveBranchBump({ root, baseRef, tipCommit, targetVersion, targetText, remote, branch, align = null }) {
+  const extra = align ? align(targetVersion) : [];
+  const aligned = alignBranch({ root, baseRef, tipCommit, branch, remote, targetVersion, targetText, pages: extra });
+  if (!aligned.ok) return { ok: false, error: aligned.why };
+  return { ok: true, sha: aligned.sha, before: aligned.before, commits: aligned.commits, changed: aligned.changed };
 }
 
 // A rebase merge GitHub refuses because of what the branch carries. A turnover branch that merged the base into
@@ -707,29 +688,12 @@ function isAncestor(cwd, commit, ref) {
   }
 }
 
-// The stranded-tag read: one remote tag, two ancestry questions, and the branches that still hold its commit. A
-// remote that cannot be read is not a stranded tag (the tag step says what it could not read), and a commit this
-// clone does not carry cannot be judged here, so neither is refused on the strength of this read.
-function readStrandedTagRefusal({ root, primary, baseRef, tipCommit, version, branch, remote }) {
-  if (!version || !tipCommit) return null;
-  const read = readRemoteTagMap(primary, remote);
-  if (read.kind !== "remote") return null;
-  const tag = read.tags.get(`v${version}`);
-  if (!tag || !tag.commit) return null;
-  if (!gitHas(root, `${tag.commit}^{commit}`)) return null;
-  const onBase = isAncestor(primary, tag.commit, baseRef);
-  const onBranch = isAncestor(root, tag.commit, tipCommit);
-  return strandedTagRefusal({
-    version,
-    name: `v${version}`,
-    commit: tag.commit,
-    onBase,
-    onBranch,
-    branches: onBase || onBranch ? [] : branchesHolding(root, tag.commit),
-    branch,
-    baseRef,
-  });
-}
+// A stranded claim used to be read here and refused before the merge. Under the version-ownership rule (row 1577)
+// the landing writes the anchor itself, at the commit that declares the number, so a claim the target does not carry
+// is MOVED by the version step instead of blocking the landing: a worker who rebased after `version.mjs apply` is
+// the normal case, not a fault. The pure judgement is kept for its unit test and for a caller that needs to say
+// what a tag means; nothing refuses on it any more.
+
 // The line that names the changelog's state, taken from what `tools/land.mjs --check` printed: its file line when
 // it has one ("CHANGELOG.md is current" or "CHANGELOG.md is stale - it would add v1.2.3"), and its first line when
 // it refused before naming the file. Pure, so the reading is pinned without running a repository.
@@ -752,6 +716,7 @@ export function changelogLine(text) {
 export const RENDER_STEP = "the changelog render";
 export const TAG_STEP = "the release tag move";
 export const CHECK_STEP = "the changelog check";
+export const VERSION_STEP = "the version and the changelog entry";
 
 // One step's line. DONE is decided by the state the step exists to produce, never by its command's exit code, and
 // the line says both when they disagree: a renderer that committed and pushed and then failed over the anchor has
@@ -997,13 +962,18 @@ function main(argv) {
   // an already-merged PR has to say rather than fail.
   const branchName = gitOk(root, ["symbolic-ref", "--short", "-q", "HEAD"]);
   const headRef = pr.head ? `refs/remotes/${remote}/${pr.head}` : null;
+  // THIS TREE'S OWN HEAD OUTRANKS THE PULL REQUEST'S RECORDED SHA when the tree is on the pull request's branch: a
+  // gh answer is a snapshot from before the read, and a branch that moved since (a worker's push, a rebase, this
+  // landing's own alignment on a re-run) would be judged by a commit it no longer points at. A landing run from the
+  // primary checkout or from a detached tree still reads the recorded sha, then the remote-tracking ref.
+  const onBranch = Boolean(branchName && pr.head && branchName === pr.head);
   const readTip = () =>
-    pr.headCommit && gitHas(root, `${pr.headCommit}^{commit}`)
-      ? pr.headCommit
-      : headRef && gitHas(root, `${headRef}^{commit}`)
-        ? git(root, ["rev-parse", headRef])
-        : branchName && pr.head && branchName === pr.head
-          ? git(root, ["rev-parse", "HEAD"])
+    onBranch
+      ? git(root, ["rev-parse", "HEAD"])
+      : pr.headCommit && gitHas(root, `${pr.headCommit}^{commit}`)
+        ? pr.headCommit
+        : headRef && gitHas(root, `${headRef}^{commit}`)
+          ? git(root, ["rev-parse", headRef])
           : null;
   let tipCommit = readTip();
   let tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
@@ -1014,21 +984,34 @@ function main(argv) {
 
   let plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
 
-  // The number, read the way the bump tool reads it: the branch's declared version against the base's, now. A
-  // branch whose bump is not above the base is landing after the base took its number; merging it would carry the
-  // change with no bump of its own, which is the race this re-check exists to catch.
+  // THE NUMBER AND THE ENTRY ARE THE LANDING'S, TAKEN FROM THE TARGET (queue row 1577). A branch's number is a
+  // guess made when it was cut, and two branches make it at once - that is the conflict this row removes. What the
+  // branch does judge is the LEVEL, read from the shape of its own bump or, when it did not bump, from the commits
+  // `node tools/version.mjs suggest` reads. The number above the target's, and where the entry sits, come from
+  // origin/main at the moment of the merge. A re-run reads the level back out of the landing's own record, because
+  // by then the branch has been aligned and carries no bump to read.
+  const stateDir = resolveStateDir(process.env);
   const baseVersion = versionFromRef(primary, baseRef);
   const branchVersion = tipCommit ? versionFromRef(root, tipCommit) : null;
   const tagRead = remoteVersionTags(primary, remote);
   const cutBase = tipCommit ? gitOk(root, ["merge-base", tipCommit, baseRef]) : null;
   const cutVersion = cutBase ? versionFromRef(root, cutBase) : null;
-  const bump = landingBump({
-    branchVersion,
-    baseVersion,
-    tags: tagRead.versions,
-    level: cutVersion && branchVersion ? inferLevel(branchVersion, cutVersion) : null,
-    baseRef,
-  });
+  const repoId = repoKey(primary);
+  const recorded = readRecord(stateDir, pr.number, repoId);
+  // WHAT BLOCKS A NUMBER: only a number whose tag names a commit the TARGET carries. A tag another branch claimed
+  // and has not landed is a draft, and the target's own line must not wait for it - that lane renumbers by the same
+  // rule when it lands.
+  const tagMap = readRemoteTagMap(primary, remote);
+  const blocked = (version) => {
+    if (tagMap.kind !== "remote") return false;
+    const tag = tagMap.tags.get(`v${version}`);
+    return Boolean(tag && tag.commit) && isAncestor(primary, tag.commit, baseRef);
+  };
+  const level =
+    recorded && recorded.level
+      ? { level: recorded.level, source: "the landing's own record", why: `this pull request's record already judged a ${recorded.level}` }
+      : levelChoice({ branchVersion, cutVersion, suggested: suggestLevel({ root }).level, baseRef });
+  const bump = landingBump({ branchVersion, baseVersion, tags: tagRead.versions, level: level.level, baseRef });
 
   let salvage = readSalvagePlan(root, baseRef, tipCommit);
 
@@ -1045,26 +1028,51 @@ function main(argv) {
     }
     if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
 
-    // THE STRANDED TAG, refused here for the same reason the real run refuses it before the merge: a tag for the
-    // version this landing carries that names a commit neither the base nor the branch can reach is a claim the
-    // landing's own anchor cannot repair, and merging over it leaves the render and the check refusing afterwards.
-    if (!pr.merged) {
-      const stranded = readStrandedTagRefusal({ root, primary, baseRef, tipCommit, version: branchVersion, branch: pr.head, remote });
-      if (stranded) {
-        console.log(`land-pr: refused - ${stranded.why}`);
+    // A STRANDED CLAIM IS NOT REFUSED ANY MORE, IT IS REPAIRED (row 1577). A tag for the version this landing
+    // carries that names a commit neither the base nor the branch can reach used to be unrepairable, because the
+    // landing's anchor was the branch's own claim and merging over it left the render and the check refusing. The
+    // anchor is now written by the landing at the commit that declares the number, so a claim the target does not
+    // carry (a rebase dangled it, a worker's push was rewritten) is moved by the version step, and the check says
+    // which commit it moves. What is still refused is a tag for a number the TARGET already carries - that is a
+    // release, not a claim, and the version check above names it.
+
+    // THE NUMBER AND THE ENTRY (row 1577). A merged pull request has already spent its number and placed its
+    // entry; what is written here is the reading an unmerged one would act on, so the repair is visible before
+    // anything is pushed.
+    console.log(`land-pr: ${level.level ? `the level is the branch's own judgement - ${level.why}` : `the level cannot be read - ${level.why}`}`);
+    if (!level.level) {
+      console.log("land-pr: the landing would refuse before the merge, because a number it cannot justify is not one it may write");
+      return 1;
+    }
+    if (!tipCommit) {
+      console.log(`land-pr: the branch tip is not in this clone, so the entry and the alignment cannot be read (--check writes nothing)`);
+    } else {
+      const preview = readTakeover({ root, baseRef, tipRef: tipCommit, level: level.level, tags: tagRead.versions, blocked });
+      if (!preview.ok) {
+        console.log(`land-pr: the landing would refuse before the merge - ${preview.why}`);
         return 1;
       }
-    }
-
-    // THE NUMBER. A MERGED pull request has already spent its number: the "move" the landing would have made is the
-    // record of what it did, never a step still owed, so it must not read as one here. Only an unmerged PR is told
-    // that its number would move.
-    if (bump.action === "move" && pr.merged) {
-      console.log(`land-pr: the branch's number ${bump.from} is already on ${baseRef} - the landing spent it, so there is nothing to move`);
-    } else if (bump.action === "move") {
-      console.log(`land-pr: ${bump.why} (--check writes nothing)`);
-    } else if (bump.action === "unknown") {
-      console.log(`land-pr: the number was not judged - ${bump.why}`);
+      if (pr.merged) {
+        console.log(`land-pr: PR #${pr.number} is MERGED, so the number and the entry were decided at the merge; the record is ${recorded ? `v${recorded.version} (${recorded.status})` : "absent"}`);
+      } else {
+        console.log(`land-pr: ${preview.why} (--check writes nothing)`);
+        if (preview.entries.length) {
+          console.log(
+            `land-pr: the branch's entry ${JSON.stringify(preview.entries[0].heading)} would be placed at the top of ${baseRef}'s ${CHANGELOG_FILE} under v${preview.version}, its text untouched`,
+          );
+        }
+        if (preview.needsAlign) {
+          const commits = commitsInRange(root, baseRef, tipCommit).length;
+          console.log(
+            `land-pr: the branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} would be taken from ${baseRef} across ${commits} of its own commits, so two landings cannot conflict on either (--check writes nothing)`,
+          );
+        } else {
+          console.log(`land-pr: the branch carries neither a number nor a changelog entry, so neither file is rewritten before the merge`);
+        }
+      }
+      if (bump.action === "unknown") console.log(`land-pr: the branch's number was not compared - ${bump.why}`);
+      else if (bump.action === "move") console.log(`land-pr: the branch's bump ${bump.from} is not above ${baseRef}'s ${bump.baseVersion}, which no longer matters: the number is the target's, at ${preview.version}`);
+      else console.log(`land-pr: the branch's bump ${bump.version} is above ${baseRef}'s ${bump.baseVersion}; the number the landing carries is ${preview.version}, taken from the target`);
     }
 
     // THE SALVAGE FOLD, reported but never written: `--check` reads the branch's own commits and says what the
@@ -1114,42 +1122,81 @@ function main(argv) {
     return 1;
   }
 
-  // A STRANDED TAG IS REFUSED BEFORE THE MERGE. Read here, before the number moves and before the branch is folded,
-  // so the question is about the branch the PR names: does the tag for the version this tree carries name a commit
-  // either the base or the branch can reach? The normal pre-landing anchor does (the branch's own bump commit), and
-  // the tag move settles it after the merge. One that names a commit neither reaches is a claim this landing's
-  // anchor cannot repair, and the render and the check would refuse over it with the merge already made - which is
-  // the state a person must fix and cannot merge again. So it is named now, with the tag, the commit and the branch.
+  // A STRANDED CLAIM IS REPAIRED BY THE VERSION STEP, NOT REFUSED (row 1577). The old rule assumed the landing's
+  // anchor was the branch's own claim; it is now written at the commit that declares the number, so a claim the
+  // target does not carry is moved and the note says from which commit. A tag for a number the TARGET carries is a
+  // release, and the tag read above refuses that before this point.
+
+  // THE VERSION AND THE ENTRY ARE TAKEN FROM THE TARGET BEFORE THE MERGE (row 1577). Two things happen here, and
+  // both are refusals-first: the landing reads what it will write (the level, the number, the entry) and records it,
+  // then rewrites the branch's package.json version line and CHANGELOG.md to the target's own, so the branch stops
+  // carrying either and no sibling landing can conflict with it. A level that cannot be read stops the landing
+  // BEFORE the merge - a number it cannot justify is not one it may write - and so does a branch that carries more
+  // than one entry, or a tree that is not the pull request's own.
+  let takeover = { ok: false, why: "the pull request is already merged, so the merge decided its number" };
   if (!pr.merged) {
-    const stranded = readStrandedTagRefusal({ root, primary, baseRef, tipCommit, version: branchVersion, branch: pr.head, remote });
-    if (stranded) {
-      console.error(`land-pr: refused - ${stranded.why}`);
+    if (!level.level) {
+      console.error(`land-pr: refused - ${level.why}`);
       return 1;
     }
-  }
-
-  // The re-check acted on, before anything is merged: the number is moved on the branch's own tip and pushed, and
-  // then the PR is read again - the head sha moved with the push, and GitHub recomputes mergeability. A re-run
-  // finds the branch above the base and carries it, so this is idempotent.
-  if (bump.action === "move") {
     if (tagRead.note) console.log(`land-pr: ${tagRead.note}`);
-    if (pr.merged) {
-      console.log(
-        `land-pr: PR #${pr.number} is already MERGED, so the number cannot move - its bump (${bump.from}) is already ` +
-          `on ${baseRef}; the tag and the render still run, and the changelog will name this landing under ${baseRef}'s number`,
-      );
-    } else if (!pr.head || branchName !== pr.head) {
-      console.error(
-        `land-pr: refused - ${bump.why}; this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the PR's branch"}, ` +
-          "so the number cannot be written and pushed from here - run this from the PR's own tree",
-      );
+    if (!tipCommit) {
+      console.error(`land-pr: refused - the pull request's head is not in this clone, so the version and the entry it carries cannot be read; nothing was merged`);
       return 1;
+    }
+    takeover = readTakeover({ root, baseRef, tipRef: tipCommit, level: level.level, tags: tagRead.versions, blocked });
+    if (!takeover.ok) {
+      console.error(`land-pr: refused - ${takeover.why}`);
+      return 1;
+    }
+    const entries = takeover.entries;
+    let pagePaths = [];
+    // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573), judged HERE: before the branch's files are taken from
+    // the target, so the tree still carries the number the page was written against. The alignment below then moves
+    // the field to the number this landing carries, which is why a page that disagrees is refused now - the landing
+    // is the last actor that can refuse it, and the last one that can still say WHICH file and WHICH number.
+    // A re-run whose branch this landing has already aligned is exempt: its pages already carry the landing's
+    // number, and the tree's number is the target's, so the comparison this gate makes would be against the wrong
+    // side of a write this run already made.
+    const rewroteBefore = Boolean(
+      recorded && recorded.status === "pending" && recorded.targetVersion && recorded.targetVersion === takeover.targetVersion && compareVersions(takeover.branchVersion, takeover.targetVersion) === 0,
+    );
+    if (rewroteBefore) {
+      console.log(`land-pr: this branch was already aligned to ${baseRef}'s ${takeover.targetVersion} by an earlier run of this landing, so its pages are not judged again`);
     } else {
+      const carriedNumber = takeover.version;
+      const claims = checkReportVersions({ root, base: baseRef });
+      if (claims.code === 2) {
+        console.error(`land-pr: refused - the landing-time reports under docs/reports could not be judged - ${claims.error}`);
+        return 1;
+      }
+      if (!claims.ok) {
+        console.error(
+          `land-pr: refused - ${claims.findings.length} finding${claims.findings.length === 1 ? "" : "s"} in the ` +
+            `landing-time reports, against the number this landing carries (${carriedNumber || "unknown"})`,
+        );
+        for (const f of claims.findings) console.error(`  ${f.kind.padEnd(10)} ${f.message}`);
+        console.error("  a page must name the release that carries it, and that release must be the one it lands in:");
+        console.error(`    node tools/report-landing-version.mjs --write ${carriedNumber || "<version>"}`);
+        console.error("    git commit -am \"docs: the landing version the page now names\" && git push   # then run this again");
+        return 1;
+      }
+      if (claims.claimed) {
+        console.log(
+          `land-pr: ${claims.claimed} landing-time report${claims.claimed === 1 ? "" : "s"} name the release that carries ` +
+            `${claims.claimed === 1 ? "it" : "them"}${claims.inFlight ? ` (${claims.inFlight} in flight at ${carriedNumber})` : ""}`,
+        );
+      }
+    }
+    if (takeover.needsAlign) {
+      if (!pr.head || branchName !== pr.head) {
+        console.error(
+          `land-pr: refused - this branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} have to be taken from ${baseRef}, ` +
+            `and this tree is on ${branchName || "a detached HEAD"}, not ${pr.head || "the pull request's branch"}; run this from the pull request's own tree`,
+        );
+        return 1;
+      }
       const moved = moveBranchBump({
-        root,
-        to: bump.to,
-        remote,
-        branch: pr.head,
         align: (version) => {
           const written = writeLandingVersions({ root, version, base: baseRef });
           if (!written.ok) {
@@ -1157,78 +1204,121 @@ function main(argv) {
             return [];
           }
           const touched = [...written.changed, ...written.added];
+          pagePaths = touched;
           if (touched.length) {
             console.log(
-              `land-pr: the landing-version field follows the number into ${bump.to} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
+              `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,
             );
           }
           return touched;
         },
+        root,
+        baseRef,
+        tipCommit,
+        targetVersion: takeover.targetVersion,
+        targetText: takeover.targetText,
+        remote,
+        branch: pr.head,
       });
       if (!moved.ok) {
-        console.error(`land-pr: refused - ${bump.why}; the number could not be moved - ${moved.error}`);
+        console.error(`land-pr: refused - ${moved.error}; nothing was merged`);
         return 1;
       }
       console.log(
-        `land-pr: the bump PR #${pr.number} carried (${bump.from}) is already on ${baseRef} (${bump.baseVersion}) - ` +
-          `the merge would re-create it as a no-op, so the number moved to ${bump.to} (commit ${short(moved.sha)} pushed to ${pr.head})`,
+        `land-pr: the branch's ${PACKAGE_FILE} version line and ${CHANGELOG_FILE} are taken from ${baseRef} ` +
+          `(${takeover.targetVersion}), across ${moved.commits} of its own commits; every other byte of its tip is unchanged ` +
+          `(${short(moved.before)} -> ${short(moved.sha)} pushed to ${pr.head})`,
       );
       try {
         pr = ghView(gh, String(pr.number));
       } catch (e) {
         console.error(
-          `land-pr: the number moved to ${bump.to} and was pushed, but gh could not read the PR back - ` +
+          `land-pr: the branch was aligned and pushed, but gh could not read the pull request back - ` +
             `${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}; nothing was merged`,
         );
         return 1;
       }
-      // The head is the commit that was just pushed: no re-read can be fresher, and GitHub's own view of it is
-      // the merge's business.
       tipCommit = moved.sha;
-      tipTree = tipCommit ? gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]) : null;
+      tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
       plan = landPrPlan({ pr, base, primaryBranch, tracked, ahead, behind, dirtyLines, method: opt.method });
       if (plan.action === "refuse") {
-        console.error(`land-pr: the number moved to ${bump.to} and was pushed, but the landing stopped - ${plan.why}`);
+        console.error(`land-pr: the branch was aligned and pushed, but the landing stopped - ${plan.why}`);
+        return 1;
+      }
+      // The target can move while the branch is being rewritten, and a branch aligned to a number main has left
+      // behind is the conflict this row removes. Read the target again and align again, bounded: after three
+      // moves the answer is a refusal that names them, never a merge into a conflict.
+      for (let again = 0; again < 3; again += 1) {
+        const now = readVersionAt(root, baseRef);
+        const nowText = readAt(root, baseRef, CHANGELOG_FILE);
+        if (now === takeover.targetVersion && nowText === takeover.targetText) break;
+        const redo = moveBranchBump({
+          align: () => pagePaths,
+          root,
+          baseRef,
+          tipCommit,
+          targetVersion: now,
+          targetText: nowText,
+          remote,
+          branch: pr.head,
+        });
+        if (!redo.ok) {
+          console.error(`land-pr: refused - ${baseRef} moved to ${now} while the branch was being aligned, and the second alignment failed - ${redo.error}; nothing was merged`);
+          return 1;
+        }
+        console.log(`land-pr: ${baseRef} moved to ${now} while the branch was being aligned, so the branch was aligned again (${short(tipCommit)} -> ${short(redo.sha)})`);
+        tipCommit = redo.sha;
+        tipTree = gitOk(root, ["rev-parse", `${tipCommit}^{tree}`]);
+        takeover = { ...takeover, targetVersion: now, targetText: nowText };
+        try {
+          pr = ghView(gh, String(pr.number));
+        } catch {
+          /* the aligner read the remote itself; the merge below is what would fail, and it names its own reason */
+        }
+      }
+      const finalTarget = readVersionAt(root, baseRef);
+      if (finalTarget !== takeover.targetVersion) {
+        console.error(
+          `land-pr: refused - ${baseRef} moved three times while this branch was being aligned (now ${finalTarget}); nothing was merged, and the landing needs a quiet moment to write its version`,
+        );
         return 1;
       }
     }
-  }
-
-  // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573), judged before anything is merged. A page that says it ships
-  // in one release and lands in another is the defect three reports shipped with tonight, and the landing is the last
-  // actor that can refuse it. The number moved path above already rewrote the field inside its own bump commit; a
-  // landing whose number did NOT move cannot rewrite a bump commit that is already on the branch, so a page that
-  // disagrees is refused here, with the file, what it claims, the release that carries it and the one command that
-  // settles it. A MERGED pull request is never refused here: the merge is the answer, and the tag and render steps
-  // after it are what finish a landing.
-  if (!pr.merged) {
-    const carriedNumber = bump.action === "move" ? bump.to : branchVersion;
-    const claims = checkReportVersions({ root, base: baseRef });
-    if (claims.code === 2) {
-      console.error(`land-pr: refused - the landing-time reports under docs/reports could not be judged - ${claims.error}`);
+    const next = versionFor({ targetVersion: takeover.targetVersion, level: level.level, tags: tagRead.versions, blocked, baseRef });
+    if (!next.ok) {
+      console.error(`land-pr: refused - ${next.why}`);
       return 1;
     }
-    if (!claims.ok) {
-      console.error(
-        `land-pr: refused - ${claims.findings.length} finding${claims.findings.length === 1 ? "" : "s"} in the ` +
-          `landing-time reports, against the number this landing carries (${carriedNumber || "unknown"})`,
-      );
-      for (const f of claims.findings) console.error(`  ${f.kind.padEnd(10)} ${f.message}`);
-      console.error("  a page must name the release that carries it, and that release must be the one it lands in:");
-      console.error(`    node tools/report-landing-version.mjs --write ${carriedNumber || "<version>"}`);
-      console.error("    git commit -am \"docs: the landing version the page now names\" && git push   # then run this again");
-      return 1;
-    }
-    if (claims.claimed) {
-      console.log(
-        `land-pr: ${claims.claimed} landing-time report${claims.claimed === 1 ? "" : "s"} name the release that carries ` +
-          `${claims.claimed === 1 ? "it" : "them"}${claims.inFlight ? ` (${claims.inFlight} in flight at ${carriedNumber})` : ""}`,
-      );
-    }
+    takeover = { ...takeover, version: next.version, entries };
+    // THE RECORD, written before the merge so a re-run does not have to guess what this landing owns: the level the
+    // branch judged, the entry its copy of the file carried, and the target the number was taken from.
+    const kept = writeRecord(stateDir, {
+      schema: RECORD_SCHEMA,
+      pr: pr.number,
+      branch: pr.head,
+      tip: tipCommit,
+      level: level.level,
+      cutVersion,
+      targetVersion: takeover.targetVersion,
+      version: takeover.version,
+      entries,
+      status: "pending",
+      at: new Date().toISOString(),
+    }, repoId);
+    if (!kept.ok) console.error(`land-pr: the landing's own record could not be kept - ${kept.error}; the landing continues, and a re-run will re-read the branch`);
+    console.log(`land-pr: ${takeover.why}`);
+    console.log(
+      `land-pr: the landing carries ${takeover.version} at the ${level.level} the branch judged (${level.source}), and ` +
+        `${entries.length ? `the branch's entry is placed at the top of ${baseRef}'s ${CHANGELOG_FILE} after the merge` : `the branch carries no changelog entry to place`}`,
+    );
   }
 
-  // The bump move may have put a commit on top of the branch, so the range the fold reads is read again here:
-  // a salvage commit that was the tip is no longer one once the number has moved above it.
+  // The report-version gate (row 1573) already judged the pages this landing carries, above and before the branch's
+  // files were taken from the target. What is left for the post-merge half is the field's write, which the version
+  // step makes inside its own commit.
+
+  // The alignment may have put a commit on top of the branch, so the range the fold reads is read again here: a
+  // salvage commit that was the tip is no longer one once the branch has been rewritten.
   salvage = readSalvagePlan(root, baseRef, tipCommit);
 
   let mergedVia = null;
@@ -1466,6 +1556,42 @@ function main(argv) {
     );
   }
 
+  // 3b. THE VERSION AND THE CHANGELOG ENTRY (queue row 1577), written HERE and not beside the record: the render
+  //     and the tag move below both read the version this step writes, so it has to come first. It is one more
+  //     entry in the landing's own list of judged steps, and its DONE is the state it leaves - the target declares
+  //     the number, the file carries the entry, and the tag anchors the commit that declares it - never the exit
+  //     code of a command. A step that cannot place the entry fails by name, with the file and the reason: a
+  //     CHANGELOG that has lost one must never be what this run lands.
+  const VERSION_LEFT = `settle the number in ${PACKAGE_FILE} (node tools/version.mjs apply patch|minor|major), push it, then run npm run land:pr again`;
+  const versionStep = (() => {
+    try {
+      const read = takeoverStep({
+        root: primary,
+        baseRef,
+        remote,
+        record: readRecord(stateDir, pr.number, repoId),
+        level: level.level,
+        stateDir,
+        repo: repoId,
+      });
+      for (const note of read.notes || []) console.log(`land-pr: ${note}`);
+      return {
+        name: VERSION_STEP,
+        done: Boolean(read.done),
+        did: read.why || null,
+        said: read.said || null,
+        left: read.done ? null : read.left || VERSION_LEFT,
+        version: read.version || null,
+        commit: read.commit || null,
+        tip: read.tip || read.commit || null,
+      };
+    } catch (e) {
+      return { name: VERSION_STEP, done: false, said: failureLine(e), left: VERSION_LEFT };
+    }
+  })();
+  steps.push(versionStep);
+  console.log(stepLine(versionStep));
+
   // 4. THE CHANGELOG RENDER, its own step, in the order that makes its result knowable. tools/land.mjs is the whole
   //    of it (the incremental path, the one-file commit, the docs-only push, its own re-render proof) and it runs in
   //    the primary checkout at the merged tip. Its exit code is not the step's result: a renderer that committed,
@@ -1478,7 +1604,11 @@ function main(argv) {
   );
   const renderOut = rendered.done ? rendered.value : "";
   if (renderOut) for (const line of String(renderOut || "").split("\n").filter(Boolean)) console.log(`  ${line}`);
-  const renderRead = readRenderState({ primary, baseRef, mergeCommit, output: rendered.done ? renderOut : rendered.output });
+  // THE VERSION STEP'S OWN COMMIT IS WHERE THE RENDER STARTED. Without this, a run whose entry commit is the tip
+  // reads its own commit as the render's, and answers "it committed <the entry commit>" - a sentence that sends a
+  // reader looking for a render that never happened. The tip the render began at is the comparandum.
+  const renderStart = versionStep.done && versionStep.tip ? versionStep.tip : mergeCommit;
+  const renderRead = readRenderState({ primary, baseRef, mergeCommit: renderStart, output: rendered.done ? renderOut : rendered.output });
   const renderStep = {
     name: RENDER_STEP,
     done: renderRead.done,

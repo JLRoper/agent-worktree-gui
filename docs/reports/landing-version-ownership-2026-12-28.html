@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="landing-version" content="3.52.0">
+<title>Two landings cannot fight over the version any more: the lander owns it (row 1577)</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel-2: #1c222b; --line: #2a323d;
+    --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6f7a89;
+    --acc: #7cc4ff; --warn: #ffb454; --bad: #ff7b72; --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.8px; }
+  code { background: var(--panel-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  pre { margin: 14px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 12.6px; line-height: 1.55; }
+  pre code { background: none; border: 0; padding: 0; }
+  .box { margin: 18px 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .box.good { border-left-color: var(--good); }
+  .box.bad { border-left-color: var(--bad); }
+  .box.warn { border-left-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td.ok { color: var(--good); }
+  td.no { color: var(--bad); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  .faint { color: var(--faint); }
+  .new { color: var(--good); }
+  .old { color: var(--bad); }
+  a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+<h1>Two landings cannot fight over the version any more: the lander owns it</h1>
+<p class="lede">Queue row 1577. Every branch wrote the same number into <code>package.json</code> and the same place in
+<code>CHANGELOG.md</code>, so any two concurrent landings conflicted by construction. The number and the entry are now
+written at pull-request merge time by the lander, taken from the target; the branch's copies of both files stop
+existing before the merge. Proved with two real branches, two real landings, one real rebase host, and a conflict
+measured on the tips as they stood.</p>
+
+<div class="meta">
+  <div><b>Tree</b> <code>.worktrees/20261228_1553_ASSISTANT-3_landingVersionOwnership</code>, branch <code>20261228_1553_ASSISTANT-3_landingVersionOwnership</code>.</div>
+  <div><b>Frozen at</b> the release this page declares, <code>3.53.0</code>. A later main is a new report, never an edit to this one.</div>
+  <div><b>New module</b> <code>tools/land-version.mjs</code> <span class="faint">(790 lines)</span>; the landing door is <code>tools/land-pr.mjs</code>.</div>
+  <div><b>New tests</b> <code>test/land-version.test.js</code> (14, 0.12 s), <code>test/land-version-collision.test.js</code> (3 landings-shaped cases, ~3 min of real git).</div>
+  <div><b>Left alone</b> <code>tools/land.mjs</code>, <code>.githooks/pre-push</code>, <code>server.js</code>, the watchdog, the reaper, the stall rules.</div>
+</div>
+
+<h2>1. The defect, as it was measured</h2>
+<p>The reader measured it on 2026-12-28: three forced rebases in two hours, PR #1651 CONFLICTING for forty minutes, and
+<code>v3.48.0</code> force-moved off a commit because two lanes took the same number. The shape is structural, not
+accidental. A rebase merge replays the branch's commits one at a time, so:</p>
+<ul>
+  <li>a branch whose <code>package.json</code> says <code>1.2.0</code> and a main that reached <code>1.1.0</code>
+      by another route both changed the same line from the same base - a conflict, every time the numbers differ;</li>
+  <li>a branch's changelog entry and a sibling's entry are both inserted at the top of the same file - a conflict,
+      every time, whatever the numbers say.</li>
+</ul>
+<p>The proof test measures this first, on the two branches as they stand, instead of asserting that two merges
+happened to work: <code>git merge-tree --write-tree feature-a feature-b</code> exits 1 and names
+<code>package.json</code> and <code>CHANGELOG.md</code> as the conflicted paths
+(<code>test/land-version-collision.test.js:274</code>). The fix has to remove that, not route around it.</p>
+
+<div class="box bad">
+  <b>The two things that used to be the branch's.</b> Its number (a guess made when it was cut, stale by the time it
+  merges) and its changelog entry (a guess at where the top of the file would be). Neither is the branch's to decide:
+  the version belongs to the one place many branches converge, which is the landing.
+</div>
+
+<h2>2. The rule</h2>
+<p><b>The version and the changelog entry are written at pull-request merge time by the lander, taken from the
+target.</b> A child-to-parent roll-up is local and serial and has nothing to decide; the landing is where branches
+converge and the only place the release number is authoritative. Concretely, at merge time the lander:</p>
+<ol>
+  <li>reads the <b>target's</b> <code>package.json</code> version and computes the next one from the <b>level the
+      branch judged</b> (the shape of its own bump, or <code>node tools/version.mjs suggest</code> when it did not
+      bump), and writes that number into the version field in <b>one commit of its own at the merged tip</b>, above
+      the merge - above it, because the changelog section it places names that commit as the release's, and the
+      renderer keeps a section only when the commit it names is one the base carries;</li>
+  <li>places the <b>branch's changelog entry</b> at the top of the <b>target's</b> file, without touching the
+      target's history, and with the entry's text <b>verbatim</b> - only its heading and its placement come from the
+      target;</li>
+  <li>and, before that, removes both files' branch-side content so the merge cannot conflict at all.</li>
+</ol>
+<p>A branch that bumped is therefore not punished, the pre-push hook keeps its rule (a work-branch push is advisory,
+a base push is strict), and two branches that both bumped cannot conflict on either file.</p>
+
+<h2>3. The mechanism</h2>
+
+<h3>3.1 The level is the branch's judgement, read and never invented</h3>
+<p><code>levelChoice</code> (<code>tools/land-version.mjs:230</code>) takes the shape of the branch's own bump first:
+a different major is a major, a different minor is a minor, anything else is a patch. A branch that did not bump is
+read through <code>node tools/version.mjs suggest</code>, run in the branch's own tree
+(<code>tools/land-version.mjs:386</code>). When neither answers, the landing <b>refuses before the merge</b> and names
+the file and the command that settles it - a number it cannot justify is not one it may write.</p>
+
+<h3>3.2 The branch is rewritten so neither file can conflict</h3>
+<p><code>alignBranch</code> (<code>tools/land-version.mjs:506</code>) re-creates <b>every commit of the branch</b> with
+three things pinned to the target's own content: <code>package.json</code>'s version line, <code>CHANGELOG.md</code>,
+and the landing-version field of the pages the branch carries. Each rewritten commit keeps its message, its author,
+its committer and every other tree entry byte for byte; a commit whose whole content was the number or the entry
+becomes empty and is dropped, so nothing that only wrote those two things reaches main as a commit. The rewrite is
+proved by a name-only diff before it is pushed - a path outside the three it owns is a refusal, not a surprise - and
+the branch moves under <code>--force-with-lease</code>, so a branch that moved underneath is refused rather than
+overwritten.</p>
+<p>That is what makes the replay clean: each replayed commit now changes neither file against main, so the second
+landing needs no rebase. The lander re-reads the target after the push and aligns again if main moved, bounded at
+three, and refuses with the moves named rather than merge into a conflict.</p>
+
+<h3>3.3 The entry is the branch's text, verbatim, under the target's heading</h3>
+<p><code>entriesOf</code> (<code>tools/land-version.mjs:161</code>) lifts the sections the branch's file carries that
+the target's does not, in the branch's own order. The parser is deliberately tolerant (a plain hyphen, a draft
+heading such as <code>## Unreleased</code>): a strict parser would drop a hand-written entry, which is the one outcome
+this module exists to prevent. The body is kept byte for byte; the heading is rewritten in the renderer's own shape
+with the landing's number, and the section's anchor line is the lander's too: it names the bump commit the same
+step makes, which is the commit that first declares the number, so the section survives the render that follows
+(<code>tools/land-version.mjs:192</code>, <code>tools/changelog.mjs:233</code>).</p>
+<p>The file is then composed as: the target's prose, the placed entry, the target's sections untouched. The
+renderer's own forward pass composes the final text, so <code>changelog --check</code> agrees with the file in the
+same run.</p>
+
+<h3>3.4 One more judged step in the landing's own record</h3>
+<p><code>tools/land-pr.mjs</code> gains <code>VERSION_STEP = "the version and the changelog entry"</code>
+(<code>tools/land-pr.mjs:719</code>), written immediately after the fast-forward and before the render
+(<code>tools/land-pr.mjs:1600</code>) - the render and the tag move both read the version, so the version has to be
+written first. Its DONE is the state it leaves, like every other step: the target declares the number, the file
+carries the entry, and the tag anchors the commit that declares it. The pre-merge half
+(<code>tools/land-pr.mjs:1151</code>) reads, records and aligns.</p>
+<p><b>The receipt judges the pages at the landing's tip</b> (<code>tools/verify-landing.mjs:562</code>), because the
+merge commit now declares the number the landing raised <i>from</i>: judged there, a page naming its own release
+would be compared with the target's number, which is the mismatch the gate exists to catch, manufactured by the
+landing. The tip's first tag that ships the page is the release that carries it, and that is the comparison the rule
+wants - correct however far main has moved since.</p>
+
+<h3>3.5 Idempotent, and loud when it cannot place an entry</h3>
+<ul>
+  <li><b>A record, written before the merge</b> (<code>tools/land-pr.mjs:1277</code>, one file per pull request and
+      per repository under the panel's state directory). A re-run reads it and reads the tree: if the target already
+      declares the recorded number and the file already carries its section, the step is a no-op
+      (<code>tools/land-version.mjs:276</code>).</li>
+  <li><b>Refusal before the merge</b> when the level cannot be read, when the branch's file carries more than one
+      entry (renumbering the rest would be a guess), or when this tree is not the pull request's.</li>
+  <li><b>A loud failure after it</b> when an entry cannot be placed: the file and the reason, in the step line and in
+      the landing's verdict - never a CHANGELOG that has lost one.</li>
+  <li><b>Both entries land</b> when two landings carry the same text: the entries come from the record, not from the
+      file, so identical words are not a duplicate.</li>
+</ul>
+
+<h2>4. The proofs</h2>
+<p>All three are real: a throwaway repository, two real branches cut from it, the real <code>tools/land-pr.mjs</code>
+as a child process, and a stand-in host that performs a <b>real rebase</b> (<code>git rebase --onto</code> in a
+detached worktree) and answers with GitHub's own sentence when the replay conflicts. A stand-in that pushed the branch
+tip would make every case pass without the fix.</p>
+
+<table>
+  <tr><th>Case</th><th>What it proves</th><th>Result</th></tr>
+  <tr>
+    <td>Two branches, each with its own bump (<code>1.1.0</code>, <code>1.2.0</code>) and its own entry, landed one
+        after the other (<code>test/land-version-collision.test.js:268</code>)</td>
+    <td>The tips conflict first (measured); both merge with no manual rebase; one number at the tip; both entries
+        present exactly once; both releases anchored at the commit that first declared them</td>
+    <td class="ok">PASS, 76.1 s</td>
+  </tr>
+  <tr>
+    <td>A branch that did not bump at all, with a draft entry (<code>test/land-version-collision.test.js:335</code>)</td>
+    <td>It lands, takes the level its commits read as (a <code>feat:</code> is a minor, from
+        <code>version.mjs suggest</code>), and still gets its entry - under the lander's number, not its draft heading</td>
+    <td class="ok">PASS, 49.0 s</td>
+  </tr>
+  <tr>
+    <td>Two entries with the same heading text, from two landings (<code>test/land-version-collision.test.js:361</code>)</td>
+    <td>Both entries land, each once, under their landing's own number - nothing is deduped by text</td>
+    <td class="ok">PASS, 74.3 s</td>
+  </tr>
+</table>
+
+<p>The lines these runs printed, quoted from the assertions that fail if they change:</p>
+<pre><code>land-pr: the branch's package.json version line and CHANGELOG.md are taken from origin/main (1.1.0),
+         across 3 of its own commits; every other byte of its tip is unchanged (21e4107 -&gt; a218410 pushed to feature-a)
+land-pr: the branch's 1.1.0 is above origin/main's 1.0.0; at a minor this landing carries 1.1.0, with 1 entry from the branch
+land-pr: merged - PR #7 is MERGED at a218410 (merge commit a218410b7a34a4ede5f7151d3946274ab78ff8b5)
+land-pr: the merged tree b50a517 is byte-identical to the branch tip a218410
+land-pr: wrote 1.1.0 into package.json (6514ac1)
+land-pr: placed 1 entry at the top of CHANGELOG.md under v1.1.0
+land-pr: step the version and the changelog entry: done - wrote 1.1.0 into package.json; 1 entry placed in
+         CHANGELOG.md under v1.1.0; v1.1.0 is tagged at &lt;the bump commit&gt;
+land-pr: step the changelog render: done - the merged tip ... already carries a current CHANGELOG.md, so nothing was owed
+land-pr: step the changelog check: done - CHANGELOG.md is current - 2 releases
+land-pr: done - PR #7 landed at a218410, changelog --check reads current - 2 releases, tag v1.1.0 at ...</code></pre>
+
+<h3>The files, after both landings</h3>
+<pre><code>package.json  -&gt; 1.2.0                      (one number, at the tip and in the worktree)
+CHANGELOG.md  -&gt; v1.2.0  (branch B's entry)   one occurrence
+                 v1.1.0  (branch A's entry)   one occurrence
+                 v1.0.0  (the release before, untouched)
+v1.1.0 tag    -&gt; the commit whose package.json first declares 1.1.0   (its parent declares 1.0.0)
+v1.2.0 tag    -&gt; the commit whose package.json first declares 1.2.0   (its parent declares 1.1.0)</code></pre>
+
+<h3>The negative half, in the unit file</h3>
+<p><code>test/land-version.test.js</code> (14 cases, 0.12 s) pins the decisions without a repository: the version line
+written without touching another byte; the tolerant read; the entry lifted verbatim and a target section never
+mistaken for one; two entries on one branch refused with the file named; the placed heading parseable by the
+renderer; the target's history byte-identical after placement; the level read and never invented (including the
+refusal that names <code>package.json</code> and <code>node tools/version.mjs apply</code>); a number another lane
+already released skipped; the plan reading a finished landing as nothing to do; the no-record, no-level case refusing;
+two identical entries staying two; and the record's one-file-per-pull-request round trip.</p>
+
+<h2>5. What did not change, and where the edges are</h2>
+<ul>
+  <li><code>tools/land.mjs</code>, the renderer, <code>.githooks/pre-push</code>, <code>server.js</code>'s queue door,
+      the watchdog, the reaper and the stall rules are untouched. The hook keeps its split rule exactly: a work-branch
+      push is advisory, a base push is strict.</li>
+  <li><b>The tag anchors the commit that first declares the number</b>, which is now the lander's own bump commit at
+      the merged tip rather than a re-created branch commit. The old test in <code>test/land-one.test.js:372</code>
+      asserted the merge commit; it now asserts the declaring commit and that the merge is in its history - the rule
+      it was meant to protect, stated the way the new mechanism satisfies it.</li>
+  <li><b>A branch's entry commit and bump commit can disappear from its own history</b>, because their content is
+      taken over. The tree of its tip is unchanged apart from the three pinned paths, which is the property the
+      rewrite proves before it pushes.</li>
+  <li><b>A branch render's own anchor line is replaced</b> (it names a pre-merge sha and a version pair that the
+      rebase changes). Everything from the entry's first content line down is verbatim.</li>
+  <li><b>A branch that carries two entries is refused before the merge</b> rather than renumbered: one landing writes
+      one entry, and the second number would be a guess.</li>
+  <li><b>One number can still be claimed by a lane that never lands.</b> A tag another branch claimed is not a
+      released number, so it does not block the target's line; the landing claims its own number by force-moving a
+      claim the target does not carry, and refuses when the target does carry it.</li>
+  <li><b>A stranded claim is now repaired rather than refused.</b> Row 956 refused a tag for the landing's number
+      that named a commit neither the base nor the branch could reach, because the anchor was the branch's claim and
+      merging over it left the render refusing with the merge already made. The anchor is written by the landing now,
+      so the same tag is a stale claim: the version step moves it to the commit that declares the number and says
+      both shas (<code>tools/land-version.mjs:applyTakeover</code>). A worker who rebased after
+      <code>version.mjs apply</code> - the ordinary way a claim goes stale - lands instead of being told to run a
+      repair by hand. A tag for a number the <b>target already carries</b> is still refused, before the merge, by
+      the tag read (<code>tools/land-pr.mjs:readTagState</code>); the pure <code>strandedTagRefusal</code> judgement
+      and its unit test stay for a caller that needs to say what such a tag means.</li>
+</ul>
+
+<h2>6. Reproducing it</h2>
+<pre><code>node --test test/land-version.test.js              # the decisions, 0.12 s
+node --test test/land-version-collision.test.js    # the three landings, ~3 min of real git
+node tools/land-version.mjs --pr &lt;n&gt; --base main    # what the landing would take, writes nothing
+npm run land:pr -- &lt;n&gt;                              # the landing; its record names the step at the end
+npm run verify:landing -- &lt;n&gt;                       # the receipt the queue demands (row 1576)</code></pre>
+
+<h2>7. The gates this row had to keep green</h2>
+<table>
+  <tr><th>Gate</th><th>What it holds</th><th>Result</th></tr>
+  <tr><td><code>test/land-one.test.js</code></td><td>one run lands a branch: bump, tag, push, PR, land:pr, read-back</td><td class="ok">11 of 11</td></tr>
+  <tr><td><code>test/land-pr.test.js</code></td><td>the landing's decisions, the tree proof, the step/verdict shapes</td><td class="ok">17 of 17</td></tr>
+  <tr><td><code>test/land-pr-repo.test.js</code></td><td>the landing against a real repository and worktree: 23 cases</td><td class="ok">23 of 23</td></tr>
+  <tr><td><code>test/landing-gates.test.js</code></td><td>the pre-landing gates on this repository's own tree, version tags and absolute paths included</td><td class="ok">PASS</td></tr>
+  <tr><td><code>test/report-landing-version.test.js</code></td><td>the report-version field, and that the landing still calls it</td><td class="ok">10 of 10</td></tr>
+  <tr><td><code>test/changelog-bump.test.js</code></td><td>the bump subject is the version line, not an entry</td><td class="ok">PASS</td></tr>
+  <tr><td><code>test/verify-landing.test.js</code></td><td>the receipt, and the pages judged at the landing's tip</td><td class="ok">PASS</td></tr>
+  <tr><td><code>test/land-version.test.js</code></td><td>this module's decisions</td><td class="ok">14 of 14</td></tr>
+  <tr><td><code>test/land-version-collision.test.js</code></td><td>the three real landings</td><td class="ok">3 of 3</td></tr>
+</table>
+
+<p class="faint">Written against the tree above, frozen at the release it declares. The numbers in the table are the
+measured wall times of the runs that produced this page, on this host, with the file alone.</p>
+</main>
+</body>
+</html>

@@ -181,6 +181,7 @@ function copyTools(dest) {
     "verify-version-tags.mjs",
     "version.mjs",
     "version-number.mjs",
+    "land-version.mjs",
   ]) {
     writeFileSync(path.join(dest, "tools", f), readFileSync(path.join(ROOT, "tools", f), "utf8").split(CR + LF).join(LF), "utf8");
   }
@@ -298,7 +299,7 @@ function sandbox({ mainMoved = false } = {}) {
       spawnSync(process.execPath, [path.join(linked, "tools", "land-one.mjs"), ...args], {
         cwd: linked,
         encoding: "utf8",
-        env: { ...process.env, WTGUI_FAKE: stateFile, GIT_TERMINAL_PROMPT: "0" },
+        env: { ...process.env, WTGUI_FAKE: stateFile, GIT_TERMINAL_PROMPT: "0", WAG_STATE_DIR: path.join(path.dirname(stateFile), "state") },
         windowsHide: true,
       }),
     done: () => rmSync(dir, { recursive: true, force: true }),
@@ -368,10 +369,14 @@ test("one run lands the branch: bump, tag, one push, one PR, land:pr, and a read
     const mainPkg = JSON.parse(git(box.work, ["show", "origin/main:package.json"]));
     assert.equal(mainPkg.version, "1.0.1", "the landing raised the version above the base");
     assert.match(text, /pushed feature and v1\.0\.1 in one atomic push/);
-    // The anchor ends where the merge put it: land:pr moved the tag onto the commit the merge produced, which is a
-    // different sha from the branch's bump commit (a rebase merge re-creates it).
+    // The anchor names the commit that FIRST DECLARED the number. Under the version-ownership rule (row 1577) the
+    // merge carries the base's number and the landing's own bump commit is the one that declares 1.0.1, so the tag
+    // names that commit - a descendant of the merge - and no earlier commit in its history declares the number.
     const pr = JSON.parse(readFileSync(box.stateFile, "utf8")).view;
-    assert.equal(git(box.work, ["rev-parse", "refs/tags/v1.0.1^{commit}"]), pr.mergeCommit.oid, "the tag names the merged commit");
+    const tagSha = git(box.work, ["rev-parse", "refs/tags/v1.0.1^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagSha}:package.json`])).version, "1.0.1", "the tag names the commit that declares 1.0.1");
+    assert.notEqual(JSON.parse(git(box.work, ["show", `${tagSha}^:package.json`])).version, "1.0.1", "and no commit before it does");
+    git(box.work, ["merge-base", "--is-ancestor", pr.mergeCommit.oid, tagSha]);
 
     // One PR was opened, never two, and it is the project's landing route.
     assert.equal(box.calls().filter((l) => l.startsWith("pr create")).length, 1, box.calls().join("\n"));

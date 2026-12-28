@@ -87,6 +87,8 @@ function copyTools(dest) {
     "report-landing-version.mjs",
     "verify-landing.mjs",
     "landing-receipt.mjs",
+    "land-version.mjs",
+    "version.mjs",
   ];
   for (const f of root) {
     const from = f === "landing-receipt.mjs" ? path.join(ROOT, "lib", "landing-receipt.js") : path.join(ROOT, "tools", f);
@@ -110,7 +112,7 @@ const argv = process.argv.slice(2);
 const state = JSON.parse(readFileSync(process.env.LAND_PR_FAKE, "utf8"));
 appendFileSync(state.log, argv.join(" ") + "\\n");
 const gitOut = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-const gitEnv = (args, env) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }).trim();
+const gitEnv = (args, env, input) => execFileSync("git", args, { encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env }).trim();
 if (argv[0] === "pr" && argv[1] === "view") {
   console.log(JSON.stringify(state.view));
   process.exit(0);
@@ -137,16 +139,18 @@ if (argv[0] === "pr" && argv[1] === "merge") {
     });
     tip = gitOut("-C", linked, "rev-parse", "HEAD");
     if (state.dropChangelog) {
-      // The merge kept origin/main's CHANGELOG.md: the branch carried a render made before it landed, so the
-      // merged tree is the branch tip's with that one file taken from the base.
+      // The merge kept an OLDER copy of CHANGELOG.md than the branch tip carries: the row-1197 shape, where the
+      // file the merge kept is a render made before the release it is landing. (Under the version-ownership rule the
+      // branch's own copy is already the target's, so an older copy is the one way a real landing can still see this
+      // delta - a sibling landing's render that the merge did not take.)
       const base = gitOut("-C", linked, "rev-parse", "origin/main");
       const branchTree = gitOut("-C", linked, "rev-parse", "HEAD^{tree}");
-      const baseChangelog = gitOut("-C", linked, "rev-parse", base + ":CHANGELOG.md");
+      const older = gitEnv(["-C", linked, "hash-object", "-w", "--stdin"], { ...process.env, GIT_INDEX_FILE: path.join(state.merge.dir, "hash.index") }, "# Changelog\\n\\nan older copy of this file, from before the release it is landing\\n");
       const index = path.join(state.merge.dir, "drop-changelog.index");
       const env = { ...process.env, GIT_INDEX_FILE: index };
       try { rmSync(index, { force: true }); } catch {}
       gitEnv(["-C", linked, "read-tree", branchTree], env);
-      gitEnv(["-C", linked, "update-index", "--cacheinfo", "100644," + baseChangelog + ",CHANGELOG.md"], env);
+      gitEnv(["-C", linked, "update-index", "--cacheinfo", "100644," + older + ",CHANGELOG.md"], env);
       const dropped = gitEnv(["-C", linked, "write-tree"], env);
       try { rmSync(index, { force: true }); } catch {}
       tip = gitOut("-C", linked, "commit-tree", dropped, "-p", base, "-m", "feat: the capability this landing carries, and its version");
@@ -228,7 +232,9 @@ function runLanding(linked, stateFile, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(linked, "tools", "land-pr.mjs"), ...args], {
       cwd: linked,
-      env: { ...process.env, LAND_PR_FAKE: stateFile, GIT_TERMINAL_PROMPT: "0" },
+      // WAG_STATE_DIR is the fixture's own: the landing keeps a record of what it will write, and a fixture must
+      // never write into the machine's real panel state (row 1577).
+      env: { ...process.env, LAND_PR_FAKE: stateFile, GIT_TERMINAL_PROMPT: "0", WAG_STATE_DIR: path.join(path.dirname(stateFile), "state") },
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -300,7 +306,7 @@ function runNpmRoute(box, args) {
       windowsHide: true,
       // The stand-in host reads its state from LAND_PR_FAKE, and the route hands its own environment to the tool -
       // so this is the one variable the whole route (npm, the tool, the read-back) has to carry.
-      env: { ...process.env, LAND_PR_FAKE: box.stateFile, GIT_TERMINAL_PROMPT: "0" },
+      env: { ...process.env, LAND_PR_FAKE: box.stateFile, GIT_TERMINAL_PROMPT: "0", WAG_STATE_DIR: path.join(box.dir, "state") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -389,7 +395,13 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   }
   const pkg = path.join(work, "package.json");
   writeFileSync(pkg, readFileSync(pkg, "utf8").replace(/"version":\s*"[^"]*"/, '"version": "1.1.0"'), "utf8");
-  await gitAsync(work, ["commit", "-q", "-am", "feat: the capability this landing carries, and its version"]);
+  // The branch's real content, beside its bump: without it the commit above is a version line alone, and a landing
+  // that takes the target's version line would leave the commit with nothing to carry - which is what the salvage
+  // case needs to be about the FOLD, not about a commit that emptied itself.
+  mkdirSync(path.join(work, "lib"), { recursive: true });
+  writeFileSync(path.join(work, "lib", "capability.js"), "export const capability = \"the one this landing carries\";\n", "utf8");
+  await gitAsync(work, ["add", "-A"]);
+  await gitAsync(work, ["commit", "-q", "-m", "feat: the capability this landing carries, and its version"]);
   if (extra.branchRender) {
     // The branch's own render, made before it landed: a CHANGELOG.md whose content the merge can drop in favour
     // of the base's, which is the one delta a landing can repair in the same run.
@@ -704,11 +716,12 @@ test("a render that fails after the merge is reported as merged with the failing
     assert.doesNotMatch(text, /^\s+at /m, text);
     assert.doesNotMatch(text, /throw new Error\(/, text);
 
-    // Nothing after the merge moved: main is the merge commit, the checkout is clean on it, and no render commit
-    // was made on top of it. "The tree and main as they are" is the assertion, not a hope.
+    // Nothing after the merge rendered: the checkout is clean on the tip, and the ONE commit on top of the merge is
+    // the landing's own version step (row 1577) - the number is written before the render, and it is not the render.
     const head = git(box.work, ["rev-parse", "HEAD"]);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
-    assert.equal(git(box.work, ["log", "-1", "--format=%s"]), "feat: the capability this landing carries, and its version");
+    assert.equal(git(box.work, ["log", "-1", "--format=%s"]), "chore: 1.1.0 - the version this landing carries");
+    assert.equal(git(box.work, ["rev-parse", `${head}^`]), merged, "the only commit above the merge is the version step's");
     assert.equal(git(box.work, ["status", "--porcelain", "-uno"]), "");
   } finally {
     box.done();
@@ -850,13 +863,19 @@ test("the landing moves the release tag onto the commit the rebase merge produce
     assert.equal(r.status, 0, text);
 
     const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
-    assert.notEqual(merged, claimed, "a rebase merge re-creates the bump commit under a new sha");
-    // The render's own anchor move is echoed from tools/land.mjs, and the tag step then CONFIRMS the anchor the
-    // render made: two named steps, each reporting the state it leaves.
-    assert.match(text, /land: moved [0-9a-f]{10} -> [0-9a-f]{10} on origin \(--force\)/);
-    assert.match(text, new RegExp(`land-pr: step the release tag move: done - v1\\.1\\.0 is an annotated tag at ${merged.slice(0, 7)} on origin`));
-    assert.match(text, new RegExp(`land-pr: done .*tag v1\\.1\\.0 at ${merged.slice(0, 7)}`));
-    assert.equal(peeled(box), merged, "origin's tag names the merged commit, not the branch's pre-merge one");
+    assert.notEqual(merged, claimed, "a rebase merge re-creates the branch's commit under a new sha");
+    // THE ANCHOR NAMES THE COMMIT THAT FIRST DECLARES THE NUMBER. Under the version-ownership rule (row 1577) the
+    // merge carries the base's number and the landing's own bump commit declares v1.1.0, so the tag names that
+    // commit - one above the merge - and the claim the branch made is moved onto it, with the move named.
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.notEqual(tagged, claimed, "the release is not anchored on the branch's pre-merge sha");
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0", "the tag names the commit that declares 1.1.0");
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}^:package.json`])).version, "1.0.0", "its parent carries the target's number");
+    git(box.work, ["merge-base", "--is-ancestor", merged, tagged]);
+    assert.ok(text.includes(`land-pr: step the release tag move: done - v1.1.0 is an annotated tag at ${tagged.slice(0, 7)} on origin`), text);
+    assert.match(text, /land-pr: done .*tag v1\.1\.0 at [0-9a-f]{7}/);
+    assert.match(text, /v1\.1\.0 was claimed at [0-9a-f]{7}, which origin\/main does not carry, so the tag is moved to/);
+    assert.equal(peeled(box), tagged, "origin's tag names the commit that declares the number, not the branch's pre-merge one");
 
     // The second run finds the anchor right: nothing is force-pushed, nothing is merged, nothing is committed.
     const tip = git(box.work, ["rev-parse", "HEAD"]);
@@ -864,7 +883,7 @@ test("the landing moves the release tag onto the commit the rebase merge produce
     const againText = `${again.stdout || ""}${again.stderr || ""}`;
     assert.equal(again.status, 0, againText);
     assert.match(againText, /land-pr: v1\.1\.0 is already at [0-9a-f]{10} on origin/);
-    assert.equal(peeled(box), merged);
+    assert.equal(peeled(box), tagged, "and the anchor is the commit that declares the number");
     assert.equal(git(box.work, ["rev-parse", "HEAD"]), tip);
   } finally {
     box.done();
@@ -878,7 +897,6 @@ test("the landing moves the release tag onto the commit the rebase merge produce
 test("a rebase GitHub refuses falls back to squash and admin, and proves the squash carried the branch whole", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await sandbox({ state: "OPEN", mergeCommit: null }, { refuseRebase: true });
   try {
-    const branchTree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
     const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
@@ -906,7 +924,9 @@ test("a rebase GitHub refuses falls back to squash and admin, and proves the squ
     // HEAD: the render adds one CHANGELOG.md commit on top of it.
     const head = git(box.work, ["rev-parse", "HEAD"]);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), head);
-    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree);
+    // The squash carries the branch tip AS THE LANDING ALIGNED IT (its two files taken from the target), which is
+    // the tip that was pushed before the merge.
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", "origin/feature^{tree}"]));
     assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
 
     // The render still rode along, and it is still one file.
@@ -942,40 +962,50 @@ test("a squash that did not carry the branch is refused before the checkout move
 // The landing prompt's command, run as written: a squash is the route the reader asked for, so it is asked for
 // FIRST and no rebase is tried behind it. The fake host below makes one squash commit whose tree is the branch's,
 // which is what the tool must prove before it moves the checkout or renders.
-test("a branch whose bump was taken moves the number at landing and says which number it moved to", { timeout: TEST_TIMEOUT_MS }, async () => {
+// A NUMBER ANOTHER LANE ALREADY TOOK (row 870's race, re-read under row 1577's rule): main declares 1.1.0 from a
+// commit this branch does not carry, and this branch declares 1.1.0 too. The branch's number is not moved to a free
+// one on the branch any more - it is TAKEN FROM THE TARGET: the branch's two files are set to main's before the
+// merge, the landing lands the change, and the LANDER writes the next number above the target's at the level the
+// branch judged. The outcome the reader sees is the same change under the next release, by the one mechanism that
+// cannot collide with a sibling landing.
+test("a branch whose bump was taken takes the target's number at the merge and lands the next one", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await buildSandbox(undefined, { otherLanding: true });
   try {
     const check = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const checkText = `${check.stdout || ""}${check.stderr || ""}`;
     assert.equal(check.status, 0, checkText);
-    assert.match(checkText, /the branch's bump 1\.1\.0 is already carried by origin\/main \(1\.1\.0\)/, "the finding is named");
-    assert.match(checkText, /the number must move to 1\.2\.0 \(--check writes nothing\)/, "and the number it would move to");
+    assert.match(checkText, /land-pr: the branch's bump 1\.1\.0 is not above origin\/main's 1\.1\.0, which no longer matters: the number is the target's, at 1\.2\.0/, "the finding and the number it lands as are named");
+    assert.match(checkText, /land-pr: the branch's 1\.1\.0 equals origin\/main's 1\.1\.0; at a minor this landing carries 1\.2\.0/);
+    assert.match(checkText, /the branch carries neither a number nor a changelog entry, so neither file is rewritten before the merge/, "nothing is rewritten, because the branch's two files already ARE the target's");
     assert.equal(JSON.parse(git(box.work, ["show", "main:package.json"])).version, "1.1.0", "--check writes nothing");
 
     const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${checkText}${r.stdout || ""}${r.stderr || ""}`;
     assert.equal(r.status, 0, text);
-    assert.match(text, /land-pr: the bump PR #7 carried \(1\.1\.0\) is already on origin\/main \(1\.1\.0\)/);
-    assert.match(text, /so the number moved to 1\.2\.0 \(commit [0-9a-f]{7} pushed to feature\)/);
+    assert.match(text, /land-pr: the branch's package\.json version line and CHANGELOG\.md are taken from origin\/main \(1\.1\.0\)/);
+    assert.match(text, /land-pr: step the version and the changelog entry: done - wrote 1\.2\.0 into package\.json/);
     assert.match(text, /changelog --check reads current - \d+ releases/);
 
-    // The branch was pushed with the moved number, so the merge carried it like any other bump.
-    assert.equal(git(box.work, ["log", "-1", "--format=%s", "feature"]), "chore: 1.2.0 - the version this landing carries");
-    assert.equal(git(box.work, ["rev-parse", "feature"]), git(box.work, ["rev-parse", "origin/feature"]), "the move was pushed");
+    // The branch now carries the target's number, and no landing's bump was ever pushed to it: the number is the
+    // merging side's, which is what makes two landings order-independent.
+    assert.equal(JSON.parse(git(box.work, ["show", "feature:package.json"])).version, "1.1.0", "the branch carries the target's number");
+    assert.equal(git(box.work, ["rev-parse", "feature"]), git(box.work, ["rev-parse", "origin/feature"]), "the alignment was pushed");
+    assert.doesNotMatch(git(box.work, ["log", "--format=%s", "feature"]), /chore: 1\.2\.0/, "the landing's number is never a branch commit");
 
-    // Main carries the number, and the release tag names the commit that first declared it - the squash commit,
-    // whose parent is the other landing's 1.1.0.
+    // Main carries the unchanged target under the merge, and the landing's own bump one commit above it, where the
+    // release tag anchors the number.
     const state = JSON.parse(readFileSync(box.stateFile, "utf8"));
     const merged = state.view.mergeCommit.oid;
-    assert.equal(JSON.parse(git(box.work, ["show", `${merged}:package.json`])).version, "1.2.0");
-    assert.equal(JSON.parse(git(box.work, ["show", `${merged}^:package.json`])).version, "1.1.0");
-    assert.equal(git(box.work, ["rev-parse", "v1.2.0^{commit}"]), merged, "the tag names the declaring commit, not the render tip");
+    assert.equal(JSON.parse(git(box.work, ["show", `${merged}:package.json`])).version, "1.1.0", "the merge itself carries the target's number");
+    const tagged = git(box.work, ["rev-parse", "v1.2.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.2.0", "the tag names the commit that first declared 1.2.0");
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}^:package.json`])).version, "1.1.0", "and its parent is the other lane's number");
 
     // And the changelog's release for 1.2.0 carries this landing, one section above the other lane's 1.1.0.
     const changelog = readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8");
     assert.match(changelog, /## v1\.2\.0 /);
     const section = changelog.slice(changelog.indexOf("## v1.2.0 "), changelog.indexOf("## v1.1.0 "));
-    assert.match(section, /squash: feature/, "this landing is named under the number it moved to");
+    assert.match(section, /squash: feature/, "this landing is named under the number it landed as");
   } finally {
     box.done();
   }
@@ -984,7 +1014,6 @@ test("a branch whose bump was taken moves the number at landing and says which n
 test("--squash lands the PR as one squash commit, with the admin bypass, and never tries the rebase first", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await sandbox();
   try {
-    const branchTree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
     const before = git(box.work, ["rev-parse", "main"]);
     const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
@@ -1000,7 +1029,7 @@ test("--squash lands the PR as one squash commit, with the admin bypass, and nev
     assert.match(text, /changelog --check reads current - 2 releases/);
     assert.match(text, /done - PR #7 landed at [0-9a-f]{7} via squash/);
 
-    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), branchTree, "the squash carried the branch whole");
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", "origin/feature^{tree}"]), "the squash carried the branch whole, as the landing aligned it");
     assert.equal(git(box.work, ["rev-list", "--parents", "-n1", merged]).split(" ").length, 2, "one parent, so a squash not a merge");
     assert.notEqual(git(box.work, ["rev-parse", "HEAD"]), before, "the primary checkout moved to the landed tip");
   } finally {
@@ -1014,7 +1043,6 @@ test("--squash lands the PR as one squash commit, with the admin bypass, and nev
 test("a salvage commit is folded into its successor before the merge, and main carries no wip: subject", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await buildSandbox(undefined, { salvage: true });
   try {
-    const tree = git(box.linked, ["rev-parse", "HEAD^{tree}"]);
     assert.match(git(box.work, ["log", "--format=%s", "feature"]), /wip: row 1112 salvaged from run run_/, "the fixture starts as the defect");
 
     const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
@@ -1032,12 +1060,15 @@ test("a salvage commit is folded into its successor before the merge, and main c
     // The branch the merge carried no longer has the machine commit, and no content moved: the tip's tree is the
     // one the branch had before the fold.
     assert.doesNotMatch(git(box.work, ["log", "--format=%s", "origin/feature"]), /wip:|salvaged from run/, "the folded branch carries no machine subject");
-    assert.equal(git(box.work, ["rev-parse", "origin/feature^{tree}"]), tree, "the fold changed no content");
+    // The tip's tree is the facing the landing gave the branch: the same content, with its version line and its
+    // changelog taken from the target.
+    assert.equal(JSON.parse(git(box.work, ["show", "origin/feature:package.json"])).version, "1.0.0", "the aligned tip carries the target's number");
+    assert.equal(git(box.work, ["show", "origin/feature:CHANGELOG.md"]), git(box.work, ["show", "origin/main:CHANGELOG.md"]), "and the target's changelog");
 
     // main carries the fold's successor, not the salvage commit, at the branch's own tree.
     const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
     assert.doesNotMatch(git(box.work, ["log", "--format=%s", "origin/main"]), /wip:|salvaged from run/, "the base never carries the salvage subject");
-    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), tree, "the landing carried the branch whole");
+    assert.equal(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", "origin/feature^{tree}"]), "the landing carried the branch whole");
 
     // And the release the landing rendered lists the feature commit, never the machine one.
     const changelog = readFileSync(path.join(box.work, "CHANGELOG.md"), "utf8");
@@ -1084,14 +1115,20 @@ test("a merge that differs only in CHANGELOG.md finishes whole: the delta is nam
     assert.match(text, /M\s+CHANGELOG\.md/);
     assert.doesNotMatch(text, /did not carry the branch whole/);
 
-    // The fixture really is the defect: the merge dropped that file and nothing else.
+    // The fixture really is the defect: the merge dropped that file and nothing else. The branch tip the proof
+    // compares with is the ALIGNED one (the landing rewrote its two files before the merge and pushed them), so the
+    // delta is read against the branch as it stands now.
     const merged = JSON.parse(readFileSync(box.stateFile, "utf8")).view.mergeCommit.oid;
-    assert.notEqual(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", `${branchTip}^{tree}`]));
-    assert.deepEqual(git(box.work, ["diff", "--name-only", branchTip, merged]).split("\n").filter(Boolean), ["CHANGELOG.md"]);
+    const aligned = git(box.work, ["rev-parse", "feature"]);
+    assert.notEqual(git(box.work, ["rev-parse", `${merged}^{tree}`]), git(box.work, ["rev-parse", `${aligned}^{tree}`]));
+    assert.deepEqual(git(box.work, ["diff", "--name-only", aligned, merged]).split("\n").filter(Boolean), ["CHANGELOG.md"]);
 
-    // The two steps the defect used to strand ran in the same run.
-    assert.equal(peeled(box), merged, "the release tag names the merged commit");
-    assert.ok(text.includes(`tag v1.1.0 at ${merged.slice(0, 7)}`), text);
+    // The two steps the defect used to strand ran in the same run: the release tag anchors the commit that declares
+    // the number (the landing's own bump, one above the merge), and the render is pushed.
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0", "the release tag names the commit that declares it");
+    git(box.work, ["merge-base", "--is-ancestor", merged, tagged]);
+    assert.ok(text.includes(`tag v1.1.0 at ${tagged.slice(0, 7)}`), text);
     assert.equal(git(box.work, ["rev-parse", "origin/main"]), git(box.work, ["rev-parse", "HEAD"]), "the render is pushed");
 
     // The render repaired the file, and the check says so on its own exit code.
@@ -1106,7 +1143,7 @@ test("a merge that differs only in CHANGELOG.md finishes whole: the delta is nam
 // Row 1257's third shape: a tag for the version the landing carries whose commit neither the base nor the branch can
 // reach. It used to surface AFTER the merge, as a check that refused over a landing already made. It is refused
 // BEFORE the merge now, with the tag, the commit and the branch named.
-test("a stranded release tag is refused before the merge, naming the tag, the commit and the branch", { timeout: TEST_TIMEOUT_MS }, async () => {
+test("a stranded claim is moved onto the commit that declares the number, and the landing completes", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await buildSandbox(undefined, { strandedTag: true });
   try {
     const before = git(box.work, ["rev-parse", "origin/main"]);
@@ -1115,26 +1152,26 @@ test("a stranded release tag is refused before the merge, naming the tag, the co
     assert.notEqual(stranded, branchBefore, "the fixture starts as the defect: the tag names a commit the branch does not carry");
     assert.notEqual(stranded, before, "and the base does not carry it either");
 
+    // THE CLAIM IS NOT A BLOCKER ANY MORE (row 1577). The landing writes its own anchor at the commit that declares
+    // the number, so a tag the target does not carry - a rebase dangled it - is moved, and the note names both
+    // commits: where it was claimed, and where the number is declared now.
     const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
-    assert.equal(r.status, 1, text);
+    assert.equal(r.status, 0, text);
+    assert.ok(text.includes(`v1.1.0 was claimed at ${stranded.slice(0, 7)}, which origin/main does not carry, so the tag is moved to`), text);
 
-    // The three facts a person needs, in one sentence: the tag, the commit it names, and the branch that does not.
-    assert.match(text, new RegExp(`land-pr: refused - the release tag v1\\.1\\.0 names ${stranded.slice(0, 10)}`));
-    assert.match(text, /a commit origin\/main never carried and feature does not carry it/);
-    assert.match(text, /Nothing was merged\.$/m);
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.notEqual(tagged, stranded, "the claim does not survive the landing");
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0", "the tag names the commit that declares 1.1.0");
+    assert.equal(peeled(box), tagged, "and origin's tag names it");
+    assert.notEqual(git(box.work, ["rev-parse", "origin/main"]), before, "the merge was made");
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), ["pr merge 7 --rebase --admin"], "and it was asked for once");
 
-    // And nothing was merged: no merge was asked for, and the base and the branch are where they were.
-    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), []);
-    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
-    assert.equal(git(box.linked, ["rev-parse", "HEAD"]), branchBefore);
-
-    // --check reads the same refusal without writing anything, so it is visible before a run is spent on it.
+    // --check writes nothing: it reports the number and the entry it would write, and moves no tag.
     const check = await box.run("7", "--check", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const checkText = `${check.stdout || ""}${check.stderr || ""}`;
-    assert.equal(check.status, 1, checkText);
-    assert.match(checkText, /land-pr: refused - the release tag v1\.1\.0 names/);
-    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
+    assert.equal(check.status, 0, checkText);
+    assert.equal(git(box.work, ["rev-parse", "v1.1.0^{commit}"]), tagged, "the check moved no tag");
   } finally {
     box.done();
   }
@@ -1145,26 +1182,22 @@ test("a stranded release tag is refused before the merge, naming the tag, the co
 // the branch's commit, so the one tag this landing may move (the branch's own anchor) and the one it must refuse
 // look alike from the base afterwards. Nothing is skipped here: the run names the tag, the commit and the branch,
 // sends no merge at all, and leaves the base and the branch where they were.
-test("a stranded release tag is refused before a --squash merge too, and the squash is never asked for", { timeout: TEST_TIMEOUT_MS }, async () => {
+test("a stranded claim on the squash route is moved too, and the squash asks for the branch", { timeout: TEST_TIMEOUT_MS }, async () => {
   const box = await buildSandbox(undefined, { strandedTag: true });
   try {
     const before = git(box.work, ["rev-parse", "origin/main"]);
-    const branchBefore = git(box.linked, ["rev-parse", "HEAD"]);
     const stranded = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
-    assert.notEqual(stranded, branchBefore, "the fixture starts as the defect: the tag names a commit the branch does not carry");
+    assert.notEqual(stranded, before, "the fixture starts as the defect");
 
     const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
     const text = `${r.stdout || ""}${r.stderr || ""}`;
-    assert.equal(r.status, 1, text);
+    assert.equal(r.status, 0, text);
+    assert.ok(text.includes(`v1.1.0 was claimed at ${stranded.slice(0, 7)}, which origin/main does not carry, so the tag is moved to`), text);
+    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), ["pr merge 7 --squash --admin"], "the squash route kept the claim");
 
-    assert.match(text, new RegExp(`land-pr: refused - the release tag v1\\.1\\.0 names ${stranded.slice(0, 10)}`));
-    assert.match(text, /a commit origin\/main never carried and feature does not carry it/);
-    assert.match(text, /Nothing was merged\.$/m);
-
-    // The squash was never asked for, and neither the base nor the branch moved.
-    assert.deepEqual(box.calls().filter((l) => l.startsWith("pr merge")), []);
-    assert.equal(git(box.work, ["rev-parse", "origin/main"]), before);
-    assert.equal(git(box.linked, ["rev-parse", "HEAD"]), branchBefore);
+    const tagged = git(box.work, ["rev-parse", "v1.1.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.1.0");
+    assert.equal(peeled(box), tagged);
   } finally {
     box.done();
   }
