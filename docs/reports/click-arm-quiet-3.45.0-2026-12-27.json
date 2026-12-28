@@ -1,0 +1,1029 @@
+{
+ "at": "2026-12-28T03:37:20.947Z",
+ "build": {
+  "version": "3.45.0",
+  "branch": "20261227_2218_KEY-741984_clickArmQuiet",
+  "note": "the sandbox serves this tree; the live panel on 7331 is not touched by any of it"
+ },
+ "sandbox": {
+  "pid": 9864,
+  "port": 56182,
+  "base": "http://127.0.0.1:56182",
+  "dir": "<sandbox>/",
+  "root": "<tree>/",
+  "version": "3.45.0",
+  "threads": 4,
+  "projects": 25,
+  "rows": 625,
+  "readRows": 625,
+  "configPath": "<sandbox>/config.json",
+  "bootedBy": "tools/click-arm-sandbox.mjs boot",
+  "fixtureRebuiltMs": 0,
+  "bootToReadMs": 603000,
+  "quietConfig": {
+   "scanMode": "visible",
+   "worktreeSeconds": 86400,
+   "liveSeconds": 86400,
+   "midSeconds": 86400,
+   "dormantSeconds": 86400,
+   "slowSeconds": 86400,
+   "projectStaleSeconds": 86400,
+   "registrySeconds": 86400,
+   "prCacheSeconds": 86400,
+   "remoteCacheSeconds": 86400,
+   "refreshSeconds": 3600,
+   "fetchSeconds": -1,
+   "appliedBy": "the file edited in the sandbox's own directory, then POST /api/reload (the store is kept, the scheduler takes the new numbers)"
+  },
+  "armCommand": "node tools/measure-main-loop.mjs --base http://127.0.0.1:56182 --only clicks --click-rounds <5|5|5|8> --viewport 1440x900 --quiet-wait 90000 --out <sandbox>/runs/quiet-arm-<n>.json"
+ },
+ "quietArms": [
+  {
+   "arm": 1,
+   "file": "<sandbox>/runs/quiet-arm-1.json",
+   "rounds": 5,
+   "samples": [
+    {
+     "round": 1,
+     "ms": 6.3,
+     "taskMs": 8.7,
+     "layoutMs": 1.9,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 529,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 580
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 580
+     }
+    },
+    {
+     "round": 2,
+     "ms": 13.4,
+     "taskMs": 5.5,
+     "layoutMs": 1.6,
+     "paints": 8,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "8 scan(s) completed during the sample",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 580
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 588
+     }
+    },
+    {
+     "round": 3,
+     "ms": 12.6,
+     "taskMs": 6.1,
+     "layoutMs": 1.8,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 596
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 596
+     }
+    },
+    {
+     "round": 4,
+     "ms": 9.7,
+     "taskMs": 6.4,
+     "layoutMs": 1.8,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 596
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 596
+     }
+    },
+    {
+     "round": 5,
+     "ms": 4.9,
+     "taskMs": 5,
+     "layoutMs": 1.5,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 596
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 596
+     }
+    }
+   ],
+   "quiet": {
+    "count": 4,
+    "ms": [
+     6.3,
+     12.6,
+     9.7,
+     4.9
+    ],
+    "min": 4.9,
+    "max": 12.6,
+    "median": 8
+   },
+   "busy": {
+    "count": 1,
+    "ms": [
+     13.4
+    ],
+    "why": [
+     {
+      "round": 2,
+      "why": "8 scan(s) completed during the sample"
+     }
+    ]
+   },
+   "at": "2026-12-28T03:31:50.324Z",
+   "target": {
+    "project": "arm-25",
+    "rows": 25,
+    "real": 25,
+    "root": "<sandbox>/repos"
+   },
+   "clickRounds": 5
+  },
+  {
+   "arm": 2,
+   "file": "<sandbox>/runs/quiet-arm-2.json",
+   "rounds": 5,
+   "samples": [
+    {
+     "round": 1,
+     "ms": 6.8,
+     "taskMs": 9.5,
+     "layoutMs": 2,
+     "paints": 6,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 1861,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 746
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 746
+     }
+    },
+    {
+     "round": 2,
+     "ms": 3.9,
+     "taskMs": 4.1,
+     "layoutMs": 1.3,
+     "paints": 10,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "12 scan(s) completed during the sample",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 746
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 758
+     }
+    },
+    {
+     "round": 3,
+     "ms": 5.5,
+     "taskMs": 5.9,
+     "layoutMs": 1.7,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 758
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 758
+     }
+    },
+    {
+     "round": 4,
+     "ms": 14.8,
+     "taskMs": 4.8,
+     "layoutMs": 1.7,
+     "paints": 10,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "12 scan(s) completed during the sample",
+     "waitedMs": 528,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 766
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 778
+     }
+    },
+    {
+     "round": 5,
+     "ms": 6,
+     "taskMs": 6.2,
+     "layoutMs": 1.8,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 778
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 778
+     }
+    }
+   ],
+   "quiet": {
+    "count": 3,
+    "ms": [
+     6.8,
+     5.5,
+     6
+    ],
+    "min": 5.5,
+    "max": 6.8,
+    "median": 6
+   },
+   "busy": {
+    "count": 2,
+    "ms": [
+     3.9,
+     14.8
+    ],
+    "why": [
+     {
+      "round": 2,
+      "why": "12 scan(s) completed during the sample"
+     },
+     {
+      "round": 4,
+      "why": "12 scan(s) completed during the sample"
+     }
+    ]
+   },
+   "at": "2026-12-28T03:33:03.087Z",
+   "target": {
+    "project": "arm-25",
+    "rows": 25,
+    "real": 25,
+    "root": "<sandbox>/repos"
+   },
+   "clickRounds": 5
+  },
+  {
+   "arm": 3,
+   "file": "<sandbox>/runs/quiet-arm-3.json",
+   "rounds": 5,
+   "samples": [
+    {
+     "round": 1,
+     "ms": 7.3,
+     "taskMs": 15.3,
+     "layoutMs": 2.3,
+     "paints": 16,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "23 scan(s) completed during the sample",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 914
+     },
+     "scanAfter": {
+      "inFlight": 3,
+      "size": 0,
+      "completed": 937
+     }
+    },
+    {
+     "round": 2,
+     "ms": 15.5,
+     "taskMs": 5.1,
+     "layoutMs": 1.8,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "12 scan(s) completed during the sample",
+     "waitedMs": 267,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 954
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 966
+     }
+    },
+    {
+     "round": 3,
+     "ms": 5.7,
+     "taskMs": 6,
+     "layoutMs": 1.8,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 268,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 978
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 978
+     }
+    },
+    {
+     "round": 4,
+     "ms": 8.3,
+     "taskMs": 3.5,
+     "layoutMs": 1.1,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 978
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 978
+     }
+    },
+    {
+     "round": 5,
+     "ms": 12.4,
+     "taskMs": 3.6,
+     "layoutMs": 1.1,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 986
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 986
+     }
+    }
+   ],
+   "quiet": {
+    "count": 3,
+    "ms": [
+     5.7,
+     8.3,
+     12.4
+    ],
+    "min": 5.7,
+    "max": 12.4,
+    "median": 8.3
+   },
+   "busy": {
+    "count": 2,
+    "ms": [
+     7.3,
+     15.5
+    ],
+    "why": [
+     {
+      "round": 1,
+      "why": "23 scan(s) completed during the sample"
+     },
+     {
+      "round": 2,
+      "why": "12 scan(s) completed during the sample"
+     }
+    ]
+   },
+   "at": "2026-12-28T03:34:22.796Z",
+   "target": {
+    "project": "arm-25",
+    "rows": 25,
+    "real": 25,
+    "root": "<sandbox>/repos"
+   },
+   "clickRounds": 5
+  },
+  {
+   "arm": 4,
+   "file": "<sandbox>/runs/quiet-arm-4.json",
+   "rounds": 8,
+   "samples": [
+    {
+     "round": 1,
+     "ms": 5.2,
+     "taskMs": 5.7,
+     "layoutMs": 1.2,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 523,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1256
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1256
+     }
+    },
+    {
+     "round": 2,
+     "ms": 4.4,
+     "taskMs": 3.6,
+     "layoutMs": 1.1,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1256
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1256
+     }
+    },
+    {
+     "round": 3,
+     "ms": 12.1,
+     "taskMs": 6.1,
+     "layoutMs": 1.6,
+     "paints": 4,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1268
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1268
+     }
+    },
+    {
+     "round": 4,
+     "ms": 9.7,
+     "taskMs": 5.8,
+     "layoutMs": 1.7,
+     "paints": 6,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1268
+     },
+     "scanAfter": {
+      "inFlight": 4,
+      "size": 4,
+      "completed": 1268
+     }
+    },
+    {
+     "round": 5,
+     "ms": 9.3,
+     "taskMs": 4.6,
+     "layoutMs": 1.1,
+     "paints": 8,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "12 scan(s) completed during the sample",
+     "waitedMs": 3,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1276
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1288
+     }
+    },
+    {
+     "round": 6,
+     "ms": 5.9,
+     "taskMs": 3.5,
+     "layoutMs": 1.1,
+     "paints": 2,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "4 scan(s) completed during the sample",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1288
+     },
+     "scanAfter": {
+      "inFlight": 2,
+      "size": 0,
+      "completed": 1292
+     }
+    },
+    {
+     "round": 7,
+     "ms": 3.2,
+     "taskMs": 3.5,
+     "layoutMs": 1.1,
+     "paints": 10,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": false,
+     "quietWhy": "12 scan(s) completed during the sample",
+     "waitedMs": 4,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1294
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1306
+     }
+    },
+    {
+     "round": 8,
+     "ms": 12.8,
+     "taskMs": 4.8,
+     "layoutMs": 1.4,
+     "paints": 6,
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "quiet": true,
+     "quietWhy": "queue idle before, nothing applied during, no live run",
+     "waitedMs": 2,
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1306
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 1306
+     }
+    }
+   ],
+   "quiet": {
+    "count": 5,
+    "ms": [
+     5.2,
+     4.4,
+     12.1,
+     9.7,
+     12.8
+    ],
+    "min": 4.4,
+    "max": 12.8,
+    "median": 9.7
+   },
+   "busy": {
+    "count": 3,
+    "ms": [
+     9.3,
+     5.9,
+     3.2
+    ],
+    "why": [
+     {
+      "round": 5,
+      "why": "12 scan(s) completed during the sample"
+     },
+     {
+      "round": 6,
+      "why": "4 scan(s) completed during the sample"
+     },
+     {
+      "round": 7,
+      "why": "12 scan(s) completed during the sample"
+     }
+    ]
+   },
+   "at": "2026-12-28T03:35:35.898Z",
+   "target": {
+    "project": "arm-25",
+    "rows": 25,
+    "real": 25,
+    "root": "<sandbox>/repos"
+   },
+   "clickRounds": 8
+  }
+ ],
+ "spread": {
+  "rule": "quiet = the scan queue read inFlight 0 and size 0 when the board was read, no scan completed between the read and the click's first paint, and liveRuns 0 (tools/measure-main-loop.mjs quietVerdict)",
+  "quietSamples": 15,
+  "busySamples": 8,
+  "quietMs": [
+   6.3,
+   12.6,
+   9.7,
+   4.9,
+   6.8,
+   5.5,
+   6,
+   5.7,
+   8.3,
+   12.4,
+   5.2,
+   4.4,
+   12.1,
+   9.7,
+   12.8
+  ],
+  "quietMin": 4.4,
+  "quietMax": 12.8,
+  "quietMedian": 6.8,
+  "quietMean": 8.2,
+  "busyMs": [
+   13.4,
+   3.9,
+   14.8,
+   7.3,
+   15.5,
+   9.3,
+   5.9,
+   3.2
+  ]
+ },
+ "preQuietArm": {
+  "file": "<sandbox>/runs/pre-quiet-arm-1.json",
+  "note": "the same booted panel before the cadence was pushed out: 25 projects read at the boot's 60 s cadence, visible mode on, no page pinning it",
+  "quietCount": 0,
+  "samples": [
+   {
+    "round": 1,
+    "ms": 6.2,
+    "taskMs": 8.4,
+    "layoutMs": 2.1,
+    "paints": 6,
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "quiet": false,
+    "quietWhy": "2 scan(s) completed during the sample",
+    "waitedMs": 3151,
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 886
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 888
+    }
+   },
+   {
+    "round": 2,
+    "ms": 4.7,
+    "taskMs": 5,
+    "layoutMs": 1.3,
+    "paints": 10,
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "quiet": false,
+    "quietWhy": "4 scan(s) completed during the sample",
+    "waitedMs": 792,
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 911
+    },
+    "scanAfter": {
+     "inFlight": 4,
+     "size": 0,
+     "completed": 915
+    }
+   },
+   {
+    "round": 3,
+    "ms": 4.1,
+    "taskMs": 5,
+    "layoutMs": 1.4,
+    "paints": 8,
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "quiet": false,
+    "quietWhy": "10 scan(s) completed during the sample",
+    "waitedMs": 3,
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 922
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 932
+    }
+   },
+   {
+    "round": 4,
+    "ms": 12.8,
+    "taskMs": 3.7,
+    "layoutMs": 1.1,
+    "paints": 6,
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "quiet": false,
+    "quietWhy": "7 scan(s) completed during the sample",
+    "waitedMs": 534,
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 955
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 962
+    }
+   },
+   {
+    "round": 5,
+    "ms": 17.5,
+    "taskMs": 3.9,
+    "layoutMs": 1.2,
+    "paints": 8,
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "quiet": false,
+    "quietWhy": "12 scan(s) completed during the sample",
+    "waitedMs": 268,
+    "scanBefore": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 969
+    },
+    "scanAfter": {
+     "inFlight": 0,
+     "size": 0,
+     "completed": 981
+    }
+   }
+  ],
+  "at": "2026-12-28T03:26:38.743Z"
+ },
+ "row1541Busy": {
+  "file": "<tree>/docs/reports/click-arm-warm-sandbox-3.44.4-2026-12-27.json",
+  "version": "3.44.4",
+  "command": "node tools/measure-main-loop.mjs --base http://127.0.0.1:58538 --only clicks --click-rounds 5 --viewport 1440x900 --quiet-wait 0",
+  "samples": [
+   {
+    "round": 1,
+    "ms": 10.2,
+    "taskMs": 8.9,
+    "layoutMs": 2.3,
+    "paints": 12,
+    "rowsInState": 625,
+    "drawn": 10,
+    "quiet": false,
+    "quietWhy": "4 scan(s) in flight, 1 queued when the board was read; 17 scan(s) completed during the sample"
+   },
+   {
+    "round": 2,
+    "ms": 6.2,
+    "taskMs": 4.4,
+    "layoutMs": 1.4,
+    "paints": 6,
+    "rowsInState": 625,
+    "drawn": 10,
+    "quiet": false,
+    "quietWhy": "4 scan(s) in flight, 4 queued when the board was read; 20 scan(s) completed during the sample"
+   },
+   {
+    "round": 3,
+    "ms": 5,
+    "taskMs": 5.2,
+    "layoutMs": 1.4,
+    "paints": 4,
+    "rowsInState": 625,
+    "drawn": 10,
+    "quiet": false,
+    "quietWhy": "2 scan(s) completed during the sample"
+   },
+   {
+    "round": 4,
+    "ms": 9.1,
+    "taskMs": 3.7,
+    "layoutMs": 1.2,
+    "paints": 26,
+    "rowsInState": 625,
+    "drawn": 10,
+    "quiet": false,
+    "quietWhy": "3 scan(s) completed during the sample"
+   },
+   {
+    "round": 5,
+    "ms": 15.5,
+    "taskMs": 6.9,
+    "layoutMs": 1.9,
+    "paints": 44,
+    "rowsInState": 625,
+    "drawn": 10,
+    "quiet": false,
+    "quietWhy": "4 scan(s) in flight, 3 queued when the board was read; 8 scan(s) completed during the sample"
+   }
+  ],
+  "quietCount": 0
+ },
+ "provenance": {
+  "measuredAt": {
+   "first": "2026-12-28T03:31:50.324Z",
+   "last": "2026-12-28T03:35:35.898Z"
+  },
+  "livePanel": {
+   "base": "http://127.0.0.1:7331",
+   "before": {
+    "at": "2026-12-28T03:19:34Z",
+    "pid": 27508,
+    "version": "3.43.175",
+    "uptimeSeconds": 31607,
+    "buildVersion": "b3a67b52c577"
+   },
+   "after": {
+    "at": "2026-12-28T03:36:15Z",
+    "pid": 27508,
+    "version": "3.43.175",
+    "uptimeSeconds": 32605,
+    "buildVersion": "b3a67b52c577"
+   },
+   "reading": "GET /api/diagnostics and GET /api/build on the reader's own panel; same pid, same version, uptime grew by 998 s, so nothing restarted or replaced it"
+  },
+  "sandboxStop": {
+   "pid": 9864,
+   "port": 56182,
+   "stoppedBy": "node tools/click-arm-sandbox.mjs stop",
+   "pidAfter": "tasklist /FI \"PID eq 9864\" answered no such process",
+   "portAfter": "netstat -ano: no LISTENING row on 56182; only client TIME_WAIT sockets remain",
+   "leftOnDisk": "3.1 MB, 205 files (fixture, logs, 8 runs) - stop never deletes; --purge would"
+  },
+  "livePort": "7331 still LISTENING under pid 27508 at the end of the run"
+ }
+}
