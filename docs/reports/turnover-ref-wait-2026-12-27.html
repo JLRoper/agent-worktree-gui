@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The 202 s wait: a turnover read that settles, and a wait that could not say so</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1060px; margin:0 auto; padding:34px 26px 70px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:17px; margin:30px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:18px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:10px; margin:16px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; margin:8px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); font-weight:600; } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 13px; margin:14px 0; }
+  .note.badnote{ border-left-color:var(--bad); }
+  .note.oknote{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:32px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The 202 s wait: a turnover read that settles, and a wait that could not say so</h1>
+<p class="sub">Measured 2026-12-27 in the turnover tree <code>.worktrees/20261227_1836_KEY-741984_turnoverRefWait</code>, version <b>3.43.189</b> at fix commit <code>0527a35f</code>, carried by this landing as <b>3.43.190</b> (<code>66e63091</code>). The red this page answers is section 2 of <code>docs/reports/full-suite-3.43.188-2026-12-27.html</code> at <code>cd09da1c</code>. Frozen at that version: a later main is a new report.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">202.4s</b><span>the red in the suite</span></div>
+  <div class="card"><b class="warn">157.4s</b><span>the same case alone, before</span></div>
+  <div class="card"><b class="ok">29.1s</b><span>the case alone, after</span></div>
+  <div class="card"><b class="ok">31.6s</b><span>all 18 cases in the file</span></div>
+  <div class="card"><b class="ok">39.6s</b><span>the old clock, now red fast</span></div>
+  <div class="card"><b>0</b><span>files outside the lane touched</span></div>
+</div>
+
+<h2>1. The red, as the suite named it</h2>
+<p><code>test/turnover-ref.test.js:293</code>, <em>the state read reports a live turnover, then the deleted one as absent with its sha, and follows a rename</em>, 202420.69 ms, thrown by <code>waitForState</code> at <code>tools/panel-testkit.mjs:538</code>:</p>
+<pre>Error: timed out waiting for the deleted turnover reported absent; projects: demo (1 rows)</pre>
+<p>That is the whole failure. It says the wait gave up after its own 180 s, and that the board held one project with one row. It does not say what the board answered about the turnover, whether the answer moved, or whether the panel re-read anything at all - three different defects that read identically in that sentence.</p>
+
+<h2>2. What the wait waits for</h2>
+<p><code>waitForState</code> was a blind poll: <code>GET /api/state</code> every 150 ms, the caller's predicate against the parsed answer, and on expiry one line naming <code>what</code> plus the projects-and-rows summary. The case spent two waits of it: the first for the live read (four branches and a <code>turnoverRef</code> stamp), the second for the deleted branch once the panel had been restarted (<code>turnoverAbsent.length === 1</code>).</p>
+<p>What it never saw, for 180 s of reads, is the second boot's stamp. The board kept answering with the pre-restart registry: four branch names, no absence, and <code>turnoverAbsent</code> empty.</p>
+
+<h2>3. The timeline, from the panel's own log</h2>
+<p>The fixture was re-run through the same kit with a probe that samples the state and prints the panel's captured log, on the <b>kit's default config</b> (the one the case used before this fix: <code>turnoverCheckSeconds: 10</code>, <code>turnoverPruneSeconds: 60</code>, and <code>slowSeconds</code> left at the kit's 60):</p>
+<pre>  3.8 boot 1
+  4.7 boot 1 up
+  4.7 A STATE offered [keep, gone, ren, same] absent [] checked never
+  7.8 A STATE offered [keep, gone, ren, same] absent [] checked 23:48:38.551
+  7.8 READ 1 settled
+  8.4 boot 2
+  9.1 B STATE offered [keep, gone, ren, same] absent [] checked never
+ 61.2 B STATE offered [keep, gone, ren2, same2] absent [] checked never        &lt;- the prune rewrote the registry
+ 67.3 B STATE offered [keep, ren2, same2] absent [gone] checked 23:49:32.733   &lt;- the check stamped the answer</pre>
+<p>The second panel's log for the same window, verbatim (three lines dropped as noise between the two):</p>
+<pre>23:48:42 scheduler started: active 60s / mid 60s / dormant 60s / full 60s / fetch 60s / pool 1
+23:49:32 project turnover: demo -&gt; keep, gone, ren2, same2 [free] (by the panel (the turnover branch was renamed, released or retired, or its container's tree was released))
+23:49:32 turnover ref: demo: ren was renamed - following it to ren2 (recorded tip 0ae5ccf9cb58)
+23:49:32 turnover ref: demo: same was renamed - following it to same2 (recorded tip a2044dbcc79c)
+23:49:32 turnover ref: demo: gone is absent; its last recorded tip was f2ab5f494ed6 at 2026-12-27T23:48:38.551Z ...
+23:49:32 turnover ref: demo: 1 absent name earned no release stamp - the pull-request list could not be read (cfg is not defined)</pre>
+<p>Two facts make the second read slow, and neither is a stuck state:</p>
+<ul>
+  <li><b>The turnover check is not on the boot pass.</b> <code>lib/scheduler-passes.js:364</code> and <code>:375</code> run the prune and the check only when <code>!boot</code>, deliberately: two main-thread git spawns per project, kept off the minute after a restart.</li>
+  <li><b>The first project pass after a restart is seeded at a random point inside <code>slowSeconds</code></b> (<code>lib/scheduler-lifecycle.js:394</code>), and the cadence itself is <code>slowSeconds</code> (<code>:428</code>). <code>turnoverCheckSeconds</code> is only a guard against a second call inside one pass (<code>lib/scheduler-passes.js:734</code>); it does not schedule anything.</li>
+</ul>
+<p>Boot 1 was fast for a different reason: a fresh process has no row stamps, so the freshness floor (<code>lib/scheduler-lifecycle.js:572</code>, <code>projectStaleSeconds</code> 900) makes every recent project due at once, and its check landed in about 3 s. Boot 2 inherits boot 1's rows, the floor does not fire, and the seed decides. A second run of the same probe put the stamp at 107 s, which is what a 60 s seed plus a loaded pass looks like.</p>
+<div class="note badnote">
+  <p><b>The 202 s is a genuine slow path, not a wait on something that never settles.</b> The state settles; it settled at 67 s on an idle host and at 157 s in the case alone. What failed is the arithmetic: a wait whose ceiling (180 s) is shorter than a cadence the fixture never set (60 s, random-seeded) under four-way suite load. The test's own comment claimed <code>turnoverCheckSeconds</code> was the clock that would let "a pass inside the wait see a change". It is not, and that misreading is what let a 180 s wait stand in for a 60 s pass.</p>
+</div>
+<p>The stamp is written at 23:49:32 and <code>/api/state</code> first carried it at 67.3 s, about 6 s later: the stamp write does not drop the snapshot's board text, so the state answers the previous snapshot until its refresh floor (three seconds idle, ten while a pass walks, <code>server.js:3466</code>). That is a real cost of a read, and it sets a floor of about 10 s on any wait for one, whatever the pass cadence is.</p>
+
+<h2>4. The fix, in two halves</h2>
+<p><b>Half one, the fixture's clock</b> (<code>test/turnover-ref.test.js</code>): <code>slowSeconds: 10</code> beside the <code>turnoverCheckSeconds: 10</code> it already set. Ten seconds is the fixture's pass clock, so the check the wait is waiting for lands inside the wait. The case's own ceiling drops from 300 s to 120 s, and the waits carry 60 s with a 30 s stall rule.</p>
+<p><b>Half two, the wait</b> (<code>tools/panel-testkit.mjs</code>): <code>waitForState</code> now keeps every distinct answer it reads, with the moment it first appeared, and three opt-in keys:</p>
+<table>
+  <tr><th>Key</th><th>What it does</th><th>Why it is needed</th></tr>
+  <tr><td><code>watch(state)</code></td><td>shapes one answer into the line the wait reports and measures</td><td>the caller knows which fields it is waiting on; the kit only knew how to count rows</td></tr>
+  <tr><td><code>stallAfter</code></td><td>when the watched line has not changed for that long, throw at once, naming it</td><td>an answer that stopped moving is not a slow wait; 0 keeps the old behaviour for all 63 other call sites</td></tr>
+  <tr><td><code>panel</code></td><td>appends the tail of the panel's own log to the failure</td><td>the log is where a stuck read says which pass ran and what it refused</td></tr>
+</table>
+<p>Both failures now print the whole timeline, oldest first, with <code>+ms</code> from the first read. The default path (no <code>watch</code>, no <code>stallAfter</code>) behaves exactly as before and its message still begins <code>timed out waiting for &lt;what&gt;; projects: ...</code>.</p>
+<p><b>Which line is watched is not the same twice,</b> and a mutation run settled it. The stall rule measures the line <code>watch</code> returns, so a line carrying <code>checkedAt</code> never stands still while the panel keeps re-checking: the first version of this test watched <code>offered</code>/<code>absent</code>/<code>renamed</code>/<code>checked</code> and a board that had been made to never report an absence sat on an advancing stamp for its whole 60 s timeout instead of failing at the 30 s stall. Read 1 therefore watches the stamp (its predicate is the stamp's existence, and a check that never ran leaves that line frozen); read 2 watches the facts, because the stamp moves every pass and the fact is what has to appear.</p>
+
+<h2>5. Both directions, proved</h2>
+<h3>Green, alone, with a stated bound</h3>
+<pre>node --test --test-name-pattern="the state read reports a live turnover" test/turnover-ref.test.js
+&#10004; the state read reports a live turnover ... (29107.6ms)      wall clock 30s
+&#10004; the same case, a second run                              (44317.6ms)      wall clock 46s
+&#10004; the same case, on the landing tree (3.43.190)             (30189.0ms)      wall clock 32s
+node --test test/turnover-ref.test.js
+&#8505; tests 18  pass 18  fail 0  duration_ms 31628.5</pre>
+<p>Bound stated: the case is green alone in under 60 s (measured 29.1 s, 44.3 s and 30.2 s, the difference being the random seed inside the fixture's 10 s pass window), the whole file in under 90 s (measured 31.6 s for 18 cases), and the case's own ceiling is 120 s. Before, the same case alone was 157.4 s and the file could not have been run twice in a row inside this row's two-minute command bound.</p>
+
+<h3>Red, when the state genuinely never settles</h3>
+<p><b>a. The old clock with the new wait</b> (the fixture's <code>slowSeconds</code> line removed, nothing else changed). The case went red in 39.6 s instead of 202 s, and the failure says what it never saw and prints the clock that caused it:</p>
+<pre>Error: the state stopped changing while waiting for the deleted turnover reported absent:
+  the same answer for 30.3s over 98 read(s), so nothing more is coming
+  last answer: offered [keep, gone, ren, same] absent [] renamed []
+  never saw: the deleted turnover reported absent
+  answers, oldest first (+ms from the first read):
+    +0.0s  offered [keep, gone, ren, same] absent [] renamed []
+  panel log, last 12 lines:
+  ...
+  00:05:31 scheduler started: active 60s / mid 60s / dormant 60s / full 60s / fetch 60s / pool 1</pre>
+
+<p><b>b. The state mutated never to carry an absence</b> (<code>lib/turnover-ref.js</code> in a <code>git archive</code> of this commit, <code>turnoverView</code> made to skip every <code>state === "absent"</code> record; no file of this tree touched). Red in 88.8 s, stall at 30.2 s, and the panel's own log in the message shows the check <em>did</em> see the absence - so a reader can tell the panel from the mutation:</p>
+<pre>Error: the state stopped changing while waiting for the deleted turnover reported absent:
+  the same answer for 30.2s over 190 read(s), so nothing more is coming
+  last answer: offered [keep, gone, ren2, same2] absent [] renamed []
+  never saw: the deleted turnover reported absent
+  answers, oldest first (+ms from the first read):
+    +0.0s  offered [] absent [] renamed []
+    +2.9s  offered [keep, gone, ren, same] absent [] renamed []
+    +6.4s  offered [keep, gone, ren2, same2] absent [] renamed []
+    +13.0s  offered [keep, gone, ren2, same2] absent [] renamed [ren-&gt;ren2, same-&gt;same2]
+    +29.0s  offered [keep, gone, ren2, same2] absent [] renamed []
+  panel log, last 12 lines:
+  00:04:03 turnover ref: demo: gone is absent; its last recorded tip was 80f17ec6b2ed ...
+  00:04:03 turnover ref: demo: 1 absent name earned no release stamp - the pull-request list could not be read (cfg is not defined)</pre>
+
+<p><b>c. In the case itself, every run.</b> After the second read settles, the case asks the same wait for an answer this fixture never carries (two absent names where there is exactly one) and asserts that it throws, naming it, in seconds:</p>
+<pre>await assert.rejects(waitForState(second.base, (s) =&gt; (demo(s)?.turnoverAbsent || []).length === 2,
+  "two absent turnovers", { timeout: 60_000, interval: 300, stallAfter: 8_000, watch: absentLine, panel: second }), ...)
+  -&gt; the state stopped changing while waiting for two absent turnovers: the same answer for 8.0s ...
+     last answer: absent [gone]
+     never saw: two absent turnovers</pre>
+<p>This is the direction the red was missing: a wait that returned its last read instead of throwing would be green here, and the row's red would come back as a cheerful pass.</p>
+
+<h3>Nothing else moved under it</h3>
+<pre>node --test test/turnover-no-tree-server.test.js    1 test  pass 1  duration_ms 62863.99   (4 default-path waitForState calls)
+npm run verify:row-chips                            -- 178 checks, 0 failed</pre>
+<p><code>npm run test:changed</code> lists 318 files for this diff (nearly every test file names <code>tools/panel-testkit.mjs</code>), which is 36 to 61 minutes and past this row's bound; the two files above are the default-path and route coverage chosen instead, plus the changed test file itself. No full suite was run: that is the container's job for a landing, and this row forbade it.</p>
+
+<h2>6. Two things found beside the row, not fixed here</h2>
+<div class="note badnote">
+  <p><b>The release stamp can never be earned.</b> Every check that finds an absent name logs <code>1 absent name earned no release stamp - the pull-request list could not be read (cfg is not defined)</code>. <code>mergedPrRecordsFor</code> reads <code>Number(cfg?.prCacheSeconds)</code> at <code>server.js:3655</code>, where <code>cfg</code> is not bound, so the read throws a ReferenceError that the surrounding catch turns into "ok: false". The release tier has therefore never stamped anything on any board, and the log line reads like a host problem. That is <code>server.js</code>, outside this row's lane: it wants its own row, and its own test.</p>
+</div>
+<div class="note">
+  <p><b>The stamp write does not drop the board text.</b> <code>setProjectTurnover</code> calls <code>dropBoardText()</code> (<code>server.js:3469</code>), and the ref stamp written right after it (<code>server.js:3886</code>) does not. So the registry rewrite is on the wire at once while the answer that explains it waits for the snapshot floor: measured 6 s on an idle host, up to 10 s while a pass walks. Also out of lane, and it is the floor under any wait for a turnover answer.</p>
+</div>
+
+<h2>7. What this page is not</h2>
+<ul>
+  <li>Not a full-suite number. 3.43.188's count stands until the next whole run; this fix removes one of its two reds by name, and the other (the Windows <code>EPERM</code> teardown in <code>test/assistant-attachment-spawn.test.js:229</code>) is untouched.</li>
+  <li>Not a change to <code>server.js</code>, <code>lib/</code>, or any fixture outside <code>test/turnover-ref.test.js</code>. The two findings in section 6 are reported, not applied.</li>
+  <li>Not a claim that the pass cadence should drop. 60 s is the board's choice; the fixture's 10 s is a fixture's, and the wait now says which clock it is waiting on.</li>
+</ul>
+
+<footer>
+  agent-worktree-gui 3.43.190, fix commit <code>0527a35f</code>, version commit <code>66e63091</code>, turnover tree <code>.worktrees/20261227_1836_KEY-741984_turnoverRefWait</code>, 2026-12-27. Lane: <code>test/turnover-ref.test.js</code>, <code>tools/panel-testkit.mjs</code>, this page. Frozen at the version it measured.
+</footer>
+
+</main>
+</body>
+</html>
