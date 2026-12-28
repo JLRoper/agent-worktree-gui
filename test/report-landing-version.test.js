@@ -23,7 +23,8 @@
 //     pass the last assertion for the wrong reason).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -38,7 +39,7 @@ import {
   writeClaim,
   writeLandingVersions,
 } from "../tools/report-landing-version.mjs";
-import { ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
+import { ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
 const TOOL = path.join(ROOT, "tools", "report-landing-version.mjs");
 
@@ -156,6 +157,67 @@ test("the landing's write moves the field to the number it lands, in one line", 
   assert.equal(parseClaims(html).length, 1);
 });
 
+test("the write rewrites only the pages git carries, leaves a private copy byte-identical and says the count", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wag-report-version-sweep-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  configureRepo(root);
+  // THE HOST'S GLOBAL IGNORE IS NOT PART OF THE CASE. The tool's own git reads it, and on the machine this defect
+  // was reproduced on it carries `reports/` for every repository, so the fixture names its own (empty) ignore file
+  // and its own rule below - the case then says the same sentence on every host.
+  git(root, "config", "core.excludesFile", fixtureExcludes());
+  // THE HOST'S OWN RULE, WRITTEN FROM THE REPOSITORY'S SIDE. The machine this defect was reproduced on carries
+  // `reports/` in its global ignore file, which is why docs/reports is invisible to git status there; the fixture
+  // names the same shape for one file so the case does not depend on whose machine runs it.
+  appendFileSync(path.join(root, ".git", "info", "exclude"), "\ndocs/reports/private-copy.html\n", "utf8");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture", version: "3.48.0" }, null, 2));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "chore: 3.48.0 - the version this landing carries");
+  await mkdir(path.join(root, "docs", "reports"), { recursive: true });
+  await writeFile(path.join(root, "docs", "reports", "the-report.html"), page("3.46.0"));
+  git(root, "add", "-A");
+  // The page is tracked IN a folder an ignore rule hides, so it is force-added - the shape this repository's own
+  // 1,090 pages have.
+  git(root, "add", "-f", "docs/reports/the-report.html");
+  git(root, "commit", "-q", "-m", "docs(reports): the branch's own report");
+  // The two pages the repository does not carry: one an ignore rule hides, one nobody ever added.
+  const priv = path.join(root, "docs", "reports", "private-copy.html");
+  const loose = path.join(root, "docs", "reports", "unadded.html");
+  await writeFile(priv, page("3.41.0"));
+  await writeFile(loose, page("3.42.0"));
+  const hash = async (file) => createHash("sha256").update(await readFile(file)).digest("hex");
+  const privBefore = await hash(priv);
+  const looseBefore = await hash(loose);
+  const status = git(root, "status", "--porcelain");
+  assert.doesNotMatch(status, /private-copy/, "the ignored page is invisible to git status, which is the whole problem");
+  assert.match(status, /\?\? docs\/reports\/unadded\.html/, "the untracked one is visible as untracked, and is still not the landing's");
+
+  // No `only`: the folder is read, which is the shape the lander wrote with before the fix - and the one that
+  // rewrote twenty private copies on the 3.53.1 landing.
+  const swept = writeLandingVersions({ root, version: "3.48.0", base: "HEAD~1" });
+  assert.equal(swept.ok, true, swept.error);
+  assert.deepEqual(swept.changed, ["docs/reports/the-report.html"], "the page the repository carries is the one rewritten");
+  assert.deepEqual(swept.skipped, ["docs/reports/private-copy.html", "docs/reports/unadded.html"]);
+  assert.match(swept.note, /^skipped 2 pages under docs\/reports that git does not track \(1 ignored by an ignore file and 1 untracked\)/);
+  assert.match(swept.note, /so they are left byte-identical$/);
+  assert.match(await readFile(path.join(root, "docs", "reports", "the-report.html"), "utf8"), /content="3\.48\.0"/);
+  assert.equal(await hash(priv), privBefore, "an ignored page is byte-identical");
+  assert.equal(await hash(loose), looseBefore, "an untracked page is byte-identical");
+
+  // An empty list is a landing with no report page: it writes nothing and has nothing to report. It is never a
+  // licence to read the folder, which is what `pages.length ? pages : null` turned it into.
+  const none = writeLandingVersions({ root, version: "3.49.0", base: "HEAD~1", only: [] });
+  assert.deepEqual([...none.changed, ...none.added], [], "no page is written when the landing carried none");
+  assert.equal(none.note, null);
+  assert.equal(await hash(priv), privBefore);
+
+  // A caller that NAMES a page git does not carry is refused it too: the list is a claim, and git is the answer.
+  const named = writeLandingVersions({ root, version: "3.50.0", base: "HEAD~1", only: ["docs/reports/private-copy.html"] });
+  assert.deepEqual([...named.changed, ...named.added], []);
+  assert.deepEqual(named.skipped, ["docs/reports/private-copy.html"]);
+  assert.equal(await hash(priv), privBefore);
+});
+
 test("the CLI exits 1 on a disagreement and 0 on agreement", async (t) => {
   const wrong = await landedFixture(t, { claim: "3.47.0" });
   let code = 0;
@@ -194,4 +256,12 @@ test("the landing and the pre-landing gate both call the check", async () => {
   const gates = await readFile(path.join(ROOT, "tools", "landing-gates.mjs"), "utf8");
   assert.match(gates, /const reportVersions = reportVersionsGate\(\{ root, base \}\)/, "the gate is in the aggregate");
   assert.match(gates, /for \(const gate of \[[^\]]*reportVersions\]\)/, "and its lines are printed in its own block");
+
+  // ROW 1578: the version step writes THE PAGES IT CARRIED, and an empty list is a landing with no report page -
+  // never "the list is empty, so read docs/reports" (null), which swept the private copies an ignored folder
+  // leaves in a checkout and ended the landing owing a step over files the repository does not carry.
+  const version = await readFile(path.join(ROOT, "tools", "land-version.mjs"), "utf8");
+  assert.match(version, /writeLandingVersions\(\{ root, version, base: baseRef, only: pages \}\)/, "the step names its own pages, including none");
+  assert.doesNotMatch(version, /only: pages\.length \? pages : null/, "an empty list is never a licence to read the folder");
+  assert.match(version, /if \(wrotePages\.note\) notes\.push\(wrotePages\.note\)/, "a skipped page is said in one line, not owed as a step");
 });

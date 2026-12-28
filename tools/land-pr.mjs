@@ -1210,6 +1210,10 @@ function main(argv) {
           }
           const touched = [...written.changed, ...written.added];
           pagePaths = touched;
+          // A PAGE GIT DOES NOT CARRY IS SKIPPED BY THE REWRITE AND SAID IN ONE LINE (row 1578). The branch rewrite
+          // reads the folder, and a private copy in the checkout is not this landing's page: the count and the
+          // reason are printed once, and nothing is owed for it.
+          if (written.note) console.log(`land-pr: ${written.note}`);
           if (touched.length) {
             console.log(
               `land-pr: the landing-version field follows the number into ${version} (${touched.length} page${touched.length === 1 ? "" : "s"}): ${touched.join(", ")}`,

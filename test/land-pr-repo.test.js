@@ -14,17 +14,55 @@
 // cannot be followed by its render is worse than no merge, because nobody then owns the render.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { describe } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 import { primaryCheckout } from "../tools/land-pr.mjs";
-import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, git } from "../tools/panel-testkit.mjs";
+import { GIT_TEST_ENV, GIT_TEST_ID, ROOT, configureRepo, fixtureExcludes, git } from "../tools/panel-testkit.mjs";
 
 const CR = String.fromCharCode(13);
 const LF = String.fromCharCode(10);
 const VIEW_JSON = "number,url,state,mergeCommit,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus";
+
+// A landing-time report page: the field is the whole claim, and it names the release that carries the page.
+function reportPage(claim, body = "the page this landing carries") {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="landing-version" content="${claim}">
+<title>t</title>
+</head>
+<body>
+<p>${body}</p>
+</body>
+</html>
+`;
+}
+
+// A page with no landing-version field at all: a private record, the shape most of the copies an ignored
+// docs/reports/ leaves in a checkout have.
+function prosePage(body = "a private copy") {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>private</title>
+</head>
+<body>
+<p>${body}</p>
+</body>
+</html>
+`;
+}
+
+// A file hashed, never eyeballed: "byte-identical" is a claim about bytes, so the case compares digests.
+function digest(file) {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
 
 // The bounds this file runs under. One `git` spawn in a throwaway repository is 100-300 ms and one landing against
 // the stand-in host is ~30 of them, so the file's wall time is the fixtures plus the landings - and it used to run
@@ -375,6 +413,10 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   await gitAsync(dir, ["init", "-q", "--bare", "-b", "main", bare]);
   await gitAsync(dir, ["init", "-q", "-b", "main", work]);
   configureRepo(work);
+  // A FIXTURE'S IGNORE RULES ARE THE FIXTURE'S OWN. The host this suite runs on carries `reports/` in its global
+  // ignore file for EVERY repository, so a case about an ignored docs/reports must state its own rule (below) or it
+  // would pass on one machine and mean nothing on the next. The empty file is the kit's.
+  await gitAsync(work, ["config", "core.excludesFile", fixtureExcludes()]);
   await gitAsync(work, ["config", "core.autocrlf", "false"]);
   await gitAsync(work, ["remote", "add", "origin", bare.replace(/\\/g, "/")]);
   // A GitHub remote for the render's links: the base's file carries them and changelog.mjs refuses without one.
@@ -402,6 +444,20 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
   writeFileSync(path.join(work, "lib", "capability.js"), "export const capability = \"the one this landing carries\";\n", "utf8");
   await gitAsync(work, ["add", "-A"]);
   await gitAsync(work, ["commit", "-q", "-m", "feat: the capability this landing carries, and its version"]);
+  if (extra.reportPage) {
+    // THE LANDING'S OWN REPORT PAGE, written against the number the branch carries - the shape every report page has.
+    // It is committed in a folder the fixture's own ignore rule hides, so it takes a force-add: this repository's
+    // 1,090 pages under docs/reports were tracked the same way.
+    appendFileSync(
+      path.join(work, ".git", "info", "exclude"),
+      "\n# the fixture's copy of this host's global rule - a private page in a checkout is never tracked\ndocs/reports/\n",
+      "utf8",
+    );
+    mkdirSync(path.join(work, "docs", "reports"), { recursive: true });
+    writeFileSync(path.join(work, "docs", "reports", "the-sweep-report.html"), reportPage("1.1.0"), "utf8");
+    await gitAsync(work, ["add", "-f", "docs/reports/the-sweep-report.html"]);
+    await gitAsync(work, ["commit", "-q", "-m", "docs(reports): the page this landing carries"]);
+  }
   if (extra.branchRender) {
     // The branch's own render, made before it landed: a CHANGELOG.md whose content the merge can drop in favour
     // of the base's, which is the one delta a landing can repair in the same run.
@@ -444,6 +500,16 @@ async function buildSandbox(view = { state: "OPEN", mergeCommit: null }, extra =
     await gitAsync(work, ["push", "-q", "--force", "origin", "refs/tags/v1.1.0"]);
   }
   await gitAsync(work, ["worktree", "add", "-q", linked, "feature"]);
+  if (extra.privateReport) {
+    // THE OPERATOR'S PRIVATE COPIES, in both checkouts the landing touches: the post-merge write runs in the primary
+    // and the pre-merge branch rewrite runs in the linked tree, and the defect rewrote the copies in both. Each
+    // claims the number the tree carries, because that is what a copy of this branch's own page looks like - and it
+    // is what keeps the pre-merge report gate (which reads the folder, not the index) agreeing with them.
+    for (const tree of [work, linked]) {
+      mkdirSync(path.join(tree, "docs", "reports"), { recursive: true });
+      writeFileSync(path.join(tree, "docs", "reports", "private-copy.html"), prosePage("a private copy on this host"), "utf8");
+    }
+  }
 
   const stateFile = path.join(dir, "gh.json");
   const log = path.join(dir, "gh.log");
@@ -1005,6 +1071,83 @@ test("a branch whose bump was taken takes the target's number at the merge and l
     assert.match(changelog, /## v1\.2\.0 /);
     const section = changelog.slice(changelog.indexOf("## v1.2.0 "), changelog.indexOf("## v1.1.0 "));
     assert.match(section, /squash: feature/, "this landing is named under the number it landed as");
+  } finally {
+    box.done();
+  }
+});
+
+// ROW 1578: THE LANDING'S PAGE SWEEP IS THE REPOSITORY'S PAGES, NEVER THE CHECKOUT'S. This host's global ignore file
+// carries `reports/`, so every private copy an operator leaves under docs/reports is invisible to `git status` and
+// looks exactly like a page to anything that reads the folder. The sweep read the folder, rewrote all of them to the
+// landing's number, and then made a commit git refuses (the paths are ignored) - so the landing ended by telling the
+// operator they owed a step over files that are not the repository's. 20 of them on the 3.53.1 landing.
+test("the sweep rewrites the page the repository carries and leaves the private copy byte-identical", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await buildSandbox(undefined, { reportPage: true, branchRender: true, otherLanding: true, privateReport: true });
+  try {
+    const page = path.join(box.work, "docs", "reports", "the-sweep-report.html");
+    const priv = path.join(box.work, "docs", "reports", "private-copy.html");
+    const linkedPriv = path.join(box.linked, "docs", "reports", "private-copy.html");
+    const privBefore = digest(priv);
+    const linkedBefore = digest(linkedPriv);
+    assert.doesNotMatch(git(box.work, ["status", "--porcelain"]), /private-copy/, "the private copy is invisible to git status");
+
+    // A CONCURRENT LANDING TOOK THE BRANCH'S NUMBER: main declares 1.1.0 from a commit the branch does not carry, so
+    // the landing carries 1.2.0 - which is what makes the page write a REWRITE rather than a no-op, and is the
+    // shape a real landing meets every day. The squash route is the one a branch behind main can take.
+    const r = await box.run("7", "--squash", "--admin", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+
+    // 1. THE TRACKED PAGE IS REWRITTEN to the release this landing carries.
+    const html = readFileSync(page, "utf8");
+    assert.match(html, /<meta name="landing-version" content="1\.2\.0">/, text);
+    assert.doesNotMatch(html, /content="1\.(0\.1|1\.0)"/, "the claim is the release that carries the page");
+    assert.match(text, /land-pr: 1 page now names v1\.2\.0/);
+
+    // 2. THE PRIVATE COPIES ARE BYTE-IDENTICAL, by digest, in both checkouts the sweep can reach.
+    assert.equal(digest(priv), privBefore, "the private copy in the primary checkout is untouched");
+    assert.equal(digest(linkedPriv), linkedBefore, "and the one in the landing's own tree is untouched");
+
+    // 3. ONE SKIP, ONE LINE, with the count and the reason - never a list, never a step owed.
+    const skips = text.split(String.fromCharCode(10)).filter((l) => /skipped 1 page under docs\/reports/.test(l));
+    assert.equal(skips.length, 1, "exactly one skip line");
+    assert.match(skips[0], /that git does not track \(ignored by an ignore file\)/);
+    assert.doesNotMatch(text, /still to do/, "the landing owes no step");
+
+    // 4. AND IT IS GREEN, on its own record.
+    assert.match(text, /land-pr: step the version and the changelog entry: done -/);
+    assert.match(text, /land-pr: done - PR #7 landed at/);
+
+    // 5. THE PAGE'S CLAIM IS THE RELEASE THAT CARRIES IT: the report-version gate, at the landed tree, stays green.
+    const gate = await runTool(box.work, [path.join(box.work, "tools", "report-landing-version.mjs"), "--ref", "HEAD", "--base", "origin/main"]);
+    assert.equal(gate.status, 0, `${gate.stdout}${gate.stderr}`);
+    assert.match(gate.stdout, /agrees\s+docs\/reports\/the-sweep-report\.html claims 1\.2\.0, landed as 1\.2\.0 \(v1\.2\.0\)/);
+    assert.match(gate.stdout, /PASS/);
+    const tagged = git(box.work, ["rev-parse", "v1.2.0^{commit}"]);
+    assert.equal(JSON.parse(git(box.work, ["show", `${tagged}:package.json`])).version, "1.2.0", "the tag names the commit that first declares 1.2.0");
+
+    // 6. THE PRIVATE COPY IS STILL NOT THE REPOSITORY'S: no landing added it, and nothing is left dirty.
+    assert.equal(git(box.work, ["ls-files", "--", "docs/reports"]), "docs/reports/the-sweep-report.html", "the private copy was never added");
+    assert.equal(git(box.work, ["status", "--porcelain", "-uno"]), "", "the landing left no tracked change behind");
+  } finally {
+    box.done();
+  }
+});
+
+// THE OTHER HALF OF THE SAME RULE: a landing that carries no report page writes none, reads no folder, and still
+// finishes green. The empty list is what `pages.length ? pages : null` turned into a licence to sweep the folder.
+test("a landing with no report page at all writes no page and still finishes green", { timeout: TEST_TIMEOUT_MS }, async () => {
+  const box = await sandbox();
+  try {
+    assert.equal(existsSync(path.join(box.work, "docs", "reports")), false, "the fixture carries no report page");
+    const r = await box.run("7", "--gh-script", path.join(box.dir, "fake-gh.mjs"));
+    const text = `${r.stdout || ""}${r.stderr || ""}`;
+    assert.equal(r.status, 0, text);
+    assert.match(text, /land-pr: step the version and the changelog entry: done -/);
+    assert.doesNotMatch(text, /skipped \d+ page/, "nothing was skipped, so nothing is said");
+    assert.doesNotMatch(text, /still to do/);
+    assert.equal(existsSync(path.join(box.work, "docs", "reports")), false, "no page was created");
+    assert.match(text, /land-pr: done - PR #7 landed at/);
   } finally {
     box.done();
   }

@@ -703,9 +703,16 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
     }
   }
   // The pages that claim this landing's number, written before the file is composed so one commit carries both.
-  // ONLY THE LANDING'S OWN PAGES: the list is what it carried, never what lies on disk.
-  const wrotePages = writeLandingVersions({ root, version, base: baseRef, only: pages.length ? pages : null });
+  // ONLY THE LANDING'S OWN PAGES: the list is what it carried, never what lies on disk, and an EMPTY list is a
+  // landing with no report page and writes none. It used to read `pages.length ? pages : null`, and null meant "read
+  // the folder" - which on this host swept the private copies an ignored docs/reports/ leaves in the checkout, wrote
+  // them into a commit the ignore file then refused, and ended the landing owing a step over files that are not the
+  // repository's (row 1578).
+  const wrotePages = writeLandingVersions({ root, version, base: baseRef, only: pages });
   if (!wrotePages.ok) notes.push(`the landing-version field was not written - ${wrotePages.error}`);
+  // A page git does not carry is skipped by that write and said in ONE line: those copies are not the landing's and
+  // nothing is owed for them, so the step finishes green with the count and the reason on the transcript.
+  if (wrotePages.note) notes.push(wrotePages.note);
   for (const rel of [...(wrotePages.changed || []), ...(wrotePages.added || [])]) carriers.add(rel);
   const claimed = (wrotePages.changed || []).length + (wrotePages.added || []).length;
   if (claimed) notes.push(`${claimed} page${claimed === 1 ? "" : "s"} now name${claimed === 1 ? "s" : ""} v${version}`);
@@ -739,7 +746,13 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], pa
   const docs = [...carriers].filter((f) => f !== PACKAGE_FILE);
   if (docs.length) {
     try {
-      git(root, ["add", "--", ...docs]);
+      // `-f` BECAUSE THE PAGE LIVES IN A FOLDER THIS HOST'S IGNORE FILE HIDES. Measured on git 2.56.1: adding a
+      // TRACKED page with a plain `git add -- docs/reports/page.html` stages it and still exits 1 with "The following
+      // paths are ignored", because the pathspec's leading directory is ignored - so the commit below never ran and
+      // the landing reported an owed step over a file that was already staged (row 1578). Force names the files this
+      // landing OWNS, and every one of them was checked against the index before it was written, so nothing ignored
+      // and untracked can ride in on it.
+      git(root, ["add", "-f", "--", ...docs]);
       git(root, ["commit", "-q", "-m", `docs: v${version} - the landing's changelog entry and the number its pages name`, "--", ...docs]);
     } catch (e) {
       return { ok: false, error: `${docs.join(", ")}: the documentation commit refused - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`, notes };
