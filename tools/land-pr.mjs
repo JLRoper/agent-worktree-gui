@@ -430,7 +430,10 @@ function writeCommitObject(root, text) {
 // moved under the landing is refused rather than overwritten. The tip's tree is proved equal before anything is
 // written, because that is the property the fold exists to keep: no content moves, only one commit stops existing.
 function foldSalvage({ root, baseRef, tipCommit, branch, remote, folds }) {
-  const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "").split("\n").filter(Boolean);
+  const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.replace(/^[ MADRCU?!]{1,2}\s+/, "").trim());
   if (dirty.length) {
     return {
       ok: false,
