@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>The release stamp that could never be earned: an unbound config in the pull-request read</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1060px; margin:0 auto; padding:34px 26px 70px; }
+  h1{ font-size:25px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:17px; margin:30px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:14px; margin:18px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .sub{ color:var(--muted); margin:0 0 20px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:10px; margin:16px 0 4px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:10px 12px; }
+  .card b{ display:block; font-size:21px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:12.5px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; margin:8px 0 4px; }
+  th,td{ text-align:left; padding:7px 9px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:11px 13px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); font-weight:600; } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 13px; margin:14px 0; }
+  .note.badnote{ border-left-color:var(--bad); }
+  .note.oknote{ border-left-color:var(--ok); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  footer{ color:var(--muted); font-size:12.5px; margin-top:32px; border-top:1px solid var(--rule); padding-top:12px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The release stamp that could never be earned: an unbound config in the pull-request read</h1>
+<p class="sub">Measured 2026-12-28 in the turnover tree <code>.worktrees/20261227_1913_KEY-741984_mergedPrRecordsCfg</code>, version <b>3.43.190</b> at fix commit <code>a91e12ca</code>, carried by this landing as <b>3.43.192</b> (<code>c32dd1aac</code>). Frozen at that version: a later main is a new report, never an edit to this page.</p>
+
+<div class="cards">
+  <div class="card"><b class="bad">0</b><span>release stamps on the live board's 634 turnover entries</span></div>
+  <div class="card"><b class="bad">1</b><span>undeclared identifier, on every call</span></div>
+  <div class="card"><b class="ok">4242</b><span>the pull request the fixture now earns</span></div>
+  <div class="card"><b class="ok">15.0s</b><span>the proof, green</span></div>
+  <div class="card"><b class="warn">42.0s</b><span>the same test with the fix reverted</span></div>
+  <div class="card"><b>0</b><span>files touched outside the lane</span></div>
+</div>
+
+<h2>1. The defect, as the code carried it</h2>
+<p><code>mergedPrRecordsFor</code> is the one read the release stamp consumes. It stood at <code>server.js:3655</code> (now <code>server.js:3663</code>, the only line the fix changes):</p>
+<pre>const index = await prIndex(project, Number(cfg?.prCacheSeconds) || 300, hosts);</pre>
+<p><code>cfg</code> does not exist at that scope. It is a local of <code>loadConfig</code>, declared at <code>server.js:788</code> and never exported; the module's live config is named <code>config</code>, declared at <code>server.js:1119</code>:</p>
+<pre>788:   let cfg;                                  // inside loadConfig()
+1119:  let config = await loadConfig();           // the module's live config, and the one the Scheduler is built over</pre>
+<p>An undeclared identifier throws a <code>ReferenceError</code> even behind optional chaining, so the throw happened while EVALUATING THE ARGUMENTS, before <code>prIndex</code> was called. The function's own catch then answered:</p>
+<pre>server.js:3681 (before the fix)
+  return { ok: false, prs: [], why: `the pull-request list could not be read (${...error...})` };</pre>
+<p>which is where <code>the pull-request list could not be read (cfg is not defined)</code> came from: a defect reported as a host problem, on every call, for every project.</p>
+
+<h2>2. Why the release stamp was unreachable</h2>
+<p>The stamp is written by <code>releaseStampsFor</code> (<code>lib/turnover-release.js:102</code>), and the only call site is guarded by <code>prs.ok</code> (<code>server.js:3801</code>):</p>
+<pre>3801:  const prs = await mergedPrRecordsFor(project);
+3802:  if (prs.ok) {
+3803:    const answer = releaseStampsFor({ absent: unreleased, prs: prs.prs, at });   // never reached
+3804:    releaseStamps = answer.stamps;
+3805:    notStamped = answer.skipped;
+3806:  } else {
+3807:    notStamped = unreleased.map((row) => ({ branch: row.branch, why: prs.why })); // always this
+3808:  }</pre>
+<p><code>prIndex</code> could never answer, so <code>prs.ok</code> was never true, so <code>releaseStampsFor</code> never ran from the panel, so <code>withReleaseStamps</code> (<code>server.js:3818</code>) never applied a stamp and <code>releasedAt</code>/<code>releasedPr</code> were never written to any entry. The capability had never worked.</p>
+<div class="note badnote">
+  <p><b>Corroboration, not proof.</b> The live board's own <code>config.json</code> (read 2026-12-28) names <b>634</b> turnover entries and <b>zero</b> carrying <code>releasedAt</code> or <code>releasedPr</code>. The code above is the proof that no stamp could be earned; the count is what that looks like after months of passes.</p>
+</div>
+
+<h2>3. Reproduced first, in the defect's own words</h2>
+<p><code>test/turnover-release-stamp-server.test.js</code> boots the real <code>server.js</code> over a fixture repository with two absent containers and a pull-request list served over loopback HTTP on the <code>rest</code> transport <code>lib/project.js</code> already reads. Against the unfixed code the pass logged:</p>
+<pre>turnover ref: release-stamp-fixture: 2 absent names earned no release stamp - the pull-request list could not be read (cfg is not defined) (and 1 more)</pre>
+<p>and the wait for a stamp ran out its 25 s stall window reading <code>releasedPr=none</code>, which is the stamp unreachable measured rather than argued.</p>
+<p><b>The negative control.</b> With the fix reverted to <code>cfg</code> (one identifier), the finished test reds in 42.0 s on exactly that log line; restored, it greens in 15.0 s. The test therefore fails if the binding regresses, which is what makes it a gate rather than a description.</p>
+
+<h2>4. Which config was bound, and why</h2>
+<table>
+  <tr><th>Candidate</th><th>What it is</th><th>Verdict</th></tr>
+  <tr><td><code>config</code> (server.js:1119)</td><td>the module's live config: the object <code>loadConfig()</code> produced, the object the Scheduler is constructed over, reassigned by <code>/api/reload</code> at <code>server.js:11488</code></td><td><b>chosen</b></td></tr>
+  <tr><td><code>cfg</code></td><td>a local of <code>loadConfig</code>, out of scope here</td><td>the defect</td></tr>
+  <tr><td>a config threaded from the caller</td><td><code>checkTurnoverRefs(project)</code> and <code>deleteTurnoverBranchFor({project, branch})</code> carry no config, and both share one answer</td><td>no second fact to add</td></tr>
+  <tr><td>300 literal, no read</td><td>would hard-code the TTL</td><td>the value is the reader's</td></tr>
+</table>
+<p>The deciding facts: <code>prCacheSeconds</code> is a top-level key of the reader's <code>config.json</code> (the live file reads <b>1800</b>), the Scheduler's own default is <b>300</b> (<code>lib/scheduler.js:202</code>), and the PR cell already reads that same key through the Scheduler (<code>lib/scheduler-lifecycle.js:852</code>). Binding <code>config</code> keeps one TTL for the cell and the stamp, honours a reload without a restart, and leaves the <code>|| 300</code> fallback matching the Scheduler. <code>hosts</code> was already the module's own at <code>server.js:1243</code>; only the config was unbound.</p>
+<p>The fix is the identifier and a comment saying why (9 lines added, 1 changed, 0 behaviour elsewhere). <b>What an absent name MEANS is untouched</b>: no rule, no verdict, no sentence changed.</p>
+
+<h2>5. Proven earnable</h2>
+<p>The same pass, after the fix, logs the stamp being written and the control being refused with its reason:</p>
+<pre>turnover ref: release-stamp-fixture: 20261220_1010_KEY-9_landedContainer was released - merged as pull request #4242
+  at 2026-12-20T09:14:00.000Z and its head branch was deleted; the name is kept for the trees hung under it
+
+turnover ref: release-stamp-fixture: 1 absent name earned no release stamp - no merged pull request names
+  20261221_1111_KEY-9_unmergedContainer at its recorded tip a2a36a24286d</pre>
+<table>
+  <tr><th>Assertion in the test</th><th>What it rules out</th></tr>
+  <tr><td><code>turnoverReleased</code> carries <code>releasedPr 4242</code> and <code>releasedAt</code> for the landed name</td><td>a stamp that exists only in a variable</td></tr>
+  <tr><td>the entry in <code>config.json</code> carries both fields</td><td>a board answer the next pass and the settings save do not read</td></tr>
+  <tr><td>the fixture's merged record names exactly the tip the tip book recorded</td><td>a stamp earned by name alone</td></tr>
+  <tr><td>the second name is stamped nowhere and its refusal is logged</td><td>a blanket write onto every absent entry</td></tr>
+  <tr><td>the log has neither <code>cfg is not defined</code> nor <code>the pull-request list could not be read</code></td><td>the non-error the row was filed for</td></tr>
+</table>
+<div class="note oknote">
+  <p><b>What the fixture had to get right</b>, so the next row does not rediscover it: a dead name whose recorded tip equals a LIVE branch's head is answered <code>renamed</code> (lib/turnover-ref.js), so the fixture's tips are orphan commits. A host record missing <code>links.branch</code>, <code>api.listOpenPrs</code> or <code>landing</code> is refused by lib/hosts.js and maps no project at all, which reads as an empty pull-request index rather than as a broken fixture.</p>
+</div>
+
+<h2>6. Left alone, on purpose</h2>
+<ul>
+  <li><b>The stamp-write lag.</b> The board's <code>turnoverRef</code> can trail the write by a pass; that is another row's file and its own test, and nothing here touches it.</li>
+  <li><b><code>lib/</code>.</b> The rule, the tip book and the view are unchanged; the fix is the read that feeds them.</li>
+  <li><b>The empty-index refusal.</b> An empty pull-request list still answers <code>ok: false</code> (the row 1465 rule); this fix makes the read reach it, it does not soften it.</li>
+</ul>
+
+<h2>7. What was run</h2>
+<table>
+  <tr><th>Command</th><th>Answer</th></tr>
+  <tr><td><code>node --test test/turnover-release-stamp-server.test.js</code> before the fix</td><td class="bad">red: the cfg line, 25.1 s stall, releasedPr none</td></tr>
+  <tr><td>the same file, fix reverted (negative control)</td><td class="bad">red: 42.0 s, the cfg line</td></tr>
+  <tr><td>the same file, fix in place</td><td class="ok">green: 1 test, 15.0 s</td></tr>
+  <tr><td><code>node --test test/turnover-release.test.js test/project-turnover.test.js</code></td><td class="ok">green: 27 tests, 6.2 s</td></tr>
+  <tr><td><code>node tools/version.mjs apply patch</code></td><td class="ok">3.43.190 -&gt; 3.43.192, tag v3.43.192 claimed</td></tr>
+</table>
+
+<footer>
+  Frozen at 3.43.190 (fix <code>a91e12ca</code>, landing 3.43.192). Evidence quoted from the runs in this tree on 2026-12-28; file:line citations are against that commit, not against a later main.
+</footer>
+
+</main>
+</body>
+</html>
