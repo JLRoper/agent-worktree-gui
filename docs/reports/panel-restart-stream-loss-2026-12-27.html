@@ -153,7 +153,7 @@
 <h3>4.1 It keeps executing it, for as long as the gateway process lives</h3>
 <p>Measured, not inferred:</p>
 <ul>
-  <li>The card was posted to gateway pid <b>54608</b>, whose start is stamped on the card as <code>179822529475</code>, i.e. <b>2026-12-25T19:01:34Z</b> (<code>gateway-starts.log</code> records the process at 19:01:46Z).</li>
+  <li>The card was posted to gateway pid <b>54608</b>, whose start the card stamps in its <code>gatewayStart</code> field as centiseconds since the epoch (the unit <span class="file">lib/gateway-boot.js:28-33</span> reads), which is <b>2026-12-25T19:01:34Z</b>; the field is quoted whole in 10.1 (<code>gateway-starts.log</code> records the process at 19:01:46Z).</li>
   <li>That same pid was still the gateway 69 minutes after the panel died. There is no restart of it in between, and the run's durable admission row reads <code>status: terminal, outcome: interrupted, owner_epoch: 106</code> in <code>session_admissions</code>, which is the shape a <i>shutdown</i> leaves, not a completion or an expiry.</li>
   <li>What ended it was the process: pid 26216 starts at <b>18:37:04Z</b>, and its own record of the predecessor is <code>gateway.previous_unclean_exit ... prior_pid 54608</code> at 18:37:29Z with no <code>gateway.exit_clean</code> for 54608. The gateway was killed, not drained.</li>
 </ul>
