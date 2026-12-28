@@ -23,13 +23,24 @@
 // `wtgui-attach-spawn-*` directories, five per run of test/assistant-attachment-spawn.test.js: the test makes a temp
 // tree per panel, and a write that lands after its teardown hook puts the tree back. The sweeps above never looked at
 // them - the prefix was not on the list, and even with it there the directory carries no `sandbox.json`, so
-// readSandbox() answers null and nothing is a candidate. This sweep owns one plain family by its EXACT name, never a
-// wildcard: `wtgui-attach-spawn-` followed by mkdtemp's six alphanumeric characters, which is the only shape that
-// test writes (all 6668 names on the host measured that shape). A bare `wtgui-` is never a candidate: it names some
-// 950 different test families and a person could own any of them. The proof available for a plain tree is its own
+// readSandbox() answers null and nothing is a candidate. This sweep owns plain families by EXACT name, never a
+// wildcard: a prefix followed by mkdtemp's six alphanumeric characters, which is the only shape those tests write
+// (all 6668 attach-spawn names on the host measured that shape, and so did all 51691 names of the five families
+// added below). A bare `wtgui-` is never a candidate: it names some 950 different test families and a person could
+// own any of them. The proof available for a plain tree is its own
 // quiet: no sandbox file, a real directory (never a link), and no entry anywhere in the tree written in the last
 // 30 minutes - the same age rule the sandboxes use. A tree a live runner is using is younger than that by orders of
 // magnitude, and a tree a process still holds refuses rmSync on Windows, so it is counted as left, never forced.
+//
+// FIVE MORE FAMILIES, MEASURED BEFORE THEY WERE ADOPTED (2026-12-27, row 1563). The attach-spawn family was fixed
+// and the rest of the plain population was left alone on purpose: 51691 trees under `wtgui-spawn-`, `wtgui-names-`,
+// `wtgui-system-`, `wtgui-queue-` and `clarify-`, each family 99 percent older than a week. Every prefix in the
+// table below names the test file that writes it (tools/verify-spawn-links-queue.mjs writes the spawn-link one
+// beside its test), and no file under lib/ or server.js calls mkdtemp at all, so no live panel can make one; a read
+// of 421 live processes found none naming any of the 59623 trees. `wtgui-test-` is NOT in the table, even though
+// 7916 of its trees carry no sandbox.json: a tree that once had a live panel cannot be proven dead by age alone,
+// and the pid files under its logs are the proof that needs a row of its own. Neither is `clarify-question-queue-`:
+// 36 trees and no writer left in this repository to name.
 //
 // Run it as test:full's first step:
 //
@@ -52,7 +63,55 @@ const CREATION_SLACK_MS = 5 * 60_000;
 const SANDBOX_PREFIXES = ["wtgui-test-", "wag-"];
 // Plain temp families this sweep owns, each matched EXACTLY: the prefix, then mkdtemp's own six alphanumeric
 // characters. Nothing here is a wildcard, and a bare `wtgui-` is deliberately absent.
-const PLAIN_TREE_PREFIXES = ["wtgui-attach-spawn-"];
+const PLAIN_TREE_PREFIXES = [
+  // row 1558: five trees per run of test/assistant-attachment-spawn.test.js.
+  "wtgui-attach-spawn-",
+  // row 1563. One test file writes each name below; the count after it is the host's population at 2026-12-27
+  // 19:37 EST, and the file:line is where the name is made. Nothing here is a wildcard: the whole name is matched.
+  "wtgui-names-", // 10830, test/worktree-naming.test.js:69
+  "wtgui-system-briefing-", // 9255, test/assistant-system-briefing.test.js:57
+  "wtgui-system-wire-", // 1074, test/assistant-system-briefing.test.js:238
+  "wtgui-queue-research-sweep-", // 275, test/assistant-queue.test.js:879
+  "wtgui-queue-park-prose-", // 57, test/assistant-queue.test.js:1826
+  "wtgui-queue-wave-route-", // 4, test/assistant-queue.test.js:1879
+  "wtgui-queue-directive-", // 279, test/assistant-queue-directive.test.js:26
+  "wtgui-queue-edit-run-", // 499, test/assistant-queue.test.js:1702
+  "wtgui-queue-noaction-", // 568, test/assistant-queue.test.js:1646
+  "wtgui-queue-archive-", // 2, test/queue-archive.test.js:28
+  "wtgui-queue-requeue-", // 396, test/assistant-queue.test.js:1160
+  "wtgui-queue-resume-", // 663, test/assistant-queue.test.js:1470
+  "wtgui-queue-cross-", // 604, test/assistant-queue.test.js:1596
+  "wtgui-queue-order-", // 11, test/queue-order.test.js:172
+  "wtgui-queue-reown-", // 542, test/assistant-queue.test.js:1665
+  "wtgui-queue-round-", // 87, test/assistant-queue.test.js:1784
+  "wtgui-queue-move-", // 758, test/assistant-queue.test.js:1108
+  "wtgui-queue-seed-", // 709, test/assistant-queue.test.js:1206
+  "wtgui-spawn-prohibition-", // 1, test/spawn-check-prohibition.test.js:50
+  "wtgui-spawn-form-suite-", // 2720, test/spawn-forms-suite.test.js:135
+  "wtgui-spawn-in-applied-", // 1, test/spawn-in-applied.test.js:145
+  "wtgui-spawn-kind-http-", // 3, test/spawn-kind.test.js:323
+  "wtgui-spawn-row-lift-", // 1792, test/spawn-row-prelift.test.js:103
+  "wtgui-spawn-dropped-", // 1, test/spawn-unparsed-wake.test.js:57
+  "wtgui-spawn-in-hold-", // 5, test/spawn-in-hold.test.js:188
+  "wtgui-spawn-record-", // 1511, test/spawn-record-and-fit-tree.test.js:142
+  "wtgui-spawn-remedy-", // 7, test/spawn-refusal-remedy.test.js:43
+  "wtgui-spawn-check-", // 6, test/spawn-check.test.js:40
+  "wtgui-spawn-prose-", // 1, test/spawn-prose-row.test.js:32
+  "wtgui-spawn-reuse-", // 2544, test/spawn-reuse.test.js:356
+  "wtgui-spawn-watch-", // 4345, test/spawn-watch.test.js:21
+  "wtgui-spawn-busy-", // 3232, test/spawn-busy.test.js:95
+  "wtgui-spawn-from-", // 3275, test/spawn-from.test.js:180
+  "wtgui-spawn-kind-", // 1765, test/spawn-kind.test.js:101
+  "wtgui-spawn-lane-", // 4, test/spawn-lane.test.js:37
+  "wtgui-spawn-line-", // 11, test/spawn-line-dry-run.test.js:64
+  "wtgui-spawn-link-", // 2, test/spawn-queue-link.test.js:25 and tools/verify-spawn-links-queue.mjs:51
+  "clarify-answer-recorded-", // 1616, test/clarify-answer-recorded.test.js:37
+  "clarify-history-", // 1080, test/clarify-history.test.js:24
+  "clarify-shape-", // 594, test/clarify-shape.test.js:53
+  "clarify-gate-", // 209, test/clarify-shape-gate.test.js:34
+  "clarify-no-pref-", // 161, test/clarify-no-preference.test.js:144
+  "clarify-multi-question-", // 156, test/clarify-multi-question.test.js:55
+];
 const PLAIN_SUFFIX = /^[A-Za-z0-9]{6}$/;
 const SKIP_NAMES = new Set(["wag"]);
 
