@@ -3650,9 +3650,17 @@ async function turnoverRefsFor(project, { maxAgeMs = TURNOVER_REF_CACHE_MS } = {
 // `prCacheSeconds`, so this costs a second read of an answer the board already has rather than a read of its own. The
 // map it returns is keyed by head ref and by tag, and one pull request is in both, so the flatten dedupes by number.
 // A read that fails answers `ok: false` with its reason: the caller stamps nothing, which is the fail-closed direction.
+//
+// THE CONFIG IS THE PANEL'S OWN, and it is named `config`: the cache TTL is read from the module's live config
+// (server.js, the one `/api/reload` reassigns and the one the Scheduler is built over), because that is where
+// `prCacheSeconds` lives and because the PR cell and this read must share one TTL. The name `cfg` does not exist at
+// this scope - it is a local of `loadConfig` - and an undeclared identifier THROWS even behind `?.`, so the read
+// answered `cfg is not defined` on every call and `releaseStampsFor` below it could never run. `hosts` is the module's
+// own already; only the config was unbound. 300 is the same default the Scheduler carries, so a config that names no
+// TTL reads the index on the same clock the cell does.
 async function mergedPrRecordsFor(project) {
   try {
-    const index = await prIndex(project, Number(cfg?.prCacheSeconds) || 300, hosts);
+    const index = await prIndex(project, Number(config?.prCacheSeconds) || 300, hosts);
     const seen = new Set();
     const prs = [];
     for (const list of index?.byRef instanceof Map ? index.byRef.values() : []) {
