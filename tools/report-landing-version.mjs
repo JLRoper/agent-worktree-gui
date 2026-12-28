@@ -425,13 +425,18 @@ export function checkReportVersions({ root = process.cwd(), ref = null, base = n
 // Rewrite the field in the pages this change touches, and insert it into the pages this change ADDS. Called by
 // tools/land-pr.mjs inside the bump commit, so the commit the release tag anchors carries the same number the page
 // declares. It writes only what the landing knows: the version it is landing, never a guess at a future one.
-export function writeLandingVersions({ root = process.cwd(), version, base = null, ref = null } = {}) {
+export function writeLandingVersions({ root = process.cwd(), version, base = null, ref = null, only = null } = {}) {
   if (!SEMVER.test(String(version || ""))) {
     return { ok: false, error: `--write needs a <major>.<minor>.<patch> version (got: ${JSON.stringify(version)})`, changed: [], added: [] };
   }
   if (ref) return { ok: false, error: "--write writes this working tree; it cannot write another ref's files", changed: [], added: [] };
   const baseRef = resolveBase(root, base);
-  const changed = changedPages(root, baseRef, null);
+  // A CALLER THAT KNOWS WHICH PAGES THIS LANDING CARRIED SAYS SO. `changedPages` reads the TREE, and a page on disk
+  // that the tree does not carry counts as added by this change - right for a branch's own report, wrong for the
+  // twenty old reports an ignored docs/reports/ leaves lying in the checkout: the lander then rewrote their claims
+  // to its own number, and the commit it made named files the ignore file refuses, so the write failed after the
+  // merge. `only` is the landing's own list, and nothing else is touched.
+  const changed = only ? { touched: new Set(only), added: new Set(), writesVersion: true } : changedPages(root, baseRef, null);
   const touched = changed.touched;
   const changedFiles = [];
   const addedFiles = [];
