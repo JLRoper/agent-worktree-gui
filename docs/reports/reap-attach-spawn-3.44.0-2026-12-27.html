@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The reaper learns one family: wtgui-attach-spawn- at 3.44.0</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1216; color: #d8dee6; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 40px 0 10px; color: #8ecdf7; border-bottom: 1px solid #24303c; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #c9d6e3; }
+  p, li { margin: 8px 0; }
+  .meta { color: #7d8b9a; font-size: 13px; margin: 0 0 18px; }
+  .tag { display: inline-block; border: 1px solid #2c3a48; border-radius: 999px; padding: 1px 9px; font-size: 12px; color: #9fb3c6; margin-right: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #202b36; }
+  th { color: #8fa3b6; font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.hot td { color: #ffd479; }
+  pre { background: #14191f; border: 1px solid #22303c; border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 12.5px/1.5 "Cascadia Mono", Consolas, monospace; color: #cfe0ee; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #ffd479; }
+  .box { border: 1px solid #24303c; border-left: 3px solid #4ea3d8; border-radius: 6px; padding: 12px 14px; margin: 14px 0; background: #12171d; }
+  .box.warn { border-left-color: #d8a24e; }
+  .box.bad { border-left-color: #d8614e; }
+  .box.ok { border-left-color: #4ec27a; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 780px) { .cols { grid-template-columns: 1fr; } }
+  .k { color: #8fa3b6; }
+  footer { margin-top: 48px; color: #6f7d8b; font-size: 12.5px; border-top: 1px solid #202b36; padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>One exact family: the reaper learns <code>wtgui-attach-spawn-</code></h1>
+<p class="meta">
+  <span class="tag">row 1558</span><span class="tag">version 3.44.0</span><span class="tag">measured 2026-12-27 19:22 EST</span>
+  <br>
+  Measured on this worktree's branch at commit <code>d0c019e7</code>, whose bump commit is <code>2224f2ca</code> and whose
+  release this page is frozen at is <b>3.44.0</b>. A later main is a new report, never an edit to this one.
+</p>
+
+<div class="box">
+  <b>The finding in one line.</b> <code>tools/reap-test-panels.mjs</code> only ever collected a directory that carried a
+  readable <code>sandbox.json</code>, so the trees <code>test/assistant-attachment-spawn.test.js</code> makes - which carry
+  none - were invisible to it: <b>6,668</b> directories on this host, five per run of that file, while every sweep
+  reported nothing to do.
+</div>
+
+<h2>1. The truth, measured by prefix, not guessed from one name</h2>
+<p>
+  One read of the temp root, grouping every directory by the prefix its name starts with (the leading token plus its
+  dash). This is the whole population the sweep shares with everything else on the host, not a list of test names.
+</p>
+<table>
+  <thead><tr><th>prefix family</th><th class="n">directories</th><th class="n">carrying sandbox.json</th><th>note</th></tr></thead>
+  <tbody>
+    <tr class="hot"><td><code>wtgui-attach-spawn-*</code></td><td class="n">6,668</td><td class="n">0</td><td>THE LEAK - one per panel, five per run of the attachment-spawn test</td></tr>
+    <tr><td><code>wtgui-spawn-*</code></td><td class="n">21,227</td><td class="n">0</td><td>16 distinct mkdtemp prefixes under this token</td></tr>
+    <tr><td><code>wtgui-attach-*</code></td><td class="n">13,576</td><td class="n">0</td><td>includes the 6,668 above plus attach-message and its siblings</td></tr>
+    <tr><td><code>wtgui-names-*</code></td><td class="n">10,830</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-system-*</code></td><td class="n">10,329</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-test-*</code></td><td class="n">7,921</td><td class="n">4</td><td>the prefix the reaper already owned; see section 8</td></tr>
+    <tr><td><code>wtgui-queue-*</code></td><td class="n">5,459</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-session-*</code></td><td class="n">5,249</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-prompt-*</code></td><td class="n">4,637</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>clarify-*</code></td><td class="n">3,852</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-repair-*</code></td><td class="n">3,693</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-qsweep-*</code></td><td class="n">3,657</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-unknown-*</code></td><td class="n">3,325</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-restart-*</code></td><td class="n">3,076</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-settle-*</code></td><td class="n">2,801</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wag-scan-*</code></td><td class="n">2,724</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-turn-*</code></td><td class="n">2,151</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-row-*</code></td><td class="n">2,031</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-deliver-*</code></td><td class="n">1,921</td><td class="n">0</td><td></td></tr>
+    <tr><td><code>wtgui-brief-*</code></td><td class="n">1,869</td><td class="n">0</td><td></td></tr>
+    <tr><td>top 20 shown, the rest of the tail</td><td class="n">61,271</td><td class="n">0</td><td>long tail of one-off names, playwright profiles, files and tool scratch</td></tr>
+  </tbody>
+</table>
+<p>
+  Whole root at measure time: <b>166,218 directories</b> and 2,193 files. <code>wtgui-</code> names alone were
+  <b>143,523</b> directories, and the repository declares <b>681 distinct mkdtemp prefixes</b> across 950 call sites.
+  That is why "the wtgui- family" is not one thing.
+</p>
+<p>
+  The exact family was checked, not assumed: all <b>6,668</b> names matching <code>wtgui-attach-spawn-</code> are the
+  prefix plus exactly six alphanumeric characters, which is what <code>fs.mkdtemp</code> appends. Nothing else on this
+  host writes that name. The brief's 6,667 and this measurement's 6,668 differ by one run of the leaking file between
+  the row's scan and this one; the direction is the point.
+</p>
+
+<h3>Why the sweep could not see it, even with the prefix</h3>
+<pre>tools/reap-test-panels.mjs (before this change)
+  40  const SANDBOX_PREFIXES = ["wtgui-test-", "wag-"];
+  79  export function readSandbox(dir)        // null unless pid, port and startedAt are all readable
+ 397  if (!old.length) { ... return; }        // and an early return before any other class is looked at</pre>
+<p>
+  Two separate gates, either of which was enough to keep 6,668 trees on disk: the prefix list, and the
+  <code>sandbox.json</code> proof. Adding the prefix alone would have changed nothing, and the early return meant a
+  sweep with no old sandbox never reached a second class at all. Both are fixed in this change.
+</p>
+
+<h2>2. What the reaper should own, and what it must never touch</h2>
+<div class="cols">
+  <div class="box ok">
+    <b>Owns now</b>
+    <ul>
+      <li><code>wtgui-test-</code> - sandbox class, proven by the live process (unchanged).</li>
+      <li><code>wag-</code> - sandbox class, same proof (unchanged).</li>
+      <li><code>wtgui-attach-spawn-</code> - plain class, NEW: exact prefix plus mkdtemp's six alphanumeric characters, no sandbox file, nothing inside written within 30 minutes.</li>
+    </ul>
+  </div>
+  <div class="box bad">
+    <b>Never touches</b>
+    <ul>
+      <li>bare <code>wtgui-</code>: 143,523 directories over 681 declared prefixes, and no exact name to prove.</li>
+      <li>bare <code>wag</code>: the live panel's own scratch folder, skipped by name today and still skipped.</li>
+      <li>every other family in the table: <code>wtgui-spawn-*</code>, <code>wtgui-queue-*</code>, <code>clarify-*</code> and the rest. Each is another row's own scratch, and adopting one here is the widening this row refuses.</li>
+      <li>any name a person could plausibly own. The six-character suffix is the safety: it is mkdtemp's shape, not something a reader types.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>3. The change, by file and line</h2>
+<table>
+  <thead><tr><th>where</th><th>what it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>tools/reap-test-panels.mjs:55</code></td><td><code>PLAIN_TREE_PREFIXES</code> holds exactly one family, and <code>PLAIN_SUFFIX</code> is the six-character rule.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:163</code></td><td><code>plainTreePrefix(name)</code>: the whole name is matched; the bare prefix, a longer suffix, a separator or a traversal answers null.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:176</code></td><td><code>newestEntryMs(dir)</code>: the newest mtime anywhere in the tree, because a write into an existing child does not move the parent directory. Links are stat'ed, never descended.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:202</code></td><td><code>scanPlainTrees(root)</code>: real directories only, <code>realpath</code> must equal the path, <code>sandbox.json</code> presence recorded.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:234</code></td><td><code>selectPlainTrees(rows)</code>: due, or left with one of three reasons.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:258</code></td><td><code>untouched(root)</code>: counts and names three directories the sweep does not own, for the dry run.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:393</code></td><td><code>collectPlainTrees(due)</code>: removes, counts a refusal as left, never forces, never widens.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:421</code> and <code>:500</code></td><td>main() selects the plain class before the sandbox early return can fire, and runs the collection through <code>collectPlainTrees</code>.</td></tr>
+    <tr><td><code>test/reap-test-panels.test.js:140,159,178,210,244</code></td><td>five new tests: the exact name shape, the three left reasons, the age read from a deep entry, a real removal plus a refusal, and the dry run's untouched neighbours.</td></tr>
+  </tbody>
+</table>
+
+<h2>4. The dry run, before anything was removed</h2>
+<pre>reap-test-panels: 1 dead sandbox dir(s) would be removed; left 1 old sandbox(es) that did not prove ownership;
+                  6667 plain test tree(s) would be removed; left 1 plain test tree(s) (1 written within 30 min)
+reap-test-panels: dry run left 138671 other director(ies) under &lt;the temp root&gt; alone as
+                  not candidates, e.g. wtgui-absgate-3UkPnn, wtgui-absgate-8TGPeE, wtgui-absgate-X82LLI</pre>
+<p class="k">Quoted as the tool printed it, except its temp root is written here as &lt;the temp root&gt;: a drive-letter path exists on one machine and a reader cannot open it.</p>
+<ul>
+  <li><b>Would remove:</b> 6,667 plain trees, plus 1 dead sandbox (<code>wag-timeline-oOQyDd</code>, pid 33060) that the sweep would have removed before this change too.</li>
+  <li><b>Would leave:</b> 1 plain tree, <code>wtgui-attach-spawn-oYUSVT</code>, because it had been written within 30 minutes; 1 old sandbox that did not prove ownership (existing rule); and 138,671 directories that are not candidates at all.</li>
+  <li><b>Three survivors by name, not that prefix:</b> <code>wtgui-absgate-3UkPnn</code>, <code>wtgui-absgate-8TGPeE</code>, <code>wtgui-absgate-X82LLI</code>. They are <code>wtgui-</code> neighbours, so they are the sharpest evidence that the match is one exact family and not a wildcard.</li>
+  <li>Dry run wall clock: <b>5.6 s</b>.</li>
+</ul>
+<p class="k">
+  A moving cutoff, stated rather than rounded: five trees were inside the 30 minute window when the population was
+  first measured (freshest 14.6 minutes), and four of them crossed the line during the seven minutes before the dry
+  run. The one that stayed is named above. That is why the dry run says 6,667 where the inventory says 6,668.
+</p>
+
+<h2>5. The collection, for real</h2>
+<pre>reap-test-panels: 1 dead sandbox dir(s) removed (1); left 1 old sandbox(es) that did not prove ownership;
+                  6667 plain test tree(s) removed (6667); left 1 plain test tree(s) (1 written within 30 min)</pre>
+<table>
+  <thead><tr><th>measure</th><th class="n">before</th><th class="n">after</th></tr></thead>
+  <tbody>
+    <tr class="hot"><td><code>wtgui-attach-spawn-*</code></td><td class="n">6,668</td><td class="n">1</td></tr>
+    <tr><td>all <code>wtgui-</code> directories</td><td class="n">143,523</td><td class="n">136,860</td></tr>
+    <tr><td><code>wag-</code> directories</td><td class="n">12,966</td><td class="n">12,958</td></tr>
+    <tr><td>all directories in the temp root</td><td class="n">166,218</td><td class="n">159,556</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><b>Removed:</b> 6,667 plain trees and 1 dead <code>wag-</code> sandbox.</li>
+  <li><b>Left:</b> 1 plain tree (young), 1 old sandbox unproven, 138,671 non-candidates. <b>Refusals:</b> 0.</li>
+  <li><b>Wall clock of the collection: 25.9 s</b> (25,896 ms), against the row's ten minute bound. The trees were 9,680 files and 63.8 MB in total.</li>
+  <li><b>Accounting, honestly:</b> 6,668 directories left the disk, but the total delta reads 6,662 and <code>wag-</code> fell by 8 when the sweep removed one. Other rows were running tests on this host during the sweep, creating and clearing their own trees. The attach-spawn count is the clean measurement: 6,668 before, 1 after.</li>
+</ul>
+
+<h2>6. Proof the fix holds</h2>
+<div class="box ok">
+  <b>a. The leaking file makes no new trees.</b> <code>node --test test/assistant-attachment-spawn.test.js</code> ran
+  5 of 5 tests green in 16.6 s. Population before the run: 1. After: 1. <b>Added: 0. Gone: 0.</b> The teardown that
+  row 1557 landed holds, and the sweep is no longer the only thing standing between this file and the host.
+</div>
+<div class="box ok">
+  <b>b. A tree planted by hand is collected.</b> Three backdated trees were planted: <code>wtgui-attach-spawn-k7m2p9</code>
+  (plain, 3 hours quiet), <code>wtgui-test-plant1</code> and <code>wag-planted-tree</code> (sandboxes, dead pid 4120000).
+  The dry run named all three; the real run removed all three; each was then read back absent:
+  <pre>would remove plain tree ...\wtgui-attach-spawn-k7m2p9 (quiet for 180 min)
+removed plain tree ...\wtgui-attach-spawn-k7m2p9 (quiet for 180 min)
+wtgui-attach-spawn-k7m2p9 gone   wtgui-test-plant1 gone   wag-planted-tree gone</pre>
+</div>
+<div class="box ok">
+  <b>c. The two existing prefixes behave exactly as they did.</b> Both planted sandboxes were removed by the same
+  dead-sandbox path as before, as was the real abandoned sandbox this host was already carrying
+  (<code>wag-timeline-oOQyDd</code>). The young tree <code>wtgui-attach-spawn-oYUSVT</code> was left with its reason
+  printed, exactly the way a young sandbox was left before. The new class did not take anything from the old ones.
+</div>
+
+<h2>7. Version: 3.43.191 to 3.44.0, MINOR</h2>
+<p>
+  <code>node tools/version.mjs suggest</code> reads one commit on this branch, <code>d0c019e7</code>, at
+  <b>minor</b>, with the reason "feat: is a new capability that breaks nothing". That is the same judgement made here:
+  the sweep gains a family and a collection path it did not own, and no existing candidate changes behaviour. Every
+  new function is an export beside the old ones; nothing was removed or re-signed. A patch would understate a
+  capability, and a major would claim a break this change does not make.
+</p>
+
+<h2>8. What this report does not fix, in numbers</h2>
+<ul>
+  <li><b>The prefix the sweep already owns is still mostly invisible.</b> <code>wtgui-test-*</code> holds 7,921 directories and only 4 carry a <code>sandbox.json</code>, so 7,917 of them cannot be collected by the sandbox proof. That is a real leak of the same shape under a name this sweep already owns, and it needs its own row: a tree that once had a live panel cannot be proven dead by age alone without deciding what a live panel test looks like.</li>
+  <li><b>The other plain families still leak.</b> <code>wtgui-spawn-*</code> (21,227), <code>wtgui-names-*</code> (10,830), <code>wtgui-system-*</code> (10,329), <code>wtgui-queue-*</code> (5,459) and the rest of the table. Each is a separate decision about who owns it; none is adopted here.</li>
+  <li><b>The one young tree is left on purpose</b> (<code>wtgui-attach-spawn-oYUSVT</code>): it was written within the 30 minute bound, and a live runner's tree looks exactly the same from the outside. The next sweep past the bound collects it.</li>
+  <li><b>The temp root is shared.</b> Other rows were writing and clearing their own trees during this sweep. Counts taken minutes apart will differ by their activity, and this report names each delta rather than smoothing it.</li>
+</ul>
+
+<footer>
+  Evidence: one read of the machine's temp root (%TEMP%) for the inventory (166,218 directories, 2026-12-27 19:22 EST);
+  the dry run log and the collection log for the two summaries quoted above; <code>node --test test/assistant-attachment-spawn.test.js</code>
+  for the zero-new-trees proof; the planted-tree run for the collection proof. Code read at commit <code>d0c019e7</code>,
+  version bumped to <code>3.44.0</code> at <code>2224f2ca</code>. Row 1558, worktree
+  <code>20261227_1921_KEY-741984_reapAttachSpawnPrefix</code>.
+</footer>
+
+</main>
+</body>
+</html>
