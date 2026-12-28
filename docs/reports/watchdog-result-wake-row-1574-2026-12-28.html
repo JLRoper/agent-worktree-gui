@@ -89,7 +89,7 @@ instead of as a line in a log nobody opens.</p>
   <tbody>
     <tr>
       <td>The read</td>
-      <td><code>lib/watchdog-result.js:224</code> <code>readCommand</code>, <code>:208</code> <code>taskResultFromQuery</code>, <code>:250</code> <code>probeWatchdogTask</code></td>
+      <td><code>lib/watchdog-result.js:228</code> <code>readCommand</code>, <code>:212</code> <code>taskResultFromQuery</code>, <code>:267</code> <code>probeWatchdogTask</code></td>
       <td><code>schtasks /Query /TN AgentWorktreeGui_PanelWatchdog /V /FO CSV /NH</code>: Task Scheduler's own
       <b>Last Result</b>, read from the seventh CSV column by POSITION (every column name is localized, the order is
       not), plus the check's last log line as the sentence. Not a log scrape: the log line is the wording, the task
@@ -97,7 +97,7 @@ instead of as a line in a log nobody opens.</p>
     </tr>
     <tr>
       <td>The decision</td>
-      <td><code>lib/watchdog-result.js:294</code> <code>watchdogFailureOf</code>, <code>:351</code>
+      <td><code>lib/watchdog-result.js:298</code> <code>watchdogFailureOf</code>, <code>:355</code>
       <code>raiseWatchdogResultWake</code></td>
       <td>Five shapes: <b>pass</b> (0), <b>pending</b> (a scheduler state: running right now, never run, disabled),
       <b>unreadable</b> (the question could not be asked), <b>failed</b> (a real non-zero code), and the confirmed
@@ -111,7 +111,7 @@ instead of as a line in a log nobody opens.</p>
     </tr>
     <tr>
       <td>The sentry's clock</td>
-      <td><code>lib/assistant.js:5732</code>, <code>lib/watchdog-result.js:385</code> <code>pollWatchdogResult</code></td>
+      <td><code>lib/assistant.js:5732</code>, <code>lib/watchdog-result.js:389</code> <code>pollWatchdogResult</code></td>
       <td>The LAST check of a sentry pass, after the cadence and the daily clock, because it is the only rule that
       starts a child process: a slow scheduler cannot delay another rule's evaluation. It answers at once and the
       wake lands when the read does.</td>
@@ -138,25 +138,25 @@ instead of as a line in a log nobody opens.</p>
 Its own three bounds:</p>
 <ol>
   <li><b>One read per task cycle.</b> <code>WATCHDOG_RESULT_EVERY_MS</code> is 5 minutes
-  (<code>lib/watchdog-result.js:71</code>), the task's own repeat interval: the value only changes when the task runs,
+  (<code>lib/watchdog-result.js:75</code>), the task's own repeat interval: the value only changes when the task runs,
   so reading faster cannot learn anything. Every other pass of the 5 s sentry does one comparison
-  (<code>:394</code>) and starts nothing.</li>
+  (<code>:398</code>) and starts nothing.</li>
   <li><b>A second look, unless the failure predates the boot.</b> A panel that restarts while a pass is in flight
   records one UNREACHABLE pass that says nothing about its health, so a failure whose pass ran after this process
   started is a sighting, and the next read (one cycle later) must see the same code and the same log shape before a
-  turn is spent (<code>:322</code> <code>confirmed: predatesBoot || repeated</code>). A failure whose pass ran
+  turn is spent (<code>:326</code> <code>confirmed: predatesBoot || repeated</code>). A failure whose pass ran
   BEFORE the boot needs no second look: a restart here cannot have caused it, and that is exactly the shape a board
   that was dark for hours comes back in.</li>
   <li><b>One card per code and shape.</b> The subject is <code>0x1|stale</code>, not the sentence, so a check that
   fails every pass raises one card, not twelve an hour: <code>fired</code>'s rearm window and its open-card fold do
-  the rest (<code>lib/assistant.js:5779</code>). A failure that changes shape (STALE to TIMEOUT, or 1 to 2) is a
+  the rest (<code>lib/assistant.js:5793</code>). A failure that changes shape (STALE to TIMEOUT, or 1 to 2) is a
   different failure and earns its own card.</li>
 </ol>
 <p><b>Not a failure, on purpose:</b> 267009 (the task is running right now), 267011 (has not run yet), 267008,
-267012 and 267013 (<code>lib/watchdog-result.js:87</code>). Without that list, a read that landed inside the ten
+267012 and 267013 (<code>lib/watchdog-result.js:93</code>). Without that list, a read that landed inside the ten
 second pass it was reading about would raise a card every time. And <b>unreadable is not failure</b>: a host with no
 task registered, or a timeout, writes one journal line and asks again in an hour
-(<code>WATCHDOG_RESULT_RETRY_MS</code>, <code>:79</code>), because "we could not ask" must never read as "the panel
+(<code>WATCHDOG_RESULT_RETRY_MS</code>, <code>:82</code>), because "we could not ask" must never read as "the panel
 is broken".</p>
 
 <h2>Proof 1 - the Last Result forced non-zero, the wake names the code and the log line</h2>
@@ -265,7 +265,9 @@ would quote.</p>
   <p>Queue row 1574 of assistant-3, in the turnover tree <code>20261228_1008_ASSISTANT-3_watchdogResultWake</code>.
   Rows this builds on: 1569 (the tool-call clock), 1570 (the host-sleep wake), 1571 (the tick probe and the restart
   decision left with the reader), 1572 (the deploy and the exit code, and the sentence this row closes).
-  Version measured: agent-worktree-gui 3.47.1 on origin/main <code>ac5f3988</code>.</p>
+  Version measured: agent-worktree-gui 3.47.1 on origin/main <code>ac5f3988</code>. Landed in 3.49.0 at 2026-12-28
+  15:28Z; a panel process already running predates it, keeps the modules it loaded at boot, and reads the task from
+  its next start.</p>
 </footer>
 
 </main>
