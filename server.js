@@ -3741,14 +3741,31 @@ function turnoverDependantsFor(project) {
 //
 // A READ THAT FAILED CHANGES NOTHING: the previous stamp stays (an unreadable repository is not evidence of death), and
 // the caller's next pass asks again.
+//
+// THE STAMP IS ON THE BOARD, SO THE TEXT THAT DESCRIBES THE BOARD GOES WITH IT (queue row 1563). `store.patchProject`
+// emits a project event and `broadcast` invalidates the snapshot generation for it, but an invalidation only says "a
+// rebuild is due": `/api/state` answers the last text this process built (`snapshotText`), and that text is replaced on
+// the refresh FLOOR - 3000 ms while the panel is idle, 10000 ms while a full scan holds the loop
+// (`SNAPSHOT_REFRESH_FLOOR_MS` / `SNAPSHOT_REFRESH_FLOOR_PASS_MS`). Measured on a fixture board of eight projects
+// (docs/reports/turnover-stamp-board-lag-2026-12-28.html): 18 stamp writes over 55 s, median 6.3 s and max 8.8 s
+// behind, with 56 consecutive `/api/state` answers still carrying the previous stamp while the store held the new one.
+//
+// So the write drops the board text the way every other write that moves a drawn value does (`dropBoardText`), and the
+// commit at the end of this turn builds the board the stamp is on: the next read answers it. The two field writes are
+// unchanged and in their own order, so a store that refuses the patch leaves exactly the answer it left before - no
+// stamp claimed, the caller's own catch, the next pass asks again.
+function writeTurnoverStamp(name, project, stamp) {
+  project.turnoverRef = stamp;
+  store.patchProject(name, { turnoverRef: stamp });
+  dropBoardText();
+}
 async function checkTurnoverRefs(project) {
   const name = String(project?.name || "").trim();
   if (!name) return { ok: false, why: "no project was named" };
   const entries = turnoverBranchesOf(project);
   if (!entries.length) {
     const stamp = { checkedAt: new Date().toISOString(), byBranch: {}, absent: [], renamed: [] };
-    project.turnoverRef = stamp;
-    store.patchProject(name, { turnoverRef: stamp });
+    writeTurnoverStamp(name, project, stamp);
     return { ok: true, stamp, absent: [], renamed: [] };
   }
   const refs = await turnoverRefsFor(project);
@@ -3891,8 +3908,7 @@ async function checkTurnoverRefs(project) {
     notStamped: notStamped.length,
     clocks: absenceClocks,
   };
-  project.turnoverRef = stamp;
-  store.patchProject(name, { turnoverRef: stamp });
+  writeTurnoverStamp(name, project, stamp);
   // THE TRANSITION IS THE NEWS, not the state: a check every 30 seconds that sees the same absent branch must not write
   // a line every 30 seconds. Every other surface reads the stamp; this is the reader's log.
   const before = (branch) => prior?.byBranch?.[String(branch).toLowerCase()]?.state || null;
