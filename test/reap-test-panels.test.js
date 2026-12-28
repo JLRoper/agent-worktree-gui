@@ -7,13 +7,28 @@
 //   * POSIX proves it by the process cwd instead of a port;
 //   * a young sandbox and an unproven one are left alone; a dead one's own temp directory is removed (no process to
 //     kill, and nothing can be writing to it).
+//   * a PLAIN temp tree (no sandbox file) is owned by one exact name shape, selected by the age of its newest entry,
+//     and removed by the same sweep; a neighbour of another family is never a candidate.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { DEFAULT_MAX_AGE_MS, ownedByProof, ownersByProof, readSandbox, selectDead, selectDue } from "../tools/reap-test-panels.mjs";
+import {
+  DEFAULT_MAX_AGE_MS,
+  collectPlainTrees,
+  newestEntryMs,
+  ownedByProof,
+  ownersByProof,
+  plainTreePrefix,
+  readSandbox,
+  scanPlainTrees,
+  selectDead,
+  selectDue,
+  selectPlainTrees,
+  untouched,
+} from "../tools/reap-test-panels.mjs";
 
 const NOW = Date.parse("2026-11-29T06:00:00.000Z");
 const OLD = new Date(NOW - DEFAULT_MAX_AGE_MS - 60_000).toISOString();
@@ -113,4 +128,129 @@ test("a standalone server.js on the sandbox port is only proven while its start 
   const onPort = (created) => [{ pid: 6001, ppid: 1, commandLine: "node server.js", creationDate: created, ports: [50123] }];
   assert.deepEqual(ownersByProof(s, onPort(s.startedAt)), [6001], "same start time: the sandbox's own panel");
   assert.deepEqual(ownersByProof(s, onPort("2026-11-29T05:40:00.000Z")), [], "a much older listener on a recycled port is not the sandbox's");
+});
+
+// ---- THE PLAIN FAMILY: a temp tree with no sandbox file ------------------------------------------------
+// THE LEAK THIS PINS (2026-12-27). test/assistant-attachment-spawn.test.js makes five temp trees per run, and a write
+// that lands after its teardown puts them back: the host held 6668 `wtgui-attach-spawn-*` directories. The prefix was
+// not on the sandbox list, and even on it nothing would have been collected, because these trees carry no
+// `sandbox.json`. The ownership rule is one exact name (the prefix plus mkdtemp's six characters) and an age read
+// from the newest entry anywhere in the tree. Everything else in the temp root stays where it is.
+
+test("a plain tree is the exact prefix plus mkdtemp's six characters, and nothing else", () => {
+  assert.equal(plainTreePrefix("wtgui-attach-spawn-00NKAh"), "wtgui-attach-spawn-");
+  const notAPlainTree = [
+    "wtgui-attach-spawn-",
+    "wtgui-attach-spawn-00NKA",
+    "wtgui-attach-spawn-00NKAh1",
+    "wtgui-attach-spawn-00NKA/",
+    "wtgui-attach-spawn-..%2F..",
+    "wtgui-",
+    "wtgui-spawn-00NKAh",
+    "wtgui-attach-message-00NKAh",
+    "wag-attach-spawn-00NKAh",
+    "attach-spawn-00NKAh",
+    "",
+    null,
+  ];
+  for (const name of notAPlainTree) assert.equal(plainTreePrefix(name), null, String(name));
+});
+
+test("an old plain tree is due; a young one and one carrying sandbox.json are left with the reason", () => {
+  const rows = [
+    { dir: "old", name: "old", newestMs: NOW - DEFAULT_MAX_AGE_MS - 60_000 },
+    { dir: "young", name: "young", newestMs: NOW - 60_000 },
+    { dir: "sandboxed", name: "sandboxed", newestMs: NOW - DEFAULT_MAX_AGE_MS - 60_000, hasSandbox: true },
+    { dir: "unreadable", name: "unreadable", newestMs: 0 },
+  ];
+  const { due, left } = selectPlainTrees(rows, { now: NOW });
+  assert.deepEqual(due.map((r) => r.dir), ["old"]);
+  assert.deepEqual(
+    left.map((e) => [e.row.dir, e.reason]),
+    [
+      ["young", "written within 30 min"],
+      ["sandboxed", "carries sandbox.json (sandbox class)"],
+      ["unreadable", "no readable entry"],
+    ],
+  );
+});
+
+test("a scan reads the newest entry in the tree, owns the exact family only, and never a link", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "wtgui-reap-"));
+  try {
+    const owned = path.join(root, "wtgui-attach-spawn-aa11bb");
+    mkdirSync(path.join(owned, "tree"), { recursive: true });
+    writeFileSync(path.join(owned, "tree", "README.md"), "seed\n");
+    mkdirSync(path.join(root, "wtgui-spawn-links-cc22dd"), { recursive: true });
+    mkdirSync(path.join(root, "wtgui-attach-spawn-ee33ff"), { recursive: true });
+    writeFileSync(path.join(root, "wtgui-attach-spawn-ee33ff", "sandbox.json"), "{}");
+
+    const rows = scanPlainTrees(root);
+    assert.deepEqual(rows.map((r) => r.name).sort(), ["wtgui-attach-spawn-aa11bb", "wtgui-attach-spawn-ee33ff"]);
+    assert.equal(rows.find((r) => r.name.endsWith("ee33ff")).hasSandbox, true);
+
+    // A write deep inside an existing directory does not move the top directory's mtime: the age has to come from
+    // the entry that was written. Backdate the tree, then touch the deep file and watch the newest entry move.
+    const stamp = new Date(NOW - 90 * 60_000);
+    utimesSync(path.join(owned, "tree", "README.md"), stamp, stamp);
+    utimesSync(path.join(owned, "tree"), stamp, stamp);
+    utimesSync(owned, stamp, stamp);
+    const quiet = newestEntryMs(owned);
+    assert.ok(Math.abs(quiet - stamp.getTime()) < 2_000, `newest entry ${quiet} should sit at ${stamp.getTime()}`);
+    const later = new Date(NOW - 60_000);
+    utimesSync(path.join(owned, "tree", "README.md"), later, later);
+    assert.ok(newestEntryMs(owned) >= later.getTime() - 2_000, "the deep write is the tree's age, not the directory's");
+    const rescanned = selectPlainTrees(scanPlainTrees(root), { now: NOW });
+    assert.deepEqual(rescanned.due.map((r) => r.name), [], "the tree just written to is young and stays");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the collection removes an old tree and counts one a holder refuses, leaving it in place", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "wtgui-reap-"));
+  try {
+    const free = path.join(root, "wtgui-attach-spawn-aa11bb");
+    const held = path.join(root, "wtgui-attach-spawn-bb22cc");
+    mkdirSync(free, { recursive: true });
+    writeFileSync(path.join(free, "jobs.json"), "{}");
+    mkdirSync(held, { recursive: true });
+    writeFileSync(path.join(held, "jobs.json"), "{}");
+    const rows = [
+      { dir: free, name: "free", newestMs: NOW - DEFAULT_MAX_AGE_MS - 60_000 },
+      { dir: held, name: "held", newestMs: NOW - DEFAULT_MAX_AGE_MS - 60_000 },
+    ];
+    const { removed, failed } = collectPlainTrees(rows, {
+      now: NOW,
+      remove: (dir) => {
+        if (dir === held) {
+          const err = new Error("EPERM: operation not permitted");
+          err.code = "EPERM";
+          throw err;
+        }
+        rmSync(dir, { recursive: true, force: true });
+      },
+    });
+    assert.deepEqual(removed.map((r) => r.dir), [free]);
+    assert.equal(failed.length, 1);
+    assert.equal(failed[0].row.dir, held);
+    assert.equal(existsSync(free), false);
+    assert.equal(existsSync(held), true, "a refusal is left, never forced");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the dry run names neighbours it does not own and counts no owned name among them", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "wtgui-reap-"));
+  try {
+    for (const name of ["wtgui-attach-spawn-aa11bb", "wtgui-spawn-links-cc22dd", "clarify-zz99", "wag", "wtgui-test-aa11bb"]) {
+      mkdirSync(path.join(root, name), { recursive: true });
+    }
+    const rest = untouched(root, 3);
+    assert.equal(rest.count, 2, "the wtgui-spawn- neighbour and clarify- only: wag and wtgui-test- are owned");
+    assert.deepEqual(rest.examples, ["wtgui-spawn-links-cc22dd", "clarify-zz99"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
