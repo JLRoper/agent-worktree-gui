@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Fifteen drops for sixteen writes - the stamp write, or the test's baseline? - 2026-12-28</title>
+<style>
+  :root{ color-scheme:dark; --ink:#e8e6e1; --paper:#14161a; --rule:#2a2f38; --muted:#9aa3ad; --accent:#c8a6ff; --warn:#f0c674; --bad:#e5534b; --ok:#7ee2a8; --sunk:#1a1d22; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; }
+  main{ max-width:1120px; margin:0 auto; padding:36px 28px 80px; }
+  h1{ font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:18px; margin:34px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--rule); }
+  h3{ font-size:15px; margin:22px 0 6px; }
+  .sub{ color:var(--muted); margin:0 0 22px; }
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:18px 0 6px; }
+  .card{ border:1px solid var(--rule); border-radius:10px; padding:12px 14px; }
+  .card b{ display:block; font-size:22px; letter-spacing:-.02em; }
+  .card span{ color:var(--muted); font-size:13px; }
+  table{ border-collapse:collapse; width:100%; font-size:12.5px; margin:10px 0 4px; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  code{ font:12px ui-monospace,Consolas,monospace; background:rgba(127,127,127,.12); padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  pre{ background:var(--sunk); border:1px solid var(--rule); border-radius:8px; padding:12px 14px; overflow:auto; font:12.5px/1.5 ui-monospace,Consolas,monospace; }
+  .ok{ color:var(--ok); } .bad{ color:var(--bad); } .warn{ color:var(--warn); } .muted{ color:var(--muted); }
+  .note{ border-left:3px solid var(--accent); padding:2px 0 2px 14px; margin:14px 0; }
+  .note.warnbox{ border-left-color:var(--warn); }
+  p{ margin:8px 0; }
+  ul{ margin:8px 0; padding-left:20px; }
+  li{ margin:4px 0; }
+  .num{ font-variant-numeric:tabular-nums; }
+  .right{ text-align:right; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Fifteen drops for sixteen writes: the stamp write, or the test's baseline?</h1>
+<p class="sub">The brand new test <code>test/turnover-stamp-board-text.test.js</code> is red on <code>main</code> after the
+fix it pins landed. Measured on <b>3.44.3</b>, branch <code>20261227_2004_KEY-741984_stampDropSixteenth</code>, base
+<code>origin/main</code> at <code>ca478301</code>, reproduced in the primary checkout at the same version. The
+production path (<code>server.js:3757</code> <code>writeTurnoverStamp</code>) is <b>correct</b>; the file's accounting is
+what is wrong, and this page is the evidence for that reading.</p>
+
+<div class="cards">
+  <div class="card"><b class="num">18</b><span>stamp writes witnessed in one window, each bumping the drop counter by exactly 1</span></div>
+  <div class="card"><b class="bad num">1</b><span>write whose drop the baseline read had already paid for, counted as a window write</span></div>
+  <div class="card"><b class="num">17 of 17</b><span>writes inside the counter's bracket, and the drops it moved</span></div>
+  <div class="card"><b class="ok num">3 / 3</b><span>consecutive green runs in the primary checkout after the fix</span></div>
+</div>
+
+<h2>1. The two candidates, and what would separate them</h2>
+
+<p>The assertion that reds is the drop count, <code>test/turnover-stamp-board-text.test.js:230</code> at the version
+before this one:</p>
+
+<pre>assert.ok(
+  dropped >= samples.length,
+  `each of the ${samples.length} stamp writes must drop the board text: textDrops moved ${before.textDrops} -> ${afterSnap?.textDrops}`,
+);</pre>
+
+<p>It can be false for two reasons, and they are very different repairs:</p>
+
+<ul>
+  <li><b>The production path skips a drop.</b> If one stamp write reaches the store without calling
+    <code>dropBoardText</code>, the fix at <code>server.js:3757</code> is incomplete and every stamp write has to be
+    made to drop.</li>
+  <li><b>The test's baseline raced the writes.</b> <code>samples</code> is keyed by the frame's ARRIVAL, and the
+    baseline <code>before.textDrops</code> is a separate read taken earlier. A write whose drop the baseline already
+    counted, but whose frame arrived inside the window, is counted as one of the window's writes with nothing left in
+    the delta to pay for it. Then the file is wrong and the production path is fine.</li>
+</ul>
+
+<p>The failing numbers moved between runs (<code>15</code> writes for <code>13</code> drops on this branch,
+<code>16</code> for <code>15</code> in the primary checkout on main), which is the shape of a race rather than a
+missing statement. But a race is not a finding: the assertion had to be settled against the counter's own log and the
+order of the writes.</p>
+
+<h2>2. The instrument: the counter's own line per stamp write</h2>
+
+<p>The panel was run once with a temporary line in <code>writeTurnoverStamp</code> that reads the state text cache's
+own counter before and after that write's drop, and logs the stamp it just wrote
+(<code>GET /api/diagnostics</code> serves <code>snapshotCache.stats()</code>, <code>server.js:7831</code>, and
+<code>textDrops</code> is bumped unconditionally by <code>lib/snapshot-cache.js:359</code>, so the counter is a faithful
+one-per-drop count). Alongside it the probe read <code>/api/diagnostics</code> every 25 ms, polled
+<code>/api/state</code> every 150 ms, and captured the project frames at arrival. The line was removed before the
+commit: <code>server.js</code> is untouched by this row.</p>
+
+<pre>01:15:11.004Z  write stampread-5 2026-12-28T01:15:11.001Z  textDrops 2 -> 3   (bumped 1)
+01:15:11.236Z  write stampread-6 2026-12-28T01:15:11.234Z  textDrops 3 -> 4   (bumped 1)
+01:15:19.833Z  write stampread-8 2026-12-28T01:15:19.830Z  textDrops 4 -> 5   (bumped 1)
+01:15:19.973Z  write stampread-7 2026-12-28T01:15:19.971Z  textDrops 5 -> 6   (bumped 1)
+01:15:22.916Z  write stampread-4 2026-12-28T01:15:22.914Z  textDrops 6 -> 7   (bumped 1)
+01:15:23.215Z  write stampread-2 2026-12-28T01:15:23.213Z  textDrops 7 -> 8   (bumped 1)
+01:15:24.906Z  write stampread-3 2026-12-28T01:15:24.903Z  textDrops 8 -> 9   (bumped 1)
+01:15:25.070Z  write stampread-1 2026-12-28T01:15:25.068Z  textDrops 9 -> 10  (bumped 1)
+01:15:27.466Z  write stampread-5 2026-12-28T01:15:27.466Z  textDrops 10 -> 11 (bumped 1)
+01:15:27.612Z  write stampread-6 2026-12-28T01:15:27.612Z  textDrops 11 -> 12 (bumped 1)
+01:15:36.524Z  write stampread-8 2026-12-28T01:15:36.524Z  textDrops 12 -> 13 (bumped 1)
+01:15:36.637Z  write stampread-7 2026-12-28T01:15:36.637Z  textDrops 13 -> 14 (bumped 1)
+01:15:38.823Z  write stampread-4 2026-12-28T01:15:38.823Z  textDrops 14 -> 15 (bumped 1)
+01:15:39.691Z  write stampread-2 2026-12-28T01:15:39.690Z  textDrops 15 -> 16 (bumped 1)
+01:15:39.808Z  write stampread-3 2026-12-28T01:15:39.808Z  textDrops 16 -> 17 (bumped 1)
+01:15:40.836Z  write stampread-1 2026-12-28T01:15:40.836Z  textDrops 17 -> 18 (bumped 1)
+01:15:42.947Z  write stampread-5 2026-12-28T01:15:42.947Z  textDrops 18 -> 19 (bumped 1)
+01:15:43.847Z  write stampread-6 2026-12-28T01:15:43.847Z  textDrops 19 -> 20 (bumped 1)
+total STAMPDROP lines: 18</pre>
+
+<p><b>Eighteen writes, eighteen single bumps, no gap.</b> Every stamp write in the run dropped the board text, and the
+counter moved by exactly one for each. There is no sixteenth write that skips the drop.</p>
+
+<div class="note">The counter's own step timeline read from outside, <code>/api/diagnostics</code> every 25 ms, agrees
+with the panel's lines one for one - 17 steps between the baseline and the after read, in the same order as the
+writes, each by 1. Nothing else on this fixture dropped a text in the window, which is what makes the count tight: the
+drops and the stamp writes are the same set.</div>
+
+<h2>3. The race, printed</h2>
+
+<pre>baseline request 01:15:11.145Z -> answer 01:15:11.148Z   textDrops 3 (generation 23, textGeneration 23)
+measureStart (first state read)   01:15:11.232Z
+measureEnd   (last state read)    01:15:43.102Z
+after.textDrops 20  =>  dropped 17, samples 16
+
+stamp writes whose drop landed BEFORE the baseline answer but that the test counts as samples: 1
+  01:15:11.004Z  stampread-5|2026-12-28T01:15:11.001Z   (baseline answered 01:15:11.148Z)
+stamp writes after the baseline (each one a drop the window should count): 17, each bumped 1
+sampled writes with NO STAMPDROP line at all: 0</pre>
+
+<p>There it is: <code>stampread-5</code> was stamped at <code>01:15:11.001Z</code>, dropped <code>2 -> 3</code> at
+<code>11.004</code>, and its drop is inside the baseline's <code>3</code>. Its frame was delivered at
+<code>01:15:12.017Z</code>, 1.0 s later and after the first state read at <code>11.232</code>, so the file counted it
+as one of the window's writes. That is one write with nothing in the delta to pay for it - the defect, exactly. The
+delivery is late because <b>a project frame is not a stamp event</b>: a frame is emitted for every change to the
+project's record, and the scan rewrites each project's worktree rows every few seconds, so the frame that first
+carries a stamp can arrive long after the write that made it. On a run where several such frames land inside the
+window the shortfall is larger, which is why the same file answered 15 for 13 and 16 for 15 on different runs.</p>
+
+<h2>4. The production path, read</h2>
+
+<p>Both stamp writes go through one function, and the drop is that function's third statement:</p>
+
+<pre>// server.js:3757
+function writeTurnoverStamp(name, project, stamp) {
+  project.turnoverRef = stamp;
+  store.patchProject(name, { turnoverRef: stamp });
+  dropBoardText();                       // server.js:1566: both texts, both caches, the commit at the end of the turn
+}</pre>
+
+<p>The two call sites are the main stamp (<code>server.js:3911</code>) and the empty-list stamp the delete route reaches
+after it removes the last entry (<code>server.js:3768</code>). No other code in the tree assigns
+<code>turnoverRef</code>. So every stamp write drops, which is what the eighteen lines above show from outside. This row
+changes nothing in <code>server.js</code>.</p>
+
+<h2>5. The fix: a bracket on the stamp's own clock, not on arrival</h2>
+
+<p><code>turnoverRef.checkedAt</code> is taken by <code>checkTurnoverRefs</code> immediately before the two field writes
+(<code>server.js:3895</code> in the stamp it builds, written at <code>3911</code>), so it is at or before the write, and
+the drop follows the write. That makes it the one instant that can place a write inside the counter's bracket:</p>
+
+<pre>// test/turnover-stamp-board-text.test.js:194,198 - the two instants the counter was read at
+const before = await diagnostics(panel.base);
+const baselineAt = Date.now();                       // the answer is in hand: its reading cannot pay for this write
+...
+await stream.stop();
+const afterAskedAt = Date.now();                     // asked before the after read, less the tail's settle
+const afterSnap = await diagnostics(panel.base);
+
+// :256 - every write the panel's own clock places strictly inside that bracket must have dropped
+for (const key of stream.writes.keys()) {
+  const [name, checkedAt] = key.split("|");
+  const wroteAt = Date.parse(checkedAt);
+  if (!(wroteAt >= baselineAt && wroteAt <= afterAskedAt - LAG_BOUND_MS)) continue;
+  bracketed.push({ name, checkedAt });
+}
+assert.ok(bracketed.length &gt;= SAMPLES_MIN, "...");
+assert.ok(dropped &gt;= bracketed.length, "each of the ... stamp writes inside the counter's bracket must drop ...");</pre>
+
+<p>Nothing is loosened. The count is still one drop per write; the denominator is now the writes whose drop is provably
+inside the delta, instead of every write whose frame happened to land in the window. The settle is
+<code>LAG_BOUND_MS</code> (2000 ms), the same bound the tail of the read window already uses, because between
+<code>checkedAt</code> and the stamp write the pass still has its own work. The lag and stale-answer assertions, the
+field assertions and the assertion on the counter itself are unchanged, and the case is not skipped.</p>
+
+<p>In the instrumented run the bracket holds exactly as many writes as the counter moved:</p>
+
+<pre>bracketed writes: 17
+dropped 17 for 17 bracketed write(s) => GREEN (0 spare)</pre>
+
+<p><b>Zero spare</b> is the point: one write skipping its drop has nothing to hide behind.</p>
+
+<h2>6. The proof</h2>
+
+<p>Three consecutive runs in the <b>primary checkout</b> of this clone (on <code>main</code> at
+<code>ca478301</code>, with only this file replaced), which is where it was red:</p>
+
+<table>
+  <tr><th>run</th><th>result</th><th class="right">its own numbers</th></tr>
+  <tr><td>1</td><td class="ok">green, 42.0 s</td><td class="right num">worst lag under the bound, 0 stale answers</td></tr>
+  <tr><td>2</td><td class="ok">green, 43.0 s</td><td class="right num">15 writes, 14 inside the bracket, textDrops 3 -> 18 for 14 write(s), 198 reads all 200</td></tr>
+  <tr><td>3</td><td class="ok">green, 44.4 s</td><td class="right num">13 writes, 13 inside the bracket, textDrops 3 -> 17 for 13 write(s), 202 reads all 200</td></tr>
+</table>
+
+<p>And the mutation: one stamp write (the second of <code>stampread-3</code>) made to return before its drop, nothing
+else changed. <span class="bad">Red</span>, at exactly one short:</p>
+
+<pre>✖ the stamp write drops the board text: ... (41023.1253ms)
+  AssertionError [ERR_ASSERTION]: each of the 16 stamp writes inside the counter's bracket must drop the board
+  text: textDrops moved 3 -> 18, 15 drop(s) for 16 write(s)</pre>
+
+<p>The mutation was reverted before the commit; <code>git status</code> carries this file only.</p>
+
+<h2>7. What this row did not touch</h2>
+
+<ul>
+  <li><b><code>server.js</code>.</b> The production path was already right; the temporary instrument line and the
+    mutation were both removed, and the committed diff is the test file, this page and the version.</li>
+  <li><b>The docs shape gate.</b> Another row holds it; this page is written to the same shape as its neighbours and
+    <code>npm run docs:shapes:check</code> is green over it.</li>
+  <li><b>The lag measurement.</b> It still dates a write by its frame's arrival, so a late delivery can only make a
+    sample look faster, never later: it cannot turn a green into a red falsely, and the fix's own numbers (worst
+    103-174 ms against a 2000 ms bound) are far from the line either way.</li>
+</ul>
+
+<p class="muted">Reproduce: <code>node --test test/turnover-stamp-board-text.test.js</code> (about 43 s, one panel).
+The counter's per-write line comes from a temporary <code>log()</code> in <code>writeTurnoverStamp</code>; the
+timeline above is one run, frozen at the version named at the top of this page.</p>
+
+</main>
+</body>
+</html>
