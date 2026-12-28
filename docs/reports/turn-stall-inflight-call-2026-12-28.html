@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The call in flight: how one terminal call hid a run for 4h 41m, and the rule that closes it (row 1569)</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --panel-2: #1c222b;
+    --line: #2a323d;
+    --ink: #e6e9ee;
+    --dim: #9aa4b2;
+    --faint: #6f7a89;
+    --acc: #7cc4ff;
+    --warn: #ffb454;
+    --bad: #ff7b72;
+    --good: #7ee787;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 26px 90px; }
+  h1 { font-size: 27px; line-height: 1.28; margin: 0 0 10px; letter-spacing: -0.2px; }
+  h2 { font-size: 19px; margin: 42px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15.5px; margin: 26px 0 8px; color: var(--acc); }
+  p { margin: 10px 0; }
+  .lede { color: var(--dim); font-size: 15.5px; }
+  .meta {
+    margin: 18px 0 8px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta div { margin: 3px 0; }
+  .answer { margin: 22px 0; padding: 18px 20px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; }
+  .answer ol { margin: 8px 0 0; padding-left: 22px; }
+  .answer li { margin: 9px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.4px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: #11151b; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 12.6px; color: #cfe3ff; }
+  pre { background: #11151b; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.4px; line-height: 1.55; color: #cfe3ff; }
+  .cite { color: var(--faint); font-size: 12.6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .good { color: var(--good); }
+  .bad { color: var(--bad); }
+  .warn { color: var(--warn); }
+  .note { margin: 16px 0; padding: 12px 16px; background: #141a22; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font-size: 13.6px; }
+  .kpi { display: flex; gap: 14px; flex-wrap: wrap; margin: 16px 0; }
+  .kpi div { flex: 1 1 210px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .kpi b { display: block; font-size: 24px; line-height: 1.2; color: var(--ink); }
+  .kpi span { color: var(--faint); font-size: 12.4px; }
+  footer { margin-top: 46px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.4px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>A call in flight hid a run for 4h 41m</h1>
+<p class="lede">The board was dark from 08:18:42Z to 13:01:08Z on 2026-12-28 while watch run 8c5dbb1d sat on one
+<code>terminal</code> call. This page answers the three questions the row asks with code, name and line, states what
+actually happened (it is not what the journal note says), and lands the rule that closes the shape from both sides:
+a call that never returns cannot hide a run, and a long call that is working is not killed.</p>
+
+<div class="meta">
+  <div><b>Measured version</b> agent-worktree-gui 3.45.1 (this tree's <code>package.json</code>, commit at the branch tip before the report)</div>
+  <div><b>Queue row</b> 1569, assistant-3, filed from journal j111649</div>
+  <div><b>Run</b> 8c5dbb1d, thread <code>panel-assistant-r5</code>, turn 16, run id <code>run_4835161a69554fb696c2ed5c11accd5e</code></div>
+  <div><b>Evidence read</b> <code>~/.wag/state/jobs.json</code> (the run record), <code>~/.wag/state/assistant.json</code> (the journal), <code>~/.wag/logs/server.out.log*</code> (the panel's own log and its loop sampler), <code>~/.wag/logs/panel-watchdog.log</code></div>
+  <div><b>Reproduce</b> <code>node tools/verify-inflight-call.mjs</code> and <code>node --test test/assistant-inflight-call.test.js</code></div>
+</div>
+
+<h2>The three answers</h2>
+
+<div class="answer">
+<ol>
+  <li><b>Why a four hour tool call did not trip the 30 minute rule.</b> The rule that should have fired is the turn
+  watchdog's, <code>supervise()</code> <span class="cite">lib/assistant.js:5460</span>, called every ten seconds from
+  <span class="cite">server.js:4899-4906</span>. Its window at this assistant's settings is four quiet windows, floored
+  at five minutes: <code>Math.max(300_000, quietSeconds * 1000 * 4)</code> <span class="cite">lib/assistant.js:5470</span>,
+  which is <b>16 minutes</b> at <code>quietSeconds</code> 240, not 30 (the 30 minute number is the belt,
+  <code>STALE_RECORD_FLOOR_MS</code> <span class="cite">lib/stale-record.js:37</span>, used by
+  <code>staleBoundMs</code> <span class="cite">lib/stale-record.js:47</span>). Nothing about the rule made it wait. The
+  loop that calls it did not run. The panel's own sampler recorded the gap as
+  <code>wall 16820665ms, monotonic 16820812ms, cpu 0%, activity idle</code>
+  <span class="cite">~/.wag/logs/server.out.log, 13:00:58</span>, classified <code>system-sleep</code>
+  <span class="cite">lib/loop-lag.js:142,165-177</span>, and there is not one log line or journal entry between
+  08:20:03Z and 13:00:58Z. The very first pass after the loop came back stopped the turn with the correct number,
+  <b>4h 41m</b>, eight seconds later <span class="cite">journal j111640, 13:01:07.296Z</span>. So: the rule was never
+  wrong, it was never asked.</li>
+
+  <li><b>Why no cadence wake could fire behind it.</b> Two blocks, and the second one is the defect. The first is the
+  same frozen loop: the Director's standing look and the queue sweep are timers in the panel's one process, so they
+  died with it (every <code>cadence</code> and <code>queuesweep</code> journal entry stops at 08:18:40 and resumes at
+  13:01:06). The second is a real precedence rule that survives a healthy loop: a wake for a thread is held while a
+  turn on it is in flight, <span class="cite">lib/assistant/wakes.js:234-237</span>
+  (<code>if (assistant.assistantLive(who)) { pendingWake.push(...batch); continue; }</code>), and
+  <code>assistantLive()</code> <span class="cite">lib/assistant/briefing.js:187-191</span> asks
+  <code>silentLiveTurn</code> <span class="cite">lib/stale-record.js:126</span>, which dated the silence from
+  <code>lastEventAt</code> <span class="cite">lib/stale-record.js:61-64</span>, a field that <b>every</b> stream event
+  stamps <span class="cite">lib/jobs.js:6245</span>, including status frames and usage snapshots that say nothing
+  about a tool. A gateway that keeps talking therefore held "the turn is live" true for ever, and the cadence behind
+  it never came due. <b>Is the block right? Yes, for what it protects</b>: a second run on one thread duplicates every
+  spawn and merge, and there is a hard admission claim under it that refuses with <code>thread_busy</code>
+  <span class="cite">lib/assistant/briefing.js:938-963</span>. The block is not the bug; the clock it reads was. A
+  wake may only legitimately fire once the stalled turn has been stopped, which is the order <code>supervise()</code>
+  already keeps <span class="cite">lib/assistant.js:5551-5558</span>.</li>
+
+  <li><b>Whether an in-flight tool call is visible to any watchdog.</b> The hypothesis is <b>wrong as stated, and right
+  in substance</b>. It is wrong that a run whose last event is a tool call accumulates no quiet: a
+  <code>tool.started</code> writes a console line <span class="cite">lib/jobs/console-lines.js:147</span> and stamps
+  the stream, so both clocks start at the call. What is true is that the call is <b>not a fact to any of the three
+  rules</b>: they can only infer it from a clock that any later line resets. The record keeps the call itself,
+  <code>j.inflight</code>, with its tool, preview and start <span class="cite">lib/jobs.js:6096-6113</span>, and
+  exactly one reader uses it: <code>reapExempt()</code> <span class="cite">lib/jobs.js:8688-8692</span>, which exempts
+  a run while a call is in flight, bounded by the card's own budget. That reader is unreachable for an assistant turn,
+  because both reapers skip them: <span class="cite">lib/jobs.js:8977-8982</span> ("one owner per clock") and
+  <span class="cite">lib/jobs.js:8477</span>. So the in-flight call is visible to the one watchdog that does not look at
+  assistants, and is only inferable, through a resettable clock, by the three that do.</li>
+</ol>
+</div>
+
+<h2>What actually happened, minute by minute</h2>
+
+<table>
+<tr><th>Time (UTC)</th><th>What the record says</th><th>Where it comes from</th></tr>
+<tr><td>04:20:56</td><td>the loop stops logging. It resumes at 08:18:42 and reports a 7,096,963 ms pause</td><td><code>server.out.log</code>, <code>event loop stalled 7096963ms (descheduled, cpu 0%, activity: full scan: oauth2-multi)</code></td></tr>
+<tr><td>08:18:42</td><td>run 8c5dbb1d starts on <code>panel-assistant-r5</code>, continuing session <code>wtgui-watchdog-failed-d26ce8f3-wat-731d63</code></td><td>run record <code>startedAt</code>; first console line</td></tr>
+<tr><td>08:19:40</td><td>the turn calls <code>terminal</code>, and the command is a powershell environment read chained to a curl</td><td>run record <code>lines</code>, <code>kind: "tool"</code></td></tr>
+<tr><td>08:20:03</td><td>the last panel log line before the dark: <code>the static bundle scan did not answer within 1200 ms</code>. Then nothing for 4h 40m 55s</td><td><code>server.out.log</code>, and its absence</td></tr>
+<tr><td>13:00:58</td><td>the loop's first line back: <code>event loop pause classified system-sleep: wall 16820665ms, monotonic 16820812ms, uptime 66379s, cpu 0%, activity idle</code></td><td><code>server.out.log</code></td></tr>
+<tr><td>13:01:06-13:01:07</td><td>the cadence and both queue sweeps fire in one catch-up cluster, then the watchdog stops the turn</td><td>journal j111635-j111640</td></tr>
+<tr><td>13:01:08</td><td>the tool result finally arrives. The gateway's own 30 minute inactivity message follows at 13:01:19: <code>Agent inactive for 30 min</code></td><td>run record <code>lines</code>, <code>tool-out</code> and the terminal text</td></tr>
+<tr><td>08:18:42 to 13:01:08</td><td>the card was live for 16,945,709 ms (4h 42m 25s) with two tool calls and 76 events</td><td>run record <code>durationMs</code>, <code>toolCallCount</code>, <code>eventCount</code></td></tr>
+</table>
+
+<div class="note">
+<b>The journal note is wrong about the cause.</b> j111650 says "never fetch BITBUCKET_SEFL_TOKEN via powershell.exe from
+a turn - it blocked 4h41m and the panel killed the run". The powershell call did not block the panel: the panel ran no
+CPU at all for the same window (its own sampler says so), the machine's own process clocks advanced 16,820,812 ms of
+monotonic time, and the powershell child finished 8 seconds after the loop came back. The advice in the note is still
+good hygiene, and the second half of it (read the credentials file, always pass <code>curl -m</code>) is what this
+release now relies on. But a call that hangs is a 30 minute problem, and this board was dark for 4h 41m because
+nothing on this machine was running the watchdog. Both halves matter, and only one of them is in this row's lane.
+</div>
+
+<h2>The fix: a call in flight is its own clock</h2>
+
+<p>Two files changed, and both readers of "is this turn moving" now ask the same question.</p>
+
+<h3>lib/stale-record.js</h3>
+<ul>
+  <li><code>callInFlight(j)</code> <span class="cite">lib/stale-record.js:214</span> reads the record's own
+  <code>inflight</code>, takes the <b>oldest</b> unanswered call, and refuses to call it in flight when a line the model
+  wrote came after it (a text answer, a result, another call): that is a leftover entry from a stream that missed a
+  completion, and stopping a working run for it would be the false positive that makes this rule worse than the stall.
+  Only a <code>dim</code> status frame may follow a call that is still running.</li>
+  <li><code>callBoundMs(call, tool)</code> <span class="cite">lib/stale-record.js:186</span> reads a bound only when it
+  covers the whole command: a leading GNU <code>timeout</code>, or a bare <code>curl</code> with its own
+  <code>-m</code> or <code>--max-time</code>. Any chain (<code>&amp;&amp;</code>, <code>;</code>, a pipe) declares
+  nothing, because reading <code>curl -m 8 ... &amp;&amp; npm run build</code> as "eight seconds" would kill a twenty
+  minute build. A declared bound is clipped at an hour
+  <span class="cite">lib/stale-record.js:172</span>.</li>
+  <li><code>callAllowanceMs(call, quietMs)</code> <span class="cite">lib/stale-record.js:248</span>: an unbounded call
+  gets the stale bound (four quiet windows, <b>floored at 30 minutes</b>); a bounded one gets its own bound plus one
+  stall window.</li>
+  <li><code>callOverdueMs</code> <span class="cite">lib/stale-record.js:261</span> answers the flight time once it is
+  past that allowance, else zero. <code>silentLiveTurn</code> <span class="cite">lib/stale-record.js:126</span> now
+  asks it first, so the cadence, the wake admission and <code>staleTurnsOf</code>
+  <span class="cite">lib/assistant/briefing.js:210</span> all see a hung call without depending on whether the gateway
+  is chatty.</li>
+</ul>
+
+<h3>lib/assistant.js</h3>
+<p>The watchdog's clock <span class="cite">lib/assistant.js:5515-5521</span> now branches: when a call is in flight it
+is judged from the call's own start against <code>callAllowanceMs</code>, and the last-line clock is not consulted at
+all. When no call is in flight the old clock is untouched, so a turn whose stream simply stops is stopped at the same
+16 minutes it always was. The stop's <code>why</code> names what was measured
+<span class="cite">lib/assistant.js:5545-5548</span>, so the next reader of a stop can tell a call that never came
+back from a stream that said nothing.</p>
+
+<div class="note">
+<b>The tradeoff, stated.</b> For the shape with no status frames at all, this rule is <i>slower</i> than what it
+replaced: 30 minutes instead of the watchdog's 16. That is deliberate. Sixteen minutes is below the eighteen to
+nineteen minutes the full suite takes here, so the old window was already a false positive waiting for the first long
+test run, and the brief is right that killing a working build is the worse bug. <b>The false positive this still
+allows:</b> a call that declares no bound and legitimately runs past 30 minutes is stopped. An agent that needs longer
+says so in the command (<code>timeout 1800 ...</code>), and a command that promised thirty minutes and took thirty one
+is not touched, because its own bound plus a stall window is an hour.
+</div>
+
+<h2>Proof, both sides, from real runs</h2>
+
+<p>Both records below are built by the real <code>Jobs.consume()</code> from real gateway events
+(<code>tool.started</code>, <code>hermes.status</code>, <code>run.usage</code>), and the watchdog is the real
+<code>Assistant.supervise()</code> on a real clock, with the real <code>endRun</code> stop and the real wake and
+cadence path behind it. <code>node tools/verify-inflight-call.mjs</code> prints this and asserts it.</p>
+
+<div class="kpi">
+  <div><b class="bad">never</b><span>the old clock, with a status frame every 5 minutes over a hung call: it never fires in 281 minutes, and that is the hole</span></div>
+  <div><b class="good">31 min</b><span>the new clock, same record: the first whole minute past the 30 minute floor</span></div>
+  <div><b class="warn">4h 41m</b><span>the measured dark board, 08:18:42Z to 13:01:07Z, while the loop was not running</span></div>
+</div>
+
+<table>
+<tr><th>Side</th><th>Run</th><th>Answer</th></tr>
+<tr><td>A. the call never returns</td><td>one <code>terminal</code> call, 45 minutes in flight, a status frame over it</td><td class="good">ended. <code>supervise()</code> lists the turn, the stop goes through <code>endRun</code> with <code>the terminal call in flight for 45m with no result</code>, the resume wake is said, and <code>checkCadence</code> returns due at 20 minutes so the sweep runs behind it</td></tr>
+<tr><td>A. the cadence is not held</td><td>same record, 50 minutes in flight, status frame 30 seconds ago</td><td class="good">the hung turn is not live, it is named by <code>staleTurnsOf</code>, and the standing look comes due</td></tr>
+<tr><td>B. the full suite</td><td><code>npm run test:full</code>, 19 minutes in flight, no declared bound</td><td class="good">not ended (19 minutes against a 30 minute allowance)</td></tr>
+<tr><td>B. a declared bound</td><td><code>timeout 1800 npm run build</code>, 40 minutes in flight</td><td class="good">not ended (40 minutes against 60), and at 61 it is a hang by the rule's own words</td></tr>
+<tr><td>B. a brief's own bound</td><td><code>curl -m 8 ...</code>, 15 minutes in flight</td><td class="good">not ended, and the command's 8 second bound is read rather than guessed at</td></tr>
+<tr><td>a leftover entry</td><td><code>inflight</code> still holding a call, with the model's answer written after it</td><td class="good">not in flight, so a working run is never stopped for a missed completion</td></tr>
+<tr><td>a parked question</td><td>the same hang, with <code>question</code> open</td><td class="good">exempt, exactly as before: it is a wait a person can answer</td></tr>
+</table>
+
+<p>The pinned tests are <code>test/assistant-inflight-call.test.js</code> (8 tests, all passing), which states both
+directions in its own header. The tests that pin the old behaviour still pass unchanged:
+<code>test/assistant-stale-record.test.js</code> and <code>test/assistant-director.test.js</code> (32 tests), the five
+files that name or import <code>lib/stale-record.js</code> (39 tests), and the watchdog, quiet, reaper and wake
+families (113 tests).</p>
+
+<h2>What this release does not fix, and why</h2>
+
+<p><b>1. Nothing on this board could have run, because the loop was held.</b> No rule inside the loop fixes that: the
+panel logged no line for 4h 40m 55s, and its own sampler measured zero CPU across it. The next reader needs one of two
+things, both outside this row's lane: a liveness probe that asks the panel to answer rather than to listen, or a stop
+that does not live on the loop it is watching.</p>
+
+<p><b>2. The machine-level watchdog checks the socket, not the panel.</b> <code>panel-watchdog.ps1</code> runs every
+five minutes and exits 0 the moment <code>Get-NetTCPConnection -LocalPort 7331 -State Listen</code> returns anything
+<span class="cite">~/.wag/panel-watchdog.ps1, 11-13</span>. A panel whose loop is held still holds its listening
+socket, so <code>panel-watchdog.log</code> has no line at all for 2026-12-28: 58 five-minute passes, every one of them
+looking at a listening port and concluding the panel was fine. That file is out of this row's lane and is filed as a
+finding rather than changed here.</p>
+
+<h2>What the three rules look like now</h2>
+
+<pre>a turn says something        -> last line's age &gt; 4 quiet windows            stop (unchanged, 16 min here)
+a turn is in a call          -> call's flight &gt; callAllowanceMs(call)        stop (new, 30 min, or its own bound + 30)
+a call's results never come  -> the same clock, never reset by a status frame  cadence and wake can move
+a person is being asked      -> question or approval open                     never stopped (unchanged)
+a run that never spoke       -> startedAt past the same window                stopped by the start clock (unchanged)</pre>
+
+<footer>
+Frozen at agent-worktree-gui 3.45.1, 2026-12-28. Evidence read from this host's panel state and log; the code
+citations are file and line at this tree's branch tip. A later main is a new report, never an edit to this one.
+</footer>
+
+</main>
+</body>
+</html>
