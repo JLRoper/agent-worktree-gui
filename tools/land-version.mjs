@@ -508,10 +508,14 @@ export function alignBranch({ root, baseRef, tipCommit, branch, remote, targetVe
   // pinned into the rewritten commits, and the reset at the end restores exactly that content. Anything else dirty is
   // somebody's work, and a rewrite that carried it would attribute it to the wrong commit.
   const owned = new Set(pages);
+  // The status line is two characters of state then the path, but the helper trims the whole output, so the FIRST
+  // line has already lost its leading space ("M path" where the second line reads " M path"). A fixed slice(3) then
+  // eats the first character of the first path - "ocs/reports/..." - and the owned set never matches it, so the
+  // landing refused on the page it had just written. The state prefix is matched, not counted.
   const dirty = (gitOk(root, ["status", "--porcelain", "-uno"]) || "")
     .split("\n")
     .filter(Boolean)
-    .map((line) => line.slice(3).trim())
+    .map((line) => line.replace(/^[ MADRCU?!]{1,2}\s+/, "").trim())
     .filter((p) => p && !owned.has(p));
   if (dirty.length) {
     return {
