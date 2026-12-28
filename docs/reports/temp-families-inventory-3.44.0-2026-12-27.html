@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six plain families, one rule each: the temp-root inventory at 3.44.0</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1216; color: #d8dee6; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: #f2f6fa; }
+  h2 { font-size: 18px; margin: 40px 0 10px; color: #8ecdf7; border-bottom: 1px solid #24303c; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: #c9d6e3; }
+  p, li { margin: 8px 0; }
+  .meta { color: #7d8b9a; font-size: 13px; margin: 0 0 18px; }
+  .tag { display: inline-block; border: 1px solid #2c3a48; border-radius: 999px; padding: 1px 9px; font-size: 12px; color: #9fb3c6; margin-right: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid #202b36; vertical-align: top; }
+  th { color: #8fa3b6; font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.hot td { color: #ffd479; }
+  pre { background: #14191f; border: 1px solid #22303c; border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 12.5px/1.5 "Cascadia Mono", Consolas, monospace; color: #cfe0ee; }
+  code { font: 12.5px/1.4 "Cascadia Mono", Consolas, monospace; color: #ffd479; }
+  .box { border: 1px solid #24303c; border-left: 3px solid #4ea3d8; border-radius: 6px; padding: 12px 14px; margin: 14px 0; background: #12171d; }
+  .box.warn { border-left-color: #d8a24e; }
+  .box.bad { border-left-color: #d8614e; }
+  .box.ok { border-left-color: #4ec27a; }
+  .k { color: #8fa3b6; }
+  .yes { color: #6fd693; }
+  .no { color: #e8927c; }
+  footer { margin-top: 48px; color: #6f7d8b; font-size: 12.5px; border-top: 1px solid #202b36; padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Six plain families, one rule each</h1>
+<p class="meta">
+  <span class="tag">row 1563</span><span class="tag">measured at 3.44.0</span><span class="tag">2026-12-27 19:37 to 19:45 EST</span>
+  <br>
+  Measured on this worktree's branch at commit <code>ce57600d</code>, version <b>3.44.0</b>. The code this page
+  recommends lands as <b>3.44.1</b> (patch: five more names in the sweep's rule table, no new mechanism). A later
+  main is a new report, never an edit to this one.
+</p>
+
+<div class="box">
+  <b>The finding in one line.</b> The six named families are <b>59,621 mkdtemp trees</b>, and <b>51,656</b> of them
+  are one test file's leftovers each, older than an hour, empty of any live process: five families can join the
+  sweep's exact-name table today, and the sixth (<code>wtgui-test-</code>) must not, because <b>13</b> of its trees
+  carry a pid file that names a live process and <b>every one of those 13 is a recycled pid</b> - Defender's
+  notification helper, the TypeScript language server, svchost, Edge, OneDrive. That is the difference between a
+  family this row may reap and one that needs a proof of its own.
+</div>
+
+<h2>1. The population, one read of the temp root</h2>
+<p>
+  One read at 2026-12-27 19:37:51 EST, grouping every directory under <code>%TEMP%</code> by the whole prefix its
+  name carries (the name minus mkdtemp's six trailing characters). Nothing here is inferred from a test list.
+</p>
+<table>
+  <thead><tr><th>measure</th><th class="n">count</th><th>note</th></tr></thead>
+  <tbody>
+    <tr><td>directories in the root</td><td class="n">159,565</td><td>row 1563 saw 166,218 before its own sweep of 6,662</td></tr>
+    <tr><td>files in the root</td><td class="n">2,191</td><td>the leftover trees are directories, not data</td></tr>
+    <tr><td>distinct exact prefixes</td><td class="n">670</td><td>name minus six alphanumeric characters</td></tr>
+    <tr><td>names not mkdtemp-shaped</td><td class="n">4,029</td><td>a person's folders, browser profiles, tool scratch</td></tr>
+    <tr><td>names that are a link or a junction</td><td class="n">0</td><td>the sweep refuses one anyway, by realpath</td></tr>
+  </tbody>
+</table>
+
+<h3>The six families this row was asked about</h3>
+<table>
+  <thead><tr><th>family</th><th class="n">directories</th><th class="n">mkdtemp-shaped</th><th class="n">sandbox.json</th><th class="n">oldest quiet</th><th class="n">youngest quiet</th><th>verdict</th></tr></thead>
+  <tbody>
+    <tr class="hot"><td><code>wtgui-spawn-*</code></td><td class="n">21,227</td><td class="n">21,226</td><td class="n">0</td><td class="n">73,181 min</td><td class="n">77 min</td><td>reap now, 19 exact names</td></tr>
+    <tr><td><code>wtgui-names-*</code></td><td class="n">10,830</td><td class="n">10,830</td><td class="n">0</td><td class="n">73,223 min</td><td class="n">71 min</td><td>reap now, 1 exact name</td></tr>
+    <tr><td><code>wtgui-system-*</code></td><td class="n">10,329</td><td class="n">10,329</td><td class="n">0</td><td class="n">73,021 min</td><td class="n">11,105 min</td><td>reap now, 2 exact names</td></tr>
+    <tr><td><code>wtgui-test-*</code></td><td class="n">7,930</td><td class="n">7,930</td><td class="n">13</td><td class="n">67,919 min</td><td class="n">0 min</td><td>reap with a narrower rule, its own row</td></tr>
+    <tr><td><code>wtgui-queue-*</code></td><td class="n">5,459</td><td class="n">5,454</td><td class="n">0</td><td class="n">70,882 min</td><td class="n">218 min</td><td>reap now, 15 exact names</td></tr>
+    <tr><td><code>clarify-*</code></td><td class="n">3,852</td><td class="n">3,852</td><td class="n">0</td><td class="n">35,905 min</td><td class="n">4,614 min</td><td>reap now, 6 of 7 names</td></tr>
+  </tbody>
+</table>
+<p class="k">
+  Quiet is read from the newest entry anywhere in the tree, not from the directory's own mtime: a write into a child
+  that already exists does not move the parent. The counts move while this page is being written - other rows run
+  tests on this host - and section 5 names the one drift that matters.
+</p>
+
+<h2>2. What is actually inside them</h2>
+<p>
+  A name alone is not a proof; the contents are. One listing of the first level of every tree in each family:
+</p>
+<table>
+  <thead><tr><th>family</th><th class="n">non-empty</th><th>what the trees hold</th><th>what that shape is</th></tr></thead>
+  <tbody>
+    <tr><td><code>wtgui-spawn-*</code></td><td class="n">18,485</td><td><code>logs/</code> 10,708, <code>jobs.json</code> 4,301, <code>assistant.json</code> 3,039, <code>demo</code> 412, <code>busy-tree</code> 39</td><td>an assistant job store with its log folder; no config, no panel</td></tr>
+    <tr><td><code>wtgui-names-*</code></td><td class="n">8,404</td><td><code>tree-names.json</code> 8,404</td><td>one JSON result file and nothing else</td></tr>
+    <tr><td><code>wtgui-system-*</code></td><td class="n">6,595</td><td><code>assistant.json</code> 6,571, <code>jobs.json</code> 602, <code>assistant-charter.md</code> 1, <code>assistant-cwd</code> 1</td><td>an assistant store, the same shape as the spawn family</td></tr>
+    <tr class="hot"><td><code>wtgui-test-*</code></td><td class="n">7,915</td><td><code>logs/</code> 7,859, <code>repos/</code> 4,907, <code>config.json</code> 4,398, <code>fixture-clock.json</code> 48, <code>sandbox.json</code> 13</td><td>a panel-testkit sandbox, without the file that proves a panel ever booted</td></tr>
+    <tr><td><code>wtgui-queue-*</code></td><td class="n">5,142</td><td><code>assistant.json</code> 5,140, <code>assistants/</code> 4</td><td>a queue store</td></tr>
+    <tr><td><code>clarify-*</code></td><td class="n">1,291</td><td><code>jobs.json</code> 1,287, <code>clarify-history.json</code> 1</td><td>a job store the question tests wrote</td></tr>
+  </tbody>
+</table>
+<p>
+  None of the five reapable families holds a <code>config.json</code>, a <code>repos/</code> or a panel pid file:
+  they are stores, not panels. <code>wtgui-test-</code> is the one family whose trees are panels in all but the
+  proof, which is why it is treated separately.
+</p>
+
+<h2>3. Who writes each name, by file and line</h2>
+<p>
+  Every prefix below was found by its literal in the repository and the line that makes it checked by hand. A prefix
+  with no writer in the tree is <b>not adopted</b>, however many directories it has.
+</p>
+
+<h3><code>wtgui-spawn-</code>: 19 names, 21,226 trees, 19 test files</h3>
+<table>
+  <thead><tr><th>prefix</th><th class="n">trees</th><th>writer</th></tr></thead>
+  <tbody>
+    <tr><td><code>wtgui-spawn-prohibition-</code></td><td class="n">1</td><td><code>test/spawn-check-prohibition.test.js:50</code></td></tr>
+    <tr><td><code>wtgui-spawn-form-suite-</code></td><td class="n">2,720</td><td><code>test/spawn-forms-suite.test.js:135</code></td></tr>
+    <tr><td><code>wtgui-spawn-in-applied-</code></td><td class="n">1</td><td><code>test/spawn-in-applied.test.js:145</code></td></tr>
+    <tr><td><code>wtgui-spawn-kind-http-</code></td><td class="n">3</td><td><code>test/spawn-kind.test.js:323</code></td></tr>
+    <tr><td><code>wtgui-spawn-row-lift-</code></td><td class="n">1,792</td><td><code>test/spawn-row-prelift.test.js:103</code></td></tr>
+    <tr><td><code>wtgui-spawn-dropped-</code></td><td class="n">1</td><td><code>test/spawn-unparsed-wake.test.js:57</code></td></tr>
+    <tr><td><code>wtgui-spawn-in-hold-</code></td><td class="n">5</td><td><code>test/spawn-in-hold.test.js:188</code></td></tr>
+    <tr><td><code>wtgui-spawn-record-</code></td><td class="n">1,511</td><td><code>test/spawn-record-and-fit-tree.test.js:142</code></td></tr>
+    <tr><td><code>wtgui-spawn-remedy-</code></td><td class="n">7</td><td><code>test/spawn-refusal-remedy.test.js:43</code></td></tr>
+    <tr><td><code>wtgui-spawn-check-</code></td><td class="n">6</td><td><code>test/spawn-check.test.js:40</code></td></tr>
+    <tr><td><code>wtgui-spawn-prose-</code></td><td class="n">1</td><td><code>test/spawn-prose-row.test.js:32</code></td></tr>
+    <tr><td><code>wtgui-spawn-reuse-</code></td><td class="n">2,544</td><td><code>test/spawn-reuse.test.js:356</code></td></tr>
+    <tr><td><code>wtgui-spawn-watch-</code></td><td class="n">4,345</td><td><code>test/spawn-watch.test.js:21</code></td></tr>
+    <tr><td><code>wtgui-spawn-busy-</code></td><td class="n">3,232</td><td><code>test/spawn-busy.test.js:95</code></td></tr>
+    <tr><td><code>wtgui-spawn-from-</code></td><td class="n">3,275</td><td><code>test/spawn-from.test.js:180</code></td></tr>
+    <tr><td><code>wtgui-spawn-kind-</code></td><td class="n">1,765</td><td><code>test/spawn-kind.test.js:101</code></td></tr>
+    <tr><td><code>wtgui-spawn-lane-</code></td><td class="n">4</td><td><code>test/spawn-lane.test.js:37</code></td></tr>
+    <tr><td><code>wtgui-spawn-line-</code></td><td class="n">11</td><td><code>test/spawn-line-dry-run.test.js:64</code></td></tr>
+    <tr><td><code>wtgui-spawn-link-</code></td><td class="n">2</td><td><code>test/spawn-queue-link.test.js:25</code> and <code>tools/verify-spawn-links-queue.mjs:51</code></td></tr>
+  </tbody>
+</table>
+
+<h3><code>wtgui-names-</code>, <code>wtgui-system-</code>, <code>wtgui-queue-</code>: 18 names, 21,537 trees</h3>
+<table>
+  <thead><tr><th>prefix</th><th class="n">trees</th><th>writer</th></tr></thead>
+  <tbody>
+    <tr><td><code>wtgui-names-</code></td><td class="n">10,830</td><td><code>test/worktree-naming.test.js:69</code></td></tr>
+    <tr><td><code>wtgui-system-briefing-</code></td><td class="n">9,255</td><td><code>test/assistant-system-briefing.test.js:57</code> via <code>makeTempDir</code></td></tr>
+    <tr><td><code>wtgui-system-wire-</code></td><td class="n">1,074</td><td><code>test/assistant-system-briefing.test.js:238</code> via <code>makeTempDir</code></td></tr>
+    <tr><td><code>wtgui-queue-research-sweep-</code></td><td class="n">275</td><td><code>test/assistant-queue.test.js:879</code></td></tr>
+    <tr><td><code>wtgui-queue-park-prose-</code></td><td class="n">57</td><td><code>test/assistant-queue.test.js:1826</code> via <code>panelAssistant</code></td></tr>
+    <tr><td><code>wtgui-queue-wave-route-</code></td><td class="n">4</td><td><code>test/assistant-queue.test.js:1879</code></td></tr>
+    <tr><td><code>wtgui-queue-directive-</code></td><td class="n">279</td><td><code>test/assistant-queue-directive.test.js:26</code></td></tr>
+    <tr><td><code>wtgui-queue-edit-run-</code></td><td class="n">499</td><td><code>test/assistant-queue.test.js:1702</code></td></tr>
+    <tr><td><code>wtgui-queue-noaction-</code></td><td class="n">568</td><td><code>test/assistant-queue.test.js:1646</code></td></tr>
+    <tr><td><code>wtgui-queue-archive-</code></td><td class="n">2</td><td><code>test/queue-archive.test.js:28</code></td></tr>
+    <tr><td><code>wtgui-queue-requeue-</code></td><td class="n">396</td><td><code>test/assistant-queue.test.js:1160</code></td></tr>
+    <tr><td><code>wtgui-queue-resume-</code></td><td class="n">663</td><td><code>test/assistant-queue.test.js:1470</code></td></tr>
+    <tr><td><code>wtgui-queue-cross-</code></td><td class="n">604</td><td><code>test/assistant-queue.test.js:1596</code></td></tr>
+    <tr><td><code>wtgui-queue-order-</code></td><td class="n">11</td><td><code>test/queue-order.test.js:172</code></td></tr>
+    <tr><td><code>wtgui-queue-reown-</code></td><td class="n">542</td><td><code>test/assistant-queue.test.js:1665</code></td></tr>
+    <tr><td><code>wtgui-queue-round-</code></td><td class="n">87</td><td><code>test/assistant-queue.test.js:1784</code></td></tr>
+    <tr><td><code>wtgui-queue-move-</code></td><td class="n">758</td><td><code>test/assistant-queue.test.js:1108</code></td></tr>
+    <tr><td><code>wtgui-queue-seed-</code></td><td class="n">709</td><td><code>test/assistant-queue.test.js:1206</code></td></tr>
+  </tbody>
+</table>
+
+<h3><code>clarify-</code>: 7 names, 3,852 trees, 6 with a writer</h3>
+<table>
+  <thead><tr><th>prefix</th><th class="n">trees</th><th>writer</th></tr></thead>
+  <tbody>
+    <tr><td><code>clarify-answer-recorded-</code></td><td class="n">1,616</td><td><code>test/clarify-answer-recorded.test.js:37</code></td></tr>
+    <tr><td><code>clarify-history-</code></td><td class="n">1,080</td><td><code>test/clarify-history.test.js:24</code></td></tr>
+    <tr><td><code>clarify-shape-</code></td><td class="n">594</td><td><code>test/clarify-shape.test.js:53</code></td></tr>
+    <tr><td><code>clarify-gate-</code></td><td class="n">209</td><td><code>test/clarify-shape-gate.test.js:34</code></td></tr>
+    <tr><td><code>clarify-no-pref-</code></td><td class="n">161</td><td><code>test/clarify-no-preference.test.js:144</code></td></tr>
+    <tr><td><code>clarify-multi-question-</code></td><td class="n">156</td><td><code>test/clarify-multi-question.test.js:55</code></td></tr>
+    <tr class="hot"><td><code>clarify-question-queue-</code></td><td class="n">36</td><td class="no">none: no literal in the tree, no template, and <code>git log -S</code> finds no commit that ever wrote it</td></tr>
+  </tbody>
+</table>
+<p class="k">
+  Two prefixes in the six families are deliberately not adopted: <code>clarify-question-queue-</code> above, and
+  <code>wtgui-test-changed-</code> (one tree, 16,722 minutes old) whose only candidate writer,
+  <code>tools/test-changed.mjs</code>, contains no mkdtemp call at all.
+</p>
+
+<h2>4. Can anything but a test write these names?</h2>
+<p>
+  The question that decides whether a family is the sweep's to take. Three reads, each a fact rather than a reading
+  of intent:
+</p>
+<ol>
+  <li><b>No production module makes a temp directory at all.</b> <code>git grep -n "mkdtemp" -- server.js lib/</code>
+  answers nothing: the only callers are files under <code>test/</code>, plus <code>tools/</code> harnesses. A live
+  panel therefore cannot construct any of these names, whatever its configuration says.</li>
+  <li><b>The live panel's state is not in the temp root.</b> The running process reads
+  <code>C:\ProjectDevelopment\agent-worktree-gui\server.js</code> with its state under <code>C:\Users\roper\.wag\</code>
+  (the server.out.log and server.pid arguments of pid 5672), and its scratch is the fixed folder
+  <code>%TEMP%\wag</code>, which the sweep skips by name (<code>SKIP_NAMES</code>,
+  <code>tools/reap-test-panels.mjs:116</code>).</li>
+  <li><b>The tabulated writers are test files.</b> The one exception is <code>wtgui-spawn-link-</code>, whose two
+  trees are made by <code>test/spawn-queue-link.test.js:25</code> and by
+  <code>tools/verify-spawn-links-queue.mjs:51</code>, a verify harness a person runs on purpose. Both are test side;
+  a harness that is mid-run keeps its tree young, and the 30 minute bound is what protects it.</li>
+</ol>
+<div class="box warn">
+  <b>What this does not claim.</b> It does not claim a person could never type a name like
+  <code>wtgui-names-aB3xY9</code>. It claims the six random characters are mkdtemp's shape, that no writer other than
+  a test is left in the tree, and that a directory with that name and nothing written in it for 30 minutes is a
+  leftover. The same three claims the repository already accepted for <code>wtgui-attach-spawn-</code>.
+</div>
+
+<h2>5. Is a live handle open on one?</h2>
+<p>
+  This is where the six families split, and where the sharpest measurement of this row sits.
+</p>
+
+<h3>a. No live process names any of them</h3>
+<pre>processes=421 candidates=59623 namedByALiveProcess=0</pre>
+<p>
+  Every process on the host was read with its command line
+  (<code>Get-CimInstance Win32_Process</code>), and each of the 59,623 mkdtemp trees in the six families was matched
+  against those command lines. <b>None</b> is named by a live process. The only two node processes on the host are
+  the panel server and its supervisor, both started at 13:34 with the arguments above; no test runner was alive.
+</p>
+
+<h3>b. The five reapable families carry no panel proof at all</h3>
+<pre>trees=51691 sandboxFiles=0 panelPidFiles=0 namingALivePid=0</pre>
+<p>
+  All 51,691 trees: no <code>sandbox.json</code>, no <code>logs/server.pid</code>, no
+  <code>logs/.server-log-lock/owner</code>. There is no panel to be alive, so the only handle that could exist is a
+  directory held open by another program - and the read above found none.
+</p>
+
+<h3>c. <code>wtgui-test-</code> is the family where a pid file lies</h3>
+<p>
+  1,131 of its 7,916 sandbox-less trees carry a pid file. <b>13</b> of those pids were alive when read, which looks
+  exactly like a live panel and is not one. What those pids actually are:
+</p>
+<table>
+  <thead><tr><th>tree</th><th class="n">pid</th><th>what the pid is</th></tr></thead>
+  <tbody>
+    <tr class="hot"><td><code>wtgui-test-5Ame2b</code></td><td class="n">17144</td><td><code>node</code> running <code>test/turnover-stamp-board-text.test.js</code> (a runner, gone by the second read)</td></tr>
+    <tr><td><code>wtgui-test-5aMgWt</code></td><td class="n">10336</td><td><code>conhost.exe</code></td></tr>
+    <tr><td><code>wtgui-test-6OrAk9</code></td><td class="n">15312</td><td><code>SCNotification.exe</code>, Defender's notification helper</td></tr>
+    <tr><td><code>wtgui-test-8M82ha</code></td><td class="n">17808</td><td><code>typescript-language-server</code></td></tr>
+    <tr><td><code>wtgui-test-8pFB6w</code></td><td class="n">23236</td><td><code>browser_harness.daemon</code> (python)</td></tr>
+    <tr><td><code>wtgui-test-9L869c</code></td><td class="n">43976</td><td><code>OpenConsole.exe</code></td></tr>
+    <tr><td><code>wtgui-test-aKKkcm</code></td><td class="n">2332</td><td><code>svchost.exe -k LocalSystemNetworkRestricted -s HvHost</code></td></tr>
+    <tr><td><code>wtgui-test-kErEu6</code></td><td class="n">6252</td><td><code>msedgewebview2.exe</code></td></tr>
+    <tr><td><code>wtgui-test-KTTq48</code></td><td class="n">20364</td><td><code>LogiPluginService.exe</code></td></tr>
+    <tr><td><code>wtgui-test-RfcEkG</code></td><td class="n">38552</td><td><code>msedge.exe</code> utility process</td></tr>
+    <tr><td><code>wtgui-test-sNm68T</code></td><td class="n">16572</td><td>gone by the second read</td></tr>
+    <tr><td><code>wtgui-test-X8KHVR</code></td><td class="n">4648</td><td><code>svchost.exe -k LocalServiceRedirectionGuard -s EventSystem</code></td></tr>
+    <tr><td><code>wtgui-test-XL3C6E</code></td><td class="n">34960</td><td><code>OneDrive.Sync.Service.exe</code></td></tr>
+    <tr><td><code>wtgui-test-YU6zYR</code></td><td class="n">14880</td><td><code>svchost.exe -k LocalServiceAndNoImpersonationRedirectionGuard -s SSDPSRV</code></td></tr>
+  </tbody>
+</table>
+<p class="k">
+  The list grew from 12 to 13 between two reads four minutes apart, because another row's test runner had booted a
+  sandbox in between. That is the drift this page cannot smooth, and it is also the argument: the population is
+  alive at the edges and quiet in the middle.
+</p>
+<div class="box bad">
+  <b>Why this blocks the age-only rule for this one family.</b> A pid-alive check would refuse these 13 trees
+  forever, or (worse, in a sweep that signalled) take out OneDrive or the Defender helper. The sandbox class already
+  solves this with a three-part proof - pid alive, port listening, creation time within five minutes of the file's
+  start (<code>tools/reap-test-panels.mjs:155-205</code>) - and the plain class has no equivalent. Giving it one is a
+  new proof, not a new name: that is why this family is recommended as a narrower rule in its own row, and not
+  adopted here.
+</div>
+
+<h2>6. Age distribution</h2>
+<p>
+  Newest entry anywhere in the tree, bucketed. Almost everything is older than a week; the young edge is the shape
+  of a live runner, and it is small.
+</p>
+<table>
+  <thead><tr><th>family</th><th class="n">&lt; 30 min</th><th class="n">30 min - 2 h</th><th class="n">2 - 24 h</th><th class="n">1 - 7 d</th><th class="n">&gt; 7 d</th></tr></thead>
+  <tbody>
+    <tr><td><code>wtgui-spawn-*</code></td><td class="n">0</td><td class="n">38</td><td class="n">290</td><td class="n">1,060</td><td class="n">19,838</td></tr>
+    <tr><td><code>wtgui-names-*</code></td><td class="n">0</td><td class="n">12</td><td class="n">60</td><td class="n">300</td><td class="n">10,458</td></tr>
+    <tr><td><code>wtgui-system-*</code></td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">10,329</td></tr>
+    <tr><td><code>wtgui-test-*</code></td><td class="n">12</td><td class="n">0</td><td class="n">3</td><td class="n">4</td><td class="n">7,910</td></tr>
+    <tr><td><code>wtgui-queue-*</code></td><td class="n">0</td><td class="n">0</td><td class="n">7</td><td class="n">2</td><td class="n">5,445</td></tr>
+    <tr><td><code>clarify-*</code></td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">1</td><td class="n">3,851</td></tr>
+  </tbody>
+</table>
+<p class="k">
+  The 12 trees under 30 minutes in <code>wtgui-test-</code> all carry <code>sandbox.json</code>: they are sandboxes
+  a test had just booted, and the sandbox class owns them. Every one of the 51,691 trees in the other five families
+  is at least 71 minutes quiet, so the 30 minute bound refuses none of them.
+</p>
+
+<h2>7. The candidate rule, and what it would do</h2>
+<p>
+  One rule, applied per family, never a wildcard: <b>the whole name</b> (the prefix plus exactly six alphanumeric
+  characters), <b>a real directory</b> (realpath equals the path, never a link), <b>no</b>
+  <code>sandbox.json</code>, and <b>nothing anywhere inside written in the last 30 minutes</b>. A removal that the OS
+  refuses is counted as left, never forced.
+</p>
+<table>
+  <thead><tr><th>family</th><th>names in the rule</th><th class="n">would remove</th><th class="n">would leave in family</th><th>survivors, by name</th><th>recommendation</th></tr></thead>
+  <tbody>
+    <tr class="hot"><td><code>wtgui-spawn-*</code></td><td>19 exact prefixes</td><td class="n">21,226</td><td class="n">1</td><td><code>wtgui-spawn-todo-bullets</code> (a verify harness's fixed name)</td><td><span class="yes">reap now</span></td></tr>
+    <tr><td><code>wtgui-names-*</code></td><td><code>wtgui-names-</code></td><td class="n">10,830</td><td class="n">0</td><td>none</td><td><span class="yes">reap now</span></td></tr>
+    <tr><td><code>wtgui-system-*</code></td><td>2 exact prefixes</td><td class="n">10,329</td><td class="n">0</td><td>none</td><td><span class="yes">reap now</span></td></tr>
+    <tr><td><code>wtgui-queue-*</code></td><td>15 exact prefixes</td><td class="n">5,454</td><td class="n">5</td><td><code>wtgui-queue-cards</code>, <code>-drag</code>, <code>-init-chip</code>, <code>-title</code>, <code>-title-row</code> (fixed names the verify harnesses make)</td><td><span class="yes">reap now</span></td></tr>
+    <tr><td><code>clarify-*</code></td><td>6 of 7 exact prefixes</td><td class="n">3,816</td><td class="n">36</td><td>36 trees of <code>clarify-question-queue-*</code>, no writer left in the tree</td><td><span class="yes">reap now</span>, minus the orphan</td></tr>
+    <tr><td><code>wtgui-test-*</code></td><td>none this row</td><td class="n">7,917 by age alone</td><td class="n">13</td><td>13 sandbox carriers; 13 pid files naming a recycled live pid</td><td><span class="no">narrower rule, own row</span></td></tr>
+  </tbody>
+</table>
+<p>
+  Total the five adopted families would remove: <b>51,655</b> trees, leaving <b>42</b> in-family survivors, each
+  named above. Everything else in the temp root stays. The dry run of the patched sweep, quoted as it printed:
+</p>
+<pre>reap-test-panels: left 1 old sandbox(es) that did not prove ownership; 51656 plain test tree(s) would be removed
+reap-test-panels: dry run left 87023 other director(ies) under &lt;the temp root&gt; alone as
+                  not candidates, e.g. wtgui-absgate-3UkPnn, wtgui-absgate-8TGPeE, wtgui-absgate-X82LLI</pre>
+<ul>
+  <li>51,656 is 51,655 from the five families plus the one <code>wtgui-attach-spawn-</code> tree row 1558 left
+  young; it crossed the bound since.</li>
+  <li>There is <b>no</b> "left N plain test tree(s)" segment: not one tree in the table was young at dry-run time,
+  so the age bound refused nothing.</li>
+  <li>The 87,023 not-candidate directories are the rest of the root, and the three named are <code>wtgui-</code>
+  neighbours the sweep refuses - the same evidence of an exact match row 1558 used.</li>
+  <li>Dry run wall clock: <b>21.7 s</b>. It removes nothing.</li>
+</ul>
+
+<h3>Per family, and why</h3>
+<ul>
+  <li><b><code>wtgui-spawn-</code>: reap now.</b> 19 names, 19 test files (plus one verify harness for
+  <code>spawn-link</code>), 21,226 trees, none younger than 77 minutes, no panel file of any kind, and a store shape
+  (<code>jobs.json</code>, <code>assistant.json</code>) that no live panel can make because no live module calls
+  mkdtemp. The one survivor is a fixed name (<code>wtgui-spawn-todo-bullets</code>) that the exact-name rule cannot
+  own and this row does not widen to reach.</li>
+  <li><b><code>wtgui-names-</code>: reap now.</b> One test file, one JSON file per tree, 10,830 of them, and the
+  youngest is 71 minutes. This is the simplest proof in the set.</li>
+  <li><b><code>wtgui-system-</code>: reap now.</b> Two names from one test file, 10,329 trees, every one older than
+  7.7 days. Nothing has written one since mid-December.</li>
+  <li><b><code>wtgui-queue-</code>: reap now.</b> 15 names from four test files, 5,454 trees, youngest 218 minutes.
+  The five fixed names the verify harnesses make are left by name; they are a handful and a person could plausibly
+  have created one by hand, which is exactly the test the rule must fail.</li>
+  <li><b><code>clarify-</code>: reap now, with a narrower rule than the family.</b> Six names have a test file and
+  are 3,816 trees, youngest 3.2 days. The seventh, <code>clarify-question-queue-</code>, has 36 trees and no writer
+  in this repository: it is not adopted, because a family this row cannot name is a family it cannot prove.</li>
+  <li><b><code>wtgui-test-</code>: do not reap on age. Give it its own row.</b> Its trees are panel sandboxes; the
+  sandbox file is absent on 7,916 of them (the testkit writes it only after the panel answers
+  <code>/api/health</code>, <code>tools/panel-testkit.mjs:369</code>), and 13 of them carry a pid file naming a
+  live process that is not the panel. The rule that would be safe is the testkit's own proof (<code>logs/server.pid</code>
+  and <code>logs/.server-log-lock/owner</code>, each checked against a command line that names the tree, or a
+  <code>server.js</code> child of its supervisor) plus the same 30 minute quiet. That is a new proof, a minor bump,
+  and 7,916 trees: worth its own row, not a silent widening here.</li>
+</ul>
+
+<h2>8. The change this row lands</h2>
+<table>
+  <thead><tr><th>where</th><th>what it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>tools/reap-test-panels.mjs:66</code></td><td><code>PLAIN_TREE_PREFIXES</code> gains 43 whole names, one per test file, grouped by family and commented with the count and the <code>file:line</code> that writes each.</td></tr>
+    <tr><td><code>tools/reap-test-panels.mjs:25-43</code></td><td>the header states the rule for the five families, the two reads that clear them (no mkdtemp under <code>lib/</code> or <code>server.js</code>, 421 processes naming none), and the two names it refuses to adopt.</td></tr>
+    <tr><td><code>test/reap-test-panels.test.js:263-356</code></td><td>three tests: every adopted name is owned by its own mkdtemp draw and refused for a bare prefix, a five or seven character tail, a separator or a traversal; the family token, the fixed verify names and the orphan sub-prefix stay unowned; a real scan of a planted root owns the five and leaves its neighbours.</td></tr>
+    <tr><td><code>package.json</code></td><td>3.44.0 to 3.44.1, a patch: no new function, no new proof, no change to any existing candidate. The row's own instruction is a patch for a rule-table change.</td></tr>
+  </tbody>
+</table>
+<p>
+  Proof that the change holds, from this tree: <code>node --test test/reap-test-panels.test.js</code> answered
+  <b>15 of 15 green</b>; the dry run above named 51,656 candidates and removed none; no production file was touched.
+  The real collection is not run from this row - it belongs to the sweep's own step at the head of
+  <code>test:full</code>, and deleting 51,656 directories while other rows are testing on the same host is not this
+  report's to do.
+</p>
+
+<h2>9. What this report does not fix</h2>
+<ul>
+  <li><b><code>wtgui-test-</code>, 7,930 trees.</b> The narrower rule is stated above and measured; it needs the
+  command-line proof and its own row. Until then the sandbox class collects only the 13 that still carry a
+  <code>sandbox.json</code>.</li>
+  <li><b>The orphan, 36 trees.</b> <code>clarify-question-queue-</code> has no writer in this tree and no commit
+  that ever wrote it. It is small enough to leave standing rather than guess.</li>
+  <li><b>The long tail.</b> 670 prefixes are on disk. The top 40 were mapped to their writers as part of this read
+  (every one a test file or a verify harness), but only the six families in this brief were measured to a rule.
+  <code>wtgui-attach-message-</code> (6,908), <code>wtgui-session-replace-</code> (5,249),
+  <code>wtgui-prompt-budget-</code> (4,637) and the rest are the next rows, each with the same four questions this
+  one asked.</li>
+  <li><b>The root is shared.</b> Other rows wrote and cleared their own trees during these reads; the counts moved
+  by tens between minutes, and the one drift that changes a decision (12 to 13 live pid files) is named in section
+  5c rather than smoothed away.</li>
+</ul>
+
+<h2>10. Reproduce it</h2>
+<pre># the population, grouped by exact prefix
+node -e "const{readdirSync}=require('node:fs');const os=require('node:os');const m=new Map();for(const e of readdirSync(os.tmpdir(),{withFileTypes:true})){if(!e.isDirectory())continue;const s=e.name.match(/^(.*-)[A-Za-z0-9]{6}$/);const k=s?s[1]:'(not mkdtemp)';m.set(k,(m.get(k)||0)+1)}console.log([...m].sort((a,b)=>b[1]-a[1]).slice(0,40).map(([k,v])=>v+' '+k).join('\n'))"
+
+# what the patched sweep would do, removing nothing
+node tools/reap-test-panels.mjs --dry-run
+
+# the rule itself
+node --test test/reap-test-panels.test.js
+
+# which live process, if any, names a tree
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'wtgui-' } | Select-Object ProcessId,Name"</pre>
+
+<footer>
+  Evidence: one read of <code>%TEMP%</code> at 2026-12-27 19:37:51 EST (159,565 directories, 670 prefixes); a
+  per-family scan through the sweep's own <code>newestEntryMs</code>; a contents listing of every tree's first
+  level; <code>git grep</code> for each prefix and for <code>mkdtemp</code> under <code>lib/</code> and
+  <code>server.js</code>; one <code>Get-CimInstance Win32_Process</code> read of 421 processes matched against
+  all 59,623 trees; the pid files of <code>wtgui-test-*</code> read and each live pid's command line read back; the
+  patched sweep's dry run (51,656 would be removed, 21.7 s); <code>node --test test/reap-test-panels.test.js</code>
+  15 of 15 green. Code read at <code>ce57600d</code> (3.44.0). Row 1563, worktree
+  <code>20261227_1936_KEY-741984_tempFamilyInventory</code>.
+</footer>
+
+</main>
+</body>
+</html>
