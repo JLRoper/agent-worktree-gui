@@ -24,10 +24,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { Jobs } from "../lib/jobs.js";
 import { Assistant, ASSISTANT_THREAD } from "../lib/assistant.js";
 import { attachmentBlock, attachmentLine } from "../lib/attachments.js";
@@ -134,9 +134,106 @@ async function stubGateway() {
   };
 }
 
+// ---- the teardown's two halves: stop the writers, then remove in passes ---------------------------------
+//
+// WHAT ACTUALLY HELD THE TREE (the red row 1557 measured at 3.43.188). An fs probe loaded beside this file on this
+// host recorded what the old hook did: `rmSync` returned in 13 to 26 ms, and then the panel's own writers put the
+// tree back. 316 ms after a removal returned, the assistant's 400 ms persist wrote assistant.json into the removed
+// directory; 591 ms after it, the jobs store's 700 ms debounce wrote jobs.json and re-created the directory again.
+// Every run left its five trees behind: this host's temp folder held 6644 `wtgui-attach-spawn-*` directories, five
+// per run of this file. Under the suite's four-way load a removal is slow enough to overlap one of those writes, and
+// a write that lands inside the walk is what turns the hook red. The EPERM the report quotes is also what a live
+// process whose working directory is inside the tree produces (measured here: a sleeping child cwd'd into the tree
+// makes rmSync answer `EPERM, Permission denied:` naming the tree's root, and a child cwd'd into the nested git tree
+// makes it name the root as well), so a holder that finishes on its own is not something three 100 ms retries can be
+// trusted to outlast either.
+//
+// So the hook stops what it owns first, the way the panel's own shutdown does: the assistant's pending persist is
+// dropped and its timers are cleared, the jobs store is closed so it flushes the write it owes and arms no another,
+// and the write already in flight is waited for. Then the removal runs in PASSES with a quiet window at the end: a
+// late write, a scanner or a child finishing can put the tree back, and the next pass takes it. A tree that survives
+// the whole bound is still a failure, with its leftovers named. The single call's own retries stay, because a file
+// held for a moment is still the cheap case; they are just no longer the whole plan.
+const TEARDOWN_TIMERS = ["wakeTimer", "settleTimer", "persistTimer", "timer"];
+
+async function stopWriters(assistant, jobs, boundMs = 5_000) {
+  // A snapshot nobody is waiting for, at a path about to go: drop it before it can arm a timer of its own.
+  assistant.dirty = false;
+  for (const field of TEARDOWN_TIMERS) {
+    if (!assistant[field]) continue;
+    // The watchdog's `timer` is an interval and the rest are timeouts; clearTimeout clears either in Node.
+    clearTimeout(assistant[field]);
+    assistant[field] = null;
+  }
+  // The per-job pollers are what kept the file's process alive after its tests had finished: the full run sat on
+  // this file for 16 minutes with every test done. Clear every timer a job owns before the gateway and temp dir go.
+  for (const j of jobs.jobs.values()) {
+    for (const key of ["timer", "textTimer", "reasoningTimer"]) if (j[key]) clearTimeout(j[key]);
+    for (const key of ["poller", "statsTimer"]) if (j[key]) clearInterval(j[key]);
+    // A card still live at teardown keeps its `follow` loop retrying a gateway this hook is about to close, and
+    // each attempt re-arms a status poll, so the process never went quiet: that was this file's 17-minute linger.
+    // Abort the stream the way `settle` does, and the loop ends with the test instead of with the process.
+    try {
+      j.ctrl?.abort?.();
+    } catch {
+      /* a settled run has nothing to abort */
+    }
+  }
+  let flushed = null;
+  try {
+    flushed = jobs.close("test teardown"); // writes the snapshot it owes, synchronously, then refuses the next
+  } catch {
+    /* a store already closed owes nothing */
+  }
+  // The queued writer's promise is the only handle on whether a write is still in flight; wait for it rather than
+  // removing a tree it is writing into.
+  const until = Date.now() + boundMs;
+  for (;;) {
+    const inFlight = Number(jobs.persistState?.().inFlight) || 0;
+    if (!inFlight || Date.now() > until) return { flushed, inFlight };
+    await tick(25);
+  }
+}
+
+// Remove one temp tree. `quietMs` of "still gone" is what makes the removal a fact instead of a gap between two
+// writes; every pass is a whole-tree rmSync with the single call's own retries still in it.
+async function removeTree(dir, { boundMs = 6_000, quietMs = 250 } = {}) {
+  const until = Date.now() + boundMs;
+  let goneSince = 0;
+  let lastError = null;
+  let passes = 0;
+  while (Date.now() < until) {
+    passes += 1;
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch (err) {
+      lastError = err; // something wrote inside the tree or still holds it: the next pass takes it
+    }
+    if (existsSync(dir)) {
+      goneSince = 0;
+    } else if (!goneSince) {
+      goneSince = Date.now();
+    } else if (Date.now() - goneSince >= quietMs) {
+      return { ok: true, passes };
+    }
+    await tick(50);
+  }
+  return {
+    ok: false,
+    passes,
+    error: `the temp tree survived ${passes} passes in ${boundMs} ms (${lastError?.code || "rmSync reported no error"}), last seen holding: ${
+      existsSync(dir) ? readdirSync(dir).join(", ") : "(nothing)"
+    }`,
+  };
+}
+
+// Every temp tree this file makes, so the file-level hook can finish a removal a later write undoes.
+const tempDirs = [];
+
 // ---- the panel: a real store, a real assistant, the real spawner --------------------------------------
 async function panel(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wtgui-attach-spawn-"));
+  tempDirs.push(dir);
   const gw = await stubGateway();
   const attachmentsDir = slash(path.join(dir, "attachments"));
   mkdirSync(attachmentsDir, { recursive: true });
@@ -210,23 +307,13 @@ async function panel(t) {
     }, 20_000);
 
   t.after(async () => {
-    for (const timer of ["wakeTimer", "settleTimer", "timer"]) if (assistant[timer]) clearTimeout(assistant[timer]);
-    // The per-job pollers are what kept the file's process alive after its tests had finished: the full run sat on
-    // this file for 16 minutes with every test done. Clear every timer a job owns before the gateway and temp dir go.
-    for (const j of jobs.jobs.values()) {
-      for (const key of ["timer", "textTimer", "reasoningTimer"]) if (j[key]) clearTimeout(j[key]);
-      for (const key of ["poller", "statsTimer"]) if (j[key]) clearInterval(j[key]);
-      // A card still live at teardown keeps its `follow` loop retrying a gateway this hook is about to close, and
-      // each attempt re-arms a status poll, so the process never went quiet: that was this file's 17-minute linger.
-      // Abort the stream the way `settle` does, and the loop ends with the test instead of with the process.
-      try {
-        j.ctrl?.abort?.();
-      } catch {
-        /* a settled run has nothing to abort */
-      }
-    }
+    await stopWriters(assistant, jobs);
     await gw.close();
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    // Best effort HERE, because a panel's own boot pass (a 2.5 s timeout nobody holds the handle to) can still write
+    // its tree back after this hook returns. The file-level hook below runs when no panel is left to write, and that
+    // one has to find every tree gone: a removal this pass misses is not a failed case.
+    const out = await removeTree(dir);
+    if (!out.ok) t.diagnostic(out.error);
   });
 
   return { dir, gw, attachmentsDir, tree, jobs, assistant, events, waitFor, settled, waitChild };
@@ -424,4 +511,42 @@ test("an ask-mode card carries the same files when the reader presses it", async
   const started = p.jobs.jobs.get(job.id);
   assert.deepEqual((started.attachments || []).map((a) => slash(a.path)), [slash(file.path)], "the pressed child carries it on its record");
   assert.ok((p.gw.inputs.get(started.thread) || "").includes(`Attachment: ${slash(file.path)} (text/markdown, 3 KB) — read_file it before answering.`), "…and names it in its input");
+});
+
+// THE FILE'S LAST WORD ON TEARDOWN. Each hook above takes its own tree, and a write that lands after it (the boot
+// pass, a wake the harvest armed late) can put the tree back. This runs once, after every test, when the panels are
+// done writing: every tree this file made is removed again, and a tree that survives this bound fails the file with
+// what it still holds. The cleanup is guaranteed HERE, because the end of the file is the only moment a quiet window
+// means anything.
+after(async () => {
+  const dirs = [...tempDirs];
+  const until = Date.now() + 15_000;
+  let quietSince = 0;
+  let lastError = null;
+  let passes = 0;
+  while (Date.now() < until) {
+    passes += 1;
+    let present = 0;
+    for (const dir of dirs) {
+      try {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      } catch (err) {
+        lastError = err; // held or written into: the next pass takes it
+      }
+      if (existsSync(dir)) present += 1;
+    }
+    if (!present) {
+      if (!quietSince) quietSince = Date.now();
+      else if (Date.now() - quietSince >= 300) return;
+    } else {
+      quietSince = 0;
+    }
+    await tick(100);
+  }
+  const left = dirs.filter((d) => existsSync(d)).map((d) => `${d} (${readdirSync(d).join(", ")})`);
+  assert.deepEqual(
+    left,
+    [],
+    `every temp tree this file made is gone after ${passes} passes${lastError ? ` (last rmSync error ${lastError.code})` : ""}`,
+  );
 });
