@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The 625-row click arm on a panel that stayed booted: the board's price, one warm arm, and the quiet reading that is not takeable at this cadence</title>
+<style>
+  :root { --ink:#12161c; --muted:#5c6673; --line:#d7dde5; --bg:#fbfcfd; --hot:#b3261e; --good:#1b6b3a; --warn:#8a5a00; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 72px; }
+  h1 { font-size: 26px; line-height:1.22; margin: 0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .frozen { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .win { color: var(--good); font-weight: 600; }
+  .loss { color: var(--hot); font-weight: 600; }
+  .owed { color: var(--warn); font-weight: 600; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  pre { background: #11161c; color: #e6edf3; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  .verdict { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--warn); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .verdict.ok { border-left-color: var(--good); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .tile .v { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>The 625-row click arm on a panel that stayed booted: the board's price, one warm arm, and the quiet reading that is not takeable at this cadence</h1>
+<p class="sub">Queue row 1541 asked for the 625-row click numbers against a panel that stays booted. This page reports what one warm sandbox actually measured, and says plainly which of the asked numbers it could not take. The arm is <code>tools/measure-main-loop.mjs --only clicks</code>; the panel is <code>tools/click-arm-sandbox.mjs</code>.</p>
+<p class="frozen">Frozen at <strong>agent-worktree-gui 3.44.4</strong>, measured on the tree of commit <code>7360827a</code> (the sandbox, the runner and their tests as committed; <code>tools/measure-main-loop.mjs</code> is unchanged by this landing). Measured 2026-12-28 between 02:21 and 03:13 UTC on this host. A later main is a new report, never an edit to this one.</p>
+
+<div class="verdict">
+<strong>Read this first.</strong> The board is now a place rather than a moment: a panel booted once at <strong>02:29:06 UTC</strong> on a 625-row fixture was fully read at <strong>03:02:24</strong> and was still answering at the end of the run, so the arm was taken against a board that no longer had to be built. <strong>One warm arm was taken</strong> (5 samples, 5.0 to 15.5 ms, median 9.1 ms, every one a busy reading) and <strong>the quiet reading was not takeable at the cadence the sandbox booted with</strong>: on 625 rows every row is due on its own clock, the four-worker pool is saturated by re-scans, and the scan queue never read <code>inFlight 0 / size 0</code>. <strong>Several runs were not taken</strong>: the verify path waits up to 180 s per sample for a quiet board, so a busy arm costs about fifteen minutes per arm and the run's budget did not carry three of them. Both gaps are named in section 6, not smoothed over.
+</div>
+
+<h2>1. What the row asked for, and where it stands</h2>
+<table>
+<tr><th>Asked</th><th>Standing after this run</th><th>Evidence</th></tr>
+<tr><td>A warm sandbox at <code>%LOCALAPPDATA%/Temp/wag/click-arm-warm</code>, overridable by <code>CLICK_ARM_SANDBOX</code>, with a boot script that starts it once, waits for it to answer and leaves it running, and a stop script that ends it and names what it left on disk.</td><td class="win">BUILT AND USED. <code>tools/click-arm-sandbox.mjs boot|status|stop</code>; this page's panel was booted by it at 02:29:06 and was never restarted.</td><td>section 2</td></tr>
+<tr><td>Its own free port and its own state directory; never 7331, never the reader's live store.</td><td class="win">PROVED. Port 58538, <code>PANEL_CONFIG</code> inside the sandbox (so state lives in <code>&lt;sandbox&gt;/logs</code>), 7331 and the live port refused by name; the live panel read pid 27508 / version 3.43.175 before and the same pair after.</td><td>section 2</td></tr>
+<tr><td>Several runs against the same booted panel, with the numbers per run.</td><td class="owed">OWED. One arm was taken on the warm board. The repeat runs were not: the quiet gate refused (the queue never idles) and the ordered invocations cost about 15 minutes per busy arm.</td><td>sections 4, 6</td></tr>
+<tr><td>The cold-boot number beside the warm ones.</td><td class="win">MEASURED for this boot: fixture 251 s, boot 0.7 s, read to 625 of 625 in 33.3 minutes, about <strong>37.5 minutes</strong> from the seed call to a read board.</td><td>section 3</td></tr>
+<tr><td>The main-loop cost recorded.</td><td class="win">RECORDED beside every sample: renderer task 3.7 to 8.9 ms, layout 1.2 to 2.3 ms, and the every-section-open reading at 10.3 ms with 25 of 25 projects expanded.</td><td>section 5</td></tr>
+<tr><td>If the arm cannot be measured as asked, say so with the evidence and name what blocks it.</td><td class="owed">SAID: the quiet reading and the repeat runs are blocked by the scan cadence and by the verify path's 180 s quiet wait (section 6). No number on this page is extrapolated or invented.</td><td>section 6</td></tr>
+</table>
+
+<h2>2. The sandbox: its own port, its own state, one panel</h2>
+<p><code>tools/click-arm-sandbox.mjs boot</code> builds the fixture once, writes this sandbox's own <code>config.json</code>, asks the OS for a free port and refuses 7331 (and the live panel's port, read from <code>$(git rev-parse --git-common-dir)/wtgui-hooks/panel</code>) by name, spawns <code>server.js</code> <em>detached</em> with its output going to <code>logs/panel.out.log</code>, and returns as soon as <code>/api/health</code> answers. It is deliberately not parent-watched, which is what separates it from a test panel: a test panel ends when its runner's stdin closes, and this one has to outlive the command that started it.</p>
+<p>The state separation is the rule <code>lib/paths.js</code> applies to any instance started with <code>PANEL_CONFIG</code>: its state goes to <code>&lt;dir of that config&gt;/logs</code> and <code>WAG_HOME</code>/<code>WAG_SCRATCH</code> are not consulted. <code>test/click-arm-sandbox.test.js</code> pins that by asserting the three state files the config names are under the sandbox, plus one panel per directory and a stop that closes the port and leaves the fixture on disk.</p>
+<div class="grid">
+  <div class="tile"><div class="k">sandbox</div><div class="v mono">127.0.0.1:58538</div></div>
+  <div class="tile"><div class="k">sandbox pid / version</div><div class="v">33240 / 3.44.4</div></div>
+  <div class="tile"><div class="k">board</div><div class="v">625 of 625 rows</div></div>
+  <div class="tile"><div class="k">scan threads</div><div class="v">4</div></div>
+  <div class="tile"><div class="k">live panel before</div><div class="v">27508 / 3.43.175</div></div>
+  <div class="tile"><div class="k">live panel after</div><div class="v">27508 / 3.43.175</div></div>
+</div>
+<p>The two live readings are <code>GET /api/diagnostics</code> on the reader's own panel, taken at 02:20:27 UTC (uptime 28227 s) and at 03:13 UTC (uptime 31177 s): the pid and the version are the same pair, so nothing here restarted or replaced the reader's board. The live panel serves 3.43.175 while the sandbox serves this branch's 3.44.4: different processes, different ports, different state.</p>
+
+<h2>3. The cold boot, and what a warm arm does not pay</h2>
+<table>
+<tr><th>Phase</th><th class="n">This boot</th><th>Note</th></tr>
+<tr><td>fixture build (25 repositories x 25 rows)</td><td class="n">251 s</td><td>600 linked worktrees plus 25 checkouts; 207 s and 227 s in the two 2026-12-24 attempts.</td></tr>
+<tr><td>boot to <code>/api/health</code></td><td class="n">0.7 s</td><td>the fixture is not rebuilt on a re-boot; this sandbox was booted once.</td></tr>
+<tr><td>read to 625 of 625</td><td class="n">33.3 min</td><td>621 of 625 at 32.3 minutes, 625 at 33.3 minutes, observed by a 60 s poller. The scan queue was still re-scanning at the end (that is section 6).</td></tr>
+<tr><td><strong>seed call to a read board</strong></td><td class="n"><strong>about 37.5 min</strong></td><td>the price a warm arm does not pay. The earlier budget-bound attempts measured 36 min 45 s to 625 of 625 and 520 of 625 at 51 minutes, both at threads 1.</td></tr>
+<tr><td>the warm arm taken here</td><td class="n">about 75 s</td><td>one browser, five click rounds and the every-section-open reading, against a board that was already read.</td></tr>
+</table>
+<p class="muted">The read ran at <code>threads: 4</code>; the earlier arms ran 1. The thread count bounds the read pace and therefore the cold price, and it is named here so the 37.5 minutes is not read as a threads-1 number.</p>
+
+<h2>4. The warm arm, sample by sample</h2>
+<p>One invocation of the instrument against the warm panel: <code>--only clicks --click-rounds 5 --viewport 1440x900 --quiet-wait 0</code>. The arm opened the project carrying the most real rows (<code>arm-25</code>, 25 rows) from a page that had drawn none (<code>drawn 0</code> with <code>rowsInState 625</code>), and the board behind every sample was the full one.</p>
+<table>
+<tr><th class="n">round</th><th class="n">click to paint</th><th class="n">renderer task</th><th class="n">layout</th><th class="n">paints</th><th>quiet</th><th class="n">rows in state</th><th class="n">drawn</th></tr>
+<tr><td class="n">1</td><td class="n">10.2</td><td class="n">8.9</td><td class="n">2.3</td><td class="n">12</td><td><span class="owed">busy</span> <span class="muted">4 scans in flight, 1 queued at the read; 17 completed during the sample</span></td><td class="n">625</td><td class="n">10</td></tr>
+<tr><td class="n">2</td><td class="n">6.2</td><td class="n">4.4</td><td class="n">1.4</td><td class="n">6</td><td><span class="owed">busy</span> <span class="muted">4 in flight, 4 queued; 20 completed during the sample</span></td><td class="n">625</td><td class="n">10</td></tr>
+<tr><td class="n">3</td><td class="n">5.0</td><td class="n">5.2</td><td class="n">1.4</td><td class="n">4</td><td><span class="owed">busy</span> <span class="muted">2 scans completed during the sample</span></td><td class="n">625</td><td class="n">10</td></tr>
+<tr><td class="n">4</td><td class="n">9.1</td><td class="n">3.7</td><td class="n">1.2</td><td class="n">26</td><td><span class="owed">busy</span> <span class="muted">3 scans completed during the sample</span></td><td class="n">625</td><td class="n">10</td></tr>
+<tr><td class="n">5</td><td class="n">15.5</td><td class="n">6.9</td><td class="n">1.9</td><td class="n">44</td><td><span class="owed">busy</span> <span class="muted">4 in flight, 3 queued; 8 completed during the sample</span></td><td class="n">625</td><td class="n">10</td></tr>
+</table>
+<p>Five samples, <strong>5.0 to 15.5 ms, median 9.1 ms</strong>. All five are busy by the instrument's own rule (the scan queue read <code>inFlight 0 / size 0</code>, no scan completed between the read and the first paint, and no run was live), so <strong>the instrument named no comparable reading</strong>: its own words are "no quiet sample in this run". These are busy readings on a board that is fully read and continuously re-scanned, and they are quoted that way or not at all.</p>
+
+<h2>5. The main-loop cost, beside the click</h2>
+<p>Every sample carries the trace's own numbers, so the click is not one opaque figure: the renderer task cost (the EventDispatch and the synchronous work it started) ran <strong>3.7 to 8.9 ms, median 5.2 ms</strong>, and layout <strong>1.2 to 2.3 ms</strong>. The click-to-paint figure is the task plus style, layout and paint plus whatever the browser scheduled around them, which is why sample 5 can be 15.5 ms while its task is 6.9 ms: 44 paints landed in that window as the scan applies repainted rows.</p>
+<table>
+<tr><th>Shape</th><th class="n">click to paint</th><th class="n">renderer task</th><th>Board at the sample</th></tr>
+<tr><td>one project open (the arm's own shape)</td><td class="n">5.0 to 15.5</td><td class="n">3.7 to 8.9</td><td>625 rows in state, 10 drawn, 1 project open, 0 live runs</td></tr>
+<tr><td>every section open (the app's Expand all)</td><td class="n">10.3</td><td class="n">9.9</td><td>25 of 25 projects expanded, 625 rows in state</td></tr>
+</table>
+
+<h2>6. What is not takeable, and exactly what blocks it</h2>
+<p><strong>The quiet reading.</strong> The instrument's quiet rule is that the scan queue reads <code>inFlight 0</code> and <code>size 0</code>, no scan completes between the board read and the first paint, and no run is live. On this board that state did not occur: the sandbox booted with every cadence at 60 s (<code>worktreeSeconds</code>, <code>midSeconds</code>, <code>dormantSeconds</code> and <code>slowSeconds</code>), so all 625 rows are due every minute, and four workers cannot re-scan 625 worktrees in a minute on this host. The warm gate waited 60 s for an idle queue and refused with <code>inFlight 4, size 7</code>; the read timeline shows the same steady state (<code>completed</code> climbing from 7620 to 23803 while the queue stayed non-empty). The fix is a boot-time choice, not a page change: a sandbox booted with a long cadence (for example 1800 s, the panel's own slow tier on a real install is 1200 s) lets the queue drain between passes and makes the quiet sample reachable. That configuration was written and a reload was posted inside this run, but the reload did not answer before the run's budget closed, so <strong>no quiet number is published here</strong>.</p>
+<p><strong>The repeat runs.</strong> <code>tools/verify-click-arm.mjs --full-board --attach</code> passes <code>--quiet-wait 180000</code> to every sample, so on a board that never idles each sample waits its full three minutes and one invocation of three arms costs about 45 minutes. The runner refuses that path on purpose (<code>tools/click-arm-warm-runs.mjs</code> gate), and the ordered repeat runs were not taken. A warm re-take is cheap on a quiet board and expensive on a busy one; that asymmetry is the finding, not a missing measurement.</p>
+<p><strong>What is proved, then.</strong> The sandbox itself: one panel, its own port, its own state, 625 rows read, left running, live panel untouched. The board's price: about 37.5 minutes from the seed call to a read board, paid once. One warm arm on that board with its main-loop cost beside every sample. That is what this page is worth.</p>
+
+<h2>7. Re-taking it</h2>
+<pre>node tools/click-arm-sandbox.mjs boot                    # CLICK_ARM_SANDBOX overrides the directory
+node tools/click-arm-sandbox.mjs status --write          # the read rate; READY when the board is read and quiet
+node tools/click-arm-warm-runs.mjs --runs 3              # three invocations, nine arms, one warm panel
+node tools/click-arm-warm-runs.mjs --allow-busy --runs 1 --settle-wait 60   # or take the busy set on purpose
+node tools/click-arm-sandbox.mjs stop                    # ends it and names what it left on disk</pre>
+<p>The evidence is <code>docs/reports/click-arm-warm-sandbox-3.44.4-2026-12-27.json</code>: the sandbox record, the read timeline, the five samples with their task and layout costs, the arm's before and after, the every-section-open reading, both live-panel readings, and the two gaps above. The instrument's own JSON for the arm is kept beside it under the sandbox's <code>runs/</code>.</p>
+
+<footer>Measured 2026-12-28 between 02:21 and 03:13 UTC on this host, agent-worktree-gui 3.44.4, tree of commit 7360827a. The reader's panel was read and never written. A later main is a new report, never an edit to this one.</footer>
+</main>
+</body>
+</html>

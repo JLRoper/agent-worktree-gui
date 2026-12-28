@@ -1,0 +1,547 @@
+{
+ "at": "2026-12-28T03:14:01.669Z",
+ "build": {
+  "version": "3.44.4",
+  "branch": "20261227_2120_KEY-741984_clickArmWarm",
+  "head": "7360827a",
+  "note": "the sandbox and runner as committed at 7360827a; measure-main-loop.mjs unchanged by this landing"
+ },
+ "sandbox": {
+  "pid": 33240,
+  "port": 58538,
+  "base": "http://127.0.0.1:58538",
+  "dir": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm",
+  "root": "C:\\ProjectDevelopment\\agent-worktree-gui\\.worktrees\\20261227_2120_KEY-741984_clickArmWarm",
+  "version": "3.44.4",
+  "node": "v26.3.0",
+  "startedAt": "2026-12-28T02:29:05.834Z",
+  "threads": 4,
+  "projects": 25,
+  "rows": 625,
+  "configPath": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm\\config.json",
+  "logs": {
+   "out": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm\\logs\\panel.out.log",
+   "err": "C:\\Users\\roper\\AppData\\Local\\Temp\\wag\\click-arm-warm\\logs\\panel.err.log"
+  },
+  "builtMs": 250943,
+  "bootMs": 667,
+  "readAt": null,
+  "readMs": null,
+  "bootedBy": "tools/click-arm-sandbox.mjs boot"
+ },
+ "cold": {
+  "fixtureMs": 250943,
+  "bootMs": 667,
+  "readStartedAt": "2026-12-28T02:29:05.834Z",
+  "readFirstFullObservation": "2026-12-28T03:02:24Z",
+  "readPrevObservation": "2026-12-28T03:01:24Z (621 of 625)",
+  "readWindowMs": [
+   1938000,
+   1998000
+  ],
+  "seedToReadBoardMsApprox": 2249000,
+  "note": "read completion observed by a 60 s poller; 625 of 625 first seen at 03:02:24, 621 at 03:01:24"
+ },
+ "readTimeline": [
+  "02:40:18 283 of 625 read, queue {\"inFlight\":4,\"size\":2,\"completed\":7620,\"loopLagMax1m\":499}",
+  "02:41:19 293 of 625 read, queue {\"inFlight\":3,\"size\":0,\"completed\":8381,\"loopLagMax1m\":126}",
+  "02:42:19 319 of 625 read, queue {\"inFlight\":4,\"size\":4,\"completed\":9137,\"loopLagMax1m\":140}",
+  "03:10:26 625 of 625 read, queue {\"inFlight\":4,\"size\":4,\"completed\":28001,\"loopLagMax1m\":476}",
+  "03:11:26 625 of 625 read, queue {\"inFlight\":4,\"size\":6,\"completed\":28659,\"loopLagMax1m\":316}",
+  "03:12:26 625 of 625 read, queue {\"inFlight\":4,\"size\":5,\"completed\":29302,\"loopLagMax1m\":415}",
+  "03:13:27 625 of 625 read, queue {\"inFlight\":4,\"size\":12,\"completed\":266,\"loopLagMax1m\":333}"
+ ],
+ "busyArm": {
+  "file": "C:/Users/roper/AppData/Local/Temp/wag/click-arm-warm/runs/busy-arm.json",
+  "command": "node tools/measure-main-loop.mjs --base http://127.0.0.1:58538 --only clicks --click-rounds 5 --viewport 1440x900 --quiet-wait 0",
+  "samples": [
+   {
+    "round": 1,
+    "ms": 10.2,
+    "taskMs": 8.9,
+    "layoutMs": 2.3,
+    "paints": 12,
+    "quiet": false,
+    "quietWhy": "4 scan(s) in flight, 1 queued when the board was read; 17 scan(s) completed during the sample",
+    "board": {
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "jobs": 0,
+     "expandedProjects": 1,
+     "headerRunning": null
+    }
+   },
+   {
+    "round": 2,
+    "ms": 6.2,
+    "taskMs": 4.4,
+    "layoutMs": 1.4,
+    "paints": 6,
+    "quiet": false,
+    "quietWhy": "4 scan(s) in flight, 4 queued when the board was read; 20 scan(s) completed during the sample",
+    "board": {
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "jobs": 0,
+     "expandedProjects": 1,
+     "headerRunning": null
+    }
+   },
+   {
+    "round": 3,
+    "ms": 5,
+    "taskMs": 5.2,
+    "layoutMs": 1.4,
+    "paints": 4,
+    "quiet": false,
+    "quietWhy": "2 scan(s) completed during the sample",
+    "board": {
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "jobs": 0,
+     "expandedProjects": 1,
+     "headerRunning": null
+    }
+   },
+   {
+    "round": 4,
+    "ms": 9.1,
+    "taskMs": 3.7,
+    "layoutMs": 1.2,
+    "paints": 26,
+    "quiet": false,
+    "quietWhy": "3 scan(s) completed during the sample",
+    "board": {
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "jobs": 0,
+     "expandedProjects": 1,
+     "headerRunning": null
+    }
+   },
+   {
+    "round": 5,
+    "ms": 15.5,
+    "taskMs": 6.9,
+    "layoutMs": 1.9,
+    "paints": 44,
+    "quiet": false,
+    "quietWhy": "4 scan(s) in flight, 3 queued when the board was read; 8 scan(s) completed during the sample",
+    "board": {
+     "rowsInState": 625,
+     "drawn": 10,
+     "real": 10,
+     "liveRuns": 0,
+     "jobs": 0,
+     "expandedProjects": 1,
+     "headerRunning": null
+    }
+   }
+  ],
+  "clickSummary": {
+   "rule": "quiet = the scan queue read inFlight 0 and size 0 when the board was read, no scan completed between the read and the click's first paint, and liveRuns 0",
+   "quiet": {
+    "count": 0,
+    "rounds": [],
+    "ms": [],
+    "min": null,
+    "max": null,
+    "median": null,
+    "notQuietBecause": []
+   },
+   "busy": {
+    "count": 5,
+    "rounds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "ms": [
+     10.2,
+     6.2,
+     5,
+     9.1,
+     15.5
+    ],
+    "min": 5,
+    "max": 15.5,
+    "median": 9.1,
+    "notQuietBecause": [
+     {
+      "round": 1,
+      "why": "4 scan(s) in flight, 1 queued when the board was read; 17 scan(s) completed during the sample"
+     },
+     {
+      "round": 2,
+      "why": "4 scan(s) in flight, 4 queued when the board was read; 20 scan(s) completed during the sample"
+     },
+     {
+      "round": 3,
+      "why": "2 scan(s) completed during the sample"
+     },
+     {
+      "round": 4,
+      "why": "3 scan(s) completed during the sample"
+     },
+     {
+      "round": 5,
+      "why": "4 scan(s) in flight, 3 queued when the board was read; 8 scan(s) completed during the sample"
+     }
+    ]
+   },
+   "comparable": {
+    "round": null,
+    "ms": null,
+    "why": "no quiet sample in this run: 5 sample(s), every one with work in flight or a scan applying - re-run with a longer --quiet-wait, or quote the busy set as a busy reading and not against the quiet baseline"
+   },
+   "samples": [
+    {
+     "round": 1,
+     "ms": 10.2,
+     "quiet": false,
+     "quietWhy": "4 scan(s) in flight, 1 queued when the board was read; 17 scan(s) completed during the sample",
+     "scanBefore": {
+      "inFlight": 4,
+      "size": 1,
+      "completed": 29072
+     },
+     "scanAfter": {
+      "inFlight": 4,
+      "size": 4,
+      "completed": 29089
+     },
+     "liveRuns": 0
+    },
+    {
+     "round": 2,
+     "ms": 6.2,
+     "quiet": false,
+     "quietWhy": "4 scan(s) in flight, 4 queued when the board was read; 20 scan(s) completed during the sample",
+     "scanBefore": {
+      "inFlight": 4,
+      "size": 4,
+      "completed": 29105
+     },
+     "scanAfter": {
+      "inFlight": 4,
+      "size": 1,
+      "completed": 29125
+     },
+     "liveRuns": 0
+    },
+    {
+     "round": 3,
+     "ms": 5,
+     "quiet": false,
+     "quietWhy": "2 scan(s) completed during the sample",
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 29131
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 29133
+     },
+     "liveRuns": 0
+    },
+    {
+     "round": 4,
+     "ms": 9.1,
+     "quiet": false,
+     "quietWhy": "3 scan(s) completed during the sample",
+     "scanBefore": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 29135
+     },
+     "scanAfter": {
+      "inFlight": 4,
+      "size": 0,
+      "completed": 29138
+     },
+     "liveRuns": 0
+    },
+    {
+     "round": 5,
+     "ms": 15.5,
+     "quiet": false,
+     "quietWhy": "4 scan(s) in flight, 3 queued when the board was read; 8 scan(s) completed during the sample",
+     "scanBefore": {
+      "inFlight": 4,
+      "size": 3,
+      "completed": 29158
+     },
+     "scanAfter": {
+      "inFlight": 0,
+      "size": 0,
+      "completed": 29166
+     },
+     "liveRuns": 0
+    }
+   ]
+  },
+  "rowArm": {
+   "armed": true,
+   "how": "opened",
+   "before": {
+    "rowsInState": 625,
+    "drawn": 0,
+    "real": 0,
+    "liveRuns": 0,
+    "jobs": 0,
+    "expandedProjects": 0,
+    "headerRunning": null
+   },
+   "target": {
+    "project": "arm-25",
+    "rows": 25,
+    "real": 25,
+    "root": "C:/Users/roper/AppData/Local/Temp/wag/click-arm-warm/repos"
+   },
+   "opened": {
+    "folder": false,
+    "project": true,
+    "section": true
+   },
+   "waitedMs": 14,
+   "after": {
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "jobs": 0,
+    "expandedProjects": 1,
+    "headerRunning": null
+   }
+  },
+  "rowExpandAllOpen": {
+   "shape": "every section open",
+   "kind": "click",
+   "dispatch": 2,
+   "paints": 95,
+   "ms": 10.3,
+   "layoutMs": 1.6,
+   "taskMs": 9.9,
+   "inside": [
+    {
+     "fn": "",
+     "url": "http://127.0.0.1:58538/app.js?v=b3a67b52c577",
+     "line": 6851,
+     "ms": 1.9
+    },
+    {
+     "fn": "onBoardClick",
+     "url": "http://127.0.0.1:58538/board/click-router.js?v=b3a67b52c577",
+     "line": 40,
+     "ms": 0.4
+    },
+    {
+     "fn": "",
+     "url": "http://127.0.0.1:58538/board-scaffold.js?v=b3a67b52c577",
+     "line": 4296,
+     "ms": 0.2
+    },
+    {
+     "fn": "touched",
+     "url": "http://127.0.0.1:58538/board/anchor.js?v=b3a67b52c577",
+     "line": 958,
+     "ms": 0.1
+    }
+   ],
+   "phases": {
+    "queueMs": 3.5,
+    "styleMs": 1,
+    "layoutMs": 0.6,
+    "paintMs": 3.8,
+    "taskWorkMs": 1.1,
+    "afterTaskMs": 3.8,
+    "spanMs": 10.3,
+    "top": [
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:58538/app.js?v=b3a67b52c577",
+      "line": 6851,
+      "ms": 1.9
+     },
+     {
+      "fn": "onBoardClick",
+      "url": "http://127.0.0.1:58538/board/click-router.js?v=b3a67b52c577",
+      "line": 40,
+      "ms": 0.4
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:58538/board-scaffold.js?v=b3a67b52c577",
+      "line": 4296,
+      "ms": 0.2
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:58538/board/bugs.js?v=b3a67b52c577",
+      "line": 1085,
+      "ms": 0
+     },
+     {
+      "fn": "MutationObserver.observe.subtree",
+      "url": "",
+      "line": 27,
+      "ms": 0
+     },
+     {
+      "fn": "",
+      "url": "http://127.0.0.1:58538/board/bugs.js?v=b3a67b52c577",
+      "line": 190,
+      "ms": 0
+     }
+    ]
+   },
+   "board": {
+    "rowsInState": 625,
+    "drawn": 10,
+    "real": 10,
+    "liveRuns": 0,
+    "jobs": 0,
+    "expandedProjects": 25,
+    "headerRunning": null
+   },
+   "scanBefore": {
+    "inFlight": 4,
+    "size": 0,
+    "completed": 29521
+   },
+   "scanAfter": {
+    "inFlight": 0,
+    "size": 0,
+    "completed": 29544
+   },
+   "quietWait": {
+    "quiet": false,
+    "waitedMs": 0,
+    "polls": 1,
+    "at": {
+     "inFlight": 3,
+     "size": 0,
+     "completed": 29521
+    },
+    "why": "quiet wait disabled"
+   },
+   "quiet": false,
+   "quietWhy": "4 scan(s) in flight, 0 queued when the board was read; 23 scan(s) completed during the sample",
+   "projectsInState": 25,
+   "expandedProjects": 25,
+   "expandMs": 194,
+   "allSectionsOpen": true,
+   "armed": {
+    "how": "already",
+    "waitedMs": 0,
+    "opened": {
+     "folder": false,
+     "project": false
+    },
+    "target": null
+   },
+   "detailRows": 0,
+   "summary": {
+    "rule": "quiet = the scan queue read inFlight 0 and size 0 when the board was read, no scan completed between the read and the click's first paint, and liveRuns 0",
+    "quiet": {
+     "count": 0,
+     "rounds": [],
+     "ms": [],
+     "min": null,
+     "max": null,
+     "median": null,
+     "notQuietBecause": []
+    },
+    "busy": {
+     "count": 1,
+     "rounds": [
+      1
+     ],
+     "ms": [
+      10.3
+     ],
+     "min": 10.3,
+     "max": 10.3,
+     "median": 10.3,
+     "notQuietBecause": [
+      {
+       "round": 1,
+       "why": "4 scan(s) in flight, 0 queued when the board was read; 23 scan(s) completed during the sample"
+      }
+     ]
+    },
+    "comparable": {
+     "round": null,
+     "ms": null,
+     "why": "no quiet sample in this run: 1 sample(s), every one with work in flight or a scan applying - re-run with a longer --quiet-wait, or quote the busy set as a busy reading and not against the quiet baseline"
+    },
+    "samples": [
+     {
+      "round": 1,
+      "ms": 10.3,
+      "quiet": false,
+      "quietWhy": "4 scan(s) in flight, 0 queued when the board was read; 23 scan(s) completed during the sample",
+      "scanBefore": {
+       "inFlight": 4,
+       "size": 0,
+       "completed": 29521
+      },
+      "scanAfter": {
+       "inFlight": 0,
+       "size": 0,
+       "completed": 29544
+      },
+      "liveRuns": 0
+     }
+    ]
+   }
+  },
+  "viewport": {
+   "width": 1440,
+   "height": 900,
+   "source": "window.innerWidth x window.innerHeight",
+   "viewportSize": {
+    "width": 1440,
+    "height": 900
+   },
+   "requested": {
+    "width": 1440,
+    "height": 900
+   },
+   "devicePixelRatio": 1,
+   "agrees": true
+  }
+ },
+ "livePanel": {
+  "url": "http://127.0.0.1:7331",
+  "before": {
+   "at": "2026-12-28T02:20:27Z",
+   "pid": 27508,
+   "version": "3.43.175",
+   "uptimeSeconds": 28227,
+   "jobs": null
+  },
+  "after": {
+   "at": "2026-12-28T03:14:01.669Z",
+   "pid": 27508,
+   "version": "3.43.175",
+   "uptimeSeconds": 31177
+  }
+ },
+ "notTaken": {
+  "quietSet": "the scan queue never read inFlight 0 / size 0 on the 625-row board at the 60 s cadence: the gate waited 60 s and refused with inFlight 4, size 7, and the run then took the busy set with --quiet-wait 0",
+  "repeatRuns": "no second or third arm was taken: the ordered invocations of verify-click-arm --full-board --attach pass --quiet-wait 180000 per sample, so a busy arm costs 15 minutes per arm and the run budget did not carry it"
+ }
+}
