@@ -254,3 +254,105 @@ test("the dry run names neighbours it does not own and counts no owned name amon
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// ---- THE FIVE FAMILIES ADOPTED ON 2026-12-27 (row 1563) ------------------------------------------------
+// 51691 trees under wtgui-spawn-, wtgui-names-, wtgui-system-, wtgui-queue- and clarify-, each name written by one
+// test file. The rule is still one whole name: the prefix below, then mkdtemp's six characters. The family token on
+// its own is never owned, and neither is a fixed name a verify harness makes by hand - those are the survivors a
+// narrower rule would have to name one by one, so they stay where they are.
+const ADOPTED = [
+  "wtgui-names-",
+  "wtgui-system-briefing-",
+  "wtgui-system-wire-",
+  "wtgui-queue-research-sweep-",
+  "wtgui-queue-park-prose-",
+  "wtgui-queue-wave-route-",
+  "wtgui-queue-directive-",
+  "wtgui-queue-edit-run-",
+  "wtgui-queue-noaction-",
+  "wtgui-queue-archive-",
+  "wtgui-queue-requeue-",
+  "wtgui-queue-resume-",
+  "wtgui-queue-cross-",
+  "wtgui-queue-order-",
+  "wtgui-queue-reown-",
+  "wtgui-queue-round-",
+  "wtgui-queue-move-",
+  "wtgui-queue-seed-",
+  "wtgui-spawn-prohibition-",
+  "wtgui-spawn-form-suite-",
+  "wtgui-spawn-in-applied-",
+  "wtgui-spawn-kind-http-",
+  "wtgui-spawn-row-lift-",
+  "wtgui-spawn-dropped-",
+  "wtgui-spawn-in-hold-",
+  "wtgui-spawn-record-",
+  "wtgui-spawn-remedy-",
+  "wtgui-spawn-check-",
+  "wtgui-spawn-prose-",
+  "wtgui-spawn-reuse-",
+  "wtgui-spawn-watch-",
+  "wtgui-spawn-busy-",
+  "wtgui-spawn-from-",
+  "wtgui-spawn-kind-",
+  "wtgui-spawn-lane-",
+  "wtgui-spawn-line-",
+  "wtgui-spawn-link-",
+  "clarify-answer-recorded-",
+  "clarify-history-",
+  "clarify-shape-",
+  "clarify-gate-",
+  "clarify-no-pref-",
+  "clarify-multi-question-",
+];
+
+test("each adopted family is owned by its own mkdtemp name, and the bare prefix or a longer tail is not", () => {
+  for (const prefix of ADOPTED) {
+    assert.equal(plainTreePrefix(`${prefix}aB3xY9`), prefix, prefix);
+    assert.equal(plainTreePrefix(`${prefix}0fG7hJ`), prefix, `${prefix} (a second mkdtemp draw)`);
+    for (const refused of [`${prefix}`, `${prefix}aB3xY`, `${prefix}aB3xY9Z`, `${prefix}../..`, `${prefix}-aB3xY9`, `${prefix}aB3xY9/`]) {
+      assert.equal(plainTreePrefix(refused), null, refused);
+    }
+  }
+});
+
+test("the family token alone, a fixed verify name and an orphan sub-prefix stay unowned", () => {
+  for (const name of [
+    "wtgui-spawn-",
+    "wtgui-names-",
+    "wtgui-system-",
+    "wtgui-queue-",
+    "clarify-",
+    "wtgui-test-",
+    "wtgui-queue-cards",
+    "wtgui-queue-drag",
+    "wtgui-spawn-todo-bullets",
+    "clarify-question-queue-aa11bb",
+    "wtgui-",
+  ]) {
+    assert.equal(plainTreePrefix(name), null, name);
+  }
+});
+
+test("a scan of a root owns the five families and leaves their fixed-name and orphan neighbours", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "wtgui-reap-"));
+  try {
+    for (const name of [
+      "wtgui-names-aa11bb",
+      "wtgui-system-wire-cc22dd",
+      "wtgui-queue-cards",
+      "clarify-question-queue-ee33ff",
+      "clarify-shape-gg44hh",
+      "wtgui-test-ii55jj",
+    ]) {
+      mkdirSync(path.join(root, name), { recursive: true });
+    }
+    const names = scanPlainTrees(root).map((r) => r.name).sort();
+    assert.deepEqual(names, ["clarify-shape-gg44hh", "wtgui-names-aa11bb", "wtgui-system-wire-cc22dd"]);
+    const rest = untouched(root, 5);
+    assert.equal(rest.count, 2, "the fixed name and the orphan sub-prefix: wtgui-test- belongs to the sandbox class");
+    assert.deepEqual(rest.examples, ["wtgui-queue-cards", "clarify-question-queue-ee33ff"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
