@@ -4,18 +4,32 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.44.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.44.1 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1447 releases from v0.1.0 (2026-10-20) to v3.44.0 (2026-12-27), 4081 commits listed between the tags. The landing's own version bump
+1448 releases from v0.1.0 (2026-10-20) to v3.44.1 (2026-12-27), 4085 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.44.1 — 2026-12-27 · 4 commits
+
+[`9ace174`](https://github.com/JLRoper/agent-worktree-gui/commit/9ace174e34c3a45b9f045f46446d5cbb03e37975) · [compare v3.44.0...v3.44.1](https://github.com/JLRoper/agent-worktree-gui/compare/v3.44.0...v3.44.1)
+
+### Fixed
+
+- fix(reaper): own five more plain temp families by their exact names (row 1563) ([`e2274cf`](https://github.com/JLRoper/agent-worktree-gui/commit/e2274cf2ae5aa056033ac8538a961e44ed0169a3))
+
+### Docs & tests
+
+- docs(reports): the attach-spawn reaper family at 3.44.0 ([`b3e6f4d`](https://github.com/JLRoper/agent-worktree-gui/commit/b3e6f4d0cbe6eb818190dfd2f6c5dba3c52ae3d3))
+- docs: render the changelog - 1447 releases ([`ce57600`](https://github.com/JLRoper/agent-worktree-gui/commit/ce57600df48f527227bf9a31958d2b838f6b202b))
+- docs(reports): the six-family temp inventory at 3.44.0, and which of them the sweep may take (row 1563) ([`7c3aa13`](https://github.com/JLRoper/agent-worktree-gui/commit/7c3aa13ec27927161785e917f7554ddb366bb324))
 
 ## v3.44.0 — 2026-12-27 · 3 commits
 
