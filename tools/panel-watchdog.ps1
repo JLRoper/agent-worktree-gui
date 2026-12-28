@@ -22,18 +22,29 @@
 # `-MinTicks 1` would accept that one coalesced tick, so 2 is the smallest honest floor.
 #
 # POLICY: LOG AND EXIT NON-ZERO. Exit 0 is a pass, 1 is a failure (timeout, unreachable, no
-# stamp, sampler stopped, or a stale counter), 2 is a usage error. This file never starts,
-# restarts or stops the panel. The case for and against an automatic restart is in the row's
-# report; the choice is deliberately left to a reader.
+# stamp, sampler stopped, or a stale counter), 2 is a usage error or a shell this check refuses to
+# run under. This file never starts, restarts or stops the panel. The case for and against an
+# automatic restart is in the row's report; the choice is deliberately left to a reader.
 #
 # COST: two GETs of about 11 KB each and one sleep per pass. At the installed five-minute
 # cadence that is a few seconds of wall clock per pass, and the check keeps no state between
 # passes.
 #
 # INSTALL: the scheduled task AgentWorktreeGui_PanelWatchdog runs
-# %USERPROFILE%\.wag\panel-watchdog.ps1 through ~/.wag/panel-watchdog-launch.py. Installing this
-# check is a copy of this file to that path, or a task action that names this file. Nothing here
-# writes outside its log.
+# %USERPROFILE%\.wag\panel-watchdog-launch.py, which starts pwsh 7 against
+# %USERPROFILE%\.wag\panel-watchdog.ps1. Deploy both with `npm run watchdog:sync`: it copies this
+# file and its launcher to that folder and verifies the sha256 of what it wrote, and
+# `npm run watchdog:check` answers whether the deployed copy is still this one. A hand copy is
+# what row 1572 found stranded on the host: three versions later it was still running a Nov 28
+# socket check that logged nothing and always exited 0.
+#
+# THE SHELL: this file needs PowerShell 7 because it passes -NoProxy. Windows PowerShell 5.1 does
+# not have that parameter, so under powershell.exe every pass fails with a parameter error before
+# it ever reaches the panel. The guard below refuses in one line instead of letting that surface
+# as UNREACHABLE. The launcher propagates the exit code to the task's Last Result, so 1 (a failed
+# check) and 2 (a usage or shell error) are visible in Task Scheduler, not only in the log.
+#
+# Nothing here starts, restarts or stops the panel, and nothing is written outside its log.
 #
 # USAGE
 #   pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/panel-watchdog.ps1
@@ -78,6 +89,28 @@ if (-not $BaseUri.StartsWith('http://') -and -not $BaseUri.StartsWith('https://'
 
 if ([string]::IsNullOrWhiteSpace($LogFile)) {
   $LogFile = Join-Path $env:USERPROFILE '.wag\logs\panel-watchdog.log'
+}
+
+# VERSION GUARD (row 1572). -NoProxy exists only in PowerShell 6 and later. Under Windows
+# PowerShell 5.1 Invoke-WebRequest rejects it as an unknown parameter, so every pass fails with
+# "A parameter cannot be found that matches parameter name 'NoProxy'" - against a live port and a
+# dead one alike - and that failure reads as a broken panel rather than a broken check. Refusing
+# here, in one line that names the command to use, is the honest answer: a check that reports
+# UNREACHABLE for the wrong reason is worse than no check at all. The line also goes to the log,
+# because under the scheduled task stderr has no console to reach.
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+  $guardLine = 'panel-watchdog: this check needs PowerShell 7 (pwsh) because it passes -NoProxy, which Windows PowerShell 5.1 does not have; run it as: pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+  [Console]::Error.WriteLine($guardLine)
+  try {
+    $guardDir = Split-Path -Parent $LogFile
+    if ($guardDir -and -not (Test-Path -LiteralPath $guardDir)) {
+      New-Item -ItemType Directory -Path $guardDir -Force | Out-Null
+    }
+    Add-Content -LiteralPath $LogFile -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' FAIL ' + $guardLine) -Encoding utf8
+  } catch {
+    # A log that cannot be written is still a refusal: the exit code and the stderr line carry it.
+  }
+  exit 2
 }
 
 # [Console] rather than Write-Output: a helper that writes to the success stream would pollute

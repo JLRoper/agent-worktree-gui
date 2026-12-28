@@ -19,6 +19,8 @@
     "drill:gateway-profiles": "node tools/drill-gateway-profiles.mjs",
     "pipeline:state": "node tools/pipeline-state.mjs",
     "panel-watch": "node tools/panel-watch.mjs check",
+    "watchdog:sync": "node tools/sync-panel-watchdog.mjs",
+    "watchdog:check": "node tools/sync-panel-watchdog.mjs --check",
     "changelog": "node tools/changelog.mjs",
     "changelog:check": "node tools/changelog.mjs --check",
     "backup": "node tools/state-backup.mjs",
