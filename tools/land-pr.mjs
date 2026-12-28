@@ -1137,6 +1137,8 @@ function main(argv) {
   // BEFORE the merge - a number it cannot justify is not one it may write - and so does a branch that carries more
   // than one entry, or a tree that is not the pull request's own.
   let takeover = { ok: false, why: "the pull request is already merged, so the merge decided its number" };
+  // The pages this landing carries, so the post-merge write touches its own report and no other page on disk.
+  let pagePaths = [];
   if (!pr.merged) {
     if (!level.level) {
       console.error(`land-pr: refused - ${level.why}`);
@@ -1153,7 +1155,7 @@ function main(argv) {
       return 1;
     }
     const entries = takeover.entries;
-    let pagePaths = [];
+    pagePaths = [...(takeover.pages || [])];
     // THE VERSION A LANDING-TIME REPORT CLAIMS (row 1573), judged HERE: before the branch's files are taken from
     // the target, so the tree still carries the number the page was written against. The alignment below then moves
     // the field to the number this landing carries, which is why a page that disagrees is refused now - the landing
@@ -1305,6 +1307,7 @@ function main(argv) {
       targetVersion: takeover.targetVersion,
       version: takeover.version,
       entries,
+      pages: pagePaths,
       status: "pending",
       at: new Date().toISOString(),
     }, repoId);
@@ -1582,6 +1585,7 @@ function main(argv) {
         level: level.level,
         stateDir,
         repo: repoId,
+        pages: pagePaths,
       });
       for (const note of read.notes || []) console.log(`land-pr: ${note}`);
       return {

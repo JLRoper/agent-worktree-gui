@@ -654,22 +654,29 @@ export function readTakeover({ root, baseRef, tipRef, level, tags = [], blocked 
 // The post-merge write, in one function so the whole step is decided before it is half done: the version commit,
 // its tag, the entry placed at the top of the target's file, and the pages that name the number. Returns the facts
 // the landing's step line reports, or an error naming the file and the reason - never a partial landing.
-export function applyTakeover({ root, baseRef, remote, version, entries = [], carriedVersion = false, date = null, previous = null, timeout = 120000 }) {
+export function applyTakeover({ root, baseRef, remote, version, entries = [], pages = [], carriedVersion = false, date = null, previous = null, timeout = 120000 }) {
   const notes = [];
   const carriers = new Set();
   if (!carriedVersion) {
     const file = path.join(root, PACKAGE_FILE);
-    const written = writeVersionField(readFileSync(file, "utf8"), version);
+    const before = readFileSync(file, "utf8");
+    const written = writeVersionField(before, version);
     if (!written.ok) return { ok: false, error: `${file}: no top-level "version" line to write`, notes };
-    writeFileSync(file, written.text, "utf8");
-    try {
-      git(root, ["add", "--", PACKAGE_FILE]);
-      git(root, ["commit", "-q", "-m", bumpSubject(version), "--", PACKAGE_FILE]);
-    } catch (e) {
-      return { ok: false, error: `${PACKAGE_FILE}: the version line is written but the bump commit refused - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`, notes };
+    // A RE-RUN FINDS THE LINE ALREADY WRITTEN. Committing then fails with "nothing to commit" and reports a step red
+    // over work a previous run did; idempotent is the state, not the exit code.
+    if (written.text !== before) {
+      writeFileSync(file, written.text, "utf8");
+      try {
+        git(root, ["add", "--", PACKAGE_FILE]);
+        git(root, ["commit", "-q", "-m", bumpSubject(version), "--", PACKAGE_FILE]);
+      } catch (e) {
+        return { ok: false, error: `${PACKAGE_FILE}: the version line is written but the bump commit refused - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`, notes };
+      }
+      carriers.add(PACKAGE_FILE);
+      notes.push(`wrote ${version} into ${PACKAGE_FILE} (${short(git(root, ["rev-parse", "HEAD"]))})`);
+    } else {
+      notes.push(`${PACKAGE_FILE} already declares ${version}`);
     }
-    carriers.add(PACKAGE_FILE);
-    notes.push(`wrote ${version} into ${PACKAGE_FILE} (${short(git(root, ["rev-parse", "HEAD"]))})`);
   }
   const head = git(root, ["rev-parse", "HEAD"]);
   // The number's tag is CLAIMED here. A tag another actor already put on this number is moved only when its commit
@@ -687,10 +694,11 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], ca
     return { ok: false, error: `v${version}: the tag could not be written - ${String((e.stderr || e.message || "").trim().split("\n")[0] || "unknown error")}`, notes };
   }
   // The pages that claim this landing's number, written before the file is composed so one commit carries both.
-  const pages = writeLandingVersions({ root, version, base: baseRef });
-  if (!pages.ok) notes.push(`the landing-version field was not written - ${pages.error}`);
-  for (const rel of [...(pages.changed || []), ...(pages.added || [])]) carriers.add(rel);
-  const claimed = (pages.changed || []).length + (pages.added || []).length;
+  // ONLY THE LANDING'S OWN PAGES: the list is what it carried, never what lies on disk.
+  const wrotePages = writeLandingVersions({ root, version, base: baseRef, only: pages.length ? pages : null });
+  if (!wrotePages.ok) notes.push(`the landing-version field was not written - ${wrotePages.error}`);
+  for (const rel of [...(wrotePages.changed || []), ...(wrotePages.added || [])]) carriers.add(rel);
+  const claimed = (wrotePages.changed || []).length + (wrotePages.added || []).length;
   if (claimed) notes.push(`${claimed} page${claimed === 1 ? "" : "s"} now name${claimed === 1 ? "s" : ""} v${version}`);
   if (entries.length) {
     const repoUrl = githubRepoUrl(root);
@@ -762,7 +770,7 @@ export function applyTakeover({ root, baseRef, remote, version, entries = [], ca
 
 // The whole step as the landing's own record wants it: the state of the tree and the record decides whether
 // anything is owed, and the answer names what was written or what could not be.
-export function takeoverStep({ root, baseRef, remote, record = null, level = null, date = null, stateDir = null, repo = null } = {}) {
+export function takeoverStep({ root, baseRef, remote, record = null, level = null, date = null, stateDir = null, repo = null, pages = [] } = {}) {
   const merged = gitOk(root, ["rev-parse", "HEAD"]);
   if (!merged) return { done: false, said: "the merged tip cannot be read in this checkout", left: "run npm run land:pr again from the checkout" };
   const tipVersion = readVersionAt(root, "HEAD");
@@ -783,7 +791,13 @@ export function takeoverStep({ root, baseRef, remote, record = null, level = nul
   if (plan.action === "refuse") {
     return { done: false, said: plan.why, left: "settle the number, then run npm run land:pr again; nothing was written" };
   }
-  const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, carriedVersion: Boolean(plan.carriedVersion), date, previous: tipVersion });
+  // THE PAGES THIS LANDING CARRIED, AND NOT ONE MORE. The record names them (written before the merge); when it does
+  // not, the merge's own file list does. Older reports lying in an ignored docs/reports/ are somebody else's claim,
+  // and rewriting them fails the commit over paths the ignore file refuses.
+  const recordedPages = Array.isArray(record && record.pages) ? record.pages : [];
+  const mergedPages = (gitOk(root, ["diff", "--name-only", `${merged}^1`, merged, "--", "docs/reports"]) || "").split("\n").filter(Boolean);
+  const ownPages = [...new Set([...pages, ...recordedPages, ...mergedPages])].filter((rel) => rel.startsWith("docs/reports/") && existsSync(path.join(root, rel)));
+  const wrote = applyTakeover({ root, baseRef, remote, version: plan.version, entries: plan.entries, pages: ownPages, carriedVersion: Boolean(plan.carriedVersion), date, previous: tipVersion });
   if (!wrote.ok) {
     const file = String(wrote.error).split(":")[0];
     return { done: false, said: wrote.error, left: `fix ${file} and run npm run land:pr again; the merge is not undone`, notes: wrote.notes };
