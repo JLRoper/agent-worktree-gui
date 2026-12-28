@@ -18,15 +18,25 @@
 // moved - the same two field writes in the same order, and no field of the stamp is named here.
 //
 // HOW THIS FILE MEASURES IT. The panel's own event stream is the WRITE's witness: a `project` frame carries the live
-// record, so the frame naming a new `turnoverRef.checkedAt` is the moment the panel wrote that stamp - and it can
-// only carry the new value because the in-memory field is set BEFORE the store write, which is the order the fix
-// keeps. The poll is the READ: `/api/state` is asked every 150 ms, and the gap between the two is the lag this row is
-// about. Every sample is asserted, so a revert to a bare invalidation reds here with the floor's own seconds.
+// record, so the FIRST frame naming a `turnoverRef.checkedAt` this file has not seen is a write it can date no earlier
+// than its arrival - and the stamp's own `checkedAt` dates it exactly, because `checkTurnoverRefs` takes that instant
+// immediately before the two field writes. The poll is the READ: `/api/state` is asked every 150 ms, and the gap
+// between the two is the lag this row is about. Every sample is asserted, so a revert to a bare invalidation reds
+// here with the floor's own seconds.
+//
+// AN ARRIVAL IS NOT A WRITE (found on main at 3.44.2, this file red). A `project` frame is emitted for EVERY change to
+// a project's record - the scan rewrites each project's worktree rows every few seconds - so the frame that first
+// carries a stamp can be delivered long after the write that made it. A stamp written before the counter's baseline
+// read then arrives INSIDE the window and was counted as one of the window's writes, with no drop left in the delta to
+// pay for it: measured on this fixture, a stamp written 58 ms before the baseline was answered was delivered 125 ms
+// after the stream attached. That is the shortfall the assertion below used to report (15 drops for 16 writes, and a
+// different number on the next run) - a race in the file's accounting, never a write that skipped its drop.
 //
 // THE OTHER TWO CLAIMS ARE MEASURED IN THE SAME WINDOW, because a state answer that loses a corner to get faster is a
 // worse trade than the lag:
 //   * the write really DID drop the text: `snapshot.textDrops` (GET /api/diagnostics) grows by at least one per stamp
-//     write, so the speed comes from the drop this row added and not from something else moving;
+//     write, counted against the writes whose own `checkedAt` falls inside the bracket the two diagnostics reads put
+//     around them, so the number cannot be satisfied by a drop the baseline already paid for;
 //   * the answer never lost a corner: every read in the window answered 200 with EVERY project on it, and the fields
 //     the board draws are all still on the stamp.
 import assert from "node:assert/strict";
@@ -175,10 +185,17 @@ test("the stamp write drops the board text: the read after it carries that stamp
     },
   );
 
+  // THE BASELINE, AND THE INSTANT IT WAS ANSWERED. `diagnostics()` reads the counter while it builds the answer, so
+  // `baselineAt` (taken the moment the answer is in hand) is the earliest instant a `checkedAt` can name and still be
+  // a write this baseline did NOT pay for. The after read gets the same instant taken BEFORE it is asked, less the
+  // settle below: between `checkedAt` and the stamp write the pass still has its own work, and a write whose drop
+  // landed after the answer would be a drop the delta does not hold.
   const before = await diagnostics(panel.base);
+  const baselineAt = Date.now();
   const stream = watchProjectFrames(panel.base, names);
   const reads = await readEvery(panel.base, PROJECTS, WINDOW_MS);
   await stream.stop();
+  const afterAskedAt = Date.now();
   const afterSnap = await diagnostics(panel.base);
 
   // ---- THE SAMPLES. One row per stamp the panel WROTE while the read was being polled. A write in the last
@@ -221,15 +238,40 @@ test("the stamp write drops the board text: the read after it carries that stamp
     );
   }
 
-  // ---- THE WRITE REALLY DID DROP THE TEXT. `textDrops` counts `dropText` calls on the state text cache, so a stamp
-  // write that drops once per write takes it up by at least this window's sample count. This is the half that names
-  // the FIX rather than its effect: without the drop the count moves by whatever else wrote, which is what the defect
-  // looked like.
+  // ---- THE WRITE REALLY DID DROP THE TEXT, COUNTED AGAINST THE WRITES THE COUNTER CAN PROVE.
+  //
+  // `textDrops` counts `dropText` calls on the state text cache, so a stamp write that drops once per write takes it up
+  // by at least one. WHAT IT MUST NOT BE COUNTED AGAINST IS A WRITE THE BASELINE ALREADY PAID FOR: the samples above
+  // are keyed by the frame's ARRIVAL, and a frame carries a stamp written before the baseline as readily as one written
+  // after it (a project frame is emitted for every change to the record, not only for the stamp). So the count below
+  // is the writes the panel's own clock places inside the bracket the two diagnostics reads put around them: a write
+  // whose `checkedAt` is at or after the answer that read the baseline, and far enough before the after read that its
+  // drop is in the delta. Every one of those must have dropped. This is the half that names the FIX rather than its
+  // effect, and it is the number the arrival-keyed count could not hold on the day it moved 3 -> 18.
   assert.ok(before && Number.isFinite(before.textDrops), "GET /api/diagnostics reports the state text cache");
   const dropped = Number(afterSnap?.textDrops) - Number(before.textDrops);
+  // THE SETTLE IS THE TAIL'S OWN BOUND. `checkedAt` precedes the stamp write, and the write precedes its drop, so the
+  // last LAG_BOUND_MS of the window is not a claim this file can make - the same reason a write in the last
+  // LAG_BOUND_MS of the read window is not a lag sample.
+  const bracketed = [];
+  for (const key of stream.writes.keys()) {
+    const [name, checkedAt] = key.split("|");
+    const wroteAt = Date.parse(checkedAt);
+    if (!(wroteAt >= baselineAt && wroteAt <= afterAskedAt - LAG_BOUND_MS)) continue;
+    bracketed.push({ name, checkedAt });
+  }
+  const bracketedList = () => bracketed.map((w) => `${w.name}@${w.checkedAt}`).join(" ") || "(none)";
   assert.ok(
-    dropped >= samples.length,
-    `each of the ${samples.length} stamp writes must drop the board text: textDrops moved ${before.textDrops} -> ${afterSnap?.textDrops}`,
+    bracketed.length >= SAMPLES_MIN,
+    `the counter's bracket has to hold several stamp writes to prove anything: it holds ${bracketed.length} of the ` +
+      `${stream.writes.size} write(s) the stream witnessed (baseline answered ${new Date(baselineAt).toISOString()}, ` +
+      `after read asked ${new Date(afterAskedAt).toISOString()})\n  bracketed: ${bracketedList()}`,
+  );
+  assert.ok(
+    dropped >= bracketed.length,
+    `each of the ${bracketed.length} stamp writes inside the counter's bracket must drop the board text: textDrops ` +
+      `moved ${before.textDrops} -> ${afterSnap?.textDrops}, ${dropped} drop(s) for ${bracketed.length} write(s)\n  ` +
+      `bracketed: ${bracketedList()}\n  ${describe()}`,
   );
 
   // ---- THE ANSWER NEVER LOST A CORNER. A drop ends the build in flight and takes the text away; the read has to keep
@@ -267,6 +309,6 @@ test("the stamp write drops the board text: the read after it carries that stamp
 
   // ---- THE MEASUREMENT ITSELF, for the log line of a run that reads this file's output.
   console.log(
-    `stamp writes measured: ${samples.length}, worst lag ${worst}ms (bound ${LAG_BOUND_MS}ms), textDrops ${before.textDrops} -> ${afterSnap?.textDrops}, ${reads.length} reads all 200 with ${PROJECTS.length} projects\n  ${describe()}`,
+    `stamp writes measured: ${samples.length} (${bracketed.length} inside the counter's bracket), worst lag ${worst}ms (bound ${LAG_BOUND_MS}ms), textDrops ${before.textDrops} -> ${afterSnap?.textDrops} for ${bracketed.length} write(s), ${reads.length} reads all 200 with ${PROJECTS.length} projects\n  ${describe()}`,
   );
 });
