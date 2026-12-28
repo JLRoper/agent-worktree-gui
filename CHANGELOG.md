@@ -4,18 +4,43 @@ Every released version of the panel, newest first: the commits each release carr
 grouped by what a reader gets from them. Generated from git history — `npm run changelog` rewrites this file and
 `npm run changelog:check` fails when it is stale. Do not edit it by hand.
 
-**What changed since the build I am running?** The board's config line names the build (`v3.52.0 · …`).
+**What changed since the build I am running?** The board's config line names the build (`v3.53.0 · …`).
 Pass that version here and read only what came after it:
 
 ```
 npm run changelog -- --since v0.80.0
 ```
 
-1462 releases from v0.1.0 (2026-10-20) to v3.52.0 (2026-12-28), 4121 commits listed between the tags. The landing's own version bump
+1463 releases from v0.1.0 (2026-10-20) to v3.53.0 (2026-12-28), 4130 commits listed between the tags. The landing's own version bump
 (`chore: <version> - the version this landing carries`) is the version line itself and is never listed as an
 entry, so a count here means entries; a release that carried nothing else says so under its own heading.
 Every release is anchored by an annotated tag at the commit that first declared its version on main;
 `npm run verify:version-tags` fails when a bump has no tag, or when a version tag names a commit main never carried.
+
+## v3.53.0 — 2026-12-28 · 9 commits
+
+[`4b38063`](https://github.com/JLRoper/agent-worktree-gui/commit/4b3806346f34b4a26f52bc3aa53fd976e032bead) · [compare v3.52.0...v3.53.0](https://github.com/JLRoper/agent-worktree-gui/compare/v3.52.0...v3.53.0)
+
+### Added
+
+- feat: the landing owns the version and the changelog entry, taken from the target ([`c9f69e6`](https://github.com/JLRoper/agent-worktree-gui/commit/c9f69e6e9ef297e3af065aa63699edf21fdad08e))
+
+### Fixed
+
+- fix(landing): the receipt's test bounds clear this repo's slowest test file (row 1576) ([`53cdf62`](https://github.com/JLRoper/agent-worktree-gui/commit/53cdf622139e8cb78cf8569474a1903cc15f5d10))
+- fix(landing): one test run per landing, on the rebase main will contain, and a box that never outlives the check (row 1576) ([`8bc120c`](https://github.com/JLRoper/agent-worktree-gui/commit/8bc120c1e463eb0adc82acbcbd371a519a1f437c))
+- fix: the number is written at the merged tip, and the receipt judges pages there ([`5d0ac1a`](https://github.com/JLRoper/agent-worktree-gui/commit/5d0ac1ad22017a0221770730c3af5e89321731f8))
+- fix: the dirty-tree guard reads the status line, not a fixed slice of it ([`9435ac3`](https://github.com/JLRoper/agent-worktree-gui/commit/9435ac33f03168f6af05636e171ada6a2e891208))
+
+### Docs & tests
+
+- test(land-pr): the fixture copies the modules the landing now imports (row 1576) ([`a138ede`](https://github.com/JLRoper/agent-worktree-gui/commit/a138ede44873d23d2b4cd5695bf56ad28b6c2cd0))
+- test(land-one): the fixture copies the verifier the landing imports (row 1576) ([`0ddee82`](https://github.com/JLRoper/agent-worktree-gui/commit/0ddee82fe8e7c612090ac99b6047d3ac0c6a06f9))
+- docs: render the changelog - 1462 releases ([`f1ea031`](https://github.com/JLRoper/agent-worktree-gui/commit/f1ea031c1d1361d4742a38dad56869413ae47386))
+
+### Other
+
+- chore: 3.53.0 - the version this landing carries ([`4808829`](https://github.com/JLRoper/agent-worktree-gui/commit/48088297d8678232fbbb0964d844407c47c5b2d1))
 
 ## v3.52.0 — 2026-12-28 · 2 commits
 
